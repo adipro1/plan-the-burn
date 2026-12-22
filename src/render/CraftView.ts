@@ -44,8 +44,8 @@ const LOOKS: Record<
   string,
   [color: number, rough: number, metal: number, crumple: number, size: number]
 > = {
-  'gold foil': [0xf3b85c, 0.27, 1, 0.72, 3.1],
-  'silver foil': [0xe0e1e4, 0.25, 1, 0.85, 3.1],
+  'gold foil': [0xf3b85c, 0.33, 1, 0.8, 3.1],
+  'silver foil': [0xe0e1e4, 0.31, 1, 0.9, 3.1],
   'craft paint': [0xf0efea, 0.45, 0, 0.006, 1],
   carbon: [0x17171a, 0.5, 0, 0.03, 5],
   steel: [0xa5a39e, 0.34, 1, 0.04, 3],
@@ -64,6 +64,15 @@ const BELL_TUBES = /* glsl */ `
     normal = normalize(normal - normalize(normalMatrix * around) * sign(tube) * cos(turn) * 0.55 * clear);
     diffuseColor.rgb *= mix(1.0, 0.45 + 0.75 * abs(tube), clear);
   }`;
+
+/** Finer folds between the big dents of the foil, and shade down in the creases. */
+const FOIL_CREASES = /* glsl */ `
+  vec3 finer = onCraft * 1.9;
+  vec3 fx = crease(finer.zy + 0.3), fy = crease(finer.xz + 0.3), fz = crease(finer.xy + 0.3);
+  vec3 fold = vec3(0.0, fx.y, fx.x) * share.x + vec3(fy.x, 0.0, fy.y) * share.y + vec3(fz.x, fz.y, 0.0) * share.z;
+  normal = normalize(normal - (normalMatrix * fold) * 0.5);
+  diffuseColor.rgb *= mix(1.12, 0.38, smoothstep(0.3, 1.15, length(push) + 0.6 * length(fold)));
+`;
 
 const PLUME_VERTEX = /* glsl */ `
   varying vec3 place;
@@ -367,7 +376,7 @@ export class CraftView {
           vec3 cx = crease(on.zy), cy = crease(on.xz), cz = crease(on.xy);
           vec3 push = vec3(0.0, cx.y, cx.x) * share.x + vec3(cy.x, 0.0, cy.y) * share.y + vec3(cz.x, cz.y, 0.0) * share.z;
           normal = normalize(normal - normalize(normalMatrix * push + 1e-6) * length(push) * ${crumple.toFixed(3)} * 1.5);
-          ${name === 'bell' ? BELL_TUBES : ''}`,
+          ${name === 'bell' ? BELL_TUBES : name.endsWith('foil') ? FOIL_CREASES : ''}`,
         );
     };
     material.customProgramCacheKey = () => name;

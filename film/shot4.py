@@ -96,6 +96,10 @@ def build(quality=64, width=1600):
         far = 17.5 - 1.5 * u
         high = 8.2 - 4.2 * u
         middle = Vector((-3.0 + 6.0 * u, 0, -0.5 + 0.3 * u))
+        if TALL:
+            # Phones cut off the sides, so the camera leads the craft and keeps a little more distance.
+            far, high = far * 1.06, high * 1.06
+            middle.x += 2.0 * math.sin(math.pi * u) ** 1.3 + 0.35 * u
         aim(cam, Vector((3 + far * math.cos(way), far * math.sin(way), high)), middle)
         cam.keyframe_insert('location', frame=f); cam.keyframe_insert('rotation_quaternion', frame=f)
     s.render.use_motion_blur = True

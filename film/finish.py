@@ -103,7 +103,7 @@ def finish(source, frame, width=None):
         fire = np.exp(-(((x - 0.42) / 0.45) ** 2 + ((y - 0.95) / 0.6) ** 2))[..., None] * float(np.clip((41 - frame) / 9, 0, 1))
         steam = np.array([1.0, 0.86, 0.70], np.float32) * shade + np.array([0.24, 0.10, 0.02], np.float32) * fire * (0.5 + body)
         pic = pic * (1 - fog) + steam * fog
-        grain += 0.010 * float(fog.mean())
+        grain += 0.003 * float(fog.mean())
     if frame > 189:
         # The sea takes on the blue of the game before the two melt together.
         t = min(1, (frame - 189) / 22)
