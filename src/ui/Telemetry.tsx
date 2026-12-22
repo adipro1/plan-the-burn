@@ -8,6 +8,8 @@ import { countdown, km, kmPerSecond, metresPerSecond } from './format.ts';
 
 const ROWS = ['altitude', 'speed', 'highest', 'lowest', 'deltaV', 'next'] as const;
 type Row = (typeof ROWS)[number];
+/** A phone only has room for the three that Mission 1 is about. */
+const ON_PHONE = new Set<Row>(['altitude', 'highest', 'lowest']);
 
 /** Six numbers. They are written straight into the page about ten times a second. */
 export function Telemetry() {
@@ -26,11 +28,14 @@ export function Telemetry() {
   }, []);
 
   return (
-    <dl aria-label={en.telemetry.label} className="flex flex-col gap-3">
+    <dl
+      aria-label={en.telemetry.label}
+      className="grid grid-cols-3 gap-x-4 gap-y-2 md:flex md:flex-col md:gap-3"
+    >
       {ROWS.map((row) => (
-        <div key={row}>
+        <div key={row} className={ON_PHONE.has(row) ? '' : 'hidden md:block'}>
           <dt className="text-xs text-muted">{en.telemetry[row]}</dt>
-          <dd className="font-mono text-base tabular-nums">
+          <dd className="font-mono text-sm tabular-nums md:text-base">
             <span
               ref={(element) => {
                 cells.current[row] = element;
@@ -56,7 +61,7 @@ function Planned({ row }: { row: Row }) {
   });
   if (!text) return null;
   return (
-    <span className="whitespace-nowrap text-plan">
+    <span className="block whitespace-nowrap text-plan md:inline">
       <span aria-hidden="true"> {en.telemetry.arrow} </span>
       <span className="sr-only"> {en.telemetry.planned} </span>
       {text}

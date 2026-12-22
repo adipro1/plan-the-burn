@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { clock, useFlight } from '../state/flightStore.ts';
+import { IGNITION, SEPARATION, film, useGame } from '../state/gameStore.ts';
 import { allowSound, play, setMuted } from './sound.ts';
 
 /** The control clicks once for every this many m/s. */
@@ -12,6 +13,8 @@ export function useSound(): void {
 
   useEffect(() => {
     let stopEngine: (() => void) | null = null;
+    let stopLaunch: (() => void) | null = null;
+    let separated = false;
     const unlock = () => {
       allowSound();
       setMuted(useFlight.getState().muted);
@@ -30,6 +33,17 @@ export function useSound(): void {
     });
     // The engine is heard exactly while it runs, whatever the speed of time.
     const watch = setInterval(() => {
+      const inFilm = useGame.getState().stage === 'launch';
+      if (inFilm && film.t >= IGNITION && !stopLaunch) stopLaunch = play((s) => s.launch());
+      if (inFilm && film.t >= SEPARATION && !separated) {
+        separated = true;
+        play((s) => s.separation());
+      }
+      if (!inFilm) {
+        stopLaunch?.();
+        stopLaunch = null;
+        separated = false;
+      }
       const { flown, paused, phase } = useFlight.getState();
       const burn = flown?.burns.find((b) => b.ignition <= clock.t && clock.t < b.cutoff);
       const runs = phase === 'flying' && !paused && burn !== undefined;
@@ -45,6 +59,7 @@ export function useSound(): void {
       unsubscribe();
       clearInterval(watch);
       stopEngine?.();
+      stopLaunch?.();
     };
   }, []);
 }

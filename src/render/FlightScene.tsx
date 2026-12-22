@@ -1,18 +1,23 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { type RefObject, memo, useMemo, useRef } from 'react';
-import type { PerspectiveCamera } from 'three';
+import { type RefObject, memo, useEffect, useMemo, useRef } from 'react';
+import { Color, type PerspectiveCamera } from 'three';
 import type { Trajectory } from '../sim/flight.ts';
 import { tick, useFlight } from '../state/flightStore.ts';
+import { film, tickFilm, useGame } from '../state/gameStore.ts';
 import { Earth } from './Earth.tsx';
 import { FlightPaths } from './FlightPaths.tsx';
 import { Markers } from './Markers.tsx';
 import { Stars } from './Stars.tsx';
 import { CameraDriver, FIELD_OF_VIEW } from './camera.ts';
+import { LaunchFilm } from './launchFilm.ts';
 import { type PlanMotion, createMotion, moveMotion } from './motion.ts';
 import { type SampledPath, samplePath } from './samplePath.ts';
 
 const SHARPEST = 2;
 const COARSEST = 0.75;
+const GROUND = new Color('#0b0c0e');
+/** Small screens cannot show the large pictures of Earth, so they do not download them. */
+const detailed = Math.max(window.innerWidth, window.innerHeight) > 1000;
 
 /** Never drawn again by React after the start, so the chosen sharpness is kept. */
 export const FlightScene = memo(function FlightScene({
@@ -24,15 +29,24 @@ export const FlightScene = memo(function FlightScene({
   onClose: () => void;
 }) {
   const motion = useMemo(() => createMotion(), []);
+  const setReady = useGame((s) => s.setReady);
+  const flying = useGame((s) => s.stage !== 'title' && s.stage !== 'launch');
   const flownPath = useRef<SampledPath | null>(null);
   return (
-    <Canvas camera={{ fov: FIELD_OF_VIEW, near: 0.2, far: 400 }} dpr={[1, SHARPEST]}>
+    <Canvas
+      camera={{ fov: FIELD_OF_VIEW, near: 0.2, far: 400 }}
+      dpr={[1, SHARPEST]}
+      scene={{ background: GROUND }}
+    >
       <Director motion={motion} flownPath={flownPath} onClose={onClose} />
       <Sharpness />
       <Stars />
-      <Earth />
-      <FlightPaths motion={motion} flownPath={flownPath} />
+      <Earth detailed={detailed} onReady={setReady} />
+      <group visible={flying}>
+        <FlightPaths motion={motion} flownPath={flownPath} />
+      </group>
       <Markers container={markers} motion={motion} />
+      <Projector />
     </Canvas>
   );
 });
@@ -59,14 +73,29 @@ function Director({
       sampled.current = flown;
       flownPath.current = flown && samplePath(flown);
     }
-    driver.update(
-      camera as PerspectiveCamera,
-      size.width / size.height,
-      motion,
-      flownPath.current,
-      seconds,
-    );
+    driver.update(camera as PerspectiveCamera, size, motion, flownPath.current, seconds);
   });
+  return null;
+}
+
+/** Decides what is drawn: the launch film while it runs, and otherwise the flight. */
+function Projector() {
+  const gl = useThree((s) => s.gl);
+  const launch = useMemo(() => new LaunchFilm(), []);
+  useEffect(() => {
+    // Prepared while the title is showing, so the film starts without a hitch.
+    launch.update(0, 1);
+    void gl.compileAsync(launch.scene, launch.camera);
+    return () => launch.dispose();
+  }, [gl, launch]);
+  // The number makes this run after everything else, and take over the drawing.
+  useFrame(({ scene, camera, size }, delta) => {
+    tickFilm(Math.min(delta, 0.1));
+    if (useGame.getState().stage === 'launch') {
+      launch.update(film.t, size.width / size.height);
+      gl.render(launch.scene, launch.camera);
+    } else gl.render(scene, camera);
+  }, 1);
   return null;
 }
 

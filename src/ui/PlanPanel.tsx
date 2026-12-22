@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import type { FlightStore } from '../state/flightStore.ts';
 import { useFlight } from '../state/flightStore.ts';
 import { en } from '../text/en.ts';
@@ -6,6 +7,8 @@ import { km, metresPerSecond } from './format.ts';
 
 export function PlanPanel() {
   const deltaV = useFlight((s) => s.deltaV);
+  const max = useFlight((s) => s.mission.burn.maxDeltaV);
+  const setDeltaV = useFlight((s) => s.setDeltaV);
   const commit = useFlight((s) => s.commit);
   const verdict = useFlight(describe);
   const good = useFlight((s) => s.plannedOutcome.verdict === 'good');
@@ -15,13 +18,33 @@ export function PlanPanel() {
       aria-label={en.plan.label}
       className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3"
     >
-      <p className={`flex-1 basis-64 text-xl ${good ? 'font-medium' : ''}`} aria-live="polite">
+      {/* On a phone this is the control. On larger screens the burn is pulled in the picture,
+          and this one is only there for the keyboard and for screen readers. */}
+      <input
+        id="push"
+        type="range"
+        className={`thumb-control order-1 md:sr-only ${deltaV === 0 ? 'thumb-invite' : ''}`}
+        style={{ '--share': deltaV / max } as CSSProperties}
+        aria-label={en.plan.control}
+        aria-valuetext={metresPerSecond(deltaV)}
+        min={0}
+        max={max}
+        step={1}
+        value={deltaV}
+        onChange={(event) => setDeltaV(event.target.valueAsNumber)}
+      />
+      <p
+        className={`min-h-14 basis-full text-xl md:min-h-0 md:flex-1 md:basis-64 ${good ? 'font-medium' : ''}`}
+        aria-live="polite"
+      >
         {verdict}
       </p>
-      <output htmlFor="push" className="font-mono text-2xl text-plan tabular-nums">
+      <output htmlFor="push" className="order-2 font-mono text-2xl text-plan tabular-nums">
         {metresPerSecond(deltaV)}
       </output>
-      <MainButton onClick={commit}>{en.plan.commit}</MainButton>
+      <div className="order-3">
+        <MainButton onClick={commit}>{en.plan.commit}</MainButton>
+      </div>
     </section>
   );
 }

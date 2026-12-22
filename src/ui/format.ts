@@ -13,6 +13,8 @@ export const km = (value: number) => (Number.isFinite(value) ? `${number(value)}
 /** The speed of time, rounded to two digits: 377 becomes 380×. */
 export const times = (value: number) => `${number(Number(value.toPrecision(2)))}×`;
 export const metresPerSecond = (value: number) => `${number(value)} m/s`;
+/** A small speed difference, with one decimal. */
+export const precise = (value: number) => `${value.toFixed(1)} m/s`;
 export const kmPerSecond = (value: number) => `${value.toFixed(2)} km/s`;
 
 export function countdown(seconds: number): string {

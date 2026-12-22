@@ -184,3 +184,97 @@
     animation: none;
   }
 }
+
+/* Keeps text readable over the bright side of the planet. */
+.shade {
+  background: linear-gradient(to bottom, rgb(11 12 14 / 0.82) 55%, transparent);
+}
+.mark-label {
+  text-shadow:
+    0 0 6px var(--color-ground),
+    0 0 2px var(--color-ground);
+}
+/* On a phone the handle is in the panel below, so the picture only shows the push. */
+@media (width < 48rem) {
+  .pull-handle {
+    scale: 0.6;
+    animation: none;
+  }
+  .pull-word {
+    display: none;
+  }
+}
+@media (width >= 48rem) {
+  .shade {
+    background: linear-gradient(to right, rgb(11 12 14 / 0.82) 25%, transparent);
+  }
+}
+
+/* A black frame that clears after a cut. */
+.cut {
+  position: absolute;
+  inset: 0;
+  background: var(--color-ground);
+  pointer-events: none;
+  animation: clear 0.7s ease-out forwards;
+}
+@keyframes clear {
+  to {
+    opacity: 0;
+  }
+}
+
+.radio-call {
+  animation: arrive 0.25s ease-out;
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* The burn control on a phone: one wide track with a handle that fits a thumb. */
+.thumb-control {
+  appearance: none;
+  flex-basis: 100%;
+  height: 56px;
+  margin: 0;
+  cursor: grab;
+  touch-action: none;
+  background:
+    linear-gradient(var(--color-plan), var(--color-plan)) 0 50% /
+      calc(28px + var(--share) * (100% - 56px)) 4px no-repeat,
+    linear-gradient(rgb(143 146 151 / 0.4), rgb(143 146 151 / 0.4)) 0 50% / 100% 4px no-repeat;
+}
+.thumb-control::-webkit-slider-thumb {
+  appearance: none;
+  width: 56px;
+  height: 56px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--thumb);
+}
+.thumb-control::-moz-range-thumb {
+  width: 56px;
+  height: 56px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--thumb);
+}
+.thumb-control {
+  --thumb: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 56 56'%3E%3Cpath d='M23 18l10 10-10 10' fill='none' stroke='%230b0c0e' stroke-width='4'/%3E%3C/svg%3E")
+    var(--color-plan);
+}
+.thumb-invite {
+  animation: invite 1.6s ease-in-out infinite;
+}
+.thumb-invite:active {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .thumb-invite,
+  .radio-call {
+    animation: none;
+  }
+}

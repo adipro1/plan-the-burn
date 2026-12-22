@@ -1,14 +1,17 @@
 import { useEffect, useRef } from 'react';
 import type { Outcome } from '../game/mission.ts';
 import { useFlight } from '../state/flightStore.ts';
+import { useGame } from '../state/gameStore.ts';
 import { en } from '../text/en.ts';
-import { MainButton } from './MainButton.tsx';
+import { MainButton, SideButton } from './MainButton.tsx';
 import { km } from './format.ts';
 
 export function ResultPanel() {
   const planned = useFlight((s) => s.plannedOutcome);
   const flown = useFlight((s) => s.flownOutcome);
-  const flyAgain = useFlight((s) => s.flyAgain);
+  const flyAgain = useGame((s) => s.flyAgain);
+  const askForName = useGame((s) => s.askForName);
+  const unnamed = useGame((s) => s.agency === null);
   const heading = useRef<HTMLHeadingElement>(null);
   // Tell keyboard and screen reader users that the flight is over.
   useEffect(() => heading.current?.focus(), []);
@@ -40,7 +43,16 @@ export function ResultPanel() {
           <Row label={en.result.flown} outcome={flown} className="" />
         </tbody>
       </table>
-      <MainButton onClick={flyAgain}>{en.result.again}</MainButton>
+      <div className="flex gap-3">
+        {flown.verdict === 'good' && unnamed ? (
+          <>
+            <SideButton onClick={flyAgain}>{en.result.again}</SideButton>
+            <MainButton onClick={askForName}>{en.result.next}</MainButton>
+          </>
+        ) : (
+          <MainButton onClick={flyAgain}>{en.result.again}</MainButton>
+        )}
+      </div>
     </section>
   );
 }

@@ -1,19 +1,19 @@
 import { type CSSProperties, type ReactNode, useRef } from 'react';
 import { useFlight } from '../state/flightStore.ts';
-import { en } from '../text/en.ts';
-import { metresPerSecond } from './format.ts';
+import { useGame } from '../state/gameStore.ts';
 
 /** How far the strongest burn is pulled, as a share of the width of the picture. */
 export const PULL_WIDTH = 0.42;
 
 /**
  * The whole picture is the control: press anywhere and pull in the direction of flight.
- * A hidden slider does the same for the keyboard and for screen readers.
+ * The slider in the plan panel does the same for thumbs, the keyboard and screen readers.
  */
 export function PullArea({ children }: { children: ReactNode }) {
+  const inFlight = useGame((s) => s.stage === 'flight');
   const deltaV = useFlight((s) => s.deltaV);
   const max = useFlight((s) => s.mission.burn.maxDeltaV);
-  const planning = useFlight((s) => s.phase === 'planning');
+  const planning = useFlight((s) => s.phase === 'planning') && inFlight;
   const setDeltaV = useFlight((s) => s.setDeltaV);
   const grip = useRef<{ x: number; deltaV: number } | null>(null);
 
@@ -38,20 +38,6 @@ export function PullArea({ children }: { children: ReactNode }) {
       onPointerUp={letGo}
       onPointerCancel={letGo}
     >
-      {planning && (
-        <input
-          id="push"
-          type="range"
-          className="sr-only"
-          aria-label={en.plan.control}
-          aria-valuetext={metresPerSecond(deltaV)}
-          min={0}
-          max={max}
-          step={1}
-          value={deltaV}
-          onChange={(event) => setDeltaV(event.target.valueAsNumber)}
-        />
-      )}
       {children}
     </div>
   );

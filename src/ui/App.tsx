@@ -1,5 +1,5 @@
 import { en } from '../text/en.ts';
-import { FlightView } from './FlightView.tsx';
+import { Game } from './Game.tsx';
 
 const canDraw = (() => {
   const context = document.createElement('canvas').getContext('webgl2');
@@ -9,5 +9,5 @@ const canDraw = (() => {
 
 export function App() {
   if (!canDraw) return <p className="p-6">{en.noGraphics}</p>;
-  return <FlightView />;
+  return <Game />;
 }

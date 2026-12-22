@@ -19,7 +19,9 @@ export function PathMarkers({ ref }: { ref: RefObject<HTMLDivElement | null> }) 
         <svg viewBox="-8 -8 16 16" className="mark size-4 stroke-danger stroke-2">
           <path d="M-5-5L5 5M5-5L-5 5" />
         </svg>
-        <span className="mark-label text-danger">{en.markers.falls}</span>
+        <span className="mark-label rounded-sm bg-ground/70 px-1 text-danger">
+          {en.markers.falls}
+        </span>
       </div>
       <div className="marker" data-marker="lowest" hidden>
         <Dot />

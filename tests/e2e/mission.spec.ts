@@ -1,11 +1,9 @@
-import { type Page, expect, test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { en } from '../../src/text/en.ts';
-
-const push = (page: Page) => page.getByRole('slider', { name: en.plan.control });
-const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+import { arrive, button, push } from './start.ts';
 
 test('a player drags the burn, commits and reaches orbit', async ({ page }) => {
-  await page.goto('/');
+  await arrive(page);
   await expect(page.getByText(en.plan.hint)).toBeVisible();
 
   // Grab the handle and pull it slowly to the right until the game says the orbit holds.
@@ -43,12 +41,11 @@ test('a player drags the burn, commits and reaches orbit', async ({ page }) => {
 });
 
 test('a push that is too weak falls back, using only the keyboard', async ({ page }) => {
-  await page.goto('/');
+  await arrive(page);
   await push(page).focus();
   for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight');
   await expect(push(page)).toHaveValue('3');
-  // Past the sound button to Commit.
-  await page.keyboard.press('Tab');
+  // Commit comes right after the control.
   await page.keyboard.press('Tab');
   await page.keyboard.press('Enter');
 
@@ -64,7 +61,7 @@ test('a push that is too weak falls back, using only the keyboard', async ({ pag
 });
 
 test('time can be paused, sped up and the panels hidden', async ({ page }) => {
-  await page.goto('/');
+  await arrive(page);
   await push(page).fill('205');
   await button(page, en.plan.commit).click();
   await button(page, en.time.pause).click();
@@ -87,6 +84,8 @@ test('time can be paused, sped up and the panels hidden', async ({ page }) => {
 test('people who ask for less motion get the same game with a still camera', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
+  // The launch film is all movement, so it is left out.
+  await button(page, en.title.launch).click({ timeout: 20000 });
   const from = page.locator('.pull-from');
   await expect(from).toBeVisible();
   const before = await from.boundingBox();

@@ -12,6 +12,9 @@ import { toScene } from './scale.ts';
 /** The marks that sit on the paths. The interface draws them; the scene only says where they are. */
 type MarkerId = 'craft' | 'burn' | 'highest' | 'lowest' | 'falls';
 
+/** Room a label needs, CSS pixels. */
+const LABEL = 140;
+
 /**
  * Moves page elements to places in the 3D scene, every frame and without React.
  * Each one also gets the direction of travel on the screen, so arrows can point along the path.
@@ -58,7 +61,8 @@ export function Markers({
       element.style.setProperty('--travel', `${turn.toFixed(3)}rad`);
       element.toggleAttribute('data-burning', burning);
       // Labels sit on the side facing away from the planet.
-      const outX = (point.x - centre.x) * size.width;
+      // Near the right edge they turn inwards, so they are never cut off.
+      const outX = (point.x - centre.x) * size.width * (x > size.width - LABEL ? -1 : 1);
       const outY = (centre.y - point.y) * size.height;
       const length = Math.hypot(outX, outY) || 1;
       element.style.setProperty('--out-x', (outX / length).toFixed(3));

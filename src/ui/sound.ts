@@ -70,6 +70,36 @@ export function createSounds(context: BaseAudioContext) {
         source.stop(context.currentTime + 0.2);
       };
     },
+    /** The launch film: a deep rumble that fades as the air gets thin. */
+    launch() {
+      const now = context.currentTime;
+      const source = context.createBufferSource();
+      source.buffer = noise;
+      source.loop = true;
+      const filter = context.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(90, now);
+      filter.frequency.linearRampToValueAtTime(420, now + 1);
+      filter.frequency.linearRampToValueAtTime(110, now + 5.5);
+      const gain = context.createGain();
+      gain.gain.setValueAtTime(0, now);
+      gain.gain.linearRampToValueAtTime(0.8, now + 0.5);
+      gain.gain.setValueAtTime(0.8, now + 2.4);
+      gain.gain.linearRampToValueAtTime(0.08, now + 5.8);
+      gain.gain.linearRampToValueAtTime(0, now + 6.4);
+      source.connect(filter).connect(gain).connect(output);
+      source.start(now);
+      source.stop(now + 6.5);
+      return () => {
+        gain.gain.cancelScheduledValues(context.currentTime);
+        gain.gain.setTargetAtTime(0, context.currentTime, 0.05);
+      };
+    },
+    /** The booster lets go. In space it would only be felt through the craft. */
+    separation() {
+      const thump = note(95, context.currentTime, 0.35, 0.4, 'triangle');
+      thump.frequency.exponentialRampToValueAtTime(40, context.currentTime + 0.3);
+    },
     success() {
       const now = context.currentTime;
       for (const [i, frequency] of [196, 392, 493.9, 587.3, 784].entries()) {
