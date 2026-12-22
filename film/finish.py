@@ -22,9 +22,31 @@ def clouds(width, height, seed):
     rng = np.random.default_rng(seed)
     total = np.zeros((height, width), np.float32)
     for k, cells in enumerate((3, 6, 12, 24)):
-        small = Image.fromarray((rng.random((cells, cells * 2)) * 255).astype(np.uint8))
+        small = Image.fromarray((rng.random((cells, cells * width // height)) * 255).astype(np.uint8))
         total += np.asarray(small.resize((width, height), Image.BICUBIC), np.float32) / 255 / 2**k
     return (total - total.min()) / np.ptp(total)
+
+
+def rolling(width, height, seed, zoom, centre=(0.5, 0.5), smear=0.05):
+    """The cloud texture, seen `zoom` times smaller around `centre`, smeared like a moving camera does."""
+    big = clouds(1024, 1024, seed)
+    y, x = np.mgrid[0 : height // 2, 0 : width // 2].astype(np.float32) * 2 / max(width, height)
+    cx, cy = centre[0] * width / max(width, height), centre[1] * height / max(width, height)
+    total = np.zeros_like(x)
+    for k in range(8):
+        z = zoom * (1 + smear * k / 8)
+        u, v = ((x - cx) * z * 700 + 512) % 1023, ((y - cy) * z * 700 + 512) % 1023
+        total += big[v.astype(int), u.astype(int)] / 8
+    small = Image.fromarray((np.clip(total, 0, 1) * 255).astype(np.uint8)).resize((width, height), Image.BICUBIC)
+    return np.asarray(small.filter(ImageFilter.GaussianBlur(3)), np.float32) / 255
+
+
+def tear(t, w, h, seed, strength):
+    """Cloud that falls away behind the rocket. t from 0 (all white) to 1 (clear)."""
+    centre = (0.47, 0.42)
+    near = rolling(w, h, seed, 0.5 + 2.2 * t * t, centre, 0.5)
+    far = rolling(w, h, seed + 1, 1.0 + 3.5 * t * t, centre, 0.3)
+    return np.clip((near * 0.8 + far * 0.7) * 1.7 + 0.75 - 2.5 * t, 0, 1)[..., None] ** 0.8 * strength
 
 
 def finish(source, frame):
@@ -41,11 +63,20 @@ def finish(source, frame):
     glow *= np.array([1.0, 0.74, 0.5], np.float32) if shot != 4 else 1.0
     big = np.asarray(Image.fromarray((np.clip(glow, 0, 1) * 255).astype(np.uint8)).resize((w, h), Image.BICUBIC), np.float32) / 255
     pic = 1 - (1 - pic) * (1 - np.clip(big * GLOW[shot] * 2, 0, 1))
-    if shot == 3 and frame < 113:
-        # The rocket leaves the cloud layer: white that tears open.
-        t = (frame - 102) / 11
-        fog = np.clip(clouds(w, h, 4) * 1.4 + 1.1 - 2.6 * t, 0, 1)[..., None] ** 0.8
-        pic = pic * (1 - fog) + np.array([0.80, 0.82, 0.86], np.float32) * fog
+    if shot == 3:
+        t = min(1, (frame - 102) / 40)
+        t = t * t * (3 - 2 * t)
+        # The light turns from the sunset on the ground to the white light of space.
+        pic *= np.array([1.08, 0.90, 0.75], np.float32) * (1 - t) + t
+        if frame < 116:
+            fog = tear((frame - 102) / 13, w, h, 4, 1.0)
+            pic = pic * (1 - fog) + np.array([0.93, 0.80, 0.71], np.float32) * fog
+    if 25 < frame < 41:
+        # Steam rolls over the camera and hides the cut.
+        there = min(1, (frame - 25) / 7) if frame < 35 else 1 - (frame - 34) / 7
+        fog = np.clip(rolling(w, h, 9, 1.4 - 0.03 * (frame - 25)) * 1.5 - 1.5 + 2.6 * there, 0, 1)[..., None] ** 1.2
+        shade = 0.72 + 0.28 * rolling(w, h, 21, 1.2 - 0.03 * (frame - 25))[..., None]
+        pic = pic * (1 - fog) + np.array([1.0, 0.86, 0.70], np.float32) * shade * fog
     y, x = np.mgrid[-1:1:h * 1j, -1:1:w * 1j].astype(np.float32)
     pic *= (1 - 0.16 * np.clip(x * x * 0.6 + y * y * 0.6, 0, 1.2) ** 1.5)[..., None]
     rng = np.random.default_rng(frame)

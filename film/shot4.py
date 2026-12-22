@@ -10,7 +10,7 @@ LETS_GO = 162
 
 
 def build(quality=64, width=1600):
-    s = reset(width, width * 9 // 16, quality)
+    s = reset(width, width * 16 // 9 if TALL else width * 9 // 16, quality)
     s.frame_start, s.frame_end = START, END
     s.view_settings.exposure = 0.2
     space.air(205e3, 1.1)
@@ -29,9 +29,17 @@ def build(quality=64, width=1600):
     stage, _ = rocket.booster(back)
     stage.location = (0, 0, -rocket.CRAFT_AT)
     ring = lathe('flash', [(1.80, rocket.BOOSTER + 0.02), (1.9, rocket.BOOSTER + 0.02)], None, stage, 96, False)
-    glow = material('flash', lambda n: n.add('ShaderNodeEmission', {'Color': (1, 0.75, 0.5), 'Strength': 1.0}))
+
+    def sparkle(n):
+        # Uneven bright points round the ring, where the bolts let go.
+        power = n.add('ShaderNodeValue')
+        power.name = 'power'
+        spots = n.span(n.noise(n.add('ShaderNodeTexCoord').outputs['Object'], 1.7, 3, 0.7), 0.53, 0.66, 0.02, 1)
+        return n.add('ShaderNodeEmission', {'Color': (1, 0.68, 0.4), 'Strength': n.math('MULTIPLY', power, spots)})
+
+    glow = material('flash', sparkle)
     ring.data.materials.append(glow)
-    shine = glow.node_tree.nodes['Emission'].inputs['Strength']
+    shine = glow.node_tree.nodes['power'].outputs[0]
 
     # Gas from the thrusters that push the booster away, and flakes of ice and foil.
     puffs = []
@@ -63,7 +71,7 @@ def build(quality=64, width=1600):
         go = Vector((random.uniform(-2.5, 0.8), math.cos(a) * random.uniform(0.4, 2.4), math.sin(a) * random.uniform(0.4, 2.4)))
         flakes.append((o, from_, go, random.uniform(-7, 7), random.uniform(-7, 7)))
 
-    cam = camera(42, (0, 0, 1), (0, 0, 0))
+    cam = camera(33 if TALL else 42, (0, 0, 1), (0, 0, 0))
     for f in range(START - 1, END + 2):
         t = max(0, (f - LETS_GO) / 24)
         gap = 0.9 * t + 1.5 * t * t
@@ -78,7 +86,7 @@ def build(quality=64, width=1600):
         puff.keyframe_insert('default_value', frame=f)
         for o, from_, go, r1, r2 in flakes:
             o.location = from_ + go * t; o.rotation_euler = (r1 * t, r2 * t, 0)
-            o.scale = (1, 1, 1) if f >= LETS_GO else (0, 0, 0)
+            o.scale = [min(1, max(0, (200 - f) / 12)) if f >= LETS_GO else 0] * 3
             o.keyframe_insert('location', frame=f); o.keyframe_insert('rotation_euler', frame=f); o.keyframe_insert('scale', frame=f)
         # From ahead and above, round to the side: the view in which the game takes over.
         u = min(1, max(0, (f - START) / (END - START - 4)))

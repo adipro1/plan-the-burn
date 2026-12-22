@@ -18,101 +18,27 @@ import {
   Vector3,
 } from 'three';
 import { clock } from '../state/flightStore.ts';
-import { EARTH_RADIUS, KM } from './scale.ts';
+import {
+  AIR_FRAGMENT,
+  AIR_TOP,
+  AIR_VERTEX,
+  GROUND_FRAGMENT,
+  GROUND_VERTEX,
+} from './earthShader.ts';
+import { createNoise } from './noise.ts';
+import { EARTH_RADIUS } from './scale.ts';
+import { SUN } from './sunlight.ts';
 
-/** From Earth to the Sun. The craft starts in daylight and flies towards the night. */
-const SUN = new Vector3(0.62, 0.42, -0.66).normalize();
-/** Height of the drawn air, km. Real air thins out too, it has no edge. */
-const AIR_TOP = 160;
 /** One turn of Earth against the stars, s. */
 const DAY = 86164;
 
-/** The highest latitude the orbit reaches, and the longitude below that point at the start, degrees. */
-const ORBIT_TILT = 52;
-const TOP_LONGITUDE = 13;
-
-const GROUND_VERTEX = /* glsl */ `
-  varying vec2 mapPlace;
-  varying vec3 normalOut;
-  varying vec3 place;
-  void main() {
-    mapPlace = uv;
-    normalOut = normalize(mat3(modelMatrix) * normal);
-    vec4 world = modelMatrix * vec4(position, 1.0);
-    place = world.xyz;
-    gl_Position = projectionMatrix * viewMatrix * world;
-  }`;
-
-const GROUND_FRAGMENT = /* glsl */ `
-  uniform sampler2D dayMap;
-  uniform sampler2D nightMap;
-  uniform sampler2D cloudMap;
-  uniform float loaded;
-  uniform vec3 sun;
-  varying vec2 mapPlace;
-  varying vec3 normalOut;
-  varying vec3 place;
-  void main() {
-    vec3 up = normalize(normalOut);
-    vec3 view = normalize(cameraPosition - place);
-    float height = dot(up, sun);
-    float light = smoothstep(-0.08, 0.35, height) * (0.25 + 0.75 * max(height, 0.0));
-    float dark = 1.0 - smoothstep(-0.18, 0.06, height);
-
-    vec3 ground = texture2D(dayMap, mapPlace).rgb;
-    float water = smoothstep(0.0, 0.06, ground.b - ground.r) * step(ground.r, 0.2);
-    // The sea is a little lighter and greyer from space than on the map.
-    ground = mix(ground, ground * 0.9 + vec3(0.004, 0.012, 0.028), water);
-    float cloud = texture2D(cloudMap, mapPlace).r * loaded;
-    cloud = smoothstep(0.22, 0.95, cloud);
-
-    vec3 color = ground * light * 1.55;
-    // The Sun mirrored in the sea.
-    float mirror = pow(max(dot(reflect(-sun, up), view), 0.0), 40.0);
-    color += vec3(1.0, 0.86, 0.66) * mirror * water * 0.35 * (1.0 - cloud) * step(0.0, height);
-    // Low sunlight turns clouds and ground warm.
-    vec3 sunlight = mix(vec3(1.0, 0.62, 0.4), vec3(1.0), smoothstep(0.0, 0.3, height));
-    color = mix(color, vec3(0.92) * light * 1.15, cloud * 0.92) * sunlight;
-
-    float cities = texture2D(nightMap, mapPlace).r * loaded;
-    color += vec3(1.0, 0.72, 0.42) * cities * dark * 2.0 * (1.0 - cloud * 0.8);
-    color += ground * dark * 0.012;
-
-    // Air over the ground: a blue veil that thickens towards the edge.
-    float edge = pow(1.0 - max(dot(up, view), 0.0), 2.6);
-    vec3 air = mix(vec3(0.9, 0.45, 0.25), vec3(0.28, 0.5, 0.95), smoothstep(-0.05, 0.3, height));
-    color += air * edge * smoothstep(-0.15, 0.4, height) * 0.6;
-
-    gl_FragColor = vec4(color, 1.0);
-    #include <tonemapping_fragment>
-    #include <colorspace_fragment>
-  }`;
-
-const AIR_VERTEX = /* glsl */ `
-  varying vec3 place;
-  void main() {
-    vec4 world = modelMatrix * vec4(position, 1.0);
-    place = world.xyz;
-    gl_Position = projectionMatrix * viewMatrix * world;
-  }`;
-
-/** How bright the air is depends on how low the line of sight passes over the ground. */
-const AIR_FRAGMENT = /* glsl */ `
-  uniform vec3 sun;
-  uniform float radius;
-  uniform float thickness;
-  varying vec3 place;
-  void main() {
-    vec3 ray = normalize(place - cameraPosition);
-    vec3 nearest = cameraPosition - ray * dot(cameraPosition, ray);
-    float height = (length(nearest) - radius) / thickness;
-    float haze = exp(-max(height, 0.0) * 5.5) * smoothstep(1.0, 0.75, height);
-    float sunHeight = dot(normalize(nearest), sun);
-    float lit = smoothstep(-0.25, 0.35, sunHeight);
-    vec3 color = mix(vec3(1.0, 0.5, 0.25), vec3(0.42, 0.66, 1.0), smoothstep(-0.15, 0.25, sunHeight));
-    gl_FragColor = vec4(color * haze * lit * 0.95, 1.0);
-    #include <colorspace_fragment>
-  }`;
+/**
+ * The highest latitude the orbit reaches, and the longitude below that point at the start,
+ * degrees. With these the flight begins over the Atlantic, looking north to Ireland, and the
+ * burn is over Poland.
+ */
+const ORBIT_TILT = 50.7;
+const TOP_LONGITUDE = 20;
 
 /** Turns the globe so that the flight plane is a real, tilted orbit passing over Europe. */
 function globeTurn(): Quaternion {
@@ -152,7 +78,12 @@ export function Earth({ detailed, onReady }: { detailed: boolean; onReady: () =>
           dayMap: { value: null },
           nightMap: { value: null },
           cloudMap: { value: null },
+          europeMap: { value: null },
+          atlanticMap: { value: null },
+          noiseMap: { value: createNoise() },
           loaded: { value: 0 },
+          sharp: { value: 0 },
+          cloudDrift: { value: 0 },
           sun: { value: SUN },
         },
         vertexShader: GROUND_VERTEX,
@@ -169,8 +100,6 @@ export function Earth({ detailed, onReady }: { detailed: boolean; onReady: () =>
         blending: AdditiveBlending,
         uniforms: {
           sun: { value: SUN },
-          radius: { value: EARTH_RADIUS },
-          thickness: { value: AIR_TOP * KM },
         },
         vertexShader: AIR_VERTEX,
         fragmentShader: AIR_FRAGMENT,
@@ -217,7 +146,12 @@ export function Earth({ detailed, onReady }: { detailed: boolean; onReady: () =>
       if (ground.uniforms['loaded']) ground.uniforms['loaded'].value = 1;
       if (gone) return;
       onReady();
-      if (!detailed) return;
+      // The sharp maps of the places the first flight passes. The film gives them time.
+      const [europe, atlantic] = await Promise.all([load('europe', true), load('atlantic', true)]);
+      show('europeMap', europe);
+      show('atlanticMap', atlantic);
+      if (ground.uniforms['sharp']) ground.uniforms['sharp'].value = 1;
+      if (!detailed || gone) return;
       show('dayMap', await load('day-4096', true));
     };
     // Without pictures the game still works, on a dark globe.
@@ -230,7 +164,10 @@ export function Earth({ detailed, onReady }: { detailed: boolean; onReady: () =>
     };
   }, [gl, ground, detailed, onReady]);
 
-  useFrame(() => {
+  useFrame((_, delta) => {
+    // Clouds move slowly over the ground, so the planet is never quite still.
+    const drift = ground.uniforms['cloudDrift'];
+    if (drift) drift.value += Math.min(delta, 0.1) * 0.000012;
     // Earth turns eastwards underneath the orbit, at its real speed.
     if (spin.current) spin.current.rotation.y = (clock.t / DAY) * 2 * Math.PI;
   });
@@ -240,12 +177,12 @@ export function Earth({ detailed, onReady }: { detailed: boolean; onReady: () =>
       <group quaternion={turn}>
         <group ref={spin}>
           <mesh material={ground}>
-            <sphereGeometry args={[EARTH_RADIUS, 192, 128]} />
+            <sphereGeometry args={[EARTH_RADIUS, 384, 192]} />
           </mesh>
         </group>
       </group>
       <mesh material={air}>
-        <sphereGeometry args={[EARTH_RADIUS + AIR_TOP * KM * 1.05, 192, 128]} />
+        <sphereGeometry args={[EARTH_RADIUS + AIR_TOP * 1.05, 192, 128]} />
       </mesh>
     </>
   );

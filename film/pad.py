@@ -85,11 +85,11 @@ def tower(parent):
     for k, (x, y, r) in enumerate(((3.4, -1.9, 0.17), (3.4, -1.4, 0.11), (3.4, -0.9, 0.2), (-3.4, 0.5, 0.14), (3.4, 0.2, 0.09))):
         beams(f'riser {k}', [((x, y, 0), (x, y, top - 4 * k))], r * 2, pale, g, 16)
     beams('top mast', [((0, 0, top), (0, 0, top + 15))], 0.35, grey, g, 10)
-    beams('crane', [((-4, 0, top + 2.6), (12, -3, top + 3.2), 0.5), ((0, 0, top + 6), (12, -3, top + 3.2), 0.12), ((0, 0, top + 6), (-4, 0, top + 2.6), 0.12)], 0.4, grey, g)
+    beams('crane', [((-4, 0, top + 2.6), (4.6, -1.2, top + 3.0), 0.5), ((0, 0, top + 6), (4.6, -1.2, top + 3.0), 0.12), ((0, 0, top + 6), (-4, 0, top + 2.6), 0.12)], 0.4, grey, g)
     lamp = material('lamp', lambda n: n.add('ShaderNodeEmission', {'Color': (1, 0.72, 0.42), 'Strength': 24.0}))
     boxes('lamps', [((x * 1.2, y * 1.2, f * FLOOR + 3.4), (0.3, 0.3, 0.16)) for f in range(1, COUNT, 2) for x, y in corners[:2]], lamp, g)
     red = material('red lamp', lambda n: n.add('ShaderNodeEmission', {'Color': (1, 0.03, 0.01), 'Strength': 60.0}))
-    boxes('red lamps', [((0, 0, top + 15.1), (0.4, 0.4, 0.4)), ((12, -3, top + 3.5), (0.3, 0.3, 0.3))], red, g)
+    boxes('red lamps', [((0, 0, top + 15.1), (0.4, 0.4, 0.4)), ((4.6, -1.2, top + 3.4), (0.3, 0.3, 0.3))], red, g)
     # Arms that reach the rocket. They swing away at lift-off.
     arms = []
     for z, reach in ((16.6, 6.6), (31.8, 6.6), (39.5, 6.2)):

@@ -46,7 +46,6 @@ export function PathMarkers({ ref }: { ref: RefObject<HTMLDivElement | null> }) 
         </div>
       </div>
       <div className="marker" data-marker="craft" hidden>
-        <div className="plume" />
         <svg viewBox="-8 -8 16 16" className="mark craft size-5 fill-text">
           <path d="M7 0L-5 5L-2 0L-5-5Z" />
         </svg>

@@ -1,5 +1,4 @@
 import { type PerspectiveCamera, Vector3 } from 'three';
-import type { Trajectory } from '../sim/flight.ts';
 import { stateAt } from '../sim/flight.ts';
 import { clock, useFlight } from '../state/flightStore.ts';
 import { useGame } from '../state/gameStore.ts';
@@ -20,11 +19,23 @@ interface Shot {
   sideways: number;
   /** Raised above the horizon, rad. */
   upwards: number;
+  /** Turned in the plane of flight, rad. */
+  lean: number;
 }
 
 const WIDE = { sideways: 0.1, upwards: 0.07 };
 const CLOSE = { sideways: -0.12, upwards: 0.42 };
-const CHASE = { sideways: -0.62, upwards: 0.3, height: 1.9 };
+/**
+ * Close to the spacecraft. `height` is again the height of the picture: about ten metres.
+ * The first is the view in which the launch film ends.
+ */
+const ARRIVAL = { height: 9.4e-6, sideways: 0.02, upwards: 0.25 };
+const BURN_VIEW = { height: 1.9e-5, sideways: -0.62, upwards: 0.2 };
+/** Seconds the camera stays with the craft, and how long it takes to back away or come close. */
+const ARRIVAL_HOLD = 0.9;
+const BACK_AWAY = 2.3;
+const COME_CLOSE = 0.95;
+const FOLLOW_AFTER = 0.55;
 /**
  * The title: the planet fills the screen, night and city lights on the left where the name
  * stands, day on the right. `right` and `up` move the picture, in scene units.
@@ -53,11 +64,16 @@ const MARGIN = 1.24;
  * reaches, so a stronger burn visibly opens up the planet. During the burn it rides along.
  */
 export class CameraDriver {
-  readonly #shot: Shot = { x: 0, y: 0, height: 0, sideways: 0, upwards: 0 };
-  readonly #wanted: Shot = { x: 0, y: 0, height: 0, sideways: 0, upwards: 0 };
+  readonly #shot: Shot = { x: 0, y: 0, height: 0, sideways: 0, upwards: 0, lean: 0 };
+  readonly #wanted: Shot = { x: 0, y: 0, height: 0, sideways: 0, upwards: 0, lean: 0 };
+  readonly #view: Shot = { x: 0, y: 0, height: 0, sideways: 0, upwards: 0, lean: 0 };
   readonly #target = new Vector3();
   #time = 0;
   #onTitle = false;
+  /** 0 at the craft, 1 at the view of the whole path. */
+  #zoom = 1;
+  #hold = 0;
+  #near: Pick<Shot, 'height' | 'sideways' | 'upwards'> = ARRIVAL;
   /** Share of the picture that the numbers cover at the top. */
   #covered = 0;
 
@@ -89,9 +105,6 @@ export class CameraDriver {
       rate = Infinity;
     } else if (phase === 'planning' || !flown || !flownPath) {
       this.#frame(aspect, motion.path);
-    } else if (phase === 'flying' && burn && clock.t < burn.cutoff) {
-      this.#follow(flown);
-      rate = 6;
     } else {
       this.#frame(aspect, flownPath);
       rate = 3.2;
@@ -99,32 +112,48 @@ export class CameraDriver {
 
     const shot = this.#shot;
     if (this.#onTitle && useGame.getState().stage !== 'title') {
-      // The film lies in between, so there is nothing to glide from.
+      // The flight opens on the craft, where the film ends.
       this.#onTitle = false;
       rate = Infinity;
+      this.#near = ARRIVAL;
+      this.#zoom = 0;
+      this.#hold = ARRIVAL_HOLD;
     }
     // The first picture is right at once.
     const share = shot.height === 0 || rate === Infinity ? 1 : 1 - Math.exp(-rate * seconds);
     for (const key of ['x', 'y', 'height', 'sideways', 'upwards'] as const) {
       shot[key] += (this.#wanted[key] - shot[key]) * share;
     }
-    const shake = burning && !lessMotion.matches ? shot.height * 0.0022 : 0;
+    const view = this.#approach(shot, motion, seconds);
+    const shake = burning && !lessMotion.matches ? view.height * 0.0022 : 0;
     this.#target.set(
-      shot.x + shake * Math.sin(this.#time * 71),
-      shot.y + shake * Math.sin(this.#time * 93 + 1),
+      view.x + shake * Math.sin(this.#time * 71),
+      view.y + shake * Math.sin(this.#time * 93 + 1),
       0,
     );
     if (this.#onTitle) {
       const { right, up } = aspect > 1.2 ? TITLE_WIDE : TITLE_TALL;
       this.#target.set(-Math.cos(shot.sideways) * right, up, Math.sin(shot.sideways) * right);
     }
-    const distance = shot.height / 2 / HALF_VIEW;
-    const flat = Math.cos(shot.upwards) * distance;
+    const distance = view.height / 2 / HALF_VIEW;
+    const flat = Math.cos(view.upwards) * distance;
+    // `lean` turns the whole picture, so that the ground under the craft is always below.
+    const right = -Math.sin(view.sideways) * flat;
+    const up = Math.sin(view.upwards) * distance;
+    const cos = Math.cos(view.lean);
+    const sin = Math.sin(view.lean);
     camera.position.set(
-      this.#target.x - Math.sin(shot.sideways) * flat,
-      this.#target.y + Math.sin(shot.upwards) * distance,
-      -Math.cos(shot.sideways) * flat,
+      this.#target.x + right * cos - up * sin,
+      this.#target.y + right * sin + up * cos,
+      -Math.cos(view.sideways) * flat,
     );
+    camera.up.set(-sin, cos, 0);
+    // Close to the craft the ground is only 200 km away.
+    const near = Math.min(0.2, Math.max(0.02, distance * 0.1));
+    if (camera.near !== near) {
+      camera.near = near;
+      camera.updateProjectionMatrix();
+    }
     camera.lookAt(this.#target);
     // The marks on the page are placed before the picture is drawn, so they need this now.
     camera.updateMatrixWorld();
@@ -161,14 +190,51 @@ export class CameraDriver {
     wanted.upwards = CLOSE.upwards + (WIDE.upwards - CLOSE.upwards) * wide;
   }
 
-  #follow(flown: Trajectory): void {
-    const { state } = stateAt(flown, clock.t);
-    const wanted = this.#wanted;
-    wanted.x = state.x * KM;
-    wanted.y = state.y * KM;
-    wanted.height = CHASE.height;
-    wanted.sideways = CHASE.sideways;
-    wanted.upwards = CHASE.upwards;
+  /**
+   * Goes between the craft and the whole path. The picture grows a million times on the way,
+   * so it grows by the same factor every moment, and the craft never leaves it.
+   */
+  #approach(far: Shot, motion: PlanMotion, seconds: number): Shot {
+    const { phase, flown, planned, deltaV } = useFlight.getState();
+    const { stage } = useGame.getState();
+    if (stage === 'title' || lessMotion.matches) return far;
+    const burn = flown?.burns.at(-1);
+    let close = false;
+    if (stage === 'launch') {
+      // The film covers the scene, which already waits in its first view.
+      this.#zoom = 0;
+      this.#hold = ARRIVAL_HOLD;
+      this.#near = ARRIVAL;
+    } else if (phase === 'flying' && burn && clock.t < burn.cutoff) {
+      if (this.#zoom > 0.5) this.#near = BURN_VIEW;
+      this.#hold = FOLLOW_AFTER;
+      close = true;
+    } else if (phase === 'planning' && (deltaV > 0 || motion.speed !== 0)) {
+      // The player has already started: do not make them wait.
+      this.#hold = 0;
+    }
+    if (close) this.#zoom = Math.max(0, this.#zoom - seconds / COME_CLOSE);
+    else if (this.#hold > 0) this.#hold -= seconds;
+    else this.#zoom = Math.min(1, this.#zoom + seconds / BACK_AWAY);
+    if (this.#zoom === 1) return far;
+
+    const { state } = stateAt(flown ?? planned, clock.t);
+    const near = this.#near;
+    // It leaves gently and arrives gently.
+    const way = smooth(this.#zoom);
+    const height = Math.exp(Math.log(near.height) * (1 - way) + Math.log(far.height) * way);
+    const share = (height - near.height) / (far.height - near.height);
+    // Turning with the way out keeps the horizon calm while the planet comes into view.
+    const turn = smooth((way - 0.55) / 0.45);
+    const drift = 0.05 * Math.sin(this.#time * 0.35) * (1 - way);
+    const view = this.#view;
+    view.x = state.x * KM + (far.x - state.x * KM) * share;
+    view.y = state.y * KM + (far.y - state.y * KM) * share;
+    view.height = height;
+    view.lean = Math.atan2(-state.x, state.y) * (1 - turn);
+    view.sideways = near.sideways + drift + (far.sideways - near.sideways) * turn;
+    view.upwards = near.upwards + (far.upwards - near.upwards) * turn;
+    return view;
   }
 }
 

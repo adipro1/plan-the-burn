@@ -71,6 +71,8 @@
 }
 .craft {
   rotate: var(--travel);
+  opacity: var(--away);
+  transition: opacity 0.4s;
 }
 
 /* The burn control: a handle pulled out of the path. The whole picture can be dragged. */
@@ -148,39 +150,8 @@
   }
 }
 
-/* The engine's exhaust, behind the craft. */
-.plume {
-  position: absolute;
-  top: -15px;
-  right: 0;
-  width: 130px;
-  height: 30px;
-  visibility: hidden;
-  transform-origin: 100% 50%;
-  rotate: var(--travel);
-  background: radial-gradient(
-    ellipse 100% 50% at 100% 50%,
-    #fff 0%,
-    rgb(255 236 214 / 0.85) 18%,
-    rgb(255 214 170 / 0.3) 50%,
-    transparent 100%
-  );
-}
-[data-burning] .plume {
-  visibility: visible;
-  animation: flicker 0.09s linear infinite alternate;
-}
-@keyframes flicker {
-  from {
-    scale: 1 1;
-  }
-  to {
-    scale: 0.82 0.8;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
-  .pull-invite,
-  [data-burning] .plume {
+  .pull-invite {
     animation: none;
   }
 }

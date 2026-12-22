@@ -7,11 +7,13 @@ import type { State } from '../sim/state.ts';
 import { type Trajectory, stateAt } from '../sim/flight.ts';
 import { clock, useFlight } from '../state/flightStore.ts';
 import type { PlanMotion } from './motion.ts';
-import { toScene } from './scale.ts';
+import { KM, toScene } from './scale.ts';
 
 /** The marks that sit on the paths. The interface draws them; the scene only says where they are. */
 type MarkerId = 'craft' | 'burn' | 'highest' | 'lowest' | 'falls';
 
+/** The craft is drawn as a mark from this distance on, scene units. */
+const MARK_FROM = 0.0015;
 /** Room a label needs, CSS pixels. */
 const LABEL = 140;
 
@@ -42,7 +44,6 @@ export function Markers({
     const craft = stateAt(flown ?? planned, clock.t).state;
     // Once the craft flies, the marks of the plan would only get in the way.
     const places: Places = phase === 'planning' ? { ...cache.places, craft } : { craft };
-    const burning = flown?.burns.some((b) => b.ignition <= clock.t && clock.t < b.cutoff) ?? false;
     centre.set(0, 0, 0).project(camera);
     for (const element of container.current?.querySelectorAll<HTMLElement>('[data-marker]') ?? []) {
       const place = places[element.dataset['marker'] as MarkerId];
@@ -59,7 +60,13 @@ export function Markers({
       const turn = Math.atan2((point.y - ahead.y) * size.height, (ahead.x - point.x) * size.width);
       element.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
       element.style.setProperty('--travel', `${turn.toFixed(3)}rad`);
-      element.toggleAttribute('data-burning', burning);
+      // Close up the spacecraft itself is drawn, so its mark steps aside.
+      element.style.setProperty(
+        '--away',
+        ahead.set(place.x * KM, place.y * KM, 0).distanceTo(camera.position) < MARK_FROM
+          ? '0'
+          : '1',
+      );
       // Labels sit on the side facing away from the planet.
       // Near the right edge they turn inwards, so they are never cut off.
       const outX = (point.x - centre.x) * size.width * (x > size.width - LABEL ? -1 : 1);

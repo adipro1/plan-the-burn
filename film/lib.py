@@ -1,5 +1,6 @@
 """Small helpers for building the launch film in Blender. Lengths are metres, z is up."""
 import math
+import os
 import sys
 import time
 import random
@@ -9,6 +10,10 @@ sys.path[:0] = ['/tmp/film/py']
 import bpy  # must come first: it brings the other Blender modules
 import bmesh
 from mathutils import Matrix, Vector
+
+
+# The upright version for phones: TALL=1 python3 shot1.py ...
+TALL = bool(os.environ.get('TALL'))
 
 
 def reset(width=1600, height=900, samples=64):

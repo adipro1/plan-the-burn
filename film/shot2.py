@@ -8,7 +8,7 @@ RELEASE = 38
 
 
 def build(smoke_folder, quality=64, width=1600):
-    s = reset(width, width * 9 // 16, quality)
+    s = reset(width, width * 16 // 9 if TALL else width * 9 // 16, quality)
     s.cycles.volume_bounces = 6
     s.cycles.volume_step_rate = 2.5
     s.cycles.volume_max_steps = 140
@@ -18,8 +18,8 @@ def build(smoke_folder, quality=64, width=1600):
     pad.site(); pad.deck(); _, arms = pad.tower(None); pad.lagoon()
     ship = empty('ship')
     rocket.booster(ship); rocket.fairing(ship)
-    plume, move, power = fire.flame(ship, 48, 1.75, 1.0)
-    light = [fire.lamp((0, 0, -9), 3.0e6, parent=ship), fire.lamp((0, -3, 1), 6e5, parent=ship)]
+    plume, move, power = fire.flame(ship, 44, 1.15, 0.15, 0.14)
+    light = [fire.lamp((0, 0, -9), 1.0e6, parent=ship), fire.lamp((0, -3, 1), 2.2e5, parent=ship)]
     glow = [fire.lamp((x, 0, 3), 1.6e6, (1, 0.42, 0.14), 3) for x in (-15, 15)]
     cloud = fire.smoke(smoke_folder, 100, 1.6, 1.1, clear=7, rough=0.8)
     bpy.data.materials['smoke'].node_tree.nodes['limit'].outputs[0].default_value = 1.0
@@ -42,7 +42,7 @@ def build(smoke_folder, quality=64, width=1600):
         # The operator follows a little late.
         late = lift(f - 7)
         shake = 0.05 * math.sin(f * 2.1) + 0.04 * math.sin(f * 3.7)
-        aim(cam, (90, -1230, 3.0), (shake, 0, 31 + late * 0.9 + shake * 0.7))
+        aim(cam, (90, -1230, 3.0), (shake, 0, (56 if TALL else 31) + late * 0.9 + shake * 0.7))
         cam.keyframe_insert('rotation_quaternion', frame=f)
     s.render.use_motion_blur = True
     s.render.motion_blur_shutter = 0.5

@@ -1,38 +1,131 @@
-import { useMemo } from 'react';
-import { BufferGeometry, Color, Float32BufferAttribute } from 'three';
-import { createRandom } from '../sim/rng.ts';
+import { useEffect, useMemo } from 'react';
+import {
+  AdditiveBlending,
+  BufferGeometry,
+  Color,
+  Float32BufferAttribute,
+  Matrix4,
+  ShaderMaterial,
+} from 'three';
+import { SUN } from './sunlight.ts';
 
-const COUNT = 1400;
-const DISTANCE = 220;
+const DISTANCE = 200;
+/** The tilt of the Milky Way and the ecliptic against the scene is free to choose. */
+const TURN = new Matrix4().makeRotationX(0.9).multiply(new Matrix4().makeRotationZ(1.1));
 
-/** A quiet, invented sky. It is there so that camera movement can be felt. */
+const STAR_VERTEX = /* glsl */ `
+  attribute vec3 color;
+  attribute float size;
+  uniform float pixels;
+  varying vec3 light;
+  void main() {
+    light = color;
+    gl_Position = projectionMatrix * viewMatrix * vec4(position + cameraPosition, 1.0);
+    gl_PointSize = size * pixels;
+  }`;
+const STAR_FRAGMENT = /* glsl */ `
+  varying vec3 light;
+  void main() {
+    float r = length(gl_PointCoord - 0.5) * 2.0;
+    gl_FragColor = vec4(light * exp(-r * r * 4.0), 1.0);
+  }`;
+
+const SUN_VERTEX = /* glsl */ `
+  uniform vec3 sun;
+  varying vec2 at;
+  void main() {
+    at = position.xy;
+    vec4 middle = viewMatrix * vec4(sun * ${DISTANCE.toFixed(1)} + cameraPosition, 1.0);
+    middle.xy += position.xy * ${(DISTANCE * 0.16).toFixed(1)};
+    gl_Position = projectionMatrix * middle;
+  }`;
+const SUN_FRAGMENT = /* glsl */ `
+  varying vec2 at;
+  void main() {
+    float r = length(at) * 0.16;
+    float disc = smoothstep(0.0058, 0.0044, r);
+    float glare = 0.0009 / (r * r + 0.0009) * 0.5 + 0.02 * exp(-r * 22.0);
+    glare *= smoothstep(0.16, 0.08, r);
+    gl_FragColor = vec4(vec3(1.0, 0.95, 0.88) * (disc * 60.0 + glare), 1.0);
+  }`;
+
+/** The real stars that an eye can see, about five thousand of them, and the Sun. */
 export function Stars() {
-  const geometry = useMemo(() => {
-    const random = createRandom(7);
-    const positions: number[] = [];
-    const colors: number[] = [];
-    const color = new Color();
-    for (let i = 0; i < COUNT; i++) {
-      const z = random() * 2 - 1;
-      const angle = random() * 2 * Math.PI;
-      const flat = Math.sqrt(1 - z * z);
-      positions.push(
-        flat * Math.cos(angle) * DISTANCE,
-        flat * Math.sin(angle) * DISTANCE,
-        z * DISTANCE,
-      );
-      const light = 0.12 + 0.75 * random() ** 6;
-      color.setRGB(light, light * 0.98, light * 0.94);
-      colors.push(color.r, color.g, color.b);
-    }
-    const stars = new BufferGeometry();
-    stars.setAttribute('position', new Float32BufferAttribute(positions, 3));
-    stars.setAttribute('color', new Float32BufferAttribute(colors, 3));
-    return stars;
-  }, []);
-  return (
-    <points geometry={geometry}>
-      <pointsMaterial size={1.6} sizeAttenuation={false} vertexColors depthWrite={false} />
-    </points>
+  const geometry = useMemo(() => new BufferGeometry(), []);
+  const material = useMemo(
+    () =>
+      new ShaderMaterial({
+        uniforms: { pixels: { value: Math.min(window.devicePixelRatio, 2) } },
+        vertexShader: STAR_VERTEX,
+        fragmentShader: STAR_FRAGMENT,
+        blending: AdditiveBlending,
+        transparent: true,
+        depthWrite: false,
+      }),
+    [],
   );
+  const sun = useMemo(
+    () =>
+      new ShaderMaterial({
+        uniforms: { sun: { value: SUN } },
+        vertexShader: SUN_VERTEX,
+        fragmentShader: SUN_FRAGMENT,
+        blending: AdditiveBlending,
+        transparent: true,
+        depthWrite: false,
+      }),
+    [],
+  );
+  useEffect(() => {
+    let gone = false;
+    const run = async () => {
+      const answer = await fetch(`${import.meta.env.BASE_URL}stars.bin`);
+      if (!answer.ok) throw new Error(String(answer.status));
+      const data = new DataView(await answer.arrayBuffer());
+      if (!gone) fill(geometry, data);
+    };
+    run().catch((error: unknown) => console.warn('The stars could not be loaded.', error));
+    return () => {
+      gone = true;
+    };
+  }, [geometry]);
+  return (
+    <>
+      <points geometry={geometry} material={material} frustumCulled={false} renderOrder={-2} />
+      <mesh material={sun} frustumCulled={false} renderOrder={-1}>
+        <planeGeometry args={[2, 2]} />
+      </mesh>
+    </>
+  );
+}
+
+/** Six bytes a star: two angles, brightness and colour. See scripts/build-stars.py. */
+function fill(geometry: BufferGeometry, data: DataView): void {
+  const positions: number[] = [];
+  const colors: number[] = [];
+  const sizes: number[] = [];
+  const color = new Color();
+  for (let i = 0; i + 6 <= data.byteLength; i += 6) {
+    const lon = (data.getUint16(i, true) / 65535) * 2 * Math.PI;
+    const lat = ((data.getInt16(i + 2, true) / 32767) * Math.PI) / 2;
+    const magnitude = data.getUint8(i + 4) / 32 - 1.5;
+    const hue = data.getUint8(i + 5) / 100 - 0.4;
+    positions.push(
+      DISTANCE * Math.cos(lat) * Math.cos(lon),
+      DISTANCE * Math.sin(lat),
+      -DISTANCE * Math.cos(lat) * Math.sin(lon),
+    );
+    // Real brightness differs a thousand times; the eye sees much less than that.
+    const light = 0.95 * 10 ** (-0.4 * 0.62 * (magnitude - 0.5));
+    color.setRGB(
+      Math.min(1, 0.72 + 0.32 * hue),
+      0.86 - 0.08 * Math.abs(hue - 0.4),
+      Math.min(1, 1.08 - 0.42 * hue),
+    );
+    colors.push(color.r * light, color.g * light, color.b * light);
+    sizes.push(1.7 + 2.2 * Math.min(1.4, light));
+  }
+  geometry.setAttribute('position', new Float32BufferAttribute(positions, 3).applyMatrix4(TURN));
+  geometry.setAttribute('color', new Float32BufferAttribute(colors, 3));
+  geometry.setAttribute('size', new Float32BufferAttribute(sizes, 1));
 }

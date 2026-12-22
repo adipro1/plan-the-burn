@@ -11,7 +11,7 @@ START, END = 102, 148
 
 def height(f):
     """Metres above the sea."""
-    return 8000 + 62000 * max(0, (f - START) / (END - START)) ** 1.5
+    return 28000 + 47000 * max(0, (f - START) / (END - START)) ** 1.5
 
 
 def column(ship, bend):
@@ -34,7 +34,7 @@ def column(ship, bend):
         edge = n.add('ShaderNodeLayerWeight', {'Blend': 0.5}).outputs['Facing']
         solid = n.span(n.math('ADD', edge, n.math('MULTIPLY', n.math('SUBTRACT', big, 0.5), 1.6)), 0.95, 0.35)
         behind = n.math('MULTIPLY', n.add('ShaderNodeSeparateXYZ', {0: at}).outputs[2], -1.0)
-        solid = n.math('MULTIPLY', solid, n.span(behind, 90, 500, 0, 0.75))
+        solid = n.math('MULTIPLY', solid, n.math('MULTIPLY', n.span(behind, 70, 260, 0, 0.8), n.span(behind, 8500, 4000)))
         fire_ = n.math('MULTIPLY', n.span(behind, 210, 60), 5.0)
         white = principled(n, n.mix(big, (0.6, 0.6, 0.63), (0.95, 0.94, 0.92)), 1.0, 0, n.bump(n.math('MULTIPLY_ADD', small, 0.4, big), 9.0, 1.0), emission_color=(1, 0.45, 0.16), emission_strength=fire_)
         return n.add('ShaderNodeMixShader', {0: solid, 1: n.add('ShaderNodeBsdfTransparent'), 2: white})
@@ -43,7 +43,7 @@ def column(ship, bend):
 
 
 def build(quality=64, width=1600):
-    s = reset(width, width * 9 // 16, quality)
+    s = reset(width, width * 16 // 9 if TALL else width * 9 // 16, quality)
     s.frame_start, s.frame_end = START, END
     ship = empty('ship')
     rocket.booster(ship); rocket.fairing(ship)
@@ -55,6 +55,7 @@ def build(quality=64, width=1600):
     sun(light, 8.0, (1, 0.96, 0.9), 0.53)
     # A small bright core, and around it the wide, faint veil that exhaust becomes in thin air.
     _, move, _ = fire.flame(ship, 16, 1.5, 0.11, 0.05, 'core', 1.2)
+    warm = fire.lamp((0, 0, -3), 2e5, (1, 0.5, 0.22), 1.5, ship)
     veil = lathe('veil', [(0, 0)] + [(2 + 26 * (k / 20) ** 0.75, -90 * k / 20) for k in range(21)] + [(0, -90)], None, ship, 48)
     def gas(n):
         at = n.add('ShaderNodeTexCoord').outputs['Object']
@@ -63,8 +64,10 @@ def build(quality=64, width=1600):
         r = n.math('SQRT', n.math('ADD', n.math('POWER', p.outputs[0], 2.0), n.math('POWER', p.outputs[1], 2.0)))
         out = n.math('DIVIDE', r, n.math('MULTIPLY_ADD', n.math('POWER', down, 0.75), 26.0, 2.0))
         soft = n.math('POWER', n.math('SUBTRACT', 1.0, out, clamp=True), 1.8)
+        # The edge of the plume, where the shock wave shines.
+        shell = n.math('MULTIPLY', n.math('MULTIPLY', n.span(out, 0.72, 0.92), n.span(out, 1.0, 0.94)), 0.55)
         fade = n.math('EXPONENT', n.math('MULTIPLY', down, -5.0))
-        return None, n.add('ShaderNodeEmission', {'Color': (1.0, 0.66, 0.42), 'Strength': n.math('MULTIPLY', n.math('MULTIPLY', soft, fade), 0.10)})
+        return None, n.add('ShaderNodeEmission', {'Color': n.mix(n.span(down, 0.0, 0.25), (1.0, 0.6, 0.35), (0.62, 0.74, 1.0)), 'Strength': n.math('MULTIPLY', n.math('MULTIPLY', n.math('ADD', soft, shell), fade), 0.075)})
     veil.data.materials.append(material('veil', gas))
     veil.visible_shadow = False
     trail, flow = column(ship, 0.000022)
