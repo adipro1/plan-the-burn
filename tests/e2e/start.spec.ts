@@ -56,6 +56,25 @@ test('naming the agency is offered after success and survives a reload', async (
   await expect(button(page, en.result.next)).toBeHidden();
 });
 
+test('the game also runs inside another page, as on itch.io', async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 412, height: 800 });
+  await page.setContent(
+    `<iframe src="${baseURL}" allow="autoplay; fullscreen" style="position:fixed;inset:0;width:100%;height:100%;border:0"></iframe>`,
+  );
+  const game = page.frameLocator('iframe');
+  const press = (name: string) => game.getByRole('button', { name, exact: true });
+  await press(en.title.launch).click({ timeout: 20000 });
+  await press(en.launch.skip).click();
+  await game.getByRole('slider').fill('205');
+  await press(en.plan.commit).click();
+  await press(en.result.next).click({ timeout: 30000 });
+  await game.getByLabel(en.naming.field).fill('Nordlicht');
+  await press(en.naming.done).click();
+  await expect(game.getByRole('heading', { name: 'Nordlicht' })).toBeVisible();
+  // The link of the inner page would be the wrong one to share.
+  await expect(press(en.founded.copy)).toBeHidden();
+});
+
 test('a broken save does not stop the game', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('plan-the-burn', '{"version":1,"agency":'));
   await arrive(page);

@@ -4,6 +4,8 @@ import { defineConfig } from 'vitest/config';
 import { GAME_NAME } from './src/text/en.ts';
 
 export default defineConfig({
+  // Relative addresses, so the built game also runs from a subfolder, as on itch.io.
+  base: './',
   plugins: [
     react(),
     tailwindcss(),

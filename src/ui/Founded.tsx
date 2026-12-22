@@ -31,9 +31,7 @@ export function FoundedPanel() {
       <p className="hidden max-w-prose flex-1 basis-72 md:block">{en.founded.end}</p>
       <p className="basis-full md:hidden">{en.founded.phone}</p>
       <div className="flex w-full flex-wrap items-center gap-3 md:w-auto">
-        <div className="contents md:hidden">
-          <ShareButtons />
-        </div>
+        <div className="contents md:hidden">{!embedded && <ShareButtons />}</div>
         <SideButton onClick={() => setCredits(true)}>{en.credits.open}</SideButton>
         <MainButton onClick={flyAgain}>{en.founded.again}</MainButton>
       </div>
@@ -41,6 +39,12 @@ export function FoundedPanel() {
     </section>
   );
 }
+
+/**
+ * Inside another page, such as itch.io, the game only knows its own hidden address. Sharing
+ * that would give out a wrong link, so the buttons are left out there.
+ */
+const embedded = window.self !== window.top;
 
 function ShareButtons() {
   const [result, setResult] = useState<'copied' | 'notCopied' | null>(null);
