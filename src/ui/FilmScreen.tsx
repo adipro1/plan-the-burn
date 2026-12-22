@@ -15,6 +15,7 @@ const DISSOLVE = 700;
 export function FilmScreen() {
   const stage = useGame((s) => s.stage);
   const arrive = useGame((s) => s.arrive);
+  const skipFilm = useGame((s) => s.skipFilm);
   const ready = useGame((s) => s.ready);
   const muted = useFlight((s) => s.muted);
   const [over, setOver] = useState(false);
@@ -35,14 +36,14 @@ export function FilmScreen() {
       if (film.currentTime === 0) arrive();
     }, PATIENCE * 1000);
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') arrive();
+      if (event.key === 'Escape') skipFilm();
     };
     window.addEventListener('keydown', onKey);
     return () => {
       clearTimeout(wait);
       window.removeEventListener('keydown', onKey);
     };
-  }, [stage, arrive]);
+  }, [stage, arrive, skipFilm]);
 
   useEffect(() => {
     if (stage === 'title' || stage === 'launch') return;
@@ -78,7 +79,7 @@ export function FilmScreen() {
       {stage === 'launch' && (
         <button
           type="button"
-          onClick={arrive}
+          onClick={skipFilm}
           className="group absolute inset-0 flex w-full cursor-pointer items-end justify-end p-5 outline-none"
         >
           <span className="rounded-sm px-4 py-2.5 text-text/80 outline-offset-3 [text-shadow:0_0_8px_rgb(0_0_0/0.8)] group-hover:text-text group-focus-visible:outline-2">

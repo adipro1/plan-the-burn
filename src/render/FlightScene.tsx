@@ -31,6 +31,8 @@ import { EARTH_RADIUS } from './scale.ts';
 
 const SHARPEST = 2;
 const COARSEST = 0.75;
+/** Only for computers that would otherwise show less than 20 pictures a second. */
+const ROUGH = 0.5;
 /** One step down in sharpness. */
 const LESS = 0.75;
 /** No lines are drawn while the camera is nearer to the craft than this, m. */
@@ -185,11 +187,21 @@ function Projector({ overlay }: { overlay: Scene }) {
 function Sharpness() {
   const setDpr = useThree((s) => s.setDpr);
   const gl = useThree((s) => s.gl);
-  const watch = useRef({ frames: 0, seconds: 0, wait: 2, stage: '', easy: 0, raises: 2, slow: 0 });
+  const watch = useRef({
+    frames: 0,
+    seconds: 0,
+    wait: 2,
+    stage: '',
+    easy: 0,
+    raises: 2,
+    slow: 0,
+    long: 0,
+  });
   useFrame((_, delta) => {
     const { current } = watch;
-    // Leave out hidden tabs and other long breaks.
-    if (delta > 0.5) return;
+    // One long break is a hidden tab or a picture being loaded. Several in a row are a slow computer.
+    current.long = delta > 0.5 ? current.long + 1 : 0;
+    if (current.long === 1) return;
     const { stage } = useGame.getState();
     if (stage !== current.stage)
       Object.assign(current, { stage, wait: 1.2, frames: 0, seconds: 0 });
@@ -211,9 +223,11 @@ function Sharpness() {
       }
     }
     current.easy = perSecond > 56 ? current.easy + 1 : 0;
-    if (perSecond < 45 && now > COARSEST) {
+    // Far too slow: go down in one step, and further than usual.
+    const coarsest = perSecond < 20 ? ROUGH : COARSEST;
+    if (perSecond < 45 && now > coarsest) {
       current.slow = perSecond;
-      setDpr(Math.max(COARSEST, now * LESS));
+      setDpr(Math.max(coarsest, now * Math.min(LESS, Math.sqrt(perSecond / 30))));
     } else if (current.easy >= 5 && current.raises > 0) {
       const sharpest = Math.min(SHARPEST, window.devicePixelRatio);
       if (now >= sharpest) return;

@@ -11,11 +11,14 @@ export interface GameStore {
   readonly ready: boolean;
   /** The camera has backed away from the craft and shows the whole path. */
   readonly settled: boolean;
+  /** The player skipped the film, so the first view is short too. */
+  readonly hurried: boolean;
   readonly agency: string | null;
   setReady: () => void;
   settle: (settled: boolean) => void;
   launch: () => void;
   arrive: () => void;
+  skipFilm: () => void;
   askForName: () => void;
   found: (name: string) => void;
   flyAgain: () => void;
@@ -46,6 +49,7 @@ export const useGame = create<GameStore>()((set, get) => ({
   stage: 'title',
   ready: false,
   settled: false,
+  hurried: false,
   agency: load().agency,
 
   setReady: () => set({ ready: true }),
@@ -57,6 +61,9 @@ export const useGame = create<GameStore>()((set, get) => ({
   },
   arrive: () => {
     if (get().stage === 'launch') set({ stage: 'flight' });
+  },
+  skipFilm: () => {
+    if (get().stage === 'launch') set({ stage: 'flight', hurried: true });
   },
   askForName: () => {
     const won = useFlight.getState().flownOutcome?.verdict === 'good';

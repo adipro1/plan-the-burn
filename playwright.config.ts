@@ -6,6 +6,8 @@ const executablePath = process.env.CHROMIUM_PATH;
 export default defineConfig({
   testDir: 'tests/e2e',
   reporter: 'list',
+  // Two whole flights need this long on a computer without a graphics card.
+  timeout: 90000,
   use: { baseURL: 'http://localhost:4173' },
   projects: [
     {

@@ -83,9 +83,13 @@ export const GROUND_FRAGMENT = /* glsl */ `
     vec2 slant = vec2(dot(view, east), dot(view, north)) / max(facing, 0.2) * 0.006 * metres;
     vec2 lean = vec2(dot(sun, east), dot(sun, north)) / max(height, 0.16) * 0.006 * metres;
     float cloud = cover(cloudPlace + slant, fine) * loaded;
-    float shadow = cover(cloudPlace + lean, fine) * loaded;
-    // Light from the side: the flank that faces the Sun is brighter.
-    float towards = cover(cloudPlace + slant + normalize(lean + 1e-9) * mix(0.0016, 0.0004, fine) * vec2(0.5, 1.0), fine);
+    // Where the Sun does not shine, shadows and relief cannot be seen, so they cost nothing there.
+    float shadow = 0.0, towards = cloud;
+    if (height > -0.09) {
+      shadow = cover(cloudPlace + lean, fine) * loaded;
+      // Light from the side: the flank that faces the Sun is brighter.
+      towards = cover(cloudPlace + slant + normalize(lean + 1e-9) * mix(0.0016, 0.0004, fine) * vec2(0.5, 1.0), fine);
+    }
     float relief = clamp(0.5 + (cloud - towards) * 0.9, 0.0, 1.0);
 
     // The Sun is a disc and the air bends its light, so it fades out softly and red.
@@ -125,11 +129,13 @@ export const GROUND_FRAGMENT = /* glsl */ `
     }
 
     float dark = 1.0 - smoothstep(-0.16, 0.02, height);
-    float cities = texture2D(nightMap, mapPlace).r * loaded;
-    // Big cities break up into streets and quarters instead of one white patch.
-    float streets = texture2D(noiseMap, mapPlace * vec2(900.0, 450.0)).g * 0.6 + texture2D(noiseMap, mapPlace * vec2(2300.0, 1150.0)).r * 0.6;
-    float lamps = cities * cities * mix(1.0, 0.5 + 1.1 * smoothstep(0.42, 0.85, streets), smoothstep(0.1, 0.4, cities) * (1.0 - smoothstep(0.6, 0.95, cities)));
-    color += vec3(1.0, 0.62, 0.30) * min(lamps, 0.8) * dark * 2.6 * (1.0 - cloud * 0.75);
+    if (dark > 0.0) {
+      float cities = texture2D(nightMap, mapPlace).r * loaded;
+      // Big cities break up into streets and quarters instead of one white patch.
+      float streets = texture2D(noiseMap, mapPlace * vec2(900.0, 450.0)).g * 0.6 + texture2D(noiseMap, mapPlace * vec2(2300.0, 1150.0)).r * 0.6;
+      float lamps = cities * cities * mix(1.0, 0.5 + 1.1 * smoothstep(0.42, 0.85, streets), smoothstep(0.1, 0.4, cities) * (1.0 - smoothstep(0.6, 0.95, cities)));
+      color += vec3(1.0, 0.62, 0.30) * min(lamps, 0.8) * dark * 2.6 * (1.0 - cloud * 0.75);
+    }
     // Starlight and the glow of the air keep the night side from being a hole.
     color += (ground * 0.3 + cloud * 0.10 + vec3(0.012, 0.02, 0.034)) * 0.12;
 

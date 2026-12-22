@@ -51,6 +51,8 @@ const SUNRISE_VIEW_TALL = { height: 1.35e-5, sideways: -1.63, upwards: 0.1 };
 const BESIDE_NAME = { right: 0.2, down: 0.1 };
 /** Seconds the camera stays with the craft, and how long it takes to back away or come close. */
 const ARRIVAL_HOLD = 2.1;
+/** The same after the film was skipped. */
+const HURRIED_HOLD = 0.8;
 const BACK_AWAY = 2.3;
 const COME_CLOSE = 0.95;
 const FOLLOW_AFTER = 0.55;
@@ -134,7 +136,8 @@ export class CameraDriver {
     const { phase, flown, planned } = useFlight.getState();
     this.#coveredBelow =
       aspect > 1.2
-        ? planned.over !== null && phase === 'planning'
+        ? // Without motion the picture must not make room only sometimes.
+          (planned.over !== null || lessMotion.matches) && phase === 'planning'
           ? RADIO / height
           : 0
         : LABEL_BELOW / height;
@@ -299,6 +302,8 @@ export class CameraDriver {
     } else if (phase === 'planning' && (deltaV > 0 || motion.speed !== 0)) {
       // The player has already started: do not make them wait.
       this.#hold = 0;
+    } else if (phase === 'planning' && useGame.getState().hurried) {
+      this.#hold = Math.min(this.#hold, HURRIED_HOLD);
     }
     if (close) this.#zoom = Math.max(0, this.#zoom - seconds / COME_CLOSE);
     else if (this.#hold > 0) this.#hold -= seconds;
