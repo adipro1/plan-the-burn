@@ -65,7 +65,7 @@ def build(quality=64, width=1600):
         out = n.math('DIVIDE', r, n.math('MULTIPLY_ADD', n.math('POWER', down, 0.75), 26.0, 2.0))
         soft = n.math('POWER', n.math('SUBTRACT', 1.0, out, clamp=True), 1.8)
         # The edge of the plume, where the shock wave shines.
-        shell = n.math('MULTIPLY', n.math('MULTIPLY', n.span(out, 0.72, 0.92), n.span(out, 1.0, 0.94)), 0.55)
+        shell = n.math('MULTIPLY', n.math('MULTIPLY', n.span(out, 0.45, 0.88), n.span(out, 1.0, 0.86)), 0.13)
         fade = n.math('EXPONENT', n.math('MULTIPLY', down, -5.0))
         return None, n.add('ShaderNodeEmission', {'Color': n.mix(n.span(down, 0.0, 0.25), (1.0, 0.6, 0.35), (0.62, 0.74, 1.0)), 'Strength': n.math('MULTIPLY', n.math('MULTIPLY', n.math('ADD', soft, shell), fade), 0.075)})
     veil.data.materials.append(material('veil', gas))
@@ -82,6 +82,8 @@ def build(quality=64, width=1600):
         ship.rotation_quaternion = (Matrix.Rotation(lean, 3, 'Y') @ Matrix.Rotation(roll, 3, 'Z')).to_quaternion()
         ship.keyframe_insert('rotation_quaternion', frame=f)
         earth.location = (-1.1 * h, 0, -h); earth.keyframe_insert('location', frame=f)
+        # The thinner the air, the wider the exhaust spreads.
+        veil.scale = (0.45 + 1.15 * u, 0.45 + 1.15 * u, 0.8 + 0.5 * u); veil.keyframe_insert('scale', frame=f)
         far.default_value = h / 1000; far.keyframe_insert('default_value', frame=f)
         move.default_value = f * 1.1; move.keyframe_insert('default_value', frame=f)
         shake = 0.12 * (1 - u)

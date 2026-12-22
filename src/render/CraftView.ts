@@ -22,6 +22,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { stateAt } from '../sim/flight.ts';
 import type { State } from '../sim/state.ts';
 import { clock, useFlight } from '../state/flightStore.ts';
+import { useGame } from '../state/gameStore.ts';
 import { createNoise } from './noise.ts';
 import { EARTH_RADIUS, KM } from './scale.ts';
 import { SUN } from './sunlight.ts';
@@ -128,6 +129,7 @@ export class CraftView {
   readonly #up = new Vector3();
   readonly #nose = new Vector3();
   readonly #turn = new Quaternion();
+  #rest = 1;
   #loaded = false;
   #time = 0;
   #wasBurning = false;
@@ -211,6 +213,11 @@ export class CraftView {
     // The nose points along the path, because that is where the engine has to push.
     this.#nose.set(state.vx, state.vy, 0).normalize();
     this.#turn.setFromUnitVectors(UP, this.#nose);
+    // When the engine has nothing left to do, the craft may turn. It shows its side to the camera.
+    const resting = useGame.getState().stage === 'founded';
+    this.#rest = resting ? this.#rest + seconds * 0.02 : 1;
+    this.#up.set(state.x, state.y, 0).normalize();
+    if (resting) this.#turn.premultiply(ASIDE.setFromAxisAngle(this.#up, this.#rest));
     this.#ship.quaternion.copy(this.#turn);
 
     this.#light(state);
@@ -226,7 +233,7 @@ export class CraftView {
     const day = smooth((sunHeight - horizon) / 0.05);
     this.#sun.intensity = 5.2 * day;
     this.#sun.color.setRGB(1, 0.6 + 0.38 * day, 0.35 + 0.58 * day);
-    this.scene.environmentIntensity = 0.1 + 0.8 * smooth((sunHeight + 0.18) / 0.5);
+    this.scene.environmentIntensity = 0.28 + 0.62 * smooth((sunHeight + 0.18) / 0.5);
     // The planet in the reflections stays below while the craft goes round.
     this.scene.environmentRotation.z = Math.atan2(-this.#up.x, this.#up.y);
   }
@@ -320,6 +327,7 @@ export class CraftView {
 }
 
 const UP = new Vector3(0, 1, 0);
+const ASIDE = new Quaternion();
 
 function smooth(value: number): number {
   const x = Math.min(1, Math.max(0, value));

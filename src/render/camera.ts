@@ -36,7 +36,7 @@ const CLOSE = { sideways: -0.12, upwards: 0.42 };
 const ARRIVAL = { height: 9.4e-6, sideways: 0.02, upwards: 0.25 };
 const BURN_VIEW = { height: 1.5e-5, sideways: -0.62, upwards: 0.2 };
 /** Behind the agency's name: the craft against the sunrise it flies towards. */
-const SUNRISE_VIEW = { height: 1.35e-5, sideways: -1.2, upwards: 0.1 };
+const SUNRISE_VIEW = { height: 1.35e-5, sideways: -1.33, upwards: 0.1 };
 /** The name stands on the left, or at the top of a phone. Shares of the picture. */
 const BESIDE_NAME = { right: 0.2, down: 0.1 };
 /** Seconds the camera stays with the craft, and how long it takes to back away or come close. */
