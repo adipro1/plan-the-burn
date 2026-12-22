@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useRef } from 'react';
+import { type RefObject, Suspense, lazy, useCallback, useEffect, useRef } from 'react';
 import { useFlight } from '../state/flightStore.ts';
 import { useGame } from '../state/gameStore.ts';
 import { en } from '../text/en.ts';
@@ -31,18 +31,21 @@ const playClosed = () => {
 
 export function Game() {
   const stage = useGame((s) => s.stage);
+  const phase = useFlight((s) => s.phase);
   const hidden = useFlight((s) => s.panelsHidden);
   const markers = useRef<HTMLDivElement>(null);
+  const panel = useRef(0);
   const inFlight = stage === 'flight' || stage === 'naming';
   useKeys();
+  const measure = useMeasure(panel);
   useSound();
   useRadio();
 
   return (
-    <main className="flex h-dvh flex-col overflow-hidden">
+    <main ref={measure} className="relative h-dvh overflow-hidden">
       <PullArea>
         <Suspense>
-          <FlightScene markers={markers} onClose={playClosed} />
+          <FlightScene markers={markers} panel={panel} onClose={playClosed} />
         </Suspense>
         {/* Always there, because the scene moves the marks. */}
         <div hidden={!inFlight}>
@@ -53,17 +56,20 @@ export function Game() {
         {inFlight && !hidden && <FlightHeader />}
         {stage === 'founded' && <FoundedName />}
         {inFlight && (
-          <div hidden={hidden} className="absolute right-5 bottom-5 hidden w-80 md:block">
+          <div
+            hidden={hidden}
+            className="absolute right-5 bottom-[calc(var(--panel)+1.25rem)] hidden w-80 md:block"
+          >
             <RadioPanel />
           </div>
         )}
         {stage !== 'title' && <SoundButton />}
       </PullArea>
       {stage !== 'title' && stage !== 'launch' && (
-        // Always the same height, so the planet does not move when the panels change.
+        // Not quite solid: over a solid panel some browsers cut off the wrong end of the 3D picture.
         <footer
           hidden={hidden}
-          className="flex min-h-84 flex-col border-t border-muted/25 px-5 py-4 md:min-h-24 md:flex-row md:items-center"
+          className={`absolute inset-x-0 bottom-0 flex flex-col border-t border-muted/25 bg-ground/99.5 px-5 py-4 md:min-h-24 md:flex-row md:items-center ${phase === 'planning' ? 'min-h-84' : ''}`}
         >
           {inFlight && (
             <div className="min-h-20 md:hidden">
@@ -79,10 +85,36 @@ export function Game() {
   );
 }
 
+/** Tells the scene and the page how much of the picture the panel at the bottom covers. */
+function useMeasure(height: RefObject<number>) {
+  return useCallback(
+    (main: HTMLElement) => {
+      const watcher = new ResizeObserver(update);
+      function update() {
+        const footer = main.querySelector('footer');
+        height.current = footer?.offsetHeight ?? 0;
+        main.style.setProperty('--panel', `${height.current}px`);
+      }
+      const changes = new MutationObserver(() => {
+        const footer = main.querySelector('footer');
+        watcher.disconnect();
+        if (footer) watcher.observe(footer);
+        update();
+      });
+      changes.observe(main, { childList: true });
+      return () => {
+        watcher.disconnect();
+        changes.disconnect();
+      };
+    },
+    [height],
+  );
+}
+
 function FlightHeader() {
   const goal = useFlight((s) => s.mission.goal);
   return (
-    <header className="shade pointer-events-none absolute inset-x-0 top-0 p-4 md:inset-y-0 md:right-auto md:w-80 md:p-5">
+    <header className="shade pointer-events-none absolute inset-x-0 top-0 p-4 md:right-auto md:w-80 md:p-5">
       <h1 className="text-lg font-medium">{en.mission.name}</h1>
       <p className="mt-0.5 pr-10 text-xs text-muted md:mt-1 md:max-w-52 md:pr-0 md:text-sm">
         {en.mission.goal(km(goal.lowestAtLeast), km(goal.highestAtMost))}

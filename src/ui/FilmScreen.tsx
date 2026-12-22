@@ -25,6 +25,8 @@ export function FilmScreen() {
     const film = video.current;
     if (stage !== 'launch' || !film) return;
     film.play().catch((error: unknown) => {
+      // Skipping the film stops it too, and then there is nothing to report.
+      if (useGame.getState().stage !== 'launch') return;
       console.warn('The film could not be played.', error);
       arrive();
     });

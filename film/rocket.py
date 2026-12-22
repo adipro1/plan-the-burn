@@ -111,7 +111,7 @@ def nozzle(name, size, parent, at, mat, inner):
     outside.append((0.965 * size, -1.79 * size))
     lathe(name + ' bell', outside, mat, group, 96)
     lathe(name + ' inside', inside + [(0.965 * size, -1.79 * size)], inner, group, 64)
-    lathe(name + ' chamber', [(0.3 * size, 0), (0.26 * size, 0.1 * size), (0.4 * size, 0.35 * size), (0.4 * size, 0.7 * size), (0.18 * size, 0.85 * size), (0, 0.85 * size)], mat, group, 48)
+    lathe(name + ' chamber', rounded([(0.3 * size, 0), (0.26 * size, 0.1 * size), (0.38 * size, 0.33 * size), (0.4 * size, 0.6 * size), (0.3 * size, 0.79 * size), (0, 0.86 * size)], 6), mat, group, 48)
     for z in (-0.55, -1.0, -1.4):
         s = -z / 1.75
         r = (0.3 + 0.7 * (1 - (1 - s) ** 1.9)) * size
@@ -217,8 +217,11 @@ def craft(parent=None):
     metal = material('steel', steel)
     bell = material('bell', bell_metal)
     nozzle('main engine', 0.62, g, (0, 0, 1.11), bell, material('bell inside', lambda n: steel(n, (0.16, 0.15, 0.15), 0.4, 0.7)))
-    lathe('thrust cone', [(0.28, 1.45), (0.5, 1.75), (1.05, 2.05)], metal, g, 64)
-    lathe('tank', [(0.0, 1.72), (0.6, 1.8), (1.05, 2.05), (1.28, 2.42), (1.34, 2.8), (1.34, 3.5), (1.28, 3.86), (1.08, 4.16)], gold, g, 160)
+    lathe('thrust cone', rounded([(0.28, 1.45), (0.5, 1.72), (1.0, 2.05)]), metal, g, 64)
+    # Two round ends and a straight middle, as a real tank under pressure has.
+    ends = [(1.34 * math.sin(a), 2.72 - 1.0 * math.cos(a)) for a in (i * math.pi / 28 for i in range(15))]
+    ends += [(1.34 * math.cos(a), 3.5 + 0.98 * math.sin(a)) for a in (i * math.pi / 28 for i in range(11))]
+    lathe('tank', ends, gold, g, 160)
     for z in (2.72, 3.55):
         lathe(f'hoop {z}', [(1.33, z), (1.385, z + 0.01), (1.385, z + 0.07), (1.33, z + 0.08)], metal, g, 128)
     lathe('equipment ring', [(1.05, 4.08), (1.42, 4.16), (1.42, 5.05), (1.36, 5.1), (0.95, 5.1)], white, g, 8, False)

@@ -10,7 +10,7 @@ export function FoundedName() {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
   return (
-    <header className="shade pointer-events-none absolute inset-x-0 top-0 p-6 md:inset-y-0 md:right-auto md:flex md:w-1/2 md:flex-col md:justify-center md:p-20">
+    <header className="shade shade-tall-only pointer-events-none absolute inset-x-0 top-0 p-6 pr-16 md:top-0 md:pr-20 md:bottom-(--panel) md:right-auto md:flex md:w-1/2 md:flex-col md:justify-center md:p-20">
       <h1
         ref={heading}
         tabIndex={-1}

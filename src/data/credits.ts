@@ -30,6 +30,16 @@ export const CREDITS: readonly Credit[] = [
     ],
   },
   {
+    what: 'The storm below the engine burn',
+    who: 'Image courtesy Jesse Allen, NASA’s Earth Observatory, based on data from the MODIS Rapid Response Team. The real storm was off Iceland on 5 June 2004; the game shows it over eastern Europe.',
+    links: [
+      {
+        label: 'Source',
+        url: 'https://science.nasa.gov/earth/earth-observatory/low-pressure-system-off-iceland-13292/',
+      },
+    ],
+  },
+  {
     what: 'Stars',
     who: 'The Hipparcos catalogue by ESA, as prepared by Olaf Frohn for d3-celestial, under the BSD License.',
     links: [{ label: 'Source', url: 'https://github.com/ofrohn/d3-celestial' }],

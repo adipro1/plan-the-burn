@@ -10,8 +10,12 @@ import { SUN } from './sunlight.ts';
 export const FIELD_OF_VIEW = 30;
 export const HALF_VIEW = Math.tan(((FIELD_OF_VIEW / 2) * Math.PI) / 180);
 
-/** Whether the camera shows the whole path. Until then the marks on it would only fly about. */
-export const approach = { arrived: true };
+/**
+ * Whether the camera shows the whole path. Until then the marks on it would only fly about.
+ * `clear` is how far the path has been drawn, from 0 to 1. `visible` is the height of the part
+ * of the picture above the panel, CSS pixels.
+ */
+export const approach = { arrived: true, clear: 1, visible: 1 };
 
 /** What the camera looks at: a point in the flight plane, how much around it, and from where. */
 interface Shot {
@@ -36,25 +40,33 @@ const CLOSE = { sideways: -0.12, upwards: 0.42 };
 const ARRIVAL = { height: 9.4e-6, sideways: 0.02, upwards: 0.25 };
 const BURN_VIEW = { height: 1.5e-5, sideways: -0.62, upwards: 0.2 };
 /** Behind the agency's name: the craft against the sunrise it flies towards. */
-const SUNRISE_VIEW = { height: 1.35e-5, sideways: -1.33, upwards: 0.1 };
+const SUNRISE_VIEW = { height: 1.35e-5, sideways: -1.43, upwards: 0.1 };
+/** A phone sees less to the sides, so it looks closer to the Sun. */
+const SUNRISE_VIEW_TALL = { height: 1.35e-5, sideways: -1.63, upwards: 0.1 };
 /** The name stands on the left, or at the top of a phone. Shares of the picture. */
 const BESIDE_NAME = { right: 0.2, down: 0.1 };
 /** Seconds the camera stays with the craft, and how long it takes to back away or come close. */
-const ARRIVAL_HOLD = 0.9;
+const ARRIVAL_HOLD = 2.1;
 const BACK_AWAY = 2.3;
 const COME_CLOSE = 0.95;
 const FOLLOW_AFTER = 0.55;
 /**
  * The title: just before sunrise. The night side fills the lower part of the screen, with
  * city lights, and the Sun comes up behind the edge of the planet.
- * `around` turns the camera about the line to the Sun and so chooses the ground below.
  * `left` and `down` are how far the Sun stands from the middle of the picture, rad.
+ * `around` turns the camera about the line to the Sun and so chooses the ground below.
  */
-const TITLE = { distance: 8.3, around: 0.9 };
-const TITLE_WIDE = { left: 0.2, down: 0.135 };
-const TITLE_TALL = { left: 0.045, down: 0.02 };
+const TITLE_WIDE = { distance: 8.3, left: 0.2, down: 0.135, around: 0.9 };
+const TITLE_TALL = {
+  distance: 11,
+  left: 0.045,
+  down: 0.05,
+  around: 0.8,
+};
 /** On large screens the radio covers the lower right corner, where a falling path ends. CSS pixels. */
 const RADIO = 150;
+/** Room for the label under a round orbit on a phone. CSS pixels. */
+const LABEL_BELOW = 30;
 /** On a phone the numbers lie across the top, and the planet stays below them. CSS pixels. */
 const HEADER_ON_TALL_SCREEN = 152;
 /** Pictures smaller than this are close, larger than that are wide. Scene units. */
@@ -90,25 +102,41 @@ export class CameraDriver {
   #covered = 0;
   /** The same at the bottom. */
   #coveredBelow = 0;
+  /** Height of the panel that lies over the lower part of the picture, CSS pixels. */
+  #panel = 0;
 
   update(
     camera: PerspectiveCamera,
-    { width, height }: { width: number; height: number },
+    { width, height: full }: { width: number; height: number },
+    panel: number,
     motion: PlanMotion,
     flownPath: SampledPath | null,
     seconds: number,
   ) {
+    // The picture fills the whole page. What matters is composed in the part above the panel,
+    // and it moves smoothly when the panel changes.
+    const { stage, settled, settle } = useGame.getState();
+    this.#panel += (panel - this.#panel) * (lessMotion.matches ? 1 : 1 - Math.exp(-6 * seconds));
+    if (Math.abs(panel - this.#panel) < 0.5 || stage === 'title') this.#panel = panel;
+    const height = Math.max(1, full - this.#panel);
+    approach.visible = height;
+    camera.setViewOffset(width, height, 0, 0, width, full);
+    if (settled !== approach.arrived) settle(approach.arrived);
     const aspect = width / height;
     this.#covered = aspect > 1.2 ? 0 : HEADER_ON_TALL_SCREEN / height;
     const { phase, flown, planned } = useFlight.getState();
     this.#coveredBelow =
-      aspect > 1.2 && phase === 'planning' && planned.over !== null ? RADIO / height : 0;
+      aspect > 1.2
+        ? planned.over !== null && phase === 'planning'
+          ? RADIO / height
+          : 0
+        : LABEL_BELOW / height;
     this.#time += seconds;
     const burn = flown?.burns[0];
     const burning = burn !== undefined && clock.t >= burn.ignition && clock.t < burn.cutoff;
     let rate = 9;
 
-    if (useGame.getState().stage === 'title') {
+    if (stage === 'title') {
       this.#title(camera, aspect);
       this.#onTitle = true;
       return;
@@ -123,7 +151,7 @@ export class CameraDriver {
     }
 
     const shot = this.#shot;
-    if (this.#onTitle && useGame.getState().stage !== 'title') {
+    if (this.#onTitle) {
       // The flight opens on the craft, where the film ends.
       this.#onTitle = false;
       rate = Infinity;
@@ -139,7 +167,7 @@ export class CameraDriver {
     const view = this.#approach(shot, motion, aspect, seconds);
     const shake = burning && !lessMotion.matches ? view.height * 0.0022 : 0;
     // The craft steps aside for the name.
-    const aside = this.#near === SUNRISE_VIEW ? view.height * (1 - this.#zoom) : 0;
+    const aside = stage === 'founded' ? view.height * (1 - this.#zoom) : 0;
     const beside = aspect > 1.2 ? aside * aspect * BESIDE_NAME.right : 0;
     const below = aspect > 1.2 ? 0 : aside * BESIDE_NAME.down;
     this.#target.set(
@@ -176,14 +204,14 @@ export class CameraDriver {
   }
 
   #title(camera: PerspectiveCamera, aspect: number): void {
-    const { left, down } = aspect > 1.2 ? TITLE_WIDE : TITLE_TALL;
+    const { distance, left, down, around } = aspect > 1.2 ? TITLE_WIDE : TITLE_TALL;
     // The camera moves slowly along its orbit, so the Sun rises a little and sinks again.
     const rise = lessMotion.matches ? 0 : 0.006 * Math.sin(this.#time * 0.11);
-    const side = new Vector3(0, 0, 1).cross(SUN).normalize().applyAxisAngle(SUN, TITLE.around);
+    const side = new Vector3(0, 0, 1).cross(SUN).normalize().applyAxisAngle(SUN, around);
     // From here the edge of the planet lies exactly in front of the Sun.
-    const edge = Math.asin(EARTH_RADIUS / TITLE.distance);
+    const edge = Math.asin(EARTH_RADIUS / distance);
     const toPlanet = SUN.clone().applyAxisAngle(side, edge + 0.012 + rise);
-    camera.position.copy(toPlanet).multiplyScalar(-TITLE.distance);
+    camera.position.copy(toPlanet).multiplyScalar(-distance);
     camera.up.copy(toPlanet).negate();
     const look = SUN.clone().applyAxisAngle(side, down);
     const up = toPlanet.clone().negate().projectOnPlane(look).normalize();
@@ -236,6 +264,7 @@ export class CameraDriver {
     const { phase, flown, planned, deltaV } = useFlight.getState();
     const { stage } = useGame.getState();
     approach.arrived = true;
+    approach.clear = 1;
     if (stage === 'title' || lessMotion.matches) return far;
     const burn = flown?.burns.at(-1);
     let close = false;
@@ -245,8 +274,9 @@ export class CameraDriver {
       this.#hold = ARRIVAL_HOLD;
       this.#near = ARRIVAL;
     } else if (stage === 'founded') {
-      if (this.#near !== SUNRISE_VIEW) this.#zoom = 0;
-      this.#near = SUNRISE_VIEW;
+      const view = aspect > 1.2 ? SUNRISE_VIEW : SUNRISE_VIEW_TALL;
+      if (this.#near !== view) this.#zoom = 0;
+      this.#near = view;
       close = true;
     } else if (phase === 'flying' && burn && clock.t < burn.cutoff) {
       if (this.#zoom > 0.5) this.#near = BURN_VIEW;
@@ -264,6 +294,7 @@ export class CameraDriver {
     else if (this.#hold > 0) this.#hold -= seconds;
     else this.#zoom = Math.min(1, this.#zoom + seconds / BACK_AWAY);
     approach.arrived = this.#zoom > 0.93;
+    approach.clear = stage === 'founded' ? 0 : smooth((this.#zoom - 0.62) / 0.36);
     if (this.#zoom === 1) return far;
 
     const { state } = stateAt(flown ?? planned, clock.t);
@@ -273,7 +304,8 @@ export class CameraDriver {
     // On an upright screen the craft needs more room to fit in from end to end.
     const closest = near.height * Math.max(1, 1.12 / aspect);
     const height = Math.exp(Math.log(closest) * (1 - way) + Math.log(far.height) * way);
-    const share = (height - closest) / (far.height - closest);
+    // It stays in the middle until the curve of the planet has come into view.
+    const share = ((height - closest) / (far.height - closest)) * smooth((way - 0.5) / 0.5);
     // Turning with the way out keeps the horizon calm while the planet comes into view.
     const turn = smooth((way - 0.55) / 0.45);
     const drift = 0.05 * Math.sin(this.#time * 0.35) * (1 - way);

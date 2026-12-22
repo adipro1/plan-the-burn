@@ -69,6 +69,22 @@
   translate: calc(var(--out-x) * 50% - 50%) calc(var(--out-y) * 50% - 50%);
   white-space: nowrap;
 }
+.marker[data-high] .mark-label {
+  left: auto;
+  right: -14px;
+  top: -136px;
+  translate: none;
+}
+.marker[data-high] .mark-label::after {
+  content: '';
+  position: absolute;
+  right: 14px;
+  top: 100%;
+  width: 1px;
+  height: 104px;
+  background: currentColor;
+  opacity: 0.6;
+}
 .craft {
   rotate: var(--travel);
   opacity: var(--away);
@@ -156,9 +172,27 @@
   }
 }
 
-/* Keeps text readable over the bright side of the planet. */
+/* Keeps text readable over the bright side of the planet. The steps make a fade without an edge. */
 .shade {
-  background: linear-gradient(to bottom, rgb(11 12 14 / 0.82) 55%, transparent);
+  isolation: isolate;
+}
+.shade::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 -72px;
+  background: linear-gradient(
+    to bottom,
+    rgb(0 0 0 / 0.86) 0%,
+    rgb(0 0 0 / 0.817) 14%,
+    rgb(0 0 0 / 0.722) 28%,
+    rgb(0 0 0 / 0.585) 42%,
+    rgb(0 0 0 / 0.413) 56%,
+    rgb(0 0 0 / 0.249) 70%,
+    rgb(0 0 0 / 0.112) 83%,
+    rgb(0 0 0 / 0.034) 92%,
+    rgb(0 0 0 / 0) 100%
+  );
 }
 .mark-label {
   text-shadow:
@@ -176,8 +210,36 @@
   }
 }
 @media (width >= 48rem) {
-  .shade {
-    background: linear-gradient(to right, rgb(11 12 14 / 0.82) 25%, transparent);
+  .shade::before {
+    inset: 0 auto -160px 0;
+    width: 480px;
+    background: linear-gradient(
+      to right,
+      rgb(0 0 0 / 0.8) 0%,
+      rgb(0 0 0 / 0.76) 14%,
+      rgb(0 0 0 / 0.672) 28%,
+      rgb(0 0 0 / 0.544) 42%,
+      rgb(0 0 0 / 0.384) 56%,
+      rgb(0 0 0 / 0.232) 70%,
+      rgb(0 0 0 / 0.104) 83%,
+      rgb(0 0 0 / 0.032) 92%,
+      rgb(0 0 0 / 0) 100%
+    );
+    mask-image: linear-gradient(
+      to bottom,
+      rgb(0 0 0 / 1) 45%,
+      rgb(0 0 0 / 0.95) 53%,
+      rgb(0 0 0 / 0.84) 60%,
+      rgb(0 0 0 / 0.68) 68%,
+      rgb(0 0 0 / 0.48) 76%,
+      rgb(0 0 0 / 0.29) 84%,
+      rgb(0 0 0 / 0.13) 91%,
+      rgb(0 0 0 / 0.04) 96%,
+      rgb(0 0 0 / 0) 100%
+    );
+  }
+  .shade-tall-only::before {
+    display: none;
   }
 }
 

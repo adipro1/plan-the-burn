@@ -158,6 +158,17 @@ def empty(name, parent=None, at=(0, 0, 0)):
     return obj
 
 
+def rounded(points, steps=8):
+    """A smooth outline through the given (radius, z) points."""
+    ends = [points[0], *points, points[-1]]
+    smooth = []
+    for a, b, c, d in zip(ends, ends[1:], ends[2:], ends[3:]):
+        for i in range(steps):
+            t = i / steps
+            smooth.append(tuple(0.5 * (2 * q + (r - p) * t + (2 * p - 5 * q + 4 * r - s) * t * t + (3 * q - p - 3 * r + s) * t**3) for p, q, r, s in zip(a, b, c, d)))
+    return [(max(r, 0.0), z) for r, z in [*smooth, points[-1]]]
+
+
 def lathe(name, profile, mat, parent=None, segments=128, smooth=True, angle=2 * math.pi, start=0.0):
     """Turns a list of (radius, z) into a body. Sharp corners stay sharp."""
     bm = bmesh.new()

@@ -5,6 +5,7 @@ import {
   ConeGeometry,
   DirectionalLight,
   Group,
+  HemisphereLight,
   Mesh,
   MeshStandardMaterial,
   type Object3D,
@@ -12,9 +13,12 @@ import {
   PerspectiveCamera,
   PointLight,
   Quaternion,
+  RepeatWrapping,
   Scene,
   ShaderMaterial,
   SphereGeometry,
+  type Texture,
+  TextureLoader,
   Vector3,
   type WebGLRenderer,
 } from 'three';
@@ -40,13 +44,13 @@ const LOOKS: Record<
   string,
   [color: number, rough: number, metal: number, crumple: number, size: number]
 > = {
-  'gold foil': [0xd9973a, 0.27, 1, 0.62, 0.62],
-  'silver foil': [0xc9ccd0, 0.25, 1, 0.55, 0.75],
-  'craft paint': [0xdcdcd8, 0.42, 0, 0.05, 2],
-  carbon: [0x141416, 0.5, 0, 0.12, 5],
-  steel: [0x8f8d88, 0.34, 1, 0.12, 3],
-  bell: [0x6d5648, 0.36, 1, 0.16, 4],
-  'bell inside': [0x2a2624, 0.55, 0.8, 0.1, 4],
+  'gold foil': [0xf5b04a, 0.34, 1, 0.17, 2.6],
+  'silver foil': [0xe6e7ea, 0.4, 1, 0.1, 2.6],
+  'craft paint': [0xf0efea, 0.45, 0, 0.006, 1],
+  carbon: [0x17171a, 0.5, 0, 0.03, 5],
+  steel: [0xa5a39e, 0.34, 1, 0.04, 3],
+  bell: [0x8a6a55, 0.36, 1, 0.05, 4],
+  'bell inside': [0x3a3431, 0.55, 0.6, 0.03, 4],
 };
 
 const PLUME_VERTEX = /* glsl */ `
@@ -71,28 +75,35 @@ const PLUME_FRAGMENT = /* glsl */ `
   varying vec3 eye;
   void main() {
     vec3 ray = normalize(place - eye);
-    float stop = distance(place, eye);
-    // The mesh shows its far side. Start where the line of sight comes near the axis.
-    float start = max(stop - ${(PLUME_LENGTH * 1.1).toFixed(1)}, 0.0);
-    float stride = (stop - start) / 40.0;
+    // The samples crowd where the line of sight comes nearest to the axis, because the gas is
+    // hottest there, and spread out to the edge of the fan.
+    float flat_ = max(dot(ray.xz, ray.xz), 0.02);
+    float middle = -dot(eye.xz, ray.xz) / flat_;
+    float nearest = clamp(-(eye.y + ray.y * middle), 0.0, ${PLUME_LENGTH.toFixed(1)});
+    float reach = 2.6 * (0.50 + nearest * 0.36) / sqrt(flat_);
     vec3 light = vec3(0.0);
-    float shift = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
-    for (int i = 0; i < 40; i++) {
-      vec3 p = eye + ray * (start + stride * (float(i) + shift));
+    // Even noise from the place on the screen: it hides the steps without looking grainy.
+    float shift = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+    for (int i = 0; i < 48; i++) {
+      float u = (float(i) + shift) / 24.0 - 1.0;
+      float t = middle + reach * u * (0.2 + 0.8 * u * u);
+      float stride = reach * (0.2 + 2.4 * u * u) / 24.0;
+      if (t < 0.0) continue;
+      vec3 p = eye + ray * t;
       float down = -p.y;
-      if (down < -0.05 || down > ${PLUME_LENGTH.toFixed(1)}) continue;
-      down = max(down, 0.0);
-      float wide = 0.50 + down * 0.23 + 0.0035 * down * down;
-      float out_ = length(p.xz) / wide;
-      float thin = 0.27 / (wide * wide);
-      float swirl = texture2D(noiseMap, vec2(atan(p.x, p.z) * 0.32, down * 0.05 - time * 1.7)).r;
-      float end_ = pow(1.0 - down / ${PLUME_LENGTH.toFixed(1)}, 1.6);
-      float gas = exp(-out_ * out_ * 3.4) * thin * (0.6 + 0.8 * swirl);
-      float rim = exp(-pow((out_ - 1.0) / 0.16, 2.0)) * thin * 0.16;
-      float core = exp(-pow(length(p.xz) / 0.30, 2.0)) * exp(-down * 0.55);
-      light += (vec3(0.50, 0.66, 1.0) * gas * 3.0 + vec3(0.62, 0.70, 1.0) * rim + vec3(1.0, 0.80, 0.62) * core * 5.0) * end_;
+      if (down < 0.0 || down > ${PLUME_LENGTH.toFixed(1)}) continue;
+      float wide = 0.50 + down * 0.36;
+      float r = length(p.xz);
+      float out_ = r / wide;
+      float streak = texture2D(noiseMap, vec2(atan(p.x, p.z) * 0.48, down * 0.012 - time * 0.9)).r;
+      float end_ = pow(1.0 - down / ${PLUME_LENGTH.toFixed(1)}, 2.0);
+      // The fan of thin gas, a brighter edge where it turns, and the hot core.
+      float fan = exp(-out_ * out_ * 2.2) * 0.25 / (wide * wide) * (0.35 + 1.3 * streak);
+      float inner = exp(-pow(r / (0.34 + down * 0.10), 2.0)) * exp(-down * 0.28);
+      float core = exp(-pow(r / (0.36 + down * 0.02), 2.0)) * exp(-down * 1.15);
+      light += (vec3(0.42, 0.60, 1.0) * fan * 1.1 + vec3(0.62, 0.72, 1.0) * inner * 0.42 + vec3(1.0, 0.74, 0.48) * core * 7.0) * end_ * stride;
     }
-    light *= stride * power * (0.95 + 0.05 * sin(time * 91.0));
+    light *= power * (0.96 + 0.04 * sin(time * 91.0));
     gl_FragColor = vec4(light * (1.0 + flash * 5.0), 1.0);
   }`;
 
@@ -106,10 +117,10 @@ const MIRRORED = /* glsl */ `
     // From 200 km up the horizon lies 14 degrees below level.
     float over = d.y + 0.245;
     vec2 at = d.xz / max(0.12, -d.y);
-    float clouds = smoothstep(0.42, 0.66, texture2D(noiseMap, at * 0.13).r);
-    vec3 planet = mix(vec3(0.05, 0.11, 0.22), vec3(0.72, 0.75, 0.80), clouds) * 1.1;
+    float clouds = (0.3 + 0.5 * smoothstep(0.2, 0.85, texture2D(noiseMap, at * 0.05).r));
+    vec3 planet = mix(vec3(0.22, 0.30, 0.42), vec3(0.95, 0.97, 1.0), clouds) * 1.25;
     vec3 color = mix(planet, vec3(0.45, 0.65, 0.95), smoothstep(-0.12, 0.0, over));
-    color = over > 0.0 ? vec3(0.25, 0.5, 1.0) * exp(-over * 42.0) : color;
+    color = over > 0.0 ? vec3(0.25, 0.5, 1.0) * exp(-over * 42.0) + vec3(0.09, 0.095, 0.11) : color;
     // The glare around the Sun.
     float near = max(dot(d, sun), 0.0);
     color += vec3(1.0, 0.94, 0.85) * (pow(near, 500.0) * 9.0 + pow(near, 40.0) * 0.4);
@@ -122,9 +133,17 @@ export class CraftView {
   readonly camera = new PerspectiveCamera(30, 1, 0.5, 6000);
   readonly #ship = new Group();
   readonly #sun = new DirectionalLight(0xffffff, 1);
+  /** Light that the lit air sends round the edge of the planet, before and after the Sun is up. */
+  readonly #dawn = [
+    new DirectionalLight(0xffa15c, 0),
+    new DirectionalLight(0xff9a55, 0),
+    new DirectionalLight(0xff9a55, 0),
+  ];
+  readonly #fill = new HemisphereLight(0x5d7fb8, 0x223047, 0);
   readonly #fire = new PointLight(0xffc9a0, 0, 30, 1.6);
   readonly #plume: Mesh<ConeGeometry, ShaderMaterial>;
   readonly #noise = createNoise();
+  #foil: Texture | null = null;
   readonly #place = new Vector3();
   readonly #up = new Vector3();
   readonly #nose = new Vector3();
@@ -160,13 +179,24 @@ export class CraftView {
     this.#fire.position.y = -1.2;
     this.#ship.add(this.#plume, this.#fire);
     this.#sun.position.copy(SUN);
-    this.scene.add(this.#ship, this.#sun);
+    // The bright band of air is long, so its light comes from both sides of the Sun too.
+    const along = new Vector3(0, 0, 1).cross(SUN).normalize();
+    this.#dawn.forEach((light, i) =>
+      light.position.copy(SUN).addScaledVector(along, [0, 1.3, -1.3][i] ?? 0),
+    );
+    this.scene.add(this.#ship, this.#sun, ...this.#dawn, this.#fill);
   }
 
   /** Prepares the reflections and loads the model. */
   async load(gl: WebGLRenderer): Promise<void> {
     this.#makeReflections(gl);
-    const { scene } = await new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}craft.glb`);
+    const [{ scene }, foil] = await Promise.all([
+      new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}craft.glb`),
+      new TextureLoader().loadAsync(`${import.meta.env.BASE_URL}foil.webp`),
+    ]);
+    foil.wrapS = foil.wrapT = RepeatWrapping;
+    foil.anisotropy = 8;
+    this.#foil = foil;
     scene.traverse((part: Object3D) => {
       if (part instanceof Mesh)
         part.material = this.#material((part.material.name as string).replace(/\.\d+$/, ''));
@@ -205,6 +235,7 @@ export class CraftView {
     this.camera.quaternion.copy(main.quaternion);
     this.camera.fov = main.fov;
     this.camera.aspect = main.aspect;
+    this.camera.view = main.view;
     this.camera.near = Math.max(0.5, away * 0.05);
     this.camera.far = away * 4 + 100;
     this.camera.updateProjectionMatrix();
@@ -215,7 +246,7 @@ export class CraftView {
     this.#turn.setFromUnitVectors(UP, this.#nose);
     // When the engine has nothing left to do, the craft may turn. It shows its side to the camera.
     const resting = useGame.getState().stage === 'founded';
-    this.#rest = resting ? this.#rest + seconds * 0.02 : 1;
+    this.#rest = resting ? this.#rest + seconds * 0.02 : 1.05;
     this.#up.set(state.x, state.y, 0).normalize();
     if (resting) this.#turn.premultiply(ASIDE.setFromAxisAngle(this.#up, this.#rest));
     this.#ship.quaternion.copy(this.#turn);
@@ -232,8 +263,12 @@ export class CraftView {
     const horizon = -Math.sqrt(1 - (EARTH_RADIUS / (size * KM)) ** 2);
     const day = smooth((sunHeight - horizon) / 0.05);
     this.#sun.intensity = 5.2 * day;
-    this.#sun.color.setRGB(1, 0.6 + 0.38 * day, 0.35 + 0.58 * day);
-    this.scene.environmentIntensity = 0.28 + 0.62 * smooth((sunHeight + 0.18) / 0.5);
+    this.#sun.color.setRGB(1, 0.6 + 0.36 * day, 0.35 + 0.55 * day);
+    this.scene.environmentIntensity = 0.62 + 0.28 * smooth((sunHeight + 0.18) / 0.5);
+    const dawn = smooth((sunHeight - horizon + 0.22) / 0.2) * (1 - 0.94 * day);
+    for (const light of this.#dawn) light.intensity = 3 * dawn;
+    this.#fill.intensity = 0.25 + 2.2 * dawn + 0.5 * day;
+    this.#fill.position.copy(this.#up).negate();
     // The planet in the reflections stays below while the craft goes round.
     this.scene.environmentRotation.z = Math.atan2(-this.#up.x, this.#up.y);
   }
@@ -280,11 +315,16 @@ export class CraftView {
 
   #material(name: string): MeshStandardMaterial {
     const [color, roughness, metalness, crumple, size] = LOOKS[name] ?? [0x888888, 0.5, 0, 0, 1];
-    const material = new MeshStandardMaterial({ color: new Color(color), roughness, metalness });
+    const material = new MeshStandardMaterial({
+      color: new Color(color),
+      roughness,
+      metalness,
+      vertexColors: true,
+    });
     if (name === 'bell inside') material.side = BackSide;
     // Creases in the foil and small unevenness in the paint, from the noise picture.
     material.onBeforeCompile = (shader) => {
-      shader.uniforms['noiseMap'] = { value: this.#noise };
+      shader.uniforms['noiseMap'] = { value: this.#foil };
       shader.vertexShader = shader.vertexShader
         .replace('void main() {', 'varying vec3 onCraft;\nvarying vec3 craftNormal;\nvoid main() {')
         .replace(
@@ -292,6 +332,8 @@ export class CraftView {
           '#include <begin_vertex>\nonCraft = position * vec3(length(modelMatrix[0].xyz));\ncraftNormal = normal;',
         );
       shader.fragmentShader = shader.fragmentShader
+        // At the rim of a face the shading can overshoot, which shows as single coloured dots.
+        .replace('#include <color_fragment>', 'diffuseColor.rgb *= clamp(vColor.rgb, 0.0, 1.0);')
         .replace(
           'void main() {',
           /* glsl */ `
@@ -300,25 +342,19 @@ export class CraftView {
           varying vec3 craftNormal;
           uniform mat3 normalMatrix;
           vec3 crease(vec2 at) {
-            const float d = 0.012;
-            vec4 a = texture2D(noiseMap, at);
-            vec4 b = texture2D(noiseMap, at + vec2(d, 0.0));
-            vec4 c = texture2D(noiseMap, at + vec2(0.0, d));
-            // Folded values give sharp ridges, like crumpled foil.
-            return vec3(abs(b.r - 0.5) - abs(a.r - 0.5), abs(c.r - 0.5) - abs(a.r - 0.5), 0.0) / d * 0.11
-              + vec3(b.g - a.g, c.g - a.g, 0.0) / d * 0.05;
+            return vec3(texture2D(noiseMap, at).rg * 2.0 - 1.0, 0.0);
           }
           void main() {`,
         )
         .replace(
           '#include <normal_fragment_maps>',
           /* glsl */ `#include <normal_fragment_maps>
-          vec3 on = onCraft * ${(0.22 * size).toFixed(3)};
+          vec3 on = onCraft * ${(0.25 * size).toFixed(3)};
           vec3 share = pow(abs(craftNormal), vec3(4.0));
           share /= share.x + share.y + share.z;
           vec3 cx = crease(on.zy), cy = crease(on.xz), cz = crease(on.xy);
           vec3 push = vec3(0.0, cx.y, cx.x) * share.x + vec3(cy.x, 0.0, cy.y) * share.y + vec3(cz.x, cz.y, 0.0) * share.z;
-          normal = normalize(normal - normalize(normalMatrix * push + 1e-6) * length(push) * ${crumple.toFixed(3)} * 2.2);`,
+          normal = normalize(normal - normalize(normalMatrix * push + 1e-6) * length(push) * ${crumple.toFixed(3)} * 1.5);`,
         );
     };
     material.customProgramCacheKey = () => name;

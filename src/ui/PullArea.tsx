@@ -22,7 +22,7 @@ export function PullArea({ children }: { children: ReactNode }) {
   };
   return (
     <div
-      className={`pull-area relative min-h-0 flex-1 ${planning ? 'cursor-grab active:cursor-grabbing' : ''}`}
+      className={`pull-area absolute inset-0 ${planning ? 'cursor-grab active:cursor-grabbing' : ''}`}
       style={{ '--share': deltaV / max, '--pull-width': PULL_WIDTH } as CSSProperties}
       onPointerDown={(event) => {
         if (!planning || event.button !== 0) return;

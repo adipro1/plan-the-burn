@@ -2,6 +2,8 @@
 
 Same shapes with fewer faces, joined into one mesh per material. The game makes the materials.
 """
+import random
+
 from lib import *
 import lib
 import rocket
@@ -21,6 +23,7 @@ reset(64, 64, 1)
 root = rocket.craft()
 bpy.context.view_layer.update()
 groups = {}
+shaded = []
 for obj in list(bpy.data.objects):
     if obj.type == 'CURVE':
         obj.data.bevel_resolution, obj.data.resolution_u = 1, 6
@@ -40,10 +43,42 @@ for name, parts in groups.items():
     one.name = one.data.name = name
     while one.data.uv_layers:
         one.data.uv_layers.remove(one.data.uv_layers[0])
+    shaded.append(one)
     plain = bpy.data.materials.new(name + ' ')
     one.data.materials.clear()
     one.data.materials.append(plain)
     plain.name = name
     print(name, len(one.data.polygons))
     bpy.ops.object.select_all(action='DESELECT')
-bpy.ops.export_scene.gltf(filepath=sys.argv[1], export_format='GLB', export_materials='EXPORT', export_texcoords=False, export_cameras=False, export_lights=False, export_apply=True)
+# How much of the open sky each corner sees, so that gaps between parts are dark.
+from mathutils import Vector
+from mathutils.bvhtree import BVHTree
+
+trees = []
+for obj in shaded:
+    trees.append(BVHTree.FromPolygons([v.co.copy() for v in obj.data.vertices], [tuple(p.vertices) for p in obj.data.polygons]))
+random.seed(1)
+rays = []
+while len(rays) < 90:
+    v = Vector((random.uniform(-1, 1), random.uniform(-1, 1), random.uniform(-1, 1)))
+    if 0.1 < v.length < 1:
+        rays.append(v.normalized())
+for obj in shaded:
+    mesh = obj.data
+    layer = mesh.color_attributes.new('Color', 'BYTE_COLOR', 'CORNER')
+    known = {}
+    for loop, normal in zip(mesh.loops, mesh.corner_normals):
+        n = normal.vector
+        key = (loop.vertex_index, round(n.x, 1), round(n.y, 1), round(n.z, 1))
+        if key not in known:
+            at = mesh.vertices[loop.vertex_index].co + n * 0.012
+            seen = total = 0
+            for r in rays:
+                up = r.dot(n)
+                if up > 0.05:
+                    total += up
+                    seen += up * all(tree.ray_cast(at, r, 1.6)[0] is None for tree in trees)
+            known[key] = seen / total
+        layer.data[loop.index].color = (known[key],) * 3 + (1,)
+    mesh.color_attributes.active_color = layer
+bpy.ops.export_scene.gltf(filepath=sys.argv[1], export_format='GLB', export_materials='EXPORT', export_texcoords=False, export_vertex_color='ACTIVE', export_all_vertex_colors=True, export_cameras=False, export_lights=False, export_apply=True)

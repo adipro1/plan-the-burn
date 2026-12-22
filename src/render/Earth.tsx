@@ -80,6 +80,7 @@ export function Earth({ detailed, onReady }: { detailed: boolean; onReady: () =>
           cloudMap: { value: null },
           europeMap: { value: null },
           atlanticMap: { value: null },
+          stormMap: { value: null },
           noiseMap: { value: createNoise() },
           loaded: { value: 0 },
           sharp: { value: 0 },
@@ -147,13 +148,18 @@ export function Earth({ detailed, onReady }: { detailed: boolean; onReady: () =>
       if (gone) return;
       onReady();
       // The sharp maps of the places the first flight passes. The film gives them time.
-      const [europe, atlantic] = await Promise.all([load('europe', true), load('atlantic', true)]);
+      const [europe, atlantic, storm] = await Promise.all([
+        load('europe', true),
+        load('atlantic', true),
+        load('storm', false),
+      ]);
       show('europeMap', europe);
       show('atlanticMap', atlantic);
+      show('stormMap', storm);
       if (ground.uniforms['sharp']) ground.uniforms['sharp'].value = 1;
-      if (!detailed || gone) return;
-      show('dayMap', await load('day-4096', true));
+      if (gone) return;
       show('nightMap', await load('night-4096', false));
+      if (detailed && !gone) show('dayMap', await load('day-4096', true));
     };
     // Without pictures the game still works, on a dark globe.
     run().catch((error: unknown) => {

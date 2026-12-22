@@ -1,3 +1,4 @@
+import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo } from 'react';
 import {
   AdditiveBlending,
@@ -44,11 +45,14 @@ const SUN_VERTEX = /* glsl */ `
   }`;
 const SUN_FRAGMENT = /* glsl */ `
   varying vec2 at;
+  /** Larger on narrow screens, where the glare would fill the whole width. */
+  uniform float narrow;
   void main() {
     float r = length(at) * 0.16;
     float disc = smoothstep(0.0058, 0.0044, r);
+    r *= narrow;
     float glare = 0.0009 / (r * r + 0.0009) * 0.5 + 0.02 * exp(-r * 22.0);
-    glare *= smoothstep(0.16, 0.08, r);
+    glare *= smoothstep(0.16, 0.08, r) / narrow;
     gl_FragColor = vec4(vec3(1.0, 0.95, 0.88) * disc * 60.0 + mix(vec3(1.0, 0.72, 0.45), vec3(1.0, 0.93, 0.84), exp(-r * 40.0)) * glare, 1.0);
   }`;
 
@@ -70,7 +74,7 @@ export function Stars() {
   const sun = useMemo(
     () =>
       new ShaderMaterial({
-        uniforms: { sun: { value: SUN } },
+        uniforms: { sun: { value: SUN }, narrow: { value: 1 } },
         vertexShader: SUN_VERTEX,
         fragmentShader: SUN_FRAGMENT,
         side: DoubleSide,
@@ -80,6 +84,10 @@ export function Stars() {
       }),
     [],
   );
+  useFrame(({ size }) => {
+    const { narrow } = sun.uniforms;
+    if (narrow) narrow.value = Math.min(1.8, Math.max(1, (1.1 * size.height) / size.width));
+  });
   useEffect(() => {
     let gone = false;
     const run = async () => {

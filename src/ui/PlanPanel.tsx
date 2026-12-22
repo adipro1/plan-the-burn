@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import type { FlightStore } from '../state/flightStore.ts';
 import { useFlight } from '../state/flightStore.ts';
+import { useGame } from '../state/gameStore.ts';
 import { en } from '../text/en.ts';
 import { MainButton } from './MainButton.tsx';
 import { km, metresPerSecond } from './format.ts';
@@ -11,6 +12,9 @@ export function PlanPanel() {
   const setDeltaV = useFlight((s) => s.setDeltaV);
   const commit = useFlight((s) => s.commit);
   const verdict = useFlight(describe);
+  // On a large screen nothing is asked before the player can see what it is about.
+  const settled = useGame((s) => s.settled);
+  const early = settled || deltaV > 0 ? '' : 'md:invisible md:opacity-0';
   const good = useFlight((s) => s.plannedOutcome.verdict === 'good');
 
   return (
@@ -34,15 +38,18 @@ export function PlanPanel() {
         onChange={(event) => setDeltaV(event.target.valueAsNumber)}
       />
       <p
-        className={`min-h-14 basis-full text-xl md:min-h-0 md:flex-1 md:basis-64 ${good ? 'font-medium' : ''}`}
+        className={`min-h-14 basis-full text-xl md:min-h-0 md:flex-1 transition-opacity duration-300 md:basis-64 ${early} ${good ? 'font-medium' : ''}`}
         aria-live="polite"
       >
         {verdict}
       </p>
-      <output htmlFor="push" className="order-2 font-mono text-2xl text-plan tabular-nums">
+      <output
+        htmlFor="push"
+        className={`order-2 font-mono text-2xl text-plan tabular-nums transition-opacity duration-300 ${early}`}
+      >
         {metresPerSecond(deltaV)}
       </output>
-      <div className="order-3">
+      <div className={`order-3 transition-opacity duration-300 ${early}`}>
         <MainButton quiet={deltaV === 0} onClick={commit}>
           {en.plan.commit}
         </MainButton>

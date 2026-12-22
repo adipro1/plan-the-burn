@@ -14,7 +14,7 @@ import { KM, toScene } from './scale.ts';
 type MarkerId = 'craft' | 'burn' | 'highest' | 'lowest' | 'falls';
 
 /** The craft is drawn as a mark from this distance on, scene units. */
-const MARK_FROM = 0.0015;
+const MARK_FROM = 0.0004;
 /** Room a label needs, CSS pixels. */
 const LABEL = 140;
 
@@ -33,6 +33,7 @@ export function Markers({
   const cache = useMemo(() => ({ of: null as Trajectory | null, places: {} as Places }), []);
   const point = useMemo(() => new Vector3(), []);
   const ahead = useMemo(() => new Vector3(), []);
+  const far = useMemo(() => new Vector3(), []);
   const centre = useMemo(() => new Vector3(), []);
 
   useFrame(() => {
@@ -52,9 +53,12 @@ export function Markers({
       element.hidden = !place;
       if (!place) continue;
       toScene(place, point).project(camera);
+      // A point a little ahead, near enough to stay in front of the camera when it is close.
       const speed = Math.hypot(place.vx, place.vy) || 1;
+      const away = far.set(place.x * KM, place.y * KM, 0).distanceTo(camera.position);
+      const step = Math.min(100, (away / KM) * 0.02);
       toScene(
-        { x: place.x + (place.vx / speed) * 100, y: place.y + (place.vy / speed) * 100 },
+        { x: place.x + (place.vx / speed) * step, y: place.y + (place.vy / speed) * step },
         ahead,
       ).project(camera);
       const x = ((point.x + 1) / 2) * size.width;
@@ -63,15 +67,11 @@ export function Markers({
       element.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
       element.style.setProperty('--travel', `${turn.toFixed(3)}rad`);
       // Close up the spacecraft itself is drawn, so its mark steps aside.
-      element.style.setProperty(
-        '--away',
-        ahead.set(place.x * KM, place.y * KM, 0).distanceTo(camera.position) < MARK_FROM
-          ? '0'
-          : '1',
-      );
+      element.style.setProperty('--away', away < MARK_FROM ? '0' : '1');
+      // Without room beside the path the label stands high above it, at the end of a line.
+      element.toggleAttribute('data-high', x > size.width - LABEL);
       // Labels sit on the side facing away from the planet.
-      // Near the right edge they turn inwards, so they are never cut off.
-      const outX = (point.x - centre.x) * size.width * (x > size.width - LABEL ? -1 : 1);
+      const outX = (point.x - centre.x) * size.width;
       const outY = (centre.y - point.y) * size.height;
       const length = Math.hypot(outX, outY) || 1;
       element.style.setProperty('--out-x', (outX / length).toFixed(3));

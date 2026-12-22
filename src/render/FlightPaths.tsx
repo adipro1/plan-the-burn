@@ -4,7 +4,7 @@ import { stateAt } from '../sim/flight.ts';
 import { clock, useFlight } from '../state/flightStore.ts';
 import { PathLine } from './PathLine.ts';
 import { FLASH_SECONDS, type PlanMotion, lessMotion } from './motion.ts';
-import { HALF_VIEW } from './camera.ts';
+import { HALF_VIEW, approach } from './camera.ts';
 import type { SampledPath } from './samplePath.ts';
 import { EARTH_RADIUS, KM } from './scale.ts';
 
@@ -44,10 +44,11 @@ export function FlightPaths({
     },
     [target, lines],
   );
-  const drawn = useRef(-1);
+  const drawn = useRef('');
+  const dashes = useRef(0);
   const finished = useRef(0);
 
-  useFrame(({ clock: { elapsedTime }, camera, size }, delta) => {
+  useFrame(({ camera }, delta) => {
     const { phase, flown } = useFlight.getState();
     const { planned, danger, flash } = lines;
     const { path, trajectory } = motion;
@@ -55,24 +56,41 @@ export function FlightPaths({
     const falls = trajectory.over !== null;
     const count = path.times.length;
 
-    if (motion.version !== drawn.current) {
-      drawn.current = motion.version;
-      planned.setPoints(path.positions, count);
+    // While the camera backs away the plan grows out of the craft. In flight only the part
+    // that still lies ahead is shown.
+    let from = 0;
+    if (!planning) while (from < count - 1 && (path.times[from + 1] ?? Infinity) <= clock.t) from++;
+    let to = Math.max(2, Math.ceil(count * approach.clear));
+    // The plan is a full turn after the burn. Its last part lies over the way to the burn, which
+    // has already been flown.
+    const burn = trajectory.burns.at(-1);
+    if (!planning && !falls && burn) {
+      const end = (path.times[count - 1] ?? 0) - (burn.cutoff - (path.times[0] ?? 0));
+      while (to > 2 && (path.times[to - 1] ?? 0) > end) to--;
+    }
+    const wanted = `${motion.version} ${from} ${to}`;
+    if (wanted !== drawn.current) {
+      drawn.current = wanted;
+      planned.setStretch(path.positions, from, to);
       danger.setStretch(path.positions, Math.floor(count * (1 - DANGER_SHARE)), count);
     }
-    danger.visible = planning && falls;
+    danger.visible = planning && falls && approach.clear === 1;
     // Dashes keep their length on the screen, however far away the camera is.
-    const pixel = (2 * HALF_VIEW * camera.position.length()) / size.height;
+    const pixel = (2 * HALF_VIEW * camera.position.length()) / approach.visible;
     planned.setDash(11 * pixel, 7 * pixel);
-    if (!lessMotion.matches && planning) planned.setDashOffset(-elapsedTime * 34 * pixel);
+    if (!lessMotion.matches && planning) dashes.current += delta * 34;
+    planned.setDashOffset(-dashes.current * pixel);
     // The line swells as the orbit closes, then stays a little stronger than before.
     const glow = Math.exp(-motion.sinceClosed * 4);
     planned.setWidth(!planning ? 1.5 : falls ? 2.5 : 3.5 + 6 * glow);
-    planned.setOpacity(planning ? 1 : 0.4);
 
     // A light runs once round: over the plan when it closes, over the real orbit at the end.
     const orbit = flownPath.current;
     finished.current = phase === 'done' ? finished.current + delta : 0;
+    // At the end only the orbit that was really flown is left.
+    const left = Math.max(0, 1 - finished.current / 0.8);
+    planned.setOpacity((planning ? 1 : 0.55) * left);
+    target.setOpacity(0.5 * left * approach.clear);
     const succeeded = phase === 'done' && flown?.over === null && orbit !== null;
     const since = succeeded ? finished.current : motion.sinceClosed;
     const progress = since / FLASH_SECONDS;

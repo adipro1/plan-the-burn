@@ -24,13 +24,15 @@ import { Earth } from './Earth.tsx';
 import { FlightPaths } from './FlightPaths.tsx';
 import { Markers } from './Markers.tsx';
 import { Stars } from './Stars.tsx';
-import { CameraDriver, FIELD_OF_VIEW } from './camera.ts';
+import { CameraDriver, FIELD_OF_VIEW, approach } from './camera.ts';
 import { type PlanMotion, createMotion, moveMotion } from './motion.ts';
 import { type SampledPath, samplePath } from './samplePath.ts';
 import { EARTH_RADIUS } from './scale.ts';
 
 const SHARPEST = 2;
 const COARSEST = 0.75;
+/** One step down in sharpness. */
+const LESS = 0.75;
 /** No lines are drawn while the camera is nearer to the craft than this, m. */
 const CLOSE_UP = 20000;
 const GROUND = new Color(0.0012, 0.0014, 0.0019);
@@ -40,9 +42,12 @@ const detailed = Math.max(window.innerWidth, window.innerHeight) > 1000;
 /** Never drawn again by React after the start, so the chosen sharpness is kept. */
 export const FlightScene = memo(function FlightScene({
   markers,
+  panel,
   onClose,
 }: {
   markers: RefObject<HTMLElement | null>;
+  /** Height of the panel over the lower part of the picture, CSS pixels. */
+  panel: RefObject<number>;
   /** The planned path has just become an orbit. */
   onClose: () => void;
 }) {
@@ -58,7 +63,7 @@ export const FlightScene = memo(function FlightScene({
       gl={{ toneMapping: ACESFilmicToneMapping, toneMappingExposure: 0.82 }}
       scene={{ background: GROUND }}
     >
-      <Director motion={motion} flownPath={flownPath} onClose={onClose} />
+      <Director panel={panel} motion={motion} flownPath={flownPath} onClose={onClose} />
       <Sharpness />
       <Stars />
       <Earth detailed={detailed} onReady={setReady} />
@@ -76,10 +81,12 @@ export const FlightScene = memo(function FlightScene({
 
 /** Runs first in every frame, so everything drawn afterwards shows the same moment. */
 function Director({
+  panel,
   motion,
   flownPath,
   onClose,
 }: {
+  panel: RefObject<number>;
   motion: PlanMotion;
   flownPath: RefObject<SampledPath | null>;
   onClose: () => void;
@@ -96,7 +103,14 @@ function Director({
       sampled.current = flown;
       flownPath.current = flown && samplePath(flown);
     }
-    driver.update(camera as PerspectiveCamera, size, motion, flownPath.current, seconds);
+    driver.update(
+      camera as PerspectiveCamera,
+      size,
+      panel.current,
+      motion,
+      flownPath.current,
+      seconds,
+    );
   });
   return null;
 }
@@ -128,7 +142,7 @@ function Projector({ overlay }: { overlay: Scene }) {
     const ship = new RenderPass(craft.scene, craft.camera);
     ship.clear = false;
     ship.clearDepth = true;
-    const glow = new UnrealBloomPass(new Vector2(1, 1), 0.22, 0.55, 1.6);
+    const glow = new UnrealBloomPass(new Vector2(1, 1), 0.3, 0.25, 5);
     for (const pass of [planet, ship, glow, new OutputPass()]) composer.addPass(pass);
     return { composer, ship };
   }, [gl, scene, camera, craft]);
@@ -154,7 +168,7 @@ function Projector({ overlay }: { overlay: Scene }) {
     drawing.ship.enabled = craft.visible;
     drawing.composer.render();
     // Right beside the craft its path would run through the camera.
-    if (craft.away < CLOSE_UP) return;
+    if (craft.away < CLOSE_UP || approach.clear === 0) return;
     gl.autoClear = false;
     gl.clearDepth();
     gl.render(overlay, camera);
@@ -163,23 +177,50 @@ function Projector({ overlay }: { overlay: Scene }) {
   return null;
 }
 
-/** Draws fewer pixels when the computer cannot keep up. Smooth matters more than sharp here. */
+/**
+ * Draws fewer pixels when the computer cannot keep up. Smooth matters more than sharp here.
+ * It goes back up when there is room, and stops when fewer pixels do not help, as on a
+ * browser that saves power by showing only 30 pictures a second.
+ */
 function Sharpness() {
   const setDpr = useThree((s) => s.setDpr);
   const gl = useThree((s) => s.gl);
-  const watch = useRef({ frames: 0, seconds: 0 });
+  const watch = useRef({ frames: 0, seconds: 0, wait: 2, stage: '', easy: 0, raises: 2, slow: 0 });
   useFrame((_, delta) => {
     const { current } = watch;
     // Leave out hidden tabs and other long breaks.
     if (delta > 0.5) return;
+    const { stage } = useGame.getState();
+    if (stage !== current.stage)
+      Object.assign(current, { stage, wait: 1.2, frames: 0, seconds: 0 });
+    // Loading and the first pictures of a new scene say nothing about the computer.
+    if ((current.wait -= delta) > 0) return;
     current.frames++;
     current.seconds += delta;
     if (current.seconds < 0.7) return;
     const perSecond = current.frames / current.seconds;
+    current.frames = current.seconds = 0;
     const now = gl.getPixelRatio();
-    if (perSecond < 45 && now > COARSEST) setDpr(Math.max(COARSEST, now * 0.75));
-    current.frames = 0;
-    current.seconds = 0;
+    if (current.slow > 0) {
+      const helped = perSecond > current.slow * 1.12;
+      current.slow = 0;
+      if (!helped) {
+        setDpr(Math.min(SHARPEST, now / LESS));
+        current.wait = Infinity;
+        return;
+      }
+    }
+    current.easy = perSecond > 56 ? current.easy + 1 : 0;
+    if (perSecond < 45 && now > COARSEST) {
+      current.slow = perSecond;
+      setDpr(Math.max(COARSEST, now * LESS));
+    } else if (current.easy >= 5 && current.raises > 0) {
+      const sharpest = Math.min(SHARPEST, window.devicePixelRatio);
+      if (now >= sharpest) return;
+      current.raises--;
+      current.easy = 0;
+      setDpr(Math.min(sharpest, now / LESS));
+    }
   });
   return null;
 }

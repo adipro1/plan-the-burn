@@ -26,6 +26,7 @@ export const GROUND_FRAGMENT = /* glsl */ `
   uniform sampler2D cloudMap;
   uniform sampler2D europeMap;
   uniform sampler2D atlanticMap;
+  uniform sampler2D stormMap;
   uniform sampler2D noiseMap;
   uniform float loaded;
   uniform float sharp;
@@ -39,6 +40,7 @@ export const GROUND_FRAGMENT = /* glsl */ `
 
   // West, south, and the size to the east and north, degrees.
   const vec4 EUROPE = vec4(-12.0, 44.0, 52.0, 28.0);
+  const vec4 STORM = vec4(13.5, 49.0, 24.0, 13.0);
   const vec4 ATLANTIC = vec4(-16.0, 47.4, 12.8, 10.0);
 
   // Cloud cover, 0 to 1. The satellite picture says where, the noise gives it a crisp, torn edge.
@@ -86,7 +88,8 @@ export const GROUND_FRAGMENT = /* glsl */ `
     float towards = cover(cloudPlace + slant + normalize(lean + 1e-9) * mix(0.0016, 0.0004, fine) * vec2(0.5, 1.0), fine);
     float relief = clamp(0.5 + (cloud - towards) * 0.9, 0.0, 1.0);
 
-    vec3 light = sunlightAt(0.001, height) * max(height, 0.0) * SUN_POWER;
+    // The Sun is a disc and the air bends its light, so it fades out softly and red.
+    vec3 light = sunlightAt(0.001, height) * (max(height, 0.0) + 0.03 * smoothstep(-0.05, 0.06, height)) * SUN_POWER;
     // The sky lights the ground too, and goes on for a while after sunset.
     vec3 skylight = vec3(0.10, 0.17, 0.30) * SUN_POWER * 0.42 * smoothstep(-0.14, 0.35, height);
     vec3 color = ground * (light * (1.0 - shadow * 0.65) + skylight);
@@ -99,8 +102,20 @@ export const GROUND_FRAGMENT = /* glsl */ `
     float fresnel = 0.02 + 0.98 * pow(1.0 - max(dot(view, between), 0.0), 5.0);
     color += light * glint * fresnel * water * (1.0 - shadow) * 1.9;
 
-    vec3 top = vec3(0.86, 0.87, 0.88) * (light * mix(0.55, 1.05, relief) + skylight * 1.25);
+    vec3 top = vec3(0.62, 0.625, 0.63) * (light * mix(0.42, 1.12, relief) + skylight * 1.1);
     color = mix(color, top, cloud * 0.95);
+
+    // A storm from another photo, over the ground that lies below the burn.
+    vec2 s = (degrees - STORM.xy) / STORM.zw;
+    if (sharp > 0.0 && s.x > 0.0 && s.y > 0.0 && s.x < 1.0 && s.y < 1.0) {
+      float storm = texture2D(stormMap, s).r;
+      vec2 sunwards = lean * vec2(360.0, 180.0) / STORM.zw;
+      float under = texture2D(stormMap, s + sunwards).r;
+      float bank = texture2D(stormMap, s + sunwards * 4.0, 3.0).r;
+      color *= 1.0 - 0.5 * smoothstep(0.1, 0.6, under) * sharp;
+      vec3 lit = vec3(0.4) * (light * mix(0.12, 1.15, storm * storm) * (1.0 + (storm - under) * 1.4 + (storm - bank) * 0.9) + skylight);
+      color = mix(color, max(lit, 0.0), smoothstep(0.08, 0.75, storm) * 0.94 * sharp);
+    }
 
     // The photo of real clouds off Ireland, where the first flight begins.
     vec2 a = (degrees - ATLANTIC.xy) / ATLANTIC.zw;
@@ -111,7 +126,10 @@ export const GROUND_FRAGMENT = /* glsl */ `
 
     float dark = 1.0 - smoothstep(-0.16, 0.02, height);
     float cities = texture2D(nightMap, mapPlace).r * loaded;
-    color += vec3(1.0, 0.64, 0.32) * cities * cities * dark * 3.0 * (1.0 - cloud * 0.75);
+    // Big cities break up into streets and quarters instead of one white patch.
+    float streets = texture2D(noiseMap, mapPlace * vec2(900.0, 450.0)).g * 0.6 + texture2D(noiseMap, mapPlace * vec2(2300.0, 1150.0)).r * 0.6;
+    float lamps = cities * cities * mix(1.0, 0.5 + 1.1 * smoothstep(0.42, 0.85, streets), smoothstep(0.1, 0.4, cities) * (1.0 - smoothstep(0.6, 0.95, cities)));
+    color += vec3(1.0, 0.62, 0.30) * min(lamps, 0.8) * dark * 2.6 * (1.0 - cloud * 0.75);
     // Starlight and the glow of the air keep the night side from being a hole.
     color += (ground * 0.3 + cloud * 0.10 + vec3(0.012, 0.02, 0.034)) * 0.12;
 
@@ -123,7 +141,7 @@ export const GROUND_FRAGMENT = /* glsl */ `
     float start = max(middle - sqrt(max(inside, 0.0)), 0.0);
     vec3 added, left;
     addAir(cameraPosition, ray, start, away, sun, added, left);
-    gl_FragColor = vec4(color * left + added, 1.0);
+    gl_FragColor = vec4(color * mix(left, vec3(1.0), 0.18) + added * 0.8, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }`;

@@ -31,6 +31,8 @@ export class PathLine extends Group {
   readonly #lengths: InstancedInterleavedBuffer;
   readonly #front: LineMaterial;
   readonly #behind: LineMaterial;
+  /** Length of the part in front of the drawn stretch, so that dashes stay where they are. */
+  #skipped = 0;
 
   constructor(maxPoints: number, style: LineStyle) {
     super();
@@ -84,6 +86,7 @@ export class PathLine extends Group {
   ): void {
     const points = this.#points.array as Float32Array;
     const lengths = this.#lengths.array as Float32Array;
+    this.#skipped = 0;
     let segments = 0;
     let length = 0;
     const add = (from: number, x: number, y: number, z: number) => {
@@ -108,12 +111,18 @@ export class PathLine extends Group {
   /** Draws a stretch of a list, from one point to another. */
   setStretch(positions: Float32Array, from: number, to: number): void {
     this.setPoints(positions.subarray(from * 3, to * 3), Math.max(0, to - from));
+    for (let i = 3; i < Math.min(from, to) * 3 + 3; i += 3) {
+      this.#skipped += Math.hypot(
+        (positions[i] ?? 0) - (positions[i - 3] ?? 0),
+        (positions[i + 1] ?? 0) - (positions[i - 2] ?? 0),
+      );
+    }
   }
 
   /** Lets the dashes run along the line. */
   setDashOffset(offset: number): void {
-    this.#front.dashOffset = offset;
-    this.#behind.dashOffset = offset;
+    this.#front.dashOffset = offset + this.#skipped;
+    this.#behind.dashOffset = offset + this.#skipped;
   }
 
   /** Sets the length of dash and gap, scene units. */
@@ -125,6 +134,7 @@ export class PathLine extends Group {
   }
 
   setOpacity(opacity: number): void {
+    this.visible = opacity > 0.004;
     this.#front.opacity = opacity;
     this.#behind.opacity = opacity * BEHIND;
   }

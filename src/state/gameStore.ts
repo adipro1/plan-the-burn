@@ -9,8 +9,11 @@ export interface GameStore {
   readonly stage: Stage;
   /** The pictures of Earth are there, so the game can start. */
   readonly ready: boolean;
+  /** The camera has backed away from the craft and shows the whole path. */
+  readonly settled: boolean;
   readonly agency: string | null;
   setReady: () => void;
+  settle: (settled: boolean) => void;
   launch: () => void;
   arrive: () => void;
   askForName: () => void;
@@ -42,9 +45,11 @@ const lessMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 export const useGame = create<GameStore>()((set, get) => ({
   stage: 'title',
   ready: false,
+  settled: false,
   agency: load().agency,
 
   setReady: () => set({ ready: true }),
+  settle: (settled) => set({ settled }),
   launch: () => {
     if (get().stage !== 'title' || !get().ready) return;
     // The film is all movement, so people who asked for less go straight to the flight.
