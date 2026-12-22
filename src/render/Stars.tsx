@@ -9,6 +9,7 @@ import {
   Matrix4,
   ShaderMaterial,
 } from 'three';
+import { planetShare } from './Picture.ts';
 import { SUN } from './sunlight.ts';
 
 const DISTANCE = 200;
@@ -21,9 +22,12 @@ const STAR_VERTEX = /* glsl */ `
   uniform float pixels;
   varying vec3 light;
   void main() {
-    light = color;
+    // Where the picture is coarse a star stays small, and gives its light to fewer pixels.
+    float wanted = size * pixels;
+    float drawn = max(wanted, 1.5);
+    light = color * (wanted * wanted) / (drawn * drawn);
     gl_Position = projectionMatrix * viewMatrix * vec4(position + cameraPosition, 1.0);
-    gl_PointSize = size * pixels;
+    gl_PointSize = drawn;
   }`;
 const STAR_FRAGMENT = /* glsl */ `
   varying vec3 light;
@@ -62,7 +66,7 @@ export function Stars() {
   const material = useMemo(
     () =>
       new ShaderMaterial({
-        uniforms: { pixels: { value: Math.min(window.devicePixelRatio, 2) } },
+        uniforms: { pixels: { value: 1 } },
         vertexShader: STAR_VERTEX,
         fragmentShader: STAR_FRAGMENT,
         blending: AdditiveBlending,
@@ -84,7 +88,9 @@ export function Stars() {
       }),
     [],
   );
-  useFrame(({ size }) => {
+  useFrame(({ gl, size }) => {
+    const { pixels } = material.uniforms;
+    if (pixels) pixels.value = gl.getPixelRatio() * planetShare.now;
     const { narrow } = sun.uniforms;
     if (narrow) narrow.value = Math.min(1.8, Math.max(1, (1.1 * size.height) / size.width));
   });

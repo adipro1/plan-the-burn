@@ -12,6 +12,9 @@ import { FXAAPass } from 'three/addons/postprocessing/FXAAPass.js';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 
+/** The share of the picture's pixels in each direction that the planet and the stars get now. */
+export const planetShare = { now: 1 };
+
 /** The glow is soft, so its longer side needs no more pixels than this. */
 const GLOW_PIXELS = 900;
 
@@ -111,6 +114,7 @@ export class Picture {
 
   /** `width` and `height` in CSS pixels, `ratio` real pixels for each, `planet` and `craft` the share of those that each gets. */
   setSize(width: number, height: number, ratio: number, planet: number, craft: number): void {
+    planetShare.now = planet;
     const wanted = [width, height, ratio, planet, craft].join();
     if (wanted === this.#size) return;
     this.#size = wanted;
