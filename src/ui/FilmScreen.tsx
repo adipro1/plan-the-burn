@@ -15,6 +15,7 @@ const DISSOLVE = 700;
 export function FilmScreen() {
   const stage = useGame((s) => s.stage);
   const arrive = useGame((s) => s.arrive);
+  const ready = useGame((s) => s.ready);
   const muted = useFlight((s) => s.muted);
   const [over, setOver] = useState(false);
   const video = useRef<HTMLVideoElement>(null);
@@ -61,7 +62,8 @@ export function FilmScreen() {
       <video
         ref={video}
         className="size-full object-cover"
-        preload="auto"
+        // What the launch button waits for comes first, then the film.
+        preload={ready ? 'auto' : 'none'}
         playsInline
         disablePictureInPicture
         muted={muted}
