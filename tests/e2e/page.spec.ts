@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { GAME_NAME } from '../../src/text/en.ts';
+import { GAME_NAME, en } from '../../src/text/en.ts';
 
 test('the page opens with the right name, background and fonts', async ({ page }) => {
   const problems: string[] = [];
@@ -10,7 +10,7 @@ test('the page opens with the right name, background and fonts', async ({ page }
 
   await page.goto('/');
   await expect(page).toHaveTitle(GAME_NAME);
-  await expect(page.getByRole('heading', { name: GAME_NAME })).toBeVisible();
+  await expect(page.getByRole('heading', { name: en.mission.name })).toBeVisible();
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(11, 12, 14)');
 
   const loaded = await page.evaluate(async () => {

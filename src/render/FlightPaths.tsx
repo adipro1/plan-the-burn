@@ -1,0 +1,119 @@
+import { useFrame } from '@react-three/fiber';
+import { type RefObject, useEffect, useMemo, useRef } from 'react';
+import { stateAt } from '../sim/flight.ts';
+import { clock, useFlight } from '../state/flightStore.ts';
+import { PathLine } from './PathLine.ts';
+import { FLASH_SECONDS, type PlanMotion, lessMotion } from './motion.ts';
+import type { SampledPath } from './samplePath.ts';
+import { EARTH_RADIUS, KM } from './scale.ts';
+
+const MAX_POINTS = 1024;
+const PLAN = '#ff8a3d';
+const FLOWN = '#e8e6e1';
+const TARGET = '#8f9297';
+const DANGER = '#f0605a';
+/** The last part of a path that falls back is drawn in red. */
+const DANGER_SHARE = 0.14;
+/** Length of the light that runs round a closed orbit, as a share of the orbit. */
+const FLASH_LENGTH = 0.22;
+
+/** The orbit to aim for, the plan and what was really flown. */
+export function FlightPaths({
+  motion,
+  flownPath,
+}: {
+  motion: PlanMotion;
+  flownPath: RefObject<SampledPath | null>;
+}) {
+  const bestHeight = useFlight((s) => s.mission.goal.best);
+  const target = useMemo(() => createCircle(EARTH_RADIUS + bestHeight * KM), [bestHeight]);
+  const lines = useMemo(
+    () => ({
+      planned: new PathLine(MAX_POINTS, { color: PLAN, width: 2.5, dash: [0.16, 0.1] }),
+      danger: new PathLine(MAX_POINTS, { color: DANGER, width: 3.5 }),
+      flown: new PathLine(MAX_POINTS, { color: FLOWN, width: 3 }),
+      flash: new PathLine(MAX_POINTS, { color: '#ffffff', width: 6 }),
+    }),
+    [],
+  );
+  useEffect(
+    () => () => {
+      target.dispose();
+      for (const line of Object.values(lines)) line.dispose();
+    },
+    [target, lines],
+  );
+  const drawn = useRef(-1);
+  const finished = useRef(0);
+
+  useFrame(({ clock: { elapsedTime } }, delta) => {
+    const { phase, flown } = useFlight.getState();
+    const { planned, danger, flash } = lines;
+    const { path, trajectory } = motion;
+    const planning = phase === 'planning';
+    const falls = trajectory.over !== null;
+    const count = path.times.length;
+
+    if (motion.version !== drawn.current) {
+      drawn.current = motion.version;
+      planned.setPoints(path.positions, count);
+      danger.setStretch(path.positions, Math.floor(count * (1 - DANGER_SHARE)), count);
+    }
+    danger.visible = planning && falls;
+    if (!lessMotion.matches && planning) planned.setDashOffset(-elapsedTime * 0.55);
+    // The line swells as the orbit closes, then stays a little stronger than before.
+    const glow = Math.exp(-motion.sinceClosed * 4);
+    planned.setWidth(!planning ? 1.5 : falls ? 2.5 : 3.5 + 6 * glow);
+    planned.setOpacity(planning ? 1 : 0.7);
+
+    // A light runs once round: over the plan when it closes, over the real orbit at the end.
+    const orbit = flownPath.current;
+    finished.current = phase === 'done' ? finished.current + delta : 0;
+    const succeeded = phase === 'done' && flown?.over === null && orbit !== null;
+    const since = succeeded ? finished.current : motion.sinceClosed;
+    const progress = since / FLASH_SECONDS;
+    flash.visible = !lessMotion.matches && progress < 1 && (succeeded || (planning && !falls));
+    if (flash.visible) {
+      const along = succeeded ? orbit : path;
+      const total = along.times.length;
+      const head = progress * (1 + FLASH_LENGTH);
+      flash.setStretch(
+        along.positions,
+        Math.floor(Math.max(0, head - FLASH_LENGTH) * total),
+        Math.ceil(Math.min(1, head) * total),
+      );
+      flash.setOpacity(1 - progress ** 3);
+    }
+
+    lines.flown.visible = flown !== null && orbit !== null;
+    if (flown && orbit) {
+      const now = stateAt(flown, clock.t).state;
+      let passed = 0;
+      while (passed < orbit.times.length && (orbit.times[passed] ?? Infinity) <= clock.t) passed++;
+      lines.flown.setPoints(orbit.positions, passed, { x: now.x * KM, y: now.y * KM, z: 0 });
+    }
+  });
+
+  return (
+    <>
+      <primitive object={target} />
+      <primitive object={lines.planned} />
+      <primitive object={lines.danger} />
+      <primitive object={lines.flown} />
+      <primitive object={lines.flash} />
+    </>
+  );
+}
+
+function createCircle(radius: number): PathLine {
+  const count = 513;
+  const positions = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) {
+    const angle = (i / (count - 1)) * 2 * Math.PI;
+    positions[i * 3] = radius * Math.cos(angle);
+    positions[i * 3 + 1] = radius * Math.sin(angle);
+  }
+  const line = new PathLine(count, { color: TARGET, width: 1, opacity: 0.5 });
+  line.setPoints(positions, count);
+  return line;
+}

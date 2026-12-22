@@ -1,7 +1,10 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["typescript", "react", "import", "jsx-a11y", "unicorn", "oxc"],
-  "categories": { "correctness": "error", "suspicious": "error" },
+  "categories": {
+    "correctness": "error",
+    "suspicious": "error"
+  },
   "rules": {
     "react/react-in-jsx-scope": "off",
     "react/rules-of-hooks": "error",
@@ -36,13 +39,29 @@
       "rules": {
         "no-restricted-globals": [
           "error",
-          { "name": "Date", "message": "Use simulation time." },
-          { "name": "performance", "message": "Use simulation time." }
+          {
+            "name": "Date",
+            "message": "Use simulation time."
+          },
+          {
+            "name": "performance",
+            "message": "Use simulation time."
+          }
         ],
         "no-restricted-properties": [
           "error",
-          { "object": "Math", "property": "random", "message": "Use the seeded generator." }
+          {
+            "object": "Math",
+            "property": "random",
+            "message": "Use the seeded generator."
+          }
         ]
+      }
+    },
+    {
+      "files": ["src/render/**"],
+      "rules": {
+        "react/immutability": "off"
       }
     }
   ]
