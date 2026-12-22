@@ -44,8 +44,8 @@ const LOOKS: Record<
   string,
   [color: number, rough: number, metal: number, crumple: number, size: number]
 > = {
-  'gold foil': [0xf5b04a, 0.34, 1, 0.17, 2.6],
-  'silver foil': [0xe6e7ea, 0.4, 1, 0.1, 2.6],
+  'gold foil': [0xf5b04a, 0.27, 1, 0.42, 2.4],
+  'silver foil': [0xe0e1e4, 0.27, 1, 0.38, 2.4],
   'craft paint': [0xf0efea, 0.45, 0, 0.006, 1],
   carbon: [0x17171a, 0.5, 0, 0.03, 5],
   steel: [0xa5a39e, 0.34, 1, 0.04, 3],
