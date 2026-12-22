@@ -51,65 +51,6 @@
   }
 }
 
-/* The burn control: a wide track with a large handle. */
-.push {
-  --handle: 28px;
-  appearance: none;
-  height: 44px;
-  background: transparent;
-  cursor: grab;
-  touch-action: none;
-}
-.push:focus-visible {
-  outline: none;
-}
-.push:focus-visible::-webkit-slider-thumb {
-  outline: 2px solid var(--color-text);
-  outline-offset: 3px;
-}
-.push:focus-visible::-moz-range-thumb {
-  outline: 2px solid var(--color-text);
-  outline-offset: 3px;
-}
-.push:active {
-  cursor: grabbing;
-}
-.push::-webkit-slider-runnable-track {
-  height: 4px;
-  border-radius: 2px;
-  background: linear-gradient(
-    to right,
-    var(--color-plan) calc(var(--handle) / 2 + var(--share) * (100% - var(--handle))),
-    rgb(143 146 151 / 0.35) 0
-  );
-}
-.push::-moz-range-track {
-  height: 4px;
-  border-radius: 2px;
-  background: rgb(143 146 151 / 0.35);
-}
-.push::-moz-range-progress {
-  height: 4px;
-  border-radius: 2px;
-  background: var(--color-plan);
-}
-.push::-webkit-slider-thumb {
-  appearance: none;
-  width: var(--handle);
-  height: var(--handle);
-  margin-top: -12px;
-  border: 0;
-  border-radius: 50%;
-  background: var(--color-plan);
-}
-.push::-moz-range-thumb {
-  width: var(--handle);
-  height: var(--handle);
-  border: 0;
-  border-radius: 50%;
-  background: var(--color-plan);
-}
-
 /* Marks on the paths. The 3D scene sets their position and --travel. */
 .marker {
   position: absolute;
@@ -131,19 +72,115 @@
 .craft {
   rotate: var(--travel);
 }
-.burn-arrow {
+
+/* The burn control: a handle pulled out of the path. The whole picture can be dragged. */
+.pull-area {
+  container-type: inline-size;
+  touch-action: none;
+}
+.pull {
+  --length: calc(44px + var(--share) * var(--pull-width) * 100cqw);
   position: absolute;
-  top: -10px;
-  left: -10px;
-  width: 170px;
-  height: 20px;
-  transform-origin: 10px 10px;
+  transform-origin: 0 0;
   rotate: var(--travel);
 }
+.pull-line {
+  position: absolute;
+  top: -1.5px;
+  width: var(--length);
+  height: 3px;
+  background: var(--color-plan);
+}
+.pull-from {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  translate: -50% -50%;
+  border: 2px solid var(--color-plan);
+  border-radius: 50%;
+  background: var(--color-ground);
+}
+.pull-handle {
+  position: absolute;
+  left: var(--length);
+  width: 34px;
+  height: 34px;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: var(--color-plan);
+}
+/* A chevron, so the direction to pull is clear. */
+.pull-handle::before {
+  content: '';
+  position: absolute;
+  inset: 11px 13px 11px 9px;
+  rotate: 45deg;
+  border: solid var(--color-ground);
+  border-width: 3px 3px 0 0;
+}
+.pull-area:has(#push:focus-visible) .pull-handle {
+  outline: 2px solid var(--color-text);
+  outline-offset: 3px;
+}
+.pull-word {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  translate: -50% 0;
+  color: var(--color-plan);
+  font-size: 1.125rem;
+  font-weight: 500;
+}
+.pull-area:active .pull-invite {
+  animation: none;
+}
+.pull-invite {
+  animation: invite 1.6s ease-in-out infinite;
+}
+@keyframes invite {
+  0%,
+  55%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(16px);
+  }
+}
 
+/* The engine's exhaust, behind the craft. */
 .plume {
+  position: absolute;
+  top: -15px;
+  right: 0;
+  width: 130px;
+  height: 30px;
   visibility: hidden;
+  transform-origin: 100% 50%;
+  rotate: var(--travel);
+  background: radial-gradient(
+    ellipse 100% 50% at 100% 50%,
+    #fff 0%,
+    rgb(255 236 214 / 0.85) 18%,
+    rgb(255 214 170 / 0.3) 50%,
+    transparent 100%
+  );
 }
 [data-burning] .plume {
   visibility: visible;
+  animation: flicker 0.09s linear infinite alternate;
+}
+@keyframes flicker {
+  from {
+    scale: 1 1;
+  }
+  to {
+    scale: 0.82 0.8;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pull-invite,
+  [data-burning] .plume {
+    animation: none;
+  }
 }

@@ -6,6 +6,7 @@ import { conic, timeToApoapsis, timeToPeriapsis } from '../sim/kepler.ts';
 import type { State } from '../sim/state.ts';
 import { type Trajectory, stateAt } from '../sim/flight.ts';
 import { clock, useFlight } from '../state/flightStore.ts';
+import type { PlanMotion } from './motion.ts';
 import { toScene } from './scale.ts';
 
 /** The marks that sit on the paths. The interface draws them; the scene only says where they are. */
@@ -15,7 +16,13 @@ type MarkerId = 'craft' | 'burn' | 'highest' | 'lowest' | 'falls';
  * Moves page elements to places in the 3D scene, every frame and without React.
  * Each one also gets the direction of travel on the screen, so arrows can point along the path.
  */
-export function Markers({ container }: { container: RefObject<HTMLElement | null> }) {
+export function Markers({
+  container,
+  motion,
+}: {
+  container: RefObject<HTMLElement | null>;
+  motion: PlanMotion;
+}) {
   const { camera, size } = useThree();
   const cache = useMemo(() => ({ of: null as Trajectory | null, places: {} as Places }), []);
   const point = useMemo(() => new Vector3(), []);
@@ -23,7 +30,8 @@ export function Markers({ container }: { container: RefObject<HTMLElement | null
   const centre = useMemo(() => new Vector3(), []);
 
   useFrame(() => {
-    const { planned, flown, phase } = useFlight.getState();
+    const { flown, phase } = useFlight.getState();
+    const planned = motion.trajectory;
     if (planned !== cache.of) {
       cache.of = planned;
       cache.places = findPlaces(planned, useFlight.getState().mission.burn.time);

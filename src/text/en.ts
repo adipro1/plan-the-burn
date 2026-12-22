@@ -31,12 +31,13 @@ export const en = {
   },
   plan: {
     label: 'Your plan',
-    control: 'Push forwards at the top of the arc',
-    hint: 'You are about to fall back to Earth. Drag to push forwards at the top of the arc.',
+    control: 'Strength of the push at the top of the arc',
+    hint: 'You are falling back to Earth. Pull the orange handle.',
+    pull: 'Pull',
     verdicts: {
       falls: (minutes: number) => `Falls back into the air after ${minutes} min.`,
       'too-low': (lowest: string) => `It stays up, but dips to ${lowest}. Too low.`,
-      good: 'This orbit holds.',
+      good: 'You keep missing the ground. This orbit holds.',
       'too-high': (highest: string) => `It holds, but climbs to ${highest}. Too high.`,
     },
     commit: 'Commit',
@@ -68,6 +69,6 @@ export const en = {
     highest: 'Highest',
     again: 'Fly again',
   },
-  keys: 'H hides the panels',
+  sound: { on: 'Turn sound on', off: 'Turn sound off' },
   noGraphics: 'This game needs WebGL, the browser’s 3D graphics. It seems to be switched off here.',
 } as const;

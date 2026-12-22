@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { FIRST_ORBIT, type Mission } from '../data/missions.ts';
 import { type Outcome, judge, missionFlight, missionPlan, missionSetup } from '../game/mission.ts';
 import { automaticWarp } from '../game/pace.ts';
-import { SLOW_DOWN_LEAD, WARP_LEVELS, type Warp, advance } from '../sim/clock.ts';
+import { SLOW_DOWN_LEAD, WARP_LEVELS, advance } from '../sim/clock.ts';
 import { type FlightSetup, type Trajectory, fly } from '../sim/flight.ts';
 import { predict } from '../sim/predict.ts';
 
@@ -21,8 +21,9 @@ export interface FlightStore {
   readonly flownOutcome: Outcome | null;
   readonly paused: boolean;
   /** The speed the player chose, or null while the game chooses. */
-  readonly chosenWarp: Warp | null;
+  readonly chosenWarp: number | null;
   readonly panelsHidden: boolean;
+  readonly muted: boolean;
   setDeltaV: (deltaV: number) => void;
   commit: () => void;
   flyAgain: () => void;
@@ -30,13 +31,14 @@ export interface FlightStore {
   changeWarp: (direction: 1 | -1) => void;
   skip: () => void;
   togglePanels: () => void;
+  toggleMuted: () => void;
 }
 
 /**
  * Simulation time. It changes every frame, so it lives outside React and the store:
  * the scene and the telemetry read it directly.
  */
-export const clock: { t: number; warp: Warp } = { t: 0, warp: 1 };
+export const clock: { t: number; warp: number } = { t: 0, warp: 1 };
 
 const setup = missionSetup(FIRST_ORBIT);
 
@@ -59,6 +61,7 @@ export const useFlight = create<FlightStore>()((set, get) => ({
   paused: false,
   chosenWarp: null,
   panelsHidden: false,
+  muted: false,
 
   setDeltaV: (deltaV) => {
     if (get().phase === 'planning') set(plan(deltaV));
@@ -84,7 +87,10 @@ export const useFlight = create<FlightStore>()((set, get) => ({
   },
   changeWarp: (direction) => {
     if (get().phase !== 'flying') return;
-    const next = WARP_LEVELS[WARP_LEVELS.indexOf(clock.warp) + direction];
+    const next =
+      direction > 0
+        ? WARP_LEVELS.find((level) => level > clock.warp)
+        : WARP_LEVELS.findLast((level) => level < clock.warp);
     if (next) set({ chosenWarp: next, paused: false });
   },
   skip: () => {
@@ -95,6 +101,7 @@ export const useFlight = create<FlightStore>()((set, get) => ({
     set({ paused: false });
   },
   togglePanels: () => set({ panelsHidden: !get().panelsHidden }),
+  toggleMuted: () => set({ muted: !get().muted }),
 }));
 
 /** Moves time forward by one drawn frame. */

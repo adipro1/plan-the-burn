@@ -9,6 +9,9 @@ import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 
+/** How much of a line's strength is left where the planet covers it. */
+const BEHIND = 0.35;
+
 export interface LineStyle {
   readonly color: string;
   /** Pixels. */
@@ -64,7 +67,7 @@ export class PathLine extends Group {
       });
     const opacity = style.opacity ?? 1;
     this.#front = material(opacity);
-    this.#behind = material(opacity * 0.35);
+    this.#behind = material(opacity * BEHIND);
     this.#behind.depthFunc = GreaterDepth;
     for (const part of [this.#front, this.#behind]) {
       const line = new LineSegments2(this.#geometry, part);
@@ -100,6 +103,22 @@ export class PathLine extends Group {
     this.#geometry.instanceCount = segments;
     this.#points.needsUpdate = true;
     this.#lengths.needsUpdate = true;
+  }
+
+  /** Draws a stretch of a list, from one point to another. */
+  setStretch(positions: Float32Array, from: number, to: number): void {
+    this.setPoints(positions.subarray(from * 3, to * 3), Math.max(0, to - from));
+  }
+
+  /** Lets the dashes run along the line. */
+  setDashOffset(offset: number): void {
+    this.#front.dashOffset = offset;
+    this.#behind.dashOffset = offset;
+  }
+
+  setOpacity(opacity: number): void {
+    this.#front.opacity = opacity;
+    this.#behind.opacity = opacity * BEHIND;
   }
 
   setWidth(pixels: number): void {

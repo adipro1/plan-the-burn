@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useRef } from 'react';
 import { clock, useFlight } from '../state/flightStore.ts';
 import { en } from '../text/en.ts';
+import { times } from './format.ts';
 
 export function TimePanel() {
   const paused = useFlight((s) => s.paused);
@@ -14,8 +15,7 @@ export function TimePanel() {
     const update = () => {
       const { flown } = useFlight.getState();
       const burning = flown?.burns.some((b) => b.ignition <= clock.t && clock.t < b.cutoff);
-      if (speed.current)
-        speed.current.textContent = `${clock.warp.toLocaleString('en').replace(',', '\u202f')}×`;
+      if (speed.current) speed.current.textContent = times(clock.warp);
       if (engine.current)
         engine.current.textContent = burning ? en.time.engineOn : en.time.coasting;
     };

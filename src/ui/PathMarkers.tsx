@@ -7,13 +7,13 @@ import { km } from './format.ts';
 export function PathMarkers({ ref }: { ref: RefObject<HTMLDivElement | null> }) {
   const lowest = useFlight((s) => km(s.plannedOutcome.lowest));
   const highest = useFlight((s) => km(s.plannedOutcome.highest));
-  const share = useFlight((s) => s.deltaV / s.mission.burn.maxDeltaV);
+  const untouched = useFlight((s) => s.deltaV === 0);
 
   return (
     <div
       ref={ref}
       aria-hidden="true"
-      className="pointer-events-none absolute inset-0 overflow-hidden text-sm"
+      className="pointer-events-none absolute inset-0 overflow-hidden text-sm select-none"
     >
       <div className="marker" data-marker="falls" hidden>
         <svg viewBox="-8 -8 16 16" className="mark size-4 stroke-danger stroke-2">
@@ -34,16 +34,19 @@ export function PathMarkers({ ref }: { ref: RefObject<HTMLDivElement | null> }) 
         </span>
       </div>
       <div className="marker" data-marker="burn" hidden>
-        {/* The arrow points along the path and grows with the push. */}
-        <svg viewBox="-10 -10 170 20" className="burn-arrow fill-none stroke-plan stroke-2">
-          <circle r="6" className="fill-ground" />
-          {share > 0 && <path d={`M6 0H${14 + share * 130}m-7-5l7 5l-7 5`} />}
-        </svg>
+        {/* The handle is pulled along the path, away from where the engine will fire. */}
+        <div className="pull">
+          <span className="pull-line" />
+          <span className="pull-from" />
+          <span className={`pull-handle ${untouched ? 'pull-invite' : ''}`}>
+            {untouched && <span className="pull-word">{en.plan.pull}</span>}
+          </span>
+        </div>
       </div>
       <div className="marker" data-marker="craft" hidden>
-        <svg viewBox="-24 -24 48 48" className="mark craft size-12 fill-text">
+        <div className="plume" />
+        <svg viewBox="-8 -8 16 16" className="mark craft size-5 fill-text">
           <path d="M7 0L-5 5L-2 0L-5-5Z" />
-          <path className="plume" d="M-5-2.5L-22 0L-5 2.5Z" />
         </svg>
       </div>
     </div>

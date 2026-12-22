@@ -10,7 +10,8 @@ export const SLOW_DOWN_LEAD = 10;
 
 export interface Clock {
   readonly t: number;
-  readonly warp: Warp;
+  /** Usually one of the levels, but the automatic pace may choose anything in between. */
+  readonly warp: number;
 }
 
 /**
@@ -20,7 +21,7 @@ export interface Clock {
 export function advance(clock: Clock, trajectory: Trajectory, realSeconds: number): Clock {
   const { t } = clock;
   const burning = trajectory.burns.some((burn) => burn.ignition <= t && t < burn.cutoff);
-  const warp = burning ? slower(clock.warp, MAX_BURN_WARP) : clock.warp;
+  const warp = burning ? Math.min(clock.warp, MAX_BURN_WARP) : clock.warp;
   const wanted = Math.min(t + realSeconds * warp, trajectory.end.t);
 
   const event = trajectory.events.find((candidate) => candidate.t > t);
@@ -30,8 +31,4 @@ export function advance(clock: Clock, trajectory: Trajectory, realSeconds: numbe
   const slowDown = event.t - lead;
   if (t < slowDown) return wanted >= slowDown ? { t: slowDown, warp: 1 } : { t: wanted, warp };
   return wanted >= event.t ? { t: event.t, warp: 1 } : { t: wanted, warp };
-}
-
-function slower(a: Warp, b: Warp): Warp {
-  return a < b ? a : b;
 }

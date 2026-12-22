@@ -32,7 +32,7 @@ describe('Mission 1', () => {
     }
   });
 
-  it('takes between 8 and 20 seconds to watch at the automatic pace', () => {
+  it('takes about five seconds to watch at the automatic pace', () => {
     const trajectory = fly(missionFlight(FIRST_ORBIT, 203, 1));
     let clock: Clock = { t: 0, warp: 1 };
     let frames = 0;
@@ -40,7 +40,7 @@ describe('Mission 1', () => {
       clock = advance({ t: clock.t, warp: automaticWarp(trajectory, clock.t) }, trajectory, 1 / 60);
       frames++;
     }
-    expect(frames / 60).toBeGreaterThan(8);
-    expect(frames / 60).toBeLessThan(20);
+    expect(frames / 60).toBeGreaterThan(3.5);
+    expect(frames / 60).toBeLessThan(6);
   });
 });

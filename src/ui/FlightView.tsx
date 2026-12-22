@@ -5,9 +5,18 @@ import { en } from '../text/en.ts';
 import { PathMarkers } from './PathMarkers.tsx';
 import { PlanPanel } from './PlanPanel.tsx';
 import { ResultPanel } from './ResultPanel.tsx';
+import { PullArea } from './PullArea.tsx';
+import { SoundButton } from './SoundButton.tsx';
 import { Telemetry } from './Telemetry.tsx';
 import { TimePanel } from './TimePanel.tsx';
 import { km } from './format.ts';
+import { play } from './sound.ts';
+import { useSound } from './useSound.ts';
+
+const playClosed = () => {
+  play((sounds) => sounds.closed());
+  navigator.vibrate?.(20);
+};
 
 export function FlightView() {
   const phase = useFlight((s) => s.phase);
@@ -15,11 +24,12 @@ export function FlightView() {
   const hidden = useFlight((s) => s.panelsHidden);
   const markers = useRef<HTMLDivElement>(null);
   useKeys();
+  useSound();
 
   return (
     <main className="flex h-dvh flex-col overflow-hidden">
-      <div className="relative min-h-0 flex-1">
-        <FlightScene markers={markers} />
+      <PullArea>
+        <FlightScene markers={markers} onClose={playClosed} />
         <PathMarkers ref={markers} />
         <header hidden={hidden} className="pointer-events-none absolute top-0 left-0 max-w-64 p-5">
           <h1 className="text-lg font-medium">{en.mission.name}</h1>
@@ -30,11 +40,12 @@ export function FlightView() {
             <Telemetry />
           </div>
         </header>
-      </div>
+        <SoundButton />
+      </PullArea>
       {/* Always the same height, so the planet does not move when the panels change. */}
       <footer
         hidden={hidden}
-        className="flex min-h-32 items-center border-t border-muted/25 px-5 py-4"
+        className="flex min-h-24 items-center border-t border-muted/25 px-5 py-4"
       >
         <div className="mx-auto w-full max-w-4xl">
           {phase === 'planning' && <PlanPanel />}
@@ -50,8 +61,9 @@ function useKeys() {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.ctrlKey || event.metaKey || event.altKey) return;
-      const { togglePanels, togglePause } = useFlight.getState();
+      const { togglePanels, togglePause, toggleMuted } = useFlight.getState();
       if (event.key === 'h' || event.key === 'H') togglePanels();
+      if (event.key === 'm' || event.key === 'M') toggleMuted();
       // On a focused button the space bar already presses it.
       if (event.key === ' ' && !(event.target instanceof HTMLButtonElement)) {
         event.preventDefault();
