@@ -3,7 +3,7 @@
 One phase at a time. A phase is finished when its checks pass **and** Adi has said OK.
 The full description is in [SPEC.md](SPEC.md), section 13.
 
-**Now:** Phase 2 is built and waiting for its OK. Phases 0 and 1 are approved.
+**Now:** Phase 3 is built and waiting for its OK and for the private preview. Phases 0, 1 and 2 are approved.
 
 ## Phase 0: Foundation
 

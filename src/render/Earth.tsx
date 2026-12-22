@@ -64,7 +64,7 @@ const GROUND_FRAGMENT = /* glsl */ `
     // The sea is a little lighter and greyer from space than on the map.
     ground = mix(ground, ground * 0.9 + vec3(0.004, 0.012, 0.028), water);
     float cloud = texture2D(cloudMap, mapPlace).r * loaded;
-    cloud = smoothstep(0.04, 0.95, cloud);
+    cloud = smoothstep(0.22, 0.95, cloud);
 
     vec3 color = ground * light * 1.55;
     // The Sun mirrored in the sea.
@@ -219,7 +219,6 @@ export function Earth({ detailed, onReady }: { detailed: boolean; onReady: () =>
       onReady();
       if (!detailed) return;
       show('dayMap', await load('day-4096', true));
-      show('cloudMap', await load('clouds-4096', false));
     };
     // Without pictures the game still works, on a dark globe.
     run().catch((error: unknown) => {

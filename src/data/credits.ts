@@ -6,6 +6,30 @@ export interface Credit {
 
 export const CREDITS: readonly Credit[] = [
   {
+    what: 'Earth by day and its clouds',
+    who: 'NASA, Blue Marble. Cloud image by Reto Stöckli, NASA Goddard Space Flight Center. Made smaller for the game.',
+    links: [
+      {
+        label: 'Day',
+        url: 'https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry',
+      },
+      {
+        label: 'Clouds',
+        url: 'https://science.nasa.gov/earth/earth-observatory/the-blue-marble-true-color-global-imagery-at-1km-resolution/',
+      },
+    ],
+  },
+  {
+    what: 'City lights',
+    who: 'NASA Earth Observatory, Black Marble 2016. Made smaller and brighter for the game.',
+    links: [
+      {
+        label: 'Source',
+        url: 'https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps',
+      },
+    ],
+  },
+  {
     what: 'Fonts',
     who: 'IBM Plex by IBM, under the SIL Open Font License.',
     links: [{ label: 'Source', url: 'https://github.com/IBM/plex' }],

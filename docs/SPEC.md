@@ -55,11 +55,11 @@ Build this exactly, then tune it by watching people play.
 |---|---|
 | Page opens | Earth fills the screen. Title, one button: **Launch**. Nothing else competes for attention. |
 | Launch | A cinematic of 8–10 seconds: lift-off, sky darkening, booster falling away. Skippable at any moment. Flight assets load behind it. |
-| Arrival | Time is paused. The predicted path is a curve that runs into Earth. Flight director: "Booster's gone. You're at 229 km and falling back. Let's fix that." |
+| Arrival | Time is paused. The predicted path is a curve that runs into Earth. Flight director: "Booster's gone. You're at 229 km, and you'll fall back before you make it round. Let's fix that." |
 | First plan | One burn is already placed at the top of the arc with zero strength. The player drags **one** control. The path lifts off the planet live and closes into an orbit. This is the magic moment, so make it feel superb. |
 | Commit | One button. The burn runs, the orbit closes, the team reacts. |
 | Debrief | Short. One idea: "You didn't go higher. You went sideways fast enough to keep missing the ground." |
-| Reward | Only now: "Name your agency." Then headquarters appears for the first time. |
+| Reward | Only now: "Name your agency." Then headquarters appears for the first time. (Until headquarters exists in Phase 7, the game ends here with a button to fly again.) |
 
 Returning players skip all of this and land in headquarters.
 
@@ -301,7 +301,7 @@ Rules: two sentences at most. Each person speaks only about their own field, whi
 
 **Camera:** smooth zoom from the craft to the whole Earth–Moon system. Double-click focuses. The craft becomes an icon when it is too small to see.
 
-**Phone, Mission 1 only:** portrait, 3D view on top, one large control in a bottom sheet, touch targets of at least 44 px. After the debrief: "Your agency is waiting on a bigger screen", with share and copy-link buttons. Say honestly that progress stays on this device.
+**Phone, Mission 1 only:** portrait, 3D view on top, one large control in a bottom sheet, touch targets of at least 44 px. After the debrief: say that the coming missions need a bigger screen, with share and copy-link buttons. Say honestly that progress stays on this device, and never suggest that it moves to a computer.
 
 **Accessibility:** everything works by keyboard, visible focus, readable contrast, text that scales.
 
