@@ -1,0 +1,49 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "react", "import", "jsx-a11y", "unicorn", "oxc"],
+  "categories": { "correctness": "error", "suspicious": "error" },
+  "rules": {
+    "react/react-in-jsx-scope": "off",
+    "react/rules-of-hooks": "error",
+    "react/exhaustive-deps": "error",
+    "import/no-unassigned-import": "off",
+    "typescript/no-explicit-any": "error"
+  },
+  "ignorePatterns": ["dist", "tests/fixtures"],
+  "overrides": [
+    {
+      "files": ["**/src/{sim,game,data,text}/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["**/render/**", "**/ui/**", "**/state/**"],
+                "message": "The engine and game rules must not depend on the interface."
+              },
+              {
+                "regex": "^[^.]",
+                "message": "The engine and game rules use no packages, only our own files."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["**/src/sim/**"],
+      "rules": {
+        "no-restricted-globals": [
+          "error",
+          { "name": "Date", "message": "Use simulation time." },
+          { "name": "performance", "message": "Use simulation time." }
+        ],
+        "no-restricted-properties": [
+          "error",
+          { "object": "Math", "property": "random", "message": "Use the seeded generator." }
+        ]
+      }
+    }
+  ]
+}

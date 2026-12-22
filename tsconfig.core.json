@@ -1,0 +1,7 @@
+{
+  // The engine and game rules, checked without browser or Node types,
+  // so using the page, storage or timers there is a type error.
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "lib": ["ES2023"], "types": [] },
+  "include": ["src/sim", "src/game", "src/data", "src/text"]
+}
