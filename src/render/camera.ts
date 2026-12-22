@@ -317,7 +317,7 @@ export class CameraDriver {
     // It leaves gently and arrives gently.
     const way = smooth(this.#zoom);
     // On an upright screen the craft needs more room to fit in from end to end.
-    const closest = near.height * Math.max(1, 1.12 / aspect);
+    const closest = near.height * Math.max(1, 1.05 / aspect);
     const height = Math.exp(Math.log(closest) * (1 - way) + Math.log(far.height) * way);
     // It stays in the middle until the curve of the planet has come into view.
     const share = ((height - closest) / (far.height - closest)) * smooth((way - 0.5) / 0.5);
