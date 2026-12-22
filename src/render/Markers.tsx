@@ -6,6 +6,7 @@ import { conic, timeToApoapsis, timeToPeriapsis } from '../sim/kepler.ts';
 import type { State } from '../sim/state.ts';
 import { type Trajectory, stateAt } from '../sim/flight.ts';
 import { clock, useFlight } from '../state/flightStore.ts';
+import { approach } from './camera.ts';
 import type { PlanMotion } from './motion.ts';
 import { KM, toScene } from './scale.ts';
 
@@ -46,7 +47,8 @@ export function Markers({
     const places: Places = phase === 'planning' ? { ...cache.places, craft } : { craft };
     centre.set(0, 0, 0).project(camera);
     for (const element of container.current?.querySelectorAll<HTMLElement>('[data-marker]') ?? []) {
-      const place = places[element.dataset['marker'] as MarkerId];
+      const id = element.dataset['marker'] as MarkerId;
+      const place = approach.arrived || id === 'craft' ? places[id] : undefined;
       element.hidden = !place;
       if (!place) continue;
       toScene(place, point).project(camera);

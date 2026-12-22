@@ -10,6 +10,9 @@ import { SUN } from './sunlight.ts';
 export const FIELD_OF_VIEW = 30;
 export const HALF_VIEW = Math.tan(((FIELD_OF_VIEW / 2) * Math.PI) / 180);
 
+/** Whether the camera shows the whole path. Until then the marks on it would only fly about. */
+export const approach = { arrived: true };
+
 /** What the camera looks at: a point in the flight plane, how much around it, and from where. */
 interface Shot {
   x: number;
@@ -53,7 +56,7 @@ const TITLE_TALL = { left: 0.045, down: 0.02 };
 /** On large screens the radio covers the lower right corner, where a falling path ends. CSS pixels. */
 const RADIO = 150;
 /** On a phone the numbers lie across the top, and the planet stays below them. CSS pixels. */
-const HEADER_ON_TALL_SCREEN = 128;
+const HEADER_ON_TALL_SCREEN = 152;
 /** Pictures smaller than this are close, larger than that are wide. Scene units. */
 const CLOSE_HEIGHT = 6;
 const WIDE_HEIGHT = 15;
@@ -133,7 +136,7 @@ export class CameraDriver {
     for (const key of ['x', 'y', 'height', 'sideways', 'upwards'] as const) {
       shot[key] += (this.#wanted[key] - shot[key]) * share;
     }
-    const view = this.#approach(shot, motion, seconds);
+    const view = this.#approach(shot, motion, aspect, seconds);
     const shake = burning && !lessMotion.matches ? view.height * 0.0022 : 0;
     // The craft steps aside for the name.
     const aside = this.#near === SUNRISE_VIEW ? view.height * (1 - this.#zoom) : 0;
@@ -229,9 +232,10 @@ export class CameraDriver {
    * Goes between the craft and the whole path. The picture grows a million times on the way,
    * so it grows by the same factor every moment, and the craft never leaves it.
    */
-  #approach(far: Shot, motion: PlanMotion, seconds: number): Shot {
+  #approach(far: Shot, motion: PlanMotion, aspect: number, seconds: number): Shot {
     const { phase, flown, planned, deltaV } = useFlight.getState();
     const { stage } = useGame.getState();
+    approach.arrived = true;
     if (stage === 'title' || lessMotion.matches) return far;
     const burn = flown?.burns.at(-1);
     let close = false;
@@ -259,14 +263,17 @@ export class CameraDriver {
     if (close) this.#zoom = Math.max(0, this.#zoom - seconds / COME_CLOSE);
     else if (this.#hold > 0) this.#hold -= seconds;
     else this.#zoom = Math.min(1, this.#zoom + seconds / BACK_AWAY);
+    approach.arrived = this.#zoom > 0.93;
     if (this.#zoom === 1) return far;
 
     const { state } = stateAt(flown ?? planned, clock.t);
     const near = this.#near;
     // It leaves gently and arrives gently.
     const way = smooth(this.#zoom);
-    const height = Math.exp(Math.log(near.height) * (1 - way) + Math.log(far.height) * way);
-    const share = (height - near.height) / (far.height - near.height);
+    // On an upright screen the craft needs more room to fit in from end to end.
+    const closest = near.height * Math.max(1, 1.12 / aspect);
+    const height = Math.exp(Math.log(closest) * (1 - way) + Math.log(far.height) * way);
+    const share = (height - closest) / (far.height - closest);
     // Turning with the way out keeps the horizon calm while the planet comes into view.
     const turn = smooth((way - 0.55) / 0.45);
     const drift = 0.05 * Math.sin(this.#time * 0.35) * (1 - way);

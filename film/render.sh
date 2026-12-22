@@ -14,6 +14,9 @@ for step in 4 1; do
     list=$(missing "$n" "$a" "$b" $step)
     [ -z "$list" ] && continue
     case $n in 1) smoke=$2 ;; 2) smoke=$1 ;; *) smoke= ;; esac
-    nice -n 15 python3 "$here/shot$n.py" $smoke "$OUT" "$5" "$4" $list 2>&1 | grep -E '^frame|Error'
+    # The close-up is slow, soft and full of smoke, so it is rendered smaller and enlarged later.
+    w=$4 q=$5
+    [ "$n" = 1 ] && w=$(($4 * 4 / 5)) q=$(($5 * 3 / 4))
+    nice -n 15 python3 "$here/shot$n.py" $smoke "$OUT" "$q" "$w" $list 2>&1 | grep -E '^frame|Error'
   done
 done

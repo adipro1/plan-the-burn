@@ -49,9 +49,11 @@ def tear(t, w, h, seed, strength):
     return np.clip((near * 0.8 + far * 0.7) * 1.7 + 0.75 - 2.5 * t, 0, 1)[..., None] ** 0.8 * strength
 
 
-def finish(source, frame):
+def finish(source, frame, width=None):
     shot = next(s for s, a, b in SHOTS if a <= frame <= b)
     img = Image.open(f'{source}/s{shot}_{frame:03d}.png').convert('RGB')
+    if width and img.width != width:
+        img = img.resize((width, round(img.height * width / img.width / 2) * 2), Image.LANCZOS)
     w, h = img.size
     pic = np.asarray(img, np.float32) / 255
     # Glow, worked out at a quarter of the size.
@@ -87,5 +89,7 @@ def finish(source, frame):
 if __name__ == '__main__':
     source, out = sys.argv[1], sys.argv[2]
     os.makedirs(out, exist_ok=True)
+    # All frames get the size of shot 2.
+    width = next((Image.open(f'{source}/{name}').width for name in sorted(os.listdir(source)) if name.startswith('s2_')), None)
     for frame in map(int, sys.argv[3:]) if len(sys.argv) > 3 else range(1, 217):
-        finish(source, frame).save(f'{out}/{frame:03d}.png')
+        finish(source, frame, width).save(f'{out}/{frame:03d}.png')
