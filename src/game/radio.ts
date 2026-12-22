@@ -57,6 +57,12 @@ export class Radio {
     return this.#current;
   }
 
+  /** Ends the call on the screen. Nothing that was said comes back. */
+  clear(): void {
+    this.#current = null;
+    this.#next = null;
+  }
+
   /** A new flight starts, so everything may be said again. */
   reset(): void {
     this.#said.clear();

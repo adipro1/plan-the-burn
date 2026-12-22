@@ -20,7 +20,7 @@ export function ResultPanel() {
   return (
     <section
       aria-label={en.result.label}
-      className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4"
+      className="flex flex-wrap items-end justify-between gap-x-12 gap-y-4"
     >
       <div className="max-w-prose flex-1 basis-72">
         <h2 ref={heading} tabIndex={-1} className="text-xl font-medium outline-none">

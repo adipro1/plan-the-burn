@@ -36,13 +36,14 @@ export function createNoise(): DataTexture {
   return texture;
 }
 
+const soft = (t: number) => t * t * (3 - 2 * t);
+
 /** A soft value between the four nearest grid points. The edges meet without a seam. */
 function between(grid: Float32Array, cells: number, x: number, y: number): number {
   const u = (x / SIZE) * cells;
   const v = (y / SIZE) * cells;
   const x0 = Math.floor(u);
   const y0 = Math.floor(v);
-  const soft = (t: number) => t * t * (3 - 2 * t);
   const fx = soft(u - x0);
   const fy = soft(v - y0);
   const at = (i: number, j: number) => grid[(j % cells) * cells + (i % cells)] ?? 0;

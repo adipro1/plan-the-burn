@@ -116,6 +116,14 @@ export class PathLine extends Group {
     this.#behind.dashOffset = offset;
   }
 
+  /** Sets the length of dash and gap, scene units. */
+  setDash(dash: number, gap: number): void {
+    for (const part of [this.#front, this.#behind]) {
+      part.dashSize = dash;
+      part.gapSize = gap;
+    }
+  }
+
   setOpacity(opacity: number): void {
     this.#front.opacity = opacity;
     this.#behind.opacity = opacity * BEHIND;

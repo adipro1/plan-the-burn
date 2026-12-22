@@ -153,6 +153,7 @@ export function Earth({ detailed, onReady }: { detailed: boolean; onReady: () =>
       if (ground.uniforms['sharp']) ground.uniforms['sharp'].value = 1;
       if (!detailed || gone) return;
       show('dayMap', await load('day-4096', true));
+      show('nightMap', await load('night-4096', false));
     };
     // Without pictures the game still works, on a dark globe.
     run().catch((error: unknown) => {

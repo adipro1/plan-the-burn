@@ -20,6 +20,21 @@ export const CREDITS: readonly Credit[] = [
     ],
   },
   {
+    what: 'Clouds off Ireland, in the launch film and the first view of the flight',
+    who: 'Image courtesy Jeff Schmaltz, MODIS Land Rapid Response Team at NASA GSFC. Bent to fit the map.',
+    links: [
+      {
+        label: 'Source',
+        url: 'https://science.nasa.gov/earth/earth-observatory/complex-clouds-off-ireland-8333',
+      },
+    ],
+  },
+  {
+    what: 'Stars',
+    who: 'The Hipparcos catalogue by ESA, as prepared by Olaf Frohn for d3-celestial, under the BSD License.',
+    links: [{ label: 'Source', url: 'https://github.com/ofrohn/d3-celestial' }],
+  },
+  {
     what: 'City lights',
     who: 'NASA Earth Observatory, Black Marble 2016. Made smaller and brighter for the game.',
     links: [

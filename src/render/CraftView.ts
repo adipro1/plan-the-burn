@@ -39,8 +39,8 @@ const LOOKS: Record<
   string,
   [color: number, rough: number, metal: number, crumple: number, size: number]
 > = {
-  'gold foil': [0xf2b04a, 0.24, 1, 0.85, 1.1],
-  'silver foil': [0xd9dce0, 0.22, 1, 0.75, 1.3],
+  'gold foil': [0xd9973a, 0.27, 1, 0.62, 0.62],
+  'silver foil': [0xc9ccd0, 0.25, 1, 0.55, 0.75],
   'craft paint': [0xdcdcd8, 0.42, 0, 0.05, 2],
   carbon: [0x141416, 0.5, 0, 0.12, 5],
   steel: [0x8f8d88, 0.34, 1, 0.12, 3],
@@ -81,15 +81,15 @@ const PLUME_FRAGMENT = /* glsl */ `
       float down = -p.y;
       if (down < -0.05 || down > ${PLUME_LENGTH.toFixed(1)}) continue;
       down = max(down, 0.0);
-      float wide = 0.52 + down * 0.34;
+      float wide = 0.50 + down * 0.23 + 0.0035 * down * down;
       float out_ = length(p.xz) / wide;
       float thin = 0.27 / (wide * wide);
       float swirl = texture2D(noiseMap, vec2(atan(p.x, p.z) * 0.32, down * 0.05 - time * 1.7)).r;
-      float end_ = smoothstep(${PLUME_LENGTH.toFixed(1)}, 6.0, down);
-      float gas = exp(-out_ * out_ * 2.6) * thin * (0.7 + 0.6 * swirl);
-      float rim = exp(-pow((out_ - 1.0) / 0.16, 2.0)) * thin * 0.5;
+      float end_ = pow(1.0 - down / ${PLUME_LENGTH.toFixed(1)}, 1.6);
+      float gas = exp(-out_ * out_ * 3.4) * thin * (0.6 + 0.8 * swirl);
+      float rim = exp(-pow((out_ - 1.0) / 0.16, 2.0)) * thin * 0.16;
       float core = exp(-pow(length(p.xz) / 0.30, 2.0)) * exp(-down * 0.55);
-      light += (vec3(0.50, 0.66, 1.0) * gas * 2.4 + vec3(0.62, 0.70, 1.0) * rim + vec3(1.0, 0.80, 0.62) * core * 5.0) * end_;
+      light += (vec3(0.50, 0.66, 1.0) * gas * 3.0 + vec3(0.62, 0.70, 1.0) * rim + vec3(1.0, 0.80, 0.62) * core * 5.0) * end_;
     }
     light *= stride * power * (0.95 + 0.05 * sin(time * 91.0));
     gl_FragColor = vec4(light * (1.0 + flash * 5.0), 1.0);
@@ -111,7 +111,7 @@ const MIRRORED = /* glsl */ `
     color = over > 0.0 ? vec3(0.25, 0.5, 1.0) * exp(-over * 42.0) : color;
     // The glare around the Sun.
     float near = max(dot(d, sun), 0.0);
-    color += vec3(1.0, 0.94, 0.85) * (pow(near, 900.0) * 60.0 + pow(near, 40.0) * 0.5);
+    color += vec3(1.0, 0.94, 0.85) * (pow(near, 500.0) * 9.0 + pow(near, 40.0) * 0.4);
     gl_FragColor = vec4(color, 1.0);
   }`;
 
@@ -179,6 +179,9 @@ export class CraftView {
     await gl.compileAsync(this.scene, this.camera);
   }
 
+  /** Distance from the camera, m. */
+  away = Infinity;
+
   get visible(): boolean {
     return this.#loaded && this.#ship.visible;
   }
@@ -191,6 +194,7 @@ export class CraftView {
     if (!paused) this.#time += seconds;
     this.#place.set(state.x * KM, state.y * KM, 0);
     const away = this.#place.distanceTo(main.position) * METRES;
+    this.away = away;
     this.#ship.visible = away < FAR;
     if (!this.#ship.visible) return;
 
@@ -222,7 +226,7 @@ export class CraftView {
     const day = smooth((sunHeight - horizon) / 0.05);
     this.#sun.intensity = 5.2 * day;
     this.#sun.color.setRGB(1, 0.6 + 0.38 * day, 0.35 + 0.58 * day);
-    this.scene.environmentIntensity = 0.03 + 0.85 * smooth((sunHeight + 0.18) / 0.5);
+    this.scene.environmentIntensity = 0.1 + 0.8 * smooth((sunHeight + 0.18) / 0.5);
     // The planet in the reflections stays below while the craft goes round.
     this.scene.environmentRotation.z = Math.atan2(-this.#up.x, this.#up.y);
   }

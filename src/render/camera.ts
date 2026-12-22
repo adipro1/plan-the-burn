@@ -5,9 +5,10 @@ import { useGame } from '../state/gameStore.ts';
 import { type PlanMotion, lessMotion } from './motion.ts';
 import type { SampledPath } from './samplePath.ts';
 import { EARTH_RADIUS, KM } from './scale.ts';
+import { SUN } from './sunlight.ts';
 
 export const FIELD_OF_VIEW = 30;
-const HALF_VIEW = Math.tan(((FIELD_OF_VIEW / 2) * Math.PI) / 180);
+export const HALF_VIEW = Math.tan(((FIELD_OF_VIEW / 2) * Math.PI) / 180);
 
 /** What the camera looks at: a point in the flight plane, how much around it, and from where. */
 interface Shot {
@@ -30,19 +31,27 @@ const CLOSE = { sideways: -0.12, upwards: 0.42 };
  * The first is the view in which the launch film ends.
  */
 const ARRIVAL = { height: 9.4e-6, sideways: 0.02, upwards: 0.25 };
-const BURN_VIEW = { height: 1.9e-5, sideways: -0.62, upwards: 0.2 };
+const BURN_VIEW = { height: 1.5e-5, sideways: -0.62, upwards: 0.2 };
+/** Behind the agency's name: the craft against the sunrise it flies towards. */
+const SUNRISE_VIEW = { height: 1.35e-5, sideways: -1.2, upwards: 0.1 };
+/** The name stands on the left, or at the top of a phone. Shares of the picture. */
+const BESIDE_NAME = { right: 0.2, down: 0.1 };
 /** Seconds the camera stays with the craft, and how long it takes to back away or come close. */
 const ARRIVAL_HOLD = 0.9;
 const BACK_AWAY = 2.3;
 const COME_CLOSE = 0.95;
 const FOLLOW_AFTER = 0.55;
 /**
- * The title: the planet fills the screen, night and city lights on the left where the name
- * stands, day on the right. `right` and `up` move the picture, in scene units.
+ * The title: just before sunrise. The night side fills the lower part of the screen, with
+ * city lights, and the Sun comes up behind the edge of the planet.
+ * `around` turns the camera about the line to the Sun and so chooses the ground below.
+ * `left` and `down` are how far the Sun stands from the middle of the picture, rad.
  */
-const TITLE = { x: 0, y: 0, sideways: -2.15, upwards: 0.3 };
-const TITLE_WIDE = { height: 9.6, right: -2.9, up: 2.1 };
-const TITLE_TALL = { height: 19, right: 1.2, up: -3.6 };
+const TITLE = { distance: 8.3, around: 0.9 };
+const TITLE_WIDE = { left: 0.2, down: 0.135 };
+const TITLE_TALL = { left: 0.045, down: 0.02 };
+/** On large screens the radio covers the lower right corner, where a falling path ends. CSS pixels. */
+const RADIO = 150;
 /** On a phone the numbers lie across the top, and the planet stays below them. CSS pixels. */
 const HEADER_ON_TALL_SCREEN = 128;
 /** Pictures smaller than this are close, larger than that are wide. Scene units. */
@@ -52,10 +61,10 @@ const WIDE_HEIGHT = 15;
  * Where the burn sits across the picture, from left to right. It never moves sideways while
  * the camera backs away, so the handle stays under the player's finger.
  */
-const BURN_AT_WIDE_SCREEN = 0.42;
+const BURN_AT_WIDE_SCREEN = 0.46;
 const BURN_AT_TALL_SCREEN = 0.5;
 /** Share of the width on both sides that stays free, for the numbers on the left. */
-const EDGE = 0.1;
+const EDGE = 0.17;
 /** Share of the picture kept free around the path. */
 const MARGIN = 1.24;
 
@@ -76,6 +85,8 @@ export class CameraDriver {
   #near: Pick<Shot, 'height' | 'sideways' | 'upwards'> = ARRIVAL;
   /** Share of the picture that the numbers cover at the top. */
   #covered = 0;
+  /** The same at the bottom. */
+  #coveredBelow = 0;
 
   update(
     camera: PerspectiveCamera,
@@ -86,20 +97,18 @@ export class CameraDriver {
   ) {
     const aspect = width / height;
     this.#covered = aspect > 1.2 ? 0 : HEADER_ON_TALL_SCREEN / height;
-    const { phase, flown } = useFlight.getState();
+    const { phase, flown, planned } = useFlight.getState();
+    this.#coveredBelow =
+      aspect > 1.2 && phase === 'planning' && planned.over !== null ? RADIO / height : 0;
     this.#time += seconds;
     const burn = flown?.burns[0];
     const burning = burn !== undefined && clock.t >= burn.ignition && clock.t < burn.cutoff;
     let rate = 9;
 
     if (useGame.getState().stage === 'title') {
-      Object.assign(this.#wanted, TITLE, {
-        height: (aspect > 1.2 ? TITLE_WIDE : TITLE_TALL).height,
-      });
-      // A slow drift, so the planet feels alive.
-      if (!lessMotion.matches) this.#wanted.sideways += 0.05 * Math.sin(this.#time * 0.08);
+      this.#title(camera, aspect);
       this.#onTitle = true;
-      rate = Infinity;
+      return;
     } else if (lessMotion.matches) {
       this.#frame(aspect, null);
       rate = Infinity;
@@ -126,15 +135,19 @@ export class CameraDriver {
     }
     const view = this.#approach(shot, motion, seconds);
     const shake = burning && !lessMotion.matches ? view.height * 0.0022 : 0;
+    // The craft steps aside for the name.
+    const aside = this.#near === SUNRISE_VIEW ? view.height * (1 - this.#zoom) : 0;
+    const beside = aspect > 1.2 ? aside * aspect * BESIDE_NAME.right : 0;
+    const below = aspect > 1.2 ? 0 : aside * BESIDE_NAME.down;
     this.#target.set(
       view.x + shake * Math.sin(this.#time * 71),
       view.y + shake * Math.sin(this.#time * 93 + 1),
       0,
     );
-    if (this.#onTitle) {
-      const { right, up } = aspect > 1.2 ? TITLE_WIDE : TITLE_TALL;
-      this.#target.set(-Math.cos(shot.sideways) * right, up, Math.sin(shot.sideways) * right);
-    }
+    // To the left on the screen is towards +x and, seen at an angle, away from the camera.
+    this.#target.x += beside * Math.cos(view.sideways) * Math.cos(view.lean);
+    this.#target.y += beside * Math.cos(view.sideways) * Math.sin(view.lean) + below;
+    this.#target.z -= beside * Math.sin(view.sideways);
     const distance = view.height / 2 / HALF_VIEW;
     const flat = Math.cos(view.upwards) * distance;
     // `lean` turns the whole picture, so that the ground under the craft is always below.
@@ -145,7 +158,7 @@ export class CameraDriver {
     camera.position.set(
       this.#target.x + right * cos - up * sin,
       this.#target.y + right * sin + up * cos,
-      -Math.cos(view.sideways) * flat,
+      this.#target.z - Math.cos(view.sideways) * flat,
     );
     camera.up.set(-sin, cos, 0);
     // Close to the craft the ground is only 200 km away.
@@ -156,6 +169,25 @@ export class CameraDriver {
     }
     camera.lookAt(this.#target);
     // The marks on the page are placed before the picture is drawn, so they need this now.
+    camera.updateMatrixWorld();
+  }
+
+  #title(camera: PerspectiveCamera, aspect: number): void {
+    const { left, down } = aspect > 1.2 ? TITLE_WIDE : TITLE_TALL;
+    // The camera moves slowly along its orbit, so the Sun rises a little and sinks again.
+    const rise = lessMotion.matches ? 0 : 0.006 * Math.sin(this.#time * 0.11);
+    const side = new Vector3(0, 0, 1).cross(SUN).normalize().applyAxisAngle(SUN, TITLE.around);
+    // From here the edge of the planet lies exactly in front of the Sun.
+    const edge = Math.asin(EARTH_RADIUS / TITLE.distance);
+    const toPlanet = SUN.clone().applyAxisAngle(side, edge + 0.012 + rise);
+    camera.position.copy(toPlanet).multiplyScalar(-TITLE.distance);
+    camera.up.copy(toPlanet).negate();
+    const look = SUN.clone().applyAxisAngle(side, down);
+    const up = toPlanet.clone().negate().projectOnPlane(look).normalize();
+    look.applyAxisAngle(up, left);
+    camera.near = 0.05;
+    camera.lookAt(look.add(camera.position));
+    camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
   }
 
@@ -182,10 +214,13 @@ export class CameraDriver {
     const edge = aspect > 1.2 ? EDGE : EDGE / 2;
     // On the screen, right is the direction of flight, which is -x here. The burn is at x = 0.
     const width = Math.max(right / (burnAt - edge), -left / (1 - burnAt - edge));
-    wanted.height = Math.max(((top - bottom) * MARGIN) / (1 - this.#covered), width / aspect);
+    wanted.height = Math.max(
+      ((top - bottom) * MARGIN) / (1 - this.#covered - this.#coveredBelow),
+      width / aspect,
+    );
     const wide = smooth((wanted.height - CLOSE_HEIGHT) / (WIDE_HEIGHT - CLOSE_HEIGHT));
     wanted.x = (burnAt - 0.5) * wanted.height * aspect;
-    wanted.y = (bottom + top) / 2 + (wanted.height * this.#covered) / 2;
+    wanted.y = (bottom + top) / 2 + (wanted.height * (this.#covered - this.#coveredBelow)) / 2;
     wanted.sideways = CLOSE.sideways + (WIDE.sideways - CLOSE.sideways) * wide;
     wanted.upwards = CLOSE.upwards + (WIDE.upwards - CLOSE.upwards) * wide;
   }
@@ -205,10 +240,18 @@ export class CameraDriver {
       this.#zoom = 0;
       this.#hold = ARRIVAL_HOLD;
       this.#near = ARRIVAL;
+    } else if (stage === 'founded') {
+      if (this.#near !== SUNRISE_VIEW) this.#zoom = 0;
+      this.#near = SUNRISE_VIEW;
+      close = true;
     } else if (phase === 'flying' && burn && clock.t < burn.cutoff) {
       if (this.#zoom > 0.5) this.#near = BURN_VIEW;
       this.#hold = FOLLOW_AFTER;
       close = true;
+    } else if (phase === 'planning' && this.#near !== ARRIVAL) {
+      // Another try starts with the whole path at once.
+      this.#near = ARRIVAL;
+      this.#zoom = 1;
     } else if (phase === 'planning' && (deltaV > 0 || motion.speed !== 0)) {
       // The player has already started: do not make them wait.
       this.#hold = 0;

@@ -3,6 +3,7 @@ import {
   AdditiveBlending,
   BufferGeometry,
   Color,
+  DoubleSide,
   Float32BufferAttribute,
   Matrix4,
   ShaderMaterial,
@@ -35,9 +36,11 @@ const SUN_VERTEX = /* glsl */ `
   varying vec2 at;
   void main() {
     at = position.xy;
-    vec4 middle = viewMatrix * vec4(sun * ${DISTANCE.toFixed(1)} + cameraPosition, 1.0);
-    middle.xy += position.xy * ${(DISTANCE * 0.16).toFixed(1)};
-    gl_Position = projectionMatrix * middle;
+    // A flat picture that faces the camera from the direction of the Sun.
+    vec3 side = normalize(cross(sun, vec3(0.0, 0.0, 1.0)));
+    vec3 along = cross(side, sun);
+    vec3 place = sun + (side * position.x + along * position.y) * 0.16;
+    gl_Position = projectionMatrix * viewMatrix * vec4(place * ${DISTANCE.toFixed(1)} + cameraPosition, 1.0);
   }`;
 const SUN_FRAGMENT = /* glsl */ `
   varying vec2 at;
@@ -46,7 +49,7 @@ const SUN_FRAGMENT = /* glsl */ `
     float disc = smoothstep(0.0058, 0.0044, r);
     float glare = 0.0009 / (r * r + 0.0009) * 0.5 + 0.02 * exp(-r * 22.0);
     glare *= smoothstep(0.16, 0.08, r);
-    gl_FragColor = vec4(vec3(1.0, 0.95, 0.88) * (disc * 60.0 + glare), 1.0);
+    gl_FragColor = vec4(vec3(1.0, 0.95, 0.88) * disc * 60.0 + mix(vec3(1.0, 0.72, 0.45), vec3(1.0, 0.93, 0.84), exp(-r * 40.0)) * glare, 1.0);
   }`;
 
 /** The real stars that an eye can see, about five thousand of them, and the Sun. */
@@ -70,6 +73,7 @@ export function Stars() {
         uniforms: { sun: { value: SUN } },
         vertexShader: SUN_VERTEX,
         fragmentShader: SUN_FRAGMENT,
+        side: DoubleSide,
         blending: AdditiveBlending,
         transparent: true,
         depthWrite: false,

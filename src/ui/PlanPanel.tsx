@@ -43,7 +43,9 @@ export function PlanPanel() {
         {metresPerSecond(deltaV)}
       </output>
       <div className="order-3">
-        <MainButton onClick={commit}>{en.plan.commit}</MainButton>
+        <MainButton quiet={deltaV === 0} onClick={commit}>
+          {en.plan.commit}
+        </MainButton>
       </div>
     </section>
   );

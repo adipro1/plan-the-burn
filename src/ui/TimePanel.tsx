@@ -15,7 +15,9 @@ export function TimePanel() {
     const update = () => {
       const { flown } = useFlight.getState();
       const burning = flown?.burns.some((b) => b.ignition <= clock.t && clock.t < b.cutoff);
-      if (speed.current) speed.current.textContent = times(clock.warp);
+      const chosen = useFlight.getState().chosenWarp;
+      if (speed.current)
+        speed.current.textContent = chosen === null ? en.time.auto : times(clock.warp);
       if (engine.current)
         engine.current.textContent = burning ? en.time.engineOn : en.time.coasting;
     };

@@ -18,7 +18,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import type { Trajectory } from '../sim/flight.ts';
 import { tick, useFlight } from '../state/flightStore.ts';
-import { tickFilm, useGame } from '../state/gameStore.ts';
+import { useGame } from '../state/gameStore.ts';
 import { CraftView } from './CraftView.ts';
 import { Earth } from './Earth.tsx';
 import { FlightPaths } from './FlightPaths.tsx';
@@ -31,6 +31,8 @@ import { EARTH_RADIUS } from './scale.ts';
 
 const SHARPEST = 2;
 const COARSEST = 0.75;
+/** No lines are drawn while the camera is nearer to the craft than this, m. */
+const CLOSE_UP = 20000;
 const GROUND = new Color(0.0012, 0.0014, 0.0019);
 /** Small screens cannot show the large pictures of Earth, so they do not download them. */
 const detailed = Math.max(window.innerWidth, window.innerHeight) > 1000;
@@ -143,11 +145,16 @@ function Projector({ overlay }: { overlay: Scene }) {
   }, [craft, gl]);
 
   // The number makes this run after everything else, and take over the drawing.
+  const covered = useRef(0);
   useFrame((_, delta) => {
-    tickFilm(Math.min(delta, 0.1));
+    // The film hides the scene. It draws its next view a few times and then rests.
+    covered.current = useGame.getState().stage === 'launch' ? covered.current + 1 : 0;
+    if (covered.current > 3) return;
     craft.update(camera as PerspectiveCamera, Math.min(delta, 0.1));
     drawing.ship.enabled = craft.visible;
     drawing.composer.render();
+    // Right beside the craft its path would run through the camera.
+    if (craft.away < CLOSE_UP) return;
     gl.autoClear = false;
     gl.clearDepth();
     gl.render(overlay, camera);

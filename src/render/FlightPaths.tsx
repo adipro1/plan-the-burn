@@ -4,6 +4,7 @@ import { stateAt } from '../sim/flight.ts';
 import { clock, useFlight } from '../state/flightStore.ts';
 import { PathLine } from './PathLine.ts';
 import { FLASH_SECONDS, type PlanMotion, lessMotion } from './motion.ts';
+import { HALF_VIEW } from './camera.ts';
 import type { SampledPath } from './samplePath.ts';
 import { EARTH_RADIUS, KM } from './scale.ts';
 
@@ -46,7 +47,7 @@ export function FlightPaths({
   const drawn = useRef(-1);
   const finished = useRef(0);
 
-  useFrame(({ clock: { elapsedTime } }, delta) => {
+  useFrame(({ clock: { elapsedTime }, camera, size }, delta) => {
     const { phase, flown } = useFlight.getState();
     const { planned, danger, flash } = lines;
     const { path, trajectory } = motion;
@@ -60,11 +61,14 @@ export function FlightPaths({
       danger.setStretch(path.positions, Math.floor(count * (1 - DANGER_SHARE)), count);
     }
     danger.visible = planning && falls;
-    if (!lessMotion.matches && planning) planned.setDashOffset(-elapsedTime * 0.55);
+    // Dashes keep their length on the screen, however far away the camera is.
+    const pixel = (2 * HALF_VIEW * camera.position.length()) / size.height;
+    planned.setDash(11 * pixel, 7 * pixel);
+    if (!lessMotion.matches && planning) planned.setDashOffset(-elapsedTime * 34 * pixel);
     // The line swells as the orbit closes, then stays a little stronger than before.
     const glow = Math.exp(-motion.sinceClosed * 4);
     planned.setWidth(!planning ? 1.5 : falls ? 2.5 : 3.5 + 6 * glow);
-    planned.setOpacity(planning ? 1 : 0.7);
+    planned.setOpacity(planning ? 1 : 0.4);
 
     // A light runs once round: over the plan when it closes, over the real orbit at the end.
     const orbit = flownPath.current;

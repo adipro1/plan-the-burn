@@ -45,10 +45,12 @@ export const GROUND_FRAGMENT = /* glsl */ `
   float cover(vec2 at, float fine) {
     float map = texture2D(cloudMap, at).r;
     float cells = texture2D(noiseMap, at * vec2(46.0, 23.0)).r * 0.6
-      + texture2D(noiseMap, at * vec2(190.0, 95.0) + 0.37).g * 0.4;
+      + mix(0.5, texture2D(noiseMap, at * vec2(190.0, 95.0) + 0.37).g, 0.35 + 0.65 * fine) * 0.4;
     float grain = texture2D(noiseMap, at * vec2(760.0, 380.0)).b;
-    float shape = (cells - 0.5) * 0.62 + (grain - 0.5) * 0.34 * fine;
-    return smoothstep(0.30, 0.78, map + shape * smoothstep(0.03, 0.3, map));
+    float wisps = texture2D(noiseMap, at * vec2(17.0, 11.0) + cells * 0.045).a;
+    float shape = (cells - 0.5) * 0.7 + (wisps - 0.5) * 0.45 + (grain - 0.5) * 0.34 * fine;
+    float thick = map + shape * smoothstep(0.02, 0.25, map) * (1.15 - 0.5 * map);
+    return 0.35 * smoothstep(0.10, 0.45, thick) + 0.65 * smoothstep(0.34, 0.80, thick);
   }
 
   void main() {
@@ -68,6 +70,8 @@ export const GROUND_FRAGMENT = /* glsl */ `
 
     float water = smoothstep(0.0, 0.03, ground.b - ground.r * 1.05) * (1.0 - smoothstep(0.12, 0.25, ground.r));
     // The map paints the sea floor. From space the open sea is a dark, even blue.
+    // Bright deserts would burn out next to dark sea.
+    ground *= 0.92 / (1.0 + 0.75 * dot(ground, vec3(0.333)));
     ground = mix(ground * 1.12, vec3(0.009, 0.026, 0.058) + ground * 0.12, water * 0.9);
 
     // Clouds float 6 km up, so they shift against the ground and throw a shadow.
@@ -107,9 +111,9 @@ export const GROUND_FRAGMENT = /* glsl */ `
 
     float dark = 1.0 - smoothstep(-0.16, 0.02, height);
     float cities = texture2D(nightMap, mapPlace).r * loaded;
-    color += vec3(1.0, 0.64, 0.32) * cities * cities * dark * 1.5 * (1.0 - cloud * 0.75);
+    color += vec3(1.0, 0.64, 0.32) * cities * cities * dark * 3.0 * (1.0 - cloud * 0.75);
     // Starlight and the glow of the air keep the night side from being a hole.
-    color += (ground * 0.6 + cloud * 0.10 + vec3(0.012, 0.02, 0.034)) * 0.12;
+    color += (ground * 0.3 + cloud * 0.10 + vec3(0.012, 0.02, 0.034)) * 0.12;
 
     // Where the line of sight enters the air.
     vec3 ray = -view;
@@ -152,7 +156,7 @@ export const AIR_FRAGMENT = /* glsl */ `
     addAir(cameraPosition, ray, near, max(far, near), sun, added, left);
     // The faint green glow that the air has at night, about 95 km up.
     float low = sqrt(max(closest, 0.0)) - SURFACE;
-    added += vec3(0.10, 0.20, 0.12) * 0.10 * exp(-pow((low - 0.09) / 0.008, 2.0));
+    added += vec3(0.10, 0.20, 0.13) * 0.035 * exp(-pow((low - 0.09) / 0.008, 2.0));
     float soft = smoothstep(0.0, 0.012, SURFACE + ${AIR_TOP} - sqrt(max(closest, 0.0)));
     gl_FragColor = vec4(added * soft, 1.0);
     #include <tonemapping_fragment>

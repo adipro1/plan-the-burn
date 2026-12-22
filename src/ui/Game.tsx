@@ -48,8 +48,8 @@ export function Game() {
         <div hidden={!inFlight}>
           <PathMarkers ref={markers} />
         </div>
+        <FilmScreen />
         {stage === 'title' && <TitleScreen />}
-        {stage === 'launch' && <FilmScreen />}
         {inFlight && !hidden && <FlightHeader />}
         {stage === 'founded' && <FoundedName />}
         {inFlight && (
@@ -58,8 +58,6 @@ export function Game() {
           </div>
         )}
         {stage !== 'title' && <SoundButton />}
-        {/* A short fade hides the cut between the title, the film and the flight. */}
-        {(stage === 'launch' || stage === 'flight') && <div key={stage} className="cut" />}
       </PullArea>
       {stage !== 'title' && stage !== 'launch' && (
         // Always the same height, so the planet does not move when the panels change.

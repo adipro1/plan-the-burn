@@ -1,7 +1,8 @@
 import { Vector3 } from 'three';
+import { SUN_DIRECTION } from '../data/sun.ts';
 
-/** From Earth to the Sun. The craft flies towards the day, and the far side of its orbit is night. */
-export const SUN = new Vector3(-0.8, 0.42, -0.12).normalize();
+/** From Earth to the Sun. */
+export const SUN = new Vector3(...SUN_DIRECTION).normalize();
 
 /**
  * Sunlight and air, written once for everything that is drawn. Lengths are in scene units.

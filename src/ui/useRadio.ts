@@ -35,7 +35,11 @@ export function useRadio(): void {
           if (flights === 1) radio.say('arrival', calls.arrival(km(altitude(setup.start))));
           else radio.say('retry', calls.retry);
         }
-        touched ||= deltaV > 0;
+        if (!touched && deltaV > 0) {
+          touched = true;
+          // The player has understood. The first words make room for the picture.
+          radio.clear();
+        }
         if (!touched && now > HELP_AFTER) radio.say('waiting', calls.waiting);
         if (flights === 1) {
           if (plannedOutcome.verdict === 'good') radio.say('closed', calls.closed);

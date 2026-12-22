@@ -9,7 +9,7 @@ export function RadioPanel() {
     <section
       aria-label={en.radio.label}
       aria-live="polite"
-      className="pointer-events-none md:rounded-sm md:bg-ground/80 md:has-[p]:p-4"
+      className="pointer-events-none md:rounded-sm md:bg-ground/95 md:has-[p]:p-4"
     >
       {call && speaker && (
         <div key={call.text} className="radio-call">
