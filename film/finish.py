@@ -62,6 +62,7 @@ def finish(source, frame, width=None):
         img = img.resize((width, round(img.height * width / img.width / 2) * 2), Image.LANCZOS)
     w, h = img.size
     pic = np.asarray(img, np.float32) / 255
+    grain = 0.008
     # Glow, worked out at a quarter of the size.
     small = np.asarray(img.resize((w // 4, h // 4), Image.BOX), np.float32) / 255
     light = small.min(axis=2, keepdims=True)
@@ -71,6 +72,11 @@ def finish(source, frame, width=None):
     glow *= np.array([1.0, 0.74, 0.5], np.float32) if shot != 4 else 1.0
     big = np.asarray(Image.fromarray((np.clip(glow, 0, 1) * 255).astype(np.uint8)).resize((w, h), Image.BICUBIC), np.float32) / 255
     pic = 1 - (1 - pic) * (1 - np.clip(big * GLOW[shot] * 2, 0, 1))
+    if shot == 1 and frame > 8:
+        # Fire is never quite steady.
+        flicker = 1 + 0.07 * float(np.random.default_rng(900 + frame).uniform(-1, 1))
+        near = np.asarray(Image.fromarray((np.clip(glow * 1.6, 0, 1) * 255).astype(np.uint8)).resize((w, h), Image.BICUBIC), np.float32) / 255
+        pic *= 1 + (flicker - 1) * (0.35 + near)
     if 96 < frame < 102:
         # The low cloud the rocket climbs into rolls in, so the cut is hidden.
         fog = np.clip(rolling(w, h, 4, 0.9, (0.47, 0.42)) * 1.5 - 1.5 + 2.5 * ((frame - 96) / 5) ** 1.3, 0, 1)[..., None]
@@ -84,11 +90,20 @@ def finish(source, frame, width=None):
             fog = tear((frame - 100.5) / 14.5, w, h, 4, 1.0)
             pic = pic * (1 - fog) + np.array([0.93, 0.80, 0.71], np.float32) * mist(frame, w, h) * fog
     if 25 < frame < 47:
-        # Steam rolls over the camera and hides the cut.
-        there = min(1, (frame - 25) / 7) if frame < 35 else 1 - (frame - 34) / 13
-        fog = np.clip(rolling(w, h, 9, 1.4 - 0.03 * (frame - 25)) * 1.5 - 1.5 + 2.6 * there, 0, 1)[..., None] ** 1.2
-        shade = 0.72 + 0.28 * rolling(w, h, 21, 1.2 - 0.03 * (frame - 25))[..., None]
-        pic = pic * (1 - fog) + np.array([1.0, 0.86, 0.70], np.float32) * shade * fog
+        # Steam shoots past the camera and hides the cut. The cover is full for three frames only.
+        there = ((frame - 25) / 9) ** 1.7 if frame < 34 else 1 if frame < 36 else max(0, 1 - ((frame - 35) / 9) ** 0.75)
+        rush = 1.10 ** (34 - frame)
+        edge = rolling(w, h, 9, 2.0 * rush, (0.42, 0.66), 0.22)
+        hard = 1.0 if frame < 35 else 1.9
+        fog = np.clip(hard * (edge - 1) + (1 + hard) * there, 0, 1)[..., None] ** 1.1
+        body = rolling(w, h, 21, 1.7 * rush, (0.42, 0.66), 0.25)[..., None]
+        shade = 0.34 + 0.80 * body
+        # The fire still lights the steam from below, and its light dies away behind the cut.
+        y, x = np.mgrid[0 : 1 : h * 1j, 0 : 1 : w * 1j].astype(np.float32)
+        fire = np.exp(-(((x - 0.42) / 0.45) ** 2 + ((y - 0.95) / 0.6) ** 2))[..., None] * float(np.clip((41 - frame) / 9, 0, 1))
+        steam = np.array([1.0, 0.86, 0.70], np.float32) * shade + np.array([0.24, 0.10, 0.02], np.float32) * fire * (0.5 + body)
+        pic = pic * (1 - fog) + steam * fog
+        grain += 0.010 * float(fog.mean())
     if frame > 189:
         # The sea takes on the blue of the game before the two melt together.
         t = min(1, (frame - 189) / 22)
@@ -97,7 +112,7 @@ def finish(source, frame, width=None):
     y, x = np.mgrid[-1:1:h * 1j, -1:1:w * 1j].astype(np.float32)
     pic *= (1 - 0.16 * np.clip(x * x * 0.6 + y * y * 0.6, 0, 1.2) ** 1.5)[..., None]
     rng = np.random.default_rng(frame)
-    pic += (rng.normal(0, 0.008, (h, w, 1))).astype(np.float32)
+    pic += (rng.normal(0, grain, (h, w, 1))).astype(np.float32)
     return Image.fromarray((np.clip(pic, 0, 1) * 255 + 0.5).astype(np.uint8))
 
 

@@ -44,14 +44,26 @@ const LOOKS: Record<
   string,
   [color: number, rough: number, metal: number, crumple: number, size: number]
 > = {
-  'gold foil': [0xf5b04a, 0.27, 1, 0.42, 2.4],
-  'silver foil': [0xe0e1e4, 0.27, 1, 0.38, 2.4],
+  'gold foil': [0xf3b85c, 0.27, 1, 0.72, 3.1],
+  'silver foil': [0xe0e1e4, 0.25, 1, 0.85, 3.1],
   'craft paint': [0xf0efea, 0.45, 0, 0.006, 1],
   carbon: [0x17171a, 0.5, 0, 0.03, 5],
   steel: [0xa5a39e, 0.34, 1, 0.04, 3],
-  bell: [0x8a6a55, 0.36, 1, 0.05, 4],
+  bell: [0x75655a, 0.36, 1, 0.05, 4],
   'bell inside': [0x3a3431, 0.55, 0.6, 0.03, 4],
 };
+
+/** The cooling tubes that run down the main nozzle. They fade where they get finer than a pixel. */
+const BELL_TUBES = /* glsl */ `
+  float round = length(onCraft.xz);
+  if (round < 0.7) {
+    float turn = atan(onCraft.x, onCraft.z) * 30.0;
+    float clear = 1.0 - smoothstep(0.7, 1.9, length(fwidth(onCraft)) * 30.0 / max(round, 0.05));
+    float tube = sin(turn);
+    vec3 around = vec3(onCraft.z, 0.0, -onCraft.x) / max(round, 0.05);
+    normal = normalize(normal - normalize(normalMatrix * around) * sign(tube) * cos(turn) * 0.55 * clear);
+    diffuseColor.rgb *= mix(1.0, 0.45 + 0.75 * abs(tube), clear);
+  }`;
 
 const PLUME_VERTEX = /* glsl */ `
   varying vec3 place;
@@ -354,7 +366,8 @@ export class CraftView {
           share /= share.x + share.y + share.z;
           vec3 cx = crease(on.zy), cy = crease(on.xz), cz = crease(on.xy);
           vec3 push = vec3(0.0, cx.y, cx.x) * share.x + vec3(cy.x, 0.0, cy.y) * share.y + vec3(cz.x, cz.y, 0.0) * share.z;
-          normal = normalize(normal - normalize(normalMatrix * push + 1e-6) * length(push) * ${crumple.toFixed(3)} * 1.5);`,
+          normal = normalize(normal - normalize(normalMatrix * push + 1e-6) * length(push) * ${crumple.toFixed(3)} * 1.5);
+          ${name === 'bell' ? BELL_TUBES : ''}`,
         );
     };
     material.customProgramCacheKey = () => name;
