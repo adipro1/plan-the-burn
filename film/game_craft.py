@@ -19,6 +19,15 @@ def light(name, profile, mat, parent=None, segments=128, smooth=True, angle=2 * 
 
 
 rocket.lathe = light
+bars = rocket.beams
+
+
+def thicker(name, lines, size, *rest):
+    # On a screen the hair-thin aerials would break up into dots.
+    return bars(name, lines, size * 2.4 if name == 'whips' else size, *rest)
+
+
+rocket.beams = thicker
 reset(64, 64, 1)
 root = rocket.craft()
 bpy.context.view_layer.update()

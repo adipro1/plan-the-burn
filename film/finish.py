@@ -55,6 +55,20 @@ def mist(frame, w, h):
     return 0.70 + 0.34 * rolling(w, h, 21, 0.55 * 1.085 ** (frame - 96), (0.47, 0.42), 0.35)[..., None]
 
 
+def calm(pic, reach, limit):
+    """Smooths faint texture and keeps edges: the noise remover draws little worms into thin dust."""
+    total, weight = np.zeros_like(pic), np.zeros(pic.shape[:2] + (1,), np.float32)
+    light = pic.mean(axis=2, keepdims=True)
+    for dy in range(-reach, reach + 1, 2):
+        for dx in range(-reach, reach + 1, 2):
+            if dx * dx + dy * dy > reach * reach:
+                continue
+            w = np.exp(-(((np.roll(light, (dy, dx), (0, 1)) - light) / limit) ** 2))
+            total += np.roll(pic, (dy, dx), (0, 1)) * w
+            weight += w
+    return total / weight
+
+
 def finish(source, frame, width=None):
     shot = next(s for s, a, b in SHOTS if a <= frame <= b)
     img = Image.open(f'{source}/s{shot}_{frame:03d}.png').convert('RGB')
@@ -62,7 +76,14 @@ def finish(source, frame, width=None):
         img = img.resize((width, round(img.height * width / img.width / 2) * 2), Image.LANCZOS)
     w, h = img.size
     pic = np.asarray(img, np.float32) / 255
-    grain = 0.008
+    # Only against bands in soft gradients: video cannot keep more, and shows it on single frames.
+    grain = 0.003
+    if 27 < frame < 31:
+        pic = calm(pic, 11, 0.05)
+        if h > w:
+            # On the upright version most of it lies on the dark tank at the top.
+            top = np.clip((0.29 - np.arange(h) / h) / 0.03, 0, 1).astype(np.float32)[:, None, None]
+            pic = pic * (1 - top) + calm(calm(pic, 15, 0.16), 15, 0.12) * top
     # Glow, worked out at a quarter of the size.
     small = np.asarray(img.resize((w // 4, h // 4), Image.BOX), np.float32) / 255
     light = small.min(axis=2, keepdims=True)
@@ -103,7 +124,6 @@ def finish(source, frame, width=None):
         fire = np.exp(-(((x - 0.42) / 0.45) ** 2 + ((y - 0.95) / 0.6) ** 2))[..., None] * float(np.clip((41 - frame) / 9, 0, 1))
         steam = np.array([1.0, 0.86, 0.70], np.float32) * shade + np.array([0.24, 0.10, 0.02], np.float32) * fire * (0.5 + body)
         pic = pic * (1 - fog) + steam * fog
-        grain += 0.003 * float(fog.mean())
     if frame > 189:
         # The sea takes on the blue of the game before the two melt together.
         t = min(1, (frame - 189) / 22)

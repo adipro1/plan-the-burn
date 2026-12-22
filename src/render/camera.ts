@@ -39,7 +39,7 @@ const CLOSE = { sideways: -0.12, upwards: 0.42 };
  */
 const ARRIVAL = { height: 8.0e-6, sideways: 0.07, upwards: 0.25 };
 /** Where the craft stands in the last picture of the film: a little right of and above the middle. */
-const FILM_END = { right: 2.1e-7, up: 1.3e-7 };
+const FILM_END = { right: 2.1e-7, rightOnTall: -1.8e-7, up: 1.3e-7 };
 /** Seconds in which the film melts into the flight. The panel waits for that. */
 const DISSOLVE = 0.7;
 const BURN_VIEW = { height: 1.5e-5, sideways: -0.62, upwards: 0.2 };
@@ -180,7 +180,9 @@ export class CameraDriver {
     // The craft steps aside for the name.
     const aside = stage === 'founded' ? view.height * (1 - this.#zoom) : 0;
     const film = this.#near === ARRIVAL ? 1 - this.#zoom : 0;
-    const beside = (aspect > 1.2 ? aside * aspect * BESIDE_NAME.right : 0) + film * FILM_END.right;
+    const beside =
+      (aspect > 1.2 ? aside * aspect * BESIDE_NAME.right : 0) +
+      film * (aspect > 1.2 ? FILM_END.right : FILM_END.rightOnTall);
     const below = (aspect > 1.2 ? 0 : aside * BESIDE_NAME.down) - film * FILM_END.up;
     this.#target.set(
       view.x + shake * Math.sin(this.#time * 71),
@@ -317,7 +319,7 @@ export class CameraDriver {
     // It leaves gently and arrives gently.
     const way = smooth(this.#zoom);
     // On an upright screen the craft needs more room to fit in from end to end.
-    const closest = near.height * Math.max(1, 1.05 / aspect);
+    const closest = near.height * Math.max(1, 1.11 / aspect);
     const height = Math.exp(Math.log(closest) * (1 - way) + Math.log(far.height) * way);
     // It stays in the middle until the curve of the planet has come into view.
     const share = ((height - closest) / (far.height - closest)) * smooth((way - 0.5) / 0.5);
