@@ -61,10 +61,9 @@ export function FlightPaths({
     let from = 0;
     if (!planning) while (from < count - 1 && (path.times[from + 1] ?? Infinity) <= clock.t) from++;
     let to = Math.max(2, Math.ceil(count * approach.clear));
-    // The plan is a full turn after the burn. Its last part lies over the way to the burn, which
-    // has already been flown.
+    // The plan is a full turn after the burn. Its last part would lie over the way to the burn.
     const burn = trajectory.burns.at(-1);
-    if (!planning && !falls && burn) {
+    if (approach.clear === 1 && !falls && burn) {
       const end = (path.times[count - 1] ?? 0) - (burn.cutoff - (path.times[0] ?? 0));
       while (to > 2 && (path.times[to - 1] ?? 0) > end) to--;
     }

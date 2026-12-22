@@ -1,9 +1,12 @@
 import {
+  Color,
+  CustomBlending,
   DynamicDrawUsage,
   GreaterDepth,
   Group,
   InstancedInterleavedBuffer,
   InterleavedBufferAttribute,
+  MaxEquation,
 } from 'three';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
@@ -31,6 +34,7 @@ export class PathLine extends Group {
   readonly #lengths: InstancedInterleavedBuffer;
   readonly #front: LineMaterial;
   readonly #behind: LineMaterial;
+  readonly #color: Color;
   /** Length of the part in front of the drawn stretch, so that dashes stay where they are. */
   #skipped = 0;
 
@@ -69,8 +73,14 @@ export class PathLine extends Group {
       });
     const opacity = style.opacity ?? 1;
     this.#front = material(opacity);
-    this.#behind = material(opacity * BEHIND);
+    // The pieces of a line overlap at their ends. Where it is faint, adding them up would show as
+    // beads, so there the picture keeps the brighter of the two instead.
+    this.#behind = material(1);
     this.#behind.depthFunc = GreaterDepth;
+    this.#behind.blending = CustomBlending;
+    this.#behind.blendEquation = MaxEquation;
+    this.#color = new Color(style.color);
+    this.#fade(opacity);
     for (const part of [this.#front, this.#behind]) {
       const line = new LineSegments2(this.#geometry, part);
       line.frustumCulled = false;
@@ -136,7 +146,12 @@ export class PathLine extends Group {
   setOpacity(opacity: number): void {
     this.visible = opacity > 0.004;
     this.#front.opacity = opacity;
-    this.#behind.opacity = opacity * BEHIND;
+    this.#fade(opacity);
+  }
+
+  #fade(opacity: number): void {
+    // Halving a colour on the screen takes a stronger change in the light it stands for.
+    this.#behind.color.copy(this.#color).multiplyScalar((opacity * BEHIND) ** 2.2);
   }
 
   setWidth(pixels: number): void {

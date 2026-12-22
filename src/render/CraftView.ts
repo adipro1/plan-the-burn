@@ -101,7 +101,7 @@ const PLUME_FRAGMENT = /* glsl */ `
       float fan = exp(-out_ * out_ * 2.2) * 0.25 / (wide * wide) * (0.35 + 1.3 * streak);
       float inner = exp(-pow(r / (0.34 + down * 0.10), 2.0)) * exp(-down * 0.28);
       float core = exp(-pow(r / (0.36 + down * 0.02), 2.0)) * exp(-down * 1.15);
-      light += (vec3(0.42, 0.60, 1.0) * fan * 1.1 + vec3(0.62, 0.72, 1.0) * inner * 0.42 + vec3(1.0, 0.74, 0.48) * core * 7.0) * end_ * stride;
+      light += (vec3(0.42, 0.60, 1.0) * fan * 1.1 + vec3(0.62, 0.72, 1.0) * inner * 0.42 + vec3(1.0, 0.74, 0.48) * core * 7.0) * end_ * stride * (1.0 - smoothstep(0.7, 1.0, r / (0.497 * (down + 1.4))));
     }
     light *= power * (0.96 + 0.04 * sin(time * 91.0));
     gl_FragColor = vec4(light * (1.0 + flash * 5.0), 1.0);
