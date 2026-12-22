@@ -173,7 +173,7 @@ def booster(parent=None):
             cells.append((m @ Vector((RADIUS + 0.2, 0, top - 1.85 + k * 0.167)), (0.16, 1.22, 0.025), m))
         boxes(f'fin {a}', cells, metal, body)
         boxes(f'fin root {a}', [(m @ Vector((RADIUS + 0.1, 0, top - 0.22)), (0.3, 0.55, 0.34), m)], dark, body, 0.05)
-        boxes(f'thruster {a}', [(m @ Vector((RADIUS + 0.07, 0.95, top + 0.9)), (0.2, 0.42, 0.55), m)], white, body, 0.05)
+        boxes(f'thruster {a}', [(m @ Matrix.Rotation(0.46, 3, 'Z') @ Vector((RADIUS + 0.07, 0, top + 0.9)), (0.2, 0.42, 0.55), m @ Matrix.Rotation(0.46, 3, 'Z'))], white, body, 0.05)
     for a, z in ((2.1, 9), (2.1, 16.2), (5.2, 9), (5.2, 22.5), (1.0, 22.5)):
         m = Matrix.Rotation(a, 3, 'Z')
         boxes(f'hatch {a} {z}', [(m @ Vector((RADIUS + 0.004, 0, z)), (0.05, 0.62, 0.86), m)], white, body, 0.02)
@@ -240,7 +240,7 @@ def craft(parent=None):
     for i in range(4):
         a = i * math.pi / 2 + math.pi / 4 + 0.39
         m = Matrix.Rotation(a, 3, 'Z')
-        c = m @ Vector((1.52, 0, 4.98))
+        c = m @ Vector((1.44, 0, 4.98))
         boxes(f'thruster block {i}', [(c, (0.22, 0.2, 0.2), m)], metal, g, 0.02)
         for d in ((0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1)):
             v = m @ Vector(d)
@@ -253,7 +253,7 @@ def craft(parent=None):
     for i in range(4):
         a = i * math.pi / 2 + 0.2
         lathe(f'bottle {i}', [(0.27 * math.sin(t * math.pi / 16), -0.27 * math.cos(t * math.pi / 16)) for t in range(17)], silver, g, 40).location = (0.95 * math.cos(a), 0.95 * math.sin(a), 1.62)
-        pipe(f'tube {i}', [(0.95 * math.cos(a), 0.95 * math.sin(a), 1.85), (1.42 * math.cos(a + 0.2), 1.42 * math.sin(a + 0.2), 2.5), (1.42 * math.cos(a + 0.2), 1.42 * math.sin(a + 0.2), 4.1)], 0.022, metal, g, 4)
+        pipe(f'tube {i}', [(0.95 * math.cos(a), 0.95 * math.sin(a), 1.85), (1.42 * math.cos(a + 0.2), 1.42 * math.sin(a + 0.2), 2.5), (1.40 * math.cos(a + 0.2), 1.40 * math.sin(a + 0.2), 3.7), (1.22 * math.cos(a + 0.2), 1.22 * math.sin(a + 0.2), 4.22)], 0.022, metal, g, 4)
     # Payload on top: a foil box with an aerial dish, a camera and a star tracker.
     lathe('payload cone', [(0.95, 5.1), (0.7, 5.35), (0.7, 5.42)], dark, g, 64)
     boxes('payload', [((0, 0, 6.0), (1.12, 1.12, 1.1))], silver, g, 0.03)

@@ -258,6 +258,10 @@
   transition-duration: 0.25s;
 }
 
+/* The panel comes up when the film has melted into the flight. */
+.panel {
+  animation: arrive 0.4s 0.55s ease-out backwards;
+}
 .radio-call {
   animation: arrive 0.25s ease-out;
 }
@@ -307,6 +311,7 @@
   animation: none;
 }
 @media (prefers-reduced-motion: reduce) {
+  .panel,
   .thumb-invite,
   .radio-call {
     animation: none;

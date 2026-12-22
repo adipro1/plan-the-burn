@@ -49,6 +49,11 @@ def tear(t, w, h, seed, strength):
     return np.clip((near * 0.8 + far * 0.7) * 1.7 + 0.75 - 2.5 * t, 0, 1)[..., None] ** 0.8 * strength
 
 
+def mist(frame, w, h):
+    """Light and shade in the cloud between shots 2 and 3, so that it rushes past."""
+    return 0.70 + 0.34 * rolling(w, h, 21, 0.55 * 1.085 ** (frame - 96), (0.47, 0.42), 0.35)[..., None]
+
+
 def finish(source, frame, width=None):
     shot = next(s for s, a, b in SHOTS if a <= frame <= b)
     img = Image.open(f'{source}/s{shot}_{frame:03d}.png').convert('RGB')
@@ -65,6 +70,10 @@ def finish(source, frame, width=None):
     glow *= np.array([1.0, 0.74, 0.5], np.float32) if shot != 4 else 1.0
     big = np.asarray(Image.fromarray((np.clip(glow, 0, 1) * 255).astype(np.uint8)).resize((w, h), Image.BICUBIC), np.float32) / 255
     pic = 1 - (1 - pic) * (1 - np.clip(big * GLOW[shot] * 2, 0, 1))
+    if 96 < frame < 102:
+        # The low cloud the rocket climbs into rolls in, so the cut is hidden.
+        fog = np.clip(rolling(w, h, 4, 0.9, (0.47, 0.42)) * 1.5 - 1.5 + 2.5 * ((frame - 96) / 5) ** 1.3, 0, 1)[..., None]
+        pic = pic * (1 - fog) + np.array([0.93, 0.80, 0.71], np.float32) * mist(frame, w, h) * fog
     if shot == 3:
         t = min(1, (frame - 102) / 40)
         t = t * t * (3 - 2 * t)
@@ -72,13 +81,18 @@ def finish(source, frame, width=None):
         pic *= np.array([1.08, 0.90, 0.75], np.float32) * (1 - t) + t
         if frame < 116:
             fog = tear((frame - 102) / 13, w, h, 4, 1.0)
-            pic = pic * (1 - fog) + np.array([0.93, 0.80, 0.71], np.float32) * fog
-    if 25 < frame < 41:
+            pic = pic * (1 - fog) + np.array([0.93, 0.80, 0.71], np.float32) * mist(frame, w, h) * fog
+    if 25 < frame < 47:
         # Steam rolls over the camera and hides the cut.
-        there = min(1, (frame - 25) / 7) if frame < 35 else 1 - (frame - 34) / 7
+        there = min(1, (frame - 25) / 7) if frame < 35 else 1 - (frame - 34) / 13
         fog = np.clip(rolling(w, h, 9, 1.4 - 0.03 * (frame - 25)) * 1.5 - 1.5 + 2.6 * there, 0, 1)[..., None] ** 1.2
         shade = 0.72 + 0.28 * rolling(w, h, 21, 1.2 - 0.03 * (frame - 25))[..., None]
         pic = pic * (1 - fog) + np.array([1.0, 0.86, 0.70], np.float32) * shade * fog
+    if frame > 189:
+        # The sea takes on the blue of the game before the two melt together.
+        t = min(1, (frame - 189) / 22)
+        sea = np.clip((pic[..., 2:] - pic[..., :1] * 1.12) / 0.1, 0, 1) * t
+        pic *= 1 + np.array([0.0, 0.08, 0.20], np.float32) * sea
     y, x = np.mgrid[-1:1:h * 1j, -1:1:w * 1j].astype(np.float32)
     pic *= (1 - 0.16 * np.clip(x * x * 0.6 + y * y * 0.6, 0, 1.2) ** 1.5)[..., None]
     rng = np.random.default_rng(frame)

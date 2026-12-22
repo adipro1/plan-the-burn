@@ -37,7 +37,11 @@ const CLOSE = { sideways: -0.12, upwards: 0.42 };
  * Close to the spacecraft. `height` is again the height of the picture: about ten metres.
  * The first is the view in which the launch film ends.
  */
-const ARRIVAL = { height: 9.4e-6, sideways: 0.02, upwards: 0.25 };
+const ARRIVAL = { height: 8.0e-6, sideways: 0.07, upwards: 0.25 };
+/** Where the craft stands in the last picture of the film: a little right of and above the middle. */
+const FILM_END = { right: 2.1e-7, up: 1.3e-7 };
+/** Seconds in which the film melts into the flight. The panel waits for that. */
+const DISSOLVE = 0.7;
 const BURN_VIEW = { height: 1.5e-5, sideways: -0.62, upwards: 0.2 };
 /** Behind the agency's name: the craft against the sunrise it flies towards. */
 const SUNRISE_VIEW = { height: 1.35e-5, sideways: -1.43, upwards: 0.1 };
@@ -97,6 +101,8 @@ export class CameraDriver {
   /** 0 at the craft, 1 at the view of the whole path. */
   #zoom = 1;
   #hold = 0;
+  /** When the camera came to the craft. The film ends there, so the view starts without drift. */
+  #arrived = 0;
   #near: Pick<Shot, 'height' | 'sideways' | 'upwards'> = ARRIVAL;
   /** Share of the picture that the numbers cover at the top. */
   #covered = 0;
@@ -116,6 +122,7 @@ export class CameraDriver {
     // The picture fills the whole page. What matters is composed in the part above the panel,
     // and it moves smoothly when the panel changes.
     const { stage, settled, settle } = useGame.getState();
+    if (stage === 'flight' && this.#hold > 0 && this.#time - this.#arrived < DISSOLVE) panel = 0;
     this.#panel += (panel - this.#panel) * (lessMotion.matches ? 1 : 1 - Math.exp(-6 * seconds));
     if (Math.abs(panel - this.#panel) < 0.5 || stage === 'title') this.#panel = panel;
     const height = Math.max(1, full - this.#panel);
@@ -158,6 +165,7 @@ export class CameraDriver {
       this.#near = ARRIVAL;
       this.#zoom = 0;
       this.#hold = ARRIVAL_HOLD;
+      this.#arrived = this.#time;
     }
     // The first picture is right at once.
     const share = shot.height === 0 || rate === Infinity ? 1 : 1 - Math.exp(-rate * seconds);
@@ -168,8 +176,9 @@ export class CameraDriver {
     const shake = burning && !lessMotion.matches ? view.height * 0.0022 : 0;
     // The craft steps aside for the name.
     const aside = stage === 'founded' ? view.height * (1 - this.#zoom) : 0;
-    const beside = aspect > 1.2 ? aside * aspect * BESIDE_NAME.right : 0;
-    const below = aspect > 1.2 ? 0 : aside * BESIDE_NAME.down;
+    const film = this.#near === ARRIVAL ? 1 - this.#zoom : 0;
+    const beside = (aspect > 1.2 ? aside * aspect * BESIDE_NAME.right : 0) + film * FILM_END.right;
+    const below = (aspect > 1.2 ? 0 : aside * BESIDE_NAME.down) - film * FILM_END.up;
     this.#target.set(
       view.x + shake * Math.sin(this.#time * 71),
       view.y + shake * Math.sin(this.#time * 93 + 1),
@@ -273,6 +282,7 @@ export class CameraDriver {
       this.#zoom = 0;
       this.#hold = ARRIVAL_HOLD;
       this.#near = ARRIVAL;
+      this.#arrived = this.#time;
     } else if (stage === 'founded') {
       const view = aspect > 1.2 ? SUNRISE_VIEW : SUNRISE_VIEW_TALL;
       if (this.#near !== view) this.#zoom = 0;
@@ -308,7 +318,7 @@ export class CameraDriver {
     const share = ((height - closest) / (far.height - closest)) * smooth((way - 0.5) / 0.5);
     // Turning with the way out keeps the horizon calm while the planet comes into view.
     const turn = smooth((way - 0.55) / 0.45);
-    const drift = 0.05 * Math.sin(this.#time * 0.35) * (1 - way);
+    const drift = 0.05 * Math.sin((this.#time - this.#arrived) * 0.35) * (1 - way);
     const view = this.#view;
     view.x = state.x * KM + (far.x - state.x * KM) * share;
     view.y = state.y * KM + (far.y - state.y * KM) * share;

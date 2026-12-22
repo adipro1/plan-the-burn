@@ -7,6 +7,7 @@ from mathutils import Matrix, Vector
 
 START, END = 149, 216
 LETS_GO = 162
+PUFF = 0.19
 
 
 def build(quality=64, width=1600):
@@ -44,7 +45,7 @@ def build(quality=64, width=1600):
     # Gas from the thrusters that push the booster away, and flakes of ice and foil.
     puffs = []
     for k in range(4):
-        a = k * math.pi / 2 + 0.4
+        a = k * math.pi / 2 + PUFF
         holder = empty(f'puff {k}', stage, (1.95 * math.cos(a), 1.95 * math.sin(a), rocket.BOOSTER - 2.4))
         out = Vector((math.cos(a), math.sin(a), 0.75)).normalized()
         holder.rotation_mode = 'QUATERNION'; holder.rotation_quaternion = out.to_track_quat('Z', 'Y')
@@ -79,7 +80,7 @@ def build(quality=64, width=1600):
         back.matrix_world = Matrix.Translation((-gap, 0, 0)) @ Matrix.Rotation(-turn, 4, 'Y') @ Matrix.Rotation(0.6 * turn, 4, 'Z') @ lying
         back.rotation_mode = 'XYZ'
         back.keyframe_insert('location', frame=f); back.keyframe_insert('rotation_euler', frame=f)
-        ship.rotation_euler = (Matrix.Rotation(0.012 * t * t, 4, 'Y') @ lying).to_euler(); ship.keyframe_insert('rotation_euler', frame=f)
+        ship.rotation_euler = lying.to_euler(); ship.keyframe_insert('rotation_euler', frame=f)
         shine.default_value = 120 * math.exp(-t * 22) if f >= LETS_GO else 0
         shine.keyframe_insert('default_value', frame=f)
         puff.default_value = 2.2 * min(1, t * 12) * math.exp(-t * 2.4) if f >= LETS_GO else 0

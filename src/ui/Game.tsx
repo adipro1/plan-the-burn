@@ -69,7 +69,7 @@ export function Game() {
         // Not quite solid: over a solid panel some browsers cut off the wrong end of the 3D picture.
         <footer
           hidden={hidden}
-          className={`absolute inset-x-0 bottom-0 flex flex-col border-t border-muted/25 bg-ground/99.5 px-5 py-4 md:min-h-24 md:flex-row md:items-center ${phase === 'planning' ? 'min-h-84' : ''}`}
+          className={`panel absolute inset-x-0 bottom-0 flex flex-col border-t border-muted/25 bg-ground/99.5 px-5 py-4 md:min-h-24 md:flex-row md:items-center ${phase === 'planning' ? 'min-h-84' : ''}`}
         >
           {inFlight && (
             <div className="min-h-20 md:hidden">

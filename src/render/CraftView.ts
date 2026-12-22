@@ -203,7 +203,7 @@ export class CraftView {
     });
     // The craft turns around its middle, and the wall with the radiators faces the camera.
     scene.position.y = -MIDDLE;
-    scene.rotation.y = 0.5;
+    scene.rotation.y = 0.5 + Math.PI;
     this.#plume.position.y = -MIDDLE;
     this.#fire.position.y = -MIDDLE - 1.2;
     this.#ship.add(scene);
