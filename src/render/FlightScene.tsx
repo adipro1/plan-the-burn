@@ -3,20 +3,12 @@ import { type RefObject, memo, useEffect, useMemo, useRef } from 'react';
 import {
   ACESFilmicToneMapping,
   Color,
-  HalfFloatType,
   Mesh,
   MeshBasicMaterial,
   type PerspectiveCamera,
   Scene,
   SphereGeometry,
-  Vector2,
-  WebGLRenderTarget,
 } from 'three';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { FXAAPass } from 'three/addons/postprocessing/FXAAPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import type { Trajectory } from '../sim/flight.ts';
 import { tick, useFlight } from '../state/flightStore.ts';
 import { useGame } from '../state/gameStore.ts';
@@ -24,6 +16,7 @@ import { CraftView } from './CraftView.ts';
 import { Earth } from './Earth.tsx';
 import { FlightPaths } from './FlightPaths.tsx';
 import { Markers } from './Markers.tsx';
+import { Picture } from './Picture.ts';
 import { Stars } from './Stars.tsx';
 import { CameraDriver, FIELD_OF_VIEW, approach } from './camera.ts';
 import { type PlanMotion, createMotion, moveMotion } from './motion.ts';
@@ -31,11 +24,23 @@ import { type SampledPath, samplePath } from './samplePath.ts';
 import { EARTH_RADIUS } from './scale.ts';
 
 const SHARPEST = 2;
-const COARSEST = 0.75;
-/** Only for computers that would otherwise show less than 20 pictures a second. */
-const ROUGH = 0.5;
-/** One step down in sharpness. */
-const LESS = 0.75;
+/** Real pixels that the picture has at most. More cannot be told apart. */
+const MOST_PIXELS = 3.7e6;
+/** The planet starts with this many, and gets more when the computer has time left. */
+const FIRST_PIXELS = 1.3e6;
+/**
+ * From sharp to coarse: the share of the pixels in each direction that the planet gets, and the
+ * craft. That stays sharp until the planet alone does not help enough, and the lines always do.
+ */
+const LEVELS = [
+  [1, 1],
+  [0.85, 1],
+  [0.7, 1],
+  [0.58, 1],
+  [0.48, 1],
+  [0.4, 0.75],
+  [0.34, 0.6],
+] as const;
 /** No lines are drawn while the camera is nearer to the craft than this, m. */
 const CLOSE_UP = 20000;
 const GROUND = new Color(0.0012, 0.0014, 0.0019);
@@ -62,12 +67,11 @@ export const FlightScene = memo(function FlightScene({
   return (
     <Canvas
       camera={{ fov: FIELD_OF_VIEW, near: 0.2, far: 400 }}
-      dpr={[1, SHARPEST]}
+      dpr={sharpest()}
       gl={{ toneMapping: ACESFilmicToneMapping, toneMappingExposure: 0.82 }}
       scene={{ background: GROUND }}
     >
       <Director panel={panel} motion={motion} flownPath={flownPath} onClose={onClose} />
-      <Sharpness />
       <Stars />
       <Earth detailed={detailed} onReady={setReady} />
       {createPortal(
@@ -122,7 +126,7 @@ function Director({
 function createOverlay(): Scene {
   const scene = new Scene();
   const planet = new Mesh(
-    new SphereGeometry(EARTH_RADIUS, 256, 128),
+    new SphereGeometry(EARTH_RADIUS, 128, 64),
     new MeshBasicMaterial({ colorWrite: false }),
   );
   planet.renderOrder = -1;
@@ -136,26 +140,10 @@ function createOverlay(): Scene {
  */
 function Projector({ overlay }: { overlay: Scene }) {
   const { gl, scene, camera, size } = useThree();
-  const dpr = useThree((s) => s.viewport.dpr);
   const craft = useMemo(() => new CraftView(), []);
-  const drawing = useMemo(() => {
-    const target = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4 });
-    const composer = new EffectComposer(gl, target);
-    const planet = new RenderPass(scene, camera);
-    const ship = new RenderPass(craft.scene, craft.camera);
-    ship.clear = false;
-    ship.clearDepth = true;
-    const glow = new UnrealBloomPass(new Vector2(1, 1), 0.3, 0.25, 5);
-    // The last one softens very bright edges, which are still jagged once the light is translated.
-    for (const pass of [planet, ship, glow, new OutputPass(), new FXAAPass()])
-      composer.addPass(pass);
-    return { composer, ship };
-  }, [gl, scene, camera, craft]);
-  useEffect(() => () => drawing.composer.dispose(), [drawing]);
-  useEffect(() => {
-    drawing.composer.setPixelRatio(dpr);
-    drawing.composer.setSize(size.width, size.height);
-  }, [drawing, dpr, size]);
+  const picture = useMemo(() => new Picture(), []);
+  useEffect(() => () => picture.dispose(), [picture]);
+  const sharpness = useSharpness();
   useEffect(() => {
     // Without its model the craft is still there, as a mark on its path.
     craft.load(gl).catch((error: unknown) => {
@@ -170,8 +158,10 @@ function Projector({ overlay }: { overlay: Scene }) {
     covered.current = useGame.getState().stage === 'launch' ? covered.current + 1 : 0;
     if (covered.current > 3) return;
     craft.update(camera as PerspectiveCamera, Math.min(delta, 0.1));
-    drawing.ship.enabled = craft.visible;
-    drawing.composer.render();
+    sharpness.watch(delta);
+    const [planet, ship] = sharpness.shares;
+    picture.setSize(size.width, size.height, gl.getPixelRatio(), planet, ship);
+    picture.render(gl, scene, camera as PerspectiveCamera, craft.visible ? craft : null);
     // Right beside the craft its path would run through the camera.
     if (craft.away < CLOSE_UP || approach.clear === 0) return;
     gl.autoClear = false;
@@ -182,62 +172,71 @@ function Projector({ overlay }: { overlay: Scene }) {
   return null;
 }
 
+/** Real pixels for each CSS pixel, as many as the screen has but no senseless number. */
+function sharpest(): number {
+  const most = Math.sqrt(MOST_PIXELS / (window.innerWidth * window.innerHeight));
+  return Math.min(SHARPEST, window.devicePixelRatio, Math.max(1, most));
+}
+
 /**
  * Draws fewer pixels when the computer cannot keep up. Smooth matters more than sharp here.
  * It goes back up when there is room, and stops when fewer pixels do not help, as on a
  * browser that saves power by showing only 30 pictures a second.
  */
-function Sharpness() {
-  const setDpr = useThree((s) => s.setDpr);
-  const gl = useThree((s) => s.gl);
-  const watch = useRef({
-    frames: 0,
-    seconds: 0,
-    wait: 2,
-    stage: '',
-    easy: 0,
-    raises: 2,
-    slow: 0,
-    long: 0,
-  });
-  useFrame((_, delta) => {
-    const { current } = watch;
-    // One long break is a hidden tab or a picture being loaded. Several in a row are a slow computer.
-    current.long = delta > 0.5 ? current.long + 1 : 0;
-    if (current.long === 1) return;
-    const { stage } = useGame.getState();
-    if (stage !== current.stage)
-      Object.assign(current, { stage, wait: 1.2, frames: 0, seconds: 0 });
-    // Loading and the first pictures of a new scene say nothing about the computer.
-    if ((current.wait -= delta) > 0) return;
-    current.frames++;
-    current.seconds += delta;
-    if (current.seconds < 0.7) return;
-    const perSecond = current.frames / current.seconds;
-    current.frames = current.seconds = 0;
-    const now = gl.getPixelRatio();
-    if (current.slow > 0) {
-      const helped = perSecond > current.slow * 1.12;
-      current.slow = 0;
-      if (!helped) {
-        setDpr(Math.min(SHARPEST, now / LESS));
-        current.wait = Infinity;
-        return;
-      }
-    }
-    current.easy = perSecond > 56 ? current.easy + 1 : 0;
-    // Far too slow: go down in one step, and further than usual.
-    const coarsest = perSecond < 20 ? ROUGH : COARSEST;
-    if (perSecond < 45 && now > coarsest) {
-      current.slow = perSecond;
-      setDpr(Math.max(coarsest, now * Math.min(LESS, Math.sqrt(perSecond / 30))));
-    } else if (current.easy >= 5 && current.raises > 0) {
-      const sharpest = Math.min(SHARPEST, window.devicePixelRatio);
-      if (now >= sharpest) return;
-      current.raises--;
-      current.easy = 0;
-      setDpr(Math.min(sharpest, now / LESS));
-    }
-  });
-  return null;
+function useSharpness() {
+  return useMemo(() => {
+    const pixels = window.innerWidth * window.innerHeight * sharpest() ** 2;
+    const first = LEVELS.findIndex(([share]) => pixels * share ** 2 <= FIRST_PIXELS);
+    let level = first < 0 ? 4 : Math.min(4, first);
+    let [frames, seconds, easy, raises, slow, long] = [0, 0, 0, 4, 0, 0];
+    let before = level;
+    let wait = 1;
+    let shown = '';
+    const choose = (next: number) => {
+      before = level;
+      level = next;
+    };
+    return {
+      get shares() {
+        return LEVELS[level] ?? LEVELS[0];
+      },
+      watch(delta: number) {
+        // One long break is a hidden tab or a picture being loaded. Several in a row are a slow computer.
+        long = delta > 0.5 ? long + 1 : 0;
+        if (long === 1) return;
+        const { stage } = useGame.getState();
+        if (stage !== shown)
+          [shown, wait, frames, seconds, slow] = [stage, Math.max(wait, 0.6), 0, 0, 0];
+        // Loading and the first pictures of a new scene say nothing about the computer.
+        if ((wait -= delta) > 0) return;
+        frames++;
+        seconds += delta;
+        if (seconds < 0.5 || (frames < 6 && seconds < 2)) return;
+        const perSecond = frames / seconds;
+        frames = seconds = 0;
+        if (slow > 0) {
+          const helped = perSecond > slow * 1.08;
+          slow = 0;
+          // Below 25 it is not a power saver, and every bit counts.
+          if (!helped && perSecond > 25) {
+            choose(before);
+            wait = Infinity;
+            return;
+          }
+        }
+        easy = perSecond > 56 ? easy + 1 : 0;
+        if (perSecond < 50 && level < LEVELS.length - 1) {
+          slow = perSecond;
+          // Far too slow: several steps at once.
+          choose(
+            Math.min(LEVELS.length - 1, level + (perSecond < 15 ? 6 : perSecond < 30 ? 2 : 1)),
+          );
+        } else if (easy >= 4 && raises > 0 && level > 0) {
+          raises--;
+          easy = 0;
+          choose(level - 1);
+        }
+      },
+    };
+  }, []);
 }

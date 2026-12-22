@@ -55,6 +55,14 @@ export const GROUND_FRAGMENT = /* glsl */ `
     return 0.35 * smoothstep(0.10, 0.45, thick) + 0.65 * smoothstep(0.34, 0.80, thick);
   }
 
+  // The same without the fine detail, for soft shadows.
+  float shade(vec2 at) {
+    float map = texture2D(cloudMap, at).r;
+    float cells = texture2D(noiseMap, at * vec2(46.0, 23.0)).r;
+    float thick = map + (cells - 0.5) * 0.5 * smoothstep(0.02, 0.25, map) * (1.15 - 0.5 * map);
+    return 0.35 * smoothstep(0.10, 0.45, thick) + 0.65 * smoothstep(0.34, 0.80, thick);
+  }
+
   void main() {
     vec3 up = normalize(place);
     vec3 toEye = cameraPosition - place;
@@ -86,7 +94,7 @@ export const GROUND_FRAGMENT = /* glsl */ `
     // Where the Sun does not shine, shadows and relief cannot be seen, so they cost nothing there.
     float shadow = 0.0, towards = cloud;
     if (height > -0.09) {
-      shadow = cover(cloudPlace + lean, fine) * loaded;
+      shadow = shade(cloudPlace + lean) * loaded;
       // Light from the side: the flank that faces the Sun is brighter.
       towards = cover(cloudPlace + slant + normalize(lean + 1e-9) * mix(0.0016, 0.0004, fine) * vec2(0.5, 1.0), fine);
     }

@@ -124,7 +124,7 @@ export function Earth({ detailed, onReady }: { detailed: boolean; onReady: () =>
       texture.wrapT = ClampToEdgeWrapping;
       texture.minFilter = LinearMipmapLinearFilter;
       texture.magFilter = LinearFilter;
-      texture.anisotropy = Math.min(8, gl.capabilities.getMaxAnisotropy());
+      texture.anisotropy = Math.min(4, gl.capabilities.getMaxAnisotropy());
       // Send it to the graphics card now, so it does not cause a hitch when it is first drawn.
       gl.initTexture(texture);
       return texture;
@@ -184,12 +184,12 @@ export function Earth({ detailed, onReady }: { detailed: boolean; onReady: () =>
       <group quaternion={turn}>
         <group ref={spin}>
           <mesh material={ground}>
-            <sphereGeometry args={[EARTH_RADIUS, 384, 192]} />
+            <sphereGeometry args={[EARTH_RADIUS, 256, 128]} />
           </mesh>
         </group>
       </group>
       <mesh material={air}>
-        <sphereGeometry args={[EARTH_RADIUS + AIR_TOP * 1.05, 192, 128]} />
+        <sphereGeometry args={[EARTH_RADIUS + AIR_TOP * 1.05, 96, 64]} />
       </mesh>
     </>
   );

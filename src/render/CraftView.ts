@@ -1,5 +1,7 @@
 import {
-  AdditiveBlending,
+  CustomBlending,
+  OneFactor,
+  ZeroFactor,
   BackSide,
   Color,
   ConeGeometry,
@@ -193,7 +195,12 @@ export class CraftView {
         side: BackSide,
         transparent: true,
         depthWrite: false,
-        blending: AdditiveBlending,
+        // It adds light, and covers nothing of the planet behind it.
+        blending: CustomBlending,
+        blendSrc: OneFactor,
+        blendDst: OneFactor,
+        blendSrcAlpha: ZeroFactor,
+        blendDstAlpha: OneFactor,
       }),
     );
     this.#plume.frustumCulled = false;
