@@ -26,6 +26,8 @@
   --color-muted: #8f9297;
   /* Only for the player's plan and the main action. */
   --color-plan: #ff8a3d;
+  /* Only for danger and failure. */
+  --color-danger: #f0605a;
   --font-sans: 'IBM Plex Sans', system-ui, sans-serif;
   /* Plex Mono has no Greek letters, so Δ comes from Plex Sans. */
   --font-mono: 'IBM Plex Mono', 'IBM Plex Sans', ui-monospace, monospace;
@@ -37,4 +39,111 @@
     color: var(--color-text);
     font-family: var(--font-sans);
   }
+}
+
+@layer base {
+  [hidden] {
+    display: none !important;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-text);
+    outline-offset: 3px;
+  }
+}
+
+/* The burn control: a wide track with a large handle. */
+.push {
+  --handle: 28px;
+  appearance: none;
+  height: 44px;
+  background: transparent;
+  cursor: grab;
+  touch-action: none;
+}
+.push:focus-visible {
+  outline: none;
+}
+.push:focus-visible::-webkit-slider-thumb {
+  outline: 2px solid var(--color-text);
+  outline-offset: 3px;
+}
+.push:focus-visible::-moz-range-thumb {
+  outline: 2px solid var(--color-text);
+  outline-offset: 3px;
+}
+.push:active {
+  cursor: grabbing;
+}
+.push::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(
+    to right,
+    var(--color-plan) calc(var(--handle) / 2 + var(--share) * (100% - var(--handle))),
+    rgb(143 146 151 / 0.35) 0
+  );
+}
+.push::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: rgb(143 146 151 / 0.35);
+}
+.push::-moz-range-progress {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--color-plan);
+}
+.push::-webkit-slider-thumb {
+  appearance: none;
+  width: var(--handle);
+  height: var(--handle);
+  margin-top: -12px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--color-plan);
+}
+.push::-moz-range-thumb {
+  width: var(--handle);
+  height: var(--handle);
+  border: 0;
+  border-radius: 50%;
+  background: var(--color-plan);
+}
+
+/* Marks on the paths. The 3D scene sets their position and --travel. */
+.marker {
+  position: absolute;
+  top: 0;
+  left: 0;
+  will-change: transform;
+}
+.mark {
+  position: absolute;
+  translate: -50% -50%;
+}
+.mark-label {
+  position: absolute;
+  left: calc(var(--out-x) * 20px);
+  top: calc(var(--out-y) * 20px);
+  translate: calc(var(--out-x) * 50% - 50%) calc(var(--out-y) * 50% - 50%);
+  white-space: nowrap;
+}
+.craft {
+  rotate: var(--travel);
+}
+.burn-arrow {
+  position: absolute;
+  top: -10px;
+  left: -10px;
+  width: 170px;
+  height: 20px;
+  transform-origin: 10px 10px;
+  rotate: var(--travel);
+}
+
+.plume {
+  visibility: hidden;
+}
+[data-burning] .plume {
+  visibility: visible;
 }

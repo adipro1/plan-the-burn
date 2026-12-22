@@ -1,0 +1,22 @@
+const whole = new Intl.NumberFormat('en', { maximumFractionDigits: 0, useGrouping: true });
+const THIN_SPACE = '\u202f';
+
+function number(value: number): string {
+  // A real minus sign, and thin spaces between thousands.
+  return whole
+    .format(Math.round(value) || 0)
+    .replace('-', '\u2212')
+    .replaceAll(',', THIN_SPACE);
+}
+
+export const km = (value: number) => (Number.isFinite(value) ? `${number(value)} km` : '∞');
+export const metresPerSecond = (value: number) => `${number(value)} m/s`;
+export const kmPerSecond = (value: number) => `${value.toFixed(2)} km/s`;
+
+export function countdown(seconds: number): string {
+  const total = Math.max(0, Math.ceil(seconds));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const rest = String(total % 60).padStart(2, '0');
+  return hours > 0 ? `${hours}:${String(minutes).padStart(2, '0')}:${rest}` : `${minutes}:${rest}`;
+}
