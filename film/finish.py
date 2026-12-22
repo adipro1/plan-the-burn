@@ -35,7 +35,8 @@ def rolling(width, height, seed, zoom, centre=(0.5, 0.5), smear=0.05):
     total = np.zeros_like(x)
     for k in range(8):
         z = zoom * (1 + smear * k / 8)
-        u, v = ((x - cx) * z * 700 + 512) % 1023, ((y - cy) * z * 700 + 512) % 1023
+        # Mirrored where it ends, so that no seam shows.
+        u, v = (1022 - np.abs(1022 - ((k_ * z * 700 + 512) % 2044)) for k_ in (x - cx, y - cy))
         total += big[v.astype(int), u.astype(int)] / 8
     small = Image.fromarray((np.clip(total, 0, 1) * 255).astype(np.uint8)).resize((width, height), Image.BICUBIC)
     return np.asarray(small.filter(ImageFilter.GaussianBlur(3)), np.float32) / 255
@@ -80,7 +81,7 @@ def finish(source, frame, width=None):
         # The light turns from the sunset on the ground to the white light of space.
         pic *= np.array([1.08, 0.90, 0.75], np.float32) * (1 - t) + t
         if frame < 116:
-            fog = tear((frame - 102) / 13, w, h, 4, 1.0)
+            fog = tear((frame - 100.5) / 14.5, w, h, 4, 1.0)
             pic = pic * (1 - fog) + np.array([0.93, 0.80, 0.71], np.float32) * mist(frame, w, h) * fog
     if 25 < frame < 47:
         # Steam rolls over the camera and hides the cut.
