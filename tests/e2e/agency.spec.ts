@@ -11,7 +11,7 @@ const strength = (page: Page) => page.getByRole('slider', { name: en.planner.pus
 
 /** Opens headquarters as an agency that has flown the first flight. */
 async function open(page: Page): Promise<void> {
-  await page.goto('/');
+  await page.goto('/old.html');
   await page.evaluate(
     ([key]) => localStorage.setItem(key ?? '', '{"version":1,"agency":"Nordlicht"}'),
     [STORE],

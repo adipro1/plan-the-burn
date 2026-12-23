@@ -1,0 +1,106 @@
+"""Makes small pictures the game draws many times: puffs of smoke, leaves, grass and noise.
+
+python3 textures.py <out folder>
+"""
+import sys
+
+sys.path[:0] = ['/tmp/film/py']
+import numpy as np
+from PIL import Image
+from scipy.ndimage import gaussian_filter, zoom
+
+OUT = sys.argv[1]
+rng = np.random.default_rng(4)
+
+
+def noise(shape, cells, octaves=5, fade=0.55):
+    out = np.zeros(shape, np.float32)
+    strength = 1.0
+    for _ in range(octaves):
+        grid = rng.random([cells + 3] * len(shape)).astype(np.float32)
+        out += strength * zoom(grid, [n / cells for n in shape], order=3)[tuple(slice(0, n) for n in shape)]
+        strength *= fade
+        cells *= 2
+        if cells > min(shape):
+            break
+    return (out - out.min()) / (out.max() - out.min())
+
+
+def puff(n):
+    """One ball of smoke as a cloud in a box, and how it looks when light comes from six sides.
+
+    This way the game can light it from any direction without working out the smoke itself.
+    """
+    c = np.linspace(-1, 1, n, dtype=np.float32)
+    x, y, z = np.meshgrid(c, c, c, indexing='ij')
+    body = np.full((n, n, n), -9.0, np.float32)
+    # A heap of small balls: the outline of a cauliflower.
+    for k in range(46):
+        v = rng.normal(size=3)
+        v /= np.linalg.norm(v)
+        far = 0.46 * rng.random() ** 0.4
+        size = rng.uniform(0.17, 0.36) * (1.1 - far)
+        a = v * far
+        d = 1 - np.sqrt((x - a[0]) ** 2 + (y - a[1]) ** 2 + (z - a[2]) ** 2) / size
+        body = np.maximum(body, d)
+    wild = noise((n, n, n), 7, 4, 0.62)
+    density = np.clip((body + (wild - 0.5) * 1.5) * 1.6, 0, 1) * np.clip((0.96 - np.sqrt(x * x + y * y + z * z)) * 6, 0, 1)
+    step = 2 / n
+    thick = density * step * 13
+    def lit(axis, back):
+        """Light that arrives through the smoke, with a softer part that has bounced around."""
+        t = np.flip(thick, axis) if back else thick
+        before = np.cumsum(t, axis) - t * 0.5
+        light = 0.62 * np.exp(-before) + 0.38 * np.exp(-before * 0.22)
+        return np.flip(light, axis) if back else light
+    # x runs to the right, y up, z towards the eye.
+    seen = np.exp(-(np.cumsum(thick[:, :, ::-1], 2)[:, :, ::-1] - thick * 0.5)) * (1 - np.exp(-thick))
+    cover = 1 - np.exp(-thick.sum(2))
+    total = np.maximum(seen.sum(2), 1e-4)
+    sides = [(seen * lit(a, b)).sum(2) / total for a, b in ((0, True), (0, False), (1, True), (1, False), (2, True), (2, False))]
+    turn = lambda p: np.flipud(p.T)
+    return [turn(p) for p in sides], turn(cover)
+
+
+def smoke():
+    n, sheet_a, sheet_b = 200, [], []
+    for _ in range(4):
+        (right, left, top, low, front, back), cover = puff(n)
+        up = lambda p: np.clip(zoom(p, 256 / n, order=1), 0, 1)
+        # Colours fade out at the edge, so that nothing dark shows there when it is drawn small.
+        sheet_a.append(np.dstack([up(right), up(left), up(top), up(cover)]))
+        sheet_b.append(np.dstack([up(low), up(front), up(back)]))
+    join = lambda s: np.vstack([np.hstack(s[:2]), np.hstack(s[2:])])
+    Image.fromarray((join(sheet_a) * 255).astype(np.uint8), 'RGBA').save(f'{OUT}/smoke-a.webp', quality=88, exact=True)
+    Image.fromarray((join(sheet_b) * 255).astype(np.uint8), 'RGB').save(f'{OUT}/smoke-b.webp', quality=88)
+
+
+def fractal(size, first, slope, last):
+    f = np.hypot(np.fft.rfftfreq(size)[None, :], np.fft.fftfreq(size)[:, None]) * size
+    f[0, 0] = 1
+    shape = np.where(f < first, 0, f ** -slope) * np.exp(-((f / last) ** 2))
+    out = np.fft.irfft2(np.fft.rfft2(rng.standard_normal((size, size))) * shape, (size, size))
+    out -= out.mean()
+    return np.clip(0.5 + out / (5.2 * out.std()), 0, 1)
+
+
+def details():
+    """Fine structure that repeats: red for grass, green for stone and tar. Blue and the clear
+    part hold the slopes of small waves on the sea."""
+    n = 512
+    blades = fractal(n, 6, 0.9, 170)
+    tufts = fractal(n, 5, 1.6, 50)
+    grain = fractal(n, 14, 0.55, 220)
+    sea = fractal(n, 5, 2.0, 60)
+    dx, dy = np.roll(sea, -1, 1) - np.roll(sea, 1, 1), np.roll(sea, -1, 0) - np.roll(sea, 1, 0)
+    flat = lambda v: np.clip(0.5 + v / (6 * v.std()), 0, 1)
+    out = np.dstack([0.55 * blades + 0.45 * tufts, grain, flat(dx), flat(dy)])
+    Image.fromarray((out * 255).astype(np.uint8), 'RGBA').save(f'{OUT}/detail.png')
+    Image.open(f'{OUT}/detail.png').save(f'{OUT}/detail.webp', quality=90, exact=True)
+    import os
+    os.remove(f'{OUT}/detail.png')
+
+
+for name in sys.argv[2:] or ['smoke', 'details']:
+    globals()[name]()
+    print(name, flush=True)

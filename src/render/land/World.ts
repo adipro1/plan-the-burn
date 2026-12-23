@@ -1,0 +1,229 @@
+import {
+  Color,
+  DirectionalLight,
+  Group,
+  HemisphereLight,
+  type InstancedMesh,
+  Mesh,
+  MeshBasicMaterial,
+  type Object3D,
+  PCFShadowMap,
+  Scene,
+  Vector3,
+  type WebGLRenderer,
+} from 'three';
+import { loadLandBuildings } from './Buildings.ts';
+import { createGround } from './Ground.ts';
+import { Movers } from './Movers.ts';
+import { createPlants } from './Plants.ts';
+import { Sky } from './Sky.ts';
+import { daylight, sunAt } from './light.ts';
+import { loadData, loadModel, loadPicture } from './load.ts';
+import { addGlow, outdoor } from './outdoor.ts';
+
+/** Things on this layer throw shadows that are drawn again for every picture of the lift-off. */
+export const MOVING_LAYER = 1;
+/** Half the width of the square with the coarse shadows, m, and the pixels across. */
+const WIDE = 150;
+const WIDE_PIXELS = 2048;
+const FINE_PIXELS = 3072;
+/** New shadows and reflections at most this often while the time of day is changing, s. */
+const SHADOW_REST = 0.12;
+const MIRROR_REST = 0.4;
+
+/** The island in daylight: ground, sea, plants, buildings, people. Lengths are metres. */
+export class World {
+  readonly scene = new Scene();
+  /** Everything on the ground, which is left out once the rocket has climbed away from it. */
+  readonly land = new Group();
+  readonly sky = new Sky();
+  /** The Sun, with the fine shadows around the place that the camera looks at. */
+  readonly #sun = new DirectionalLight(0xffffff, 1);
+  /** Gives no light. It only holds the coarse shadows of the whole land. */
+  readonly #wide = new DirectionalLight(0x000000, 1);
+  readonly #ambient = new HemisphereLight(0xffffff, 0x000000, 1);
+  readonly #skyColor = new Color();
+  #movers: Movers | null = null;
+  #grass: InstancedMesh | null = null;
+  #tufts = 0;
+  #lit = '';
+  /** The height of the Sun for which the reflections were made. */
+  #mirrored = Number.NaN;
+  #hour = 8;
+  readonly landMiddle = new Vector3(0, 24, 0);
+  readonly #middle = new Vector3(0, 24, 0);
+  #reach = 100;
+  #moving = false;
+  /** The fine or the coarse shadows have to be drawn again. */
+  #fineOld = true;
+  #wideOld = true;
+  #shadowsAt = -1;
+  #mirrorAt = -1;
+
+  async load(gl: WebGLRenderer): Promise<void> {
+    gl.shadowMap.enabled = true;
+    gl.shadowMap.type = PCFShadowMap;
+    gl.shadowMap.autoUpdate = false;
+    const [near, island, grid, list, leaves, leafColors, detail, buildings, movers] =
+      await Promise.all([
+        loadPicture('ground', { color: true }),
+        loadPicture('island', { color: true }),
+        loadData('ground.bin'),
+        loadData('trees.bin'),
+        loadPicture('trees'),
+        loadPicture('trees-color'),
+        loadPicture('detail', { repeat: true }),
+        loadLandBuildings(),
+        loadModel('movers'),
+      ]);
+    outdoor.detail.value = detail;
+    const { land, sea, lights, ready } = createGround({ near, island, grid });
+    await ready;
+    lights.sunColor.value = this.#sun.color;
+    lights.skyColor.value = this.#skyColor;
+    this.#movers = new Movers(movers);
+    const plants = createPlants(list, leaves, leafColors);
+    this.#grass = plants.at(-1) ?? null;
+    this.#tufts = this.#grass?.count ?? 0;
+    this.land.add(
+      land,
+      sea,
+      ...plants,
+      buildings.hall,
+      buildings.office,
+      buildings.yard,
+      this.#movers.group,
+    );
+    // What hides the most is drawn first. The ground, the sea and the sky then only fill the
+    // pixels that are left, so nothing is worked out twice.
+    plants.forEach((plant, i) => (plant.renderOrder = 1 + i * 0.01));
+    land.renderOrder = 1.8;
+    sea.renderOrder = 1.9;
+    this.sky.dome.renderOrder = 1.95;
+    this.land.traverse(shineOfLamps);
+    for (const [light, pixels] of [
+      [this.#sun, FINE_PIXELS],
+      [this.#wide, WIDE_PIXELS],
+    ] as const) {
+      light.castShadow = true;
+      light.shadow.mapSize.set(pixels, pixels);
+      light.shadow.autoUpdate = false;
+    }
+    this.scene.add(this.sky.dome, this.land, this.#ambient);
+    // The order matters: the shaders ask the first light for the fine shadows.
+    this.scene.add(this.#sun, this.#sun.target, this.#wide, this.#wide.target);
+  }
+
+  /** Draws only a share of the grass, for slower graphics chips. */
+  setGrass(share: number): void {
+    if (this.#grass) this.#grass.count = Math.round(this.#tufts * share);
+  }
+
+  /** The hour of the day sets all light. */
+  setHour(hour: number): void {
+    this.#hour = hour;
+  }
+
+  get sunColor(): Color {
+    return this.#sun.color;
+  }
+  get skyColor(): Color {
+    return this.#skyColor;
+  }
+
+  /**
+   * The fine shadows cover a square around this place. `moving` draws only the things on the
+   * moving layer, which is cheap enough for every picture.
+   */
+  setShadowPlace(middle: Vector3, reach: number, moving = false): void {
+    if (this.#middle.equals(middle) && this.#reach === reach && this.#moving === moving) return;
+    this.#middle.copy(middle);
+    this.#reach = reach;
+    this.#moving = moving;
+    this.#fineOld = true;
+  }
+
+  openRoads(open: boolean): void {
+    if (this.#movers) this.#movers.roadsOpen = open;
+  }
+
+  /** Something that throws a shadow has moved. */
+  redrawShadows(): void {
+    this.#fineOld = true;
+  }
+
+  /** `eye` is the height of the camera above the sea, m. */
+  update(gl: WebGLRenderer, time: number, eye: number): void {
+    outdoor.time.value = time;
+    if (this.land.visible) this.#movers?.update(time);
+    const now = this.#hour.toFixed(2);
+    if (now !== this.#lit) {
+      this.#lit = now;
+      sunAt(this.#hour, outdoor.sun.value);
+      const height = outdoor.sun.value.y;
+      daylight(height, this.#sun.color, this.#skyColor);
+      this.sky.sunColor.copy(this.#sun.color);
+      this.#ambient.color.copy(this.#skyColor);
+      // Grass and pale stone in the Sun send warm light back up.
+      this.#ambient.groundColor
+        .copy(this.#skyColor)
+        .multiplyScalar(0.14)
+        .add(BOUNCE.copy(this.#sun.color).multiply(GROUND).multiplyScalar(Math.max(height, 0)));
+      outdoor.lampsOutside.value = Math.min(1, Math.max(0, (0.1 - height) / 0.12));
+      outdoor.lampsInside.value = 0.55;
+      this.#fineOld = this.#wideOld = true;
+    }
+    this.sky.update(gl, eye);
+    const mirrorOld = !(Math.abs(this.#mirrored - this.#hour) < 0.12);
+    // Shadows and reflections take long, so while the Sun moves they take turns and rest between.
+    if ((this.#fineOld || this.#wideOld) && this.#rested(time, this.#shadowsAt, SHADOW_REST)) {
+      if (this.#wideOld) this.#shadowsAt = time;
+      if (this.#fineOld) this.#aim(this.#sun, this.#middle, this.#reach, FINE_PIXELS);
+      if (this.#wideOld) this.#aim(this.#wide, this.landMiddle, WIDE, WIDE_PIXELS);
+      this.#fineOld = this.#wideOld = false;
+      gl.shadowMap.needsUpdate = true;
+      if (Number.isFinite(this.#mirrored)) return;
+    }
+    if (mirrorOld && this.#rested(time, this.#mirrorAt, MIRROR_REST)) {
+      this.#mirrorAt = time;
+      this.#mirrored = this.#hour;
+      this.scene.environment = this.sky.mirror(gl);
+    }
+  }
+
+  #rested(time: number, last: number, rest: number): boolean {
+    return last < 0 || time < last || time - last >= rest;
+  }
+
+  #aim(light: DirectionalLight, middle: Vector3, r: number, pixels: number): void {
+    const { shadow, target } = light;
+    target.position.copy(middle);
+    light.position.copy(middle).addScaledVector(outdoor.sun.value, r * 2.5);
+    target.updateMatrixWorld();
+    const { camera } = shadow;
+    camera.left = camera.bottom = -r;
+    camera.right = camera.top = r;
+    camera.near = 1;
+    camera.far = r * 5;
+    camera.updateProjectionMatrix();
+    if (light === this.#sun && this.#moving) camera.layers.set(MOVING_LAYER);
+    else camera.layers.set(0);
+    // The soft brush reaches two and a half pixels far, so a surface has to stand that far off
+    // its own shadow. Less gives stripes, more lets shadows float.
+    const pixel = (2 * r) / pixels;
+    shadow.normalBias = pixel * 1.9;
+    shadow.bias = (-pixel * 1.2) / (r * 5);
+    shadow.needsUpdate = true;
+  }
+}
+
+/** Lamps are brighter than white, so they shine a little into the picture around them. */
+function shineOfLamps(part: Object3D): void {
+  if (!(part instanceof Mesh)) return;
+  const { material } = part;
+  if (material instanceof MeshBasicMaterial && material.color.r > 1) addGlow(material);
+}
+
+/** The colour of the land as a whole. */
+const GROUND = new Color(0.17, 0.155, 0.115);
+const BOUNCE = new Color();

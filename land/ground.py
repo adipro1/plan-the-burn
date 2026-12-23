@@ -13,8 +13,10 @@ from PIL import Image
 
 SCRATCH, OUT = sys.argv[1], sys.argv[2]
 NEAR = 512.0  # width of the detailed square around the land
-FAR = 14336.0  # width of the whole island map
+FAR = 14336.0  # width of the hilly part and the grid
 FAR_AT = (-1000.0, -1600.0)  # its middle
+# The picture of the island: west and north edge, width and depth. Also in Ground.ts.
+ISLAND = (-7050.0, -5150.0, 12544.0, 7840.0)
 PAD = (-420.0, -3050.0)  # the launch pad of the neighbouring spaceport
 LEVEL = 24.0  # height of the land above the sea
 PAD_LEVEL = 9.0
@@ -55,7 +57,12 @@ COAST = fractal(1024, 2, 7, 0.75, 300)
 CELL = FAR / 1024
 
 
-def shore(x, z):
+def end(x, z):
+    """How far it is to the south coast and the two ends of the island."""
+    return -rect(x, z + 90 * np.sin(x / 700) + 50 * np.sin(x / 260 + 2), -800, -400, 11100, 5300, 1500)
+
+
+def shore(x, z, whole=True):
     """About how far a place is from the sea, m. Negative in the water."""
     u, v = (x - FAR_AT[0]) / CELL + 512, (z - FAR_AT[1]) / CELL + 512
     # The main island in the south, the long arm in the west and the cape with the launch pad.
@@ -63,8 +70,10 @@ def shore(x, z):
     west = 1900 - np.hypot((x + 4300) * 0.8, (z + 2100) * 0.72)
     cape = 330 - np.hypot(np.maximum(np.abs(x + 1500) - 1300, 0), (z + 3080) * (1 + 0 * x))
     isle = 90 - np.hypot(x - 1750, (z + 2400) * 1.5)
+    if whole:
+        south = np.minimum(south, end(x, z))
     d = np.maximum(np.maximum(south, west), np.maximum(cape, isle))
-    rough = look_up(COAST, u, v) * 70
+    rough = look_up(COAST, u, v) * 60 + look_up(COAST, u * 5.3, v * 5.3) * 26
     near_land = np.exp(-((np.hypot(x, z + 60) / 300) ** 4))
     return d + rough * (1 - 0.75 * near_land)
 
@@ -73,8 +82,11 @@ def height(x, z):
     u, v = (x - FAR_AT[0]) / CELL + 512, (z - FAR_AT[1]) / CELL + 512
     d = shore(x, z)
     hills = look_up(HILLS, u, v)
-    inland = smooth(150, 2600, d)
+    west = 1900 - np.hypot((x + 4300) * 0.8, (z + 2100) * 0.72)
+    inland = smooth(150, 2600, shore(x, z, False)) * smooth(-100, 850, np.maximum(end(x, z), west))
     h = 3 + 19 * smooth(0, 26, d) + inland * (70 + 90 * hills) + 5 * hills * smooth(40, 300, d)
+    # Valleys stay above the sea, or it would show through the land.
+    h = np.where((h < 14) & (d > 60), 14 * np.exp(np.minimum(h - 14, 0) / 14), h)
     # The old volcano in the north-west.
     r = np.hypot(x + 4500, z + 3000)
     cone = 1150 * np.exp(-r / 900) * smooth(0, 700, d)
@@ -119,8 +131,9 @@ def curve(points, steps=12):
 # The land. The same numbers are in src/data/land.ts.
 PLOTS = [(-44, -30), (44, -30), (-44, 28), (44, 28)]
 PLOT = (60, 42)
-LANE = curve([(0, 80), (0, 55), (0, 0), (0, -48), (6, -58), (30, -60)])
-ROAD = curve([(-330, 104), (-160, 92), (-60, 82), (0, 80), (90, 82), (190, 94), (330, 120)])
+LANE = curve([(0, 80), (0, 55), (0, 20), (0, -20), (0, -52)])
+BEND = [79.6336, -1.8737, 5.0439, 0.4349, -0.3002, -0.0012, 0.0101]  # the same curve is in Ground.ts
+ROAD = [(a, sum(k * (a / 100) ** i for i, k in enumerate(BEND))) for a in range(-330, 331, 6)]
 FENCE = (-86, -62, 86, 66)
 
 C = lambda r, g, b: np.array([r, g, b], np.float32) / 255
@@ -132,112 +145,107 @@ def lay(color, new, share):
 
 
 def near():
-    n = 4096
+    """Tint of the land. Blades, stones, tar, concrete and paint are added by the shader. The clear
+    part says how much grass grows; on tar and concrete it holds tyre marks and stains instead."""
+    n = 2048
     step = NEAR / n
     at = (np.arange(n, dtype=np.float32) + 0.5) * step - NEAR / 2
     x, z = np.meshgrid(at, at)
     big, mid = fractal(n, 11, 4, 0.9), fractal(n, 12, 28, 0.7)
-    fine, grit = fractal(n, 13, 260, 0.35), fractal(n, 14, 900, 0.1)
+    fine, grit = fractal(n, 13, 200, 0.35), fractal(n, 14, 520, 0.1)
     wx, wz = x + mid * 0.8, z + np.roll(mid, 777, 0) * 0.8
 
     # Meadow: fresh and dry patches, clover, bare spots.
-    color = lay(np.broadcast_to(C(86, 97, 47), (n, n, 3)).copy(), C(112, 116, 62), smooth(-0.3, 0.7, big + mid * 0.5))
-    color = lay(color, C(66, 82, 38), smooth(0.05, 0.75, np.roll(big, 1500, 1) + mid * 0.6) * 0.75)
-    color = lay(color, C(146, 137, 86), smooth(0.35, 0.95, np.roll(big, 900, 0) + np.roll(mid, 300, 1) * 0.7) * 0.55)
-    color = lay(color, C(120, 101, 72), smooth(0.75, 1.1, np.roll(mid, 1200, 0) + fine * 0.5) * 0.5)
+    color = lay(np.broadcast_to(C(88, 98, 48), (n, n, 3)).copy(), C(114, 116, 62), smooth(-0.3, 0.7, big + mid * 0.5 + fine * 0.2))
+    color = lay(color, C(66, 82, 38), smooth(0.05, 0.6, np.roll(big, 750, 1) + mid * 0.6 + fine * 0.2) * 0.75)
+    color = lay(color, C(150, 139, 86), smooth(0.4, 0.8, np.roll(big, 450, 0) + np.roll(mid, 150, 1) * 0.7 + fine * 0.3) * 0.6)
     grass = np.ones((n, n), np.float32)
+    bare = smooth(0.8, 1.05, np.roll(mid, 600, 0) + fine * 0.5)
+    color = lay(color, C(128, 108, 78), bare * 0.6)
+    grass -= bare * 0.6
 
     # The neighbours' fields, each with its own colour and rows.
-    d = rect(x, z, 0, 2, 176, 132)
-    outside = smooth(2, 5, d)
-    names = [((-256, -256, -92, -40), C(104, 119, 52), 0.3, 0.2), ((-256, -40, -92, 84), C(126, 121, 66), 1.2, 0.5), ((92, -256, 256, -30), C(82, 104, 44), 0.6, 0.25), ((92, -30, 256, 86), C(98, 112, 50), -0.4, 0.3), ((-256, 100, 20, 256), C(133, 112, 76), 0.12, 0.9), ((20, 100, 256, 256), C(92, 110, 46), 0.9, 0.3)]
-    for (x0, z0, x1, z1), tint, turn, rows in names:
-        inside = smooth(0, 3, np.minimum(np.minimum(wx - x0, x1 - wx), np.minimum(wz - z0, z1 - wz))) * outside
-        along = x * np.cos(turn) + z * np.sin(turn) + mid * 0.6
-        row = 0.5 + 0.5 * np.sin(along * 2 * np.pi / 2.4)
-        color = lay(color, tint * (1 + 0.16 * (big + mid * 0.6)[..., None]) * (1 - rows * 0.22 * row)[..., None], inside * 0.86)
+    outside = smooth(2, 5, rect(x, z, 0, 2, 176, 132))
+    names = [((-256, -256, -92, -40), C(104, 119, 52), 0.3, 0.25, 5.2), ((-256, -40, -92, 84), C(140, 131, 74), 1.2, 0.5, 4.4), ((92, -256, 256, -30), C(82, 104, 44), 0.6, 0.3, 6.0), ((92, -30, 256, 86), C(98, 112, 50), -0.4, 0.4, 3.0), ((-256, 100, 20, 256), C(133, 110, 78), 0.12, 0.9, 1.7), ((20, 100, 256, 256), C(92, 110, 46), 0.9, 0.35, 5.6)]
+    for i, ((x0, z0, x1, z1), tint, turn, rows, gap) in enumerate(names):
+        inside = smooth(0, 1.5, np.minimum(np.minimum(wx - x0, x1 - wx), np.minimum(wz - z0, z1 - wz))) * outside
+        along = x * np.cos(turn) + z * np.sin(turn) + mid * 0.5 + big * 1.5
+        # Mown in lanes: the grass lies one way, then the other.
+        row = np.tanh(3 * np.sin(along * 2 * np.pi / gap)) * 0.5 + 0.5 if gap > 2 else 0.5 + 0.5 * np.sin(along * 2 * np.pi / gap)
+        swath = np.exp(-(((np.mod(along, gap * 4) - gap) / 0.45) ** 2))
+        color = lay(color, tint * (1 + 0.14 * (big + mid * 0.6)[..., None] + 0.08 * fine[..., None]) * (1 - rows * 0.24 * row - 0.10 * swath)[..., None], inside * 0.9)
+        if i == 4:
+            sprout = smooth(0.1, 0.8, np.roll(mid, 300, 1) + big)
+            color = lay(color, C(96, 108, 50), inside * row * sprout * 0.6)
+            grass = grass * (1 - inside) + inside * (0.18 + 0.55 * row * sprout)
 
     # Worn ground around everything that is used.
-    lane, road = line(wx, wz, LANE), line(x, z, ROAD)
+    lane, road = line(x, z, LANE), line(x, z, ROAD)
     plots = np.min([rect(x, z, *p, *PLOT, 1.5) for p in PLOTS], axis=0)
     used = np.minimum(np.minimum(lane - 3.1, road - 3.6), plots)
-    worn = smooth(3.2, -0.2, used + mid * 2.2 + fine * 1.0)
-    color = lay(color, C(139, 122, 92), worn * 0.8)
-    grass *= 1 - worn * 0.8
+    worn = smooth(1.9, -0.2, used + mid * 1.5 + fine * 1.3 + grit * 0.3)
+    color = lay(color, C(146, 128, 97), worn * 0.75)
+    grass = np.minimum(grass, 1 - worn * 0.75)
 
-    # Compacted gravel on the four plots.
-    gravel = smooth(0.5, -0.5, plots + fine * 0.8 + mid * 0.5)
-    stone = lay(np.broadcast_to(C(158, 149, 131), (n, n, 3)), C(133, 122, 103), smooth(-0.4, 0.8, mid + big * 0.5))
-    stone = stone * (1 + 0.16 * grit + 0.08 * fine)[..., None]
+    # Gravel yards on the four plots, with grass that creeps in from the edges.
+    creep = 1.6 * smooth(-0.2, 0.9, mid) + 1.2 * np.abs(fine) + 0.4 * grit
+    gravel = smooth(0.5, -0.5, plots + creep)
+    stone = lay(np.broadcast_to(C(160, 151, 133), (n, n, 3)), C(136, 124, 104), smooth(-0.3, 0.6, mid + big * 0.5 + fine * 0.4))
+    stone = lay(stone, C(178, 169, 150), smooth(0.45, 0.8, np.roll(mid, 320, 0) + fine * 0.5) * 0.7)
+    stone = stone * (1 + 0.05 * grit + 0.08 * fine)[..., None]
     color = lay(color, stone, gravel)
-    grass *= 1 - gravel
-    # Weeds come back on the plots nobody uses.
+    grass = np.minimum(grass, 1 - gravel)
+    # Where cars turn, wheels have pressed the gravel flat and pushed the loose stones aside.
+    ruts = [curve([(0, 38), (-14, 30), (-26, 33), (-34, 38)]), curve([(4, -6), (18, -14), (30, -22), (27, -40), (22, -48)]), curve([(57, -8), (68, -14), (70, -30), (66, -46)]), curve([(-6, 39), (-22, 36), (-46, 36), (-62, 34), (-70, 22), (-70, 10)]), curve([(4, 20), (20, 24), (36, 18), (58, 26), (66, 42)]), curve([(-4, -18), (-20, -22), (-40, -16), (-64, -30)])]
+    for i, way in enumerate(ruts):
+        d = line(x + mid * 0.4, z + fine * 0.15, way)
+        track = np.exp(-(((d - 0.85) / 0.26) ** 2))
+        pushed = np.exp(-((d / 0.32) ** 2)) + np.exp(-(((d - 1.45) / 0.22) ** 2))
+        yard = smooth(0.5, -1, plots)
+        power = 0.55 if i < 4 else 0.35
+        color = lay(color, C(118, 106, 88), track * yard * power)
+        color = lay(color, C(186, 178, 160), pushed * yard * power * 0.5)
+        grass = lay(grass[..., None], np.zeros((n, n, 1), np.float32), track * yard * power)[..., 0] if i < 4 else grass
+    # Weeds come back on the yards nobody uses.
     for i in (0, 3):
-        inside = smooth(1, -3, rect(x, z, *PLOTS[i], *PLOT, 1.5))
-        weeds = inside * smooth(0.35, 0.75, fine * 0.8 + np.roll(mid, 500, 1) * 0.9 + smooth(9, 0, -rect(x, z, *PLOTS[i], *PLOT)) * 0.35)
-        color = lay(color, C(96, 104, 55), weeds * 0.75)
-        grass = np.maximum(grass, weeds * 0.7)
+        deep = -rect(x, z, *PLOTS[i], *PLOT)
+        inside = smooth(-0.5, 2, deep)
+        lone = np.min([line(x, z, w) for w in ruts[4:]], axis=0)
+        weeds = inside * smooth(0.25, 0.6, fine * 0.7 + np.roll(mid, 250, 1) * 1.0 + grit * 0.15 + smooth(9, 0, deep) * 0.4 - 0.5 * np.exp(-(((lone - 0.85) / 0.5) ** 2)))
+        color = lay(color, C(100, 107, 56), weeds * 0.8)
+        grass = np.maximum(grass, weeds * 0.85)
 
-    # Asphalt: the public road and the lane.
-    asphalt = np.minimum(road - 3.3, lane - 2.9)
-    share = smooth(0.12, -0.12, asphalt + fine * 0.16 + np.maximum(mid, 0) * 0.15)
-    tar = np.broadcast_to(C(86, 85, 83), (n, n, 3)) * (1 + 0.10 * mid + 0.10 * grit + 0.06 * fine)[..., None]
-    # Where wheels run the surface is polished and darker, the edges are dusty.
-    for d, half in ((road, 1.65), (lane, 1.45)):
-        wheel = np.exp(-(((np.abs(d - half) - 0.85) / 0.35) ** 2)) + np.exp(-(((d - 0.75) / 0.3) ** 2)) * 0.6
-        tar = lay(tar, C(68, 67, 66), smooth(0.2, 1, wheel) * 0.4 * smooth(6, 2, d))
-    cracks = smooth(0.030, 0.008, np.abs(np.roll(mid, 2000, 0) + 0.25 * fine)) * smooth(0, 0.6, np.roll(big, 700, 0))
-    tar = lay(tar, C(38, 37, 36), cracks * 0.65)
-    patch = np.min([rect(x, z, a, b, w, h) for a, b, w, h in ((0.9, 31, 2.3, 6), (-1.2, -21, 2.0, 3.4), (60, 82.3, 9, 2.4), (-90, 85, 5, 2.6))], axis=0)
-    tar = lay(tar, C(60, 60, 61), smooth(0.05, -0.05, patch) * 0.8)
-    tar = lay(tar, C(130, 121, 103), smooth(-0.9, 0, asphalt + mid * 0.4) * 0.5)
-    color = lay(color, tar, share)
-    grass *= 1 - share
-    # Paint: a broken line in the middle of the road, and its edges.
-    x_along = np.mod(x + 3, 9.0)
-    middle = smooth(0.09, 0.05, road) * smooth(0, 0.1, np.minimum(x_along, 3.0 - x_along)) * (np.abs(x) > 7)
-    edge = smooth(0.08, 0.04, np.abs(road - 2.95)) * (np.abs(x) > 6)
-    color = lay(color, C(214, 210, 198), np.maximum(middle, edge) * smooth(1.1, 0.1, fine + 0.6 * mid) * 0.85)
-
-    # Concrete: the apron and floor of the hall, the office with its terrace and car park.
-    slabs = [((44, -7, 26, 13), 4.33), ((44, -32, 27, 37), 5.0), ((-52, 24, 31, 17), 3.0), ((23, -7, 18, 6), 4.0)]
-    for (cx, cz, w, h), size in slabs:
-        inside = smooth(0.08, -0.08, rect(x, z, cx, cz, w, h, 0.15) + fine * 0.05)
-        joint = np.minimum(np.abs(np.mod(x - cx + size / 2 + w * 5, size) - size / 2), np.abs(np.mod(z - cz + size / 2 + h * 5, size) - size / 2))
-        cell = np.floor((x - cx + w * 5) / size + 0.5) * 7.13 + np.floor((z - cz + h * 5) / size + 0.5) * 3.71
-        tone = 0.94 + 0.10 * np.mod(np.sin(cell) * 43758.5, 1)
-        slab = np.broadcast_to(C(171, 167, 157), (n, n, 3)) * (tone * (1 + 0.07 * mid + 0.05 * fine + 0.05 * grit))[..., None]
-        slab = lay(slab, C(88, 85, 79), smooth(0.055, 0.02, joint) * 0.75)
-        slab = lay(slab, C(116, 110, 99), smooth(0.1, 0.9, np.roll(mid, 900, 1) + 0.6 * np.roll(big, 300, 0)) * 0.5)
-        color = lay(color, slab, inside)
-        grass *= 1 - inside
-    # Tyre marks from the lane into the hall.
-    turn = curve([(1, 14), (4, -1), (16, -7), (30, -7.5), (41, -11), (43, -16)])
-    d = line(x, z, turn)
-    marks = np.exp(-(((d - 0.95) / 0.17) ** 2)) * smooth(-0.8, 0.8, mid + fine * 0.6 + 0.4)
-    color = lay(color, C(58, 56, 53), marks * 0.42)
-    # A yellow line where the door of the hall runs, and the bays of the car park.
-    yellow = smooth(0.09, 0.05, np.abs(rect(x, z, 44, -6.5, 21, 9.5, 0.3)))
-    color = lay(color, C(206, 163, 58), yellow * smooth(1.0, 0.0, fine + 0.5 * mid) * 0.8)
-    park = smooth(0.1, -0.1, rect(x, z, -34, 41.5, 27, 11, 0.3) + fine * 0.1)
-    color = lay(color, np.broadcast_to(C(98, 96, 93), (n, n, 3)) * (1 + 0.10 * mid + 0.10 * grit)[..., None], park)
-    grass *= 1 - park
-    link = smooth(0.1, -0.1, rect(x, z, -11, 40, 20, 5.6, 0.2) + fine * 0.1)
-    color = lay(color, np.broadcast_to(C(98, 96, 93), (n, n, 3)) * (1 + 0.10 * mid + 0.10 * grit)[..., None], link)
-    grass *= 1 - link
-    bays = np.abs(np.mod(x + 47.5 + 1.35, 2.7) - 1.35)
-    color = lay(color, C(208, 205, 196), smooth(0.075, 0.035, bays) * (np.abs(z - 44) < 2.5) * (np.abs(x + 34) < 13.4) * 0.8)
     # The path people made by walking from the office to the hall.
     path = line(wx, wz, curve([(-36, 16), (-20, 6), (-4, -3), (10, -6), (20, -7)]))
-    walked = smooth(0.85, 0.25, path + fine * 0.35) * (1 - share)
-    color = lay(color, C(151, 133, 103), walked * 0.7 * grass)
-    grass *= 1 - walked * 0.7
+    walked = smooth(1.0, 0.3, path + fine * 0.4 + grit * 0.1)
+    color = lay(color, C(154, 136, 105), walked * 0.8 * grass)
+    grass *= 1 - walked * 0.85
 
-    # Grass is never even: small tufts and dead stalks.
-    color *= (1 + grass * (0.20 * fine + 0.20 * grit + 0.10 * mid))[..., None]
-    rock = smooth(0.55, 1.1, slope_of(x, z, step)) * grass
-    color = lay(color, C(92, 82, 70) * (1 + 0.3 * mid + 0.2 * fine)[..., None], rock)
-    save(np.dstack([color, grass]), f'{OUT}/ground.webp', 80)
+    rock = smooth(0.55, 1.0, slope_of(x, z, step) + 0.1 * fine)
+    ledge = 0.5 + 0.5 * np.sin(height(x, z) * 1.3 + 3 * mid + fine)
+    color = lay(color, C(96, 86, 74) * (0.8 + 0.4 * ledge + 0.2 * mid + 0.2 * fine)[..., None], rock)
+    grass *= 1 - rock
+
+    # Tar and concrete: how clean they are.
+    clean = np.ones((n, n), np.float32)
+    for d, half in ((road, 1.65), (lane, 1.45)):
+        clean -= 0.22 * np.exp(-(((np.abs(d - half) - 0.85) / 0.3) ** 2)) * (0.8 + 0.4 * mid) * (d < 4)
+    turns = [curve([(1, 14), (4, -1), (16, -7), (30, -7.5), (41, -11), (43, -16)]), curve([(-1, 20), (1, 0), (12, -5), (28, -5), (46, -4), (54, -6)]), curve([(-1, 52), (-3, 42), (-12, 40), (-30, 38.5), (-42, 40)]), curve([(1, 78), (4, 81), (16, 82), (40, 82)]), curve([(-1, 70), (-3, 79), (-14, 82), (-40, 83)])]
+    for i, way in enumerate(turns):
+        d = line(x, z, way)
+        clean -= (0.42 if i < 2 else 0.24) * np.exp(-(((d - 0.9) / 0.19) ** 2)) * smooth(-0.9, 0.7, mid + fine * 0.6 + 0.3)
+    # Oil under the parked cars and by the great door.
+    rng = np.random.default_rng(12)
+    for bay in range(10):
+        ox, oz = -47.5 + 1.35 + 2.7 * bay + rng.normal(0, 0.25), 44 + rng.normal(-0.6, 0.3)
+        clean -= rng.uniform(0.15, 0.55) * np.exp(-(((x - ox) ** 2 + (z - oz) ** 2) / rng.uniform(0.05, 0.3)))
+    for _ in range(16):
+        ox, oz = rng.uniform(33, 56), rng.uniform(-14, -2)
+        clean -= rng.uniform(0.1, 0.4) * np.exp(-(((x - ox) ** 2 + (z - oz) ** 2) / rng.uniform(0.04, 0.5)))
+    slabs = np.min([rect(x, z, *s) for s in ((44, -7, 26, 13), (44, -32, 27, 37), (-52, 24, 31, 17), (23, -7, 18, 6), (-34, 41.5, 27, 11), (-11, 40, 20, 5.6))], axis=0)
+    paved = np.minimum(np.minimum(road - 3.3, lane - 2.9), slabs) < 0.05
+    grass = np.where(paved, np.clip(clean, 0.15, 1), grass)
+    save(np.dstack([color, grass]), f'{OUT}/ground.webp', 90)
 
 
 def slope_of(x, z, step):
@@ -246,68 +254,227 @@ def slope_of(x, z, step):
     return np.hypot(a, b)
 
 
+def stamp_trees(color, x, y, r, tint):
+    """Draws crowns of trees from above, lit from the south, each with its shadow."""
+    from numba import njit
+
+    @njit(cache=False)
+    def run(color, x, y, r, tint):
+        h, w = color.shape[:2]
+        for step in (0, 1):
+            for k in range(len(x)):
+                cx, cy, s = x[k], y[k], r[k]
+                if step == 0:
+                    cx, cy = cx - s * 0.35, cy - s * 0.8
+                for j in range(max(0, int(cy - s - 1)), min(h, int(cy + s + 2))):
+                    for i in range(max(0, int(cx - s - 1)), min(w, int(cx + s + 2))):
+                        dx, dy = i + 0.5 - cx, j + 0.5 - cy
+                        cover = min(1.0, max(0.0, s - (dx * dx + dy * dy) ** 0.5 + 0.5))
+                        if cover <= 0:
+                            continue
+                        light = 1.0 + 0.55 * (dy * 0.9 + dx * 0.35) / (s + 0.5)
+                        for c in range(3):
+                            new = color[j, i, c] * 0.55 if step == 0 else tint[k, c] * light
+                            color[j, i, c] += (new - color[j, i, c]) * cover * (0.8 if step == 0 else 0.95)
+
+    run(color, *(v.astype(np.float32) for v in (x, y, r, tint)))
+
+
+def stamp_houses(color, x, y, long, wide, turn, roof):
+    """Draws houses from above: shadow, white wall towards the south, two sides of a red roof."""
+    from numba import njit
+
+    @njit(cache=False)
+    def run(color, x, y, long, wide, turn, roof):
+        h, w = color.shape[:2]
+        for step in (0, 1, 2):
+            for k in range(len(x)):
+                c, s = np.cos(turn[k]), np.sin(turn[k])
+                cx, cy = x[k], y[k]
+                if step == 0:
+                    cx, cy = cx - 0.6, cy - 1.3
+                if step == 1:
+                    cy += 0.75
+                reach = int(long[k] + wide[k] + 2)
+                for j in range(max(0, int(cy) - reach), min(h, int(cy) + reach + 1)):
+                    for i in range(max(0, int(cx) - reach), min(w, int(cx) + reach + 1)):
+                        dx, dy = i + 0.5 - cx, j + 0.5 - cy
+                        a, b = dx * c + dy * s, -dx * s + dy * c
+                        cover = min(1.0, max(0.0, long[k] - abs(a) + 0.5)) * min(1.0, max(0.0, wide[k] - abs(b) + 0.5))
+                        for q in range(3):
+                            if step == 0:
+                                new = color[j, i, q] * 0.4
+                            elif step == 1:
+                                new = (0.90, 0.88, 0.83)[q]
+                            else:
+                                new = roof[k, q] * (1.12 if b * c > 0 else 0.80)
+                            color[j, i, q] += (new - color[j, i, q]) * cover
+
+    run(color, *(v.astype(np.float32) for v in (x, y, long, wide, turn, roof)))
+
+
 def far():
-    n = 4096
-    step = FAR / n
-    at = (np.arange(n, dtype=np.float32) + 0.5) * step - FAR / 2
-    x, z = np.meshgrid(at + FAR_AT[0], at + FAR_AT[1])
+    from scipy.ndimage import gaussian_filter
+    from scipy.spatial import cKDTree
+
+    w, tall = 3584, 2240
+    step = ISLAND[2] / w
+    x, z = np.meshgrid((np.arange(w, dtype=np.float32) + 0.5) * step + ISLAND[0], (np.arange(tall, dtype=np.float32) + 0.5) * step + ISLAND[1])
     d, h = shore(x, z), height(x, z)
     a, b = np.gradient(h, step)
     slope = np.hypot(a, b)
-    big, mid, fine = fractal(n, 21, 8, 0.8), fractal(n, 22, 70, 0.6), fractal(n, 23, 500, 0.3)
-
-    # Small fields with dark hedges between them, as on the islands of the Azores.
+    big, mid, fine = (fractal(w, seed, first, s)[:tall] for seed, first, s in ((21, 9, 0.8), (22, 80, 0.6), (23, 600, 0.3)))
     rng = np.random.default_rng(5)
-    count = 9000
-    px = rng.uniform(at[0], at[-1], count) + FAR_AT[0]
-    pz = rng.uniform(at[0], at[-1], count) + FAR_AT[1]
-    from scipy.spatial import cKDTree
-    tree = cKDTree(np.c_[px * 0.72 + pz * 0.2, pz])
-    wx, wz = x + mid * 9, z + np.roll(mid, 900, 0) * 9
-    dist, idx = tree.query(np.c_[(wx * 0.72 + wz * 0.2).ravel(), wz.ravel()], k=2, workers=-1)
-    idx = idx[:, 0].reshape(n, n)
-    border = (dist[:, 1] - dist[:, 0]).reshape(n, n).astype(np.float32)
-    tints = np.array([[98, 116, 52], [86, 108, 46], [118, 125, 66], [104, 121, 55], [76, 100, 44], [134, 128, 78], [92, 113, 50], [139, 119, 84]], np.float32) / 255
-    field = tints[rng.integers(0, len(tints), count)] * rng.uniform(0.9, 1.1, (count, 1)).astype(np.float32)
-    color = field[idx] * (1 + 0.12 * mid + 0.10 * fine)[..., None]
-    hedge = smooth(9, 5, border + fine * 2)
-    color = lay(color, C(46, 60, 32) * (1 + 0.3 * fine)[..., None], hedge * 0.85)
-    # Woods on the slopes, heath and bare rock higher up.
-    wood = smooth(0.1, 0.3, big * 0.8 + mid * 0.35 + smooth(0.12, 0.4, slope) * 0.9 - 0.35) * smooth(20, 60, d)
-    color = lay(color, C(44, 59, 32) * (1 + 0.45 * fine + 0.25 * mid)[..., None], wood * 0.95)
-    heath = smooth(330, 520, h + 70 * mid)
-    color = lay(color, C(92, 88, 58) * (1 + 0.25 * mid + 0.15 * fine)[..., None], heath)
-    rock = np.maximum(smooth(640, 860, h + 120 * mid), smooth(0.75, 1.3, slope + 0.2 * fine))
-    color = lay(color, C(84, 74, 66) * (1 + 0.3 * mid + 0.25 * fine)[..., None], rock)
-    # Dark lava along the sea, with a few lighter beaches.
-    coast = smooth(26, 8, d + mid * 9)
-    color = lay(color, C(70, 64, 58) * (1 + 0.3 * mid + 0.3 * fine)[..., None], coast)
-    beach = smooth(0.25, 0.5, np.roll(big, 1111, 1)) * smooth(34, 20, d + mid * 5)
-    color = lay(color, C(168, 150, 118), beach * 0.8)
+
+    ways = [curve([(PAD[0], PAD[1] + 40), (PAD[0] - 120, PAD[1] + 45), (PAD[0] - 420, PAD[1] + 20), (-1500, -3060), (-2600, -2900), (-3300, -2300)]), curve([(PAD[0] - 80, PAD[1] - 90), (PAD[0] + 80, PAD[1] - 90), (PAD[0] + 90, PAD[1] + 40), (PAD[0], PAD[1] + 42)]), curve([(-3300, -2300), (-2750, -1300), (-2750, -420), (-2300, 60), (-1500, 160), (-600, 150), (-330, 104)]), curve([(330, 120), (900, 260), (1700, 300), (2600, 700), (3500, 760), (4100, 1100)]), curve([(-2750, -420), (-3700, 150), (-4600, 300), (-5400, 900), (-4900, 1500), (-3600, 1650), (-2300, 1420), (-1000, 1600), (300, 1500), (1500, 1650), (2700, 1500), (3500, 760)]), curve([(-600, 150), (-820, 700), (-1000, 1600)]), curve([(1700, 300), (1600, 900), (1500, 1650)]), curve([(-4600, 300), (-5600, -400), (-6050, -1600)])]
+    roads = np.min([line(x, z, w_) for w_ in ways], axis=0)
+    villages = [(-2740, -420, 260), (-2350, 1420, 200), (-5150, 1320, 210), (330 + 620, 275, 110), (2600, 690, 230), (1500, 1620, 190), (-900, 1570, 150), (3950, 1010, 130), (-5250, -80, 130)]
+    town = np.min([np.hypot(x - vx, z - vz) / r for vx, vz, r in villages], axis=0) + 0.35 * mid
+
+    # Farmland: blocks of long narrow fields. Each block follows the slope and has its own size.
+    cells = 340.0
+    gx, gz = np.meshgrid(np.arange(ISLAND[0] - 700, ISLAND[0] + ISLAND[2] + 700, cells), np.arange(ISLAND[1] - 700, ISLAND[1] + ISLAND[3] + 700, cells))
+    px, pz = gx.ravel() + rng.uniform(-0.42, 0.42, gx.size) * cells, gz.ravel() + rng.uniform(-0.42, 0.42, gx.size) * cells
+    broad = gaussian_filter(h, 70)
+    sa, sb = np.gradient(broad)
+    pi, pj = np.clip((px - ISLAND[0]) / step, 0, w - 1).astype(int), np.clip((pz - ISLAND[1]) / step, 0, tall - 1).astype(int)
+    angle = np.arctan2(sa[pj, pi], sb[pj, pi]) + rng.normal(0, 0.12, len(px)) + rng.choice([0, np.pi / 2], len(px), p=[0.7, 0.3])
+    long, narrow = rng.uniform(110, 230, len(px)), rng.uniform(34, 78, len(px))
+    bx, bz = x + big * 60 + mid * 7, z + np.roll(big, 700, 1) * 60 + np.roll(mid, 500, 0) * 7
+    gap, who = cKDTree(np.c_[px, pz]).query(np.c_[bx.ravel(), bz.ravel()], k=2, workers=-1)
+    block, edge = who[:, 0].reshape(tall, w), ((gap[:, 1] - gap[:, 0]) * 0.5).reshape(tall, w).astype(np.float32)
+    c, s = np.cos(angle[block]), np.sin(angle[block])
+    ox, oz = bx - px[block], bz - pz[block]
+    along, across = (ox * c + oz * s).astype(np.float32), (-ox * s + oz * c).astype(np.float32)
+    row = np.floor(across / narrow[block]).astype(int)
+    chance = lambda *v: np.mod(np.sin(sum(q * k for q, k in zip(v, (12.9898, 78.233, 37.719)))) * 43758.5453, 1).astype(np.float32)
+    along = along + chance(block, row, 1) * long[block]
+    col = np.floor(along / long[block]).astype(int)
+    one = chance(block, row, col + 50)
+    two, three = chance(block, row + 9, col + 7), chance(block + 3, row, col + 90)
+    # Mostly pasture in many greens; some hay, maize and ploughed earth.
+    tints = np.array([[94, 114, 50], [84, 106, 45], [106, 121, 57], [100, 118, 52], [78, 99, 43], [90, 110, 48], [116, 124, 64], [72, 92, 40], [124, 125, 70], [98, 116, 54], [140, 132, 84], [88, 108, 47], [116, 104, 68], [110, 122, 60]], np.float32) / 255
+    color = tints[(one * len(tints)).astype(int)] * (0.92 + 0.16 * two)[..., None]
+    crop = ((one > 0.55) * 0.05 + 0.025) * np.sin(across * 2 * np.pi / (11 + 8 * three)) + 0.02 * np.sin(across * 2 * np.pi / 7.3)
+    color = color * (1 + 0.10 * mid + 0.09 * fine + 0.06 * big + crop)[..., None]
+    # Cattle and tractors wear the grass at one end of a field.
+    ends = np.minimum(np.mod(along, long[block]), long[block] - np.mod(along, long[block]))
+    sides = np.minimum(np.mod(across, narrow[block]), narrow[block] - np.mod(across, narrow[block]))
+    color = lay(color, C(132, 120, 80), smooth(16, 3, ends + 8 * mid) * (two > 0.6) * 0.4)
+    # Stone walls and hedges between them, thick or thin, some missing.
+    inner = np.minimum(ends, sides)
+    thick = 1.3 + 2.6 * chance(block, row + 31, 5) * smooth(-0.6, 0.6, mid)
+    color = lay(color, C(56, 68, 36) * (1 + 0.3 * fine)[..., None], smooth(thick + 1.7, thick - 1.2, inner) * smooth(-0.7, -0.2, fine + mid) * 0.8)
+    # Farm tracks between the blocks.
+    track = smooth(4.2, 1.6, edge)
+    color = lay(color, C(60, 72, 38) * (1 + 0.3 * fine)[..., None], smooth(9, 6, edge) * smooth(-0.5, 0.1, np.roll(mid, 90, 0)) * 0.75)
+    color = lay(color, C(150, 137, 106), track * smooth(-0.9, -0.2, np.roll(mid, 300, 1)) * 0.75)
+
+    # Woods on the slopes and in the valleys, heath and bare rock higher up.
+    wild = big * 0.8 + mid * 0.30 + smooth(0.10, 0.36, slope) * 0.9 - 0.36
+    away = smooth(300, 420, np.hypot(x, z)) * smooth(1.0, 1.4, town) * smooth(9, 14, roads)
+    wood = smooth(0.12, 0.2, wild) * smooth(25, 60, d) * away
+    color = lay(color, C(50, 62, 33) * (1 + 0.2 * fine)[..., None], wood * 0.9)
+    heath = smooth(330, 480, h + 70 * mid)
+    color = lay(color, C(92, 90, 56) * (1 + 0.25 * mid + 0.18 * fine)[..., None], heath)
+    gullies = np.abs(fractal(w, 27, 46, 0.7)[:tall])
+    color = lay(color, C(66, 68, 40), heath * smooth(0.16, 0.03, gullies) * 0.6)
+    rock = np.maximum(smooth(640, 860, h + 120 * mid), smooth(0.75, 1.2, slope + 0.2 * fine + 0.1 * mid))
+    color = lay(color, C(86, 75, 66) * (1 + 0.3 * mid + 0.28 * fine)[..., None], rock)
+    # Black lava along the sea, grey sand in some bays, salt-burnt grass above.
+    color = lay(color, C(122, 118, 74) * (1 + 0.15 * fine)[..., None], smooth(75, 30, d + mid * 16) * 0.55)
+    coast = smooth(27, 17, d + mid * 9 + fine * 4)
+    color = lay(color, C(72, 65, 59) * (1 + 0.35 * mid + 0.4 * fine)[..., None], coast)
+    sandy = smooth(0.35, 0.5, np.roll(big, 1111, 1))
+    beach = sandy * smooth(36, 28, d + mid * 7)
+    color = lay(color, C(172, 155, 124) * (1 + 0.05 * fine)[..., None], beach * 0.9)
+    color = lay(color, C(104, 91, 73), beach * smooth(13, 6, d + 3 * mid) * 0.8)
+    grassy = 1 - np.maximum(np.maximum(rock, coast), np.maximum(beach, wood * 0.4))
+
     # The spaceport: sandy ground, roads, the pad.
     r = np.maximum(np.abs(x - PAD[0]) * 0.6, np.abs(z - PAD[1]))
-    sand = smooth(215, 150, r + mid * 28) * (d > 4)
-    color = lay(color, C(134, 126, 92) * (1 + 0.16 * mid + 0.12 * fine)[..., None], sand * 0.8)
-    ways = [curve([(PAD[0], PAD[1] + 40), (PAD[0] - 120, PAD[1] + 45), (PAD[0] - 420, PAD[1] + 20), (-1500, -3060), (-2600, -2900), (-3300, -2300)]), curve([(PAD[0] - 80, PAD[1] - 90), (PAD[0] + 80, PAD[1] - 90), (PAD[0] + 90, PAD[1] + 40), (PAD[0], PAD[1] + 42)]), curve([(-3300, -2300), (-3200, -1100), (-2600, -200), (-1500, 160), (-600, 150), (-330, 104)]), curve([(330, 120), (900, 260), (1700, 300), (2600, 700)])]
-    for way in ways:
-        color = lay(color, C(126, 122, 114), smooth(5.5, 2.5, line(x, z, way)) * (d > 0))
+    sand = smooth(215, 150, r + mid * 28 + fine * 10) * (d > 4)
+    color = lay(color, C(136, 128, 94) * (1 + 0.16 * mid + 0.14 * fine)[..., None], sand * 0.85)
+    dry = smooth(0.1, 0.5, mid + 0.5 * fine)
+    color = lay(color, C(100, 108, 62), sand * dry * 0.5)
+    # Roads with a pale verge.
+    color = lay(color, C(140, 130, 98), smooth(9, 5, roads) * (d > 0) * 0.5)
+    color = lay(color, C(112, 110, 106), smooth(5.2, 2.6, roads) * (d > 0))
     apron = rect(x, z, *PAD, 128, 84)
-    color = lay(color, C(160, 155, 144) * (1 + 0.08 * fine)[..., None], smooth(3, -3, apron))
-    # A village with white walls and red roofs west of the bay.
-    village = np.hypot(x + 2750, z + 420)
-    dots = fractal(n, 31, 420, 0.0)
-    color = lay(color, C(206, 198, 186), (dots > 0.75) * smooth(330, 200, village + mid * 60) * (d > 25))
-    color = lay(color, C(158, 92, 66), (np.roll(dots, 1, 0) > 0.95) * smooth(330, 200, village + mid * 60) * (d > 25))
-    # The far map carries how deep the water is instead of how much grass grows.
-    alpha = np.where(d > 0, 0.5 + 0.5 * (1 - np.maximum(rock, coast)), 0.5 * np.exp(d / 90))
-    save(np.dstack([color, alpha]), f'{OUT}/island.webp', 80)
+    slabs = np.minimum(np.abs(np.mod(x - PAD[0], 16) - 8), np.abs(np.mod(z - PAD[1], 16) - 8))
+    color = lay(color, C(164, 159, 148) * (1 + 0.08 * fine - 0.10 * smooth(2.5, 0.5, slabs))[..., None], smooth(2, -2, apron))
+    color = lay(color, C(116, 124, 66) * (1 + 0.12 * fine)[..., None], smooth(1.1, 0.7, town) * (roads > 6) * (d > 30) * 0.6)
+
+    # Houses along the streets of the villages, and lone farms.
+    houses = []
+
+    def street(sx, sz, turn, length, keep):
+        for side in (-1, 1):
+            t = -length / 2
+            while t < length / 2:
+                t += rng.uniform(15, 27)
+                off = side * rng.uniform(12, 17)
+                if rng.random() < keep:
+                    houses.append((sx + np.cos(turn) * t - np.sin(turn) * off, sz + np.sin(turn) * t + np.cos(turn) * off, turn + rng.normal(0, 0.08) + rng.choice([0, np.pi / 2]), rng.uniform(5.2, 8.5), rng.uniform(3.9, 5.2)))
+
+    streets = np.full_like(x, 1e9)
+    for vx, vz, r in villages:
+        near_way = min(((np.hypot(p[0] - vx, p[1] - vz), i, k) for i, way in enumerate(ways) for k, p in enumerate(way[:-1])))
+        p, q = ways[near_way[1]][near_way[2]], ways[near_way[1]][near_way[2] + 1]
+        turn = np.arctan2(q[1] - p[1], q[0] - p[0])
+        street(p[0], p[1], turn, r * 1.8, 0.9)
+        for k in range(-int(r / 62), int(r / 62) + 1):
+            if k == 0:
+                continue
+            for cross in (0, 1):
+                bend = turn + cross * np.pi / 2 + rng.normal(0, 0.06)
+                length = r * rng.uniform(0.9, 1.5) * (1 - 0.5 * abs(k) * 62 / r)
+                sx, sz = (p[0] - np.sin(turn) * k * 62, p[1] + np.cos(turn) * k * 62) if cross == 0 else (p[0] + np.cos(turn) * k * 62, p[1] + np.sin(turn) * k * 62)
+                e = (np.cos(bend) * length / 2, np.sin(bend) * length / 2)
+                streets = np.minimum(streets, line(x, z, [(sx - e[0], sz - e[1]), (sx + e[0], sz + e[1])]))
+                street(sx, sz, bend, length, 0.75)
+    color = lay(color, C(146, 139, 126), smooth(4.2, 2.0, streets) * (d > 12) * 0.9)
+    for _ in range(420):
+        fx, fz = rng.uniform(ISLAND[0], ISLAND[0] + ISLAND[2]), rng.uniform(ISLAND[1], ISLAND[1] + ISLAND[3])
+        for _ in range(rng.integers(1, 4)):
+            houses.append((fx + rng.normal(0, 14), fz + rng.normal(0, 14), rng.uniform(0, 3.14), rng.uniform(5.5, 11), rng.uniform(4, 5.5)))
+    houses = np.array(houses)
+    look = lambda grid, qx, qz: grid[np.clip((qz - ISLAND[1]) / step, 0, tall - 1).astype(int), np.clip((qx - ISLAND[0]) / step, 0, w - 1).astype(int)]
+    inside = (houses[:, 0] > ISLAND[0]) & (houses[:, 1] > ISLAND[1])
+    ok = inside & (look(d, houses[:, 0], houses[:, 1]) > 45) & (look(h, houses[:, 0], houses[:, 1]) < 260) & (look(wood, houses[:, 0], houses[:, 1]) < 0.3) & (np.hypot(houses[:, 0], houses[:, 1]) > 420) & (np.hypot(houses[:, 0] - PAD[0], houses[:, 1] - PAD[1]) > 700) & (look(roads, houses[:, 0], houses[:, 1]) > 8)
+    houses = houses[ok]
+
+    # Trees: dense in the woods, some in the hedges and gardens.
+    n = 900000
+    tx, tz = rng.uniform(ISLAND[0], ISLAND[0] + ISLAND[2], n), rng.uniform(ISLAND[1], ISLAND[1] + ISLAND[3], n)
+    hedge = np.maximum((inner < 4.5) * smooth(-0.1, 0.5, mid + 0.5 * big) * 0.22, (edge < 8) * smooth(-0.2, 0.5, np.roll(mid, 90, 0)) * 0.35)
+    share = np.maximum(np.maximum(wood * 0.95 * (wild > 0.14), hedge * (town > 1)), smooth(1.5, 0.8, town) * 0.07) * (1 - heath) * (1 - rock) * (1 - beach) * (1 - coast) * (roads > 9) * (streets > 7) * (apron > 60) * (np.hypot(x, z) > 330)
+    ok = rng.random(n) < look(share, tx, tz)
+    tx, tz = tx[ok], tz[ok]
+    if len(houses):
+        ok = cKDTree(houses[:, :2]).query(np.c_[tx, tz])[0] > 11
+        tx, tz = tx[ok], tz[ok]
+    order = np.argsort(tz)
+    tx, tz = tx[order], tz[order]
+    greens = np.array([[62, 78, 38], [54, 70, 35], [72, 86, 42], [48, 64, 36], [80, 90, 46]], np.float32) / 255
+    tint = greens[rng.integers(0, 5, len(tx))] * rng.uniform(0.8, 1.2, (len(tx), 1))
+    color = color.astype(np.float32)
+    stamp_trees(color, (tx - ISLAND[0]) / step, (tz - ISLAND[1]) / step, rng.uniform(3.2, 6.6, len(tx)) / step, tint)
+    roofs = np.array([[166, 92, 66], [178, 104, 74], [150, 84, 64], [186, 118, 88], [140, 92, 76]], np.float32) / 255
+    stamp_houses(color, (houses[:, 0] - ISLAND[0]) / step, (houses[:, 1] - ISLAND[1]) / step, houses[:, 3] / step, houses[:, 4] / step, houses[:, 2], roofs[rng.integers(0, 5, len(houses))])
+    print('trees', len(tx), 'houses', len(houses))
+
+    # At sea the picture carries how deep the water is instead of how much grass grows.
+    color = lay(color, C(60, 66, 60), smooth(-25, -60, d))
+    alpha = np.where(d > 0, 0.5 + 0.5 * grassy, 0.5 * np.exp(d / 90))
+    save(np.dstack([color, alpha]), f'{OUT}/island.webp', 82)
 
 
 def save(picture, path, quality):
     image = Image.fromarray((np.clip(picture, 0, 1) * 255 + 0.5).astype(np.uint8), 'RGBA')
     image.save(path, quality=quality, method=4, exact=True, alpha_quality=80)
-    image.convert('RGB').resize((1400, 1400), Image.LANCZOS).save(f"{SCRATCH}/{path.split('/')[-1]}.jpg")
-    print(path)
+    image.convert('RGB').resize((1600, round(1600 * image.height / image.width)), Image.LANCZOS).save(f"{SCRATCH}/{path.split('/')[-1]}.jpg")
+    print(path, len(open(path, 'rb').read()) // 1024, 'KB')
 
 
 def spread():
@@ -383,19 +550,20 @@ def plants():
     keep = (group > 0.42) & (np.hypot(x, z) > 270)
     put(x[keep], z[keep], 0, rng.uniform(0.9, 1.7, keep.sum()))
     # Tall grass where nobody mows: along the fence, on the unused plots, at the edges.
-    count = 26000
+    count = 60000
     x, z = rng.uniform(-125, 125, count), rng.uniform(-105, 100, count)
     group = look_up(COAST, x * 1.9, z * 1.9) + 0.5 * look_up(COAST, x * 7.7, z * 7.7)
     lane, road = line(x, z, LANE), line(x, z, ROAD)
     plots = np.min([rect(x, z, *p, *PLOT, 1.5) for p in PLOTS], axis=0)
     park = np.minimum(rect(x, z, -34, 41.5, 28, 12), rect(x, z, -11, 40, 21, 7))
-    free = np.minimum(np.minimum(np.minimum(lane - 3.6, road - 4.2), plots - 0.6), park)
+    park = np.minimum(park, np.minimum(rect(x, z, 44, -7, 28, 15), rect(x, z, 23, -7, 20, 8)))
+    free = np.minimum(np.minimum(np.minimum(lane - 3.8, road - 4.4), plots - 0.8), park)
     fence = np.abs(rect(x, z, 0, 2, 172, 128))
-    keep = (free > 0) & (group + 0.9 * np.exp(-fence / 1.5) + 0.5 * np.exp(-free / 1.2) > 0.42)
-    put(x[keep], z[keep], 4, rng.uniform(0.6, 1.25, keep.sum()))
+    keep = (free > 0) & (group + 0.9 * np.exp(-fence / 1.5) + 0.5 * np.exp(-free / 1.2) > 0.55)
+    put(x[keep], z[keep], 4, rng.uniform(0.4, 0.95, keep.sum()))
     data = np.array(rows, np.float32)
     data = data[np.argsort(data[:, 5], kind='stable')]
-    open(f'{OUT}/plants.bin', 'wb').write(data.tobytes())
+    open(f'{SCRATCH}/plants.bin', 'wb').write(data.tobytes())
     print('plants', [int((data[:, 5] == k).sum()) for k in range(5)])
 
 

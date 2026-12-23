@@ -6,7 +6,7 @@ export const button = (page: Page, name: string) => page.getByRole('button', { n
 
 /** Opens the page, starts the launch and skips the film, as an impatient player would. */
 export async function arrive(page: Page): Promise<void> {
-  await page.goto('/');
+  await page.goto('/old.html');
   await button(page, en.title.launch).click({ timeout: 20000 });
   await button(page, en.launch.skip).click();
   await expect(push(page)).toBeAttached();

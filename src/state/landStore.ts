@@ -1,0 +1,68 @@
+import { create } from 'zustand';
+
+/** What the player is looking at. */
+export type LandMode = 'land' | 'ready' | 'launch' | 'done';
+export type Place = 'hall' | 'office' | 'pad';
+/** `auto` follows the graphics chip. The others stay on one side of the scale. */
+export type Look = 'auto' | 'smooth' | 'beautiful';
+
+export interface Smoothness {
+  /** Pictures per second on average. */
+  readonly average: number;
+  /** Pictures per second in the slowest hundredth of all pictures. */
+  readonly slowest: number;
+}
+
+interface LandState {
+  loaded: boolean;
+  /** Share of the loading that is done, 0 to 1. */
+  progress: number;
+  failed: boolean;
+  mode: LandMode;
+  place: Place | null;
+  hour: number;
+  look: Look;
+  muted: boolean;
+  /** The picture is dark while the scene changes behind it. */
+  dark: boolean;
+  /** The caption on the screen, by the name of the moment. */
+  caption: string | null;
+  land: Smoothness | null;
+  launch: Smoothness | null;
+  /** Sharpness of the picture, as a share of the screen's own pixels. */
+  sharpness: number;
+  /** The size of the drawn picture and of the screen under it, in the screen's own pixels. */
+  drawn: readonly [width: number, height: number];
+  screen: readonly [width: number, height: number];
+  /** How long the graphics chip works on one picture, ms. 0 when the browser does not tell. */
+  chipTime: number;
+  /** The views with late pictures, for the report that can be copied. */
+  landSlow: readonly string[];
+  launchSlow: readonly string[];
+  chip: string;
+}
+
+export const useLand = create<LandState>()(() => ({
+  loaded: false,
+  progress: 0,
+  failed: false,
+  mode: 'land',
+  place: null,
+  hour: 9,
+  look: 'auto',
+  muted: false,
+  dark: false,
+  caption: null,
+  land: null,
+  launch: null,
+  sharpness: 1,
+  drawn: [0, 0],
+  screen: [0, 0],
+  chipTime: 0,
+  landSlow: [],
+  launchSlow: [],
+  chip: '',
+}));
+
+/** Values of the launch that change with every picture. The screen reads them ten times a second. */
+export const flightNow = { t: 0, pace: 1, altitude: 0, speed: 0, fromOrbit: false };

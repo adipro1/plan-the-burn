@@ -9,7 +9,7 @@ test('the page opens with the right name, background and fonts', async ({ page }
     if (message.type() === 'error') problems.push(message.text());
   });
 
-  await page.goto('/');
+  await page.goto('/old.html');
   await expect(page).toHaveTitle(GAME_NAME);
   await expect(page.getByRole('heading', { name: GAME_NAME })).toBeVisible();
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(11, 12, 14)');

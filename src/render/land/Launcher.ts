@@ -1,0 +1,284 @@
+import {
+  BoxGeometry,
+  BufferAttribute,
+  type BufferGeometry,
+  Color,
+  CustomBlending,
+  Group,
+  Mesh,
+  MeshLambertMaterial,
+  type Object3D,
+  OneFactor,
+  PlaneGeometry,
+  ShaderMaterial,
+  type Texture,
+  Vector3,
+  ZeroFactor,
+} from 'three';
+import { LAND, PAD } from '../../data/land.ts';
+import { type Ascent, type AscentState, airDensity } from '../../sim/ascent.ts';
+import { craftMaterial, loadFolds } from '../craftMaterials.ts';
+import { loadBuilding } from './Buildings.ts';
+import { Flame } from './Flame.ts';
+import { loadModel } from './load.ts';
+import { makeOutdoor, outdoor } from './outdoor.ts';
+
+/** Heights on the rocket, m above the foot of the booster. */
+const UPPER_AT = 28.6;
+const FAIRING_AT = 31;
+const SATELLITE_AT = 5.42;
+/** The engines light this long before the rocket is let go, s. */
+export const IGNITION = -2.8;
+/** The arms of the tower swing away, s. */
+const ARMS_AWAY = -6.5;
+
+const smooth = (from: number, to: number, x: number) => {
+  const s = Math.min(1, Math.max(0, (x - from) / (to - from)));
+  return s * s * (3 - 2 * s);
+};
+
+/** A round shine that keeps a least size on the screen, so a far flame can still be seen. */
+function createGlare(): Mesh<PlaneGeometry, ShaderMaterial> {
+  const glare = new Mesh(
+    new PlaneGeometry(2, 2),
+    new ShaderMaterial({
+      uniforms: {
+        size: { value: 30 },
+        least: { value: 0.02 },
+        color: { value: new Color(1, 0.6, 0.28) },
+        power: { value: 0 },
+      },
+      vertexShader: /* glsl */ `
+        uniform float size;
+        uniform float least;
+        varying vec2 at;
+        void main() {
+          at = position.xy;
+          vec4 middle = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+          middle.xy += position.xy * max(size, -middle.z * least);
+          middle.z += 3.0;
+          gl_Position = projectionMatrix * middle;
+        }`,
+      fragmentShader: /* glsl */ `
+        uniform vec3 color;
+        uniform float power;
+        varying vec2 at;
+        void main() {
+          float r = length(at);
+          float light = 0.020 / (r * r + 0.012) * pow(max(1.0 - r, 0.0), 2.0);
+          gl_FragColor = vec4(color * light * power, 1.0);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`,
+      transparent: true,
+      depthWrite: false,
+      blending: CustomBlending,
+      blendSrc: OneFactor,
+      blendDst: OneFactor,
+      blendSrcAlpha: ZeroFactor,
+      blendDstAlpha: OneFactor,
+    }),
+  );
+  glare.frustumCulled = false;
+  glare.renderOrder = 7;
+  glare.visible = false;
+  return glare;
+}
+
+const white = (geometry: BufferGeometry) => {
+  const count = geometry.getAttribute('position').count;
+  geometry.setAttribute('color', new BufferAttribute(new Float32Array(count * 3).fill(1), 3));
+  return geometry;
+};
+
+/** The rented rocket with everything that comes off it, and the pad it stands on. */
+export class Launcher {
+  /** Booster, upper stage, fairing and satellite. Its origin is the foot of the booster. */
+  readonly rocket = new Group();
+  readonly pad = new Group();
+  readonly #booster = new Group();
+  readonly #upper = new Group();
+  readonly #satellite = new Group();
+  readonly #halves: Object3D[] = [];
+  readonly #wings: Object3D[][] = [];
+  readonly #arms: Object3D[] = [];
+  readonly #fire: Flame;
+  readonly #jet: Flame;
+  readonly glare = createGlare();
+  /** Where the fire leaves the engines, m, in the scene of the rocket. */
+  readonly nozzle = new Vector3();
+  /** What the camera looks at in space: the stage that flies on, and in the end the satellite. */
+  readonly focus = new Vector3();
+  power = 0;
+  /** Close to the rocket the shine would hide it. */
+  shine = 1;
+
+  constructor(noise: Texture) {
+    this.#fire = new Flame(noise, 1.75, false, 5);
+    this.#jet = new Flame(noise, 0.6, true, 1.5);
+    this.#booster.add(this.#fire.mesh, this.glare);
+    this.#fire.mesh.position.y = 0.6;
+    this.glare.position.y = -5;
+    this.#upper.add(this.#jet.mesh, this.#satellite);
+    this.#upper.position.y = UPPER_AT;
+    this.#satellite.position.y = SATELLITE_AT;
+    this.rocket.add(this.#booster, this.#upper);
+  }
+
+  async load(): Promise<void> {
+    const [booster, half, deck, upper, satellite, tower, folds] = await Promise.all([
+      loadBuilding('booster'),
+      loadBuilding('fairing'),
+      loadBuilding('deck'),
+      loadModel('upper'),
+      loadModel('satellite'),
+      loadModel('tower'),
+      loadFolds(),
+    ]);
+    this.#booster.add(booster);
+    for (const turn of [0, Math.PI]) {
+      const one = turn ? half.clone() : half;
+      one.rotation.y = turn;
+      const holder = new Group();
+      holder.add(one);
+      holder.position.y = FAIRING_AT;
+      this.#halves.push(holder);
+      this.#upper.add(holder);
+      holder.position.y -= UPPER_AT;
+    }
+    const dress = (model: Object3D) =>
+      model.traverse((part) => {
+        if (!(part instanceof Mesh)) return;
+        const { name } = part.material as { name: string };
+        part.material = craftMaterial(name.replace(/\.\d+$/, ''), folds);
+        part.castShadow = part.receiveShadow = true;
+      });
+    dress(upper);
+    dress(satellite);
+    this.#upper.add(upper);
+    this.#satellite.add(satellite);
+    this.#addWings(folds);
+    // The pad.
+    deck.position.set(PAD.at[0], PAD.level, PAD.at[1]);
+    tower.position.copy(deck.position);
+    const paint = makeOutdoor(new MeshLambertMaterial({ vertexColors: true }));
+    tower.traverse((part) => {
+      if (!(part instanceof Mesh)) return;
+      part.material = paint;
+      part.castShadow = part.receiveShadow = true;
+      if (part.name.startsWith('arm')) this.#arms.push(part);
+    });
+    this.pad.add(deck, tower);
+  }
+
+  /** Two wings of three panels each. They lie folded against the sides until the satellite is free. */
+  #addWings(folds: Texture): void {
+    const cells = craftMaterial('solar cells', folds);
+    const back = craftMaterial('craft paint', folds);
+    const steel = craftMaterial('steel', folds);
+    const panel = white(new BoxGeometry(0.02, 0.96, 1.02).translate(-0.012, 0, 0.55));
+    const plate = white(new BoxGeometry(0.02, 0.98, 1.04).translate(0.012, 0, 0.55));
+    const arm = white(new BoxGeometry(0.035, 0.05, 0.3).translate(0, 0, 0.1));
+    for (const side of [0, Math.PI]) {
+      const root = new Group();
+      root.position.set(0, 0.58, 0);
+      root.rotation.y = side;
+      this.#satellite.add(root);
+      let holder: Object3D = root;
+      const chain: Object3D[] = [];
+      for (let k = 0; k < 3; k++) {
+        const hinge = new Group();
+        hinge.position.set(k ? 0 : 0.0, 0, k ? 1.09 : 0.6);
+        // The cells of both wings look the same way.
+        const shown = [new Mesh(panel, cells), new Mesh(plate, back), new Mesh(arm, steel)];
+        if (side) for (const part of shown) part.scale.x = -1;
+        hinge.add(...shown);
+        for (const part of hinge.children) part.castShadow = part.receiveShadow = true;
+        holder.add(hinge);
+        chain.push(hinge);
+        holder = hinge;
+      }
+      this.#wings.push(chain);
+    }
+  }
+
+  /**
+   * Puts every part where it belongs at one moment. `s` is the flight at that time; before
+   * lift-off `t` is negative and the rocket stands still.
+   */
+  pose(t: number, s: AscentState, { events }: Ascent, time: number, floor: number): void {
+    const { rocket } = this;
+    rocket.rotation.z = -s.lean;
+    const thin = 1 - Math.min(1, (airDensity(s.altitude) / 1.225) ** 0.42 * 1.02);
+    const lit =
+      smooth(IGNITION, IGNITION + 1.6, t) * (1 - smooth(0, 0.35, t - events.boosterCutoff));
+    this.power = lit * (t < 0 ? 0.75 + 0.25 * lit : s.throttle * 0.6 + 0.4);
+    this.#fire.set({ power: this.power, thin, time }, floor);
+    this.glare.visible = this.power > 0.01;
+    const { power, size } = this.glare.material.uniforms;
+    if (power)
+      power.value =
+        this.shine *
+        this.power *
+        (1.5 - 1.42 * Math.min(1, thin * 1.25)) *
+        (0.95 + 0.05 * Math.sin(time * 47));
+    if (size) size.value = 34;
+
+    // The booster lets go: springs push first, then the upper stage pulls away.
+    const free = Math.max(0, t - events.separation);
+    const burning = Math.max(0, t - events.upperIgnition);
+    const upperPull = 6.4;
+    const gap = 1.35 * free + 0.5 * upperPull * burning * burning;
+    this.#booster.visible = gap < 9000;
+    this.#booster.position.set(-0.004 * free * free, -gap, 0.12 * free);
+    this.#booster.rotation.set(0.006 * free, 0.01 * free, 0.011 * free + 0.0016 * free * free);
+    const jet = smooth(0, 0.5, burning) * (1 - smooth(0, 0.2, t - events.upperCutoff));
+    this.#jet.set({ power: jet * (1 + 2.5 * Math.exp(-burning * 5)), thin: 1, time });
+
+    // The two shells swing outwards and stay behind.
+    const open = Math.max(0, t - events.fairing);
+    this.#halves.forEach((half, i) => {
+      const side = i ? 1 : -1;
+      half.visible = open < 60;
+      half.position.set(
+        0,
+        FAIRING_AT - UPPER_AT - 0.5 * upperPull * open * open * 0.16,
+        side * 3.1 * open,
+      );
+      half.rotation.x = side * (0.42 * open + 0.03 * open * open);
+    });
+
+    // The satellite floats off, unfolds its wings and turns them to the Sun.
+    const alone = Math.max(0, t - events.release);
+    this.#satellite.position.set(0, SATELLITE_AT + 0.55 * alone, 0);
+    this.#satellite.rotation.set(0, 0.035 * alone, 0);
+    for (const chain of this.#wings)
+      chain.forEach((hinge, k) => {
+        const out = smooth(3 + k * 1.1, 6.2 + k * 1.1, alone);
+        // Folded, the panels lie on each other like a letter.
+        hinge.rotation.x =
+          (1 - out) * (k === 0 ? -Math.PI / 2 : k === 1 ? Math.PI * 0.97 : -Math.PI * 0.97);
+      });
+    this.#upper.rotation.set(0, 0, 0);
+
+    const away = smooth(ARMS_AWAY, ARMS_AWAY + 4.5, t);
+    for (const arm of this.#arms) arm.rotation.y = 1.35 * away;
+
+    rocket.updateMatrixWorld();
+    this.nozzle.set(0, 0.6, 0).applyMatrix4(this.#booster.matrixWorld);
+    this.focus.set(0, 3 + (SATELLITE_AT + 0.55 * alone - 2) * smooth(0, 6, alone), 0);
+    this.focus.applyMatrix4(this.#upper.matrixWorld);
+    if (floor > -1e8 && this.power > 0) {
+      outdoor.fireAt.value.copy(this.nozzle);
+      outdoor.fireAt.value.y -= 5;
+      outdoor.fireColor.value
+        .setRGB(1, 0.56, 0.24)
+        .multiplyScalar(
+          19 * this.power * (0.93 + 0.07 * Math.sin(time * 31) * Math.sin(time * 53)),
+        );
+    } else outdoor.fireColor.value.setRGB(0, 0, 0);
+  }
+}
+
+export const PAD_FOOT = new Vector3(PAD.at[0], PAD.level + PAD.mount, PAD.at[1]);
+export const LAND_MIDDLE = new Vector3(0, LAND.level, 0);

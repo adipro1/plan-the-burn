@@ -1,6 +1,8 @@
-# Plan the Burn
+# Field to Orbit (proposed name; the older game is "Plan the Burn")
 
-A browser game about planning orbital burns. Docs: [SPEC](docs/SPEC.md), [ROADMAP](docs/ROADMAP.md), [DECISIONS](docs/DECISIONS.md).
+A browser game about building a private space agency, from an empty field to Europa. Docs: [SPEC](docs/SPEC.md), [ROADMAP](docs/ROADMAP.md), [DECISIONS](docs/DECISIONS.md).
+
+Now: step 1, the look test. `index.html` is the look test, `old.html` the older game.
 
 ## Commands
 
@@ -8,9 +10,11 @@ A browser game about planning orbital burns. Docs: [SPEC](docs/SPEC.md), [ROADMA
 - `npm run dev` starts the game for development
 - `npm run check` runs everything: formatting, lint and import check, types, unit tests, build, browser test
 - `npm test`, `npm run lint`, `npm run typecheck`, `npm run test:browser` run one part
-- `npm run physics` prints the physics results next to the spec's reference values
-- `npm run balance` checks that every job can be done and leaves a choice
+- `npm run physics` prints the physics results next to the reference values
+- `npm run balance` checks the jobs of the older game
+- `npm run chapter-one` plays chapter 1 of the new game automatically and prints the balance
 - `npm run format` fixes formatting
+- Remaking the land files: see [README](README.md)
 
 ## Architecture rules
 
@@ -19,29 +23,31 @@ A browser game about planning orbital burns. Docs: [SPEC](docs/SPEC.md), [ROADMA
 3. Per-frame values never go through React state. The scene reads them directly; telemetry text updates about 10 times a second.
 4. Predictions take under 8 ms on a laptop.
 5. Floating origin around the camera focus and a suitable depth-buffer strategy. No jitter at any zoom, from metres to 400000 km.
-6. Time acceleration 1× to 100000× in steps of ten, plus Skip to next event. It drops before burns, gravity hand-offs and failures, and is limited to 100× during burns.
+6. Time acceleration in a flight 1× to 100000× in steps of ten, plus Skip to next event. It drops before burns, gravity hand-offs and failures, and is limited to 100× during burns.
 7. Saves use localStorage with a version number, validation and migrations. A broken save never crashes the game. A refresh mid-flight resumes it.
-8. 3D flight assets load separately from the headquarters screens.
+8. 3D flight assets load separately from the management screens, and later chapters only when needed.
+9. Smooth first: 60 pictures a second at 1920 × 1080 on a laptop with Intel Iris Xe graphics, never below 45 in a launch. What isn't smooth there gets simplified or cut.
 
-Engine units are km, kg and s. All player-facing text lives in `src/text`. Ask before adding a runtime dependency.
+Engine units are km, kg and s. The land and the launch are drawn in metres. All player-facing text lives in `src/text`. Computers only: a phone gets a polite message. Ask before adding a runtime dependency.
 
 ## Working with Adi
 
 - Adi is new to code: plain language, exact steps, explain a technical word once.
 - Decide technical questions and note them in DECISIONS. Ask, with a recommendation, about game feel, cost or what players see.
-- One phase at a time. Never start the next without Adi's OK.
-- Look at the running game with screenshots before saying something works. Say when you disagree with the spec, and update the docs when it changes.
+- One step of the ROADMAP at a time. Never start the next without Adi's OK.
+- Look at the running game with screenshots before saying something works. A step is finished only when it was measured on Adi's laptop. Say when you disagree with the spec, and update the docs when it changes.
 - Never fake flight paths, telemetry or buttons. Never weaken or delete a test to make it pass.
-- Never publish the game, make the repository public, buy or sign up for anything without asking.
+- Never publish the game, make a repository public, buy or sign up for anything without asking. Adi has agreed to two things so far: this repository is public and the test link is online.
+- The repository is public: no private details in files or commit messages, such as email addresses.
 
 ## Saving to GitHub
 
 - Small commits in plain English, pushed straight away. Never commit secrets.
-- `main` always passes `npm run check`. Each phase has its own branch, such as `phase-2-first-flight`. Unfinished commits there start with `WIP`.
-- On Adi's OK: merge into `main`, tag (`phase-2`), push both.
+- Work happens on `claude/project-thread-hg6a2z`. Every push there updates the test link, https://adipro1.github.io/plan-the-burn/, if lint, types, unit tests and build pass. Unfinished commits start with `WIP`.
+- `main` always passes `npm run check`. On Adi's OK: merge into `main`, tag (`step-1`), push both.
 - Never force-push, delete branches or rewrite history without asking. Report and fix failed pushes first.
 - "Go back" means: list the saved versions in plain language, restore the chosen one, keep the current state.
 
-## End of a phase
+## End of a step
 
 Report what works now (three sentences at most), exact steps to try it, two or three questions to watch, what is not good yet, what comes next, and the GitHub link. Then stop and wait.

@@ -3,7 +3,7 @@ import { en } from '../../src/text/en.ts';
 import { arrive, button, push } from './start.ts';
 
 test('the launch film plays to its end and the flight begins paused', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/old.html');
   // The title shows one button and nothing else to press.
   await expect(button(page, en.title.launch)).toBeEnabled({ timeout: 20000 });
   await expect(page.getByRole('button')).toHaveCount(1);
@@ -24,7 +24,7 @@ test('no sound is prepared before the first click', async ({ page }) => {
       }
     };
   });
-  await page.goto('/');
+  await page.goto('/old.html');
   await expect(button(page, en.title.launch)).toBeEnabled({ timeout: 20000 });
   expect(await page.locator('html').getAttribute('data-sound')).toBeNull();
   await button(page, en.title.launch).click();
@@ -49,7 +49,7 @@ test('naming the agency is offered after success and survives a reload', async (
   await expect(push(page)).toHaveValue('205');
 
   // It is remembered: the next visit goes to the agency instead of the launch.
-  await page.goto('/');
+  await page.goto('/old.html');
   await button(page, en.title.continue).click({ timeout: 20000 });
   await expect(page.getByRole('heading', { name: 'Nordlicht Space' })).toBeVisible();
 
@@ -66,7 +66,7 @@ test('naming the agency is offered after success and survives a reload', async (
 test('the game also runs inside another page, as on itch.io', async ({ page, baseURL }) => {
   await page.setViewportSize({ width: 412, height: 800 });
   await page.setContent(
-    `<iframe src="${baseURL}" allow="autoplay; fullscreen" style="position:fixed;inset:0;width:100%;height:100%;border:0"></iframe>`,
+    `<iframe src="${baseURL}/old.html" allow="autoplay; fullscreen" style="position:fixed;inset:0;width:100%;height:100%;border:0"></iframe>`,
   );
   const game = page.frameLocator('iframe');
   const press = (name: string) => game.getByRole('button', { name, exact: true });

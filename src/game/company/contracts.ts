@@ -1,0 +1,339 @@
+import {
+  DEADLINES,
+  FIRST_MISSION,
+  HURRY,
+  MISSIONS,
+  RESCUE_MISSION,
+  SMALL_CLIENTS,
+  findMission,
+} from '../../data/company/missions.ts';
+import type { Mission } from '../../data/company/missions.ts';
+import { book, cancel, newId, roll, schedule, tell } from './engine.ts';
+import type { Change, Handlers } from './engine.ts';
+import { relieve } from './money.ts';
+import { knows } from './research.ts';
+import type { Company, Contract, Outcome } from './state.ts';
+
+/** Share of the pay that comes with the signature. */
+export const ADVANCE = 0.3;
+/** Ordinary contracts at the same time. Without a limit, signing alone would be an income. */
+export const MOST_CONTRACTS = 3;
+const FEWEST_OFFERS = 2;
+const MOST_OFFERS = 4;
+const OFFERS_EVERY = 15;
+/** Small contracts wait this long for an answer, at least and at most. */
+const PATIENCE = [40, 70] as const;
+/** Handmade missions wait longer, so that there is time for the research they need. */
+const LONG_PATIENCE = 120;
+/** For offers that stay until they are signed. Infinity could not be saved. */
+const NEVER = 1_000_000;
+/** What a client pays less for each month of delay that has begun, and the most that is lost. */
+const LATE_STEP = 0.1;
+const MOST_LOST = 0.5;
+const LATE_DAYS = 30;
+/** With a strict deadline the steps follow faster. */
+const STRICT_LATE_DAYS = 10;
+/** What a small job loses in worth with each delivery of the same kind, and how long that lasts. */
+const REPEATED = 0.8;
+const LEAST_DEMAND = 0.5;
+const DEMAND_DAYS = 360;
+/** What a rescue job pays on top of its advance, M. */
+const RESCUE_REST = 0.6;
+
+/** Puts the first job on the table and starts the calendar of offers. Called once at the start. */
+export function startContracts(company: Company): void {
+  offerHandmade(company, findMission(FIRST_MISSION), NEVER);
+  schedule(company, company.day + OFFERS_EVERY, 'offers');
+}
+
+export const openOffers = (company: Company): Contract[] =>
+  company.contracts.filter((contract) => contract.stage === 'offered');
+const typeOf = (contract: Contract) => findMission(contract.mission).type;
+
+export function sign(id: number): Change {
+  return (company) => {
+    const contract = company.contracts.find((c) => c.id === id);
+    if (contract?.stage !== 'offered') return 'offer-gone';
+    const mission = findMission(contract.mission);
+    if (!canDo(company, mission)) return 'technology-missing';
+    if (mission.type !== 'milestone' && ordinaryContracts(company) >= MOST_CONTRACTS)
+      return 'too-many-contracts';
+    cancel(company, 'offer-ends', id);
+    begin(company, contract, contract.pay * ADVANCE);
+    if (hasFlown(company)) fillOffers(company);
+    return null;
+  };
+}
+
+const canDo = (company: Company, mission: Mission) =>
+  mission.technologies.every((technology) => knows(company, technology));
+
+/** The milestone and a rescue job never keep the player from ordinary work. */
+const ordinaryContracts = (company: Company) =>
+  company.contracts.filter((c) => c.stage === 'signed' && isOrdinary(findMission(c.mission)))
+    .length;
+const isOrdinary = (mission: Mission) => mission.type === 'handmade' || mission.type === 'small';
+
+function begin(company: Company, contract: Contract, advance: number): void {
+  contract.stage = 'signed';
+  contract.deadline = company.day + contract.days;
+  contract.paid = advance;
+  book(company, 'contract', advance);
+  schedule(company, contract.deadline, 'deadline', contract.id);
+  relieve(company);
+}
+
+export const rescueContractOpen = (company: Company): boolean =>
+  company.contracts.some((c) => c.stage === 'signed' && c.mission === RESCUE_MISSION);
+
+/** A badly paid job that brings its money almost entirely at the start. */
+export function takeRescueContract(company: Company, advance: number): void {
+  const { client, days } = findMission(RESCUE_MISSION);
+  const contract: Contract = {
+    id: newId(company),
+    mission: RESCUE_MISSION,
+    client,
+    pay: advance + RESCUE_REST,
+    days: Math.round(days * DEADLINES[company.difficulty]),
+    deadline: null,
+    offeredUntil: company.day,
+    stage: 'offered',
+    paid: 0,
+  };
+  company.contracts.push(contract);
+  begin(company, contract, advance);
+}
+
+/** Share of the pay that is left. It falls in steps after the deadline, but never to nothing. */
+export function lateFactor(company: Company, contract: Contract): number {
+  const late = contract.deadline === null ? 0 : company.day - contract.deadline;
+  if (late <= 0) return 1;
+  const step = contract.mission === RESCUE_MISSION ? STRICT_LATE_DAYS : LATE_DAYS;
+  return 1 - Math.min(MOST_LOST, Math.ceil(late / step) * LATE_STEP);
+}
+
+/** Flights that have worked and that are needed, for a contract over several satellites. */
+export function progress(company: Company, mission: Mission): { done: number; needed: number } {
+  const needed = mission.flights;
+  // The same small job can come again. What was done for an earlier client does not count.
+  const signed = company.contracts.some((c) => c.stage === 'signed' && c.mission === mission.key);
+  if (needed === 1 && signed) return { done: 0, needed };
+  if (company.achieved.includes(mission.key)) return { done: needed, needed };
+  const done = company.achieved.filter((key) => key.startsWith(`${mission.key}-`)).length;
+  return { done, needed };
+}
+
+/** Pays what is due after a flight and returns the amount, M. */
+export function settle(company: Company, id: number, outcome: Outcome): number {
+  const contract = company.contracts.find((c) => c.id === id);
+  if (contract?.stage !== 'signed') return 0;
+  const mission = findMission(contract.mission);
+  const due =
+    mission.flights > 1
+      ? settleFlight(company, contract, mission, outcome)
+      : settleWhole(company, contract, mission, outcome);
+  contract.paid += due;
+  book(company, 'contract', due);
+  relieve(company);
+  if (contract.stage !== 'signed') cancel(company, 'deadline', id);
+  // A job that has to be done again comes back at once, and new clients have heard of the flight.
+  if (!company.achieved.includes(FIRST_MISSION)) offerFirstAgain(company);
+  offerMilestones(company);
+  fillOffers(company);
+  return due;
+}
+
+function settleWhole(
+  company: Company,
+  contract: Contract,
+  mission: Mission,
+  outcome: Outcome,
+): number {
+  contract.stage = outcome === 'lost' ? 'failed' : 'done';
+  if (outcome === 'lost') return 0;
+  if (outcome === 'success') achieve(company, mission.key);
+  const share = outcome === 'success' ? 1 : partialShare(company);
+  // The advance is never taken back, even if a late and partial result is worth less.
+  return Math.max(0, contract.pay * lateFactor(company, contract) * share - contract.paid);
+}
+
+/**
+ * One of several satellites. Each working one brings an equal share of the money that is left.
+ * After a failure the contract goes on, because a milestone can never be lost.
+ */
+function settleFlight(
+  company: Company,
+  contract: Contract,
+  mission: Mission,
+  outcome: Outcome,
+): number {
+  if (outcome === 'lost') return 0;
+  const { done, needed } = progress(company, mission);
+  const stage = ((contract.pay - contract.paid) / (needed - done)) * lateFactor(company, contract);
+  if (outcome === 'partial') return stage * partialShare(company);
+  if (done + 1 < needed) {
+    achieve(company, `${mission.key}-${done + 1}`);
+  } else {
+    achieve(company, mission.key);
+    contract.stage = 'done';
+    tell(company, 'milestone-reached', { mission: mission.key }, true);
+  }
+  return stage;
+}
+
+/** A partly successful mission is worth a quarter to two thirds. */
+const partialShare = (company: Company) => 0.25 + 0.4 * roll(company);
+
+function achieve(company: Company, key: string): void {
+  if (!company.achieved.includes(key)) company.achieved.push(key);
+}
+
+/** Before the first flight there is one job only, so that everything new comes one by one. */
+const hasFlown = (company: Company) =>
+  company.contracts.some((c) => c.stage === 'done' || c.stage === 'failed');
+
+export const contractHandlers: Handlers = {
+  offers(company) {
+    schedule(company, company.day + OFFERS_EVERY, 'offers');
+    // Old offers are forgotten, so that a save does not grow for ever.
+    company.contracts = company.contracts.filter((c) => c.stage !== 'gone');
+    if (!hasFlown(company)) return;
+    offerMilestones(company);
+    fillOffers(company);
+    if (countedOffers(company).length < MOST_OFFERS && roll(company) < 0.5) addOffer(company);
+  },
+  'offer-ends'(company, id) {
+    const contract = company.contracts.find((c) => c.id === id);
+    if (contract?.stage !== 'offered') return;
+    contract.stage = 'gone';
+    if (hasFlown(company)) fillOffers(company);
+  },
+  deadline(company, id) {
+    const contract = company.contracts.find((c) => c.id === id);
+    if (contract?.stage !== 'signed') return;
+    tell(company, 'deadline-missed', { mission: contract.mission, client: contract.client }, true);
+  },
+};
+
+/** Milestones wait next to the ordinary offers and do not take the place of one. */
+const countedOffers = (company: Company) =>
+  openOffers(company).filter((contract) => typeOf(contract) !== 'milestone');
+
+/** Keeps at least two offers open that can be done with today's technology. */
+function fillOffers(company: Company): void {
+  const possible = () =>
+    countedOffers(company).filter((c) => canDo(company, findMission(c.mission))).length;
+  while (possible() < FEWEST_OFFERS && countedOffers(company).length < MOST_OFFERS)
+    if (countedOffers(company).length < MOST_OFFERS - FEWEST_OFFERS) addOffer(company);
+    else offerSmall(company);
+}
+
+/** A handmade mission if one is free and the dice agree, otherwise a small contract. */
+function addOffer(company: Company): void {
+  const free = MISSIONS.filter((m) => m.type === 'handmade' && isFree(company, m));
+  // Only two of the four places may wait for research, so that there is always something to do.
+  const waiting = countedOffers(company).filter((c) => !canDo(company, findMission(c.mission)));
+  const fitting = free.filter(
+    (m) => canDo(company, m) || waiting.length < MOST_OFFERS - FEWEST_OFFERS,
+  );
+  const mission = pick(company, fitting);
+  if (mission && roll(company) < 0.6) offerHandmade(company, mission, company.day + LONG_PATIENCE);
+  else offerSmall(company);
+}
+
+/** Not done yet, not on the table, and everything before it has worked. */
+function isFree(company: Company, mission: Mission): boolean {
+  return (
+    !company.achieved.includes(mission.key) &&
+    mission.after.every((key) => company.achieved.includes(key)) &&
+    !company.contracts.some(
+      (c) => c.mission === mission.key && (c.stage === 'offered' || c.stage === 'signed'),
+    )
+  );
+}
+
+/** The first job opens the way to all others. If the table is full, it takes the newest place. */
+function offerFirstAgain(company: Company): void {
+  const first = findMission(FIRST_MISSION);
+  if (!isFree(company, first)) return;
+  const offers = countedOffers(company);
+  const last = offers.at(-1);
+  if (last && offers.length >= MOST_OFFERS) {
+    last.stage = 'gone';
+    cancel(company, 'offer-ends', last.id);
+  }
+  offerHandmade(company, first, NEVER);
+}
+
+function offerMilestones(company: Company): void {
+  for (const mission of MISSIONS)
+    if (mission.type === 'milestone' && isFree(company, mission))
+      offerHandmade(company, mission, NEVER);
+}
+
+function offerHandmade(company: Company, mission: Mission, until: number): void {
+  offer(company, mission, mission.client, mission.pay, mission.days, until);
+}
+
+/**
+ * What a kind of small job is still worth, as a factor. Every delivery of the last year makes it
+ * less special. Without this, one cheap proven satellite sold again and again would be the best
+ * way to get rich, and nobody would need research.
+ */
+export function demand(company: Company, mission: Mission): number {
+  const job = jobOf(mission.key);
+  const delivered = company.contracts.filter(
+    (c) =>
+      c.stage === 'done' &&
+      jobOf(c.mission) === job &&
+      company.crafts.some((craft) => craft.contract === c.id && flownLately(company, craft.id)),
+  ).length;
+  return Math.max(LEAST_DEMAND, REPEATED ** delivered);
+}
+/** The same job in another orbit is still the same job. */
+const jobOf = (key: string) => key.split('-').slice(0, 2).join('-');
+const flownLately = (company: Company, craft: number) =>
+  company.reports.some((r) => r.craft === craft && r.day > company.day - DEMAND_DAYS);
+
+/** Puts a small contract together from its building blocks. All of them can be done today. */
+function offerSmall(company: Company): void {
+  const possible = MISSIONS.filter((m) => m.type === 'small' && canDo(company, m));
+  // The same job twice on the table would be no choice.
+  const open = new Set(openOffers(company).map((contract) => contract.mission));
+  const fresh = possible.filter((m) => !open.has(m.key));
+  const mission = pick(company, fresh.length > 0 ? fresh : possible);
+  const client = pick(company, SMALL_CLIENTS);
+  const hurry = pick(company, HURRY);
+  if (!mission || !client || !hurry) return;
+  const [shortest, longest] = PATIENCE;
+  const until = company.day + shortest + Math.floor(roll(company) * (longest - shortest + 1));
+  const pay = mission.pay * client.pay * hurry.pay * demand(company, mission);
+  offer(company, mission, client.key, pay, mission.days * hurry.days, until);
+}
+
+function offer(
+  company: Company,
+  mission: Mission,
+  client: string,
+  pay: number,
+  days: number,
+  until: number,
+): void {
+  const contract: Contract = {
+    id: newId(company),
+    mission: mission.key,
+    client,
+    pay: Math.round(pay * 10) / 10,
+    days: Math.round(days * DEADLINES[company.difficulty]),
+    deadline: null,
+    offeredUntil: until,
+    stage: 'offered',
+    paid: 0,
+  };
+  company.contracts.push(contract);
+  if (until < NEVER) schedule(company, until, 'offer-ends', contract.id);
+  tell(company, 'new-offer', { mission: mission.key, client });
+}
+
+const pick = <T>(company: Company, list: readonly T[]): T | undefined =>
+  list.length === 0 ? undefined : list[Math.floor(roll(company) * list.length)];

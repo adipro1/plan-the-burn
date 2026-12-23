@@ -83,7 +83,7 @@ test('time can be paused, sped up and the panels hidden', async ({ page }) => {
 
 test('people who ask for less motion get the same game with a still camera', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/');
+  await page.goto('/old.html');
   // The launch film is all movement, so it is left out.
   await button(page, en.title.launch).click({ timeout: 20000 });
   const from = page.locator('.pull-from');
