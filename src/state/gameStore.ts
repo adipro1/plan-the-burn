@@ -29,6 +29,9 @@ export interface GameStore {
   readonly design: Design;
   /** The place in the craft whose parts are shown. */
   readonly slot: Slot;
+  /** What headquarters shows. */
+  readonly view: 'jobs' | 'research';
+  readonly node: ResearchId;
   /** The hall and the parts are loaded. */
   readonly workshopReady: boolean;
   /** What the last flight added to the research points. */
@@ -50,6 +53,8 @@ export interface GameStore {
   chooseSlot: (slot: Slot) => void;
   choosePart: (slot: Slot, part: string) => void;
   fly: () => void;
+  /** Goes to a piece of research at headquarters. */
+  study: (id: ResearchId) => void;
   learn: (id: ResearchId) => void;
   forget: (id: ResearchId) => void;
   /** Deletes the agency and everything it has done. */
@@ -74,6 +79,8 @@ export const useGame = create<GameStore>()((set, get) => ({
   ambitious: false,
   design: draft(suggested(useSave.getState().results)),
   slot: 'engine',
+  view: 'jobs',
+  node: 's1',
   workshopReady: false,
   gained: 0,
 
@@ -144,6 +151,10 @@ export const useGame = create<GameStore>()((set, get) => ({
     const { job, ambitious, design } = get();
     useFlight.getState().prepare(job, ambitious, design);
     set({ stage: 'flight', hurried: true });
+  },
+  study: (node) => {
+    get().goToHeadquarters();
+    set({ view: 'research', node });
   },
   learn: (id) => {
     const save = useSave.getState();

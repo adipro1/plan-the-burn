@@ -37,6 +37,7 @@ const FLOOR = -3.75;
 const EYE = 4;
 const REACH = 24;
 const FIELD_OF_VIEW = 30;
+const INTEREST = 1.6;
 
 /** The way a new part comes in, m, and which click of the player's leads to it. */
 const COMES_FROM: Record<Piece, readonly [x: number, y: number, z: number]> = {
@@ -85,6 +86,8 @@ export class WorkshopView {
   #started = false;
   #size = { width: 1, height: 1 };
   #first = true;
+  /** For how long the camera still looks at the part that was changed, s. */
+  #interest = 0;
   readonly #before = new Vector3();
   /** Nothing moves any more, so the shadows can stay as they are. */
   #still = false;
@@ -210,6 +213,7 @@ export class WorkshopView {
 
   #rebuild(parts: ShipParts, design: Design, job: Mission): void {
     const first = this.#design === null || job !== this.#job;
+    this.#interest = first ? 0 : INTEREST;
     this.#design = design;
     this.#job = job;
     this.#still = false;
@@ -287,10 +291,12 @@ export class WorkshopView {
       guidance: [ring + DECK, 4.6],
       power: [ring * 0.6, design.power === 'solar' ? 12.5 : 6.5],
     }[slot] as [number, number];
-    const whole = high - low + 1.6;
-    // Always most of the craft, so that the player never loses the whole.
-    const shown = Math.min(whole, tall * 0.55 + whole * 0.45) * workshopCamera.zoom;
-    const centre = ((low + high) / 2) * 0.55 + middle * 0.45;
+    const whole = (high - low) * 1.2;
+    // The camera goes nearer to a part that was just changed, and then back to the whole craft.
+    this.#interest = Math.max(0, this.#interest - seconds);
+    const near = this.#interest > 0 ? 0.55 : 0;
+    const shown = (Math.min(whole, tall) * near + whole * (1 - near)) * workshopCamera.zoom;
+    const centre = ((low + high) / 2) * (1 - near) + middle * near;
     const free = Math.max(0.3, (width - sidePanels.left - sidePanels.right) / height);
     const wide = design.power === 'solar' ? 13.5 : 5;
     const tan = Math.tan((FIELD_OF_VIEW * Math.PI) / 360);

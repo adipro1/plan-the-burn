@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { type CSSProperties, useEffect, useState } from 'react';
 import type { PlannedBurn } from '../game/plan.ts';
 import { rocketDeltaV } from '../sim/burn.ts';
 import { MAX_NODES } from '../sim/predict.ts';
@@ -83,6 +83,17 @@ export function BurnPlanner() {
   );
 }
 
+/** The bar of the slider runs from zero in the middle to the thumb. */
+function barStyle(share: number): CSSProperties {
+  const [from, to] = [Math.min(0, share), Math.max(0, share)].map((end) => 50 + 44 * end);
+  const bar = (to ?? 50) - (from ?? 50);
+  return {
+    '--bar': `${bar}%`,
+    // A background is placed by the room that is left beside it.
+    '--bar-at': `${((from ?? 50) / (100 - bar)) * 100}%`,
+  } as CSSProperties;
+}
+
 function BurnControls({ burn }: { burn: PlannedBurn }) {
   const selected = useFlight((s) => s.selected);
   const strongest = useFlight((s) => s.mission.strongest);
@@ -96,6 +107,7 @@ function BurnControls({ burn }: { burn: PlannedBurn }) {
           <input
             type="range"
             className="burn-slider w-36"
+            style={barStyle(burn.push / strongest)}
             min={-strongest}
             max={strongest}
             step={1}

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { Goal } from '../data/missions.ts';
+import type { Outcome } from '../game/mission.ts';
 import { FULL_MARKS } from '../game/score.ts';
 import { rocketDeltaV } from '../sim/burn.ts';
 import { useFlight } from '../state/flightStore.ts';
@@ -7,7 +8,7 @@ import { useGame } from '../state/gameStore.ts';
 import { en } from '../text/en.ts';
 import { MainButton, SideButton } from './MainButton.tsx';
 import { km, metresPerSecond } from './format.ts';
-import { outcomeWords } from './words.ts';
+import { outcomeWords, rangeWords } from './words.ts';
 
 // What the player can do never changes, so nothing has to watch it.
 const { correct } = useFlight.getState();
@@ -16,11 +17,16 @@ const { flyAgain, goToHeadquarters, accept } = useGame.getState();
 const MARKS = ['accuracy', 'propellant', 'budget', 'tries'] as const;
 
 /** What would raise the score the most. A craft that burned up cannot be corrected. */
-function advice(mark: (typeof MARKS)[number], goal: Goal): string {
+function advice(mark: (typeof MARKS)[number], goal: Goal, outcome: Outcome): string {
   const { most } = en.result;
-  if (mark === 'accuracy' && goal.lowest.from === -Infinity)
-    return most.depth(km(goal.lowest.best));
-  return most[mark];
+  if (mark !== 'accuracy') return most[mark];
+  const { lowest, highest } = goal;
+  if (lowest.from === -Infinity) return most.depth(km(lowest.best));
+  const off = Math.max(
+    Math.abs(outcome.lowest - lowest.best),
+    Math.abs(outcome.highest - highest.best),
+  );
+  return most.accuracy(km(off));
 }
 
 /** After every flight for a client: what happened, what it was worth, and what to do next. */
@@ -28,6 +34,7 @@ export function JobResult() {
   const outcome = useFlight((s) => s.flownOutcome);
   const flown = useFlight((s) => s.flown);
   const score = useFlight((s) => s.score);
+  const promised = useFlight((s) => s.promised);
   const goal = useFlight((s) => s.terms.goal);
   const craft = useFlight((s) => s.setup.craft);
   const gained = useGame((s) => s.gained);
@@ -59,9 +66,39 @@ export function JobResult() {
             : mayCorrect
               ? text.jobMissedWhy(words, metresPerSecond(left))
               : words}{' '}
-          {score && weakest && score.total < 95 && advice(weakest, goal)}
+          {score && weakest && score.total < 95 && advice(weakest, goal, outcome)}
         </p>
       </div>
+      {!score && promised && (
+        <table className="text-left text-sm">
+          <thead>
+            <tr className="text-xs text-muted">
+              <th>
+                <span className="sr-only">{text.label}</span>
+              </th>
+              {[text.goal, text.planned, text.flown].map((title) => (
+                <th key={title} className="pl-6 font-normal">
+                  {title}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {(['highest', 'lowest'] as const).map((end) => (
+              <tr key={end}>
+                <th className="font-normal text-muted">{text[end]}</th>
+                <td className="pl-6 font-mono tabular-nums">{rangeWords(goal[end])}</td>
+                <td className="pl-6 font-mono text-plan tabular-nums">{km(promised[end])}</td>
+                <td
+                  className={`pl-6 font-mono tabular-nums ${outcome.misses.some((miss) => miss.end === end) ? 'text-danger' : ''}`}
+                >
+                  {km(outcome[end])}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
       {score && (
         <dl className="flex items-end gap-6 text-sm">
           {MARKS.map((mark) => (

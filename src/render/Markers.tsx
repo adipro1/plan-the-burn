@@ -10,7 +10,7 @@ import { type Trajectory, stateAt } from '../sim/flight.ts';
 import { clock, orbitBefore, useFlight } from '../state/flightStore.ts';
 import { useGame } from '../state/gameStore.ts';
 import { ghost, scene } from '../state/scene.ts';
-import { fleet } from './Fleet.tsx';
+import { fleet, goalMark } from './Fleet.tsx';
 import { approach } from './camera.ts';
 import { samplePath } from './samplePath.ts';
 import type { PlanMotion } from './motion.ts';
@@ -24,6 +24,7 @@ type MarkerId =
   | 'lowest'
   | 'falls'
   | 'ghost'
+  | 'home-goal'
   | `burn-${number}`
   | `fleet-${MissionId}`;
 
@@ -31,6 +32,8 @@ type MarkerId =
 const MARK_FROM = 0.0004;
 /** A burn jumps to the highest or lowest point from this near, CSS pixels. */
 const SNAP = 16;
+/** Points nearer than this to the middle of the planet have their label on the outside, CSS pixels times two. */
+const SMALL_PLANET = 260;
 /** Handles keep this far from the edge of the picture, and never come closer than this to their burn, CSS pixels. */
 const EDGE = 28;
 const SHORTEST_PULL = 44;
@@ -50,6 +53,7 @@ export function Markers({
 }) {
   const { camera, size } = useThree();
   const cache = useMemo(() => ({ of: null as Trajectory | null, places: {} as Places }), []);
+  const ends = useMemo(() => ({ of: null as Trajectory | null, places: {} as Places }), []);
   const point = useMemo(() => new Vector3(), []);
   const ahead = useMemo(() => new Vector3(), []);
   const far = useMemo(() => new Vector3(), []);
@@ -114,12 +118,21 @@ export function Markers({
     let places: Places;
     if (atHome) {
       places = Object.fromEntries([...fleet].map(([id, at]) => [`fleet-${id}`, at]));
+      if (goalMark.at) places['home-goal'] = goalMark.at;
     } else if (phase === 'planning' || correcting) {
       places = { ...cache.places, craft };
       if (ghost.time !== null) places.ghost = stateAt(planned, ghost.time).state;
     } else {
       // Once the craft flies, only the burns that are still to come are marked.
       places = { craft };
+      if (phase === 'done' && flown && mission.placedBurn === undefined) {
+        if (ends.of !== flown) {
+          ends.of = flown;
+          ends.places = findPlaces(flown, undefined, []);
+        }
+        // A craft that burned up has no orbit left to mark.
+        if (!flown.over) places = { ...ends.places, craft };
+      }
       if (mission.placedBurn === undefined)
         for (let i = started; i < burns.length; i++)
           if ((burns[i]?.time ?? 0) > clock.t) places[`burn-${i}`] = cache.places[`burn-${i}`];
@@ -158,6 +171,8 @@ export function Markers({
       const outX = (point.x - centre.x) * size.width;
       const outY = (centre.y - point.y) * size.height;
       const length = Math.hypot(outX, outY) || 1;
+      // On a small planet a label beside it would cover it.
+      element.toggleAttribute('data-small', length < SMALL_PLANET);
       element.style.setProperty('--out-x', (outX / length).toFixed(3));
       element.style.setProperty('--out-y', (outY / length).toFixed(3));
     }

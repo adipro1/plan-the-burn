@@ -46,6 +46,7 @@ export const en = {
         'One burn moves the far side of your orbit. Click on your path where the engine should fire.',
       'second-burn':
         'Now one side is right. A second burn at the highest point, the apoapsis, lifts the other side.',
+      'on-target-down': 'That is deep enough to burn it up. Whenever you are ready.',
       'on-target': 'That is the orbit they asked for. Whenever you are ready.',
       'way-ahead': 'Next burn is lined up with where we really are. You can still change it.',
       'job-good': 'Right where they wanted it. Good work.',
@@ -174,6 +175,8 @@ export const en = {
     history: 'How it was really done',
     source: 'Source',
     inOrbit: 'Your spacecraft',
+    goalAt: (height: string) => `Goal ${height}`,
+    round: 'Round orbit',
     startOver: 'Start over',
     startOverSure: 'Delete this agency?',
     startOverYes: 'Yes, delete it',
@@ -210,6 +213,7 @@ export const en = {
     giveBack: 'Give it back',
     known: 'Known',
     needs: (name: string) => `Needs ${name} first`,
+    more: (points: number) => `${points} more`,
     short: (points: number) => `${points} more points needed`,
     freely: 'You can give research back at any time and get all its points back.',
   },
@@ -247,6 +251,8 @@ export const en = {
     of: (value: string, limit: string) => `${value} of ${limit}`,
     burnTime: 'Engine runs for about',
     error: 'Typical error of a burn',
+    miss: 'Typical miss',
+    missAllowed: 'The job allows',
     power: 'Power lasts',
     needs: (research: string) => `Needs research: ${research}`,
     turn: 'Drag to look around',
@@ -254,6 +260,8 @@ export const en = {
     advice: {
       good: (spare: string) => `This can do the job, with ${spare} to spare.`,
       tight: (spare: string) => `This can do the job, but only ${spare} are left for mistakes.`,
+      inexact:
+        'It has enough Δv, but this guidance will probably miss. Plan a small correction at the end, or take better guidance.',
       weak: (missing: string) => `It is ${missing} short.`,
       heavy: (over: string) => `It is ${over} too heavy for this frame.`,
       expensive: (over: string) => `It costs ${over} too much.`,
@@ -296,8 +304,10 @@ export const en = {
       falls: (minutes: number) => `Falls back into the atmosphere after ${minutes} min.`,
       good: 'This is the orbit they asked for.',
       burnsUp: 'It dives deep enough to burn up. Just what the job asks for.',
-      low: (end: string, height: string, by: string) => `${end} ${height}: ${by} too low.`,
-      high: (end: string, height: string, by: string) => `${end} ${height}: ${by} too high.`,
+      low: (end: string, height: string, best: string, by: string) =>
+        `${end} ${height}. Aim for ${best}: ${by} to go.`,
+      high: (end: string, height: string, best: string, by: string) =>
+        `${end} ${height}. Aim for ${best}: ${by} too high.`,
     },
     problems: {
       'too-many': 'A plan can have five burns at most.',
@@ -372,6 +382,7 @@ export const en = {
     'too-highWhy': 'The push at the top lifted the far side too far. Push a little less.',
     planned: 'Planned',
     flown: 'Flown',
+    goal: 'Goal',
     lowest: 'Lowest',
     highest: 'Highest',
     again: 'Fly again',
@@ -390,12 +401,13 @@ export const en = {
     points: (points: number) => `+${points} research points`,
     pointsNone: 'No new research points. An earlier flight paid at least as much.',
     most: {
-      accuracy: 'Most is lost on accuracy. A small correction at the end would pay off.',
+      accuracy: (off: string) =>
+        `You lost most points on accuracy: ${off} from the perfect height. Better guidance or a finer plan gets closer.`,
       depth: (best: string) =>
-        `Most is lost on accuracy. ${best} would have been the perfect depth.`,
-      propellant: 'Most is lost on propellant. A plan with less Δv would pay off.',
-      budget: 'Most is lost on the budget. A cheaper spacecraft would pay off.',
-      tries: 'Most is lost on tries. Next time you know the way.',
+        `You lost most points on accuracy. ${best} would have been the perfect depth.`,
+      propellant: 'You lost most points on propellant. A plan with less Δv gets more.',
+      budget: 'You lost most points on the budget. A cheaper spacecraft gets more.',
+      tries: 'You lost most points on tries. Next time you know the way.',
     },
   },
   naming: {

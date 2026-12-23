@@ -13,6 +13,9 @@ export function rangeWords({ from, to }: Range): string {
 }
 
 export function goalRows(goal: Goal): { label: string; value: string }[] {
+  // A round orbit has one height, so it is not said twice.
+  if (goal.lowest === goal.highest)
+    return [{ label: en.headquarters.round, value: rangeWords(goal.lowest) }];
   return [
     { label: en.goal.lowest, value: rangeWords(goal.lowest) },
     ...(Number.isFinite(goal.highest.to)
@@ -31,7 +34,9 @@ export function outcomeWords(outcome: Outcome, goal: Goal, minutes: number): str
   const miss = outcome.misses.toSorted((a, b) => Math.abs(b.by) - Math.abs(a.by))[0];
   if (!miss) return verdicts.good;
   const words = miss.by < 0 ? verdicts.low : verdicts.high;
-  return words(en.goal[miss.end], km(outcome[miss.end]), km(Math.max(1, Math.abs(miss.by))));
+  const { best } = goal[miss.end];
+  const off = Math.abs(outcome[miss.end] - best);
+  return words(en.goal[miss.end], km(outcome[miss.end]), km(best), km(Math.max(1, off)));
 }
 
 /** One sentence on where the plan leads, or what is wrong with it. */

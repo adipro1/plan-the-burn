@@ -66,14 +66,16 @@ export function Goals({ visible }: { visible: boolean }) {
   useFrame(() => {
     const { plannedOutcome, flownOutcome, phase } = useFlight.getState();
     const { misses } = (phase === 'done' && flownOutcome) || plannedOutcome;
-    goals.group.visible = visible && !first && approach.clear > 0;
+    // Close to the planet a band would be a grey wall, so it comes last.
+    const clear = Math.max(0, approach.clear * 2 - 1);
+    goals.group.visible = visible && !first && clear > 0;
     for (const { end, fill, edges } of goals.bands) {
       // The band lights up when the path runs through it, on both sides for a round orbit.
       const both = goal.lowest === goal.highest;
       const reached = !misses.some((miss) => both || miss.end === end);
       fill.material.color.copy(reached ? REACHED : EMPTY);
-      fill.material.opacity = (reached ? 0.3 : 0.17) * approach.clear;
-      for (const edge of edges) edge.setOpacity((reached ? 0.9 : 0.5) * approach.clear);
+      fill.material.opacity = (reached ? 0.3 : 0.17) * clear;
+      for (const edge of edges) edge.setOpacity((reached ? 0.9 : 0.5) * clear);
     }
   });
   return <primitive object={goals.group} />;

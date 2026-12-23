@@ -217,10 +217,48 @@
     0 0 6px var(--color-ground),
     0 0 2px var(--color-ground);
 }
+.marker[data-small] .burn-label {
+  left: calc(var(--out-x) * 24px);
+  top: calc(var(--out-y) * 24px);
+  translate: calc(var(--out-x) * 50% - 50%) calc(var(--out-y) * 50% - 50%);
+}
+/* Zero is in the middle, and the bar grows from there. */
 .burn-slider {
-  accent-color: var(--color-plan);
+  appearance: none;
   height: 44px;
   margin: 0;
+  cursor: pointer;
+  background:
+    linear-gradient(var(--color-text)) center / 2px 14px,
+    linear-gradient(var(--color-plan)) var(--bar-at) center / var(--bar) 4px,
+    linear-gradient(rgb(143 146 151 / 0.45)) center / 100% 4px;
+  background-repeat: no-repeat;
+}
+.burn-slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--color-plan);
+}
+.burn-slider::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--color-plan);
+}
+/* Two short choices, of which one is taken. */
+.choice {
+  appearance: none;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid var(--color-muted);
+  border-radius: 50%;
+}
+.choice:checked {
+  border: 5px solid var(--color-text);
 }
 
 /* Keeps text readable over the bright side of the planet. The steps make a fade without an edge. */

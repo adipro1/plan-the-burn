@@ -1,15 +1,21 @@
 import type { CSSProperties } from 'react';
 import { MISSIONS } from '../data/missions.ts';
-import { useFlight } from '../state/flightStore.ts';
+import type { Outcome } from '../game/mission.ts';
+import { type FlightStore, useFlight } from '../state/flightStore.ts';
 import { useGame } from '../state/gameStore.ts';
 import { useSave } from '../state/storage.ts';
 import { en } from '../text/en.ts';
 import { km, metresPerSecond } from './format.ts';
 
+/** After the flight the marks stand on the path that was really flown. */
+function shownOutcome({ phase, flownOutcome, plannedOutcome }: FlightStore): Outcome {
+  return (phase === 'done' && flownOutcome) || plannedOutcome;
+}
+
 /** Small marks on the paths. The 3D scene moves them; see render/Markers. */
 export function PathMarkers() {
-  const lowest = useFlight((s) => km(s.plannedOutcome.lowest));
-  const highest = useFlight((s) => km(s.plannedOutcome.highest));
+  const lowest = useFlight((s) => km(shownOutcome(s).lowest));
+  const highest = useFlight((s) => km(shownOutcome(s).highest));
   const untouched = useFlight((s) => !s.burns[0]?.push);
   const first = useFlight((s) => s.mission.placedBurn !== undefined);
   // Burning up is not a danger when it is the job.
@@ -102,9 +108,9 @@ function BurnMarkers() {
                 className={`pull-from ${editing ? 'pull-grip pointer-events-auto cursor-move' : ''}`}
               />
             </div>
-            <span className="burn-label rounded-sm bg-ground/70 px-1 font-mono text-sm tabular-nums">
-              {i + 1}
-              {push !== 0 && <span className="text-plan"> {metresPerSecond(Math.abs(push))}</span>}
+            <span className="burn-label rounded-sm bg-ground/70 px-1 text-center font-mono text-sm leading-tight tabular-nums">
+              <span className="block font-sans text-xs">{en.planner.burn(i + 1)}</span>
+              {push !== 0 && <span className="text-plan">{metresPerSecond(Math.abs(push))}</span>}
             </span>
           </div>
         );
@@ -117,8 +123,14 @@ function BurnMarkers() {
 export function FleetMarkers() {
   const results = useSave((s) => s.results);
   const job = useGame((s) => s.job);
+  const { highest } = job.standard.goal;
   return (
     <>
+      <div className="marker text-muted" data-marker="home-goal" hidden>
+        <span className="mark-label text-xs">
+          {en.headquarters.goalAt(km(Number.isFinite(highest.to) ? highest.best : 60))}
+        </span>
+      </div>
       {MISSIONS.filter(({ id }) => results[id]?.orbit).map(({ id }) => (
         <div
           key={id}
@@ -126,8 +138,8 @@ export function FleetMarkers() {
           data-marker={`fleet-${id}`}
           hidden
         >
-          <svg viewBox="-8 -8 16 16" className="mark size-3 fill-text">
-            <circle r="5" />
+          <svg viewBox="-8 -8 16 16" className="mark size-3.5 fill-text stroke-ground stroke-3">
+            <circle r="6" paintOrder="stroke" />
           </svg>
           <span className="mark-label text-xs">{en.missions[id].name}</span>
         </div>

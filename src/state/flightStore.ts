@@ -44,6 +44,8 @@ export interface FlightStore {
   readonly flown: Trajectory | null;
   readonly flownOutcome: Outcome | null;
   readonly score: Score | null;
+  /** Where the plan led when the player last committed to it. */
+  readonly promised: Outcome | null;
   /** In flight: time stands still and the burns that are left can be changed. */
   readonly correcting: boolean;
   /** Burns that have already started. They cannot be changed any more. */
@@ -162,6 +164,7 @@ function start(mission: Mission, ambitious: boolean, design: Design) {
   const craft = { mission, ambitious, terms, design, setup: missionSetup(mission, design) };
   return {
     ...craft,
+    promised: null,
     ...plan(craft, firstBurns(mission), 0, 0),
     phase: 'planning' as Phase,
     selected: 0,
@@ -216,6 +219,7 @@ export const useFlight = create<FlightStore>()((set, get) => {
       clock.t = Math.min(flight.t, really.flown.end.t);
       const started = startedBurns(really.flown);
       set({
+        promised: plan(get(), burns, 0, 0).plannedOutcome,
         ...plan(get(), burns, started, clock.t),
         ...really,
         started,
@@ -263,6 +267,7 @@ export const useFlight = create<FlightStore>()((set, get) => {
       if (mission.placedBurn === undefined) change(burns.filter(({ push }) => push !== 0));
       set({
         ...reality(get(), get().burns),
+        promised: get().plannedOutcome,
         phase: 'flying',
         started: 0,
         paused: false,
@@ -286,6 +291,7 @@ export const useFlight = create<FlightStore>()((set, get) => {
       if (!get().correcting || get().problem) return;
       const burns = get().burns.filter(({ push }, i) => i < get().started || push !== 0);
       change(burns);
+      set({ promised: get().plannedOutcome });
       set({ ...reality(get(), get().burns), correcting: false, paused: false, chosenWarp: null });
       remember();
     },

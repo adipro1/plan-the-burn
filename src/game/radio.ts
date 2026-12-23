@@ -19,6 +19,7 @@ export const SPEAKERS = {
   'first-burn': 'reyes',
   'second-burn': 'reyes',
   'on-target': 'marlow',
+  'on-target-down': 'marlow',
   'way-ahead': 'lindqvist',
   'job-good': 'marlow',
   'job-falls': 'marlow',

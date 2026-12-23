@@ -30,7 +30,13 @@ function talkAboutJob(radio: Radio, now: number, flights: number): void {
     if (mission.placedBurn !== undefined) return;
     if (burns.length === 0 && now > HELP_AFTER) radio.say('first-burn', calls['first-burn']);
     const { misses, verdict } = plannedOutcome;
-    if (verdict === 'good' && !problem) radio.say('on-target', calls['on-target']);
+    if (verdict === 'good' && !problem) {
+      const down = mission.standard.goal.lowest.from === -Infinity;
+      radio.say(
+        down ? 'on-target-down' : 'on-target',
+        calls[down ? 'on-target-down' : 'on-target'],
+      );
+    }
     // One end is right and the other is not: that needs a burn on the other side.
     const round = mission.standard.goal.lowest === mission.standard.goal.highest;
     if (round && burns.length === 1 && burns[0]?.push && !planned.over && misses.length === 1)

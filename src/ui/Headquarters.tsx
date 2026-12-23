@@ -6,6 +6,7 @@ import { hindrance, isOpen, points } from '../game/agency.ts';
 import { pointsFor } from '../game/score.ts';
 import { useGame } from '../state/gameStore.ts';
 import { sidePanels } from '../state/scene.ts';
+import type { Save } from '../game/save.ts';
 import { useSave } from '../state/storage.ts';
 import { en } from '../text/en.ts';
 import { Credits } from './Credits.tsx';
@@ -21,8 +22,8 @@ const { setAmbitious, accept, learn, forget } = useGame.getState();
 export function Headquarters() {
   const agency = useSave((s) => s.agency);
   const left = useSave((s) => points(s).left);
-  const [view, setView] = useState<'jobs' | 'research'>('jobs');
-  const [node, setNode] = useState<ResearchId>('s1');
+  const view = useGame((s) => s.view);
+  const node = useGame((s) => s.node);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
   useEffect(() => {
@@ -51,7 +52,7 @@ export function Headquarters() {
               type="button"
               role="tab"
               aria-selected={view === one}
-              onClick={() => setView(one)}
+              onClick={() => useGame.setState({ view: one })}
               className="-mb-px min-h-11 border-b-2 border-transparent text-muted hover:text-text aria-selected:border-text aria-selected:text-text"
             >
               {en.headquarters[one]}
@@ -59,7 +60,11 @@ export function Headquarters() {
           ))}
         </div>
         <div className="-mx-3 min-h-0 flex-1 overflow-y-auto py-2">
-          {view === 'jobs' ? <Jobs /> : <ResearchList chosen={node} onChoose={setNode} />}
+          {view === 'jobs' ? (
+            <Jobs />
+          ) : (
+            <ResearchList chosen={node} onChoose={(chosen) => useGame.setState({ node: chosen })} />
+          )}
         </div>
         <Footer />
       </section>
@@ -158,8 +163,8 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
 function Detail({ action, children }: { action: ReactNode; children: ReactNode }) {
   return (
     <>
-      <div className="min-h-0 flex-1 overflow-y-auto p-7 pb-4">{children}</div>
-      <div className="border-t border-muted/20 px-7 py-5">{action}</div>
+      <div className="min-h-0 flex-1 overflow-y-auto p-5 pb-4 xl:p-7 xl:pb-4">{children}</div>
+      <div className="border-t border-muted/20 px-5 py-4 xl:px-7">{action}</div>
     </>
   );
 }
@@ -176,9 +181,12 @@ function Job() {
     <Detail
       action={
         open ? (
-          <MainButton onClick={accept}>
-            {job.placedBurn === undefined ? text.design : text.fly}
-          </MainButton>
+          <>
+            {job.ambitious && <Terms job={job} ambitious={ambitious} onChange={setAmbitious} />}
+            <MainButton onClick={accept}>
+              {job.placedBurn === undefined ? text.design : text.fly}
+            </MainButton>
+          </>
         ) : (
           <p className="text-muted">{job.after && text.lockedBy(en.missions[job.after].name)}</p>
         )
@@ -189,9 +197,10 @@ function Job() {
       <PartPicture
         slot="payload"
         part={job.id}
-        className="mx-auto mt-2 size-[clamp(6rem,24vh,13rem)]"
+        className="mx-auto mt-2 size-[clamp(5rem,20vh,12rem)]"
       />
-      <p className="mt-2">{words.brief}</p>
+      <p className="mt-2">{words.goal}</p>
+      <p className="mt-2 text-sm text-muted">{words.brief}</p>
       <dl className="mt-5 border-t border-muted/20 text-sm">
         {goalRows(terms.goal).map(({ label, value }) => (
           <Fact key={label} label={label}>
@@ -205,7 +214,6 @@ function Job() {
           {text.paysPoints(pointsFor(job, ambitious, 0), pointsFor(job, ambitious, 100))}
         </Fact>
       </dl>
-      {job.ambitious && <Terms job={job} ambitious={ambitious} onChange={setAmbitious} />}
       {results[job.id] && (
         <details className="mt-8 border-t border-muted/25 pt-3 text-sm">
           <summary className="min-h-8 cursor-pointer">{text.history}</summary>
@@ -236,28 +244,25 @@ function Terms({
   const text = en.headquarters;
   const exact = job.ambitious?.goal !== job.standard.goal && job.id !== 'clean-sweep';
   return (
-    <fieldset className="mt-6">
+    <fieldset className="mb-4">
       <legend className="sr-only">{text.terms}</legend>
-      {[false, true].map((one) => (
-        <label
-          key={String(one)}
-          className="flex cursor-pointer gap-3 rounded-sm px-2 py-2 has-checked:bg-text/10"
-        >
-          <input
-            type="radio"
-            name="terms"
-            checked={ambitious === one}
-            onChange={() => onChange(one)}
-            className="mt-1.5 accent-text"
-          />
-          <span>
+      <div className="flex gap-6">
+        {[false, true].map((one) => (
+          <label key={String(one)} className="flex min-h-11 cursor-pointer items-center gap-2">
+            <input
+              type="radio"
+              name="terms"
+              checked={ambitious === one}
+              onChange={() => onChange(one)}
+              className="choice"
+            />
             {one ? text.ambitious : text.standard}
-            <span className="block text-sm text-muted">
-              {!one ? text.standardWhy : exact ? text.ambitiousWhy : text.ambitiousWhyBudget}
-            </span>
-          </span>
-        </label>
-      ))}
+          </label>
+        ))}
+      </div>
+      <p className="min-h-10 text-sm text-muted">
+        {!ambitious ? text.standardWhy : exact ? text.ambitiousWhy : text.ambitiousWhyBudget}
+      </p>
     </fieldset>
   );
 }
@@ -269,7 +274,8 @@ function ResearchList({
   chosen: ResearchId;
   onChoose: (id: ResearchId) => void;
 }) {
-  const research = useSave((s) => s.research);
+  const save = useSave();
+  const { left } = points(save);
   return (
     <>
       {Object.entries(FIELDS).map(([field, nodes]) => (
@@ -287,7 +293,8 @@ function ResearchList({
                 note={opened(id)
                   .map(({ slot, id: part }) => partName(slot, part))
                   .join(', ')}
-                state={research.includes(id) ? en.research.known : RESEARCH[id].cost}
+                state={priceOf(id, save, left)}
+                dim={hindrance(id, save) === 'order' || hindrance(id, save) === 'points'}
               />
             </div>
           ))}
@@ -295,6 +302,20 @@ function ResearchList({
       ))}
     </>
   );
+}
+
+/** What a piece of research costs, and what is still in the way. */
+function priceOf(id: ResearchId, save: Pick<Save, 'results' | 'research'>, left: number) {
+  const { cost, requires } = RESEARCH[id];
+  const problem = hindrance(id, save);
+  if (problem === 'known') return en.research.known;
+  if (problem === 'order' && requires)
+    return (
+      <span className="font-sans">
+        {en.headquarters.lockedBy(en.research.nodes[requires].name)}
+      </span>
+    );
+  return problem === 'points' ? en.research.more(cost - left) : cost;
 }
 
 /** The parts that one piece of research opens. */

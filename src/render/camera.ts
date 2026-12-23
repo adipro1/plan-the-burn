@@ -45,6 +45,8 @@ const FILM_END = { right: 2.1e-7, rightOnTall: -1.8e-7, up: 1.3e-7 };
 /** Seconds in which the film melts into the flight. The panel waits for that. */
 const DISSOLVE = 0.7;
 const BURN_VIEW = { height: 1.5e-5, sideways: -0.62, upwards: 0.2 };
+/** The player's own spacecraft fills more of the picture. */
+const OWN_BURN_VIEW = { height: 0.95e-5, sideways: -0.62, upwards: 0.2 };
 /** Behind the agency's name: the craft against the sunrise it flies towards. */
 const SUNRISE_VIEW = { height: 1.35e-5, sideways: -1.43, upwards: 0.1 };
 /** A phone sees less to the sides, so it looks closer to the Sun. */
@@ -352,7 +354,8 @@ export class CameraDriver {
       this.#near = view;
       close = true;
     } else if (phase === 'flying' && soon) {
-      if (this.#zoom > 0.5) this.#near = BURN_VIEW;
+      if (this.#zoom > 0.5)
+        this.#near = mission.placedBurn === undefined ? OWN_BURN_VIEW : BURN_VIEW;
       this.#hold = FOLLOW_AFTER;
       close = true;
     } else if (phase === 'planning' && this.#near !== ARRIVAL) {
@@ -369,7 +372,9 @@ export class CameraDriver {
     else if (this.#hold > 0) this.#hold -= seconds;
     else this.#zoom = Math.min(1, this.#zoom + seconds / BACK_AWAY);
     approach.arrived = this.#zoom > 0.93;
-    approach.clear = stage === 'founded' ? 0 : smooth((this.#zoom - 0.62) / 0.36);
+    // On later flights the path shows early, so that a lone arrow is never all there is to see.
+    const from = mission.placedBurn === undefined ? 0.4 : 0.62;
+    approach.clear = stage === 'founded' ? 0 : smooth((this.#zoom - from) / 0.36);
     if (this.#zoom === 1) return far;
 
     const { state } = stateAt(flown ?? planned, clock.t);

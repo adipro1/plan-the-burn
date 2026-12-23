@@ -9,11 +9,12 @@ import { scene, sidePanels, workshopCamera } from '../state/scene.ts';
 import { useSave } from '../state/storage.ts';
 import { en } from '../text/en.ts';
 import { MainButton, SideButton } from './MainButton.tsx';
-import { degrees, duration, kg, metresPerSecond, percent } from './format.ts';
+import { typicalMiss } from '../game/miss.ts';
+import { degrees, duration, kg, km, metresPerSecond, percent } from './format.ts';
 import { PartPicture, partName, partSpec } from './parts.tsx';
 
 // What the player can do never changes, so nothing has to watch it.
-const { chooseSlot, choosePart, fly, goToHeadquarters } = useGame.getState();
+const { chooseSlot, choosePart, fly, goToHeadquarters, study } = useGame.getState();
 
 /** A tank with less than this to spare is worth a warning, share of the need. */
 const TIGHT = 0.1;
@@ -135,8 +136,10 @@ function SlotParts({ slot }: { slot: Slot }) {
         <div role="radiogroup" aria-label={en.parts.slots[slot]} className="pb-3">
           {parts.map(([id, { mass, cost, needs }]) => {
             const locked = needs !== undefined && !research.includes(needs);
+            // A locked part has nothing to choose, but a way to what it needs.
+            const Row = locked ? 'div' : 'label';
             return (
-              <label
+              <Row
                 key={id}
                 className={`part flex items-center gap-3 rounded-sm px-2 py-1 ${locked ? '' : 'cursor-pointer hover:bg-text/5'} has-checked:bg-text/10 has-focus-visible:outline-2`}
               >
@@ -159,7 +162,17 @@ function SlotParts({ slot }: { slot: Slot }) {
                     {partName(slot, id)}
                   </span>
                   <span className="block text-xs text-muted">
-                    {locked ? en.workshop.needs(en.research.nodes[needs].name) : partSpec(slot, id)}
+                    {locked ? (
+                      <button
+                        type="button"
+                        onClick={() => study(needs)}
+                        className="-my-2 py-2 text-left underline underline-offset-4 hover:text-text"
+                      >
+                        {en.workshop.needs(en.research.nodes[needs].name)}
+                      </button>
+                    ) : (
+                      partSpec(slot, id)
+                    )}
                   </span>
                 </span>
                 <span className="text-right font-mono text-xs text-muted tabular-nums">
@@ -168,7 +181,7 @@ function SlotParts({ slot }: { slot: Slot }) {
                   </span>
                   {kg(mass)}
                 </span>
-              </label>
+              </Row>
             );
           })}
         </div>
@@ -181,7 +194,9 @@ function Numbers() {
   const job = useGame((s) => s.job);
   const design = useGame((s) => s.design);
   const ambitious = useGame((s) => s.ambitious);
-  const cap = ((ambitious && job.ambitious) || job.standard).cap;
+  const { cap, goal } = (ambitious && job.ambitious) || job.standard;
+  const expected = typicalMiss(job, design, goal);
+  const inexact = expected !== null && expected.miss > expected.allowed * 0.8;
   const result = performance(job, design, cap);
   const guidance = CATALOGUE.guidance[design.guidance];
   const text = en.workshop;
@@ -218,12 +233,20 @@ function Numbers() {
         <Line label={text.error}>
           {percent(guidance.cutoff)}, {degrees(guidance.pointing)}
         </Line>
+        {expected && (
+          <>
+            <Line label={text.miss}>
+              <span className={inexact ? 'text-danger' : ''}>{km(expected.miss)}</span>
+            </Line>
+            <Line label={text.missAllowed}>{km(expected.allowed)}</Line>
+          </>
+        )}
         <Line label={text.power}>
           {Number.isFinite(result.endurance) ? duration(result.endurance) : en.parts.powerEndless}
         </Line>
       </dl>
       <p className="mt-6 min-h-18" aria-live="polite" data-testid="advice">
-        <Advice result={result} />
+        <Advice result={result} inexact={inexact} />
       </p>
       <div className="mt-2 flex flex-wrap gap-3">
         <MainButton onClick={fly} disabled={!canFly(result)} quiet={weak}>
@@ -286,13 +309,14 @@ function Line({ label, children }: { label: string; children: ReactNode }) {
 }
 
 /** Whether the craft can do the job, and if not, the one change that helps. */
-function Advice({ result }: { result: Performance }) {
+function Advice({ result, inexact }: { result: Performance; inexact: boolean }) {
   const job = useGame((s) => s.job);
   const design = useGame((s) => s.design);
   const research = useSave((s) => s.research);
   const { advice } = en.workshop;
   const { problems, deltaV, need, cap } = result;
   if (problems.length === 0) {
+    if (inexact) return advice.inexact;
     const spare = metresPerSecond(deltaV - need);
     return deltaV < need * (1 + TIGHT) ? advice.tight(spare) : advice.good(spare);
   }

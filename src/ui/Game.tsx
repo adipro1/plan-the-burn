@@ -16,6 +16,7 @@ import { RadioPanel } from './RadioPanel.tsx';
 import { ResultPanel } from './ResultPanel.tsx';
 import { SoundButton } from './SoundButton.tsx';
 import { Telemetry } from './Telemetry.tsx';
+import { goalRows } from './words.ts';
 import { TimePanel } from './TimePanel.tsx';
 import { TitleScreen } from './TitleScreen.tsx';
 import { play } from './sound.ts';
@@ -123,13 +124,25 @@ function useMeasure(height: RefObject<number>) {
 
 function FlightHeader() {
   const id = useFlight((s) => s.mission.id);
+  const later = useFlight((s) => s.mission.placedBurn === undefined);
+  const goal = useFlight((s) => s.terms.goal);
   return (
     <header className="shade pointer-events-none absolute inset-x-0 top-0 p-4 md:right-auto md:w-80 md:p-5">
       <h1 className="text-lg font-medium">{en.missions[id].name}</h1>
       <p className="mt-0.5 pr-10 text-xs text-muted md:mt-1 md:max-w-52 md:pr-0 md:text-sm">
         {en.missions[id].goal}
       </p>
-      <div className="mt-2 md:mt-6">
+      {later && (
+        <dl className="mt-3 hidden text-sm md:block">
+          {goalRows(goal).map(({ label, value }) => (
+            <div key={label}>
+              <dt className="text-xs text-muted">{label}</dt>
+              <dd className="font-mono tabular-nums">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      <div className="mt-2 md:mt-5">
         <Telemetry />
       </div>
     </header>

@@ -14,6 +14,8 @@ import { lessMotion } from './motion.ts';
 import { KM } from './scale.ts';
 
 const POINTS = 361;
+/** The mark that names the goal of the chosen job. It stands still on the right of the picture. */
+export const goalMark: { at: Vectors | null } = { at: null };
 /** How much faster than real time the agency's craft move at headquarters. */
 const PACE = 60;
 
@@ -31,23 +33,20 @@ export function Fleet({ visible }: { visible: boolean }) {
   const results = useSave((s) => s.results);
   const job = useGame((s) => s.job);
   const ambitious = useGame((s) => s.ambitious);
-  const members = useMemo(() => {
+  const { members, group } = useMemo(() => {
     const all: Member[] = [];
     for (const { id } of MISSIONS) {
       const orbit = results[id]?.orbit;
       if (orbit) all.push(createMember(id, orbit));
     }
-    return all;
+    const lines = new Group();
+    for (const { line } of all) lines.add(line);
+    return { members: all, group: lines };
   }, [results]);
   const goals = useMemo(
     () => createGoals(((ambitious && job.ambitious) || job.standard).goal),
     [job, ambitious],
   );
-  const group = useMemo(() => {
-    const all = new Group();
-    for (const { line } of members) all.add(line);
-    return all;
-  }, [members]);
   useEffect(() => () => disposeGoals(goals), [goals]);
   useEffect(
     () => () => {
@@ -58,10 +57,14 @@ export function Fleet({ visible }: { visible: boolean }) {
   );
   useFrame(({ clock }) => {
     if (!visible) return;
+    const { highest, lowest } = ((ambitious && job.ambitious) || job.standard).goal;
+    const height = EARTH.radius + (Number.isFinite(highest.to) ? highest.best : lowest.to);
+    // Low goals run into the planet, and their name would stand on it.
+    goalMark.at = height > EARTH.radius + 150 ? { x: 0, y: -height, vx: 1, vy: 0 } : null;
     const t = lessMotion.matches ? 0 : clock.elapsedTime * PACE;
     for (const { id, start, line } of members) {
       fleet.set(id, coast(EARTH.mu, start, t));
-      line.setOpacity(id === job.id ? 1 : 0.6);
+      line.setOpacity(id === job.id ? 1 : 0.75);
     }
   });
   return (
@@ -75,7 +78,7 @@ export function Fleet({ visible }: { visible: boolean }) {
 function createMember(id: MissionId, [x, y, vx, vy]: NonNullable<SavedResult['orbit']>): Member {
   const start = { x, y, vx, vy };
   const { period } = conic(EARTH.mu, start);
-  const line = new PathLine(POINTS, { color: '#e8e6e1', width: 1.5 });
+  const line = new PathLine(POINTS, { color: '#e8e6e1', width: 2 });
   const positions = new Float32Array(POINTS * 3);
   const lap = Number.isFinite(period) ? period : 86400;
   for (let i = 0; i < POINTS; i++) {
