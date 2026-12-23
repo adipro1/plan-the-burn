@@ -160,7 +160,7 @@ export function stepText(step: Step): { text: string; about?: string; button: st
     case 'research':
       return { text: 'Your scientists are free', button: 'Choose a project' };
     case 'design':
-      return { text: 'Design the satellite for your job', button: 'Open the drawing' };
+      return { text: 'Build the satellite for your job', button: 'Open the workshop' };
     case 'finish':
       return { text: 'Your satellite is ready', button: 'Test or launch it' };
     case 'free':
@@ -188,7 +188,7 @@ export const lessonText = {
   design: {
     title: 'Design the satellite',
     text: 'Three parts are enough for this one.',
-    button: 'Open the drawing',
+    button: 'Open the workshop',
     parts: {
       antenna: ['It has to call home', 'Fit the antenna'],
       battery: ['It has to work at night too', 'Fit the battery'],
@@ -210,9 +210,11 @@ export const lessonText = {
 
 export const agencyText = {
   stage: 'Rough game',
+  /** The player's co-founder, who explains things. */
+  toni: 'Toni',
   start: {
-    title: 'This field is yours',
-    text: 'Turn it into a space agency.',
+    title: 'We bought a field',
+    text: 'You, me and my aunt’s savings. Let’s put something in space.',
     name: 'What is your agency called?',
     suggestion: 'Open Sky',
     difficulty: 'Difficulty',

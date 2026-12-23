@@ -8,7 +8,24 @@ interface Look {
   readonly front: string;
   readonly glasses?: boolean;
   readonly beard?: string;
+  readonly headset?: boolean;
 }
+
+/** How somebody feels about what is happening. */
+export type Mood = 'calm' | 'happy' | 'worried' | 'angry';
+
+const MOUTHS: Readonly<Record<Mood, string>> = {
+  calm: 'M43.5 66.5 q6.5 4 13 0',
+  happy: 'M41 64 q9 11 18 0 z',
+  worried: 'M44 69 q6 -5 12 0',
+  angry: 'M43 68 q7 -3 14 0',
+};
+const BROWS: Readonly<Record<Mood, string>> = {
+  calm: 'M35.5 43.5 q5 -3 9.5 -0.5 M55 43 q4.5 -2.5 9.5 0.5',
+  happy: 'M35 41.5 q5 -4 10 -1 M55 40.5 q5 -3 10 1',
+  worried: 'M35 44 q5 -2 9.5 -4.5 M55.5 39.5 q4.5 2.5 9.5 4.5',
+  angry: 'M35 40.5 q5 1 10 4 M55 44.5 q5 -3 10 -4',
+};
 
 const SHORT =
   'M27 44 C24 22 38 14 51 15 C66 15 77 25 73 45 C70 37 66 31 58 30 C46 33 34 31 27 44 Z';
@@ -27,6 +44,8 @@ const FULL_BEARD =
   'M29 52 C30 74 40 81 50 81 C60 81 70 74 71 52 C68 60 62 62 50 61 C38 62 32 60 29 52 Z';
 
 const LOOKS: Readonly<Record<string, Look>> = {
+  // The player's co-founder, who is always there.
+  toni: { skin: '#d9a27a', hair: '#e0572f', shirt: '#25466f', front: SIDE, headset: true },
   'portrait-01': { skin: '#7a4a32', hair: '#1d1614', shirt: '#2f5d62', back: BUN, front: CROPPED },
   'portrait-02': {
     skin: '#e9c0a0',
@@ -74,7 +93,7 @@ const LOOKS: Readonly<Record<string, Look>> = {
 };
 
 /** The picture on the badge of a leader. */
-export function Face({ portrait }: { portrait: string }) {
+export function Face({ portrait, mood = 'calm' }: { portrait: string; mood?: Mood }) {
   const look = LOOKS[portrait];
   if (!look) return null;
   const { skin, hair, shirt } = look;
@@ -102,12 +121,7 @@ export function Face({ portrait }: { portrait: string }) {
       />
       {look.beard && <path d={look.beard} fill={hair} />}
       <path d={look.front} fill={hair} />
-      <path
-        d="M35.5 43.5 q5 -3 9.5 -0.5 M55 43 q4.5 -2.5 9.5 0.5"
-        fill="none"
-        stroke={hair}
-        strokeWidth="2.4"
-      />
+      <path d={BROWS[mood]} fill="none" stroke={hair} strokeWidth="2.4" />
       <circle cx="40.5" cy="49.5" r="2.3" fill="#1c1a1a" />
       <circle cx="59.5" cy="49.5" r="2.3" fill="#1c1a1a" />
       <path
@@ -118,12 +132,19 @@ export function Face({ portrait }: { portrait: string }) {
         strokeWidth="1.8"
       />
       <path
-        d="M43.5 66.5 q6.5 4 13 0"
-        fill="none"
+        d={MOUTHS[mood]}
+        fill={mood === 'happy' ? '#fff' : 'none'}
         stroke="#5e2a22"
         strokeWidth="2"
         strokeLinecap="round"
       />
+      {look.headset && (
+        <g fill="none" stroke="#10182a" strokeWidth="4" strokeLinecap="round">
+          <path d="M26 48 C24 6 76 6 74 48" />
+          <path d="M27 56 C27 70 34 74 42 74" strokeWidth="2.4" />
+          <path d="M26 45 v13 M74 45 v13" strokeWidth="8" />
+        </g>
+      )}
       {look.glasses && (
         <g fill="none" stroke="#20282b" strokeWidth="1.8">
           <rect x="33" y="44" width="14.5" height="11" rx="4" />

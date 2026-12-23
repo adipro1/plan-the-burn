@@ -6,7 +6,9 @@ import type { Contract } from '../../game/company/state.ts';
 import { doIt, open } from '../../state/agencyStore.ts';
 import { agencyText, clientName, missionText, technologyText } from '../../text/agency.ts';
 import { million, pay } from '../format.ts';
+import { MainButton } from '../MainButton.tsx';
 import { jobName } from './names.ts';
+import { Patch } from './Patch.tsx';
 import { Heading, Row, Sheet, Small, useCompany } from './parts.tsx';
 
 const text = agencyText.jobs;
@@ -21,7 +23,7 @@ export function JobsSheet() {
   const later = offers.filter((contract) => missing(contract).length > 0);
   const waiting = openJobs(company);
   return (
-    <Sheet title={agencyText.screens.jobs}>
+    <Sheet icon="jobs" title={agencyText.screens.jobs}>
       {signed.length > 0 && (
         <>
           <Heading>{text.signed}</Heading>
@@ -31,8 +33,9 @@ export function JobsSheet() {
               const left = (contract.deadline ?? company.day) - company.day;
               return (
                 <Row key={contract.id}>
-                  <div className="flex items-center justify-between gap-4">
-                    <div>
+                  <div className="flex items-center gap-4">
+                    <Patch mission={contract.mission} />
+                    <div className="min-w-0 flex-1">
                       <p className="text-lg font-medium">{jobName(contract)}</p>
                       <p className={left < 0 ? 'text-danger' : 'text-muted'}>
                         {needed > 1 && `${text.progress(done, needed)}, `}
@@ -40,9 +43,9 @@ export function JobsSheet() {
                       </p>
                     </div>
                     {waiting.includes(contract) ? (
-                      <Small onClick={() => open('craft', { designing: contract.id })}>
+                      <MainButton onClick={() => open('craft', { designing: contract.id })}>
                         {text.design}
-                      </Small>
+                      </MainButton>
                     ) : (
                       <p className="text-muted">{text.working}</p>
                     )}
@@ -66,18 +69,23 @@ export function JobsSheet() {
           <ul>
             {later.map((contract) => (
               <Row key={contract.id}>
-                <p className="flex justify-between gap-4 font-medium">
-                  <span>{missionText(contract.mission).name}</span>
-                  <span>{million(contract.pay)}</span>
-                </p>
-                {contract.mission === MILESTONE && <p>{text.goalText}</p>}
-                <p className="text-muted">
-                  {text.missing(
-                    missing(contract)
-                      .map((one) => technologyText(one).name.toLowerCase())
-                      .join(', '),
-                  )}
-                </p>
+                <div className="flex gap-4">
+                  <Patch mission={contract.mission} />
+                  <div className="flex-1">
+                    <p className="flex justify-between gap-4 text-lg font-medium">
+                      <span>{missionText(contract.mission).name}</span>
+                      <span className="text-foil">{million(contract.pay)}</span>
+                    </p>
+                    {contract.mission === MILESTONE && <p>{text.goalText}</p>}
+                    <p className="text-sm text-muted">
+                      {text.missing(
+                        missing(contract)
+                          .map((one) => technologyText(one).name.toLowerCase())
+                          .join(', '),
+                      )}
+                    </p>
+                  </div>
+                </div>
               </Row>
             ))}
           </ul>
@@ -92,23 +100,27 @@ function Offer({ contract }: { contract: Contract }) {
   const { name, text: about } = missionText(contract.mission);
   return (
     <Row>
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <p className="text-lg font-medium">{name}</p>
-          <p className="text-muted">{clientName(contract.client)}</p>
+      <div className="flex gap-4">
+        <Patch mission={contract.mission} size={72} />
+        <div className="min-w-0 flex-1">
+          <p className="flex justify-between gap-3 text-lg font-medium">
+            <span>{name}</span>
+            <span className="text-xl text-foil">{million(contract.pay)}</span>
+          </p>
+          <p className="text-sm text-muted">{clientName(contract.client)}</p>
+          <p className="mt-1">{about}</p>
         </div>
-        <Small onClick={() => doIt(sign(contract.id))}>{text.sign}</Small>
       </div>
-      <p className="mt-2">{about}</p>
-      <p className="mt-2 flex justify-between gap-4 font-medium">
-        <span>
+      <div className="mt-3 flex items-end justify-between gap-4">
+        <p className="text-sm text-muted">
           {(mission.flights > 1 ? text.each : text.pay)(
             million(contract.pay * ADVANCE),
             million((contract.pay * (1 - ADVANCE)) / mission.flights),
           )}
-        </span>
-        <span className="shrink-0 font-normal text-muted">{text.days(contract.days)}</span>
-      </p>
+          <span className="block">{text.days(contract.days)}</span>
+        </p>
+        <Small onClick={() => doIt(sign(contract.id))}>{text.sign}</Small>
+      </div>
       {mission.ownIncome !== null && <p>{text.keeps(pay(mission.ownIncome))}</p>}
     </Row>
   );

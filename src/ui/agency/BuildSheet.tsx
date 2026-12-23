@@ -44,7 +44,7 @@ export function BuildSheet({ visit }: { visit: (plot: number) => void }) {
     else open(null, { placing: kind });
   };
   return (
-    <Sheet title={agencyText.screens.build}>
+    <Sheet icon="build" title={agencyText.screens.build}>
       <ul>
         {kinds.map((kind) => {
           const { name, text: about } = buildingText(kind);

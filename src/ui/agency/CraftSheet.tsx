@@ -32,7 +32,7 @@ export function CraftSheet() {
     return <Designer key={contract.id} contract={contract} />;
   const crafts = company.crafts.filter((craft) => craft.stage !== 'gone');
   return (
-    <Sheet title={agencyText.screens.craft}>
+    <Sheet icon="craft" title={agencyText.screens.craft}>
       {jobs.length === 0 && crafts.length === 0 && <p>{text.none}</p>}
       <ul>
         {crafts

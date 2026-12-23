@@ -16,7 +16,7 @@ export function MoneySheet() {
     if (day >= company.day - DAYS) sums.set(kind, (sums.get(kind) ?? 0) + amount);
   const lines = [...sums].toSorted(([, x], [, y]) => y - x);
   return (
-    <Sheet title={agencyText.screens.money}>
+    <Sheet icon="money" title={agencyText.screens.money}>
       <Facts
         list={[
           [

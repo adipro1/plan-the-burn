@@ -21,6 +21,7 @@ import { Badge } from './Badge.tsx';
 import { buildDesign, freshName, priceOfPlan } from './plan.ts';
 import { SatelliteDrawing } from './SatelliteDrawing.tsx';
 import { useCompany, WorkBar } from './parts.tsx';
+import { Talk } from './Talk.tsx';
 
 const PLACE_IN_LIST: Readonly<Record<LessonStep, number>> = {
   hall: 0,
@@ -44,12 +45,10 @@ export function Lesson() {
   if (!step) return null;
   if (step === 'design' && screen === 'craft') return <FirstDesign />;
   return (
-    <section className="guide land-sheet" aria-live="polite">
+    <section key={step} className="guide land-sheet pops" aria-live="polite">
       <Steps step={step} />
-      <div className="px-6 py-5">
-        <Task step={step} company={company} />
-        {why && <p className="mt-3 text-danger">{refusalText(why)}</p>}
-      </div>
+      <Task step={step} company={company} />
+      {why && <p className="px-5 pb-4 text-danger">{refusalText(why)}</p>}
     </section>
   );
 }
@@ -102,10 +101,10 @@ function Task({ step, company }: { step: LessonStep; company: Company }) {
     }
     case 'team':
       return (
-        <>
-          <h1 className="text-xl font-medium">{text.team.title}</h1>
+        <div className="px-5 py-4">
+          <h1 className="text-xl">{text.team.title}</h1>
           <p>{text.team.text}</p>
-          <div className="mt-4 grid grid-cols-2 gap-3">
+          <div className="mt-3 grid grid-cols-2 gap-3">
             {applicantsFor(company, 'assembly')
               .slice(0, 2)
               .map((person) => (
@@ -116,7 +115,7 @@ function Task({ step, company }: { step: LessonStep; company: Company }) {
                 />
               ))}
           </div>
-        </>
+        </div>
       );
     case 'design':
       return (
@@ -158,20 +157,17 @@ function Ask({
   children: React.ReactNode;
 }) {
   return (
-    <>
-      <h1 className="text-xl font-medium">{title}</h1>
-      <p className="mt-1">{about}</p>
-      <div className="mt-4">{children}</div>
-    </>
+    <Talk title={title} text={about}>
+      <div className="mt-3 pb-1">{children}</div>
+    </Talk>
   );
 }
 
 function Wait({ name, left }: { name: string; left: number }) {
   return (
-    <>
-      <h1 className="text-xl font-medium">{name}</h1>
+    <Talk title={name}>
       <WorkBar name={name} left={left} />
-    </>
+    </Talk>
   );
 }
 

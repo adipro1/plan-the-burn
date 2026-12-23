@@ -50,7 +50,11 @@ import { ResearchSheet } from './ResearchSheet.tsx';
 import { StoreSheet } from './StoreSheet.tsx';
 import { jobName } from './names.ts';
 import { buildHall, Lesson } from './Lesson.tsx';
-import { FollowButton, More, Sheet, WorkBar } from './parts.tsx';
+import { answerClicks, play } from './effects.ts';
+import { Face } from './Face.tsx';
+import { Icon } from './Icon.tsx';
+import { Talk } from './Talk.tsx';
+import { FollowButton, More, SCREENS, Sheet, WorkBar } from './parts.tsx';
 
 /** The rented rocket lets go here at the highest. A satellite climbs further by itself, km. */
 const HIGHEST_DROP = 700;
@@ -80,6 +84,8 @@ export function AgencyApp() {
       made.dispose();
     };
   }, []);
+  const page = useRef<HTMLElement>(null);
+  useEffect(() => (page.current ? answerClicks(page.current) : undefined), []);
   useLandSound(stage);
   useKeys(stage);
   const plots = usePlots(company);
@@ -91,7 +97,7 @@ export function AgencyApp() {
   useEffect(() => {
     if (!loaded) return;
     if (mode !== 'land') stage?.cover(0, 0);
-    else if (screen !== null && lesson === null) stage?.cover(440, 0);
+    else if (screen !== null && lesson === null) stage?.cover(456, 0);
     else stage?.cover(0, lesson === null || lesson === 'hall' ? 120 : 210);
     // Closing the screen of a building leaves the building too. The pad has no screen.
     // The first satellite is made in the hall, so the view stays there until it flies.
@@ -104,7 +110,7 @@ export function AgencyApp() {
 
   const playing = loaded && stage !== null && company !== null;
   return (
-    <main className="agency relative h-dvh w-full overflow-hidden select-none">
+    <main ref={page} className="agency relative h-dvh w-full overflow-hidden select-none">
       <canvas ref={canvas} className="block size-full touch-none" aria-label={NEW_NAME} />
       {playing && mode === 'land' && (
         <Tags stage={stage} plots={plots} hovered={hovered} place={place} />
@@ -238,46 +244,46 @@ function Start() {
   const [level, setLevel] = useState<Difficulty>('normal');
   return (
     <form
-      className="guide land-sheet px-7 py-6"
+      className="guide land-sheet pops"
       onSubmit={(event) => {
         event.preventDefault();
         newAgency(name.trim() || start.suggestion, level);
       }}
     >
-      <h1 className="text-2xl font-medium">{start.title}</h1>
-      <p className="mt-1">{start.text}</p>
-      {broken && <p className="mt-2 text-danger">{start.broken}</p>}
-      <div className="mt-5 flex items-end gap-4">
-        <label className="flex-1">
-          {start.name}
-          <input
-            className="land-field mt-1"
-            value={name}
-            maxLength={30}
-            onChange={(event) => setName(event.target.value)}
-          />
-        </label>
-        <MainButton submit>{start.begin}</MainButton>
-      </div>
-      <More label={`${start.difficulty}: ${start.levels[level][0].toLowerCase()}`}>
-        <fieldset className="grid grid-cols-3 gap-4">
-          {(Object.keys(start.levels) as Difficulty[]).map((key) => (
-            <label key={key} className="flex cursor-pointer items-start gap-2">
-              <input
-                type="radio"
-                name="level"
-                className="choice mt-1"
-                checked={level === key}
-                onChange={() => setLevel(key)}
-              />
-              <span>
-                {start.levels[key][0]}
-                <span className="block text-sm text-muted">{start.levels[key][1]}</span>
-              </span>
-            </label>
-          ))}
-        </fieldset>
-      </More>
+      <Talk title={start.title} text={start.text} mood="happy">
+        {broken && <p className="mt-2 text-danger">{start.broken}</p>}
+        <div className="mt-4 flex items-end gap-4">
+          <label className="flex-1">
+            {start.name}
+            <input
+              className="land-field mt-1"
+              value={name}
+              maxLength={30}
+              onChange={(event) => setName(event.target.value)}
+            />
+          </label>
+          <MainButton submit>{start.begin}</MainButton>
+        </div>
+        <More label={`${start.difficulty}: ${start.levels[level][0].toLowerCase()}`}>
+          <fieldset className="grid grid-cols-3 gap-4">
+            {(Object.keys(start.levels) as Difficulty[]).map((key) => (
+              <label key={key} className="flex cursor-pointer items-start gap-2">
+                <input
+                  type="radio"
+                  name="level"
+                  className="choice mt-1"
+                  checked={level === key}
+                  onChange={() => setLevel(key)}
+                />
+                <span>
+                  {start.levels[key][0]}
+                  <span className="block text-sm text-muted">{start.levels[key][1]}</span>
+                </span>
+              </label>
+            ))}
+          </fieldset>
+        </More>
+      </Talk>
     </form>
   );
 }
@@ -314,7 +320,8 @@ function Land({ stage, company }: { stage: LandStage; company: Company }) {
   }, [first, stage]);
   return (
     <>
-      <TopBar company={company} />
+      <Hud company={company} />
+      {!busy && !company.rescue && <Dock company={company} />}
       {result ? (
         <Result stage={stage} flown={false} />
       ) : company.rescue ? (
@@ -365,46 +372,34 @@ function Screens({ screen, stage }: { screen: Screen; stage: LandStage }) {
 
 const SPEEDS: readonly Speed[] = [4, 12];
 
-function TopBar({ company }: { company: Company }) {
+/** The agency and its money on the left, the calendar on the right. They stay all the time. */
+function Hud({ company }: { company: Company }) {
   const state = useAgency();
   const { screen, speed, running } = state;
-  const { bar, screens } = agencyText;
+  const { bar } = agencyText;
   const areas = areasOf(company);
   const held = running && !isRunning(state);
   const toggle = (key: Screen) => open(screen === key ? null : key);
   return (
-    <header className="land-sheet absolute inset-x-0 top-0 flex h-14 items-center gap-6 pr-2 pl-3 whitespace-nowrap">
-      {areas.length === 0 ? (
-        <p className="px-3 text-lg font-medium">{company.name}</p>
-      ) : (
-        <nav className="flex items-center" aria-label={bar.menu}>
-          <p className="mr-3 max-w-44 truncate pl-3 text-lg font-medium">{company.name}</p>
-          {areas.map((key) => (
-            <button
-              key={key}
-              type="button"
-              aria-pressed={screen === key}
-              onClick={() => toggle(key)}
-              className={`land-tab ${screen === key ? 'land-tab-on' : ''}`}
-            >
-              {screens[key]}
-            </button>
-          ))}
-        </nav>
-      )}
-      <button
-        type="button"
-        onClick={() => toggle('money')}
-        className={`land-tab ml-auto text-lg font-medium ${screen === 'money' ? 'land-tab-on' : ''}`}
-        aria-label={`${bar.money}: ${million(company.money)}`}
-        title={bar.money}
-      >
-        {million(company.money)}
-      </button>
-      {areas.length > 0 && (
-        <>
-          <p>{date(company.day)}</p>
-          <div className="flex items-center">
+    <>
+      <header className="land-sheet hud absolute top-4 left-4 whitespace-nowrap">
+        <p className="title max-w-56 truncate px-3 text-lg">{company.name}</p>
+        <button
+          type="button"
+          onClick={() => toggle('money')}
+          className="flex h-10 items-center gap-2 rounded-lg bg-raised pr-4 pl-2 text-lg font-bold hover:bg-line"
+          aria-label={`${bar.money}: ${million(company.money)}`}
+          aria-pressed={screen === 'money'}
+          title={bar.money}
+        >
+          <Icon name="money" className="size-7 text-foil" />
+          <Money value={company.money} />
+        </button>
+      </header>
+      <div className="land-sheet hud absolute top-4 right-4 whitespace-nowrap">
+        {areas.length > 0 && (
+          <>
+            <p className="min-w-28 px-3 text-center font-medium">{date(company.day)}</p>
             <SpeedButton
               name={bar.pause}
               on={!running}
@@ -421,23 +416,73 @@ function TopBar({ company }: { company: Company }) {
                 path={['M7 4l8 6-8 6z', 'M3 4l7 6-7 6zM10 4l7 6-7 6z'][i] ?? ''}
               />
             ))}
-          </div>
-        </>
-      )}
-      <button
-        type="button"
-        aria-label={bar.settings}
-        title={bar.settings}
-        onClick={() => toggle('settings')}
-        className={`land-tab ${screen === 'settings' ? 'land-tab-on' : ''}`}
-      >
-        <svg viewBox="0 0 20 20" className="size-5 fill-none stroke-current stroke-2" aria-hidden>
-          <path d="M2 6h8M15 6h3M2 14h3M10 14h8" />
-          <circle cx="12.5" cy="6" r="2.5" />
-          <circle cx="7.5" cy="14" r="2.5" />
-        </svg>
-      </button>
-    </header>
+          </>
+        )}
+        <button
+          type="button"
+          aria-label={bar.settings}
+          aria-pressed={screen === 'settings'}
+          title={bar.settings}
+          onClick={() => toggle('settings')}
+          className="round-button"
+        >
+          <svg viewBox="0 0 20 20" className="size-5 fill-none stroke-current stroke-2" aria-hidden>
+            <path d="M2 6h8M15 6h3M2 14h3M10 14h8" />
+            <circle cx="12.5" cy="6" r="2.5" />
+            <circle cx="7.5" cy="14" r="2.5" />
+          </svg>
+        </button>
+      </div>
+    </>
+  );
+}
+
+/** The amount runs to its new value, so that a payment can be seen coming in. */
+function Money({ value }: { value: number }) {
+  const element = useRef<HTMLSpanElement>(null);
+  const shown = useRef(value);
+  const [first] = useState(() => million(value));
+  useEffect(() => {
+    const from = shown.current;
+    const change = value - from;
+    if (change > 0.3) play('coin');
+    const start = performance.now();
+    let frame = 0;
+    const step = (now: number) => {
+      const done = Math.min(1, (now - start) / 500);
+      shown.current = from + change * (1 - (1 - done) ** 3);
+      if (element.current) element.current.textContent = million(shown.current);
+      if (done < 1) frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [value]);
+  return <span ref={element}>{first}</span>;
+}
+
+/** Everything the player can do, as big buttons at the bottom. */
+function Dock({ company }: { company: Company }) {
+  const screen = useAgency((s) => s.screen);
+  const areas = areasOf(company);
+  const { bar, screens } = agencyText;
+  if (areas.length === 0) return null;
+  const calls = SCREENS[nextStep(company).kind];
+  return (
+    <nav className="land-sheet dock" aria-label={bar.menu}>
+      {areas.map((key) => (
+        <button
+          key={key}
+          type="button"
+          aria-pressed={screen === key}
+          data-calls={calls === key && screen !== key ? '' : undefined}
+          onClick={() => open(screen === key ? null : key)}
+          className="dock-button"
+        >
+          <Icon name={key} />
+          {screens[key]}
+        </button>
+      ))}
+    </nav>
   );
 }
 
@@ -461,7 +506,7 @@ function SpeedButton({
       aria-pressed={on}
       title={name}
       onClick={onClick}
-      className={`grid h-11 w-10 place-items-center ${on ? (held ? 'text-muted' : 'text-text') : 'text-muted/60 hover:text-text'}`}
+      className={`round-button ${on && held ? 'opacity-60' : ''}`}
     >
       <svg
         viewBox="0 0 20 20"
@@ -498,16 +543,24 @@ function Next({ company, stage }: { company: Company; stage: LandStage }) {
       !company.crafts.some((one) => one.contract === id && one.stage === 'waiting'),
   );
   return (
-    <section className="guide land-sheet px-6 py-5" aria-live="polite">
-      <div className="flex items-center justify-between gap-6">
-        <div>
-          <h1 className="text-xl font-medium">{line}</h1>
-          {about && <p className="mt-1">{about}</p>}
+    <section
+      className="land-sheet absolute top-[84px] left-4 w-[348px] p-4"
+      aria-live="polite"
+      aria-label={line}
+    >
+      <div className="flex items-center gap-3">
+        <span className="size-14 shrink-0 overflow-hidden rounded-full bg-line">
+          <Face portrait="toni" />
+        </span>
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-sky">{agencyText.toni}</p>
+          <h1 className="text-lg">{line}</h1>
         </div>
-        <div className="flex shrink-0 gap-3">
-          {place !== null && <SideButton onClick={() => stage.visit(null)}>{text.back}</SideButton>}
-          <FollowButton step={step} />
-        </div>
+      </div>
+      {about && <p className="mt-2 text-muted">{about}</p>}
+      <div className="mt-3 flex flex-wrap gap-3 empty:hidden">
+        <FollowButton step={step} />
+        {place !== null && <SideButton onClick={() => stage.visit(null)}>{text.back}</SideButton>}
       </div>
       {step.kind === 'wait' && craft?.until != null && (
         <WorkBar name={`${String(craft.id)} ${craft.stage}`} left={craft.until - company.day} />
@@ -529,15 +582,14 @@ function Placing({ kind }: { kind: BuildingKind }) {
   const { where, click, cancel } = agencyText.build;
   const why = useAgency((s) => s.why);
   return (
-    <section className="guide land-sheet px-6 py-5" aria-live="polite">
-      <div className="flex items-center justify-between gap-6">
-        <div>
-          <h1 className="text-xl font-medium">{where(buildingText(kind).name)}</h1>
-          <p className="mt-1">{click}</p>
-        </div>
-        <SideButton onClick={() => open(null)}>{cancel}</SideButton>
-      </div>
-      {why && <p className="mt-3 text-danger">{refusalText(why)}</p>}
+    <section className="guide guide-high land-sheet pops" aria-live="polite">
+      <Talk
+        title={where(buildingText(kind).name)}
+        text={click}
+        aside={<SideButton onClick={() => open(null)}>{cancel}</SideButton>}
+      >
+        {why && <p className="mt-2 text-danger">{refusalText(why)}</p>}
+      </Talk>
     </section>
   );
 }
@@ -628,7 +680,7 @@ function SoundButton() {
       aria-label={label}
       title={label}
       onClick={() => useLand.setState({ muted: !muted })}
-      className={`grid size-11 place-items-center land-panel hover:bg-(--primer-deep)`}
+      className="round-button land-panel"
     >
       <svg
         viewBox="0 0 20 20"
@@ -665,21 +717,25 @@ function Loading({ failed }: { failed: boolean }) {
 function Ready({ stage }: { stage: LandStage }) {
   const first = useAgency((s) => s.company?.reports.length === 0);
   return (
-    <section className="guide land-sheet flex items-center justify-between gap-6 px-6 py-5">
-      <h1 className="text-xl font-medium">{text.launch.ready}</h1>
-      <div className="flex shrink-0 gap-3">
-        {!first && (
-          <SideButton
-            onClick={() => {
-              useAgency.setState({ after: null });
-              stage.home();
-            }}
-          >
-            {text.launch.notNow}
-          </SideButton>
-        )}
-        <MainButton onClick={() => stage.go()}>{text.launch.go}</MainButton>
-      </div>
+    <section className="guide land-sheet pops">
+      <Talk
+        title={text.launch.ready}
+        aside={
+          <>
+            {!first && (
+              <SideButton
+                onClick={() => {
+                  useAgency.setState({ after: null });
+                  stage.home();
+                }}
+              >
+                {text.launch.notNow}
+              </SideButton>
+            )}
+            <MainButton onClick={() => stage.go()}>{text.launch.go}</MainButton>
+          </>
+        }
+      />
     </section>
   );
 }

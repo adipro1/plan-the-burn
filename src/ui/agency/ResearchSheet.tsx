@@ -38,7 +38,7 @@ export function ResearchSheet() {
   const others = unknown.filter((key) => !needed.includes(key));
   const known = all.filter((key) => knows(company, key));
   return (
-    <Sheet title={agencyText.screens.research}>
+    <Sheet icon="research" title={agencyText.screens.research}>
       {running.length > 0 && (
         <>
           <Heading>{text.now}</Heading>

@@ -23,7 +23,7 @@ export function StoreSheet() {
     (key) => cannotBuy(company, key) === null,
   );
   return (
-    <Sheet title={agencyText.screens.store}>
+    <Sheet icon="store" title={agencyText.screens.store}>
       <p>{text.room(storeUsed(company), storeRoom(company))}</p>
       {loose.length === 0 && <p className="mt-1 text-muted">{text.empty}</p>}
       <ul className="mt-3">

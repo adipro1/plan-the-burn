@@ -17,7 +17,9 @@ import { doIt } from '../../state/agencyStore.ts';
 import { agencyText, leaderName, teamName } from '../../text/agency.ts';
 import { MainButton } from '../MainButton.tsx';
 import { pay } from '../format.ts';
+import { LEADERS } from '../../data/company/leaders.ts';
 import { Badge } from './Badge.tsx';
+import { Face } from './Face.tsx';
 import { More, Row, Sheet, Small, useCompany } from './parts.tsx';
 
 const text = agencyText.people;
@@ -34,7 +36,7 @@ export function PeopleSheet() {
   const asked = askedTeam(company);
   const order = (team: TeamName) => (team === asked ? 0 : company.teams[team].leader ? 2 : 1);
   return (
-    <Sheet title={agencyText.screens.people}>
+    <Sheet icon="people" title={agencyText.screens.people}>
       <ul>
         {teams
           .toSorted((x, y) => order(x) - order(y))
@@ -81,11 +83,18 @@ function Team({ team, full, asked }: { team: TeamName; full: boolean; asked: boo
     );
   return (
     <>
-      <div className="flex items-baseline justify-between gap-4">
-        <h2 className="text-lg font-medium">{teamName(team)}</h2>
-        <p className="text-muted">{text.does[team]}</p>
+      <div className="flex items-center gap-4">
+        <span className="size-16 shrink-0 overflow-hidden rounded-xl bg-line">
+          <Face
+            portrait={LEADERS[leader.person]?.portrait ?? ''}
+            mood={tired >= TIRED ? 'worried' : 'calm'}
+          />
+        </span>
+        <div>
+          <h2 className="text-lg font-medium">{leaderName(leader.person)}</h2>
+          <p className="text-sm text-muted">{`${teamName(team)}. ${text.does[team]}`}</p>
+        </div>
       </div>
-      <p>{leaderName(leader.person)}</p>
       <div className="mt-3 flex items-end justify-between gap-4">
         <Figures label={text.count(teamName(team), have)} have={have} wanted={GOOD_SIZE[team]} />
         {!full &&
@@ -96,7 +105,9 @@ function Team({ team, full, asked }: { team: TeamName; full: boolean; asked: boo
             <Small onClick={hire}>{text.hire(pay(MEMBER_SALARY))}</Small>
           ))}
       </div>
-      <p className={`mt-2 ${tired >= TIRED ? 'text-danger' : 'text-muted'}`}>
+      <p
+        className={`mt-2 ${tired >= TIRED && workload(company, team) > have ? 'text-danger' : 'text-muted'}`}
+      >
         {tired >= TIRED
           ? workload(company, team) > have
             ? text.busy

@@ -31,6 +31,12 @@
   --color-plan: #ff8a3d;
   /* Only for danger and failure. */
   --color-danger: #f0605a;
+  --color-panel: #0f1c30;
+  --color-raised: #1a2c47;
+  --color-line: #294263;
+  --color-foil: #ffb71b;
+  --color-sky: #5cc0ff;
+  --color-go: #43d692;
   --font-sans: 'Field Sans', system-ui, sans-serif;
   /* Field Mono has no Greek letters, so Δ comes from Field Sans. */
   --font-mono: 'Field Mono', 'Field Sans', ui-monospace, monospace;
@@ -524,126 +530,271 @@
 }
 
 /*
- * The agency has a look of its own: the pale green primer of aircraft halls for everything that
- * can be read, orange tags like the ones that hang on a craft until it flies for the one thing to
- * do next, and blueprint blue for drawings. B612 was made for the screens of a cockpit.
+ * The agency has a look of its own, see docs/PLAY.md: night-blue instruments that float over a
+ * sunny land, and gold foil for the one thing to do next.
  */
 @font-face {
-  font-family: 'B612';
-  src: url('./fonts/b612-400.woff2') format('woff2');
-  font-weight: 400;
-  font-display: swap;
-}
-@font-face {
-  font-family: 'B612';
-  src: url('./fonts/b612-700.woff2') format('woff2');
-  font-weight: 500 700;
+  font-family: 'Archivo';
+  src: url('./fonts/archivo.woff2') format('woff2');
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
   font-display: swap;
 }
 .agency {
+  --night: #0f1c30;
+  --night-2: #1a2c47;
+  --night-3: #294263;
+  --white: #f4f7fb;
+  --mist: #a3b5cc;
+  --foil: #ffb71b;
+  --foil-dark: #b56a00;
+  --sky: #5cc0ff;
+  --go: #43d692;
+  --alarm: #ff6251;
   --font-mono: var(--font-sans);
-  --color-ground: #d5dccd;
-  --color-text: #16262b;
-  --color-muted: #4d5d5f;
-  --color-plan: #f7781f;
-  --color-danger: #a8261c;
-  --primer-deep: #bcc7b1;
-  --blueprint: #1c4a78;
+  --font-sans: 'Archivo', system-ui, sans-serif;
+  --color-ground: var(--night);
+  --color-text: var(--white);
+  --color-muted: var(--mist);
+  --color-plan: var(--foil);
+  --color-danger: var(--alarm);
+  /* The way things move: quick to start, soft to stop. */
+  --land: cubic-bezier(0.2, 0.9, 0.25, 1);
+  --bounce: cubic-bezier(0.3, 1.6, 0.5, 1);
   color: var(--color-text);
-  font-family: 'B612', system-ui, sans-serif;
+  font-family: var(--font-sans);
   font-size: 15px;
-  line-height: 1.45;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
 }
+.agency h1,
+.agency .title {
+  font-stretch: 115%;
+  font-weight: 750;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+.agency h2,
+.agency h3,
 .agency .font-medium {
-  font-weight: 700;
+  font-stretch: 108%;
+  font-weight: 650;
+}
+.agency :focus-visible {
+  outline: 3px solid var(--sky);
+  outline-offset: 2px;
 }
 .agency .land-sheet,
 .agency .land-panel {
-  background: var(--color-ground);
-  border-radius: 0;
+  background: var(--night);
+  border-radius: 14px;
+  box-shadow:
+    inset 0 1px rgb(255 255 255 / 0.09),
+    0 10px 30px rgb(5 14 30 / 0.35);
 }
-.agency .land-sheet {
-  box-shadow: 0 0 0 1px rgb(22 38 43 / 0.35);
+
+/* The main button is a piece of gold foil with a thick edge. It goes down when it is pressed. */
+.agency .action-tag {
+  min-height: 48px;
+  padding: 0 22px;
+  color: #241500;
+  font-stretch: 108%;
+  font-weight: 750;
+  white-space: nowrap;
+  background: var(--foil);
+  border-radius: 10px;
+  box-shadow:
+    inset 0 1px rgb(255 255 255 / 0.55),
+    0 4px 0 var(--foil-dark);
+  transition:
+    translate 0.08s,
+    box-shadow 0.08s,
+    background-color 0.12s;
+}
+.agency .action-tag:hover:not(:disabled) {
+  background: #ffc94d;
+  translate: 0 -1px;
+  box-shadow:
+    inset 0 1px rgb(255 255 255 / 0.55),
+    0 5px 0 var(--foil-dark);
+}
+.agency .action-tag:active:not(:disabled) {
+  translate: 0 4px;
+  box-shadow: inset 0 2px rgb(0 0 0 / 0.15);
+}
+.agency .action-tag:disabled {
+  color: var(--mist);
+  background: var(--night-3);
+  box-shadow: none;
+}
+.agency .side-button {
+  border: 0;
+  border-radius: 8px;
+  color: var(--white);
+  font-weight: 600;
+  background: var(--night-3);
+  box-shadow: 0 3px 0 rgb(0 0 0 / 0.35);
+  transition:
+    translate 0.08s,
+    box-shadow 0.08s,
+    background-color 0.12s;
+}
+.agency .side-button:hover:not(:disabled) {
+  background: #365580;
+}
+.agency .side-button:active:not(:disabled) {
+  translate: 0 3px;
+  box-shadow: none;
+}
+.agency .side-button:disabled {
+  color: var(--mist);
+  background: var(--night-2);
+  box-shadow: none;
+}
+.agency .round-button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  color: var(--mist);
+}
+.agency .round-button:hover {
+  color: var(--white);
+  background: var(--night-3);
+}
+.agency .round-button[aria-pressed='true'] {
+  color: var(--foil);
+}
+.agency .land-field {
+  border: 0;
+  border-radius: 8px;
+  background: var(--night-2);
+  box-shadow: inset 0 0 0 1.5px var(--night-3);
+  font-weight: 600;
+}
+.agency .land-slider,
+.agency .tick,
+.agency .choice {
+  accent-color: var(--foil);
 }
 .agency .land-caption {
   color: #fff;
+  font-weight: 600;
 }
 .agency .land-caption:not(:empty) {
-  padding: 6px 16px;
-  background: rgb(22 38 43 / 0.72);
+  padding: 8px 18px;
+  border-radius: 10px;
+  background: rgb(9 18 33 / 0.8);
   text-shadow: none;
 }
-.agency .land-field {
-  background: #e6ebe0;
+
+/* Things that lie on a panel. */
+.agency .card {
+  border-radius: 10px;
+  padding: 14px;
+  background: var(--night-2);
 }
-/* The action tag: a cut corner and the hole for its wire. */
-.agency .action-tag {
+.agency .well {
+  border-radius: 10px;
+  padding: 10px 14px;
+  background: rgb(5 12 24 / 0.45);
+}
+
+/* Money, the calendar and the areas of the agency. */
+.hud {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 56px;
+  padding: 0 8px;
+}
+.dock {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  translate: -50% 0;
+  display: flex;
+  gap: 4px;
+  padding: 6px;
+}
+.dock-button {
   position: relative;
-  min-height: 48px;
-  padding: 0 22px 0 40px;
-  color: var(--color-text);
-  font-weight: 700;
-  background: var(--color-plan);
-  border-radius: 0;
-  clip-path: polygon(14px 0, 100% 0, 100% 100%, 14px 100%, 0 calc(100% - 14px), 0 14px);
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  min-width: 84px;
+  padding: 7px 8px 6px;
+  border-radius: 10px;
+  color: var(--mist);
+  font-size: 13px;
+  font-weight: 600;
+  transition:
+    color 0.12s,
+    background-color 0.12s;
 }
-.agency .action-tag::before {
+.dock-button svg {
+  width: 32px;
+  height: 32px;
+  transition: translate 0.2s var(--bounce);
+}
+.dock-button:hover {
+  color: var(--white);
+  background: var(--night-2);
+}
+.dock-button:hover svg {
+  translate: 0 -3px;
+}
+.dock-button[aria-pressed='true'] {
+  color: #241500;
+  background: var(--foil);
+}
+/* Something waits for the player in there. */
+.dock-button[data-calls]::after {
   content: '';
   position: absolute;
-  left: 15px;
-  top: 50%;
+  top: 7px;
+  right: 20px;
   width: 11px;
   height: 11px;
-  translate: 0 -50%;
   border-radius: 50%;
-  background: var(--color-ground);
-  box-shadow: inset 0 0 0 2px rgb(22 38 43 / 0.55);
+  background: var(--alarm);
+  box-shadow: 0 0 0 3px var(--night);
 }
-.agency .action-tag:hover {
-  background: #ff8c3a;
+.drawer {
+  animation: drawer 0.28s var(--land);
 }
-.agency .action-tag:disabled {
-  background: var(--primer-deep);
-  color: var(--color-muted);
+@keyframes drawer {
+  from {
+    opacity: 0;
+    transform: translateX(28px);
+  }
 }
-.agency .action-tag:focus-visible {
-  outline-offset: -4px;
+.pops {
+  animation: pops 0.32s var(--bounce);
 }
-.agency .side-button {
-  border: 1.5px solid var(--color-text);
-  border-radius: 0;
-  background: transparent;
+@keyframes pops {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.96);
+  }
 }
-.agency .side-button:hover:not(:disabled) {
-  background: var(--color-text);
-  color: var(--color-ground);
-}
-.agency .side-button:disabled {
-  border-color: rgb(22 38 43 / 0.25);
-}
-.agency .land-tab {
-  padding: 0 14px;
-  color: var(--color-text);
-}
-.agency .land-tab:hover {
-  background: var(--primer-deep);
-}
-.agency .land-tab-on,
-.agency .land-tab-on:hover {
-  background: var(--color-text);
-  color: var(--color-ground);
-  box-shadow: none;
-}
+
+/* Names over buildings. */
 .agency .land-tag {
-  border-radius: 0;
-  background: var(--color-ground);
-  color: var(--color-text);
+  min-height: 34px;
+  padding: 0 14px;
+  border-radius: 8px;
+  color: var(--white);
+  font-size: 14px;
+  font-weight: 650;
+  background: var(--night);
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.12s;
 }
 .agency .land-tag::after {
-  background: var(--color-ground);
+  background: var(--night);
 }
 .agency .land-tag:focus-visible,
 .agency .land-tag-on,
@@ -653,125 +804,155 @@
 .agency .land-tag-act {
   opacity: 1;
   pointer-events: auto;
+  color: #241500;
+  background: var(--foil);
+  animation: call 1.4s ease-in-out infinite;
 }
 .agency .land-tag-act:hover {
-  background: var(--primer-deep);
+  background: #ffc94d;
+}
+@keyframes call {
+  50% {
+    transform: translateY(-5px);
+  }
 }
 
-/* The one place that says what to do. */
+/* Somebody of the crew talks to the player. */
 .guide {
   position: absolute;
   left: 50%;
-  bottom: 28px;
+  bottom: 20px;
   translate: -50% 0;
-  width: min(640px, calc(100vw - 32px));
+  width: min(660px, calc(100vw - 32px));
+}
+.guide-high {
+  bottom: 108px;
 }
 .guide-steps {
   display: flex;
-  gap: 18px;
-  padding: 10px 24px;
-  background: var(--color-text);
-  color: #97a7a2;
-  font-size: 14px;
+  gap: 6px;
+  padding: 14px 20px 0;
+  color: var(--mist);
+  font-size: 13px;
+  font-weight: 600;
 }
 .guide-steps li {
-  display: flex;
-  align-items: center;
-  gap: 7px;
+  flex: 1;
+  padding-top: 7px;
+  border-top: 4px solid var(--night-3);
 }
-.guide-steps li::before {
-  content: '';
-  width: 12px;
-  height: 12px;
-  border: 1.5px solid currentColor;
-}
-.guide-steps li[data-done]::before {
-  background: linear-gradient(currentColor, currentColor) center / 6px 6px no-repeat;
+.guide-steps li[data-done] {
+  border-color: var(--go);
 }
 .guide-steps li[aria-current] {
-  color: #fff;
-  font-weight: 700;
+  color: var(--white);
+  border-color: var(--foil);
 }
-.guide-steps li[aria-current]::before {
-  border-color: var(--color-plan);
+.speaker {
+  flex: none;
+  align-self: flex-end;
+  width: 118px;
+  margin-left: -4px;
+  overflow: hidden;
+  border-radius: 12px 12px 0 0;
+}
+.speaker svg {
+  display: block;
 }
 .work-bar {
-  height: 10px;
-  background: var(--primer-deep);
+  height: 12px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--night-3);
 }
 .work-bar > div {
   height: 100%;
-  background: var(--color-text);
+  border-radius: 6px;
+  background: var(--sky);
   transition: width 0.2s linear;
 }
 
 /* A badge of somebody who wants to join. */
 .badge {
   display: grid;
-  grid-template-columns: 84px 1fr;
+  grid-template-columns: 88px 1fr;
   gap: 14px;
   width: 100%;
-  padding: 10px;
+  overflow: hidden;
+  padding-right: 12px;
+  border-radius: 10px;
   text-align: left;
-  background: #e9ede4;
-  box-shadow: inset 0 0 0 1px rgb(22 38 43 / 0.3);
+  background: var(--night-2);
+  transition: translate 0.2s var(--bounce);
 }
 .badge > svg {
-  background: #a9bcc4;
+  align-self: end;
+  background: #3f6f9f;
 }
 button.badge:hover,
 button.badge:focus-visible {
-  background: #fff;
-  box-shadow: inset 0 0 0 3px var(--color-plan);
+  translate: 0 -3px;
+  background: var(--night-3);
+  box-shadow: 0 0 0 3px var(--foil);
 }
 
-/* The drawing board. The fine lines are ten centimetres apart on the satellite. */
+/* The drawing board. */
 .blueprint {
-  background-color: var(--blueprint);
+  background-color: #123763;
   background-image:
-    linear-gradient(rgb(255 255 255 / 0.07) 1px, transparent 1px),
-    linear-gradient(90deg, rgb(255 255 255 / 0.07) 1px, transparent 1px);
+    linear-gradient(rgb(255 255 255 / 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(255 255 255 / 0.06) 1px, transparent 1px);
   background-size: 20px 20px;
   color: #eef4f7;
 }
 .agency .satellite-spot {
   color: #eef4f7;
-  border-radius: 0;
+  border-radius: 6px;
 }
 .agency .satellite-spot-empty {
-  border: 1.5px dashed rgb(238 244 247 / 0.65);
+  border: 2px dashed var(--sky);
 }
 .agency .satellite-spot:hover {
-  border: 1.5px solid #fff;
+  border: 2px solid #fff;
 }
 .agency .satellite-spot-on,
 .agency .satellite-spot-on:hover {
-  border: 2px solid var(--color-plan);
+  border: 2px solid var(--foil);
 }
 .agency .satellite-spot-now {
   border: 0;
-  background: var(--color-plan);
-  color: var(--color-text);
+  background: var(--foil);
+  color: #241500;
   font-weight: 700;
   animation: call 1.4s ease-in-out infinite;
-}
-@keyframes call {
-  50% {
-    box-shadow: 0 0 0 7px rgb(247 120 31 / 0.35);
-  }
 }
 .agency summary {
   display: inline-block;
   cursor: pointer;
-  text-decoration: underline;
-  text-underline-offset: 4px;
+  color: var(--sky);
+  font-weight: 600;
   list-style: none;
+}
+.agency summary:hover {
+  color: var(--white);
 }
 .agency summary::-webkit-details-marker {
   display: none;
 }
+.agency ::-webkit-scrollbar {
+  width: 10px;
+}
+.agency ::-webkit-scrollbar-thumb {
+  border: 3px solid var(--night);
+  border-radius: 5px;
+  background: var(--night-3);
+}
 @media (prefers-reduced-motion: reduce) {
-  .agency .satellite-spot-now {
-    animation: none;
+  .agency *,
+  .agency *::before,
+  .agency *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }
