@@ -1,0 +1,259 @@
+import {
+  AdditiveBlending,
+  BackSide,
+  BufferGeometry,
+  ClampToEdgeWrapping,
+  Float32BufferAttribute,
+  HalfFloatType,
+  LinearFilter,
+  LinearMipmapLinearFilter,
+  Matrix3,
+  Matrix4,
+  Mesh,
+  OrthographicCamera,
+  PerspectiveCamera,
+  PlaneGeometry,
+  RepeatWrapping,
+  Scene,
+  ShaderMaterial,
+  SphereGeometry,
+  type Texture,
+  Vector3,
+  type WebGLRenderer,
+  WebGLRenderTarget,
+} from 'three';
+import { AIR_FRAGMENT, AIR_VERTEX, GROUND_FRAGMENT } from '../earthShader.ts';
+import { EARTH_RADIUS } from '../scale.ts';
+import { loadPicture } from './load.ts';
+
+/**
+ * The part of the globe that can be seen from the rocket: a bowl of rings around the point
+ * straight below it, finer in the middle, so the horizon never shows corners.
+ */
+function cap(): BufferGeometry {
+  const rings = 110;
+  const around = 160;
+  const places = [0, EARTH_RADIUS, 0];
+  const index: number[] = [];
+  for (let j = 1; j <= rings; j++) {
+    const angle = 0.47 * (j / rings) ** 2;
+    for (let i = 0; i < around; i++) {
+      const turn = (i / around) * 2 * Math.PI;
+      places.push(
+        EARTH_RADIUS * Math.sin(angle) * Math.cos(turn),
+        EARTH_RADIUS * Math.cos(angle),
+        EARTH_RADIUS * Math.sin(angle) * Math.sin(turn),
+      );
+      const a = 1 + (j - 1) * around + i;
+      const b = 1 + (j - 1) * around + ((i + 1) % around);
+      if (j === 1) index.push(0, b, a);
+      if (j < rings) index.push(a, b, a + around, b, b + around, a + around);
+    }
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new Float32BufferAttribute(places, 3));
+  geometry.setIndex(index);
+  return geometry;
+}
+
+const VERTEX = /* glsl */ `
+  varying vec3 place;
+  void main() {
+    place = position;
+    gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
+  }`;
+
+/** The place on the map is worked out for every pixel, from the direction out of the centre. */
+const FRAGMENT = GROUND_FRAGMENT.replace(
+  'varying vec2 mapPlace;',
+  'uniform mat3 toGlobe; vec2 mapPlace; float closeUp;',
+)
+
+  // Close to the clouds they need finer structure than from orbit.
+  .replace(
+    'float shape = (cells',
+    'grain = mix(grain, texture2D(noiseMap, at * vec2(3400.0, 1700.0)).r, 0.6 * closeUp);\n    float shape = (cells',
+  )
+  .replace('varying vec3 east;', 'vec3 east;')
+  // The map is coarse for this height, so the land gets some structure.
+  .replace(
+    '// Bright deserts',
+    'ground *= 0.62 + 0.38 * (texture2D(noiseMap, mapPlace * vec2(420.0, 210.0)).r + texture2D(noiseMap, mapPlace * vec2(1500.0, 750.0)).g);\n    // Bright deserts',
+  )
+  .replace('varying vec3 north;', 'vec3 north;')
+  .replace(
+    'vec3 up = normalize(place);',
+    /* glsl */ `vec3 up = normalize(place);
+    closeUp = exp(-distance(cameraPosition, place) / 0.05);
+    vec3 g = normalize(toGlobe * up);
+    mapPlace = vec2(atan(-g.z, g.x) / 6.2831853 + 0.5, asin(clamp(g.y, -1.0, 1.0)) / 3.14159265 + 0.5);
+    vec3 eastwards = normalize(vec3(g.z, 0.0, -g.x) + vec3(1e-6, 0.0, 0.0));
+    east = eastwards * toGlobe;
+    north = cross(g, eastwards) * toGlobe;`,
+  );
+
+const AIR = AIR_FRAGMENT.replace(
+  'gl_FragColor = vec4(added * soft, 1.0);',
+  /* glsl */ `
+    // The Sun, with the glare that a lens makes of it.
+    float r = acos(clamp(dot(ray, sun), -1.0, 1.0));
+    vec3 disc = vec3(1.0, 0.95, 0.88) * (smoothstep(0.0062, 0.0046, r) * 60.0 + 0.0009 / (r * r + 0.0009) * 0.9 + 0.05 * exp(-r * 7.0));
+    gl_FragColor = vec4(added * soft + (floor_ > 0.0 ? vec3(0.0) : disc), 1.0);`,
+);
+
+/** The Earth behind the rocket. It is drawn at fewer pixels than the rocket in front of it. */
+export class Planet {
+  readonly #scene = new Scene();
+  readonly #camera = new PerspectiveCamera(30, 1, 0.0005, 20);
+  readonly #sun = new Vector3();
+  readonly #toGlobe = new Matrix3();
+  readonly #target = new WebGLRenderTarget(16, 16, {
+    type: HalfFloatType,
+    minFilter: LinearFilter,
+    magFilter: LinearFilter,
+    depthBuffer: false,
+  });
+  readonly #page = new Scene();
+  readonly #flat = new OrthographicCamera();
+  readonly #ground: ShaderMaterial;
+  readonly #padToGlobe = new Matrix4();
+  /** Share of the screen's pixels in each direction. */
+  sharpness = 0.6;
+
+  constructor(noise: Texture, place: { latitude: number; longitude: number }) {
+    // Three.js puts north at +y and longitude 0 at +x, with east towards -z.
+    const lat = (place.latitude * Math.PI) / 180;
+    const lon = (place.longitude * Math.PI) / 180;
+    const up = new Vector3(
+      Math.cos(lat) * Math.cos(lon),
+      Math.sin(lat),
+      -Math.cos(lat) * Math.sin(lon),
+    );
+    const east = new Vector3(-Math.sin(lon), 0, -Math.cos(lon));
+    // Over the land x points east, y up and z south.
+    this.#padToGlobe.makeBasis(east, up, new Vector3().crossVectors(east, up));
+    this.#ground = new ShaderMaterial({
+      uniforms: {
+        dayMap: { value: null },
+        nightMap: { value: null },
+        cloudMap: { value: null },
+        europeMap: { value: null },
+        atlanticMap: { value: null },
+        stormMap: { value: null },
+        noiseMap: { value: noise },
+        loaded: { value: 0 },
+        sharp: { value: 0 },
+        cloudDrift: { value: 0 },
+        sun: { value: this.#sun },
+        toGlobe: { value: this.#toGlobe },
+      },
+      vertexShader: VERTEX,
+      fragmentShader: FRAGMENT,
+      depthTest: false,
+      depthWrite: false,
+    });
+    const air = new Mesh(
+      new SphereGeometry(1, 32, 24),
+      new ShaderMaterial({
+        side: BackSide,
+        depthTest: false,
+        depthWrite: false,
+        blending: AdditiveBlending,
+        uniforms: { sun: { value: this.#sun } },
+        vertexShader: AIR_VERTEX,
+        fragmentShader: AIR,
+      }),
+    );
+    air.onBeforeRender = () => undefined;
+    const ground = new Mesh(cap(), this.#ground);
+    ground.renderOrder = 1;
+    ground.frustumCulled = air.frustumCulled = false;
+    this.#air = air;
+    this.#scene.add(air, ground);
+    const page = new Mesh(
+      new PlaneGeometry(2, 2),
+      new ShaderMaterial({
+        uniforms: { picture: { value: this.#target.texture } },
+        vertexShader: `varying vec2 at; void main() { at = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
+        fragmentShader: /* glsl */ `
+          uniform sampler2D picture;
+          varying vec2 at;
+          void main() {
+            gl_FragColor = vec4(texture2D(picture, at).rgb, 1.0);
+            #include <tonemapping_fragment>
+            #include <colorspace_fragment>
+          }`,
+        depthTest: false,
+        depthWrite: false,
+      }),
+    );
+    page.frustumCulled = false;
+    this.#page.add(page);
+  }
+
+  readonly #air: Mesh;
+
+  async load(): Promise<void> {
+    const folder = '../earth/';
+    const [day, night, clouds] = await Promise.all([
+      loadPicture(`${folder}day-4096`, { color: true, flip: true }),
+      loadPicture(`${folder}night-2048`, { flip: true }),
+      loadPicture(`${folder}clouds-2048`, { flip: true }),
+    ]);
+    for (const [name, texture] of Object.entries({
+      dayMap: day,
+      nightMap: night,
+      cloudMap: clouds,
+    })) {
+      texture.wrapS = RepeatWrapping;
+      texture.wrapT = ClampToEdgeWrapping;
+      texture.minFilter = LinearMipmapLinearFilter;
+      texture.anisotropy = 4;
+      const uniform = this.#ground.uniforms[name];
+      if (uniform) uniform.value = texture;
+    }
+    // The other maps are not needed over the open Atlantic, but every sampler wants a picture.
+    for (const name of ['europeMap', 'atlanticMap', 'stormMap']) {
+      const uniform = this.#ground.uniforms[name];
+      if (uniform) uniform.value = night;
+    }
+    const loaded = this.#ground.uniforms['loaded'];
+    if (loaded) loaded.value = 1;
+  }
+
+  /**
+   * Draws the planet as seen from the rocket. `camera` stands in metres around it, with y up and
+   * x east; `altitude` in km; `downrange` is the angle travelled from the pad, rad.
+   */
+  draw(
+    gl: WebGLRenderer,
+    camera: PerspectiveCamera,
+    altitude: number,
+    downrange: number,
+    sun: Vector3,
+  ): void {
+    const width = Math.max(1, Math.round(gl.domElement.width * this.sharpness));
+    const height = Math.max(1, Math.round(gl.domElement.height * this.sharpness));
+    if (this.#target.width !== width || this.#target.height !== height)
+      this.#target.setSize(width, height);
+    this.#sun.copy(sun);
+    // From the place of the rocket back to the pad, then onto the map.
+    this.#toGlobe.setFromMatrix4(TURN.makeRotationZ(-downrange).premultiply(this.#padToGlobe));
+    const view = this.#camera;
+    view.position.copy(camera.position).multiplyScalar(1e-6);
+    view.position.y += EARTH_RADIUS + altitude / 1000;
+    view.quaternion.copy(camera.quaternion);
+    view.fov = camera.fov;
+    view.aspect = camera.aspect;
+    view.updateProjectionMatrix();
+    this.#air.position.copy(view.position);
+    const before = gl.getRenderTarget();
+    gl.setRenderTarget(this.#target);
+    gl.clear();
+    gl.render(this.#scene, view);
+    gl.setRenderTarget(before);
+    gl.render(this.#page, this.#flat);
+  }
+}
+
+const TURN = new Matrix4();
