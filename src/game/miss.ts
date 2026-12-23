@@ -66,6 +66,22 @@ export function confidence(
 ): Confidence {
   const usual = typicalMiss(mission, design, goal);
   if (usual && usual.miss > usual.allowed) return { kind: 'coarse', miss: usual.miss };
+  const worst = furthestOff(goal, outcome);
+  if (usual && usual.miss > worst.room)
+    return { kind: 'risky', miss: usual.miss, best: worst.best };
+  return closeness(goal, outcome);
+}
+
+/** How near a plan that reaches the goal is to the best height. */
+export function closeness(goal: Goal, outcome: Outcome): Extract<Confidence, { kind: Aim }> {
+  const { share, off, best: wanted } = furthestOff(goal, outcome);
+  return share > CLOSE_ENOUGH ? { kind: 'near', off, best: wanted } : { kind: 'exact' };
+}
+
+type Aim = 'exact' | 'near';
+
+/** The end of the orbit that uses up most of the room around its best height. */
+function furthestOff(goal: Goal, outcome: Outcome) {
   let worst = { off: 0, share: 0, best: 0, room: Infinity };
   for (const end of ['highest', 'lowest'] as const) {
     const { from, to, best: wanted } = goal[end];
@@ -75,9 +91,5 @@ export function confidence(
     const room = Math.min(to - outcome[end], outcome[end] - from);
     if (share >= worst.share) worst = { off, share, best: wanted, room };
   }
-  if (usual && usual.miss > worst.room)
-    return { kind: 'risky', miss: usual.miss, best: worst.best };
-  return worst.share > CLOSE_ENOUGH
-    ? { kind: 'near', off: worst.off, best: worst.best }
-    : { kind: 'exact' };
+  return worst;
 }

@@ -205,10 +205,17 @@ export class WorkshopView {
     this.#move(Math.min(seconds, 0.05));
     const wasStill = this.#still;
     const { x, y, z } = this.camera.position;
+    const { fov } = this.camera;
     const covered = this.camera.view?.offsetX;
     this.#look(width, height, design, slot, seconds);
     const moved = this.camera.position.distanceTo(this.#before.set(x, y, z));
-    return resized || !wasStill || moved > 1e-4 || covered !== this.camera.view?.offsetX;
+    return (
+      resized ||
+      !wasStill ||
+      moved > 1e-4 ||
+      Math.abs(fov - this.camera.fov) > 1e-4 ||
+      covered !== this.camera.view?.offsetX
+    );
   }
 
   #rebuild(parts: ShipParts, design: Design, job: Mission): void {
@@ -300,14 +307,15 @@ export class WorkshopView {
     const free = Math.max(0.3, (width - sidePanels.left - sidePanels.right) / height);
     const wide = design.power === 'solar' ? 13.5 : 5;
     const tan = Math.tan((FIELD_OF_VIEW * Math.PI) / 360);
-    const distance = Math.min(
-      REACH * 0.92,
-      Math.max(shown / 2 / tan, (wide * workshopCamera.zoom) / 2 / tan / free),
-    );
+    const wanted = Math.max(shown / 2 / tan, (wide * workshopCamera.zoom) / 2 / tan / free);
+    // The walls end where the picture of the hall ends. From there on the lens gets wider.
+    const distance = Math.min(REACH * 0.92, wanted);
+    const angle = (2 * Math.atan((tan * wanted) / distance) * 180) / Math.PI;
     const share = this.#first || lessMotion.matches ? 1 : 1 - Math.exp(-4.5 * seconds);
     this.#first = false;
     this.#aim.y += (centre - this.#aim.y) * share;
     this.#distance += (distance - this.#distance) * share;
+    this.camera.fov += (angle - this.camera.fov) * share;
     // It turns slowly until the player takes over.
     if (!workshopCamera.touched && !lessMotion.matches) workshopCamera.turn += seconds * 0.06;
     const { turn, up } = workshopCamera;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { findMission } from '../../src/data/missions.ts';
 import { type Design, GUIDANCE } from '../../src/data/parts.ts';
-import { confidence, typicalMiss } from '../../src/game/miss.ts';
+import { closeness, confidence, typicalMiss } from '../../src/game/miss.ts';
 import { missionSetup } from '../../src/game/mission.ts';
 import { toNode } from '../../src/game/plan.ts';
 import { solve } from '../../src/game/solve.ts';
@@ -68,6 +68,14 @@ describe('how sure a plan is', () => {
     expect(of(higher, 792, 793)).toMatchObject({ kind: 'near', off: 8, best: 800 });
     expect(of(higher, 799, 800).kind).toBe('exact');
     expect(of(sweep, 31, 600).kind).toBe('exact');
+  });
+
+  it('still says how far off a plan is once the usual error no longer counts', () => {
+    const { goal } = findMission('fixed-star').standard;
+    const at = (lowest: number) =>
+      closeness(goal, { verdict: 'good', lowest, highest: 35786, misses: [] });
+    expect(at(35500)).toMatchObject({ kind: 'near', off: 286, best: 35786 });
+    expect(at(35780).kind).toBe('exact');
   });
 
   it('asks for a correction when better aim would not help', () => {

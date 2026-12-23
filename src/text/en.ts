@@ -50,6 +50,7 @@ export const en = {
       'on-target': 'That is the orbit they asked for. Whenever you are ready.',
       'way-ahead': 'Next burn is lined up with where we really are. You can still change it.',
       'job-good': 'Right where they wanted it. Good work.',
+      'job-fair': 'That counts, and the client is happy. There is a cleaner one in you.',
       'job-falls': 'We lost it to the air. The spacecraft is easy to build again.',
       'job-low': 'Below the line, but it holds. With propellant left, one more burn can fix it.',
       'job-shallow':
@@ -323,6 +324,12 @@ export const en = {
       overlap: (index: number) =>
         `Burn ${index} would start before the one before it has ended. Move it on.`,
     },
+    fires: {
+      low: (burn: number, height: string, before: number, best: string) =>
+        `Burn ${burn} fires at ${height}. First pull burn ${before} harder, until that is ${best}.`,
+      high: (burn: number, height: string, before: number, best: string) =>
+        `Burn ${burn} fires at ${height}. First make burn ${before} weaker, until that is ${best}.`,
+    },
     empties: 'The tank runs dry before the plan is done.',
     noPower: (index: number) => `The battery is empty before burn ${index}.`,
   },
@@ -373,6 +380,7 @@ export const en = {
     slower: 'Slower',
     faster: 'Faster',
     auto: 'Auto',
+    autoHint: 'Let the game choose the speed of time',
     skip: 'Skip to next event',
     engineOn: 'Engine on',
     coasting: 'Coasting',

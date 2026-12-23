@@ -205,7 +205,7 @@ function Numbers() {
   const weak = result.deltaV < result.need;
   return (
     <section aria-label={text.numbers} className="side side-right relative flex min-h-0 flex-col">
-      <div className="min-h-0 flex-1 overflow-y-auto p-7 pt-20 pb-4">
+      <div className="fade-low min-h-0 flex-1 overflow-y-auto p-7 pt-20 pb-4">
         <Bar
           label={text.deltaV}
           value={text.deltaVOf(metresPerSecond(result.deltaV), metresPerSecond(result.need))}
@@ -245,8 +245,8 @@ function Numbers() {
         </dl>
         <Equation />
       </div>
-      <div className="border-t border-muted/20 px-7 py-5">
-        <p className="mb-4" aria-live="polite" data-testid="advice">
+      <div className="border-t border-muted/20 px-7 py-5 short:py-3">
+        <p className="mb-4 short:mb-3" aria-live="polite" data-testid="advice">
           <Advice result={result} inexact={inexact} />
         </p>
         <div className="flex flex-wrap gap-3">

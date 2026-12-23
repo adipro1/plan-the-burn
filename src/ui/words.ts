@@ -1,6 +1,8 @@
 import type { Goal, Range } from '../data/missions.ts';
-import { confidence } from '../game/miss.ts';
+import { closeness, confidence } from '../game/miss.ts';
 import type { Outcome } from '../game/mission.ts';
+import { altitude } from '../sim/elements.ts';
+import { stateAt } from '../sim/flight.ts';
 import type { FlightStore } from '../state/flightStore.ts';
 import { en } from '../text/en.ts';
 import { km } from './format.ts';
@@ -49,8 +51,13 @@ export function isRisky({ mission, design, terms, plannedOutcome, started }: Fli
   );
 }
 
+type PlanState = Pick<
+  FlightStore,
+  'mission' | 'design' | 'terms' | 'burns' | 'started' | 'problem' | 'planned' | 'plannedOutcome'
+>;
+
 /** One sentence on where the plan leads, or what is wrong with it. */
-export function planWords(store: FlightStore): string {
+export function planWords(store: PlanState): string {
   const { problem, planned, plannedOutcome, terms, burns, design } = store;
   const { planner } = en;
   if (problem)
@@ -61,9 +68,14 @@ export function planWords(store: FlightStore): string {
   const last = burns.findIndex(({ time }) => design.power === 'battery' && time > 12 * 3600);
   if (last >= 0) return planner.noPower(last + 1);
   const words = outcomeWords(plannedOutcome, terms.goal, Math.round(planned.end.t / 60));
-  if (plannedOutcome.verdict !== 'good' || store.started > 0) return words;
-  // Before the first burn there is still time to aim better.
-  const sure = confidence(store.mission, design, terms.goal, plannedOutcome);
+  if (plannedOutcome.verdict !== 'good') return earlierBurn(store) ?? words;
+  if (store.started >= burns.length) return words;
+  // While a burn is still to come, there is time to aim better. The usual error is worked out for
+  // the whole job, so it only counts before the first burn.
+  const sure =
+    store.started > 0
+      ? closeness(terms.goal, plannedOutcome)
+      : confidence(store.mission, design, terms.goal, plannedOutcome);
   switch (sure.kind) {
     case 'exact':
       return words;
@@ -74,4 +86,20 @@ export function planWords(store: FlightStore): string {
     case 'coarse':
       return planner.verdicts.coarse(km(sure.miss));
   }
+}
+
+/**
+ * On the way to a round orbit the last burn cannot move the point where it fires. When that point
+ * is at the wrong height, only the burn before it can help, so the advice names that one.
+ */
+function earlierBurn({ burns, started, planned, terms }: PlanState): string | null {
+  const { lowest, highest } = terms.goal;
+  const last = burns.length - 1;
+  if (lowest !== highest || started > 0 || last < 1) return null;
+  const burn = planned.burns.find(({ node }) => node === last);
+  if (!burn || burns[last]?.at !== 'highest' || !burns[last - 1]?.push) return null;
+  const height = altitude(stateAt(planned, (burn.ignition + burn.cutoff) / 2).state);
+  if (height >= lowest.from && height <= lowest.to) return null;
+  const words = height < lowest.from ? en.planner.fires.low : en.planner.fires.high;
+  return words(last + 1, km(height), last, km(lowest.best));
 }

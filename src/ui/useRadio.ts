@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { create } from 'zustand';
 import { type Call, Radio } from '../game/radio.ts';
+import { accuracy } from '../game/score.ts';
 import { altitude } from '../sim/elements.ts';
 import { clock, useFlight } from '../state/flightStore.ts';
 import { useGame } from '../state/gameStore.ts';
@@ -13,6 +14,8 @@ import { isRisky } from './words.ts';
 const HELP_AFTER = 9;
 /** Marlow lets the player look around first, s. */
 const FIRST_CALL_AFTER = 0.5;
+/** From this share of the accuracy points on, a flight went where it should. */
+const CLEAN = 0.8;
 
 /** The call that is on the screen right now. */
 export const useRadioCall = create<{ call: Call | null }>()(() => ({ call: null }));
@@ -21,8 +24,18 @@ const setCall = (call: Call | null) => useRadioCall.setState({ call });
 /** What the team says on every flight after the first one. */
 function talkAboutJob(radio: Radio, now: number, flights: number): void {
   const { calls, briefings } = en.radio;
-  const { phase, mission, burns, plannedOutcome, problem, flown, flownOutcome, started, planned } =
-    useFlight.getState();
+  const {
+    phase,
+    mission,
+    terms,
+    burns,
+    plannedOutcome,
+    problem,
+    flown,
+    flownOutcome,
+    started,
+    planned,
+  } = useFlight.getState();
   if (phase === 'planning') {
     if (now > FIRST_CALL_AFTER) {
       if (flights <= 1) radio.say('briefing', briefings[mission.id]);
@@ -60,8 +73,11 @@ function talkAboutJob(radio: Radio, now: number, flights: number): void {
   }
   if (phase === 'done' && flownOutcome) {
     const { verdict } = flownOutcome;
-    if (verdict === 'good') radio.say('job-good', calls['job-good']);
-    else if (verdict === 'falls') radio.say('job-falls', calls['job-falls']);
+    if (verdict === 'good') {
+      // Praise fits only a flight that also scores well on accuracy.
+      const clean = accuracy(terms.goal, flownOutcome) >= CLEAN;
+      radio.say('job-good', calls[clean ? 'job-good' : 'job-fair']);
+    } else if (verdict === 'falls') radio.say('job-falls', calls['job-falls']);
     else if (flown.over) radio.say('job-shallow', calls['job-shallow']);
     else if (flown.propellantLeft < 1) radio.say('job-empty', calls['job-empty']);
     else if (verdict === 'too-low') radio.say('job-low', calls['job-low']);

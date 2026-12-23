@@ -1,5 +1,8 @@
 @import 'tailwindcss';
 
+/* Small laptop windows. */
+@custom-variant short (@media (max-height: 720px));
+
 @font-face {
   font-family: 'IBM Plex Sans';
   src: url('./fonts/plex-sans-400.woff2') format('woff2');
@@ -182,6 +185,15 @@
 }
 .side-right {
   border-left: 1px solid rgb(143 146 151 / 0.18);
+}
+
+/* In a low window the list of numbers scrolls. The last visible row fades, so that shows. */
+@media (max-height: 720px) {
+  .fade-low {
+    mask-image: linear-gradient(to top, transparent, black 2.5rem);
+    /* Room for the sound button above. */
+    padding-block: 3.25rem 2.5rem;
+  }
 }
 
 /* Burns of the later flights. A push backwards points against the direction of travel. */

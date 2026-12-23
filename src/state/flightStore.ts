@@ -73,6 +73,8 @@ export interface FlightStore {
   flyAgain: () => void;
   togglePause: () => void;
   changeWarp: (direction: 1 | -1) => void;
+  /** Gives the speed of time back to the game. */
+  automatic: () => void;
   skip: () => void;
   /** Goes to the next sunrise on the finished orbit. */
   waitForSunrise: () => void;
@@ -313,6 +315,7 @@ export const useFlight = create<FlightStore>()((set, get) => {
           : WARP_LEVELS.findLast((level) => level < clock.warp);
       if (next) set({ chosenWarp: next, paused: false });
     },
+    automatic: () => set({ chosenWarp: null }),
     skip: () => {
       const { flown, phase, correcting } = get();
       if (!flown || phase !== 'flying' || correcting) return;
