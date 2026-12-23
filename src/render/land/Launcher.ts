@@ -1,10 +1,6 @@
 import {
-  BoxGeometry,
-  BufferAttribute,
-  type BufferGeometry,
   Color,
   CustomBlending,
-  CylinderGeometry,
   Group,
   Mesh,
   MeshLambertMaterial,
@@ -18,6 +14,10 @@ import {
 } from 'three';
 import { LAND, PAD } from '../../data/land.ts';
 import { type Ascent, type AscentState, airDensity } from '../../sim/ascent.ts';
+import { BODIES } from '../../data/company/bodies.ts';
+import { PARTS } from '../../data/company/parts.ts';
+import { loadSatellite, openWings } from '../craft/Satellite.ts';
+import type { PartModel, SatelliteKit } from '../craft/Satellite.ts';
 import { craftMaterial, loadFolds } from '../craftMaterials.ts';
 import { loadBuilding } from './Buildings.ts';
 import { Flame } from './Flame.ts';
@@ -86,65 +86,7 @@ function createGlare(): Mesh<PlaneGeometry, ShaderMaterial> {
   return glare;
 }
 
-const white = (geometry: BufferGeometry) => {
-  const count = geometry.getAttribute('position').count;
-  geometry.setAttribute('color', new BufferAttribute(new Float32Array(count * 3).fill(1), 3));
-  return geometry;
-};
-
 /** The rented rocket with everything that comes off it, and the pad it stands on. */
-/** Which piece of the model stands for a part of the design. */
-const LOOKS_LIKE: Readonly<Record<string, string>> = {
-  'rod-antenna': 'rods',
-  'strong-antenna': 'dish',
-  'wide-camera': 'camera',
-  'earth-camera': 'camera',
-  'ship-receiver': 'receiver',
-  'double-receiver': 'receiver',
-  'grapple-arm': 'grapple',
-  'catch-net': 'grapple',
-  'cold-gas-jets': 'engine',
-  'small-thruster': 'engine',
-  'star-tracker': 'tracker',
-};
-
-/** The part of the satellite that a place on its model belongs to, m from the middle of its foot. */
-function partAt({ x, y, z }: Vector3): string {
-  if (x > 0.515 && y < 0.5 && y > 0.18 && z < 0) return 'camera';
-  if (y > 1.12 && x < -0.24 && z < -0.2) return 'tracker';
-  if (y > 1.14 && Math.abs(x) < 0.7 && z < 0.7 && z > -0.3) return 'dish';
-  if (y > 1.1 && Math.abs(x) > 0.43) return 'rods';
-  return 'body';
-}
-
-/** Cuts a mesh into the parts that its triangles belong to. */
-function split(mesh: Mesh, partOf: (middle: Vector3) => string): Map<string, Mesh> {
-  mesh.updateWorldMatrix(true, false);
-  const shape = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry;
-  const at = shape.getAttribute('position');
-  const lists = new Map<string, number[]>();
-  const [corner, middle] = [new Vector3(), new Vector3()];
-  for (let i = 0; i < at.count; i += 3) {
-    middle.set(0, 0, 0);
-    for (let k = 0; k < 3; k++)
-      middle.addScaledVector(
-        corner.fromBufferAttribute(at, i + k).applyMatrix4(mesh.matrixWorld),
-        1 / 3,
-      );
-    const name = partOf(middle);
-    const list = lists.get(name) ?? [];
-    list.push(i, i + 1, i + 2);
-    lists.set(name, list);
-  }
-  return new Map(
-    [...lists].map(([name, list]) => {
-      const piece = mesh.clone();
-      piece.geometry = shape.clone().setIndex(list);
-      return [name, piece];
-    }),
-  );
-}
-
 export class Launcher {
   /** Booster, upper stage, fairing and satellite. Its origin is the foot of the booster. */
   readonly rocket = new Group();
@@ -153,9 +95,8 @@ export class Launcher {
   readonly #upper = new Group();
   readonly #satellite = new Group();
   readonly #halves: Object3D[] = [];
-  readonly #wings: Object3D[][] = [];
-  /** The pieces of the satellite that belong to a part of the design. */
-  #own: Record<string, Object3D[]> = {};
+  #kit: SatelliteKit | null = null;
+  #wings: PartModel['wings'] = [];
   readonly #arms: Object3D[] = [];
   readonly #fire: Flame;
   readonly #jet: Flame;
@@ -181,12 +122,12 @@ export class Launcher {
   }
 
   async load(): Promise<void> {
-    const [booster, half, deck, upper, satellite, tower, folds] = await Promise.all([
+    const [booster, half, deck, upper, kit, tower, folds] = await Promise.all([
       loadBuilding('booster'),
       loadBuilding('fairing'),
       loadBuilding('deck'),
       loadModel('upper'),
-      loadModel('satellite'),
+      loadSatellite(),
       loadModel('tower'),
       loadFolds(),
     ]);
@@ -209,11 +150,10 @@ export class Launcher {
         part.castShadow = part.receiveShadow = true;
       });
     dress(upper);
-    dress(satellite);
     this.#upper.add(upper);
-    this.#sortParts(satellite, folds);
-    this.#satellite.add(satellite);
-    this.#addWings(folds);
+    this.#kit = kit;
+    // Everything is on board until the first design is known, so that nothing is new later.
+    this.showParts([...Object.keys(PARTS), 'small-satellite-light'], true);
     // The pad.
     deck.position.set(PAD.at[0], PAD.level, PAD.at[1]);
     tower.position.copy(deck.position);
@@ -227,90 +167,21 @@ export class Launcher {
     this.pad.add(deck, tower);
   }
 
-  /** Two wings of three panels each. They lie folded against the sides until the satellite is free. */
-  #addWings(folds: Texture): void {
-    const cells = craftMaterial('solar cells', folds);
-    const back = craftMaterial('craft paint', folds);
-    const steel = craftMaterial('steel', folds);
-    const panel = white(new BoxGeometry(0.02, 0.96, 1.02).translate(-0.012, 0, 0.55));
-    const plate = white(new BoxGeometry(0.02, 0.98, 1.04).translate(0.012, 0, 0.55));
-    const arm = white(new BoxGeometry(0.035, 0.05, 0.3).translate(0, 0, 0.1));
-    for (const side of [0, Math.PI]) {
-      const root = new Group();
-      root.position.set(0, 0.58, 0);
-      root.rotation.y = side;
-      this.#satellite.add(root);
-      let holder: Object3D = root;
-      const chain: Object3D[] = [];
-      for (let k = 0; k < 3; k++) {
-        const hinge = new Group();
-        hinge.position.set(k ? 0 : 0.0, 0, k ? 1.09 : 0.6);
-        // The cells of both wings look the same way.
-        const shown = [new Mesh(panel, cells), new Mesh(plate, back), new Mesh(arm, steel)];
-        if (side) for (const part of shown) part.scale.x = -1;
-        hinge.add(...shown);
-        for (const part of hinge.children) part.castShadow = part.receiveShadow = true;
-        holder.add(hinge);
-        chain.push(hinge);
-        holder = hinge;
-      }
-      this.#wings.push(chain);
-    }
-  }
-
-  /** Takes the finished model apart, so that a design shows only the parts that are in it. */
-  #sortParts(model: Object3D, folds: Texture): void {
-    const meshes: Mesh[] = [];
-    model.traverse((part) => part instanceof Mesh && meshes.push(part));
-    const own: Record<string, Object3D[]> = {};
-    for (const mesh of meshes)
-      for (const [name, piece] of split(mesh, partAt)) {
-        mesh.parent?.add(piece);
-        if (name !== 'body') (own[name] ??= []).push(piece);
-      }
-    for (const mesh of meshes) mesh.removeFromParent();
-    // Parts that the model does not have are made here.
-    const make = (name: string, look: string, ...shapes: BufferGeometry[]) => {
-      for (const shape of shapes) {
-        const piece = new Mesh(white(shape), craftMaterial(look, folds));
-        piece.castShadow = piece.receiveShadow = true;
-        this.#satellite.add(piece);
-        (own[name] ??= []).push(piece);
-      }
-    };
-    make('receiver', 'craft paint', new BoxGeometry(0.14, 0.3, 0.3).translate(0.63, 0.75, 0.2));
-    make(
-      'receiver',
-      'steel',
-      ...[0.1, 0.3].map((z) =>
-        new CylinderGeometry(0.012, 0.012, 0.8, 8).rotateZ(Math.PI / 2).translate(1.1, 0.75, z),
-      ),
+  /** Shows the satellite with exactly the body and the parts that the player has chosen. */
+  showParts(design: readonly string[], cargo: boolean): void {
+    const kit = this.#kit;
+    if (!kit) return;
+    const body = design.find((key) => key in BODIES) ?? 'small-satellite';
+    const parts = design.filter((key) => key in PARTS).map((key) => kit.part(key));
+    this.#wings = parts.flatMap(({ wings }) => wings);
+    this.#satellite.clear();
+    this.#satellite.add(
+      kit.body(body, design.includes('insulating-foil')).object,
+      ...parts.map(({ object }) => object),
+      ...(cargo ? [kit.cargo()] : []),
     );
-    make(
-      'grapple',
-      'steel',
-      new BoxGeometry(0.7, 0.07, 0.07).rotateZ(0.5).translate(0.85, 0.75, 0),
-      new BoxGeometry(0.6, 0.06, 0.06).rotateZ(-0.7).translate(1.35, 0.72, 0),
-      new BoxGeometry(0.2, 0.04, 0.3).translate(1.6, 0.5, 0),
-    );
-    make(
-      'engine',
-      'bell',
-      new CylinderGeometry(0.06, 0.17, 0.3, 24, 1, true).translate(0, -0.12, 0),
-    );
-    make('cargo', 'gold foil', new BoxGeometry(0.34, 0.7, 0.72).translate(-0.73, 0.55, 0));
-    this.#own = own;
-  }
-
-  /** Shows the satellite with exactly the parts that the player has chosen. */
-  showParts(parts: readonly string[], cargo: boolean): void {
-    // Fixed panels are one piece on each side, folding ones three.
-    const folding = parts.includes('folding-panel');
-    for (const [, second] of this.#wings) if (second) second.visible = folding;
-    const shown = new Set(parts.map((part) => LOOKS_LIKE[part]));
-    if (cargo) shown.add('cargo');
-    for (const [name, pieces] of Object.entries(this.#own))
-      for (const piece of pieces) piece.visible = shown.has(name);
+    const { mask } = this.#satellite.layers;
+    this.#satellite.traverse((part) => (part.layers.mask = mask));
   }
 
   /**
@@ -363,13 +234,7 @@ export class Launcher {
     const alone = Math.max(0, t - events.release);
     this.#satellite.position.set(0, SATELLITE_AT + 0.55 * alone, 0);
     this.#satellite.rotation.set(0, 0.035 * alone, 0);
-    for (const chain of this.#wings)
-      chain.forEach((hinge, k) => {
-        const out = smooth(3 + k * 1.1, 6.2 + k * 1.1, alone);
-        // Folded, the panels lie on each other like a letter.
-        hinge.rotation.x =
-          (1 - out) * (k === 0 ? -Math.PI / 2 : k === 1 ? Math.PI * 0.97 : -Math.PI * 0.97);
-      });
+    openWings(this.#wings, (hinge) => (alone - 3 - hinge * 1.1) / 3.2);
     this.#upper.rotation.set(0, 0, 0);
 
     const away = smooth(ARMS_AWAY, ARMS_AWAY + 4.5, t);

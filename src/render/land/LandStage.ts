@@ -15,6 +15,7 @@ import { Screen } from './Screen.ts';
 import type { PlotView } from './Site.ts';
 import { World } from './World.ts';
 import { sunAt } from './light.ts';
+import { Workshop } from '../workshop/Workshop.ts';
 
 interface View {
   readonly look: Vector3;
@@ -55,6 +56,10 @@ export class LandStage {
   readonly #gl: WebGLRenderer;
   readonly #world = new World();
   readonly #launch = new LaunchView(this.#world);
+  /** The room for building and testing. While the player is in it, the land is not drawn. */
+  readonly workshop = new Workshop();
+  /** Whether the player wants to be in the workshop. The picture follows with a short fade. */
+  inWorkshop = false;
   readonly #camera = new PerspectiveCamera(32, 1, 2, 700000);
   readonly #now: View = { ...OVERVIEW, look: OVERVIEW.look.clone() };
   /** Where the camera is going. */
@@ -63,7 +68,11 @@ export class LandStage {
   readonly #chip: ChipClock;
   readonly #screen = new Screen();
   /** The land and the launch are different work, so each finds its own detail. */
-  readonly #detail = { land: new Governor(), launch: new Governor() };
+  readonly #detail = {
+    land: new Governor(),
+    launch: new Governor(),
+    workshop: Object.assign(new Governor(), { step: STEPS.length - 1 }),
+  };
   /** Where the fine shadows are, and how far they reach, m. */
   readonly #shadowAt = new Vector3();
   #shadowReach = 0;
@@ -123,6 +132,8 @@ export class LandStage {
     this.#world.setHour(LAUNCH_HOUR);
     this.#world.update(gl, 0, 100);
     await this.#launch.load(gl);
+    step(0.68);
+    await this.workshop.load(gl, this.#screen);
     step(0.7);
     const { shots } = this.#launch;
     this.#screen.resize(gl, 256, 144, 1, 1);
@@ -218,6 +229,10 @@ export class LandStage {
 
   /** Turns the view, for keys and buttons. */
   turn(side: number, up: number, closer = 0): void {
+    if (this.workshop.on) {
+      this.workshop.turn(side * 3);
+      return;
+    }
     if (useLand.getState().mode !== 'land') return;
     const aim = this.#aim;
     const { place } = useLand.getState();
@@ -238,6 +253,7 @@ export class LandStage {
     this.#cut(() => {
       this.#launch.plan(payload, altitude);
       this.#launch.launcher.showParts(parts, cargo);
+      this.inWorkshop = this.workshop.on = false;
       flightNow.t = HOLD;
       useLand.setState({ mode: 'ready', place: null, caption: null });
     });
@@ -285,6 +301,15 @@ export class LandStage {
     this.#clock += seconds;
     const { mode, dark, look } = useLand.getState();
     const land = mode === 'land';
+    if (land && this.inWorkshop !== this.workshop.on)
+      this.#cut(() => {
+        this.workshop.on = this.inWorkshop;
+        this.#clearAt = now + 1000;
+      });
+    if (this.workshop.on) {
+      this.#drawWorkshop(ms, seconds);
+      return;
+    }
     // The first pictures after a cut also unpack things, which says nothing about the view itself.
     if (this.#clearAt && now > this.#clearAt) {
       this.#clearAt = 0;
@@ -304,6 +329,15 @@ export class LandStage {
     this.#report(now, land);
   };
 
+  #drawWorkshop(ms: number, seconds: number): void {
+    this.#meter.add(ms, 'workshop');
+    this.#detail.workshop.add(ms, 1, 4, this.#chip.ms);
+    this.#resize();
+    this.#chip.begin();
+    this.workshop.draw(this.#gl, this.#screen, seconds, this.#width, this.#height);
+    this.#chip.end();
+  }
+
   /** What the land shows, for the list of slow views. */
   #landView(): string {
     const { place, hour } = useLand.getState();
@@ -320,7 +354,8 @@ export class LandStage {
     const land = STEPS[this.#detail.land.step] ?? STEPS[2];
     const launch = STEPS[this.#detail.launch.step] ?? STEPS[2];
     const flying = useLand.getState().mode !== 'land';
-    const now = flying ? launch : land;
+    const room = STEPS[this.#detail.workshop.step] ?? STEPS[2];
+    const now = this.workshop.on ? room : flying ? launch : land;
     const ratio = window.devicePixelRatio;
     const sized = [clientWidth, clientHeight, ratio, now.screen, launch.space].join(' ');
     if (sized === this.#sized) return;
@@ -467,6 +502,11 @@ export class LandStage {
 
   #listen(canvas: HTMLCanvasElement): void {
     const { signal } = this.#stop;
+    this.workshop.listen(canvas, signal);
+    const onLand = () => {
+      const { mode, loaded } = useLand.getState();
+      return mode === 'land' && loaded && !this.workshop.on;
+    };
     let held = false;
     const hover = (place: Place | null) => {
       if (place === this.#hovered) return;
@@ -543,7 +583,6 @@ const slowText = (meter: FrameMeter) =>
         `${name}: ${String(late)} late, longest ${String(Math.round(longest))} ms`,
     );
 const step = (progress: number) => useLand.setState({ progress });
-const onLand = () => useLand.getState().mode === 'land' && useLand.getState().loaded;
 const clamp = (x: number, low: number, high: number) => Math.min(high, Math.max(low, x));
 const SPOT = new Vector3();
 const SUN = new Vector3();

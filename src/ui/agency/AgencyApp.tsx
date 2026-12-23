@@ -302,7 +302,7 @@ function watch(stage: LandStage): void {
   stage.prepare(
     massOf(design, cargo),
     deltaV === null ? Math.min(altitude, HIGHEST_DROP) : DROP_FOR_ENGINES,
-    Object.values(design.parts),
+    [design.body, ...Object.values(design.parts)],
     cargo !== undefined,
   );
 }

@@ -14,11 +14,15 @@ const LOOKS: Record<
 > = {
   'gold foil': [0xf3b85c, 0.33, 1, 0.8, 3.1],
   'silver foil': [0xe0e1e4, 0.31, 1, 0.9, 3.1],
+  // The player's satellite is seen from close by, where deep creases would only flicker.
+  'calm gold foil': [0xf3b256, 0.42, 0.9, 0.16, 1.7],
+  'calm silver foil': [0xd3d8e0, 0.5, 0.8, 0.12, 1.7],
   'craft paint': [0xf0efea, 0.45, 0, 0.006, 1],
   carbon: [0x17171a, 0.5, 0, 0.03, 5],
   steel: [0xa5a39e, 0.34, 1, 0.04, 3],
   bell: [0x75655a, 0.36, 1, 0.05, 4],
   'bell inside': [0x3a3431, 0.55, 0.6, 0.03, 4],
+  glass: [0x0c2038, 0.05, 0.2, 0, 1],
   'solar cells': [0x101a3c, 0.22, 0.35, 0, 1],
   'old skin': [0x9a8f7c, 0.62, 0.35, 0.25, 2],
   stand: [0x34373c, 0.5, 0.2, 0.02, 2],
@@ -107,7 +111,7 @@ export function craftMaterial(name: string, folds: Texture | null): MeshStandard
           vec3 cx = crease(on.zy), cy = crease(on.xz), cz = crease(on.xy);
           vec3 push = vec3(0.0, cx.y, cx.x) * share.x + vec3(cy.x, 0.0, cy.y) * share.y + vec3(cz.x, cz.y, 0.0) * share.z;
           normal = normalize(normal - normalize(normalMatrix * push + 1e-6) * length(push) * ${crumple.toFixed(3)} * 1.5);
-          ${name === 'bell' ? BELL_TUBES : name === 'solar cells' ? CELLS : name.endsWith('foil') ? FOIL_CREASES : ''}`,
+          ${name === 'bell' ? BELL_TUBES : name === 'solar cells' ? CELLS : name.startsWith('calm') ? '' : name.endsWith('foil') ? FOIL_CREASES : ''}`,
       );
   };
   material.customProgramCacheKey = () => name;

@@ -90,10 +90,11 @@ describe('what stands in the workshop', () => {
   });
 });
 
+const keys = (company: Company, mission: string) =>
+  choicesFor(company, mission, draftOf(company, job)).map(({ key }) => key);
+
 describe('the tray', () => {
   it('has only what the job needs and what the team knows', () => {
-    const keys = (company: Company, mission: string) =>
-      choicesFor(company, mission, draftOf(company, job)).map(({ key }) => key);
     expect(keys(start(), 'university-radio')).toEqual([
       'rod-antenna',
       'small-battery',

@@ -284,6 +284,11 @@ it('ignores entries about things that are gone', () => {
     expect(() => handler(start(), 12345), type).not.toThrow();
 });
 
+const likely = (one: Company, part: string) =>
+  craftOf(one)
+    .risks.filter((risk) => risk.part === part)
+    .reduce((sum, risk) => sum + risk.likely, 0);
+
 describe('a supplier for each part', () => {
   it('orders every part where the player wants it, and the rest as usual', () => {
     const company = ready();
@@ -311,10 +316,6 @@ describe('a supplier for each part', () => {
       handlers,
     );
     const usual = build(ready());
-    const likely = (one: Company, part: string) =>
-      craftOf(one)
-        .risks.filter((risk) => risk.part === part)
-        .reduce((sum, risk) => sum + risk.likely, 0);
     expect(likely(built, 'rod-antenna')).toBeCloseTo(likely(usual, 'rod-antenna') * 1.5);
     expect(likely(built, 'small-battery')).toBeCloseTo(likely(usual, 'small-battery'));
   });

@@ -237,11 +237,7 @@ export function testOffer(
  * Tests a craft. What the test shows is known at once, and the days that it costs are for setting
  * up and for repairs. Another test can follow while the craft is still on the bench.
  */
-export function runTest(
-  craftId: number,
-  test: TestKind,
-  strength: TestStrength = 'normal',
-): Change {
+export function runTest(craftId: number, test: TestKind, how: TestStrength = 'normal'): Change {
   return (company) => {
     const craft = findCraft(company, craftId);
     if (!craft) return 'unknown-craft';
@@ -252,7 +248,7 @@ export function runTest(
     if (company.money < offer.price) return 'not-enough-money';
     book(company, 'tests', -offer.price);
     craft.cost = cents(craft.cost + offer.price);
-    const broke = shake(company, craft, test, strength);
+    const broke = shake(company, craft, test, how);
     craft.until =
       Math.max(company.day, craft.stage === 'testing' ? (craft.until ?? 0) : 0) +
       offer.days +
@@ -283,14 +279,9 @@ export const workshopHandlers: Handlers = {
 };
 
 /** Throws the dice of a test. Returns the good part that broke, if one did. */
-function shake(
-  company: Company,
-  craft: Craft,
-  test: TestKind,
-  strength: TestStrength,
-): string | null {
+function shake(company: Company, craft: Craft, test: TestKind, how: TestStrength): string | null {
   craft.tests.push(test);
-  if (strength === 'hard') craft.hard = [...(craft.hard ?? []), test];
+  if (how === 'hard') craft.hard = [...(craft.hard ?? []), test];
   const found: { kind: string; part: string }[] = [];
   for (const fault of craft.faults) {
     if (fault.found || FAULTS[fault.kind]?.test !== test || roll(company) >= finds(craft, test))
@@ -299,14 +290,14 @@ function shake(
     found.push({ kind: fault.kind, part: fault.part });
   }
   const broke =
-    strength === 'hard' && roll(company) < HARD.breaks
+    how === 'hard' && roll(company) < HARD.breaks
       ? breakOne(
           company,
           craft,
           found.map(({ part }) => part),
         )
       : null;
-  craft.lastTest = { test, strength, found, broke };
+  craft.lastTest = { test, strength: how, found, broke };
   return broke;
 }
 
