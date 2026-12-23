@@ -15,7 +15,9 @@ import {
 } from '../../src/game/company/draft.ts';
 import { readSave, writeSave } from '../../src/game/company/save.ts';
 import type { Company, Craft } from '../../src/game/company/state.ts';
+import { FAULTS } from '../../src/data/company/faults.ts';
 import { companyTextC } from '../../src/text/company-c.ts';
+import { workshopText } from '../../src/text/workshop.ts';
 import { basics, must, signed, start } from './company-c-help.ts';
 
 const job = signed(500, 'university-radio');
@@ -195,4 +197,8 @@ describe('advice', () => {
     }
     expect(check(plan, load, company).problems).toEqual([]);
   });
+});
+
+it('has words on the test bench for every fault', () => {
+  expect(Object.keys(workshopText.found).toSorted()).toEqual(Object.keys(FAULTS).toSorted());
 });

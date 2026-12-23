@@ -2,6 +2,24 @@ import type { TestKind } from '../game/company/state.ts';
 
 /** Texts for the workshop: building a satellite by hand, and the test bench. */
 export const workshopText = {
+  /** What a test shows, before it could do harm in space. */
+  found: {
+    'loose-screws': 'loose screws',
+    'loose-cable': 'a loose battery cable',
+    'cold-battery': 'a battery that hates the cold',
+    'stuck-panel': 'a panel that sticks',
+    'loose-plug': 'a loose plug on the antenna',
+    'hot-radio': 'a radio that runs hot',
+    'shifted-lens': 'a wobbly lens',
+    'foggy-lens': 'a lens that fogs up',
+    'noisy-receiver': 'a receiver full of noise',
+    'stiff-joint': 'a joint that freezes',
+    'frozen-valve': 'a valve that freezes',
+    'cracked-nozzle': 'a crack in the nozzle',
+    'leaking-tank': 'a leak in the tank',
+    'computer-crash': 'a computer that crashes',
+    'lost-direction': 'a gyroscope that spins off',
+  } as Readonly<Record<string, string>>,
   close: 'Leave the workshop',
   bank: 'In the bank',
   parts: 'Parts',
@@ -94,7 +112,11 @@ export const workshopText = {
     buildCentre: 'See the buildings',
     done: 'Done',
     nothing: 'Nothing came loose. A good sign, but no promise.',
-    fixed: (faults: string) => `${faults} The crew puts it right.`,
+    fixed: (faults: readonly string[]) => {
+      const last = faults.at(-1) ?? '';
+      const list = faults.length > 1 ? `${faults.slice(0, -1).join(', ')} and ${last}` : last;
+      return `The test found ${list}. The crew puts ${faults.length > 1 ? 'them' : 'it'} right.`;
+    },
     broke: (part: string) =>
       `You shook a good part to pieces: ${part.toLowerCase()}. A new one is on its way.`,
     brokeHeat: (part: string) =>

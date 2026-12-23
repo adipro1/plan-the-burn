@@ -5,6 +5,7 @@
 .ws {
   position: absolute;
   inset: 0;
+  overflow: clip;
   pointer-events: none;
   animation: ws-in 0.3s 0.3s backwards;
 }
@@ -201,6 +202,7 @@
   bottom: 16px;
   left: 16px;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   gap: 10px;
 }

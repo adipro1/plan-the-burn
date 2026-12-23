@@ -37,6 +37,9 @@ mkdir -p /tmp/land-previews
 # The ground, the island and where the plants stand. Previews go to the first folder.
 python land/ground.py /tmp/land-previews public/land
 
+# The workshop room. The first file is a picture of the launch pad, seen through its window
+python land/workshop.py launch-pad.jpg public/land
+
 # The close-up pictures of grass, meadow, gravel and asphalt
 python land/ground_tiles.py /tmp/land-previews public/land
 

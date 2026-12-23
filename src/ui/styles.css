@@ -510,26 +510,6 @@
   height: 18px;
   accent-color: var(--color-text);
 }
-.satellite-spot {
-  position: absolute;
-  color: var(--color-muted);
-  font-size: 13px;
-  line-height: 1.2;
-  border: 1px solid transparent;
-  border-radius: 3px;
-}
-.satellite-spot-empty {
-  border: 1px dashed rgb(143 146 151 / 0.8);
-}
-
-.satellite-spot:hover {
-  border-color: var(--color-muted);
-}
-.satellite-spot-on,
-.satellite-spot-on:hover {
-  border: 2px solid var(--color-text);
-}
-
 /*
  * The agency has a look of its own, see docs/PLAY.md: night-blue instruments that float over a
  * sunny land, and gold foil for the one thing to do next.
@@ -897,36 +877,6 @@ button.badge:focus-visible {
   box-shadow: 0 0 0 3px var(--foil);
 }
 
-/* The drawing board. */
-.blueprint {
-  background-color: #123763;
-  background-image:
-    linear-gradient(rgb(255 255 255 / 0.06) 1px, transparent 1px),
-    linear-gradient(90deg, rgb(255 255 255 / 0.06) 1px, transparent 1px);
-  background-size: 20px 20px;
-  color: #eef4f7;
-}
-.agency .satellite-spot {
-  color: #eef4f7;
-  border-radius: 6px;
-}
-.agency .satellite-spot-empty {
-  border: 2px dashed var(--sky);
-}
-.agency .satellite-spot:hover {
-  border: 2px solid #fff;
-}
-.agency .satellite-spot-on,
-.agency .satellite-spot-on:hover {
-  border: 2px solid var(--foil);
-}
-.agency .satellite-spot-now {
-  border: 0;
-  background: var(--foil);
-  color: #241500;
-  font-weight: 700;
-  animation: call 1.4s ease-in-out infinite;
-}
 .agency summary {
   display: inline-block;
   cursor: pointer;

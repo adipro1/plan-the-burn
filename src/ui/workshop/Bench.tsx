@@ -6,7 +6,7 @@ import type { Craft, TestKind, TestResult, TestStrength } from '../../game/compa
 import { runTest, successRange, testOffer, TESTS } from '../../game/company/workshop.ts';
 import type { LandStage } from '../../render/land/LandStage.ts';
 import { doIt, open, useAgency } from '../../state/agencyStore.ts';
-import { faultText, partText, refusalText } from '../../text/agency.ts';
+import { partText, refusalText } from '../../text/agency.ts';
 import { workshopText } from '../../text/workshop.ts';
 import { million, percent } from '../format.ts';
 import { MainButton, SideButton } from '../MainButton.tsx';
@@ -110,7 +110,8 @@ export function Bench({ stage, craft }: { stage: LandStage; craft: Craft }) {
   const paid = typeof offer !== 'string' && offer.price <= company.money;
 
   let says: string = craft.tests.length === tests.length ? text.allDone : text.ready;
-  if (craft.lastTest) says = tell(craft.lastTest);
+  if (craft.lastTest && done) says = tell(craft.lastTest);
+  else if (!done && craft.tests.length > 0) says = text.finds[test];
   if (why) says = refusalText(why);
   else if (!repairing && !answer.ok) {
     says =
@@ -235,7 +236,8 @@ export function Bench({ stage, craft }: { stage: LandStage; craft: Craft }) {
 /** What the last test has shown, in one breath. */
 function tell({ found, broke, test }: TestResult): string {
   const lines: string[] = [];
-  if (found.length > 0) lines.push(text.fixed(found.map(({ kind }) => faultText(kind)).join(' ')));
+  if (found.length > 0)
+    lines.push(text.fixed(found.map(({ kind }) => workshopText.found[kind] ?? kind)));
   if (broke) lines.push((test === 'shaking' ? text.broke : text.brokeHeat)(partText(broke).name));
   return lines.length > 0 ? lines.join(' ') : text.nothing;
 }

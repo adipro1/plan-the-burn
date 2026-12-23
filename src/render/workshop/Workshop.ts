@@ -153,6 +153,8 @@ export class Workshop {
   /** Pixels at the edges that panels cover. */
   readonly #covered = { left: 0, right: 0, top: 0, below: 0 };
   readonly #shifted = { x: 0, y: 0 };
+  /** How many metres the picture is high now. */
+  #need = 4.5;
   readonly #ray = new Raycaster();
 
   async load(gl: WebGLRenderer, screen: Screen): Promise<void> {
@@ -673,7 +675,10 @@ export class Workshop {
     // The satellite with both wings always fits between the panels.
     const free = Math.max(1, height - top - below);
     const room = Math.max(1, width - left - right);
-    const need = Math.max(3.08 / free, 4.3 / room) * height;
+    const span = this.#placed.get('panels')?.key === 'folding-panel' ? 6.7 : 4.3;
+    const wish = Math.max(3.08 / free, span / room) * height;
+    this.#need += (wish - this.#need) * (seconds === 0 ? 1 : 1 - Math.exp(-seconds * 6));
+    const need = this.#need;
     camera.fov = (2 * Math.atan(need / 2 / EYE.far) * 180) / Math.PI;
     camera.position.set(0, EYE.height + 0.35, EYE.far);
     camera.lookAt(0, 1.72, 0);
@@ -846,7 +851,7 @@ export class Workshop {
 
   #showGhosts(): void {
     const pulse = 0.5 + 0.5 * Math.sin(this.#clock * 4.2);
-    this.#calm.opacity = 0.1 + 0.12 * pulse;
+    this.#calm.opacity = 0.18 + 0.2 * pulse;
     this.#bright.opacity = this.#near ? 0.12 : 0.42 + 0.26 * pulse;
     this.#mark.opacity = 0.2 + 0.16 * pulse;
     const quiet = this.#hinted === null && this.test === null;

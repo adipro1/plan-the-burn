@@ -111,7 +111,7 @@ export function Tray({
                   if (event.button !== 0 || on) return;
                   onGrab(spot, key, event.clientX, event.clientY);
                 }}
-                onPointerEnter={() => !on && hint(choice)}
+                onPointerEnter={() => !on && !locked.includes(key) && hint(choice)}
                 onPointerLeave={() => hint(null)}
                 onFocus={(event) => event.target.matches(':focus-visible') && !on && hint(choice)}
                 onBlur={() => hint(null)}

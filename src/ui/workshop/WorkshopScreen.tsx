@@ -32,13 +32,21 @@ export function WorkshopScreen({ stage, what }: { stage: LandStage; what: InWork
     const measure = () => {
       const below = element.querySelector('.ws-bottom');
       const low = below ? window.innerHeight - below.getBoundingClientRect().top : 0;
-      workshop.cover(0, 0, 14, low);
+      const label = element.querySelector('.ws-label')?.getBoundingClientRect().right ?? 0;
+      const part = element.querySelector('.ws-part')?.getBoundingClientRect().left;
+      workshop.cover(label, part === undefined ? 0 : window.innerWidth - part, 14, low);
     };
     const watcher = new ResizeObserver(measure);
     watcher.observe(element);
     for (const part of element.querySelectorAll('.ws-bottom')) watcher.observe(part);
+    // The panel of a part comes and goes.
+    const comings = new MutationObserver(measure);
+    comings.observe(element, { childList: true });
     measure();
-    return () => watcher.disconnect();
+    return () => {
+      watcher.disconnect();
+      comings.disconnect();
+    };
   }, [workshop]);
   const key =
     what.kind === 'build' ? `build ${String(what.contract.id)}` : `bench ${String(what.craft.id)}`;
