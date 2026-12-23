@@ -8,8 +8,9 @@ import {
   WebGLRenderer,
 } from 'three';
 import { HOME, LAND, PAD, PLOTS } from '../../data/land.ts';
-import { type Place, flightNow, useLand } from '../../state/landStore.ts';
+import { type Place, flightNow, snapshots, useLand } from '../../state/landStore.ts';
 import { ChipClock, FrameMeter, Governor, STEPS } from './FrameMeter.ts';
+import { type Fate, QUIET } from './fate.ts';
 import { LAUNCH_HOUR, LaunchView } from './LaunchView.ts';
 import type { Growth, Life } from '../../game/company/life.ts';
 import { EVERYTHING, LifeView, NOTHING, PARTY } from './Life.ts';
@@ -163,6 +164,11 @@ export class LandStage {
       step(0.7 + (0.28 * (i + 1)) / shots.length);
       // The page gets time to draw its bar.
       await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+    for (const space of [false, true]) {
+      this.#screen.begin(gl, space);
+      this.#launch.warm(gl, space ? 'burst' : 'fireball');
+      this.#screen.end(gl);
     }
     // Every kind of building is drawn once before the first look, so none stutters when it is built.
     const kinds = ['lab', 'hall', 'office', 'tests'] as const;
@@ -346,9 +352,18 @@ export class LandStage {
   }
 
   /** Goes to the pad with a satellite, kg, for an orbit, km, and waits for the player's decision. */
-  prepare(payload: number, altitude: number, parts: readonly string[], cargo: boolean): void {
+  prepare(
+    payload: number,
+    altitude: number,
+    parts: readonly string[],
+    cargo: boolean,
+    fate: Fate = QUIET,
+  ): void {
     this.#cut(() => {
       this.#launch.plan(payload, altitude);
+      this.#launch.setFate(fate);
+      this.#rush = 1;
+      for (const key of ['start', 'loss', 'end'] as const) delete snapshots[key];
       this.#launch.launcher.showParts(parts, cargo);
       this.inWorkshop = this.workshop.on = false;
       flightNow.t = HOLD;
@@ -359,14 +374,31 @@ export class LandStage {
     this.#meter.clear();
     useLand.setState({ mode: 'launch' });
   }
-  /** Jumps to the end of the flight. */
+  /** The player, or the clock, has answered. */
+  decide(fate: Fate): void {
+    this.#launch.setFate(fate);
+    useLand.setState({ asking: false });
+  }
+  /** 1 while the film runs as fast as planned, near 0 while it waits for an answer. */
+  #rush = 1;
+  /** Jumps to the end of the flight, but never past a question or the loss of the rocket. */
   skip(): void {
-    const { ascent, end } = this.#launch;
+    const { ascent, end, asksAt, lossAt } = this.#launch;
     this.#cut(() => {
-      flightNow.t = Math.min(end - 1, Math.max(flightNow.t, ascent.events.release + 6));
+      const { t } = flightNow;
+      const wanted =
+        t < asksAt && asksAt < Infinity
+          ? asksAt - 1.2
+          : lossAt < Infinity
+            ? t < lossAt - 1
+              ? lossAt - 1
+              : end - 0.2
+            : ascent.events.release + 6;
+      flightNow.t = Math.min(end - 0.2, Math.max(t, wanted));
     });
   }
-  home(): void {
+  /** Back to the land. `then` runs while the picture is still dark. */
+  home(then?: () => void): void {
     this.#cut(() => {
       this.#fresh = true;
       this.#morning = false;
@@ -376,6 +408,7 @@ export class LandStage {
       Object.assign(this.#now, { ...this.#aim, look: this.#now.look });
       this.#hour = useLand.getState().hour;
       useLand.setState({ mode: 'land', caption: null });
+      then?.();
     });
   }
 
@@ -551,11 +584,22 @@ export class LandStage {
     const { ascent, end } = this.#launch;
     this.#world.setHour(LAUNCH_HOUR);
     if (seconds > 0) {
-      flightNow.pace = this.#launch.pace(flightNow.t);
-      flightNow.t = Math.min(end, flightNow.t + seconds * flightNow.pace);
+      const { asksAt } = this.#launch;
+      const { asking } = useLand.getState();
+      this.#rush += ((asking ? 0 : 1) - this.#rush) * (1 - Math.exp(-seconds * (asking ? 5 : 2.5)));
+      flightNow.pace = this.#launch.pace(flightNow.t) * Math.max(0.04, this.#rush);
+      // While the film waits, time creeps on but never reaches what comes after the answer.
+      const until = asking ? Math.max(flightNow.t, asksAt + 1) : end;
+      const { t: before } = flightNow;
+      flightNow.t = Math.min(until, before + seconds * flightNow.pace);
+      if (before < asksAt && flightNow.t >= asksAt) {
+        flightNow.t = asksAt;
+        useLand.setState({ asking: true });
+      }
     }
     const { t } = flightNow;
-    const state = this.#launch.state(t);
+    // Nobody measures anything any more once the rocket is gone.
+    const state = this.#launch.state(Math.min(this.#launch.moment(t), this.#launch.lossAt));
     flightNow.altitude = state.altitude;
     // Against the ground at first, and against the stars in orbit, as flight controllers count.
     flightNow.fromOrbit = t > ascent.events.upperIgnition;
@@ -563,6 +607,7 @@ export class LandStage {
     this.#screen.begin(this.#gl, this.#launch.shot(t).shot.place === 'space');
     this.#launch.draw(this.#gl, t, this.#clock, this.#width / Math.max(this.#height, 1) || 16 / 9);
     this.#screen.end(this.#gl);
+    this.#snap(t);
     if (t >= end && useLand.getState().mode === 'launch') {
       useLand.setState({
         mode: 'done',
@@ -570,6 +615,41 @@ export class LandStage {
         launchSlow: slowText(this.#meter),
       });
       this.#meter.clear();
+    }
+  }
+
+  /** Takes a picture for the newspaper, right after it was drawn. */
+  #snap(t: number): void {
+    if (useLand.getState().dark || useLand.getState().mode !== 'launch') return;
+    const { lossAt, ascent } = this.#launch;
+    const moments = {
+      start: [4.6, 8],
+      loss: [lossAt + 0.9, lossAt + 3],
+      end: [ascent.events.release + 5.5, ascent.events.release + 12],
+    } as const;
+    for (const key of ['start', 'loss', 'end'] as const) {
+      const [from, to] = moments[key];
+      if (snapshots[key] || t < from || t > to) continue;
+      const { domElement } = this.#gl;
+      const canvas = document.createElement('canvas');
+      canvas.width = 960;
+      canvas.height = 600;
+      const high = Math.min(domElement.height, domElement.width * 0.625);
+      const wide = high * 1.6;
+      canvas
+        .getContext('2d')
+        ?.drawImage(
+          domElement,
+          (domElement.width - wide) / 2,
+          (domElement.height - high) / 2,
+          wide,
+          high,
+          0,
+          0,
+          960,
+          600,
+        );
+      snapshots[key] = canvas;
     }
   }
 

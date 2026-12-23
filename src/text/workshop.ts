@@ -18,6 +18,8 @@ export const workshopText = {
     'cracked-nozzle': 'a crack in the nozzle',
     'leaking-tank': 'a leak in the tank',
     'computer-crash': 'a computer that crashes',
+    'broken-cargo': 'cracks in what the client packed',
+    'spoiled-cargo': 'cargo that hates the cold',
     'lost-direction': 'a gyroscope that spins off',
   } as Readonly<Record<string, string>>,
   close: 'Leave the workshop',

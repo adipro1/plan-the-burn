@@ -1,43 +1,17 @@
 import { useEffect, useRef } from 'react';
 import type { LandStage } from '../../render/land/LandStage.ts';
-import { IGNITION } from '../../render/land/Launcher.ts';
-import type { AscentEvents } from '../../sim/ascent.ts';
+import { isBlast } from '../../render/land/fate.ts';
 import { flightNow, useLand } from '../../state/landStore.ts';
 import { agencyText } from '../../text/agency.ts';
 import { landText as text } from '../../text/land.ts';
+import { flightText } from '../../text/flight.ts';
 import { SideButton } from '../MainButton.tsx';
+import { Trouble } from '../flight/Trouble.tsx';
+import { captionLine, captionsOf } from '../flight/captions.ts';
 import { countdown, km, kmPerHour, times } from '../format.ts';
 
-const lines = { ...text.captions, ...agencyText.captions };
-type Caption = keyof typeof lines;
-
-/** What is said, from when, and until when. */
-const captions = (
-  e: AscentEvents,
-  end: Caption,
-): readonly (readonly [Caption, number, number])[] => [
-  ['arms', -7, -3.4],
-  ['ignition', IGNITION, -0.1],
-  ['liftoff', 0, 4],
-  ['land', 9, 18],
-  ['along', 35, 48],
-  ['air', 55, 68],
-  ['hull', 76, 120],
-  ['cutoff', e.boosterCutoff, e.separation],
-  ['separation', e.separation, e.upperIgnition],
-  ['upper', e.upperIgnition, e.upperIgnition + 6],
-  ['fairing', e.fairing, e.fairing + 6],
-  ['climb', e.fairing + 12, e.fairing + 170],
-  ['orbit', e.upperCutoff, e.upperCutoff + 14],
-  ['release', e.release, e.release + 6],
-  [end, e.release + 8, Infinity],
-];
-
 /** The satellite is in orbit by then, so there is nothing left to skip. */
-const AT_THE_END: readonly Caption[] = ['release', 'signal', 'weak', 'silence'];
-
-/** What is heard of the satellite once it flies alone. */
-const ENDS = { success: 'signal', partial: 'weak', lost: 'silence' } as const;
+const AT_THE_END: readonly string[] = ['release', 'signal', 'weak', 'silence', 'tumble'];
 
 /** Clock, height and speed of the flight, written ten times a second without React. */
 export function FlightNumbers({ stage }: { stage: LandStage }) {
@@ -46,17 +20,39 @@ export function FlightNumbers({ stage }: { stage: LandStage }) {
   const speed = useRef<HTMLElement>(null);
   const speedName = useRef<HTMLElement>(null);
   const fast = useRef<HTMLParagraphElement>(null);
-  const caption = useLand((s) => s.caption) as Caption | null;
+  const replay = useRef<HTMLParagraphElement>(null);
+  const caption = useLand((s) => s.caption);
+  const asking = useLand((s) => s.asking);
+  const mood = useLand((s) => s.flightMood);
+  const { fate, troubleAt, ascent } = stage.launch;
+  const upThere =
+    caption === null
+      ? fate.answered && !asking && troubleAt > ascent.events.release && troubleAt < Infinity
+      : AT_THE_END.includes(caption);
 
   useEffect(() => {
-    const list = captions(stage.launch.ascent.events, ENDS[useLand.getState().outcome]);
+    let known: unknown = null;
+    let list: ReturnType<typeof captionsOf> = [];
+    const { launch } = stage;
     const write = () => {
+      // The answer to a question can change what is still to come.
+      if (known !== launch.fate) {
+        known = launch.fate;
+        list = captionsOf(launch, useLand.getState().outcome);
+      }
       const { t, pace, altitude, speed: v, fromOrbit } = flightNow;
       if (clock.current)
         clock.current.textContent = t < 0 ? `T−${countdown(-t)}` : `T+${countdown(Math.floor(t))}`;
+      const lost = t >= launch.lossAt;
+      const deaf = lost || (launch.fate.trouble === 'blackout' && useLand.getState().asking);
+      if (replay.current) replay.current.hidden = !launch.shot(t).shot.replay;
       if (height.current)
-        height.current.textContent = altitude < 10 ? `${altitude.toFixed(1)} km` : km(altitude);
-      if (speed.current) speed.current.textContent = kmPerHour(v);
+        height.current.textContent = deaf
+          ? flightText.noSignal
+          : altitude < 10
+            ? `${altitude.toFixed(1)} km`
+            : km(altitude);
+      if (speed.current) speed.current.textContent = deaf ? flightText.noSignal : kmPerHour(v);
       if (speedName.current)
         speedName.current.textContent = fromOrbit ? text.launch.orbitSpeed : text.launch.speed;
       if (fast.current) {
@@ -65,6 +61,19 @@ export function FlightNumbers({ stage }: { stage: LandStage }) {
       }
       const now = list.find(([, from, to]) => t >= from && t < to)?.[0] ?? null;
       if (now !== useLand.getState().caption) useLand.setState({ caption: now });
+      const { outcome: end, flightMood } = useLand.getState();
+      const { events } = launch.ascent;
+      const certain = t > events.release + (launch.troubleAt > events.release ? 10.5 : 8);
+      const feeling = lost
+        ? 'shocked'
+        : certain
+          ? end === 'lost'
+            ? 'shocked'
+            : 'cheering'
+          : t < 0
+            ? 'waiting'
+            : 'flying';
+      if (feeling !== flightMood) useLand.setState({ flightMood: feeling });
     };
     write();
     const timer = setInterval(write, 100);
@@ -87,11 +96,20 @@ export function FlightNumbers({ stage }: { stage: LandStage }) {
         key={caption}
         className="land-caption absolute bottom-16 left-1/2 max-w-2xl -translate-x-1/2 text-center text-xl"
       >
-        {caption && lines[caption]}
+        {!asking && captionLine(caption)}
       </output>
-      <div className="land-panel absolute right-4 bottom-4">
+      {asking && stage.launch.fate.trouble === 'blackout' && <div className="no-picture" />}
+      <p ref={replay} hidden className="replay-mark">
+        {flightText.replay}
+      </p>
+      <Trouble stage={stage} />
+      <div className="absolute right-4 bottom-4" hidden={asking}>
         <SideButton onClick={() => stage.skip()}>
-          {caption !== null && AT_THE_END.includes(caption) ? agencyText.goOn : text.launch.skip}
+          {mood === 'shocked' && isBlast(stage.launch.fate.ending)
+            ? flightText.skipReplay
+            : upThere
+              ? agencyText.goOn
+              : text.launch.skip}
         </SideButton>
       </div>
     </>

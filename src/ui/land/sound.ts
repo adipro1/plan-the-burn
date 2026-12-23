@@ -84,6 +84,51 @@ export function createLandSound(context: AudioContext) {
     oscillator.stop(start + length + 0.02);
   };
 
+  /** Mission control claps and shouts: a few hundred hands, and voices that slide up. */
+  const cheer = (at: number) => {
+    const begin = context.currentTime + at;
+    const clap = context.createBufferSource();
+    const sheet = context.createBuffer(1, context.sampleRate * 4, context.sampleRate);
+    const data = sheet.getChannelData(0);
+    for (let k = 0; k < 340; k++) {
+      const from = Math.floor((Math.random() ** 1.5 * 3.7 + 0.05) * context.sampleRate);
+      const loud = 0.12 + 0.3 * Math.random();
+      for (let i = 0; i < 900 && from + i < data.length; i++)
+        data[from + i] =
+          (data[from + i] ?? 0) + (Math.random() * 2 - 1) * loud * Math.exp(-i / 160);
+    }
+    clap.buffer = sheet;
+    const room = context.createBiquadFilter();
+    room.type = 'bandpass';
+    room.frequency.value = 1500;
+    room.Q.value = 0.7;
+    const gain = context.createGain();
+    gain.gain.value = 0.28;
+    clap.connect(room).connect(gain).connect(master);
+    clap.start(begin);
+    for (let k = 0; k < 7; k++) {
+      const voice = context.createOscillator();
+      const mouth = context.createBiquadFilter();
+      const breath = context.createGain();
+      const from = begin + 0.1 * Math.random();
+      const pitch = 170 + 190 * Math.random();
+      const lasts = 0.7 + 0.8 * Math.random();
+      voice.type = 'sawtooth';
+      voice.frequency.setValueAtTime(pitch, from);
+      voice.frequency.linearRampToValueAtTime(pitch * 1.45, from + 0.25);
+      voice.frequency.linearRampToValueAtTime(pitch * 1.15, from + lasts);
+      mouth.type = 'bandpass';
+      mouth.frequency.value = 850 + 350 * Math.random();
+      mouth.Q.value = 2.5;
+      breath.gain.setValueAtTime(0.0001, from);
+      breath.gain.linearRampToValueAtTime(0.03, from + 0.12);
+      breath.gain.exponentialRampToValueAtTime(0.0001, from + lasts);
+      voice.connect(mouth).connect(breath).connect(master);
+      voice.start(from);
+      voice.stop(from + lasts + 0.05);
+    }
+  };
+
   return {
     context,
     /** From 0, silent, to 1. */
@@ -124,9 +169,34 @@ export function createLandSound(context: AudioContext) {
       tone(2475, 0, 0.09, 0.02);
     },
     /** The first signal of the satellite. */
-    signal() {
+    signal(clear = true) {
       for (const [k, high] of [1, 0, 1, 1, 0, 1, 0, 0, 1, 1].entries())
-        tone(high ? 1320 : 990, 0.15 + k * 0.13, 0.1, 0.05);
+        if (clear || k % 3 !== 1)
+          tone(high ? 1320 : 990, 0.15 + k * 0.13, 0.1, clear ? 0.05 : 0.025);
+      if (clear) cheer(1.5);
+    },
+    /** Something large bursts. Slowed down it is deeper and longer. */
+    bang(loud: number, slow: boolean) {
+      const start = context.currentTime;
+      const long = slow ? 3.2 : 2.6;
+      for (const [buffer, type, from, to, share, lasts] of [
+        [brown, 'lowpass', slow ? 240 : 900, 45, 5.5, long],
+        [brown, 'lowpass', 110, 32, 7, long * 1.5],
+        [crackle, 'bandpass', slow ? 380 : 1500, 240, slow ? 0.5 : 1.3, 1.1],
+      ] as const) {
+        const source = context.createBufferSource();
+        source.buffer = buffer;
+        const filter = context.createBiquadFilter();
+        filter.type = type;
+        filter.frequency.setValueAtTime(from, start);
+        filter.frequency.exponentialRampToValueAtTime(to, start + lasts);
+        const gain = context.createGain();
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.exponentialRampToValueAtTime(share * loud, start + (slow ? 0.09 : 0.02));
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + lasts);
+        source.connect(filter).connect(gain).connect(master);
+        source.start(start, Math.random() * 2, lasts + 0.05);
+      }
     },
   };
 }

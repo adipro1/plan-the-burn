@@ -2,6 +2,7 @@
 @import './workshop/workshop.css';
 @import './base.css';
 @import './crew/crew.css';
+@import './flight/flight.css';
 
 /* Small laptop windows. */
 @custom-variant short (@media (max-height: 720px));

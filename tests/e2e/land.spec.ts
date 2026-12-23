@@ -2,6 +2,7 @@ import { type Locator, type Page, expect, test } from '@playwright/test';
 import { flyNext, nextFlight, play } from '../../src/game/company/company.ts';
 import { writeSave } from '../../src/game/company/save.ts';
 import { agencyText, buildingText, lessonText } from '../../src/text/agency.ts';
+import { flightText } from '../../src/text/flight.ts';
 import { en } from '../../src/text/en.ts';
 import { NEW_NAME, landText as text } from '../../src/text/land.ts';
 import { km } from '../../src/ui/format.ts';
@@ -156,7 +157,7 @@ test('the first launch goes from the pad to orbit, is paid, and ends on the land
   expect(await seconds()).toBeGreaterThan(0);
 
   await press(button(page, text.launch.skip));
-  await expect(heading(page, agencyText.result.titles.first)).toBeVisible({ timeout: SLOW * 2 });
+  await expect(heading(page, flightText.result.titles.first)).toBeVisible({ timeout: SLOW * 2 });
   // The numbers of the flight, not only the sentence around them.
   const [, speed, round] =
     /up at (.+) km\/h and goes round the Earth once every (.+)\.$/.exec(
@@ -166,8 +167,10 @@ test('the first launch goes from the pad to orbit, is paid, and ends on the land
   expect(Number(speed?.replace(/\D/g, ''))).toBeLessThan(27_700);
   expect(round).toBe('1 h 35 min');
 
-  await expect(page.getByText(agencyText.result.pay)).toBeVisible();
-  await press(button(page, agencyText.result.home));
+  await expect(page.getByText(flightText.result.pay)).toBeVisible();
+  await press(button(page, flightText.result.home));
+  // The first success is in the newspaper.
+  await press(button(page, flightText.paper.close));
   await expect(button(page, agencyText.screens.jobs)).toBeVisible({ timeout: SLOW });
   // The rest of the agency opens little by little.
   await expect(button(page, agencyText.screens.research)).toHaveCount(0);

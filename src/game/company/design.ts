@@ -251,7 +251,7 @@ function weightProblems(
           'ship-receiver',
         ],
         fits,
-        'remove-part',
+        leaveOut(plan, needs) ?? 'remove-part',
       ),
     });
   }
@@ -287,19 +287,20 @@ function powerProblems(
   company: Company,
 ): Problem[] {
   const problems: Problem[] = [];
+  const otherwise = leaveOut(plan, needs) ?? 'use-less-power';
   const numbers = (other: Plan) => measure(other, BODIES[other.body]!, needs);
   if (has(plan, 'panel') && power.makes < power.uses) {
     const enough = (other: Plan) => numbers(other).power.makes >= numbers(other).power.uses;
     const swaps = ['folding-panel', ...HUNGRY];
-    const change = suggest(plan, company, swaps, enough, 'use-less-power');
+    const change = suggest(plan, company, swaps, enough, otherwise);
     // Better panels would help too, but nobody here knows how to build them yet.
     const later = !canUse(company, 'folding-panel') && enough(withItem(plan, 'folding-panel'));
-    const or = later && change !== 'use-less-power' ? '-or-research-panels' : '';
+    const or = later && change !== otherwise ? '-or-research-panels' : '';
     problems.push({ problem: 'not-enough-power', change: change + or });
   }
   if (has(plan, 'battery') && battery.has < battery.needs) {
     const enough = (other: Plan) => numbers(other).battery.has >= numbers(other).battery.needs;
-    const change = suggest(plan, company, ['large-battery', ...HUNGRY], enough, 'use-less-power');
+    const change = suggest(plan, company, ['large-battery', ...HUNGRY], enough, otherwise);
     problems.push({ problem: 'battery-too-small', change });
   }
   return problems;
@@ -345,6 +346,14 @@ function suggest(
     if (found !== undefined) return `use-${found}`;
   }
   return otherwise;
+}
+
+/** A part that the job would work without, as the last thing that can help. */
+function leaveOut(plan: Plan, needs: Needs | null): string | undefined {
+  const extras = (['computer', 'guidance', 'cover'] as const).filter(
+    (one) => has(plan, one) && !needs?.functions.includes(one),
+  );
+  return extras[0] && `leave-out-${extras[0]}`;
 }
 
 /** Whether a part takes the place of another one. Only better steering is worth adding. */

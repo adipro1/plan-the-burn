@@ -47,9 +47,6 @@ export const supplierText = (key: string) =>
   (c.suppliers as Record<string, { name: string; text: string }>)[key] ?? { name: key, text: '' };
 export const testText = (key: string) =>
   (c.tests as Record<string, { name: string; text: string }>)[key] ?? { name: key, text: '' };
-export const faultText = (key: string) => from(c.faults, key);
-export const testWouldHaveFound = (key: string) => from(c.wouldHaveFound, key);
-export const testMissed = (key: string) => from(c.missed, key);
 export const problemText = (key: string) => from(c.problems, key);
 export const changeText = (key: string) => from(c.changes, key);
 
@@ -407,38 +404,8 @@ export const agencyText = {
   },
   launch: {
     title: 'Launch day',
-    text: (design: string) => `${design} is on the rocket.`,
     watch: 'Go to the launch pad',
     skip: 'Only tell me the result',
-  },
-  result: {
-    titles: {
-      success: 'It works',
-      first: 'Your first satellite is calling',
-      partial: 'It works, but not completely',
-      lost: 'The satellite is lost',
-    },
-    orbit: (km: string, speed: string, round: string) =>
-      `It flies ${km} up at ${speed} and goes round the Earth once every ${round}.`,
-    lost: 'It reached its orbit, but it never sent a signal.',
-    why: 'What happened',
-    pay: 'Paid for this flight',
-    noPay: 'Nothing. The money from the signature stays yours.',
-    insurance: 'Insurance',
-    own: (amount: string) => `The satellite stays yours and earns ${amount} a month.`,
-    learned: 'Your crew has learned from it.',
-    trust: 'But new clients will pay you less for a year.',
-    proven: 'The next copy of this design is more reliable.',
-    again: 'The job has to be done again.',
-    home: 'Back to your land',
-  },
-  chapter: {
-    since: (name: string) => `${name} has existed for`,
-    flights: 'Launches',
-    lost: 'Satellites lost',
-    jobs: 'Jobs done',
-    own: 'Your own satellites in orbit',
-    next: 'Chapter 2 is not built yet. You can go on with your agency as long as you like.',
   },
   settings: {
     volume: 'Sound',

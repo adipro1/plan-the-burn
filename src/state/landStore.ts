@@ -37,6 +37,8 @@ interface LandState {
   flightMood: FlightMood;
   /** What has just come to the land after a success, as long as its name is shown. */
   news: Growth | null;
+  /** Trouble on the way: the film waits for the player's answer. */
+  asking: boolean;
   /** The caption on the screen, by the name of the moment. */
   caption: string | null;
   land: Smoothness | null;
@@ -68,6 +70,7 @@ export const useLand = create<LandState>()(() => ({
   outcome: 'success',
   flightMood: null,
   news: null,
+  asking: false,
   caption: null,
   land: null,
   launch: null,
@@ -82,3 +85,6 @@ export const useLand = create<LandState>()(() => ({
 
 /** Values of the launch that change with every picture. The screen reads them ten times a second. */
 export const flightNow = { t: 0, pace: 1, altitude: 0, speed: 0, fromOrbit: false };
+
+/** Pictures taken during the flight: at lift-off, of a loss, and at the end. For the newspaper. */
+export const snapshots: Partial<Record<'start' | 'loss' | 'end', HTMLCanvasElement>> = {};

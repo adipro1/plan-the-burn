@@ -1,0 +1,92 @@
+import { useEffect, useRef } from 'react';
+import { flightText } from '../../text/flight.ts';
+import { MainButton } from '../MainButton.tsx';
+import { Patch } from '../agency/Patch.tsx';
+import { play } from '../agency/effects.ts';
+import { useCompany } from '../agency/parts.tsx';
+import { paintEarth } from './paintEarth.ts';
+
+const SIZE = 900;
+
+/** The three satellites and their first photo of the whole Earth. */
+export function ChapterEnd({ onClose }: { onClose: () => void }) {
+  const { day, reports, contracts, name } = useCompany();
+  const text = flightText.chapter;
+  const canvas = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    play('confirm');
+    if (canvas.current)
+      paintEarth(canvas.current, { latitude: 24, longitude: -18 }).catch(console.error);
+  }, []);
+  const numbers = [
+    text.days(day),
+    text.flights(reports.length),
+    text.lost(reports.filter(({ outcome }) => outcome === 'lost').length),
+    text.jobs(contracts.filter(({ stage }) => stage === 'done').length),
+  ];
+  return (
+    <dialog open aria-label={text.title} className="chapter">
+      <div className="chapter-photo">
+        <Orbits behind />
+        <canvas ref={canvas} width={SIZE} height={SIZE} aria-label={text.caption} />
+        <Orbits />
+      </div>
+      <div>
+        <Patch mission="earth-photos" size={112} />
+        <h1 className="mt-5">{text.title}</h1>
+        <p className="mt-3 text-xl">{text.text(name)}</p>
+        <ul className="chapter-numbers">
+          {numbers.map(([value, what]) => (
+            <li key={what}>
+              <strong className="title">{value}</strong> {what}
+            </li>
+          ))}
+        </ul>
+        <div className="mt-7">
+          <MainButton onClick={onClose}>{text.button}</MainButton>
+        </div>
+        <p className="mt-6 text-muted">{text.next}</p>
+      </div>
+    </dialog>
+  );
+}
+
+/** Three rings around the Earth. The half behind it is drawn first. */
+function Orbits({ behind = false }: { behind?: boolean }) {
+  return (
+    <svg viewBox="-50 -50 100 100" aria-hidden="true">
+      {[-28, 32, 88].map((turn, i) => {
+        const at = [2.45, 0.5, 1.2][i] ?? 0;
+        const [x, y] = [Math.cos(at) * 46, Math.sin(at) * 13];
+        return (
+          <g key={turn} transform={`rotate(${String(turn)})`}>
+            <path
+              d={behind ? 'M-46 0a46 13 0 0192 0' : 'M-46 0a46 13 0 0092 0'}
+              fill="none"
+              stroke="#ffb71b"
+              strokeOpacity={behind ? 0.3 : 0.85}
+              strokeWidth="0.450"
+            />
+            {!behind && (
+              <g transform={`translate(${String(x)} ${String(y)}) rotate(${String(-turn - 14)})`}>
+                <path
+                  d="M-8.500-1.700h6.300v3.400h-6.300zM2.200-1.700h6.300v3.400H2.200z"
+                  fill="#24508c"
+                />
+                <path
+                  d="M-8.500-1.700h6.300v3.400h-6.300zM2.200-1.700h6.300v3.400H2.200zM-6.400-1.700v3.400M-4.300-1.700v3.400M4.300-1.700v3.400M6.400-1.700v3.400"
+                  fill="none"
+                  stroke="#dfe8f2"
+                  strokeWidth="0.300"
+                />
+                <path d="M-2.600-2.900h5.200v5.800h-5.200z" fill="#ffb71b" />
+                <path d="M0-2.900h2.600v5.800H0z" fill="#d18e00" />
+                <path d="M-1.600 2.900h3.200v1.500h-3.200z" fill="#dfe8f2" />
+              </g>
+            )}
+          </g>
+        );
+      })}
+    </svg>
+  );
+}

@@ -1,6 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { findMission } from '../../data/company/missions.ts';
-import { massOf } from '../../game/company/design.ts';
 import { HOME } from '../../data/land.ts';
 import { areasOf, lessonOf, nextStep } from '../../game/company/guide.ts';
 import { placeBuilding } from '../../game/company/land.ts';
@@ -37,13 +35,16 @@ import { NEW_NAME, landText as text } from '../../text/land.ts';
 import { Credits } from '../Credits.tsx';
 import { MainButton, SideButton } from '../MainButton.tsx';
 import { date, million } from '../format.ts';
+import { watch } from '../flight/film.ts';
+import { Aftermath } from '../flight/Aftermath.tsx';
+import { hearBangs } from '../flight/bangs.ts';
 import { FlightNumbers } from '../land/FlightNumbers.tsx';
 import { LifeNews } from '../land/LifeNews.tsx';
 import { useLife } from '../land/useLife.ts';
 import { SmoothPanel } from '../land/SmoothPanel.tsx';
 import { type LandSound, createLandSound } from '../land/sound.ts';
 import { BuildSheet } from './BuildSheet.tsx';
-import { AlertCard, LaunchCard, RescueCard, ResultCard } from './Cards.tsx';
+import { AlertCard, LaunchCard, RescueCard } from './Cards.tsx';
 import { CraftSheet } from './CraftSheet.tsx';
 import { JobsSheet } from './JobsSheet.tsx';
 import { MoneySheet } from './MoneySheet.tsx';
@@ -62,10 +63,6 @@ import { Talk } from './Talk.tsx';
 import { workshopNow } from '../workshop/place.ts';
 import { WorkshopScreen } from '../workshop/WorkshopScreen.tsx';
 import { FollowButton, More, SCREENS, Sheet, WorkBar } from './parts.tsx';
-
-/** The rented rocket lets go here at the highest. A satellite climbs further by itself, km. */
-const HIGHEST_DROP = 700;
-const DROP_FOR_ENGINES = 500;
 
 export function AgencyApp() {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -294,25 +291,6 @@ function Start() {
         </More>
       </Talk>
     </form>
-  );
-}
-
-/** Works out the flight and brings the rocket to the pad. */
-function watch(stage: LandStage): void {
-  const next = beginFlight(true);
-  if (!next) return;
-  const report = next.reports.at(-1);
-  const craft = next.crafts.find((one) => one.id === report?.craft);
-  const design = next.designs.find((one) => one.id === craft?.design);
-  const contract = next.contracts.find((one) => one.id === craft?.contract);
-  if (!design || !contract || !report) return endFlight();
-  const { altitude, deltaV, cargo } = findMission(contract.mission);
-  useLand.setState({ outcome: report.outcome });
-  stage.prepare(
-    massOf(design, cargo),
-    deltaV === null ? Math.min(altitude, HIGHEST_DROP) : DROP_FOR_ENGINES,
-    [design.body, ...Object.values(design.parts)],
-    cargo !== undefined,
   );
 }
 
@@ -620,12 +598,7 @@ function Placing({ kind }: { kind: BuildingKind }) {
 
 function Result({ stage, flown }: { stage: LandStage; flown: boolean }) {
   const report = useAgency((s) => s.result);
-  if (!report) return null;
-  const close = () => {
-    useAgency.setState({ result: null });
-    if (flown) stage.home();
-  };
-  return <ResultCard report={report} stage={stage} flown={flown} onClose={close} />;
+  return report && <Aftermath report={report} stage={stage} flown={flown} />;
 }
 
 function SettingsSheet() {
@@ -750,6 +723,7 @@ function Ready({ stage }: { stage: LandStage }) {
               <SideButton
                 onClick={() => {
                   useAgency.setState({ after: null });
+                  useLand.setState({ flightMood: null });
                   stage.home();
                 }}
               >
@@ -817,12 +791,15 @@ function useLandSound(stage: LandStage | null): void {
       if (mode === 'land') return sound.land();
       const { ascent } = stage.launch;
       const power = (t: number) =>
-        t < IGNITION || t > ascent.events.boosterCutoff ? 0 : Math.min(1, (t - IGNITION) / 1.6);
+        t < IGNITION || t > Math.min(ascent.events.boosterCutoff, stage.launch.lossAt)
+          ? 0
+          : Math.min(1, (t - IGNITION) / 1.6);
       const t = mode === 'launch' ? flightNow.t : mode === 'done' ? stage.launch.end : HOLD;
       sound.flight(t, ascent, stage.launch.state(t), power);
+      if (mode === 'launch') hearBangs(sound, stage, t);
       const now = useLand.getState().caption;
       if (now !== caption && mode === 'launch') {
-        if (now === 'signal' || now === 'weak') sound.signal();
+        if (now === 'signal' || now === 'weak') sound.signal(now === 'signal');
         else if (now && t > ascent.events.boosterCutoff) sound.radio();
       }
       caption = now;

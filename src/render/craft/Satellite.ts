@@ -410,13 +410,13 @@ const smooth = (x: number) => {
 /** Folded, the panels lie on each other like a letter. `out` says how far each hinge is open. */
 export function openWings(
   wings: PartModel['wings'],
-  out: (hinge: number) => number,
+  out: (hinge: number, wing: number) => number,
   turned = Math.PI * 0.97,
 ): void {
-  for (const chain of wings)
+  for (const [wing, chain] of wings.entries())
     chain.forEach((hinge, k) => {
       hinge.rotation.x =
-        (1 - smooth(out(k))) * (k === 0 ? -Math.PI / 2 : k % 2 === 1 ? turned : -turned);
+        (1 - smooth(out(k, wing))) * (k === 0 ? -Math.PI / 2 : k % 2 === 1 ? turned : -turned);
     });
 }
 

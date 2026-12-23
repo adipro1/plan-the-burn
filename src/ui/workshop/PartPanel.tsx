@@ -3,6 +3,7 @@ import { PARTS } from '../../data/company/parts.ts';
 import { priceOf, supplierOf, SUPPLIERS } from '../../game/company/shop.ts';
 import type { Draft, Supplier } from '../../game/company/state.ts';
 import { partText, supplierText } from '../../text/agency.ts';
+import { originText } from '../../text/crew.ts';
 import { workshopText } from '../../text/workshop.ts';
 import { kg, million, watts } from '../format.ts';
 import { SideButton } from '../MainButton.tsx';
@@ -75,6 +76,7 @@ export function PartPanel({
               </label>
             );
           })}
+          {now === 'surplus' && <p className="mt-2 text-muted">{originText(key)}</p>}
         </fieldset>
       )}
       <footer>

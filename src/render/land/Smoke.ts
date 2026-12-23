@@ -43,6 +43,7 @@ export class Smoke {
   /**
    * `seconds` of simulation time have passed. `nozzle` is where the fire comes out, `power` how
    * strong it is and `height` how far it is above the pad, m. Without a camera nothing is drawn.
+   * `more` is other smoke that lies between.
    */
   update(
     seconds: number,
@@ -50,6 +51,7 @@ export class Smoke {
     power: number,
     height: number,
     camera: Camera | null,
+    more: readonly Puff[] = [],
   ): void {
     const random = this.#random;
     const [px, pz] = PAD.at;
@@ -136,7 +138,7 @@ export class Smoke {
       all[kept++] = p;
     }
     all.length = kept;
-    if (camera) this.#puffs.draw(this.#all, camera);
+    if (camera) this.#puffs.draw(more.length > 0 ? [...this.#all, ...more] : this.#all, camera);
   }
 
   #add(p: Omit<Moving, 'age' | 'size' | 'turn' | 'cell' | 'cover' | 'spin'>): void {
