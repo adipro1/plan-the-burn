@@ -1,0 +1,386 @@
+import { BODIES, BUILT_IN } from '../../data/company/bodies.ts';
+import { FAULTS } from '../../data/company/faults.ts';
+import type { FaultInfo } from '../../data/company/faults.ts';
+import { findMission } from '../../data/company/missions.ts';
+import { PARTS } from '../../data/company/parts.ts';
+import type { PartFunction } from '../../data/company/parts.ts';
+import { check, findDesign, needsOf } from './design.ts';
+import type { Plan } from './design.ts';
+import { progress } from './contracts.ts';
+import { book, newId, roll, schedule, tell } from './engine.ts';
+import type { Change, Handlers, Refusal } from './engine.ts';
+import { levelOf } from './land.ts';
+import { careful, strength } from './people.ts';
+import { buy, cannotBuy, cents, priceOf, SUPPLIERS } from './shop.ts';
+import type {
+  Company,
+  Craft,
+  Difficulty,
+  StockItem,
+  Supplier,
+  TeamName,
+  TestKind,
+} from './state.ts';
+
+export interface TestInfo {
+  /** Level of the test centre that has the equipment. */
+  readonly level: 1 | 2 | 3;
+  readonly days: number;
+}
+export const TESTS: Readonly<Record<TestKind, TestInfo>> = {
+  shaking: { level: 1, days: 7 },
+  vacuum: { level: 2, days: 14 },
+  firing: { level: 3, days: 21 },
+};
+/** Share of the craft's price that a test costs, and what the rented shaking test costs instead. */
+const TEST_PRICE = 0.05;
+const RENTED = { price: 0.1, moreDays: 7 } as const;
+/** Chance that a test finds a fault of its kind. */
+export const FINDS = 0.65;
+
+/** Factor on hidden faults for a design that has flown. */
+const PROVEN = 0.5;
+/** A cover keeps heat and cold away, so the faults that a vacuum test looks for are rarer. */
+const COVERED = 0.5;
+/** After a failure everybody looks out for that fault. Each one makes it rarer, down to a limit. */
+const LESSON = { each: 0.6, least: 0.2 } as const;
+/** SPEC: more reliable parts when easy, less reliable ones when hard. */
+const PARTS_QUALITY: Readonly<Record<Difficulty, number>> = { easy: 0.7, normal: 1, hard: 1.3 };
+/** How far off the estimate of hidden faults may be, both ways. */
+const DOUBT = 0.4;
+
+/** Working days of a solid small team for each part, and for preparing a design that is new. */
+const DAYS_PER_PART = 1;
+const DAYS_NEW_DESIGN = 4;
+/** Even without a team the work goes on slowly, so that nobody gets stuck. */
+const LEAST_STRENGTH = 0.3;
+
+/** People that one craft keeps busy. */
+const CREW = {
+  planning: 2,
+  assembly: 4,
+  testing: 2,
+  flying: 2,
+  satellite: 0.5,
+  project: 3,
+} as const;
+
+/**
+ * Starts a craft. It takes fitting parts from the store and orders the missing ones. Assembly
+ * begins by itself when everything is there and the hall is free.
+ */
+export function startCraft(
+  designId: number,
+  contractId: number | null,
+  supplier: Supplier = 'standard',
+): Change {
+  return (company) => {
+    const design = findDesign(company, designId);
+    if (!design) return 'unknown-design';
+    if (levelOf(company, 'hall') === 0) return 'no-hall';
+    const why = unfit(company, design, contractId);
+    if (why) return why;
+
+    const keys = [design.body, ...Object.values(design.parts)];
+    const taken: StockItem[] = [];
+    const missing: string[] = [];
+    for (const key of keys) {
+      const item = looseItem(company, key, taken);
+      if (item) taken.push(item);
+      else missing.push(key);
+    }
+    const closed = missing.map((key) => cannotBuy(company, key)).find((reason) => reason !== null);
+    if (closed) return closed;
+    const price = missing.reduce((sum, key) => sum + priceOf(key, supplier), 0);
+    if (company.money < price) return 'not-enough-money';
+
+    const id = newId(company);
+    for (const item of taken) item.craft = id;
+    const items = [...taken, ...missing.map((key) => buy(company, key, supplier, id))];
+    company.crafts.push({
+      id,
+      design: designId,
+      contract: contractId,
+      stage: 'parts',
+      until: null,
+      faults: [],
+      tests: [],
+      insured: false,
+      cost: cents(items.reduce((sum, item) => sum + item.paid, 0)),
+    });
+    partsArrived(company, id);
+    return null;
+  };
+}
+
+/** Gives a craft that was built without a contract something to do. */
+export function assignCraft(craftId: number, contractId: number): Change {
+  return (company) => {
+    const at = company.crafts.findIndex((craft) => craft.id === craftId);
+    const craft = company.crafts[at];
+    if (!craft || craft.stage === 'gone') return 'unknown-craft';
+    if (craft.contract !== null) return 'craft-has-contract';
+    if (craft.stage === 'waiting' || craft.stage === 'flying') return 'craft-not-ready';
+    const design = findDesign(company, craft.design);
+    if (!design) return 'unknown-design';
+    const why = unfit(company, design, contractId);
+    if (why) return why;
+    company.crafts[at] = { ...craft, contract: contractId };
+    return null;
+  };
+}
+
+/** Why a design cannot be built for a contract. */
+function unfit(company: Company, design: Plan, contractId: number | null): Refusal | null {
+  if (contractId === null)
+    return check(design, null, company).problems.length > 0 ? 'design-has-problems' : null;
+  const contract = company.contracts.find((one) => one.id === contractId);
+  if (contract?.stage !== 'signed') return 'contract-not-signed';
+  // A contract over several satellites can have several crafts at work, but no more than it needs.
+  const { done, needed } = progress(company, findMission(contract.mission));
+  const working = company.crafts.filter((c) => c.contract === contractId && c.stage !== 'gone');
+  if (working.length >= needed - done) return 'contract-has-craft';
+  return check(design, needsOf(contract.mission), company).problems.length > 0
+    ? 'design-has-problems'
+    : null;
+}
+
+/** A free part of this kind. What is already here goes first, then what arrives soonest. */
+function looseItem(company: Company, part: string, taken: readonly StockItem[]) {
+  return company.stock
+    .filter((item) => item.part === part && item.craft === null && !taken.includes(item))
+    .toSorted((a, b) => Number(b.delivered) - Number(a.delivered) || a.arrives - b.arrives)[0];
+}
+
+/** Called whenever a part for a craft arrives or is delayed. */
+export function partsArrived(company: Company, craftId: number): void {
+  const craft = findCraft(company, craftId);
+  if (craft?.stage !== 'parts') return;
+  if (hasAllParts(company, craft)) return beginAssembly(company);
+  craft.until = Math.max(
+    ...itemsOf(company, craft).map((item) => (item.delivered ? company.day : item.arrives)),
+  );
+}
+
+/** Starts the oldest craft that has all its parts, as long as a hall is free. */
+function beginAssembly(company: Company): void {
+  const ready = company.crafts.filter((c) => c.stage === 'parts' && hasAllParts(company, c));
+  const places = levelOf(company, 'hall') === 0 ? 0 : Math.max(1, hallCount(company));
+  const busy = company.crafts.filter((craft) => craft.stage === 'assembly').length;
+  const free = Math.max(0, places - busy);
+  for (const craft of ready.slice(0, free)) {
+    craft.stage = 'assembly';
+    craft.until = company.day + assemblyDays(company, craft);
+    schedule(company, craft.until, 'assembly', craft.id);
+    tell(company, 'assembly-started', { craft: craft.id, design: nameOf(company, craft) });
+  }
+  const waiting = ready.slice(free);
+  for (const craft of waiting) craft.until = null;
+  // A hall can also become free because a new one is finished, so we look again every day.
+  if (waiting.length > 0 && !company.calendar.some((entry) => entry.type === 'hall-check'))
+    schedule(company, company.day + 1, 'hall-check');
+}
+
+/** Each hall has room for one craft at a time. */
+const hallCount = (company: Company) =>
+  company.buildings.filter((building) => building.kind === 'hall' && building.level > 0).length;
+
+/** Whole days that the team needs for a craft if it starts now. */
+export function assemblyDays(company: Company, craft: Craft): number {
+  const design = findDesign(company, craft.design);
+  if (!design) return 1;
+  const work = (BODIES[design.body]?.work ?? 0) + Object.keys(design.parts).length * DAYS_PER_PART;
+  const news = design.flown > 0 ? 0 : DAYS_NEW_DESIGN;
+  return Math.ceil(work / pace(company, 'assembly') + news / pace(company, 'engineering'));
+}
+
+const pace = (company: Company, team: TeamName) =>
+  Math.max(LEAST_STRENGTH, strength(company, team));
+
+/** What a test would cost for a craft, how long it takes, and whether it is rented. */
+export function testOffer(
+  company: Company,
+  craft: Craft,
+  test: TestKind,
+): { readonly price: number; readonly days: number; readonly rented: boolean } | Refusal {
+  const { level, days } = TESTS[test];
+  const items = itemsOf(company, craft);
+  if (test === 'firing' && !items.some((item) => PARTS[item.part]?.function === 'engine'))
+    return 'nothing-to-fire';
+  const worth = items.reduce((sum, item) => sum + item.paid, 0);
+  const owned = levelOf(company, 'tests');
+  if (owned >= level) return { price: cents(worth * TEST_PRICE), days, rented: false };
+  // Another company has a shaking table to rent. The bigger machines have to be your own.
+  if (test !== 'shaking') return 'test-centre-too-small';
+  return { price: cents(worth * RENTED.price), days: days + RENTED.moreDays, rented: true };
+}
+
+export function runTest(craftId: number, test: TestKind): Change {
+  return (company) => {
+    const craft = findCraft(company, craftId);
+    if (!craft) return 'unknown-craft';
+    if (craft.stage !== 'ready') return 'craft-not-ready';
+    if (craft.tests.includes(test)) return 'already-tested';
+    const offer = testOffer(company, craft, test);
+    if (typeof offer === 'string') return offer;
+    if (company.money < offer.price) return 'not-enough-money';
+    book(company, 'tests', -offer.price);
+    craft.cost = cents(craft.cost + offer.price);
+    craft.stage = 'testing';
+    craft.until = company.day + offer.days;
+    schedule(company, craft.until, `test-${test}`, craft.id);
+    return null;
+  };
+}
+
+export const workshopHandlers: Handlers = {
+  assembly(company, about) {
+    const craft = findCraft(company, about);
+    if (craft?.stage !== 'assembly') return;
+    craft.faults = risksOf(company, craft)
+      .filter((risk) => roll(company) < risk.likely)
+      .map(({ kind, part, chance }) => ({ kind, part, chance, found: false }));
+    craft.stage = 'ready';
+    craft.until = null;
+    tell(company, 'craft-ready', { craft: craft.id, design: nameOf(company, craft) }, true);
+    beginAssembly(company);
+  },
+  'hall-check': beginAssembly,
+  'test-shaking': (company, about) => endTest(company, about, 'shaking'),
+  'test-vacuum': (company, about) => endTest(company, about, 'vacuum'),
+  'test-firing': (company, about) => endTest(company, about, 'firing'),
+};
+
+/** The team repairs what the test has found, so a found fault no longer matters in flight. */
+function endTest(company: Company, about: number, test: TestKind): void {
+  const craft = findCraft(company, about);
+  if (craft?.stage !== 'testing') return;
+  let found = 0;
+  for (const fault of craft.faults) {
+    if (fault.found || FAULTS[fault.kind]?.test !== test || roll(company) >= FINDS) continue;
+    fault.found = true;
+    found += 1;
+  }
+  craft.tests.push(test);
+  craft.stage = 'ready';
+  craft.until = null;
+  const values = { craft: craft.id, design: nameOf(company, craft), test, found };
+  tell(company, 'test-done', values, true);
+}
+
+interface Risk {
+  readonly kind: string;
+  readonly part: string;
+  readonly test: TestKind;
+  /** Chance that the finished craft has this fault. */
+  readonly likely: number;
+  /** Chance that it then shows in flight. */
+  readonly chance: number;
+}
+
+/**
+ * Every fault that a craft could have. The dice and the estimate for the player use this same
+ * list, so the estimate is honest.
+ */
+function risksOf(company: Company, craft: Craft): Risk[] {
+  const design = findDesign(company, craft.design);
+  if (!design) return [];
+  const items = itemsOf(company, craft);
+  const functions = new Set(items.map((item) => PARTS[item.part]?.function));
+  const covered = functions.has('cover');
+  const everywhere =
+    careful(company) *
+    (1 + 0.4 * company.teams.assembly.tired) *
+    (design.flown > 0 ? PROVEN : 1) *
+    PARTS_QUALITY[company.difficulty];
+
+  return items.flatMap((item) =>
+    sources(item.part, functions).flatMap(({ place, faults }) =>
+      Object.entries(FAULTS)
+        .filter(([, fault]) => fault.in === place)
+        .map(([kind, fault]) => {
+          const factor =
+            everywhere *
+            SUPPLIERS[item.supplier].faults *
+            lesson(company, kind) *
+            (covered && fault.test === 'vacuum' ? COVERED : 1);
+          const likely = Math.min(0.95, faults * fault.share * factor);
+          return { kind, part: item.part, test: fault.test, likely, chance: fault.chance };
+        }),
+    ),
+  );
+}
+
+/** Where faults can hide in an item. A body also has the simple devices that nothing replaces. */
+function sources(
+  key: string,
+  fitted: ReadonlySet<PartFunction | undefined>,
+): { place: FaultInfo['in']; faults: number }[] {
+  const part = PARTS[key];
+  if (part) return [{ place: part.function, faults: part.faults }];
+  const builtIn = Object.entries(BUILT_IN) as [PartFunction, number][];
+  return [
+    { place: 'body', faults: BODIES[key]?.faults ?? 0 },
+    ...builtIn
+      .filter(([place]) => !fitted.has(place))
+      .map(([place, faults]) => ({ place, faults })),
+  ];
+}
+
+function lesson(company: Company, kind: string): number {
+  const times = company.reports.filter((report) => report.fault?.kind === kind).length;
+  return Math.max(LESSON.least, LESSON.each ** times);
+}
+
+/**
+ * The chance of full success as a range, from what the player can know: the parts, the suppliers,
+ * the team, the design's history and the tests. It never looks at faults that nobody has found.
+ */
+export function successRange(company: Company, craft: Craft): readonly [low: number, high: number] {
+  const repaired = craft.faults.filter((fault) => fault.found);
+  let safe = 1;
+  for (const { kind, part, test, likely, chance } of risksOf(company, craft)) {
+    const at = repaired.findIndex((fault) => fault.kind === kind && fault.part === part);
+    if (at >= 0) {
+      repaired.splice(at, 1);
+      continue;
+    }
+    // A test that found nothing makes the fault less likely, but does not rule it out.
+    const missed = 1 - FINDS;
+    const left = craft.tests.includes(test) ? (likely * missed) / (1 - likely * FINDS) : likely;
+    safe *= 1 - left * chance;
+  }
+  // The fewer faults can be left, the closer together the two ends are.
+  return [safe ** (1 + DOUBT), safe ** (1 - DOUBT)];
+}
+
+/** How much work a team has now, in people that it would need to do it without hurry. */
+export function workload(company: Company, team: TeamName): number {
+  const count = (...stages: Craft['stage'][]) =>
+    company.crafts.filter((craft) => stages.includes(craft.stage)).length;
+  switch (team) {
+    case 'engineering':
+      return count('parts', 'assembly') * CREW.planning + count('testing') * CREW.testing;
+    case 'assembly':
+      return count('assembly') * CREW.assembly;
+    case 'research':
+      return company.calendar.filter((entry) => entry.type === 'research').length * CREW.project;
+    case 'operations':
+      return (
+        count('waiting', 'flying') * CREW.flying +
+        company.satellites.filter((one) => one.until > company.day).length * CREW.satellite
+      );
+  }
+}
+
+export const findCraft = (company: Company, id: number): Craft | undefined =>
+  company.crafts.find((craft) => craft.id === id);
+
+export const nameOf = (company: Company, craft: Craft): string =>
+  findDesign(company, craft.design)?.name ?? '';
+
+const itemsOf = (company: Company, craft: Craft): StockItem[] =>
+  company.stock.filter((item) => item.craft === craft.id);
+
+const hasAllParts = (company: Company, craft: Craft): boolean =>
+  itemsOf(company, craft).every((item) => item.delivered);

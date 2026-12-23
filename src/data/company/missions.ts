@@ -1,0 +1,220 @@
+import type { Difficulty, TeamName } from '../../game/company/state.ts';
+
+/** What a part can do. A mission asks for functions, so the player chooses the parts. */
+export type PartFunction = 'radio' | 'camera' | 'receiver' | 'grapple' | 'engine';
+
+export interface Mission {
+  readonly key: string;
+  readonly type: 'handmade' | 'small' | 'milestone' | 'rescue';
+  readonly client: string;
+  /** M in total, before a small contract is adapted to its client. */
+  readonly pay: number;
+  /** Days from signing to the deadline, on normal difficulty. */
+  readonly days: number;
+  readonly equipment: readonly PartFunction[];
+  /** km above the ground. */
+  readonly altitude: number;
+  /** m/s that the spacecraft's own engine has to give, or null if it needs none. */
+  readonly deltaV: number | null;
+  /** Suggested people in each team. */
+  readonly staff: Readonly<Record<TeamName, number>>;
+  readonly technologies: readonly string[];
+  /** Missions that have to succeed before this one is offered. */
+  readonly after: readonly string[];
+  /** M a month if the player keeps the satellite, or null if it belongs to the client. */
+  readonly ownIncome: number | null;
+  /** How long the satellite works in orbit. */
+  readonly lifeDays: number;
+  /** Successful flights until the contract is fulfilled. */
+  readonly flights: number;
+}
+
+/** Three years. */
+const LIFE = 1080;
+const SMALL_STAFF = { engineering: 2, assembly: 3, research: 0, operations: 1 };
+const LARGER_STAFF = { engineering: 3, assembly: 4, research: 1, operations: 2 };
+
+export const FIRST_MISSION = 'university-radio';
+export const RESCUE_MISSION = 'rescue-job';
+
+const HANDMADE: readonly Mission[] = [
+  {
+    key: FIRST_MISSION,
+    type: 'handmade',
+    client: 'university',
+    pay: 4.5,
+    days: 180,
+    equipment: ['radio'],
+    altitude: 500,
+    deltaV: null,
+    staff: SMALL_STAFF,
+    technologies: [],
+    after: [],
+    ownIncome: null,
+    lifeDays: LIFE,
+    flights: 1,
+  },
+  {
+    key: 'weather-camera',
+    type: 'handmade',
+    client: 'weather-service',
+    pay: 6,
+    days: 180,
+    equipment: ['radio', 'camera'],
+    altitude: 600,
+    deltaV: null,
+    staff: LARGER_STAFF,
+    technologies: ['earth-camera'],
+    after: [FIRST_MISSION],
+    ownIncome: 0.12,
+    lifeDays: LIFE,
+    flights: 1,
+  },
+  {
+    key: 'ship-tracking',
+    type: 'handmade',
+    client: 'harbour-office',
+    pay: 5.5,
+    days: 180,
+    equipment: ['radio', 'receiver'],
+    altitude: 550,
+    deltaV: null,
+    staff: LARGER_STAFF,
+    technologies: ['better-antenna'],
+    after: [FIRST_MISSION],
+    ownIncome: 0.1,
+    lifeDays: LIFE,
+    flights: 1,
+  },
+  {
+    key: 'space-junk',
+    type: 'handmade',
+    client: 'orbit-watch',
+    pay: 8,
+    days: 240,
+    equipment: ['radio', 'grapple', 'engine'],
+    altitude: 700,
+    // From the drop-off at 500 km up to the junk, and most of the way down again with it.
+    deltaV: 200,
+    staff: LARGER_STAFF,
+    technologies: ['small-thrusters', 'star-tracker'],
+    after: [FIRST_MISSION],
+    ownIncome: null,
+    lifeDays: LIFE,
+    flights: 1,
+  },
+  {
+    key: 'earth-photos',
+    type: 'milestone',
+    client: 'earth-atlas',
+    pay: 14,
+    days: 540,
+    equipment: ['radio', 'camera'],
+    altitude: 600,
+    deltaV: null,
+    staff: LARGER_STAFF,
+    technologies: ['earth-camera'],
+    after: [FIRST_MISSION],
+    ownIncome: 0.08,
+    lifeDays: LIFE,
+    flights: 3,
+  },
+];
+
+/** The job that comes with a rescue. Its pay depends on how much money is missing. */
+const RESCUE: Mission = {
+  key: RESCUE_MISSION,
+  type: 'rescue',
+  client: 'freight-broker',
+  pay: 0,
+  days: 120,
+  equipment: ['radio'],
+  altitude: 500,
+  deltaV: null,
+  staff: SMALL_STAFF,
+  technologies: [],
+  after: [],
+  ownIncome: null,
+  lifeDays: LIFE,
+  flights: 1,
+};
+
+type Job = Pick<Mission, 'pay' | 'equipment' | 'technologies'>;
+type Orbit = Pick<Mission, 'altitude' | 'deltaV'> & {
+  readonly payFactor: number;
+  readonly equipment: readonly PartFunction[];
+  readonly technologies: readonly string[];
+};
+
+/** The building blocks of small contracts: what to do, and where. */
+const JOBS: Readonly<Record<string, Job>> = {
+  message: { pay: 4.2, equipment: ['radio'], technologies: [] },
+  photo: {
+    pay: 5,
+    equipment: ['radio', 'camera'],
+    technologies: ['earth-camera'],
+  },
+  signal: {
+    pay: 4.7,
+    equipment: ['radio', 'receiver'],
+    technologies: ['better-antenna'],
+  },
+};
+const ORBITS: Readonly<Record<string, Orbit>> = {
+  low: { altitude: 450, deltaV: null, payFactor: 1, equipment: [], technologies: [] },
+  middle: { altitude: 600, deltaV: null, payFactor: 1.05, equipment: [], technologies: [] },
+  // The rented rocket lets go at 500 km. Two burns from there to 1000 km need about 260 m/s.
+  high: {
+    altitude: 1000,
+    deltaV: 280,
+    payFactor: 1.25,
+    equipment: ['engine'],
+    technologies: ['small-thrusters'],
+  },
+};
+
+/** Who asks for small contracts, and what they pay compared with the usual price. */
+export const SMALL_CLIENTS: readonly { readonly key: string; readonly pay: number }[] = [
+  { key: 'school', pay: 0.92 },
+  { key: 'radio-club', pay: 0.95 },
+  { key: 'farm-union', pay: 1 },
+  { key: 'mountain-rescue', pay: 1 },
+  { key: 'shipping-line', pay: 1.08 },
+];
+/** Somebody in a hurry pays more. */
+export const HURRY: readonly { readonly days: number; readonly pay: number }[] = [
+  { days: 1, pay: 1 },
+  { days: 0.7, pay: 1.12 },
+];
+
+const SMALL: readonly Mission[] = Object.entries(JOBS).flatMap(([jobKey, job]) =>
+  Object.entries(ORBITS).map(([orbitKey, orbit]): Mission => ({
+    key: `small-${jobKey}-${orbitKey}`,
+    type: 'small',
+    client: '',
+    pay: job.pay * orbit.payFactor,
+    days: 150,
+    equipment: [...job.equipment, ...orbit.equipment],
+    altitude: orbit.altitude,
+    deltaV: orbit.deltaV,
+    staff: SMALL_STAFF,
+    technologies: [...job.technologies, ...orbit.technologies],
+    after: [],
+    ownIncome: null,
+    lifeDays: LIFE,
+    flights: 1,
+  })),
+);
+
+export const MISSIONS: readonly Mission[] = [...HANDMADE, ...SMALL, RESCUE];
+
+export function findMission(key: string): Mission {
+  const mission = MISSIONS.find((m) => m.key === key);
+  if (!mission) throw new Error(`There is no mission ${key}.`);
+  return mission;
+}
+
+/** M on the first day. */
+export const START_MONEY: Readonly<Record<Difficulty, number>> = { easy: 16, normal: 12, hard: 9 };
+/** Factor on every deadline. */
+export const DEADLINES: Readonly<Record<Difficulty, number>> = { easy: 1.4, normal: 1, hard: 0.8 };
