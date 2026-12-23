@@ -12,6 +12,7 @@ Now: step 1, the look test. `index.html` is the look test, `old.html` the older 
 - `npm test`, `npm run lint`, `npm run typecheck`, `npm run test:browser` run one part
 - `npm run physics` prints the physics results next to the reference values
 - `npm run balance` checks the jobs of the older game
+- `npm run chapter-one` plays chapter 1 of the new game automatically and prints the balance
 - `npm run format` fixes formatting
 - Remaking the land files: see [README](README.md)
 
