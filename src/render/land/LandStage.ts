@@ -7,11 +7,12 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three';
-import { LAND, PAD } from '../../data/land.ts';
+import { HOME, LAND, PAD, PLOTS } from '../../data/land.ts';
 import { type Place, flightNow, useLand } from '../../state/landStore.ts';
 import { ChipClock, FrameMeter, Governor, STEPS } from './FrameMeter.ts';
 import { LAUNCH_HOUR, LaunchView } from './LaunchView.ts';
 import { Screen } from './Screen.ts';
+import type { PlotView } from './Site.ts';
 import { World } from './World.ts';
 import { sunAt } from './light.ts';
 
@@ -33,19 +34,13 @@ const view = (
 ): View => ({ look: new Vector3(...look), far, turn, level, fov });
 
 const OVERVIEW = view([-6, 20, -62], 300, 0.12, 0.27, 32);
-const VIEWS: Record<Place, View> = {
-  hall: view([43, 28.5, -30], 48, -0.24, 0.12, 40),
-  office: view([-51, 27, 22], 40, 0.62, 0.2, 40),
-  pad: view([PAD.at[0], 45, PAD.at[1]], 520, 0.12, 0.07, 22),
-};
+const HALL = view([43, 28.5, -30], 48, -0.24, 0.12, 40);
+const OFFICE = view([-51, 27, 22], 40, 0.62, 0.2, 40);
+const PAD_VIEW = view([PAD.at[0], 45, PAD.at[1]], 520, 0.12, 0.07, 22);
 const LIMITS = { near: 70, far: 380, turn: 0.95, low: 0.09, high: 0.85, side: 80 };
 
-const BOXES: readonly (readonly [Place, Box3])[] = [
-  ['hall', box(LAND.hall[0], LAND.level, LAND.hall[1], 12, 11, 16)],
-  ['office', box(LAND.office[0], LAND.level, LAND.office[1], 11, 9, 7)],
-  // Far away, so it is easier to hit than it looks.
-  ['pad', box(PAD.at[0], PAD.level, PAD.at[1], 90, 110, 90)],
-];
+// Far away, so it is easier to hit than it looks.
+const PAD_BOX = box(PAD.at[0], PAD.level, PAD.at[1], 90, 110, 90);
 
 function box(x: number, y: number, z: number, w: number, h: number, d: number): Box3 {
   return new Box3(new Vector3(x - w, y, z - d), new Vector3(x + w, y + h, z + d));
@@ -90,7 +85,15 @@ export class LandStage {
   #reported = 0;
   #width = 0;
   #height = 0;
+  /** What stands where, and the boxes around it that the pointer can hit. */
+  #plots: readonly PlotView[] = [];
+  readonly #boxes = new Map<Place, Box3>([['pad', PAD_BOX]]);
+  /** Pixels on the right that a panel covers. The view moves over to stay in the open part. */
+  #covered = 0;
+  #shifted = 0;
   onHover: (place: Place | null) => void = () => undefined;
+  /** A click on a building or on an empty plot. */
+  onPick: (place: Place) => void = (place) => this.visit(place);
   #hovered: Place | null = null;
 
   constructor(canvas: HTMLCanvasElement) {
@@ -162,7 +165,7 @@ export class LandStage {
 
   /** Flies to a building, or back over the whole land. */
   visit(place: Place | null): void {
-    const wanted = place ? VIEWS[place] : OVERVIEW;
+    const wanted = place === null ? OVERVIEW : this.#viewOf(place);
     this.#aim.look.copy(wanted.look);
     Object.assign(this.#aim, {
       far: wanted.far,
@@ -173,16 +176,48 @@ export class LandStage {
     useLand.setState({ place });
   }
 
+  /** Shows what the player has built. */
+  showPlots(plots: readonly PlotView[]): void {
+    this.#plots = plots;
+    this.#world.showPlots(plots);
+    for (const { plot, kind, level } of plots) {
+      const [x, z] = PLOTS[plot] ?? [0, 0];
+      const y = this.#world.plotHeight(plot);
+      const high = kind === null ? 1.5 : level === 0 ? 14 : kind === 'station' ? 18 : 11;
+      this.#boxes.set(plot, box(x, y, z, kind ? 15 : 28, high, kind ? 11 : 19));
+    }
+  }
+
+  /** Makes room for a panel on the right side. */
+  cover(pixels: number): void {
+    this.#covered = pixels;
+  }
+
+  /** The hall and the office have views of their own, which move along with them. */
+  #viewOf(place: Place): View {
+    if (place === 'pad') return PAD_VIEW;
+    const { kind, level } = this.#plots[place] ?? { kind: null, level: 0 };
+    const [x, z] = PLOTS[place] ?? [0, 0];
+    const y = this.#world.plotHeight(place);
+    if (level > 0 && (kind === 'hall' || kind === 'office')) {
+      const own = kind === 'hall' ? HALL : OFFICE;
+      const [homeX, homeZ] = PLOTS[HOME[kind]] ?? [0, 0];
+      const look = own.look.clone().add(new Vector3(x - homeX, y - LAND.level, z - homeZ));
+      return { ...own, look };
+    }
+    return view([x, y + 4, z], 78, x > 0 ? -0.3 : 0.3, 0.32, 40);
+  }
+
   /** Turns the view, for keys and buttons. */
   turn(side: number, up: number, closer = 0): void {
     if (useLand.getState().mode !== 'land') return;
     const aim = this.#aim;
     const { place } = useLand.getState();
-    const base = place ? VIEWS[place] : null;
+    const base = place === null ? null : this.#viewOf(place);
     const reach = base ? 0.4 : LIMITS.turn;
     const middle = base?.turn ?? 0;
     aim.turn = clamp(aim.turn + side, middle - reach, middle + reach);
-    aim.level = clamp(aim.level + up, base ? 0.05 : LIMITS.low, base ? 0.5 : LIMITS.high);
+    aim.level = clamp(aim.level + up, base ? 0.05 : LIMITS.low, base ? 0.6 : LIMITS.high);
     aim.far = clamp(
       aim.far * Math.exp(closer),
       base ? base.far * 0.7 : LIMITS.near,
@@ -190,9 +225,10 @@ export class LandStage {
     );
   }
 
-  /** Goes to the pad and waits there for the player's decision. */
-  prepare(): void {
+  /** Goes to the pad with a satellite, kg, for an orbit, km, and waits for the player's decision. */
+  prepare(payload: number, altitude: number): void {
     this.#cut(() => {
+      this.#launch.plan(payload, altitude);
       flightNow.t = HOLD;
       useLand.setState({ mode: 'ready', place: null, caption: null });
     });
@@ -262,7 +298,7 @@ export class LandStage {
   /** What the land shows, for the list of slow views. */
   #landView(): string {
     const { place, hour } = useLand.getState();
-    const what = place ?? 'whole land';
+    const what = place === null ? 'whole land' : (this.#plots[Number(place)]?.kind ?? 'plot');
     if (Math.abs(this.#hour - hour) > 0.01) return `${what}, time changes`;
     const moving = Math.abs(this.#now.far - this.#aim.far) > this.#aim.far * 0.01;
     return moving || Math.abs(this.#now.turn - this.#aim.turn) > 0.004
@@ -334,6 +370,17 @@ export class LandStage {
     camera.aspect = this.#width / Math.max(this.#height, 1) || 16 / 9;
     // A narrow window shows as much of the land from side to side as a wide one.
     camera.fov = now.fov * Math.min(1.5, Math.max(1, 1.6 / camera.aspect));
+    this.#shifted += (this.#covered - this.#shifted) * (1 - Math.exp(-seconds * 6));
+    if (this.#shifted > 0.5)
+      camera.setViewOffset(
+        this.#width,
+        this.#height,
+        this.#shifted / 2,
+        0,
+        this.#width,
+        this.#height,
+      );
+    else camera.clearViewOffset();
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
     // Eyes and cameras open up when it gets dark.
@@ -379,7 +426,7 @@ export class LandStage {
   /** Names of places move along with the picture, without going through React. */
   #follow(): void {
     for (const [place, element] of this.#tags) {
-      const [, area] = BOXES.find(([name]) => name === place) ?? [];
+      const area = this.#boxes.get(place);
       if (!area) continue;
       area.getCenter(SPOT).setY(place === 'pad' ? 92 : area.max.y + 2);
       SPOT.project(this.#camera);
@@ -402,7 +449,7 @@ export class LandStage {
 
   #pick(): Place | null {
     this.#ray.setFromCamera(this.#pointer, this.#camera);
-    for (const [place, area] of BOXES) if (this.#ray.ray.intersectsBox(area)) return place;
+    for (const [place, area] of this.#boxes) if (this.#ray.ray.intersectsBox(area)) return place;
     return null;
   }
 
@@ -412,7 +459,7 @@ export class LandStage {
     const hover = (place: Place | null) => {
       if (place === this.#hovered) return;
       this.#hovered = place;
-      canvas.style.cursor = place ? 'pointer' : 'grab';
+      canvas.style.cursor = place !== null ? 'pointer' : 'grab';
       this.onHover(place);
     };
     canvas.addEventListener(
@@ -446,7 +493,7 @@ export class LandStage {
       held = false;
       if (!click || event.type === 'pointercancel' || !onLand()) return;
       const place = this.#pick();
-      if (place && place !== useLand.getState().place) this.visit(place);
+      if (place !== null && place !== useLand.getState().place) this.onPick(place);
     };
     canvas.addEventListener('pointerup', release, { signal });
     canvas.addEventListener('pointercancel', release, { signal });
@@ -458,7 +505,7 @@ export class LandStage {
         if (!onLand()) return;
         const closer = clamp(event.deltaY, -120, 120) * 0.0016;
         // Going closer moves the view towards what the pointer shows.
-        if (closer < 0 && !useLand.getState().place && this.#aim.far > LIMITS.near) {
+        if (closer < 0 && useLand.getState().place === null && this.#aim.far > LIMITS.near) {
           this.#ray.setFromCamera(this.#pointer, this.#camera);
           const { origin, direction } = this.#ray.ray;
           const far = (LAND.level - origin.y) / Math.min(direction.y, -0.02);

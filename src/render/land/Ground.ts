@@ -15,6 +15,7 @@ import {
 } from 'three';
 import { LAND, POLES } from '../../data/land.ts';
 import { loadPicture } from './load.ts';
+import { floors } from './Site.ts';
 import { SKY_LOOKUP, STAIN_WIDTH, makeOutdoor, outdoor } from './outdoor.ts';
 
 const STAIN = 256;
@@ -112,6 +113,8 @@ const GROUND_HEAD = /* glsl */ `
   uniform sampler2D stonesMap;
   uniform sampler2D tarMap;
   uniform vec4 maps;
+  uniform vec2 hallShift;
+  uniform vec2 officeShift;
   // How far a place is from a box, below 0 inside.
   float boxed(vec2 p, vec2 middle, vec2 size) {
     vec2 q = abs(p - middle) - size * 0.5;
@@ -157,8 +160,11 @@ const GROUND_COLOR = /* glsl */ `
   // Roads, yards and floors have exact edges, so their distance is worked out here.
   float tar = 9.0, slab = 9.0, road = 9.0, lane = 9.0;
   vec2 joints = vec2(9.0);
+  // The floors go where the hall and the office stand. Their paths are only at their first places.
+  vec2 hallSpot = spot - hallShift, officeSpot = spot - officeShift;
+  float noPath = min(dot(abs(hallShift), vec2(1.0)), 1.0) * 1e5, noCars = min(dot(abs(officeShift), vec2(1.0)), 1.0) * 1e5;
   float tone = 1.0;
-  bool built = abs(spot.x) < 330.0 && spot.y > -62.0 && spot.y < 128.0;
+  bool built = abs(spot.x) < 330.0 && spot.y > -170.0 && spot.y < 128.0;
   if (built) {
     float a = spot.x / 100.0;
     float bend = roadTurn(a);
@@ -168,17 +174,17 @@ const GROUND_COLOR = /* glsl */ `
     // The corner where the lane leaves the road is round.
     float blend = max(5.0 - abs(wide - lane), 0.0) / 5.0;
     tar = min(wide, lane) - blend * blend * 1.25;
-    tar = min(tar, min(boxed(spot, vec2(-34.0, 41.5), vec2(27.0, 11.0)), boxed(spot, vec2(-11.0, 40.0), vec2(20.0, 5.6))));
+    tar = min(tar, noCars + min(boxed(spot, vec2(-34.0, 41.5), vec2(27.0, 11.0)), boxed(spot, vec2(-11.0, 40.0), vec2(20.0, 5.6))));
     vec4 floors = vec4(
-      boxed(spot, vec2(44.0, -7.0), vec2(26.0, 13.0)),
-      boxed(spot, vec2(44.0, -32.0), vec2(27.0, 37.0)),
-      boxed(spot, vec2(-52.0, 24.0), vec2(31.0, 17.0)),
-      boxed(spot, vec2(23.0, -7.0), vec2(18.0, 6.0)));
+      boxed(hallSpot, vec2(44.0, -7.0), vec2(26.0, 13.0)),
+      boxed(hallSpot, vec2(44.0, -32.0), vec2(27.0, 37.0)),
+      boxed(officeSpot, vec2(-52.0, 24.0), vec2(31.0, 17.0)),
+      noPath + boxed(spot, vec2(23.0, -7.0), vec2(18.0, 6.0)));
     slab = min(min(floors.x, floors.y), min(floors.z, floors.w));
     if (slab < 0.0) {
       vec3 grid = floors.x < 0.0 ? vec3(31.0, -13.5, 4.333) : floors.y < 0.0 ? vec3(30.5, -50.5, 4.5)
         : floors.z < 0.0 ? vec3(-67.5, 15.5, 3.1) : vec3(14.0, -10.0, 3.0);
-      vec2 cell = (spot - grid.xy) / grid.z;
+      vec2 cell = ((min(floors.x, floors.y) < 0.0 ? hallSpot : floors.z < 0.0 ? officeSpot : spot) - grid.xy) / grid.z;
       joints = (0.5 - abs(fract(cell) - 0.5)) * grid.z;
       tone = 0.93 + 0.13 * chance(floor(cell) + grid.xy);
     }
@@ -219,7 +225,7 @@ const GROUND_COLOR = /* glsl */ `
       paved *= 1.0 - 0.62 * line(joint, 0.014, soft) * min(1.0, 0.03 / soft);
       paved *= 1.0 - 0.14 * line(joint, 0.16, 0.14);
       // The yellow line in front of the great door.
-      float door = abs(boxed(spot, vec2(44.0, -6.5), vec2(21.0, 9.5)));
+      float door = abs(boxed(hallSpot, vec2(44.0, -6.5), vec2(21.0, 9.5)));
       paved = mix(paved, vec3(0.62, 0.36, 0.05) * (0.7 + 0.3 * grain.r), line(door, 0.075, soft) * smoothstep(0.42, 0.62, worn) * 0.85);
     } else {
       paved = vec3(0.108, 0.106, 0.101) * grain * (0.42 + 0.95 * worn);
@@ -377,6 +383,7 @@ export function createGround(pictures: GroundPictures) {
         nearMap: { value: pictures.near },
         islandMap: { value: pictures.island },
         maps,
+        ...floors,
         ...tiles,
       },
     }),

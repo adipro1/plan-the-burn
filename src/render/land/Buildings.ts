@@ -53,7 +53,7 @@ function wallMaterial(color: Texture, light: Texture): MeshStandardMaterial {
 }
 
 /** Small things: each corner carries its colour, its shine and its light, so they stay crisp. */
-function partsMaterial(): MeshStandardMaterial {
+export function partsMaterial(): MeshStandardMaterial {
   const material = makeOutdoor(new MeshStandardMaterial({ vertexColors: true, metalness: 1 }), {
     vertexHead: 'attribute vec3 color_1; varying vec3 partLight; varying vec2 surface;',
     // The file holds the roots of the values, which keeps dark colours apart.

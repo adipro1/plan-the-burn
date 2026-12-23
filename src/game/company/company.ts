@@ -62,3 +62,25 @@ export function startCompany(name: string, difficulty: Difficulty, seed: number)
 
 /** Lets time pass up to a day, or until something needs the player. */
 export const play = (company: Company, until: number): Company => advance(company, until, handlers);
+
+/** The craft that flies today or on the next day of the calendar that has a launch. */
+export function nextFlight(company: Company): { craft: number; day: number } | null {
+  const entry = company.calendar.find(({ type }) => type === 'flight');
+  return entry ? { craft: entry.about, day: entry.day } : null;
+}
+
+/**
+ * Lets the launch day pass. The result is only known afterwards, so the game can show the flight
+ * first. Null means that something else, such as empty accounts, has to be solved before.
+ */
+export function flyNext(company: Company): Company | null {
+  const flight = nextFlight(company);
+  if (!flight) return null;
+  let now = company;
+  // Other things may stop the clock on the same day.
+  for (let i = 0; i < 20 && !now.rescue; i++) {
+    now = play(now, flight.day);
+    if (now.reports.some((report) => report.craft === flight.craft)) return now;
+  }
+  return null;
+}

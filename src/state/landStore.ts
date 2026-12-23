@@ -2,7 +2,8 @@ import { create } from 'zustand';
 
 /** What the player is looking at. */
 export type LandMode = 'land' | 'ready' | 'launch' | 'done';
-export type Place = 'hall' | 'office' | 'pad';
+/** The number of a plot, or the launch pad across the bay. */
+export type Place = number | 'pad';
 /** `auto` follows the graphics chip. The others stay on one side of the scale. */
 export type Look = 'auto' | 'smooth' | 'beautiful';
 
@@ -25,6 +26,8 @@ interface LandState {
   muted: boolean;
   /** The picture is dark while the scene changes behind it. */
   dark: boolean;
+  /** What the satellite does once it flies alone. A lost one never sends a signal. */
+  outcome: 'success' | 'partial' | 'lost';
   /** The caption on the screen, by the name of the moment. */
   caption: string | null;
   land: Smoothness | null;
@@ -52,6 +55,7 @@ export const useLand = create<LandState>()(() => ({
   look: 'auto',
   muted: false,
   dark: false,
+  outcome: 'success',
   caption: null,
   land: null,
   launch: null,

@@ -46,3 +46,15 @@ export function duration(seconds: number): string {
   if (hours === 0) return `${minutes} min`;
   return minutes % 60 === 0 ? `${hours} h` : `${hours} h ${minutes % 60} min`;
 }
+
+/** Millions of credits, with a real minus sign. */
+export const million = (value: number) =>
+  `${Number(value.toFixed(Math.abs(value) < 1 ? 2 : 1))} M`.replace('-', '\u2212');
+const dates = new Intl.DateTimeFormat('en', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+/** The agency opens on the first of March 2027. */
+export const date = (day: number) => dates.format(Date.UTC(2027, 2, 1 + day));

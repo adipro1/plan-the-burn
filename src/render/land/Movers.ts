@@ -137,6 +137,11 @@ const personPose = (colored: boolean) => /* glsl */ `
     }
   }`;
 
+const heightOf = (i: number) => 0.95 + ((i * 0.37) % 1) * 0.09;
+const both = (hall: boolean, office: boolean) => hall && office;
+const inHall = (hall: boolean) => hall;
+const atOffice = (_: boolean, office: boolean) => office;
+
 const way = (points: readonly (readonly [number, number])[], closed: boolean) =>
   new CatmullRomCurve3(
     points.map(([x, z]) => new Vector3(x, LAND.level + 0.03, z)),
@@ -225,7 +230,7 @@ export class Movers {
       color.set(skin).toArray(looks.skinColor.array, i * 3);
       color.set(hair).toArray(looks.hairColor.array, i * 3);
       // Nobody is as tall as the next.
-      this.#pose.setXYZW(i, 0, 0, 1, 0.95 + ((i * 0.37) % 1) * 0.09);
+      this.#pose.setXYZW(i, 0, 0, 1, heightOf(i));
     }
     const crowd = (name: string, material: Material) => {
       const geometry = find(name).geometry.clone();
@@ -298,6 +303,23 @@ export class Movers {
     this.#contact.setMatrixAt(i, MATRIX);
   }
 
+  /** Only people who have somewhere to go are there, and nobody delivers to an empty field. */
+  show(hall: boolean, office: boolean): void {
+    // In the order in which they were made: between both, to the hall, to its yard.
+    const goes = [both, both, both, inHall, inHall, inHall, both, inHall];
+    this.#here = [...goes, inHall, inHall, atOffice, atOffice].map((rule) => rule(hall, office));
+    STANDING.forEach(([x, z], k) => {
+      const i = this.#walkers.length + k;
+      const size = this.#here[i] ? 1 : 0;
+      this.#pose.setW(i, size * heightOf(i));
+      this.#patch(i, x, z, 0, 0.75 * size, 0.75 * size);
+    });
+    this.#walkers.forEach((_, i) => this.#pose.setW(i, this.#here[i] ? heightOf(i) : 0));
+    this.#delivers = hall;
+  }
+  #here: boolean[] = [];
+  #delivers = true;
+
   update(time: number): void {
     // Everything on the shadow is pushed down along the sunlight, onto the ground.
     const sun = outdoor.sun.value;
@@ -335,7 +357,8 @@ export class Movers {
       // One turn of the stride is two steps, 1.45 m together.
       this.#pose.setX(i, (gone * 4.33) % (Math.PI * 2));
       this.#pose.setZ(i, underRoof(at.x, at.z));
-      this.#patch(i, at.x, at.z, 0, 0.75, 0.75);
+      const size = this.#here[i] === false ? 0 : 0.75;
+      this.#patch(i, at.x, at.z, 0, size, size);
     });
     STANDING.forEach((_, k) => {
       this.#pose.setX(this.#walkers.length + k, time + k * 2.1);
@@ -373,7 +396,7 @@ export class Movers {
       // It rolls to a halt and starts again softly.
       if (t < wait) gone = d.stop[0];
     }
-    d.model.visible = gone < d.length && this.roadsOpen;
+    d.model.visible = gone < d.length && this.roadsOpen && (!d.stop || this.#delivers);
     if (!d.model.visible) return;
     const share = Math.min(1, gone / d.length);
     d.model.position.copy(d.path.getPointAt(share, POINT));

@@ -118,6 +118,18 @@ export class LaunchView {
     this.#makeMirror(gl);
   }
 
+  /** Works out the flight for another satellite, which weighs something else and goes elsewhere. */
+  plan(payload: number, altitude: number): void {
+    const wanted = `${String(payload)} ${String(altitude)}`;
+    if (wanted === this.#planned) return;
+    this.#planned = wanted;
+    this.#ascent = planAscent(RENTED_ROCKET, { ...LOOK_TEST_FLIGHT, payload, altitude });
+    this.#shots = launchShots(this.#ascent);
+    this.#smokeTime = Number.NaN;
+    this.#resting = false;
+  }
+  #planned = '';
+
   /** The state of the flight, for the numbers on the screen. */
   state(t: number) {
     return ascentAt(this.ascent, Math.max(t, 0), this.#latitude);

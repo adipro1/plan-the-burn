@@ -16,6 +16,7 @@ import { loadLandBuildings } from './Buildings.ts';
 import { createGround } from './Ground.ts';
 import { Movers } from './Movers.ts';
 import { createPlants } from './Plants.ts';
+import { type PlotView, Site } from './Site.ts';
 import { Sky } from './Sky.ts';
 import { daylight, sunAt } from './light.ts';
 import { loadData, loadModel, loadPicture } from './load.ts';
@@ -44,6 +45,7 @@ export class World {
   readonly #ambient = new HemisphereLight(0xffffff, 0x000000, 1);
   readonly #skyColor = new Color();
   #movers: Movers | null = null;
+  #site: Site | null = null;
   #grass: InstancedMesh | null = null;
   #tufts = 0;
   #lit = '';
@@ -85,15 +87,8 @@ export class World {
     const plants = createPlants(list, leaves, leafColors);
     this.#grass = plants.at(-1) ?? null;
     this.#tufts = this.#grass?.count ?? 0;
-    this.land.add(
-      land,
-      sea,
-      ...plants,
-      buildings.hall,
-      buildings.office,
-      buildings.yard,
-      this.#movers.group,
-    );
+    this.#site = new Site(buildings, land);
+    this.land.add(land, sea, ...plants, this.#site.group, this.#movers.group);
     // What hides the most is drawn first. The ground, the sea and the sky then only fill the
     // pixels that are left, so nothing is worked out twice.
     plants.forEach((plant, i) => (plant.renderOrder = 1 + i * 0.01));
@@ -141,6 +136,20 @@ export class World {
     this.#reach = reach;
     this.#moving = moving;
     this.#fineOld = true;
+  }
+
+  /** Puts the player's buildings on their plots. */
+  showPlots(plots: readonly PlotView[]): void {
+    const site = this.#site;
+    if (!site?.show(plots)) return;
+    // New materials need the glow of the lamps too.
+    this.#fineOld = this.#wideOld = true;
+    this.#movers?.show(site.atHome('hall'), site.atHome('office'));
+  }
+
+  /** Height of a plot above the sea, m. */
+  plotHeight(plot: number): number {
+    return this.#site?.height(plot) ?? this.landMiddle.y;
   }
 
   openRoads(open: boolean): void {

@@ -105,3 +105,22 @@ export const WAYS = {
     [58, -11],
   ],
 } as const satisfies Record<string, readonly (readonly [x: number, z: number])[]>;
+
+/** The size of a plot, and where the plots are. The first four are there from the start. */
+export const PLOT_SIZE = [60, 42] as const;
+export const PLOTS: readonly (readonly [x: number, z: number])[] = [
+  [-44, -30],
+  [44, -30],
+  [-44, 28],
+  [44, 28],
+  [44, -98],
+  [-46, -98],
+  [-132, 34],
+  [-132, -16],
+  [146, 14],
+  [146, 62],
+  [44, -146],
+  [-46, -146],
+];
+/** The hall and the office were made for these plots, with paths and a car park around them. */
+export const HOME = { hall: 1, office: 2 } as const;

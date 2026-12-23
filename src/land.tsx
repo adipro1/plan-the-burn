@@ -2,7 +2,7 @@ import { StrictMode, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { landText as text } from './text/land.ts';
 import { SideButton } from './ui/MainButton.tsx';
-import { LandApp } from './ui/land/LandApp.tsx';
+import { AgencyApp } from './ui/agency/AgencyApp.tsx';
 import './ui/styles.css';
 
 const canDraw = (() => {
@@ -26,7 +26,7 @@ function Page() {
       </main>
     );
   if (!canDraw) return <p className="p-6">{text.noGraphics}</p>;
-  return <LandApp />;
+  return <AgencyApp />;
 }
 
 const root = document.getElementById('root');

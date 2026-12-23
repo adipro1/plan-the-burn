@@ -1,0 +1,228 @@
+import { create } from 'zustand';
+import { BUILDINGS } from '../data/company/buildings.ts';
+import { flyNext, nextFlight, play, startCompany } from '../game/company/company.ts';
+import { act } from '../game/company/engine.ts';
+import type { Change } from '../game/company/engine.ts';
+import { readSave, writeSave } from '../game/company/save.ts';
+import type { Company, Difficulty, FlightReport, Notice } from '../game/company/state.ts';
+import { useLand } from './landStore.ts';
+
+export type Screen =
+  'jobs' | 'craft' | 'people' | 'research' | 'store' | 'money' | 'settings' | 'build';
+export type Speed = 1 | 4 | 12;
+const KEY = 'field-to-orbit';
+
+interface AgencyState {
+  /** Null until the player has started a game. */
+  company: Company | null;
+  /** A save was there but could not be read. */
+  broken: boolean;
+  /** The last notice that the player has seen. */
+  seen: number;
+  speed: Speed;
+  running: boolean;
+  screen: Screen | null;
+  /** The plot that the build screen is about. */
+  plot: number | null;
+  /** The contract that is being designed for. */
+  designing: number | null;
+  /** Why the last action was not possible. */
+  why: string | null;
+  /** The craft whose rocket flies next. Time waits for the player's decision. */
+  launchDay: number | null;
+  /** The agency after the flight that the player is watching now. */
+  after: Company | null;
+  result: FlightReport | null;
+}
+
+export const useAgency = create<AgencyState>()(() => ({
+  company: null,
+  broken: false,
+  seen: 0,
+  speed: 1,
+  running: false,
+  screen: null,
+  plot: null,
+  designing: null,
+  why: null,
+  launchDay: null,
+  after: null,
+  result: null,
+}));
+
+const read = () => {
+  try {
+    return localStorage.getItem(KEY);
+  } catch {
+    // Some browsers forbid storage. The game then works without saving.
+    return null;
+  }
+};
+const write = (text: string | null) => {
+  try {
+    if (text === null) localStorage.removeItem(KEY);
+    else localStorage.setItem(KEY, text);
+  } catch {
+    // As above.
+  }
+};
+
+export function loadAgency(): void {
+  const text = read();
+  const stored = readSave(text);
+  if (stored) useAgency.setState({ company: stored.company, seen: stored.seen });
+  else useAgency.setState({ broken: text !== null });
+}
+
+function save(): void {
+  const { company, seen } = useAgency.getState();
+  if (company) write(writeSave({ company, seen }));
+}
+
+export function newAgency(name: string, difficulty: Difficulty): void {
+  const seed = crypto.getRandomValues(new Uint32Array(1))[0] ?? 1;
+  const company = startCompany(name, difficulty, seed);
+  useAgency.setState({ company, seen: company.nextId, broken: false, screen: null });
+  save();
+}
+
+export function forgetAgency(): void {
+  write(null);
+  useAgency.setState({
+    ...useAgency.getInitialState(),
+    speed: useAgency.getState().speed,
+  });
+}
+
+/** Does something if the rules allow it. Otherwise the reason is shown. */
+export function doIt(change: Change): boolean {
+  const { company } = useAgency.getState();
+  if (!company) return false;
+  const result = act(company, change);
+  if (!result.ok) {
+    useAgency.setState({ why: result.why });
+    return false;
+  }
+  useAgency.setState({ company: result.company, why: null });
+  save();
+  return true;
+}
+
+/** Several actions that only make sense together. */
+export const allOf =
+  (...changes: readonly Change[]): Change =>
+  (company) => {
+    for (const change of changes) {
+      const why = change(company);
+      if (why !== null) return why;
+    }
+    return null;
+  };
+
+/** Flights and empty accounts have cards of their own. */
+const isAlert = (notice: Notice) =>
+  notice.stop && !notice.kind.startsWith('flight-') && notice.kind !== 'money-gone';
+
+/** The next thing that stopped the clock and that the player has not closed yet. */
+export const alertOf = ({ company, seen }: AgencyState): Notice | null =>
+  company?.notices.find((notice) => notice.id > seen && isAlert(notice)) ?? null;
+
+export function closeAlert(notice: Notice): void {
+  useAgency.setState({ seen: notice.id });
+  save();
+}
+
+export function open(screen: Screen | null, more: Partial<AgencyState> = {}): void {
+  useAgency.setState({ screen, why: null, designing: null, plot: null, ...more });
+}
+
+/** Whether time passes now. It waits while the player plans or has something to decide. */
+export function isRunning(state: AgencyState): boolean {
+  return (
+    state.running &&
+    state.company !== null &&
+    !state.company.rescue &&
+    state.screen === null &&
+    state.launchDay === null &&
+    state.after === null &&
+    state.result === null &&
+    alertOf(state) === null &&
+    useLand.getState().mode === 'land'
+  );
+}
+
+/** One day passes. */
+export function passDay(): void {
+  const { company } = useAgency.getState();
+  if (!company) return;
+  const flight = nextFlight(company);
+  // The evening before a launch the clock stops, and the player chooses how to see it.
+  if (flight && company.day + 1 >= flight.day) {
+    useAgency.setState({ launchDay: flight.craft });
+    return;
+  }
+  useAgency.setState({ company: play(company, company.day + 1) });
+  save();
+}
+
+/**
+ * The result of the flight is fixed by the dice in the save, so watching, skipping or loading
+ * again never changes it. It counts only after the player has seen the flight.
+ */
+export function beginFlight(watch: boolean): Company | null {
+  const { company } = useAgency.getState();
+  if (!company) return null;
+  const after = flyNext(company);
+  if (!after) {
+    // The month's end came first and emptied the bank. The flight waits until that is solved.
+    const flight = nextFlight(company);
+    if (flight) useAgency.setState({ company: play(company, flight.day), launchDay: null });
+    return null;
+  }
+  useAgency.setState({ after });
+  if (!watch) endFlight();
+  return after;
+}
+
+export function endFlight(): void {
+  const { after } = useAgency.getState();
+  if (!after) return;
+  useAgency.setState({
+    company: after,
+    after: null,
+    launchDay: null,
+    result: after.reports.at(-1) ?? null,
+  });
+  save();
+}
+
+/** Lets days pass at the chosen speed. Returns a function that stops it. */
+export function runClock(): () => void {
+  let part = 0;
+  let last = performance.now();
+  const timer = setInterval(() => {
+    const now = performance.now();
+    const seconds = Math.min(0.5, (now - last) / 1000);
+    last = now;
+    const state = useAgency.getState();
+    if (!isRunning(state) || document.hidden) {
+      part = 0;
+      return;
+    }
+    part += seconds * state.speed;
+    while (part >= 1 && isRunning(useAgency.getState())) {
+      part -= 1;
+      passDay();
+    }
+  }, 50);
+  return () => clearInterval(timer);
+}
+
+/** Pictures of a building site, from 1 to 5, as the works go on. */
+export function siteStage(company: Company, plot: number): number {
+  const building = company.buildings.find((one) => one.plot === plot);
+  if (!building?.works || building.level !== 0) return 0;
+  const { days } = BUILDINGS[building.kind][building.works.level];
+  const left = Math.max(0, building.works.ready - company.day);
+  return Math.min(5, 1 + Math.floor((1 - left / days) * 5));
+}

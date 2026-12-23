@@ -3,14 +3,19 @@ import type { LandStage } from '../../render/land/LandStage.ts';
 import { IGNITION } from '../../render/land/Launcher.ts';
 import type { AscentEvents } from '../../sim/ascent.ts';
 import { flightNow, useLand } from '../../state/landStore.ts';
+import { agencyText } from '../../text/agency.ts';
 import { landText as text } from '../../text/land.ts';
 import { SideButton } from '../MainButton.tsx';
 import { countdown, km, kmPerHour, times } from '../format.ts';
 
-type Caption = keyof typeof text.captions;
+const lines = { ...text.captions, ...agencyText.captions };
+type Caption = keyof typeof lines;
 
 /** What is said, from when, and until when. */
-const captions = (e: AscentEvents): readonly (readonly [Caption, number, number])[] => [
+const captions = (
+  e: AscentEvents,
+  end: Caption,
+): readonly (readonly [Caption, number, number])[] => [
   ['arms', -7, -3.4],
   ['ignition', IGNITION, -0.1],
   ['liftoff', 0, 4],
@@ -25,8 +30,11 @@ const captions = (e: AscentEvents): readonly (readonly [Caption, number, number]
   ['climb', e.fairing + 12, e.fairing + 170],
   ['orbit', e.upperCutoff, e.upperCutoff + 14],
   ['release', e.release, e.release + 6],
-  ['signal', e.release + 8, Infinity],
+  [end, e.release + 8, Infinity],
 ];
+
+/** What is heard of the satellite once it flies alone. */
+const ENDS = { success: 'signal', partial: 'weak', lost: 'silence' } as const;
 
 /** Clock, height and speed of the flight, written ten times a second without React. */
 export function FlightNumbers({ stage }: { stage: LandStage }) {
@@ -38,7 +46,7 @@ export function FlightNumbers({ stage }: { stage: LandStage }) {
   const caption = useLand((s) => s.caption) as Caption | null;
 
   useEffect(() => {
-    const list = captions(stage.launch.ascent.events);
+    const list = captions(stage.launch.ascent.events, ENDS[useLand.getState().outcome]);
     const write = () => {
       const { t, pace, altitude, speed: v, fromOrbit } = flightNow;
       if (clock.current)
@@ -76,7 +84,7 @@ export function FlightNumbers({ stage }: { stage: LandStage }) {
         key={caption}
         className="land-caption absolute bottom-16 left-1/2 max-w-2xl -translate-x-1/2 text-center text-xl"
       >
-        {caption && text.captions[caption]}
+        {caption && lines[caption]}
       </output>
       <div className="land-panel absolute right-4 bottom-4">
         <SideButton onClick={() => stage.skip()}>{text.launch.skip}</SideButton>
