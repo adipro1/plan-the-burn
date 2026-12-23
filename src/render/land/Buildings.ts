@@ -99,9 +99,12 @@ const film = () =>
   );
 
 /** Two flags in the colours of the agency. The wind moves the cloth, more at the free end. */
-const cloth = () =>
+/** 1 when the flags hang low and heavy after a loss. */
+export const flagsLow = { value: 0 };
+export const cloth = () =>
   makeOutdoor(new MeshStandardMaterial({ roughness: 0.9, side: DoubleSide }), {
-    vertexHead: 'varying vec2 onCloth;',
+    uniforms: { flagsLow },
+    vertexHead: 'varying vec2 onCloth; uniform float flagsLow;',
     vertex: `onCloth = uv;
       {
         float free = uv.x, half_ = step(0.5, uv.y);
@@ -114,7 +117,9 @@ const cloth = () =>
           slope += cos(free * k - t * float(i) * 0.8 + uv.y * 3.0) * 5.5;
         }
         vec3 lift = vec3(-0.10 * free * free, -0.16 * free * free, 0.13 * reach * sqrt(free)) / length(modelMatrix[0].xyz);
-        transformed += lift;
+        transformed += lift * (1.0 - 0.6 * flagsLow);
+        // Half way down the pole, and without wind.
+        transformed += vec3(-1.45 * free, -2.6 - 1.05 * free, 0.0) * flagsLow / length(modelMatrix[0].xyz);
         vNormal = normalize(normalMatrix * vec3(-slope * 0.055 * sqrt(free), 0.12, 1.0));
       }`,
     head: 'varying vec2 onCloth;',
@@ -184,7 +189,7 @@ const wire = () =>
 const lampFace = new MeshBasicMaterial({ color: new Color(6, 5.4, 4.6) });
 
 /** Street lamps and signs glow only when it gets dark. */
-const lampOutside = () =>
+export const lampOutside = () =>
   alsoCompile(new MeshBasicMaterial({ color: 0xffffff }), 'lamp outside', (shader) => {
     shader.uniforms['lampsOutside'] = outdoor.lampsOutside;
     shader.fragmentShader = shader.fragmentShader

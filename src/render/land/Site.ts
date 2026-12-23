@@ -10,7 +10,15 @@ import {
 } from 'three';
 import { HOME, LAND, PLOTS, PLOT_SIZE } from '../../data/land.ts';
 import type { BuildingKind } from '../../game/company/state.ts';
-import { buildingSite, plainBuilding } from './PlainBuildings.ts';
+import type { Life } from '../../game/company/life.ts';
+import {
+  buildingSite,
+  CHIMNEYS,
+  extension,
+  type MovingPart,
+  movingPart,
+  plainBuilding,
+} from './PlainBuildings.ts';
 
 /** What stands on a plot now. `stage` counts the pictures of a building site, 0 when it is done. */
 export interface PlotView {
@@ -41,6 +49,11 @@ export class Site {
   /** The finished models with the things that belong around them. */
   readonly #homes: Record<keyof typeof HOME, Group>;
   readonly #plain = new Group();
+  readonly #more: Record<keyof typeof HOME, Group>;
+  /** Doors and machines, with how far each has come, from 0 to 1. */
+  #moving: { part: MovingPart; share: number }[] = [];
+  /** Where steam can come out, and from which building, m. */
+  chimneys: { kind: BuildingKind; at: Vector3 }[] = [];
   readonly #heights = new Map<number, number>();
   readonly #ground: Object3D;
   #shown = '';
@@ -48,9 +61,12 @@ export class Site {
   constructor(buildings: { hall: Object3D; office: Object3D; yard: Object3D }, ground: Object3D) {
     this.#ground = ground;
     this.#homes = { hall: new Group(), office: new Group() };
+    this.#more = { hall: new Group(), office: new Group() };
     for (const kind of ['hall', 'office'] as const) {
       const [x, z] = PLOTS[HOME[kind]] ?? [0, 0];
       this.#homes[kind].add(buildings[kind], cutOut(buildings.yard, x, z));
+      this.#more[kind].position.set(x, LAND.level, z);
+      this.#homes[kind].add(this.#more[kind]);
       this.group.add(this.#homes[kind]);
     }
     this.group.add(buildings.yard, this.#plain);
@@ -62,6 +78,8 @@ export class Site {
     if (wanted === this.#shown) return false;
     this.#shown = wanted;
     this.#plain.clear();
+    this.#moving = [];
+    this.chimneys = [];
     this.#homes.hall.visible = this.#homes.office.visible = false;
     floors.hallShift.value.set(AWAY, 0);
     floors.officeShift.value.set(AWAY, 0);
@@ -69,6 +87,11 @@ export class Site {
       const place = PLOTS[plot];
       if (!kind || !place) continue;
       const y = this.height(plot);
+      const chimney = level > 0 ? CHIMNEYS[kind] : undefined;
+      if (chimney) {
+        const [cx, cy, cz] = chimney;
+        this.chimneys.push({ kind, at: new Vector3(place[0] + cx, y + cy, place[1] + cz) });
+      }
       if (level > 0 && (kind === 'hall' || kind === 'office')) {
         const home = this.#homes[kind];
         // A second one of these gets the plain model until there are more finished ones.
@@ -77,20 +100,46 @@ export class Site {
           home.visible = true;
           home.position.set(dx, y - LAND.level, dz);
           floors[`${kind}Shift`].value.set(dx, dz);
+          this.#more[kind].clear();
+          const more = extension(kind, level);
+          if (more) this.#more[kind].add(more);
           continue;
         }
       }
       const model =
         level === 0
           ? buildingSite(Math.max(1, stage))
-          : (plainBuilding(kind) ?? plainBuilding(kind === 'hall' ? 'warehouse' : 'lab'));
+          : (plainBuilding(kind, level) ??
+            plainBuilding(kind === 'hall' ? 'warehouse' : 'lab', level));
       if (!model) continue;
       model.position.set(place[0], y, place[1]);
-      // Every level is clearly bigger.
-      if (level > 1) model.scale.setScalar(1 + 0.16 * (level - 1));
+      const part = level > 0 ? movingPart(kind) : null;
+      if (part) {
+        model.add(part.mesh);
+        this.#moving.push({ part, share: 0 });
+      }
       this.#plain.add(model);
     }
     return true;
+  }
+
+  /** Doors open and machines run while somebody works.  */
+  update(time: number, seconds: number, work: Life['work']): void {
+    for (const one of this.#moving) {
+      const { mesh, rest, kind } = one.part;
+      const wanted = kind === 'door' ? work.warehouse : work.tests;
+      one.share += ((wanted ? 1 : 0) - one.share) * Math.min(1, seconds * 1.4);
+      if (kind === 'door') mesh.scale.y = 1 - 0.86 * one.share;
+      else {
+        // Thumps with a rest between them, as tests really go: a few seconds of shaking each.
+        const run = one.share * Math.max(0, Math.sin(time * 0.9)) ** 0.5 * 0.05;
+        mesh.position.set(
+          rest[0] + run * Math.sin(time * 61),
+          rest[1] + run * Math.abs(Math.sin(time * 47)),
+          rest[2] + run * Math.sin(time * 53),
+        );
+      }
+    }
   }
 
   /** Whether the hall or the office stands where its paths and its people are. */

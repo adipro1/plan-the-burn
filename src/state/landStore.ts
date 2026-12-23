@@ -7,6 +7,9 @@ export type Place = number | 'pad';
 /** `auto` follows the graphics chip. The others stay on one side of the scale. */
 export type Look = 'auto' | 'smooth' | 'beautiful';
 
+/** How the people who watch a launch feel. Null when nobody is there. */
+export type FlightMood = 'waiting' | 'flying' | 'cheering' | 'shocked' | null;
+
 export interface Smoothness {
   /** Pictures per second on average. */
   readonly average: number;
@@ -30,6 +33,7 @@ interface LandState {
   dark: boolean;
   /** What the satellite does once it flies alone. A lost one never sends a signal. */
   outcome: 'success' | 'partial' | 'lost';
+  flightMood: FlightMood;
   /** The caption on the screen, by the name of the moment. */
   caption: string | null;
   land: Smoothness | null;
@@ -59,6 +63,7 @@ export const useLand = create<LandState>()(() => ({
   volume: 0.6,
   dark: false,
   outcome: 'success',
+  flightMood: null,
   caption: null,
   land: null,
   launch: null,

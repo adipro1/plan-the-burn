@@ -1,4 +1,5 @@
 import {
+  type BufferGeometry,
   CatmullRomCurve3,
   Color,
   DynamicDrawUsage,
@@ -29,10 +30,59 @@ interface Driver {
   readonly model: Object3D;
   readonly path: CatmullRomCurve3;
   readonly length: number;
-  readonly speed: number;
+  /** When it sets off, s after the start of every round of the timetable. */
   readonly start: number;
-  /** Metres along the way where it stops, and for how long, s. */
-  readonly stop?: readonly [at: number, seconds: number];
+  /** Where it is, m along its way, for every half second of its trip. */
+  readonly trip: readonly number[];
+  /** It brings parts, so it only comes when there is a hall. */
+  readonly delivers: boolean;
+}
+
+/**
+ * Everybody on the road drives by one timetable with this round, s. So nobody ever catches up
+ * with anybody else, however long the game runs.
+ */
+export const TIMETABLE = 170;
+/** How fast it goes on the road and on the land, m/s. */
+const ON_ROAD = 11;
+const ON_LAND = 5;
+const HALF = 0.5;
+
+/** Works out a trip: slower in bends and on the land, a soft halt, a rest, and off again. */
+export function tripOf(
+  path: CatmullRomCurve3,
+  stop?: readonly [at: number, seconds: number],
+): number[] {
+  const length = path.getLength();
+  const [halt, rest] = stop ?? [Infinity, 0];
+  const speedAt = (gone: number) => {
+    const share = Math.min(1, gone / length);
+    const here = path.getTangentAt(share);
+    const next = path.getTangentAt(Math.min(1, share + 6 / length));
+    const bend = here.angleTo(next) / 6;
+    const inside = Math.abs(path.getPointAt(share).x) < 70 && path.getPointAt(share).z < 74;
+    return Math.min(inside ? ON_LAND : ON_ROAD, Math.sqrt(1.1 / Math.max(bend, 1e-4)));
+  };
+  // The fastest that still allows to brake in time for everything ahead.
+  const steps = Math.ceil(length);
+  const most = Array.from({ length: steps + 1 }, (_, i) => speedAt(i));
+  if (stop) most[Math.round(halt)] = 0.35;
+  for (let i = steps - 1; i >= 0; i--)
+    most[i] = Math.min(most[i] ?? 0, Math.sqrt((most[i + 1] ?? 0) ** 2 + 2 * 1.3));
+  for (let i = 1; i <= steps; i++)
+    most[i] = Math.min(most[i] ?? 0, Math.sqrt((most[i - 1] ?? 0) ** 2 + 2 * 0.9));
+  const trip = [0];
+  let gone = 0;
+  let waited = false;
+  while (gone < length) {
+    if (!waited && gone >= halt - 0.5) {
+      waited = true;
+      for (let t = 0; t < rest; t += HALF) trip.push(gone);
+    }
+    gone = Math.min(length, gone + (most[Math.min(steps, Math.floor(gone))] ?? 1) * HALF);
+    trip.push(gone);
+  }
+  return trip;
 }
 
 /** Everything lies a hair above the ground, so that the shadows do not flicker. */
@@ -177,7 +227,10 @@ export class Movers {
   readonly #shadeMaterials: Material[];
   readonly #shadows: { from: Object3D; shadow: Object3D }[] = [];
 
-  constructor(models: Object3D) {
+  constructor(
+    models: Object3D,
+    car: { shape: BufferGeometry | undefined; paint: Material } | null,
+  ) {
     const find = (name: string) => {
       const found = models.getObjectByName(name.replace(/ /g, '_')) ?? models.getObjectByName(name);
       if (!(found instanceof Mesh)) throw new Error(`No model called ${name}.`);
@@ -260,26 +313,32 @@ export class Movers {
     const material = vehicleMaterial(true);
     const add = (
       points: readonly (readonly [number, number])[],
-      speed: number,
       start: number,
-      back = false,
       stop?: readonly [number, number],
+      own: { shape: BufferGeometry; paint: Material } | null = null,
     ) => {
-      const path = way(back ? points.toReversed() : points, false);
-      const model = new Mesh(geometry, material);
+      const path = way(points, false);
+      path.arcLengthDivisions = 800;
+      path.updateArcLengths();
+      const model = new Mesh(own?.shape ?? geometry, own?.paint ?? material);
       model.receiveShadow = true;
-      const shadow = new Mesh(plainShape, this.#shadowMaterial);
+      const shadow = new Mesh(own?.shape ?? plainShape, this.#shadowMaterial);
       shadow.matrixAutoUpdate = false;
       this.group.add(model, shadow);
       this.#shadows.push({ from: model, shadow });
-      const length = path.getLength();
-      path.arcLengthDivisions = 800;
-      path.updateArcLengths();
-      this.#drivers.push({ model, path, length, speed, start, ...(stop && { stop }) });
+      const trip = tripOf(path, stop);
+      this.#drivers.push({
+        model,
+        path,
+        length: path.getLength(),
+        start,
+        trip,
+        delivers: stop !== undefined,
+      });
     };
-    add(WAYS.delivery, 6.5, 0.24, false, [497, 24]);
-    add(WAYS.road, 15, 0.1);
-    add(WAYS.road, 13, 0.7, true);
+    add(WAYS.delivery, -40, [497, 24]);
+    add(WAYS.road, 34, undefined, car?.shape ? { shape: car.shape, paint: car.paint } : null);
+    add(WAYS.back, 8);
     // The soft dark patch below everybody and below the trucks.
     const patch = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
     this.#contact = new InstancedMesh(patch, contactMaterial(), count + this.#drivers.length);
@@ -385,20 +444,14 @@ export class Movers {
   }
 
   #drive(d: Driver, time: number): void {
-    const wait = d.stop?.[1] ?? 0;
-    const pause = 14;
-    const whole = d.length / d.speed + wait + pause;
-    let t = (time + d.start * whole) % whole;
-    let gone = t * d.speed;
-    if (d.stop && gone > d.stop[0]) {
-      t -= d.stop[0] / d.speed;
-      gone = d.stop[0] + Math.max(0, t - wait) * d.speed;
-      // It rolls to a halt and starts again softly.
-      if (t < wait) gone = d.stop[0];
-    }
-    d.model.visible = gone < d.length && this.roadsOpen && (!d.stop || this.#delivers);
-    if (!d.model.visible) return;
-    const share = Math.min(1, gone / d.length);
+    const t = (((time - d.start) % TIMETABLE) + TIMETABLE) % TIMETABLE;
+    const k = t / HALF;
+    const from = d.trip[Math.floor(k)];
+    const to = d.trip[Math.floor(k) + 1];
+    d.model.visible =
+      from !== undefined && to !== undefined && this.roadsOpen && (!d.delivers || this.#delivers);
+    if (!d.model.visible || from === undefined || to === undefined) return;
+    const share = Math.min(1, (from + (to - from) * (k % 1)) / d.length);
     d.model.position.copy(d.path.getPointAt(share, POINT));
     const ahead = d.path.getTangentAt(share, AHEAD);
     d.model.rotation.y = Math.atan2(-ahead.z, ahead.x);
