@@ -22,7 +22,9 @@ function lint(area: string, code: string): string {
   writeFileSync(file, code);
   const oxlint = path.resolve('node_modules/oxlint/bin/oxlint');
   try {
-    execFileSync(process.execPath, [oxlint, '-c', path.resolve('.oxlintrc.json'), file], {
+    // On GitHub the checker would choose a shorter report without our explanations.
+    const options = ['--format', 'default', '-c', path.resolve('.oxlintrc.json')];
+    execFileSync(process.execPath, [oxlint, ...options, file], {
       encoding: 'utf8',
       stdio: 'pipe',
     });
