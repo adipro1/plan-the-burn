@@ -30,6 +30,10 @@ interface LandState {
   dark: boolean;
   /** What the satellite does once it flies alone. A lost one never sends a signal. */
   outcome: 'success' | 'partial' | 'lost';
+  /** Trouble on the way: the film waits for the player's answer. */
+  asking: boolean;
+  /** What people on the land feel about the launch. Null on an ordinary day. */
+  flightMood: 'waiting' | 'flying' | 'cheering' | 'shocked' | null;
   /** The caption on the screen, by the name of the moment. */
   caption: string | null;
   land: Smoothness | null;
@@ -59,6 +63,8 @@ export const useLand = create<LandState>()(() => ({
   volume: 0.6,
   dark: false,
   outcome: 'success',
+  asking: false,
+  flightMood: null,
   caption: null,
   land: null,
   launch: null,
@@ -73,3 +79,6 @@ export const useLand = create<LandState>()(() => ({
 
 /** Values of the launch that change with every picture. The screen reads them ten times a second. */
 export const flightNow = { t: 0, pace: 1, altitude: 0, speed: 0, fromOrbit: false };
+
+/** Pictures taken during the flight: at lift-off, of a loss, and at the end. For the newspaper. */
+export const snapshots: Partial<Record<'start' | 'loss' | 'end', HTMLCanvasElement>> = {};

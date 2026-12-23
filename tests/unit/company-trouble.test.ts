@@ -40,6 +40,26 @@ const share = (list: readonly FlightPlan[], test: (plan: FlightPlan) => boolean)
 const success = (list: readonly FlightPlan[], answer: (plan: FlightPlan) => string) =>
   share(list, (plan) => endOf(plan, answer(plan)).outcome === 'success');
 
+/** How far the crew's guesses are off with so many people in mission control. */
+const guesses = (heads: number) => {
+  const company = agency(1);
+  let sum = 0;
+  let off = 0;
+  let count = 0;
+  for (let dice = 0; dice < RUNS; dice++) {
+    const now = { ...company, dice: dice * 104729 };
+    now.teams = { ...now.teams, operations: { leader: null, size: heads, tired: 0 } };
+    const { trouble, options } = planFlight(now, craft('hot-radio'));
+    if (trouble === null) continue;
+    for (const { chance, says } of options) {
+      sum += says - chance;
+      off += Math.abs(says - chance);
+      count += 1;
+    }
+  }
+  return { bias: sum / count, off: off / count };
+};
+
 describe('trouble on the way', () => {
   it('never comes on the first flight, and in about two of three later ones', () => {
     for (let dice = 0; dice < 300; dice++)
@@ -74,26 +94,8 @@ describe('trouble on the way', () => {
   });
 
   it('is estimated honestly by the crew, and better by people in mission control', () => {
-    const wrong = (heads: number) => {
-      const company = agency(1);
-      let sum = 0;
-      let off = 0;
-      let count = 0;
-      for (let dice = 0; dice < RUNS; dice++) {
-        const now = { ...company, dice: dice * 104729 };
-        now.teams = { ...now.teams, operations: { leader: null, size: heads, tired: 0 } };
-        const { trouble, options } = planFlight(now, craft('hot-radio'));
-        if (trouble === null) continue;
-        for (const { chance, says } of options) {
-          sum += says - chance;
-          off += Math.abs(says - chance);
-          count += 1;
-        }
-      }
-      return { bias: sum / count, off: off / count };
-    };
-    expect(Math.abs(wrong(0).bias)).toBeLessThan(0.02);
-    expect(wrong(6).off).toBeLessThan(wrong(0).off * 0.7);
+    expect(Math.abs(guesses(0).bias)).toBeLessThan(0.02);
+    expect(guesses(6).off).toBeLessThan(guesses(0).off * 0.7);
   });
 
   it('keeps its dice and the first answer, whatever is loaded again', () => {

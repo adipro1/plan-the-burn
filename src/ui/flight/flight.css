@@ -1,0 +1,653 @@
+/* The flight: trouble, the newspaper, the hunt for the cause, the result, the end of a chapter. */
+
+/* Trouble. The edge of the picture turns red, and one card asks. */
+.alarm-rim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border: 5px solid #ff6251;
+  animation: alarm-rim 0.9s ease-in-out infinite;
+}
+@keyframes alarm-rim {
+  50% {
+    opacity: 0.25;
+  }
+}
+.trouble {
+  position: absolute;
+  left: 50%;
+  bottom: 20px;
+  width: min(940px, calc(100vw - 32px));
+  translate: -50% 0;
+  overflow: hidden;
+  animation: trouble 0.34s var(--bounce);
+}
+@keyframes trouble {
+  from {
+    opacity: 0;
+    transform: translateY(40px);
+  }
+}
+.trouble-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 18px 12px 14px;
+}
+.trouble-face,
+.heard-face {
+  flex: none;
+  width: 72px;
+  height: 72px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--night-3);
+}
+.trouble-face svg,
+.heard-face svg {
+  display: block;
+}
+.trouble-clock {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 68px;
+  height: 68px;
+  font-size: 26px;
+  font-weight: 800;
+}
+.trouble-clock svg {
+  position: absolute;
+  inset: 0;
+  rotate: -90deg;
+}
+.trouble-clock circle {
+  fill: none;
+  stroke: var(--night-3);
+  stroke-width: 8;
+}
+.trouble-clock circle + circle {
+  stroke: var(--foil);
+  stroke-dasharray: 1;
+}
+.trouble-clock circle[data-late='true'] {
+  stroke: var(--alarm);
+}
+.trouble-choices {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  padding: 0 12px 14px;
+}
+.trouble-choices[data-many='2'] {
+  grid-template-columns: repeat(2, 1fr);
+}
+.trouble-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 13px 15px 12px;
+  border-radius: 10px;
+  text-align: left;
+  background: var(--night-2);
+  box-shadow: 0 4px 0 rgb(0 0 0 / 0.35);
+  transition:
+    translate 0.08s,
+    box-shadow 0.08s,
+    background-color 0.12s;
+}
+.trouble-choice:hover,
+.trouble-choice:focus-visible {
+  background: var(--night-3);
+  box-shadow:
+    0 0 0 3px var(--foil),
+    0 4px 0 3px var(--foil-dark);
+}
+.trouble-choice:active {
+  translate: 0 4px;
+}
+.trouble-price {
+  flex: 1;
+  color: var(--mist);
+  font-size: 14px;
+  line-height: 1.35;
+}
+.trouble-odds {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.trouble-gauge {
+  flex: 1;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: rgb(5 12 24 / 0.6);
+}
+.trouble-gauge > span {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--go);
+}
+.trouble-gauge > span[data-low='true'] {
+  background: var(--alarm);
+}
+
+.heard {
+  position: absolute;
+  left: 50%;
+  bottom: 72px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: min(620px, calc(100vw - 32px));
+  padding: 10px 24px 10px 12px;
+  translate: -50% 0;
+}
+.heard + .land-caption,
+.land-caption:has(~ .heard) {
+  visibility: hidden;
+}
+.replay-mark {
+  position: absolute;
+  top: 24px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 16px;
+  border-radius: 8px;
+  translate: -50% 0;
+  font-weight: 750;
+  font-stretch: 112%;
+  background: rgb(9 18 33 / 0.8);
+}
+.replay-mark::before {
+  content: '';
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--alarm);
+  animation: alarm-rim 1.2s ease-in-out infinite;
+}
+/* The camera on the hull has gone silent: dark lines run down the picture. */
+.no-picture {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: rgb(8 12 18 / 0.72);
+}
+.no-picture::before {
+  content: '';
+  position: absolute;
+  inset: -40% 0;
+  background: repeating-linear-gradient(
+    rgb(210 225 240 / 0.09) 0 2px,
+    transparent 2px 7px,
+    rgb(0 0 0 / 0.4) 7px 11px,
+    transparent 11px 34px
+  );
+  animation: no-picture 0.7s steps(9) infinite;
+}
+@keyframes no-picture {
+  to {
+    transform: translateY(17%);
+  }
+}
+
+/* The newspaper: paper and ink, nothing of the game around it. */
+.paper-table {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 18px;
+  background: rgb(6 13 24 / 0.78);
+  animation: paper-dark 0.3s ease-out;
+}
+@keyframes paper-dark {
+  from {
+    opacity: 0;
+  }
+}
+.paper {
+  position: relative;
+  width: min(760px, calc(100vw - 48px));
+  padding: 20px 30px 24px;
+  color: #1d1a16;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-variant-numeric: normal;
+  background: #f1ead9;
+  box-shadow:
+    0 1px 0 #d8cfb9,
+    3px 5px 0 -1px #e4dcc7,
+    4px 7px 0 -1px #cfc5ad,
+    0 30px 60px rgb(0 0 0 / 0.5);
+  rotate: -1.6deg;
+  animation: paper-lands 0.55s cubic-bezier(0.2, 1.1, 0.3, 1);
+}
+@keyframes paper-lands {
+  from {
+    opacity: 0;
+    transform: scale(1.7) rotate(16deg);
+  }
+}
+/* The fold across the middle. */
+.paper::after {
+  content: '';
+  position: absolute;
+  top: 51%;
+  right: 0;
+  left: 0;
+  height: 1px;
+  background: rgb(90 75 45 / 0.22);
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.5);
+}
+.paper-name {
+  font-size: 50px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  text-align: center;
+}
+.paper-line {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 8px;
+  padding: 4px 2px;
+  border-block: 1px solid #1d1a16;
+  font-size: 13px;
+  font-style: italic;
+}
+.agency .paper h1 {
+  margin: 14px 0 12px;
+  font-size: 52px;
+  font-stretch: 100%;
+  font-weight: 700;
+  line-height: 0.98;
+  letter-spacing: -0.03em;
+  text-align: center;
+  text-wrap: balance;
+}
+.paper-columns {
+  display: grid;
+  grid-template-columns: 1fr 176px;
+  gap: 20px;
+}
+.paper-photo {
+  display: block;
+  width: 100%;
+  height: 268px;
+  object-fit: cover;
+  /* Printed with one ink, on cheap paper. */
+  filter: grayscale(1) sepia(0.28) contrast(1.18) brightness(1.04);
+  background: #c9c0aa;
+}
+.paper-none {
+  display: grid;
+  place-items: center;
+  height: 268px;
+  border: 1px solid #1d1a16;
+  font-size: 19px;
+  font-style: italic;
+}
+.paper-caption {
+  margin-top: 4px;
+  font-size: 12px;
+  font-style: italic;
+  color: #5d5546;
+}
+.paper-story {
+  margin-top: 10px;
+  font-size: 19px;
+  line-height: 1.35;
+}
+.paper-side {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-left: 18px;
+  border-left: 1px solid #1d1a16;
+}
+.agency .paper-side h2 {
+  font-size: 19px;
+  font-stretch: 100%;
+  font-weight: 700;
+  line-height: 1.1;
+}
+.paper-side p {
+  margin-top: 4px;
+  font-size: 14px;
+  line-height: 1.35;
+}
+/* Lines of text too small to read, as on every photo of a newspaper. */
+.paper-filler {
+  flex: 1;
+  min-height: 24px;
+  background: repeating-linear-gradient(#8f8672 0 2px, transparent 2px 8px);
+  opacity: 0.55;
+}
+
+/* What came of it, beside the satellite. */
+.outcome {
+  position: absolute;
+  top: 50%;
+  right: 28px;
+  width: 372px;
+  max-height: calc(100dvh - 104px);
+  overflow: visible;
+  padding: 62px 26px 24px;
+  translate: 0 -50%;
+  text-align: center;
+  animation: outcome 0.4s var(--land);
+}
+@keyframes outcome {
+  from {
+    opacity: 0;
+    transform: translateX(60px);
+  }
+}
+.outcome-patch {
+  position: absolute;
+  top: -62px;
+  left: 50%;
+  translate: -50% 0;
+  filter: drop-shadow(0 5px 0 rgb(0 0 0 / 0.35));
+}
+.outcome-patch[data-stamped] {
+  animation: stamp 0.42s 0.45s cubic-bezier(0.5, 0, 0.9, 0.6) backwards;
+}
+@keyframes stamp {
+  from {
+    opacity: 0;
+    transform: scale(3.4) rotate(-38deg);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(0.9) rotate(4deg);
+  }
+}
+.outcome-patch[data-lost] {
+  filter: grayscale(0.9) brightness(0.7);
+}
+/* A needle has gone round once: the seam that holds it on the wall. */
+.outcome-money {
+  margin-top: 14px;
+  padding: 12px 14px 10px;
+  border-radius: 10px;
+  background: rgb(5 12 24 / 0.45);
+}
+.outcome-money strong {
+  display: block;
+  color: var(--foil);
+  font-size: 44px;
+  font-stretch: 115%;
+  font-weight: 800;
+  line-height: 1.05;
+}
+.outcome-buttons {
+  display: grid;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+/* The table with the clues. */
+.hunt {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  padding: 16px;
+  background: rgb(6 13 24 / 0.82);
+  animation: paper-dark 0.3s ease-out;
+}
+.hunt-table {
+  width: min(1020px, 100%);
+  padding: 20px 24px 22px;
+}
+.hunt-clues {
+  display: grid;
+  grid-template-columns: 1.55fr 1fr;
+  gap: 14px 18px;
+  margin-top: 14px;
+}
+.clue {
+  animation: clue 0.4s var(--bounce) backwards;
+}
+.clue:nth-child(2) {
+  animation-delay: 0.12s;
+}
+.clue:nth-child(3) {
+  animation-delay: 0.24s;
+}
+.clue:nth-child(4) {
+  animation-delay: 0.36s;
+}
+@keyframes clue {
+  from {
+    opacity: 0;
+    transform: translateY(-26px) rotate(5deg);
+  }
+}
+/* Paper out of the recorder, with holes along its edges. */
+.strip {
+  position: relative;
+  padding: 10px 26px 8px;
+  color: #1d2a22;
+  background-color: #eef3e4;
+  background-image:
+    radial-gradient(circle at 10px 11px, #0f1c30 3.2px, transparent 3.7px),
+    radial-gradient(circle at 10px 11px, #0f1c30 3.2px, transparent 3.7px);
+  background-position:
+    left 0 top 0,
+    right -1px top 0;
+  background-repeat: repeat-y;
+  background-size: 20px 22px;
+  rotate: -0.5deg;
+}
+.strip svg {
+  display: block;
+  width: 100%;
+}
+.strip text {
+  fill: #1d2a22;
+  font-size: 12px;
+  font-weight: 600;
+}
+.polaroid {
+  padding: 9px 9px 7px;
+  color: #26231d;
+  background: #f6f2e8;
+  box-shadow: 0 5px 12px rgb(0 0 0 / 0.35);
+  rotate: 1.4deg;
+}
+.polaroid canvas,
+.polaroid img {
+  display: block;
+  width: 100%;
+  height: 158px;
+  object-fit: cover;
+}
+.polaroid p {
+  padding-top: 5px;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+}
+.witness {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 16px;
+  border-radius: 10px;
+  background: var(--night-2);
+  font-size: 16px;
+}
+.witness > span {
+  flex: none;
+  width: 62px;
+  height: 62px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--night-3);
+}
+.logbook {
+  padding: 10px 16px;
+  color: #26231d;
+  font-size: 15px;
+  background: #f7e7a6;
+  box-shadow: 0 5px 12px rgb(0 0 0 / 0.3);
+  rotate: -0.8deg;
+}
+.logbook h2 {
+  font-size: 13px;
+  color: #6d5c1c;
+}
+.suspects {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+  margin-top: 18px;
+}
+.suspect {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 18px;
+  border-radius: 10px;
+  text-align: left;
+  font-size: 18px;
+  background: var(--night-2);
+  box-shadow: 0 4px 0 rgb(0 0 0 / 0.35);
+  transition:
+    translate 0.15s var(--bounce),
+    opacity 0.2s,
+    background-color 0.12s;
+}
+.suspect svg {
+  flex: none;
+  width: 58px;
+  height: 58px;
+}
+.suspect:not(:disabled):hover,
+.suspect:not(:disabled):focus-visible {
+  translate: 0 -3px;
+  background: var(--night-3);
+  box-shadow:
+    0 0 0 3px var(--foil),
+    0 7px 0 rgb(0 0 0 / 0.35);
+}
+.suspect[data-fate='free'] {
+  opacity: 0.4;
+}
+.suspect[data-fate='guilty'] {
+  background: #5a2622;
+  box-shadow: 0 0 0 3px var(--alarm);
+}
+.suspect[data-fate='guilty']::after {
+  content: '';
+  position: absolute;
+  right: 14px;
+  width: 44px;
+  height: 44px;
+  border: 5px solid var(--alarm);
+  border-radius: 50%;
+  background:
+    linear-gradient(var(--alarm), var(--alarm)) center / 5px 62px no-repeat,
+    linear-gradient(var(--alarm), var(--alarm)) center / 62px 5px no-repeat;
+  animation: stamp 0.35s cubic-bezier(0.5, 0, 0.9, 0.6);
+}
+
+/* The end of the chapter: a large photo, and the wall with the patches. */
+.chapter {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(320px, 1fr);
+  align-items: center;
+  gap: 24px;
+  margin: 0;
+  padding: 24px max(40px, 6vw);
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  color: var(--white);
+  background: #050a14;
+  animation: paper-dark 0.8s ease-out;
+}
+.chapter-photo {
+  position: relative;
+  justify-self: center;
+  width: min(100%, calc(100dvh - 80px));
+  aspect-ratio: 1;
+}
+.chapter-photo canvas {
+  position: absolute;
+  inset: 11%;
+  width: 78%;
+  height: 78%;
+  animation: rises 2.4s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+@keyframes rises {
+  from {
+    opacity: 0;
+    transform: translateY(16%) scale(0.92);
+  }
+}
+.chapter-photo svg {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+.agency .chapter h1 {
+  font-size: 46px;
+  line-height: 1.05;
+}
+.chapter-numbers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 26px;
+  margin-top: 26px;
+  color: var(--mist);
+}
+.chapter-numbers strong {
+  color: var(--white);
+  font-size: 22px;
+}
+@media (max-height: 720px) {
+  .paper {
+    padding-block: 14px 16px;
+  }
+  .paper-photo,
+  .paper-none {
+    height: 214px;
+  }
+  .agency .paper h1 {
+    margin-block: 10px;
+    font-size: 42px;
+  }
+  .paper-name {
+    font-size: 40px;
+  }
+  .polaroid canvas {
+    height: 120px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .alarm-rim {
+    animation: none;
+  }
+}

@@ -452,7 +452,6 @@ export const flightText = {
   sound: 'And there is the sound.',
   tumble: 'It tumbles. It will never find us.',
   launch: {
-    title: 'Launch day',
     text: (mission: string) => `Your ${satelliteName(mission)} is on the rocket.`,
   },
   paper: {
@@ -479,7 +478,8 @@ export const flightText = {
       partial: (mission: string) => `Your ${satelliteName(mission)} half works`,
       lost: (mission: string) => `Your ${satelliteName(mission)} is lost`,
     },
-    orbit: (km: string, round: string) => `${km} up, once around the Earth in ${round}.`,
+    orbit: (km: string, speed: string, round: string) =>
+      `It flies ${km} up at ${speed} and goes round the Earth once every ${round}.`,
     saved: 'That was close. You made the right call.',
     pay: 'Paid for this flight',
     none: 'No pay this time. What you got when you signed stays yours.',

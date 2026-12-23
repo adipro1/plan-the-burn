@@ -1,23 +1,12 @@
 import type { ReactNode } from 'react';
-import { EARTH } from '../../data/bodies.ts';
-import { findMission } from '../../data/company/missions.ts';
-import { INSURANCE } from '../../game/company/flight.ts';
-import { openJobs } from '../../game/company/guide.ts';
-import type { FlightReport, Notice } from '../../game/company/state.ts';
-import type { LandStage } from '../../render/land/LandStage.ts';
+import type { Notice } from '../../game/company/state.ts';
 import { closeAlert, isWaiting, open, useAgency } from '../../state/agencyStore.ts';
-import {
-  agencyText,
-  faultText,
-  noticeText,
-  testMissed,
-  testWouldHaveFound,
-} from '../../text/agency.ts';
+import { agencyText, noticeText } from '../../text/agency.ts';
+import { flightText } from '../../text/flight.ts';
 import { MainButton, SideButton } from '../MainButton.tsx';
-import { duration, km, kmPerHour, million } from '../format.ts';
-import { craftName } from './names.ts';
+import { ChapterEnd } from '../flight/ChapterEnd.tsx';
 import { RescueList } from './RescueList.tsx';
-import { Facts, useCompany } from './parts.tsx';
+import { useCompany } from './parts.tsx';
 
 function Card({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -41,6 +30,7 @@ export function AlertCard({ notice }: { notice: Notice }) {
     // Time goes on only if there is nothing else for the player to do.
     useAgency.setState({ running: company !== null && isWaiting(company) });
   };
+  if (notice.kind === 'milestone-reached') return <ChapterEnd onClose={goOn} />;
   const look = {
     'test-done': 'craft',
     'research-done': 'research',
@@ -50,7 +40,6 @@ export function AlertCard({ notice }: { notice: Notice }) {
   return (
     <Card title={title}>
       <p className="mt-2">{text}</p>
-      {notice.kind === 'milestone-reached' && <ChapterEnd />}
       <div className="mt-5 flex gap-3">
         {screen && (
           <MainButton
@@ -69,28 +58,6 @@ export function AlertCard({ notice }: { notice: Notice }) {
         )}
       </div>
     </Card>
-  );
-}
-
-const count = (list: readonly unknown[]) => String(list.length);
-
-/** What the player has done in this chapter. */
-function ChapterEnd() {
-  const { day, reports, contracts, satellites, name } = useCompany();
-  const text = agencyText.chapter;
-  return (
-    <div className="mt-4">
-      <Facts
-        list={[
-          [text.since(name), agencyText.days(day)],
-          [text.flights, count(reports)],
-          [text.lost, count(reports.filter(({ outcome }) => outcome === 'lost'))],
-          [text.jobs, count(contracts.filter(({ stage }) => stage === 'done'))],
-          [text.own, count(satellites.filter(({ until }) => until > day))],
-        ]}
-      />
-      <p className="mt-4">{text.next}</p>
-    </div>
   );
 }
 
@@ -116,80 +83,15 @@ export function LaunchCard({
   const company = useCompany();
   const craft = company.crafts.find((one) => one.id === id);
   const text = agencyText.launch;
+  const mission = company.contracts.find((one) => one.id === craft?.contract)?.mission ?? '';
   return (
     <Card title={text.title}>
-      <p className="mt-2">{text.text(craft ? craftName(company, craft) : '')}</p>
+      <p className="mt-2">{flightText.launch.text(mission)}</p>
       <div className="mt-5 flex gap-3">
         <MainButton onClick={onWatch}>{text.watch}</MainButton>
         {/* The first launch is the moment that everything before was for. */}
         {company.reports.length > 0 && <SideButton onClick={onSkip}>{text.skip}</SideButton>}
       </div>
     </Card>
-  );
-}
-
-/** What came of a flight, and why. */
-export function ResultCard({
-  report,
-  stage,
-  flown,
-  onClose,
-}: {
-  report: FlightReport;
-  stage: LandStage;
-  /** The player has watched it, so the numbers of the flight belong to it. */
-  flown: boolean;
-  onClose: () => void;
-}) {
-  const company = useCompany();
-  const text = agencyText.result;
-  const { outcome, fault, test, pay } = report;
-  const first = outcome === 'success' && company.reports.length === 1;
-  const craft = company.crafts.find((one) => one.id === report.craft);
-  const contract = company.contracts.find((one) => one.id === craft?.contract);
-  const mission = contract ? findMission(contract.mission) : null;
-  const own = company.satellites.filter((one) => one.design === craft?.design).at(-1);
-  const facts: (readonly [string, string])[] = [[text.pay, pay > 0 ? million(pay) : text.noPay]];
-  if (outcome === 'lost' && craft?.insured)
-    facts.push([text.insurance, million(craft.cost * INSURANCE.pays)]);
-  return (
-    <Card title={first ? text.titles.first : text.titles[outcome]}>
-      {outcome === 'lost' ? <p className="mt-2">{text.lost}</p> : flown && <Orbit stage={stage} />}
-      {fault && (
-        <>
-          <h2 className="mt-4 font-medium">{text.why}</h2>
-          <p>
-            {faultText(fault.kind)}{' '}
-            {test && (craft?.tests.includes(test) ? testMissed(test) : testWouldHaveFound(test))}
-          </p>
-          <p className="mt-1 text-muted">
-            {text.learned} {outcome === 'lost' && text.trust}
-          </p>
-        </>
-      )}
-      {outcome === 'success' && !first && <p className="mt-3">{text.proven}</p>}
-      <div className="mt-4">
-        <Facts list={facts} />
-      </div>
-      {mission?.ownIncome != null && outcome !== 'lost' && own && (
-        <p className="mt-3">{text.own(million(own.income))}</p>
-      )}
-      {outcome === 'lost' && contract && openJobs(company).includes(contract) && (
-        <p className="mt-3">{text.again}</p>
-      )}
-      <div className="mt-5">
-        <MainButton onClick={onClose}>{flown ? text.home : agencyText.goOn}</MainButton>
-      </div>
-    </Card>
-  );
-}
-
-function Orbit({ stage }: { stage: LandStage }) {
-  const { altitude, orbitalSpeed } = stage.launch.state(stage.launch.end);
-  const round = 2 * Math.PI * Math.sqrt((EARTH.radius + altitude) ** 3 / EARTH.mu);
-  return (
-    <p className="mt-2">
-      {agencyText.result.orbit(km(altitude), kmPerHour(orbitalSpeed), duration(round))}
-    </p>
   );
 }

@@ -1,5 +1,6 @@
 import { type PerspectiveCamera, Vector3 } from 'three';
 import type { Ascent, AscentState } from '../../sim/ascent.ts';
+import type { Blast, BlastKind } from './Blast.ts';
 import { PAD_FOOT } from './Launcher.ts';
 
 /** One view of the launch. */
@@ -12,6 +13,8 @@ export interface Shot {
   readonly place: 'land' | 'space';
   /** The rocket is drawn over everything else, for cameras that fly along with it. */
   readonly along?: boolean;
+  /** Shows an earlier moment again, from this mission time on and at this speed. */
+  readonly replay?: { readonly from: number; readonly pace: number };
   readonly exposure: number;
   /** Puts the camera. `share` runs from 0 to 1 over the view, `at` is the foot of the rocket. */
   readonly aim: (camera: PerspectiveCamera, view: ShotView) => void;
@@ -210,6 +213,114 @@ export function launchShots({ events }: Ascent): Shot[] {
       aim: (camera, { focus, nose, share }) => {
         LOOK.copy(focus).addScaledVector(nose, mix(0.4, 0.2, share));
         around(mix(8.5, 9.5, share), mix(0.15, 0.85, ease(share)), mix(0.34, 0.12, share));
+        put(camera, EYE, LOOK, 40);
+      },
+    },
+  ];
+}
+
+/** Sound needs this long from the pad to the player's land, a little more from higher up, s. */
+export const BANG_LATE = 9.4;
+/** How long the end of a rocket is watched, and then watched again, s. */
+const WATCHED: Readonly<Record<BlastKind, number>> = { fireball: 12.5, breakup: 9, burst: 6.5 };
+const AGAIN = 8.5;
+const SLOW = 0.36;
+/** The replay starts a moment before it happens. */
+const BEFORE = 0.7;
+
+export const lossEnd = (kind: BlastKind, at: number): number => at + WATCHED[kind] + AGAIN;
+export const replayAt = (kind: BlastKind, at: number): number => at + WATCHED[kind];
+/** Seconds of the replay after which it happens again. */
+export const REPLAY_LEAD = BEFORE / SLOW;
+
+/** The views from the moment on in which the rocket is lost, and the replay from the best place. */
+export function lossShots(
+  kind: BlastKind,
+  at: number,
+  before: readonly Shot[],
+  blast: Blast,
+): Shot[] {
+  const again = {
+    from: replayAt(kind, at),
+    pace: [1, 1],
+    replay: { from: at - BEFORE, pace: SLOW },
+  } as const;
+  const { middle, at: spot } = blast;
+  if (kind === 'fireball') {
+    const last = before.findLast(({ from }) => from <= at);
+    return [
+      {
+        // Still from the player's land, in complete silence. Then the sound arrives.
+        from: at,
+        pace: [1, 1],
+        place: 'land',
+        exposure: last?.exposure ?? 0.5,
+        aim: (camera, { t, share, time }) => {
+          const since = t - at;
+          EYE.set(35, 26.2, 12);
+          LOOK.set(middle.x + 60, Math.max(170, middle.y - 40), middle.z);
+          const hit = since > BANG_LATE ? Math.exp(-(since - BANG_LATE) * 2.4) : 0;
+          put(camera, EYE, LOOK, mix(22, 25, ease(share)), 0.006 * hit, time);
+        },
+      },
+      {
+        ...again,
+        place: 'land',
+        exposure: 0.42,
+        aim: (camera, { share }) => {
+          // From a boat off the island.
+          EYE.set(spot.x + mix(430, 340, share), 34, spot.z + mix(420, 470, share));
+          LOOK.copy(middle).y += 10;
+          put(camera, EYE, LOOK, mix(40, 46, share));
+        },
+      },
+    ];
+  }
+  if (kind === 'breakup')
+    return [
+      {
+        from: at,
+        pace: [1, 1],
+        place: 'land',
+        exposure: 0.44,
+        aim: (camera, { share }) => {
+          LOOK.copy(middle);
+          around(mix(330, 760, ease(share)), mix(2.3, 2.0, share), mix(0.1, -0.12, share));
+          put(camera, EYE, LOOK, 46);
+        },
+      },
+      {
+        ...again,
+        place: 'land',
+        exposure: 0.44,
+        aim: (camera, { share }) => {
+          LOOK.copy(middle);
+          around(mix(170, 300, share), mix(-0.7, -0.35, share), mix(-0.3, -0.16, share));
+          put(camera, EYE, LOOK, 52);
+        },
+      },
+    ];
+  return [
+    {
+      from: at,
+      pace: [1, 1],
+      place: 'space',
+      along: true,
+      exposure: 0.36,
+      aim: (camera, { focus, share }) => {
+        LOOK.copy(focus);
+        around(mix(24, 34, ease(share)), mix(0.4, 0.15, share), mix(0.12, 0.2, share));
+        put(camera, EYE, LOOK, 44);
+      },
+    },
+    {
+      ...again,
+      place: 'space',
+      along: true,
+      exposure: 0.36,
+      aim: (camera, { focus, share }) => {
+        LOOK.copy(focus);
+        around(mix(40, 30, share), mix(-0.7, -0.3, share), mix(0.32, 0.18, share));
         put(camera, EYE, LOOK, 40);
       },
     },

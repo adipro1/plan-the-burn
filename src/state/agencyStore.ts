@@ -3,6 +3,7 @@ import { BUILDINGS } from '../data/company/buildings.ts';
 import { flyNext, nextFlight, play, startCompany } from '../game/company/company.ts';
 import { act } from '../game/company/engine.ts';
 import type { Change } from '../game/company/engine.ts';
+import { answerTrouble, prepareFlight } from '../game/company/flightPlan.ts';
 import { readSave, writeSave } from '../game/company/save.ts';
 import { lessonOf, nextStep } from '../game/company/guide.ts';
 import type {
@@ -219,21 +220,38 @@ export function passDay(): void {
 }
 
 /**
- * The result of the flight is fixed by the dice in the save, so watching, skipping or loading
- * again never changes it. It counts only after the player has seen the flight.
+ * All dice of the flight are thrown and saved before it begins, and every answer is saved when it
+ * is given. So watching, skipping or loading again never changes the result. It counts only after
+ * the player has seen the flight.
  */
 export function beginFlight(watch: boolean): Company | null {
-  const { company } = useAgency.getState();
-  if (!company) return null;
+  const { company: before } = useAgency.getState();
+  if (!before) return null;
+  const flight = nextFlight(before);
+  const ready = flight ? act(before, prepareFlight(flight.craft)) : null;
+  const company = ready?.ok ? ready.company : before;
   const after = flyNext(company);
   if (!after) {
     // The month's end came first and emptied the bank. The flight waits until that is solved.
-    const flight = nextFlight(company);
     if (flight) useAgency.setState({ company: play(company, flight.day), launchDay: null });
     return null;
   }
-  useAgency.setState({ after });
+  useAgency.setState({ company, after });
+  save();
   if (!watch) endFlight();
+  return after;
+}
+
+/** The player's answer to trouble in flight. It is written down before anything else happens. */
+export function answerFlight(answer: string): Company | null {
+  const { company, launchDay } = useAgency.getState();
+  const flight = company && nextFlight(company);
+  if (!flight || launchDay === null) return null;
+  const answered = act(company, answerTrouble(flight.craft, answer));
+  if (!answered.ok) return null;
+  const after = flyNext(answered.company);
+  useAgency.setState({ company: answered.company, after });
+  save();
   return after;
 }
 

@@ -1,5 +1,6 @@
 import {
   BackSide,
+  Color,
   DirectionalLight,
   HemisphereLight,
   Mesh,
@@ -17,7 +18,9 @@ import { LOOK_TEST_FLIGHT, RENTED_ROCKET } from '../../data/rocket.ts';
 import { type Ascent, ascentAt, planAscent } from '../../sim/ascent.ts';
 import { createNoise } from '../noise.ts';
 import { Clouds } from './Clouds.ts';
-import { Launcher, PAD_FOOT } from './Launcher.ts';
+import { Blast, MOST_CLOUDS } from './Blast.ts';
+import { type Mishap, Launcher, NO_MISHAP, PAD_FOOT } from './Launcher.ts';
+import { type Fate, QUIET, TENSE, isBlast, lossAt, troubleAt } from './fate.ts';
 import { Planet } from './Planet.ts';
 import { Puffs } from './Puffs.ts';
 import { Smoke } from './Smoke.ts';
@@ -25,7 +28,18 @@ import { MOVING_LAYER, type World } from './World.ts';
 import { SUN_POWER, daylight, sunlightAt } from './light.ts';
 import { loadPicture } from './load.ts';
 import { outdoor } from './outdoor.ts';
-import { type Shot, launchEnd, launchShots, paceAt, shotAt } from './shots.ts';
+import {
+  BANG_LATE,
+  REPLAY_LEAD,
+  type Shot,
+  launchEnd,
+  launchShots,
+  lossEnd,
+  lossShots,
+  paceAt,
+  replayAt,
+  shotAt,
+} from './shots.ts';
 
 /** The hour of the launch: a clear morning. */
 export const LAUNCH_HOUR = 8.4;
@@ -91,7 +105,103 @@ export class LaunchView {
     return this.#ascent;
   }
   get end(): number {
-    return launchEnd(this.ascent);
+    const { ending } = this.#fate;
+    if (this.lossAt < Infinity && isBlast(ending)) return lossEnd(ending, this.lossAt);
+    // A question at the very end needs time for its answer.
+    return launchEnd(this.ascent) + (this.troubleAt > this.ascent.events.release ? 5 : 0);
+  }
+
+  #fate = QUIET;
+  /** Mission time of the trouble, of the question about it, and of the end of the rocket. */
+  troubleAt = Infinity;
+  asksAt = Infinity;
+  lossAt = Infinity;
+  /** What is heard of a blast: when, how loud, and whether slowed down. */
+  bangs: readonly { readonly at: number; readonly loud: number; readonly slow: boolean }[] = [];
+  /** The two blasts: one in the air over the land, one among the stars. */
+  #blast: Blast | null = null;
+  #burst: Blast | null = null;
+  #burstPuffs: Puffs | null = null;
+  readonly #spaceSun = new Color();
+  readonly #spaceSky = new Color(0.12, 0.16, 0.24);
+
+  get fate(): Fate {
+    return this.#fate;
+  }
+
+  /** Decides what happens on this flight. It can change once, when the player has answered. */
+  setFate(fate: Fate): void {
+    this.#fate = fate;
+    const { events } = this.ascent;
+    this.troubleAt = troubleAt(fate.trouble, events);
+    this.asksAt = fate.answered ? Infinity : this.troubleAt;
+    this.lossAt = lossAt(fate, events);
+    this.launcher.mishap = this.#mishap();
+    this.#shots = this.#shots.filter((shot) => !this.#lossShots.includes(shot));
+    this.#lossShots = [];
+    this.bangs = [];
+    const { ending } = fate;
+    const at = this.lossAt;
+    const blast = ending === 'burst' ? this.#burst : this.#blast;
+    if (!blast || !isBlast(ending) || at === Infinity) return;
+    const state = this.state(at);
+    if (ending === 'burst') SPOT.set(0, 0, 0);
+    else this.#foot(state, SPOT);
+    // It starts in the middle of the tanks.
+    SPOT.x += Math.sin(state.lean) * (ending === 'burst' ? 28 : 16);
+    SPOT.y += Math.cos(state.lean) * (ending === 'burst' ? 28 : 16);
+    if (ending === 'burst') SPEED.set(0, 0, 0);
+    else {
+      this.#foot(this.state(at - 0.5), SPEED).multiplyScalar(-1);
+      SPEED.add(this.#foot(this.state(at + 0.5), PLACE));
+    }
+    blast.set(ending, SPOT, SPEED, state.lean);
+    this.#lossShots = lossShots(ending, at, this.#shots, blast);
+    this.#shots = [...this.#shots, ...this.#lossShots];
+    const again = replayAt(ending, at) + REPLAY_LEAD;
+    if (ending === 'fireball')
+      this.bangs = [
+        { at: at + BANG_LATE, loud: 1, slow: false },
+        { at: again + 0.9, loud: 0.6, slow: true },
+      ];
+    if (ending === 'breakup')
+      this.bangs = [
+        { at: at + 0.6, loud: 0.6, slow: false },
+        { at: again + 0.4, loud: 0.45, slow: true },
+      ];
+  }
+  #lossShots: Shot[] = [];
+
+  /** How the trouble looks from outside. */
+  #mishap(): Mishap {
+    const { trouble, answered, ending, fault } = this.#fate;
+    const from = this.troubleAt;
+    const shell = trouble === 'stuck-shell';
+    const wing = fault === 'stuck-panel' || trouble === 'stuck-wing';
+    const turns = fault === 'lost-direction' || trouble === 'spinning';
+    const saved = ending === 'signal';
+    const after = from - this.ascent.events.release;
+    return {
+      ...NO_MISHAP,
+      over: this.lossAt,
+      shellHangs: shell ? 4 : 0,
+      shellHits: shell && answered && ending === 'tumble',
+      rough:
+        trouble === 'engine-pressure' || trouble === 'rough-engine'
+          ? [from - 1.4, saved ? from + 1.8 : this.lossAt]
+          : NO_MISHAP.rough,
+      wingOpens: wing ? (answered && saved ? after - 1.5 : 1e6) : 0,
+      spin: ending === 'tumble' && answered ? 1.5 : turns ? 0.55 : 0,
+      spinEnds: turns && answered && ending !== 'tumble' ? after + 2 : Infinity,
+    };
+  }
+
+  /** The foot of the rocket over the island, m. */
+  #foot(state: { downrange: number; altitude: number }, to: Vector3): Vector3 {
+    to.copy(PAD_FOOT);
+    to.x += state.downrange * (6371 + state.altitude) * 1000;
+    to.y += state.altitude * 1000;
+    return to;
   }
 
   async load(gl: WebGLRenderer): Promise<void> {
@@ -106,9 +216,16 @@ export class LaunchView {
       this.planet.load(),
     ]);
     const light = { sun: this.#world.sunColor, sky: this.#world.skyColor };
-    this.#smokePuffs = new Puffs(620, { a, b }, light);
+    this.#smokePuffs = new Puffs(620 + MOST_CLOUDS, { a, b }, light);
     this.#smokePuffs.setFloor(PAD.level, 3);
     this.#smoke = new Smoke(this.#smokePuffs);
+    this.#blast = new Blast(light);
+    const space = { sun: this.#spaceSun, sky: this.#spaceSky };
+    this.#burst = new Blast(space);
+    this.#burstPuffs = new Puffs(80, { a, b }, space);
+    this.#burstPuffs.mesh.visible = false;
+    this.#world.scene.add(this.#blast.group);
+    this.#front.add(this.#burst.group, this.#burstPuffs.mesh);
     this.#clouds = new Clouds({ a: cloudsA, b: cloudsB }, light);
     this.#world.scene.add(this.#clouds.mesh, this.#smokePuffs.mesh);
     this.#world.land.add(this.launcher.pad);
@@ -125,6 +242,7 @@ export class LaunchView {
     this.#planned = wanted;
     this.#ascent = planAscent(RENTED_ROCKET, { ...LOOK_TEST_FLIGHT, payload, altitude });
     this.#shots = launchShots(this.#ascent);
+    this.#lossShots = [];
     this.#smokeTime = Number.NaN;
     this.#resting = false;
   }
@@ -141,7 +259,24 @@ export class LaunchView {
 
   pace(t: number): number {
     const { shot, share } = this.shot(t);
-    return paceAt(shot, share);
+    const pace = paceAt(shot, share);
+    // Trouble is watched in its own time, however fast the climb runs before and after.
+    const at = this.troubleAt;
+    return t > at - 1.5 && t < at + TENSE ? Math.min(pace, 1.1) : pace;
+  }
+
+  /** The moment that is shown: another one than the time says while something is shown again. */
+  moment(t: number): number {
+    const { shot } = this.shot(t);
+    return shot.replay ? shot.replay.from + (t - shot.from) * shot.replay.pace : t;
+  }
+
+  /** Draws a blast once out of sight, so that the first real one does not stutter. */
+  warm(gl: WebGLRenderer, ending: 'fireball' | 'burst'): void {
+    const trouble = ending === 'burst' ? 'rough-engine' : 'engine-pressure';
+    this.setFate({ trouble, ending, answered: true, fault: null });
+    this.draw(gl, this.lossAt + 0.4, 0, 16 / 9);
+    this.setFate(QUIET);
   }
 
   get shots(): readonly Shot[] {
@@ -159,13 +294,15 @@ export class LaunchView {
     this.launcher.pose(-60, state, this.ascent, 0, 0);
     outdoor.clouds.value = 1;
     if (this.#smokePuffs) this.#smokePuffs.mesh.visible = false;
+    this.#blast?.show(-1, 40, 1);
     this.#smokeTime = Number.NaN;
   }
 
   /** Draws one moment of the launch. `time` is a clock for everything that only flickers. */
-  draw(gl: WebGLRenderer, t: number, time: number, aspect: number): void {
+  draw(gl: WebGLRenderer, now: number, time: number, aspect: number): void {
     this.#resting = false;
-    const { shot, share } = this.shot(t);
+    const { shot, share } = this.shot(now);
+    const t = this.moment(now);
     const state = this.state(t);
     const space = shot.place === 'space';
     const { launcher, camera } = this;
@@ -174,15 +311,11 @@ export class LaunchView {
     // The foot of the rocket: over the island, or in the middle of everything in space.
     this.#nose.set(Math.sin(state.lean), Math.cos(state.lean), 0);
     if (space) this.#at.set(0, 0, 0);
-    else {
-      const round = (state.downrange * 6371 * (6371 + state.altitude)) / 6371;
-      this.#at.copy(PAD_FOOT);
-      this.#at.x += round * 1000;
-      this.#at.y += state.altitude * 1000;
-    }
+    else this.#foot(state, this.#at);
     this.#place(shot.along ? this.#front : this.#world.scene, this.#at);
     launcher.shine = shot.along ? 0.3 : 1;
     launcher.pose(t, state, this.ascent, time, space ? -1e9 : PAD.level + 0.5);
+    this.#drawLoss(gl, t - this.lossAt, space);
 
     shot.aim(camera, {
       t,
@@ -194,6 +327,12 @@ export class LaunchView {
       time,
       power: launcher.power,
     });
+    // Whoever flies along feels it when something shakes.
+    const shaken = this.#shake(t);
+    if (shaken > 0) {
+      camera.rotateX(shaken * (Math.sin(time * 43) + 0.6 * Math.sin(time * 71)));
+      camera.rotateZ(shaken * Math.sin(time * 37));
+    }
     camera.aspect = aspect;
     camera.near = shot.along ? 0.4 : 1.5;
     camera.far = 600;
@@ -212,6 +351,32 @@ export class LaunchView {
     if (shot.along) this.#drawFront(gl, state.altitude, space);
   }
 
+  #shake(t: number): number {
+    const { trouble } = this.#fate;
+    const from = this.troubleAt;
+    const until = Math.min(from + TENSE, this.lossAt);
+    if (trouble !== 'shaking' || t < from - 1.5 || t > until) return 0;
+    return 0.004 * Math.min(1, (t - from + 1.5) / 1.5) * Math.min(1, (until - t) / 1.2 + 0.25);
+  }
+
+  /** What is left of the rocket. `since` is negative as long as it is whole. */
+  #drawLoss(gl: WebGLRenderer, since: number, space: boolean): void {
+    const { launcher } = this;
+    const height = gl.getRenderTarget()?.height ?? 720;
+    const lost = since >= 0;
+    this.#blast?.show(lost && !space ? since : -1, this.camera.fov, height);
+    this.#burst?.show(lost && space ? since : -1, this.camera.fov, height);
+    if (this.#burstPuffs) this.#burstPuffs.mesh.visible = lost && space;
+    if (!lost) return;
+    if (space) launcher.throwOff(since);
+    else if (this.#blast) {
+      const { nose, light, middle } = this.#blast;
+      launcher.breakUp(nose.at, nose.turn, nose.whole);
+      outdoor.fireAt.value.copy(middle);
+      outdoor.fireColor.value.copy(light);
+    }
+  }
+
   #drawLand(gl: WebGLRenderer, t: number, time: number, height: number, shot: Shot): void {
     const { camera, launcher } = this;
     camera.near = shot.along ? 20 : 1.5;
@@ -224,6 +389,11 @@ export class LaunchView {
       this.#smokePuffs.fireAt.copy(launcher.nozzle);
       this.#smokePuffs.fireAt.y -= 8;
       this.#smokePuffs.fireColor.setRGB(1, 0.5, 0.2).multiplyScalar(26 * launcher.power);
+      const blast = t >= this.lossAt ? this.#blast : null;
+      if (blast) {
+        this.#smokePuffs.fireAt.copy(blast.middle);
+        this.#smokePuffs.fireColor.copy(blast.light).multiplyScalar(0.02);
+      }
       if (!(this.#smokeTime <= t) || t - this.#smokeTime > 60) {
         smoke.clear();
         this.#smokeTime = Math.max(-10, t - 45);
@@ -240,12 +410,13 @@ export class LaunchView {
         smoke.update(
           passed / steps,
           PLACE,
-          now > -2.6 ? 1 : 0,
+          now > -2.6 && now < this.lossAt ? 1 : 0,
           then.altitude * 1000,
           i === steps ? camera : null,
+          blast?.clouds,
         );
       }
-      if (steps === 0) smoke.update(0, launcher.nozzle, 0, height, camera);
+      if (steps === 0) smoke.update(0, launcher.nozzle, 0, height, camera, blast?.clouds);
       this.#smokeTime = t;
     }
     this.#clouds?.sort(camera.position);
@@ -293,6 +464,12 @@ export class LaunchView {
     camera.near = 0.4;
     camera.far = 12000;
     camera.updateProjectionMatrix();
+    if (this.#burst?.group.visible && this.#burstPuffs) {
+      this.#spaceSun.copy(this.#sun.color);
+      this.#burstPuffs.fireAt.copy(this.#burst.at);
+      this.#burstPuffs.fireColor.copy(this.#burst.light).multiplyScalar(0.3);
+      this.#burstPuffs.draw(this.#burst.clouds, camera);
+    }
     gl.shadowMap.needsUpdate = true;
     gl.clearDepth();
     gl.render(this.#front, camera);
@@ -331,3 +508,5 @@ export class LaunchView {
 
 const SOUTH = new Vector3(0, 0, 1);
 const PLACE = new Vector3();
+const SPOT = new Vector3();
+const SPEED = new Vector3();
