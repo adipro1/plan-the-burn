@@ -59,7 +59,7 @@ Build this exactly, then tune it by watching people play.
 | First plan | One burn is already placed at the top of the arc with zero strength. The player drags **one** control. The path lifts off the planet live and closes into an orbit. This is the magic moment, so make it feel superb. |
 | Commit | One button. The burn runs, the orbit closes, the team reacts. |
 | Debrief | Short. One idea: "You didn't go higher. You went sideways fast enough to keep missing the ground." |
-| Reward | Only now: "Name your agency." Then headquarters appears for the first time. (Until headquarters exists in Phase 7, the game ends here with a button to fly again.) |
+| Reward | Only now: "Name your agency." Then headquarters appears for the first time.  |
 
 Returning players skip all of this and land in headquarters.
 
@@ -220,8 +220,8 @@ Each has **standard** and **ambitious** terms, chosen before design. Ambitious p
 
 | Contract | Objective | Payload kg | Need m/s | Cap standard / ambitious |
 |---|---|---|---|---|
-| C1 Clean Sweep | From 600 km circular, lower perigee to ≤ 60 km so an old satellite burns up | 2000 | 157 | 22 / 14 |
-| C2 Long Look | Reach 300 × 3000 km, ±100 km | 500 | 625 | 22 / 14 |
+| C1 Clean Sweep | From 600 km circular, lower perigee to ≤ 60 km so an old satellite burns up | 2000 | 157 | 22 / 16 |
+| C2 Long Look | Reach 300 × 3000 km, ±100 km | 500 | 625 | 22 / 16 |
 | C3 Weather Eye | Reach 1200 × 1200 km, ±40 km | 1500 | 473 | 24 / 16 |
 | C4 Fixed Star | Reach geostationary altitude, 35786 km circular, ±500 km | 400 | 3893 | 45 / 35 |
 | C5 Lunar Post | Enter lunar orbit: lowest point ≥ 100 km, highest ≤ 12000 km | 300 | 3540 | 46 / 34 |
@@ -357,6 +357,8 @@ Mission 1 from arrival to result with plain graphics: planner, live prediction, 
 **Phase 3, The first 90 seconds.**
 Section 4 complete: real Earth, launch cinematic, team, first debrief, phone version, loading targets. Then help me put a private preview online.
 *I check:* I give the link to three people who don't play space games and watch without helping. We fix what confuses them.
+
+_Changed on 2026-12-22 by Adi: the agency (Phase 7) moved into Phase 4. The current order is in [ROADMAP.md](ROADMAP.md)._
 
 **Phase 4, Vehicle lab and Mission 2.**
 Parts, live performance, multi-burn planning, `npm run balance`.

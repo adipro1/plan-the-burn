@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FIRST_ORBIT } from '../../src/data/missions.ts';
 import { assemble } from '../../src/game/craft.ts';
-import { judge, missionFlight, missionPlan, missionSetup } from '../../src/game/mission.ts';
+import { judge, missionFlight, missionSetup } from '../../src/game/mission.ts';
 import { automaticWarp } from '../../src/game/pace.ts';
 import { type Clock, advance } from '../../src/sim/clock.ts';
 import { altitude } from '../../src/sim/elements.ts';
@@ -10,8 +10,9 @@ import { predict } from '../../src/sim/predict.ts';
 import { FIRST_CRAFT, MISSION_1 } from '../reference/cases.ts';
 
 const setup = missionSetup(FIRST_ORBIT);
-const verdict = (deltaV: number) =>
-  judge(FIRST_ORBIT, predict(setup, missionPlan(FIRST_ORBIT, deltaV), 0).trajectory).verdict;
+const { goal } = FIRST_ORBIT.standard;
+const push = (deltaV: number) => [{ time: 300, deltaV, angle: 0 }];
+const verdict = (deltaV: number) => judge(goal, predict(setup, push(deltaV), 0).trajectory).verdict;
 
 describe('Mission 1', () => {
   it('builds the craft and start from the reference results out of its data', () => {
@@ -28,12 +29,14 @@ describe('Mission 1', () => {
 
   it('succeeds with the push the spec names, whatever the guidance does', () => {
     for (let seed = 0; seed < 300; seed++) {
-      expect(judge(FIRST_ORBIT, fly(missionFlight(FIRST_ORBIT, 203, seed))).verdict).toBe('good');
+      expect(
+        judge(goal, fly(missionFlight(FIRST_ORBIT, FIRST_ORBIT.design, push(203), seed))).verdict,
+      ).toBe('good');
     }
   });
 
   it('takes about five seconds to watch at the automatic pace', () => {
-    const trajectory = fly(missionFlight(FIRST_ORBIT, 203, 1));
+    const trajectory = fly(missionFlight(FIRST_ORBIT, FIRST_ORBIT.design, push(203), 1));
     let clock: Clock = { t: 0, warp: 1 };
     let frames = 0;
     while (clock.t < trajectory.end.t) {

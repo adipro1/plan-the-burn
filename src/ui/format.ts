@@ -24,3 +24,19 @@ export function countdown(seconds: number): string {
   const rest = String(total % 60).padStart(2, '0');
   return hours > 0 ? `${hours}:${String(minutes).padStart(2, '0')}:${rest}` : `${minutes}:${rest}`;
 }
+
+/** Kilograms, with thin spaces between thousands. */
+export const kg = (value: number) => `${number(value)} kg`;
+/** A share, as in 0.4 %. */
+export const percent = (value: number) => `${Number((value * 100).toFixed(1))} %`;
+export const degrees = (value: number) => `${value}°`;
+export const kilonewtons = (value: number) => `${number(value / 1000)} kN`;
+/** A length of time in the largest units that fit, as in 14 min or 5 h 20 min. */
+export function duration(seconds: number): string {
+  if (!Number.isFinite(seconds)) return '∞';
+  if (seconds < 90) return `${Math.round(seconds)} s`;
+  const minutes = Math.round(seconds / 60);
+  const hours = Math.floor(minutes / 60);
+  if (hours === 0) return `${minutes} min`;
+  return minutes % 60 === 0 ? `${hours} h` : `${hours} h ${minutes % 60} min`;
+}

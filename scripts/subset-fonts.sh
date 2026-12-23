@@ -11,6 +11,7 @@ chars='U+0020-007E,U+00A0-00FF,U+0394,U+03A9,U+03B1,U+03B8,U+03BC,U+03C0,U+03C3,
 subset() {
   pyftsubset "$1" --unicodes="$chars" --layout-features='*' --flavor=woff2 --output-file="$out/$2"
 }
-subset "$sans/IBMPlexSans-Regular.woff2" plex-sans-400.woff2
-subset "$sans/IBMPlexSans-Medium.woff2" plex-sans-500.woff2
-subset "$mono/IBMPlexMono-Regular.woff2" plex-mono-400.woff2
+subset "$sans/IBMPlexSans-Regular.woff2" field-sans-400.woff2
+subset "$sans/IBMPlexSans-Medium.woff2" field-sans-500.woff2
+subset "$mono/IBMPlexMono-Regular.woff2" field-mono-400.woff2
+python3 "$(dirname "$0")/rename-fonts.py" "$out"/field-*.woff2

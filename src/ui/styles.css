@@ -1,20 +1,23 @@
 @import 'tailwindcss';
 
+/* Small laptop windows. */
+@custom-variant short (@media (max-height: 720px));
+
 @font-face {
-  font-family: 'IBM Plex Sans';
-  src: url('./fonts/plex-sans-400.woff2') format('woff2');
+  font-family: 'Field Sans';
+  src: url('./fonts/field-sans-400.woff2') format('woff2');
   font-weight: 400;
   font-display: swap;
 }
 @font-face {
-  font-family: 'IBM Plex Sans';
-  src: url('./fonts/plex-sans-500.woff2') format('woff2');
+  font-family: 'Field Sans';
+  src: url('./fonts/field-sans-500.woff2') format('woff2');
   font-weight: 500;
   font-display: swap;
 }
 @font-face {
-  font-family: 'IBM Plex Mono';
-  src: url('./fonts/plex-mono-400.woff2') format('woff2');
+  font-family: 'Field Mono';
+  src: url('./fonts/field-mono-400.woff2') format('woff2');
   font-weight: 400;
   font-display: swap;
 }
@@ -28,9 +31,9 @@
   --color-plan: #ff8a3d;
   /* Only for danger and failure. */
   --color-danger: #f0605a;
-  --font-sans: 'IBM Plex Sans', system-ui, sans-serif;
-  /* Plex Mono has no Greek letters, so Δ comes from Plex Sans. */
-  --font-mono: 'IBM Plex Mono', 'IBM Plex Sans', ui-monospace, monospace;
+  --font-sans: 'Field Sans', system-ui, sans-serif;
+  /* Field Mono has no Greek letters, so Δ comes from Field Sans. */
+  --font-mono: 'Field Mono', 'Field Sans', ui-monospace, monospace;
 }
 
 @layer base {
@@ -93,11 +96,12 @@
 
 /* The burn control: a handle pulled out of the path. The whole picture can be dragged. */
 .pull-area {
-  container-type: inline-size;
+  container-type: size;
   touch-action: none;
 }
 .pull {
-  --length: calc(44px + var(--share) * var(--pull-width) * 100cqw);
+  /* The handle stays in the picture, even when the hand goes on. */
+  --length: min(44px + var(--share) * var(--span), var(--room, 9999px));
   position: absolute;
   transform-origin: 0 0;
   rotate: var(--travel);
@@ -170,6 +174,103 @@
   .pull-invite {
     animation: none;
   }
+}
+
+/* The panels of headquarters and the workshop. They fade into the picture between them. */
+.side {
+  background: rgb(11 12 14 / 0.9);
+}
+.side-left {
+  border-right: 1px solid rgb(143 146 151 / 0.18);
+}
+.side-right {
+  border-left: 1px solid rgb(143 146 151 / 0.18);
+}
+
+/* In a low window the list of numbers scrolls. The last visible row fades, so that shows. */
+@media (max-height: 720px) {
+  .fade-low {
+    mask-image: linear-gradient(to top, transparent, black 2.5rem);
+    /* Room for the sound button above. */
+    padding-block: 3.25rem 2.5rem;
+  }
+}
+
+/* Burns of the later flights. A push backwards points against the direction of travel. */
+.pull-back {
+  rotate: calc(var(--travel) + 180deg);
+}
+.pull-small {
+  width: 20px;
+  height: 20px;
+  opacity: 0.75;
+}
+.pull-small::before {
+  inset: 6px 8px 6px 5px;
+  border-width: 2px 2px 0 0;
+}
+.pull-ghost {
+  border-style: dashed;
+}
+/* A larger area to catch the burn with. */
+.pull-grip::after {
+  content: '';
+  position: absolute;
+  inset: -14px;
+  border-radius: 50%;
+}
+.burn-label {
+  position: absolute;
+  left: calc(var(--out-x) * -24px);
+  top: calc(var(--out-y) * -24px);
+  translate: calc(var(--out-x) * -50% - 50%) calc(var(--out-y) * -50% - 50%);
+  white-space: nowrap;
+  text-shadow:
+    0 0 6px var(--color-ground),
+    0 0 2px var(--color-ground);
+}
+.marker[data-small] .burn-label {
+  left: calc(var(--out-x) * 24px);
+  top: calc(var(--out-y) * 24px);
+  translate: calc(var(--out-x) * 50% - 50%) calc(var(--out-y) * 50% - 50%);
+}
+/* Zero is in the middle, and the bar grows from there. */
+.burn-slider {
+  appearance: none;
+  height: 44px;
+  margin: 0;
+  cursor: pointer;
+  background:
+    linear-gradient(var(--color-text)) center / 2px 14px,
+    linear-gradient(var(--color-plan)) var(--bar-at) center / var(--bar) 4px,
+    linear-gradient(rgb(143 146 151 / 0.45)) center / 100% 4px;
+  background-repeat: no-repeat;
+}
+.burn-slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--color-plan);
+}
+.burn-slider::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--color-plan);
+}
+/* Two short choices, of which one is taken. */
+.choice {
+  appearance: none;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid var(--color-muted);
+  border-radius: 50%;
+}
+.choice:checked {
+  border: 5px solid var(--color-text);
 }
 
 /* Keeps text readable over the bright side of the planet. The steps make a fade without an edge. */

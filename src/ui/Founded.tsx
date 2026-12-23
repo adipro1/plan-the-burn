@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { useGame } from '../state/gameStore.ts';
+import { useSave } from '../state/storage.ts';
 import { en } from '../text/en.ts';
 import { Credits } from './Credits.tsx';
 import { MainButton, SideButton } from './MainButton.tsx';
 
 /** The reward: the player's own name over the planet they just learned to miss. */
 export function FoundedName() {
-  const agency = useGame((s) => s.agency);
+  const agency = useSave((s) => s.agency);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
   return (
@@ -25,6 +26,7 @@ export function FoundedName() {
 
 export function FoundedPanel() {
   const flyAgain = useGame((s) => s.flyAgain);
+  const goToHeadquarters = useGame((s) => s.goToHeadquarters);
   const [credits, setCredits] = useState(false);
   return (
     <section className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4">
@@ -33,7 +35,10 @@ export function FoundedPanel() {
       <div className="flex w-full flex-wrap items-center gap-3 md:w-auto">
         <div className="contents md:hidden">{!embedded && <ShareButtons />}</div>
         <SideButton onClick={() => setCredits(true)}>{en.credits.open}</SideButton>
-        <MainButton onClick={flyAgain}>{en.founded.again}</MainButton>
+        <SideButton onClick={flyAgain}>{en.founded.again}</SideButton>
+        <div className="hidden md:block">
+          <MainButton onClick={goToHeadquarters}>{en.founded.headquarters}</MainButton>
+        </div>
       </div>
       {credits && <Credits onClose={() => setCredits(false)} />}
     </section>

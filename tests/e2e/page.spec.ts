@@ -19,7 +19,7 @@ test('the page opens with the right name, background and fonts', async ({ page }
     await document.fonts.ready;
     return [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family);
   });
-  expect(loaded.join()).toContain('IBM Plex Sans');
-  expect(loaded.join()).toContain('IBM Plex Mono');
+  expect(loaded.join()).toContain('Field Sans');
+  expect(loaded.join()).toContain('Field Mono');
   expect(problems).toEqual([]);
 });

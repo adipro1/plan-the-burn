@@ -9,6 +9,7 @@ A browser game about planning orbital burns. Docs: [SPEC](docs/SPEC.md), [ROADMA
 - `npm run check` runs everything: formatting, lint and import check, types, unit tests, build, browser test
 - `npm test`, `npm run lint`, `npm run typecheck`, `npm run test:browser` run one part
 - `npm run physics` prints the physics results next to the spec's reference values
+- `npm run balance` checks that every job can be done and leaves a choice
 - `npm run format` fixes formatting
 
 ## Architecture rules

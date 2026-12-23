@@ -56,7 +56,7 @@ export const CREDITS: readonly Credit[] = [
   },
   {
     what: 'Fonts',
-    who: 'IBM Plex by IBM, under the SIL Open Font License.',
+    who: 'IBM Plex by IBM, under the SIL Open Font License. Made smaller for the game, and renamed as the licence asks.',
     links: [{ label: 'Source', url: 'https://github.com/IBM/plex' }],
   },
   {

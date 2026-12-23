@@ -5,6 +5,9 @@ export const GAME_NAME = 'Plan the Burn';
 export const en = {
   title: {
     launch: 'Launch',
+    continue: 'Continue',
+    agency: (name: string) => `Headquarters of ${name}`,
+    flight: 'Your flight is still under way.',
     loading: 'Loading Earth',
   },
   launch: { label: 'Launch film', skip: 'Skip' },
@@ -27,6 +30,8 @@ export const en = {
       'climbs-too-high':
         'Look at the far side. A push here lifts the point opposite, the apoapsis.',
       ignition: 'Engine is lit and happy. Pushing straight along the path, what we call prograde.',
+      'ignition-back':
+        'Engine is lit. Pushing against the path to slow down, what we call retrograde.',
       cutoff: (difference: string) => ({
         over: `Engine off, ${difference} more than planned. Normal guidance error.`,
         under: `Engine off, ${difference} less than planned. Normal guidance error.`,
@@ -36,12 +41,297 @@ export const en = {
         'The path still cut through the air. Faster sideways, and the ground curves away in time.',
       'too-low': 'It closes, but the low point, the periapsis, scrapes the air.',
       'too-high': 'That was more push than the job needed. I like my propellant in the tank.',
+      /** The jobs after the first flight. */
+      'first-burn':
+        'One burn moves the far side of your orbit. Click on your path where the engine should fire.',
+      'second-burn':
+        'Now one side is right. A second burn at the highest point, the apoapsis, lifts the other side.',
+      'on-target-down': 'That is deep enough to burn it up. Whenever you are ready.',
+      'on-target': 'That is the orbit they asked for. Whenever you are ready.',
+      'way-ahead': 'Next burn is lined up with where we really are. You can still change it.',
+      'job-good': 'Right where they wanted it. Good work.',
+      'job-fair': 'That counts, and the client is happy. There is a cleaner one in you.',
+      'job-falls': 'We lost it to the air. The spacecraft is easy to build again.',
+      'job-low': 'Below the line, but it holds. With propellant left, one more burn can fix it.',
+      'job-shallow':
+        'It came in too flat for the client. Push harder next time, and aim for 30 km.',
+      'job-empty':
+        'The tank is dry, so this is where it stays. It needs a bigger tank or a better engine.',
+      'job-high': 'Above the line, but it holds. With propellant left, one more burn can fix it.',
+    },
+    briefings: {
+      'first-orbit': 'Same arc as on your first day. See if you can do it better.',
+      'higher-ground': 'Two burns this time. Lift one side of the orbit, then the other.',
+      'clean-sweep': 'It has to come down, so this once we push backwards.',
+      'long-look': 'Low on one side, far out on the other. One good burn does it.',
+      'weather-eye': 'Round, and quite a bit higher. Watch your propellant.',
+      'fixed-star':
+        'This is the big one. Up there, once round takes a day, so it hangs over one place.',
     },
   },
-  mission: {
-    name: 'First Orbit',
-    goal: (lowest: string, highest: string) =>
-      `Stay above ${lowest} and below ${highest}, all the way round.`,
+  missions: {
+    'first-orbit': {
+      name: 'First Orbit',
+      goal: 'Reach any orbit between 180 and 400 km.',
+      client: 'Your own agency',
+      brief: 'The booster leaves you on an arc that falls back. One push turns it into an orbit.',
+      history: {
+        text: 'Sputnik 1 was the first, on 4 October 1957. It was about 58 cm wide and went round Earth once every 98 minutes or so.',
+        source: 'NASA',
+        url: 'https://www.nasa.gov/image-article/oct-4-1957-sputnik-dawn-of-space-age',
+      },
+    },
+    'higher-ground': {
+      name: 'Higher Ground',
+      goal: 'Raise a relay satellite from 300 km to a round orbit at 800 km.',
+      client: 'Farrow Relay',
+      brief:
+        'Our relay satellite sees too little from 300 km. Carry it up. It is heavy, so look at your spacecraft before you go.',
+      history: {
+        text: 'The path between two orbits that needs the least energy is named after Walter Hohmann. He worked it out in a book in 1925, 32 years before the first satellite.',
+        source: 'Smithsonian, Pioneers of Flight',
+        url: 'https://pioneersofflight.si.edu/content/walter-hohmann-0',
+      },
+    },
+    'clean-sweep': {
+      name: 'Clean Sweep',
+      goal: 'Bring the lowest point of a dead satellite down to 60 km or less, so that it burns up.',
+      client: 'Orbital Upkeep Office',
+      brief:
+        'This satellite has been silent for years and is in everybody’s way. You are docked to it at 600 km. Take it down.',
+      history: {
+        text: 'In July 2023 the European wind satellite Aeolus was lowered from 320 to 120 km before it burned up above Antarctica. It was the first assisted re-entry of its kind.',
+        source: 'ESA',
+        url: 'https://esa.int/Newsroom/Press_Releases/Aeolus_a_historic_end_to_a_trailblazing_mission',
+      },
+    },
+    'long-look': {
+      name: 'Long Look',
+      goal: 'Stretch the orbit: 300 km at its lowest, 3000 km at its highest.',
+      client: 'Belt Survey Group',
+      brief:
+        'Our telescope wants to swing far out and come back again, every time round. Leave the low side where it is.',
+      history: {
+        text: 'Explorer 1, launched on 31 January 1958, carried a cosmic ray detector. It led James Van Allen to the belts of radiation that Earth’s magnetic field holds in place.',
+        source: 'NASA JPL',
+        url: 'https://www.jpl.nasa.gov/missions/explorer-1/',
+      },
+    },
+    'weather-eye': {
+      name: 'Weather Eye',
+      goal: 'Take a weather satellite from 300 km to a round orbit at 1200 km.',
+      client: 'Meridian Weather',
+      brief:
+        'Higher means we see more of each storm at once. We need it round and we need it exact.',
+      history: {
+        text: 'TIROS-1 went up on 1 April 1960 to find out whether satellites could help to study Earth. It worked for 78 days.',
+        source: 'NASA',
+        url: 'https://science.nasa.gov/missions/tiros/',
+      },
+    },
+    'fixed-star': {
+      name: 'Fixed Star',
+      goal: 'Reach a round orbit at 35 786 km, where a satellite stays above one place.',
+      client: 'Halden Broadcasting',
+      brief:
+        'Nobody expects a small agency to get there. It takes about six times the Δv of any other job, so it takes research.',
+      history: {
+        text: 'The Syncom satellites showed that this works. One of them carried live pictures of the 1964 Olympic Games from Tokyo to North America and Europe.',
+        source: 'NASA',
+        url: 'https://www.nasa.gov/image-article/first-geosynchronous-satellite',
+      },
+    },
+  },
+  goal: {
+    lowest: 'Lowest point',
+    highest: 'Highest point',
+    between: (from: string, to: string) => `${from} to ${to}`,
+    atMost: (to: string) => `${to} or less`,
+    any: 'Anywhere',
+  },
+  headquarters: {
+    label: 'Headquarters',
+    jobs: 'Jobs',
+    research: 'Research',
+    points: (points: number) => `${points} research point${points === 1 ? '' : 's'} to spend`,
+    pointsNone: 'No research points to spend',
+    best: (score: number) => `Best ${score}`,
+    done: 'Done',
+    open: 'Open',
+    lockedBy: (mission: string) => `After ${mission}`,
+    client: 'From',
+    payload: 'Payload',
+    need: 'Typical Δv',
+    budget: 'Budget',
+    pays: 'Pays',
+    paysPoints: (from: number, to: number) => `${from} to ${to} points`,
+    credits: (value: number) => `${value} M`,
+    terms: 'Terms',
+    standard: 'Standard',
+    ambitious: 'Ambitious',
+    standardWhy: 'The usual budget and the usual room for error.',
+    ambitiousWhy:
+      'A smaller budget and half the room for error, for one and a half times the points.',
+    ambitiousWhyBudget: 'A smaller budget, for one and a half times the points.',
+    design: 'Design the spacecraft',
+    fly: 'Fly it again',
+    history: 'How it was really done',
+    source: 'Source',
+    inOrbit: 'Your spacecraft',
+    goalAt: (height: string) => `Goal ${height}`,
+    round: 'Round orbit',
+    startOver: 'Start over',
+    startOverSure: 'Delete this agency?',
+    startOverYes: 'Yes, delete it',
+    startOverNo: 'Keep it',
+  },
+  research: {
+    fields: {
+      structures: 'Structures',
+      propulsion: 'Propulsion',
+      navigation: 'Navigation',
+      power: 'Power',
+    },
+    nodes: {
+      s1: {
+        name: 'Load paths',
+        why: 'Frames that carry more than twice the mass, and a tank to fill them.',
+      },
+      s2: {
+        name: 'Carbon shells',
+        why: 'The largest tank, and a frame that weighs almost nothing.',
+      },
+      p1: { name: 'Turbopumps', why: 'Six times the push, so that burns are short and precise.' },
+      p2: { name: 'Long nozzles', why: 'More speed out of every kilogram of propellant.' },
+      n1: { name: 'Two star trackers', why: 'Burns end much closer to what you planned.' },
+      n2: { name: 'Ring gyros', why: 'Burns that miss by almost nothing.' },
+      w1: {
+        name: 'Solar wings',
+        why: 'Power without end, for flights that take longer than a battery lasts.',
+      },
+    },
+    opens: 'Opens',
+    cost: (points: number) => `${points} points`,
+    learn: 'Research it',
+    giveBack: 'Give it back',
+    known: 'Known',
+    needs: (name: string) => `Needs ${name} first`,
+    more: (points: number) => `${points} more`,
+    short: (points: number) => `${points} more points needed`,
+    freely: 'You can give research back at any time and get all its points back.',
+  },
+  parts: {
+    slots: {
+      engine: 'Engine',
+      tank: 'Tank',
+      frame: 'Frame',
+      guidance: 'Guidance',
+      power: 'Power',
+    },
+    engine: { a: 'Wren', b: 'Ox', c: 'Heron' },
+    tank: { s: 'Flask', m: 'Barrel', l: 'Drum', xl: 'Silo' },
+    frame: { light: 'Lattice', standard: 'Keel', composite: 'Shell' },
+    guidance: { basic: 'Compass', mid: 'Sextant', advanced: 'Lodestar' },
+    power: { battery: 'Cell', solar: 'Wings' },
+    engineSpec: (push: string, isp: string) => `${push} push, ${isp} efficiency`,
+    tankSpec: (propellant: string) => `${propellant} of propellant`,
+    frameSpec: (mass: string) => `Carries up to ${mass}`,
+    guidanceSpec: (degrees: string, percent: string) => `Typical error ${percent} and ${degrees}`,
+    powerSpec: (hours: string) => `Lasts ${hours}`,
+    powerEndless: 'Never runs out',
+    mass: 'Mass',
+  },
+  workshop: {
+    label: 'Workshop',
+    back: 'Headquarters',
+    loading: 'Opening the workshop',
+    parts: 'Parts',
+    numbers: 'What it can do',
+    deltaV: 'Δv, how much it can change its speed',
+    deltaVOf: (have: string, need: string) => `${have}, needs ${need}`,
+    mass: 'Mass on this frame',
+    cost: 'Cost',
+    of: (value: string, limit: string) => `${value} of ${limit}`,
+    burnTime: 'Engine runs for about',
+    error: 'Typical error of a burn',
+    miss: 'Typical miss',
+    missAllowed: 'The job allows',
+    power: 'Power lasts',
+    needs: (research: string) => `Needs research: ${research}`,
+    turn: 'Drag to look around',
+    fly: 'Fly this spacecraft',
+    advice: {
+      good: (spare: string) => `This can do the job, with ${spare} to spare.`,
+      tight: (spare: string) => `This can do the job, but only ${spare} are left for mistakes.`,
+      inexact:
+        'It has enough Δv, but this guidance will probably miss. Plan a small correction at the end, or take better guidance.',
+      weak: (missing: string) => `It is ${missing} short.`,
+      heavy: (over: string) => `It is ${over} too heavy for this frame.`,
+      expensive: (over: string) => `It costs ${over} too much.`,
+      swap: (slot: string, part: string) => `Try the ${part} ${slot}.`,
+      none: 'No single part fixes that. Change two, or look at research.',
+    },
+    equation: {
+      open: 'How is Δv worked out?',
+      words:
+        'The engine throws propellant out at the back. The faster it leaves, and the more of the spacecraft is propellant, the more the speed can change.',
+      exhaust: (isp: string, speed: string) => `Exhaust speed: ${isp} × 9.81 m/s² = ${speed}`,
+      result: (speed: string, full: string, empty: string, deltaV: string) =>
+        `Δv = ${speed} × ln(${full} / ${empty}) = ${deltaV}`,
+    },
+  },
+  planner: {
+    label: 'Your burns',
+    empty: 'No burn yet. Click on your path where the engine should fire.',
+    add: 'Add a burn',
+    burns: 'Burns',
+    burn: (index: number) => `Burn ${index}`,
+    push: 'Strength',
+    pushValue: (value: string, back: boolean) =>
+      back ? `${value} backwards` : `${value} forwards`,
+    forwards: 'forwards',
+    back: 'backwards',
+    place: 'Place',
+    at: { highest: 'Highest so far', lowest: 'Lowest so far', free: 'Anywhere' },
+    inTime: (time: string) => `in ${time}`,
+    less: 'A little less',
+    more: 'A little more',
+    earlier: 'A little earlier',
+    later: 'A little later',
+    remove: 'Remove this burn',
+    here: 'Burn here',
+    commit: 'Commit',
+    carryOn: 'Carry on',
+    left: (deltaV: string) => `${deltaV} left after this plan`,
+    verdicts: {
+      near: (good: string, off: string, best: string) =>
+        `${good.replace(/\.$/, '')}, ${off} from the perfect ${best}.`,
+      risky: (miss: string, best: string) =>
+        `This counts, but your guidance can miss by ${miss}. Aim for ${best}.`,
+      coarse: (miss: string) =>
+        `On paper this works, but your guidance often misses by ${miss}. Keep Δv for a correction.`,
+      falls: (minutes: number) => `Falls back into the atmosphere after ${minutes} min.`,
+      good: 'This is the orbit they asked for.',
+      burnsUp: 'It dives deep enough to burn up.',
+      low: (end: string, height: string, best: string, by: string) =>
+        `${end} ${height}. Aim for ${best}: ${by} to go.`,
+      high: (end: string, height: string, best: string, by: string) =>
+        `${end} ${height}. Aim for ${best}: ${by} too high.`,
+    },
+    problems: {
+      'too-many': 'A plan can have five burns at most.',
+      'in-the-past': (index: number) => `Burn ${index} would have to start before now. Move it on.`,
+      overlap: (index: number) =>
+        `Burn ${index} would start before the one before it has ended. Move it on.`,
+    },
+    fires: {
+      low: (burn: number, height: string, before: number, best: string) =>
+        `Burn ${burn} fires at ${height}. First pull burn ${before} harder, until that is ${best}.`,
+      high: (burn: number, height: string, before: number, best: string) =>
+        `Burn ${burn} fires at ${height}. First make burn ${before} weaker, until that is ${best}.`,
+    },
+    empties: 'The tank runs dry before the plan is done.',
+    noPower: (index: number) => `The battery is empty before burn ${index}.`,
   },
   telemetry: {
     label: 'Telemetry',
@@ -77,7 +367,12 @@ export const en = {
     },
     commit: 'Commit',
   },
-  markers: { highest: 'Highest', lowest: 'Lowest', falls: 'Hits the atmosphere' },
+  markers: {
+    highest: 'Highest',
+    lowest: 'Lowest',
+    falls: 'Hits the atmosphere',
+    burnsUp: 'Burns up',
+  },
   time: {
     label: 'Time',
     pause: 'Pause',
@@ -85,9 +380,11 @@ export const en = {
     slower: 'Slower',
     faster: 'Faster',
     auto: 'Auto',
+    autoHint: 'Let the game choose the speed of time',
     skip: 'Skip to next event',
     engineOn: 'Engine on',
     coasting: 'Coasting',
+    correct: 'Change the plan',
   },
   result: {
     label: 'Result',
@@ -101,10 +398,36 @@ export const en = {
     'too-highWhy': 'The push at the top lifted the far side too far. Push a little less.',
     planned: 'Planned',
     flown: 'Flown',
+    goal: 'Goal',
     lowest: 'Lowest',
     highest: 'Highest',
     again: 'Fly again',
     next: 'Continue',
+    headquarters: 'Headquarters',
+    redesign: 'Change the spacecraft',
+    correct: 'Correct it',
+    jobGood: 'Job done.',
+    jobFalls: 'You fell back to Earth.',
+    jobMissed: 'Not quite where they wanted it.',
+    jobShallow: 'Too flat.',
+    jobShallowWhy:
+      'On a flat path the pieces come down spread over a very long way, so the client wants a steeper one.',
+    jobMissedWhy: (what: string, left: string) => `${what} You still have ${left} of Δv.`,
+    ranOut: 'The tank ran dry before the last burn was done.',
+    score: 'Score',
+    marks: { accuracy: 'Accuracy', propellant: 'Propellant', budget: 'Budget', tries: 'Tries' },
+    outOf: (value: number, most: number) => `${value} of ${most}`,
+    points: (points: number) => `+${points} research points`,
+    pointsNone: 'No new research points. An earlier flight paid at least as much.',
+    most: {
+      accuracy: (off: string) =>
+        `You lost most points on accuracy: ${off} from the perfect height. Better guidance or a finer plan gets closer.`,
+      depth: (best: string) =>
+        `You lost most points on accuracy. ${best} would have been the perfect depth.`,
+      propellant: 'You lost most points on propellant. A plan with less Δv gets more.',
+      budget: 'You lost most points on the budget. A cheaper spacecraft gets more.',
+      tries: 'You lost most points on tries. Next time you know the way.',
+    },
   },
   naming: {
     label: 'Name your agency',
@@ -114,9 +437,10 @@ export const en = {
   },
   founded: {
     inOrbit: 'First spacecraft in orbit',
-    end: 'This is as far as the game goes today. Headquarters and more missions are being built.',
+    end: 'Word gets around. The first clients are asking for you.',
+    headquarters: 'Open headquarters',
     phone:
-      'This is as far as the game goes today. The coming missions will need a bigger screen. Your agency’s name is saved on this device only.',
+      'Your first clients are waiting at headquarters. For that you need a bigger screen. Your agency is saved on this device only.',
     again: 'Fly again',
     share: 'Share',
     copy: 'Copy link',

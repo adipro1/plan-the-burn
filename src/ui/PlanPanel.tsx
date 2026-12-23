@@ -6,10 +6,11 @@ import { en } from '../text/en.ts';
 import { MainButton } from './MainButton.tsx';
 import { km, metresPerSecond } from './format.ts';
 
+/** The plan of the first flight: one burn, already in place. */
 export function PlanPanel() {
-  const deltaV = useFlight((s) => s.deltaV);
-  const max = useFlight((s) => s.mission.burn.maxDeltaV);
-  const setDeltaV = useFlight((s) => s.setDeltaV);
+  const deltaV = useFlight((s) => s.burns[0]?.push ?? 0);
+  const max = useFlight((s) => s.mission.strongest);
+  const setPush = useFlight((s) => s.setPush);
   const commit = useFlight((s) => s.commit);
   const verdict = useFlight(describe);
   // On a large screen nothing is asked before the player can see what it is about.
@@ -35,7 +36,7 @@ export function PlanPanel() {
         max={max}
         step={1}
         value={deltaV}
-        onChange={(event) => setDeltaV(event.target.valueAsNumber)}
+        onChange={(event) => setPush(event.target.valueAsNumber)}
       />
       <p
         className={`min-h-14 basis-full text-xl md:min-h-0 md:flex-1 transition-opacity duration-300 md:basis-64 ${early} ${good ? 'font-medium' : ''}`}
@@ -58,8 +59,8 @@ export function PlanPanel() {
   );
 }
 
-function describe({ deltaV, planned, plannedOutcome }: FlightStore): string {
-  if (deltaV === 0) return en.plan.hint;
+function describe({ burns, planned, plannedOutcome }: FlightStore): string {
+  if (!burns[0]?.push) return en.plan.hint;
   const { verdicts } = en.plan;
   switch (plannedOutcome.verdict) {
     case 'falls':

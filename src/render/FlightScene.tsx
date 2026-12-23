@@ -14,10 +14,13 @@ import { tick, useFlight } from '../state/flightStore.ts';
 import { useGame } from '../state/gameStore.ts';
 import { CraftView } from './CraftView.ts';
 import { Earth } from './Earth.tsx';
+import { Goals } from './Goals.tsx';
+import { Fleet } from './Fleet.tsx';
 import { FlightPaths } from './FlightPaths.tsx';
 import { Markers } from './Markers.tsx';
 import { Picture } from './Picture.ts';
 import { Stars } from './Stars.tsx';
+import { workshop } from './WorkshopView.ts';
 import { CameraDriver, FIELD_OF_VIEW, approach } from './camera.ts';
 import { type PlanMotion, createMotion, moveMotion } from './motion.ts';
 import { type SampledPath, samplePath } from './samplePath.ts';
@@ -62,7 +65,8 @@ export const FlightScene = memo(function FlightScene({
   const motion = useMemo(() => createMotion(), []);
   const overlay = useMemo(() => createOverlay(), []);
   const setReady = useGame((s) => s.setReady);
-  const flying = useGame((s) => s.stage !== 'title' && s.stage !== 'launch');
+  const flying = useGame((s) => ['flight', 'naming', 'founded'].includes(s.stage));
+  const atHome = useGame((s) => s.stage === 'headquarters');
   const flownPath = useRef<SampledPath | null>(null);
   return (
     <Canvas
@@ -77,9 +81,11 @@ export const FlightScene = memo(function FlightScene({
       {createPortal(
         <group visible={flying}>
           <FlightPaths motion={motion} flownPath={flownPath} />
+          <Goals visible={flying} />
         </group>,
         overlay,
       )}
+      {createPortal(<Fleet visible={atHome} />, overlay)}
       <Markers container={markers} motion={motion} />
       <Projector overlay={overlay} />
     </Canvas>
@@ -153,17 +159,39 @@ function Projector({ overlay }: { overlay: Scene }) {
 
   // The number makes this run after everything else, and take over the drawing.
   const covered = useRef(0);
+  const rested = useRef(0);
   useFrame((_, delta) => {
     // The film hides the scene. It draws its next view a few times and then rests.
-    covered.current = useGame.getState().stage === 'launch' ? covered.current + 1 : 0;
+    const { stage } = useGame.getState();
+    covered.current = stage === 'launch' ? covered.current + 1 : 0;
     if (covered.current > 3) return;
+    // From headquarters the way leads to the workshop, so it is made ready there.
+    if (stage === 'headquarters' || stage === 'workshop') workshop.start(gl);
+    if (stage === 'workshop') {
+      const changed = workshop.update(size.width, size.height, Math.min(delta, 0.1));
+      // A craft that nobody turns or changes stays on the screen without drawing it again.
+      rested.current = changed ? 0 : rested.current + 1;
+      if (!workshop.ready) gl.clear();
+      if (!workshop.ready || rested.current > 3) return;
+      sharpness.watch(delta);
+      const [planet, ship] = sharpness.shares;
+      const share = Math.min(ship, planet < 0.5 ? 0.75 : 1);
+      picture.setSize(size.width, size.height, gl.getPixelRatio(), 0.1, share);
+      picture.render(gl, null, workshop);
+      return;
+    }
+    rested.current = 0;
     craft.update(camera as PerspectiveCamera, Math.min(delta, 0.1));
     sharpness.watch(delta);
     const [planet, ship] = sharpness.shares;
     picture.setSize(size.width, size.height, gl.getPixelRatio(), planet, ship);
-    picture.render(gl, scene, camera as PerspectiveCamera, craft.visible ? craft : null);
+    picture.render(
+      gl,
+      { scene, camera: camera as PerspectiveCamera },
+      craft.visible && stage !== 'headquarters' ? craft : null,
+    );
     // Right beside the craft its path would run through the camera.
-    if (craft.away < CLOSE_UP || approach.clear === 0) return;
+    if (stage !== 'headquarters' && (craft.away < CLOSE_UP || approach.clear === 0)) return;
     gl.autoClear = false;
     gl.clearDepth();
     gl.render(overlay, camera);

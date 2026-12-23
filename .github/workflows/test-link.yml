@@ -1,0 +1,43 @@
+# Builds the game after every save on these branches and puts it on the test link (GitHub Pages).
+# A version that fails its checks never replaces the one that is online.
+name: Test link
+
+on:
+  push:
+    branches: ['claude/project-thread-hg6a2z']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: test-link
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    # Pages needs a public repository on a free account. Until then there is nothing to do.
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+      - id: pages
+        uses: actions/deploy-pages@v5

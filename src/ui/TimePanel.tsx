@@ -1,13 +1,19 @@
 import { type ReactNode, useEffect, useRef } from 'react';
 import { clock, useFlight } from '../state/flightStore.ts';
 import { en } from '../text/en.ts';
+import { SideButton } from './MainButton.tsx';
 import { times } from './format.ts';
 
 export function TimePanel() {
   const paused = useFlight((s) => s.paused);
   const togglePause = useFlight((s) => s.togglePause);
   const changeWarp = useFlight((s) => s.changeWarp);
+  const isAutomatic = useFlight((s) => s.chosenWarp === null);
+  const automatic = useFlight((s) => s.automatic);
   const skip = useFlight((s) => s.skip);
+  const correct = useFlight((s) => s.correct);
+  // The first flight is one push. Later flights can be changed on the way.
+  const mayCorrect = useFlight((s) => s.mission.placedBurn === undefined);
   const speed = useRef<HTMLSpanElement>(null);
   const engine = useRef<HTMLParagraphElement>(null);
 
@@ -15,9 +21,7 @@ export function TimePanel() {
     const update = () => {
       const { flown } = useFlight.getState();
       const burning = flown?.burns.some((b) => b.ignition <= clock.t && clock.t < b.cutoff);
-      const chosen = useFlight.getState().chosenWarp;
-      if (speed.current)
-        speed.current.textContent = chosen === null ? en.time.auto : times(clock.warp);
+      if (speed.current) speed.current.textContent = times(clock.warp);
       if (engine.current)
         engine.current.textContent = burning ? en.time.engineOn : en.time.coasting;
     };
@@ -37,10 +41,20 @@ export function TimePanel() {
         <SmallButton label={en.time.faster} onClick={() => changeWarp(1)}>
           <path d="M4 10h12M10 4v12" />
         </SmallButton>
+        <button
+          type="button"
+          aria-pressed={isAutomatic}
+          title={en.time.autoHint}
+          onClick={automatic}
+          className={`min-h-11 px-2 hover:text-text ${isAutomatic ? 'underline decoration-2 underline-offset-8' : 'text-muted'}`}
+        >
+          {en.time.auto}
+        </button>
         <SmallButton label={paused ? en.time.resume : en.time.pause} onClick={togglePause}>
           <path d={paused ? 'M6 4l10 6-10 6z' : 'M7 4v12M13 4v12'} />
         </SmallButton>
       </div>
+      {mayCorrect && <SideButton onClick={correct}>{en.time.correct}</SideButton>}
       <button
         type="button"
         onClick={skip}
