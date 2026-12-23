@@ -1,425 +1,305 @@
-# SUPERPROMPT: Plan the Burn
+# Spec: the space agency game
 
-Working title: **Plan the Burn** (keep the name in one constant, it may change).
+Proposed name: **Field to Orbit**. The name is kept in one constant (`NEW_NAME` in `src/text/land.ts`), because it may change and a legal check is still missing.
 
-You are the lead developer, game designer and physics engineer of this project. Read this whole file before doing anything. It replaces every earlier spec.
+This is the compact version of the game design document that Adi agreed to on 2026-12-23. It replaces the older spec, "Plan the Burn", which is kept in the git history: `git show 316e0b8:docs/SPEC.md`. The order of work is in [ROADMAP.md](ROADMAP.md), technical choices are in [DECISIONS.md](DECISIONS.md).
 
-**How to start:** do Phase 0 only, then stop and report. Section 14 says how to work with me.
+## 1. The game
 
----
+You start a private space company today with a small piece of land and 12 million credits. Over about 25 hours of play you grow it into an organisation that can send a spacecraft to Europa. You design every spacecraft yourself, your people build it, and you direct its flight.
 
-## 1. The game in one paragraph
+Three rules decide everything:
 
-A browser game about flying spacecraft the way real flight controllers do: you **plan burns on an orbit, commit, watch reality drift from the plan, and learn why**. It opens straight into a flight, with no install, sign-up or menu. A complete beginner should reach orbit within minutes, then find a small space agency growing around that success: contracts, budgets, research, and eventually the Moon.
+1. **Design and agency come first.** Flights are short highlights, and they have to be the most beautiful moments in the game.
+2. **It never stutters on Adi's laptop** (Intel Iris Xe graphics). Whatever isn't smooth there gets simplified or cut.
+3. **One new thing at a time.** A new system appears only when the player needs it.
 
-**First player to please:** someone who likes space videos and has never played a space sim.
+The first version is chapter 1. It ends with the first three satellites. Its big moment is a launch on a rented rocket and the first signal from your own satellite. Your own rocket follows in chapter 2, the first landing in chapter 3.
 
-**What must be special, in this order:**
-1. **Instant.** Open the link and you are flying. This is the lead edge. When priorities clash, it wins.
-2. **It explains why.** After every flight the game shows what happened and what would have changed the outcome, using real re-simulations.
-3. **Your choices matter.** Craft, contract and research decisions visibly change flights.
-4. **Real history.** Each mission connects to something that really happened.
-
-Browser games with rockets and manoeuvre nodes already exist. "It runs in a browser" is therefore not enough: the first 90 seconds and the debrief are what set this apart. Put the most care there.
-
-**Test for every feature:** does it help the player plan, understand or care about a burn? If not, leave it out.
+**Left out on purpose:** astronauts, steering by hand, free placement of buildings, ordinary loans, a live parts market, phones, multiplayer and online accounts.
 
 ## 2. Core loop
 
-1. **Choose** a contract: objective, payload, budget cap, reward.
-2. **Design** a craft inside that budget. Δv, thrust and reliability update instantly.
-3. **Plan** burns on the orbit. The predicted path updates while dragging.
-4. **Commit and fly.** Execution is imperfect and parts can fail. The player can plan corrections at any time.
-5. **Debrief.** What happened, why, and one thing to try.
-6. **Research**, then take on something harder.
+Contract, design, parts, assembly, tests, launch, flight, result and pay. A first small satellite takes about 15 minutes from contract to launch, and about 5 with a saved design.
 
-Retrying is free and instant, back to step 2 or 3 with everything kept. It only lowers the score.
+One calendar runs through all of it. You can pause or fast-forward, and time stops by itself when something needs you. Several missions, building works and research projects run at the same time.
 
-## 3. Scope of version 1
+### The first 30 minutes
 
-**In:** 3 story missions, 5 contracts, vehicle lab, flight view, debrief, headquarters, 7-node research tree, local saves, launch cinematic, Mission 1 on phones.
+| Minute   | What happens                                                                                             |
+| -------- | -------------------------------------------------------------------------------------------------------- |
+| 0        | Empty land in morning light. You name your agency and place an assembly shed on one of four plots.       |
+| 2        | Your first engineer introduces the first job: a small radio satellite for a university.                  |
+| 4        | You build it from a body, a battery, an antenna and a solar panel. Only weight and cost are shown.       |
+| 9        | The parts arrive, and your team assembles the satellite while a small office goes up next door.          |
+| 12       | You choose between launching now and spending two weeks on a test.                                       |
+| 15       | Launch on a rented rocket. The satellite separates, there is silence, and then its first signal arrives. |
+| 18 to 30 | The money comes in, the roadmap opens, and you choose between two contracts.                             |
 
-**Out (do not build, do not leave stubs in the interface):** accounts, cloud saves, multiplayer, leaderboards, payments, landings, atmospheric flight, playable launch, docking, plane changes, planets beyond the Moon, a separate solar system explorer, sandbox mode, historical challenge mode, full mobile support, AI features.
+## 3. Land and buildings
 
-**Prepare for, without building:**
-- Missions are pure data files, so historical challenges and extra campaigns can be added without engine changes.
-- All player-facing text lives in one English strings module, so German can be added later.
+Four prepared plots at the start, and neighbouring land to buy until there are twelve. Eight kinds of building leave room for choices, such as a second assembly hall or launch pad. Each has three levels, and each level looks clearly bigger.
 
-The earlier "simulation lab" and "mission control" screens are one screen here: the flight view.
+Costs are in millions of credits (M). All numbers in this spec are starting values that testing will change.
 
-## 4. The first 90 seconds
+| Building        | What it does                     | Level 1                | Level 2              | Level 3                  |
+| --------------- | -------------------------------- | ---------------------- | -------------------- | ------------------------ |
+| Office          | Room for staff                   | 10 people, 0.5 M       | 40 people, 3 M       | 150 people, 10 M         |
+| Assembly hall   | Largest spacecraft you can build | 0.5 t, 1.5 M           | 5 t, 6 M             | 30 t, 35 M               |
+| Research lab    | Projects at the same time        | 1, 0.8 M               | 2, 6 M               | 3, 25 M                  |
+| Test centre     | Tests you can run                | Shaking, 0.9 M         | Vacuum and heat, 8 M | Full engine firing, 15 M |
+| Warehouse       | Parts you can store              | 10, 0.5 M              | 30, 3 M              | 80, 5 M                  |
+| Mission control | Missions flying at the same time | 3, 0.8 M               | 8, 8 M               | 15, 20 M                 |
+| Ground station  | How far you can receive data     | High Earth orbits, 3 M | Moon and Mars, 15 M  | Jupiter and beyond, 40 M |
+| Launch pad      | Your own launches                | Small rocket, 10 M     | Medium rocket, 40 M  | Heavy rocket, 60 M       |
 
-Build this exactly, then tune it by watching people play.
+Buildings also cost upkeep every month. Without a launch pad you rent a place on another company's rocket. Without a ground station you rent antenna time.
 
-| Moment | What the player sees |
-|---|---|
-| Page opens | Earth fills the screen. Title, one button: **Launch**. Nothing else competes for attention. |
-| Launch | A cinematic of 8–10 seconds: lift-off, sky darkening, booster falling away. Skippable at any moment. Flight assets load behind it. |
-| Arrival | Time is paused. The predicted path is a curve that runs into Earth. Flight director: "Booster's gone. You're at 229 km, and you'll fall back before you make it round. Let's fix that." |
-| First plan | One burn is already placed at the top of the arc with zero strength. The player drags **one** control. The path lifts off the planet live and closes into an orbit. This is the magic moment, so make it feel superb. |
-| Commit | One button. The burn runs, the orbit closes, the team reacts. |
-| Debrief | Short. One idea: "You didn't go higher. You went sideways fast enough to keep missing the ground." |
-| Reward | Only now: "Name your agency." Then headquarters appears for the first time.  |
+## 4. Money
 
-Returning players skip all of this and land in headquarters.
+**Income:** contracts, your own satellites (such as selling weather images), and later investors. Contracts pay 30% at the start and the rest on success. Milestone missions pay in stages while you build.
 
-**Targets**
-- A new player commits their first burn within 90 seconds of the page opening, without help.
-- Initial download before the Launch button works: 2 MB compressed or less. Everything needed for Mission 1: 8 MB or less.
-- 60 fps on an ordinary laptop with integrated graphics, 30 fps or more on a mid-range phone.
-- No sound before the first click.
+**Costs:** parts, launches, tests, salaries, upkeep, research, buildings and land. A slim bar always shows your money and what you gain or lose each month.
 
-## 5. Physics
+Example: a small satellite contract pays 5 M. Parts cost 1.3 M, the rented launch 0.8 M, tests 0.2 M and operations 0.2 M. That leaves 2.5 M for salaries and growth.
 
-Use kilometres, kilograms and seconds everywhere in the engine, in double precision. Thrust in part data is in newtons, so convert it explicitly. Never let rendering scale leak into physics.
+| Chapter               | Typical contract pays | It costs you | Fixed costs a month | Milestone costs | Milestone pays |
+| --------------------- | --------------------- | ------------ | ------------------- | --------------- | -------------- |
+| 1 Earth orbit         | 5 M                   | 2.5 M        | 0.3 M               | 5 M             | 14 M           |
+| 2 Higher orbits       | 15 M                  | 7.5 M        | 1.0 M               | 22 M            | 52 M           |
+| 3 Moon                | 36 M                  | 18 M         | 2.6 M               | 70 M            | 140 M          |
+| 4 Mars and neighbours | 80 M                  | 42 M         | 5.2 M               | 180 M           | 320 M          |
+| 5 Jupiter and beyond  | 140 M                 | 75 M         | 9.0 M               | 400 M           | 680 M          |
 
-### 5.1 Model
+A simple simulation without real player choices found these numbers plausible. It also showed that strong players get very rich from chapter 4 on, which needs balancing.
 
-- **Planar.** All motion is in one plane. Rendering is fully 3D.
-- **One body pulls at a time** (patched conics). Inside the Moon's sphere of influence only the Moon acts, otherwise only Earth. State vectors are converted at the crossing.
-- **Coasting is analytic.** Propagate with a universal-variable Kepler solver (elliptic, near-parabolic and hyperbolic), with safeguarded Newton iteration and a bisection fallback. This makes time acceleration exact at any speed.
-- **Burns are numerical.** RK4 with a fixed 0.25 s step, shortened for the last step. Thrust acts, propellant drains, mass falls.
-- **Moon:** circular orbit, prescribed angle `phase0 + 2πt / T`.
-- **Re-entry:** below 100 km altitude at Earth the flight ends. Below 0 km at the Moon is an impact.
-- There is no drag, no Sun and no launch simulation. Say so in the game on a short "What's simplified" page.
+**When the money runs out** you choose a rescue: sell a building, let part of a team go, or accept a badly paid contract with a strict deadline. The game never ends because of money.
 
-| Constant | Value |
-|---|---|
-| μ Earth | 398600.4418 km³/s² |
-| Earth radius | 6378.137 km |
-| μ Moon | 4902.800 km³/s² |
-| Moon radius | 1737.4 km |
-| Earth–Moon distance | 384400 km |
-| Moon period | 27.321661 days |
-| Sphere of influence | a·(μ_Moon/μ_Earth)^(2/5) ≈ 66183 km |
-| g₀ | 9.80665 m/s² |
+**Investors** appear in chapter 3. They pay a large sum once and set a demand, such as reaching the Moon within three years. If you miss it, they take a share of your contract income.
 
-Rocket equation: Δv = Isp · g₀ · ln(m₀ / m₁).
+## 5. Parts and suppliers
 
-### 5.2 Burns
+About 70 parts in the full game, about 18 in the first version. Prices don't jump around.
 
-A burn node has a time, a Δv and an angle relative to the current direction of travel (0° prograde, 180° retrograde, ±90° radial).
+| Supplier                                              | Price       | Delivery             | Reliability           |
+| ----------------------------------------------------- | ----------- | -------------------- | --------------------- |
+| Budget                                                | 25% cheaper | Slow                 | Lower                 |
+| Standard                                              | Normal      | Normal               | Normal                |
+| Premium                                               | 50% dearer  | Fast                 | Higher                |
+| Own workshop, inside the assembly hall from chapter 3 | 30% cheaper | Depends on your team | Grows with experience |
 
-- The node time is the **middle** of the burn. Ignition is at node time minus half the nominal burn duration.
-- Thrust direction follows the direction of travel during the burn, offset by the node angle.
-- The engine cuts off when the delivered Δv reaches the target or propellant runs out.
-- Predictions simulate the **finite** burn with rated thrust, never an instant kick. Planned and flown paths must use the same code, differing only in the errors in 5.3.
-- Up to 5 nodes. Overlapping burns and nodes in the past are refused with a clear reason.
+- Each supplier has a character, and now and then one makes an offer or delivers late.
+- Unused parts go to the warehouse and sell for 60% of their price.
+- Two parts can be compared side by side. The better value is marked, with one sentence on what it changes for the current design.
 
-### 5.3 Why the flight differs from the plan
+## 6. People
 
-One seeded random generator per attempt. Store the seed so every flight can be replayed exactly.
+You choose five named leaders and set the size of the team behind each. A leader has a face, one strength and one weakness, and gets better with every mission.
 
-Each burn draws one pointing error and one cutoff error from normal distributions, clamped at 2.5σ:
+| Leader                     | What a good leader and a bigger team change     |
+| -------------------------- | ----------------------------------------------- |
+| Engineering                | Fewer hidden faults, quicker new designs        |
+| Assembly                   | Shorter building time                           |
+| Research                   | Faster projects                                 |
+| Mission operations         | Better options in key calls, more precise burns |
+| Management, from chapter 2 | Lower fixed costs, better contracts             |
 
-| Guidance | Pointing σ | Cutoff σ |
-|---|---|---|
-| Basic | 1.0° | 1.0 % |
-| Mid | 0.4° | 0.4 % |
-| Advanced | 0.1° | 0.1 % |
+Leaders cost 0.015 to 0.04 M a month and team members 0.008 M. Too much work at once makes a team tired, which causes faults. One line in the office says so. There are no mood bars.
 
-In low orbit these are minor. On the way to the Moon they are huge, which is the point: Moon flights **need a correction burn**, and better guidance makes it cheaper. In my prototype (60 simulated flights per level, corrected 8 hours after departure) the median correction was about 70 m/s with basic, 30 m/s with mid and 10 m/s with advanced guidance.
+## 7. Building spacecraft and rockets
 
-### 5.4 Part failures
+You choose a body, and marked spots show what fits. Parts click into place, pairs are mirrored automatically, and the real 3D spacecraft changes at once.
 
-Failures must feel fair: risk visible beforehand, and always a decision afterwards.
+| Body            | What it can carry                                                  | What makes it special              |
+| --------------- | ------------------------------------------------------------------ | ---------------------------------- |
+| Small satellite | 1 small engine, 1 tank, 2 instruments                              | Cheap, shares a ride               |
+| Large satellite | 1 to 2 engines, 2 tanks, 4 instruments or antennas, large panels   | Lots of power for paying customers |
+| Space probe     | 1 to 2 engines, 4 tanks, 6 instruments, large dish                 | Long life, far from Earth          |
+| Lander          | 1 to 4 engines, 4 tanks, legs, 3 instruments, room for a rover     | Engines must beat gravity          |
+| Rover           | Wheels, power, 3 instruments                                       | Rides inside a lander              |
+| Rocket          | 2 to 3 stages, 1 to 9 engines a stage, up to 4 boosters, nose cone | Lifts only what its numbers allow  |
 
-- Every part has a reliability. The vehicle lab shows the craft's combined chance of a trouble-free flight and names the weakest part.
-- At most one failure per flight, decided from the seed. None in Mission 1, and none until Mission 2 is completed.
-- On failure, time pauses, the responsible team member explains it in two sentences, and the prediction updates.
+Five numbers are introduced one by one. Each is a bar with a mark for what the mission needs.
 
-| Failure | Effect | The player's decision |
-|---|---|---|
-| Engine cut-out | Burn stops at 30–80 % of its Δv | Restart is possible after 60 s: re-plan from the new orbit |
-| Thrust loss | Thrust falls to 60 % for the rest of the flight | Longer burns: start earlier, or split them |
-| Guidance drift | Errors triple | Wait 90 minutes to recalibrate, or burn now and accept the risk |
-| Propellant leak | Propellant escapes slowly | Isolate now and lose 8 % for certain, or finish the burn first and risk up to 20 % |
+| Number     | Question it answers                         | Appears                        |
+| ---------- | ------------------------------------------- | ------------------------------ |
+| Weight     | Can the rocket lift it?                     | First mission                  |
+| Cost       | Does it fit the budget?                     | First mission                  |
+| Fuel range | Can it get there?                           | First satellite with an engine |
+| Power      | Does everything run, even far from the Sun? | Chapter 2                      |
+| Radio link | How quickly does the data get home?         | Chapter 2                      |
 
-Recovering from a failure and completing the mission earns a visible bonus.
+Heat protection and radiation appear only on missions that need them. If a design can't work, the game says why in one sentence and suggests one change.
 
-### 5.5 Reference results
+Designs can be saved, copied and reused. One that has flown successfully is more reliable, so there is a real choice between proven and new.
 
-These come from an independent prototype. Turn them into automated tests. If yours disagree beyond the tolerance, find out why and tell me. Do not adjust the test to pass.
+**From design to launch:** order what's missing from the warehouse, the team assembles it in the hall where you can watch, you decide which tests to run, and the finished spacecraft goes to your launch pad or the rented rocket.
 
-| Case | Expected | Tolerance |
-|---|---|---|
-| Circular orbit, 400 km | v = 7.6686 km/s, period 92.560 min | 0.01 % |
-| Same orbit, coasted 30 days | radius unchanged | 1 m |
-| Kepler solver forwards then backwards, elliptic and hyperbolic | returns to the start | 1 m |
-| 300 → 800 km transfer, instant burns | 138.16 + 135.68 m/s, coast 2869.5 s | 0.1 % |
-| 300 km → 42164.17 km radius, instant burns | 2425.7 + 1466.8 m/s | 0.1 % |
-| Mission 1 start, 185 m/s at the top | perigee ≈ 190 km, apogee ≈ 250 km | 3 km |
-| Mission 1 start, 210 m/s at the top | perigee ≈ 250 km, apogee ≈ 275 km | 3 km |
-| Mission 2, Light/A/S/Basic/Battery (loaded mass 2305 kg) | available Δv = 267.0 m/s | 0.1 |
-| Moon flight below | closest approach ≈ 1000 km, burn 144.0 s, 1377 kg used, arrival at the sphere of influence after ≈ 4.02 days | 100 km, 0.5 s, 1 kg, 0.05 d |
+**Tests.** Every new design has a few hidden faults. A test costs roughly 5% of the spacecraft's price and one to three weeks. It finds some of the faults, and you then repair them. The chance of success is shown as a range, which tests make narrower and usually better. Starting values for a normal design: about 75% without tests, 90% with all of them, up to 95% for a proven design.
 
-*Moon flight:* circular 300 km orbit, craft at angle 0 at t = 0, both craft and Moon moving counter-clockwise, Moon phase0 = 2.0 rad. Craft 2190 kg loaded, 1500 kg propellant, 30000 N, Isp 320 s. One prograde burn of 3110 m/s with node time 5438.03 s, no errors.
+## 8. Research
 
-Two further tests: a flight gives identical results at every time-acceleration level, and the same seed gives the same flight.
+40 technologies: eight branches with one step per chapter. Each unlocks something you can see, such as a part, a building level or a mission.
 
-**Expect extreme sensitivity on Moon flights.** In that example 1 m/s more moves the closest approach from about 1000 to about 4100 km, while 1 s of timing moves it by about 10 km. So the planner needs fine controls: 0.1 m/s and 1 s steps, plus a **Refine** button that searches near the player's plan (±5 % Δv, ±120 s) for the target. Refine only works once the player's own plan already reaches the Moon's sphere of influence.
+| Branch          | Chapter 1            | Chapter 2           | Chapter 3                     | Chapter 4              | Chapter 5                |
+| --------------- | -------------------- | ------------------- | ----------------------------- | ---------------------- | ------------------------ |
+| Propulsion      | Small thrusters      | Rocket engine       | Landing engine                | Reusable boosters      | Ion engine               |
+| Structures      | Light frame          | Rocket stages       | Landing legs                  | Folding rover bay      | Heavy light-weight tanks |
+| Navigation      | Star tracker         | Precise burns       | Landing radar                 | Planet flybys          | Self-steering probes     |
+| Communication   | Better antenna       | Relay satellites    | Large dish                    | Deep-space link        | Laser link               |
+| Power           | Folding solar panels | Sun-tracking panels | Batteries for the lunar night | High-efficiency panels | Nuclear battery          |
+| Science         | Earth camera         | Weather radar       | Moonquake sensor              | Rover laboratory       | Ice radar                |
+| Heat protection | Insulating foil      | Radiators           | Heaters for the lunar night   | Heat shield            | Shield for fast arrivals |
+| Deep space      | Reliable electronics | Long-life parts     | Self-repairing software       | Hibernation            | Radiation vault          |
 
-## 6. Parts
+- A project needs scientists, money each month and time: 2 to 4 months in chapter 1, up to 24 in chapter 5.
+- Mission data helps. A Moon orbiter's measurements shorten the landing radar project, for example.
+- One to three projects run at once, depending on the lab.
+- About 25 of the 40 lead to a finale. The rest support a style of play, such as cheap launches or strong science.
 
-Five slots, one part each. The contract supplies the payload. Cost is in credits (M). "Unlock" names the research node.
+## 9. Missions and progression
 
-| Frame | Mass kg | Max loaded mass kg | Cost | Reliability | Unlock |
-|---|---|---|---|---|---|
-| Light | 100 | 3000 | 2 | – | start |
-| Standard | 220 | 8000 | 5 | – | S1 |
-| Composite | 130 | 8000 | 12 | – | S2 |
+Five chapters each end with one milestone. Within a chapter you choose freely among handmade missions and small contracts. In-game years are an expectation, not a limit.
 
-| Engine | Mass kg | Thrust N | Isp s | Cost | Reliability | Unlock |
-|---|---|---|---|---|---|---|
-| A, simple | 40 | 5000 | 300 | 4 | 0.97 | start |
-| B, powerful | 90 | 30000 | 320 | 10 | 0.95 | P1 |
-| C, efficient | 70 | 10000 | 345 | 16 | 0.92 | P2 |
+| Chapter               | Milestone                                                                          | Handmade missions to choose from                                                                      | What's new                                     | Time                       |
+| --------------------- | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ---------------------------------------------- | -------------------------- |
+| 1 Earth orbit         | Three working satellites that photograph Earth                                     | University radio, weather camera, ship tracking, removing space junk                                  | Land, builder, staff, tests                    | About 3 h, 2 years         |
+| 2 Higher orbits       | A relay satellite that stays above one place on Earth, launched on your own rocket | First own launch (needed for the milestone), polar weather satellite, radiation-belt probe, telescope | Own rocket, power, radio link, rivals          | About 4 h, 3 years         |
+| 3 Moon                | Your first landing on the Moon                                                     | Moon orbiter, crash probe, far-side relay, first small rover                                          | Landing, investors, own workshop               | About 5 h, 4 years         |
+| 4 Mars and neighbours | A rover on Mars                                                                    | Venus flyby, Mars orbiter, asteroid visit, Mars weather station                                       | Launch windows, heat shield, reusable boosters | About 6 h, 6 years         |
+| 5 Jupiter and beyond  | A finale you choose                                                                | Jupiter orbiter, asteroid-belt probe, comet visit, Saturn flyby                                       | Years-long journeys, radiation                 | About 7 h, 9 years or more |
 
-| Tank | Empty mass kg | Propellant kg | Cost | Reliability | Unlock |
-|---|---|---|---|---|---|
-| S | 30 | 200 | 2 | 0.99 | start |
-| M | 60 | 600 | 4 | 0.99 | start |
-| L | 130 | 1500 | 7 | 0.99 | S1 |
-| XL | 320 | 4000 | 12 | 0.98 | S2 |
+**The three finales.** After one you can keep playing freely and try the other two.
 
-| Guidance | Mass kg | Cost | Reliability | Unlock |
-|---|---|---|---|---|
-| Basic | 15 | 3 | 0.97 | start |
-| Mid | 25 | 8 | 0.98 | N1 |
-| Advanced | 45 | 16 | 0.99 | N2 |
+- Europa: dozens of close flybys to look for an ocean under the ice, in Jupiter's strong radiation.
+- Titan: a landing on Saturn's moon, through its thick atmosphere.
+- The edge: a probe past Neptune and out of the solar system.
 
-| Power | Mass kg | Endurance | Cost | Reliability | Unlock |
-|---|---|---|---|---|---|
-| Battery | 20 | 12 hours | 2 | – | start |
-| Solar | 45 | unlimited | 7 | – | W1 |
+**The roadmap screen** shows the whole journey from your field to the finale in one picture. The next milestone is always lit, with a short list of what's still missing: technology, building, people and money. Clicking an item takes you to the right place.
 
-When endurance runs out, contact is lost and the flight ends. The vehicle lab warns when the mission is likely to take longer than the battery lasts.
+**Contracts and deadlines.** Every mission shows its goal, pay, deadline, minimum equipment and suggested staff before you accept. Small contracts are put together from tested building blocks. Missing a deadline lowers the pay. Only missions tied to a launch window can truly be missed, and then the next window comes.
 
-Give parts short invented names. No real manufacturers or agencies.
+**Rivals.** Three agencies appear in chapter 2. They win some contracts and sometimes reach a milestone first, which costs you the bonus for being first but never the mission itself.
 
-**The vehicle lab must show:** available Δv against the mission's typical need as one clear bar, loaded mass against the frame limit, cost against the budget cap, burn time for the main burn, and flight reliability. When something doesn't fit, say what to change in one sentence. The rocket equation opens on demand with the player's own numbers in it.
+## 10. Flying a mission
 
-## 7. Missions and contracts
+Launch, landing and success should make a player call a friend over, so they get the most care. Nothing is a prerecorded film: the picture shows your real design on the path the game calculated.
 
-All start in a circular 300 km orbit unless stated. "Need" is the typical Δv including burn losses.
+| Moment                               | What you see                                                          | What you decide                        |
+| ------------------------------------ | --------------------------------------------------------------------- | -------------------------------------- |
+| Launch, 60 to 90 seconds             | Countdown, fire and smoke, the sky turning black, stages falling away | Go or no-go, then up to one key call   |
+| Journey                              | The orbit or the solar system with your path                          | Which route, and fine-tuning the burns |
+| Arrival or landing, 60 to 90 seconds | The surface coming closer, dust, silence, then the first picture      | One or two key calls                   |
+| Success                              | First signal, your team's reaction, what it changed                   | What to do with the money and data     |
 
-### Story
+Routine launches can be skipped. First times always get the full show.
 
-**M1, First Orbit.** Start on a falling arc: highest point 250 km, lowest −400 km, 5 minutes before the top. Payload 500 kg, cap 15, need 203 m/s. Pre-built craft: Light/A/S/Basic/Battery. Success: perigee ≥ 180 km and apogee ≤ 400 km. Best accuracy: 250 × 250 km.
-*Teaches:* orbit is sideways speed.
+**Routes.** In chapter 1 you set burns by hand, by pulling the path as in the older game. Later the navigation team offers up to three routes, and you can fine-tune the one you choose. Example for Jupiter:
 
-**M2, Higher Ground.** Reach 800 × 800 km, ±25 km. Payload 1900 kg, cap 24, need 274 m/s.
-*Teaches:* two burns on opposite sides of the orbit, and Δv. The M1 craft has 267 m/s here, just too little, so this is the first design decision. The M tank solves it.
+| Route                                        | Travel time     | Fuel needed                               |
+| -------------------------------------------- | --------------- | ----------------------------------------- |
+| Direct                                       | About 2.7 years | Very high: 6.3 km/s from low Earth orbit  |
+| Past Mars and Earth, as Europa Clipper flies | About 5.5 years | Much lower, because the planets add speed |
 
-**M3, Around the Moon.** Pass the Moon at 100–3000 km altitude. Payload 300 kg, cap 42, need about 3170 m/s plus correction. Moon phase0 = 2.0 rad. Needs L or XL tank and solar power, so research S1 and W1 first.
-*Teaches:* leading a moving target, and mid-course correction. Engine A works, with a burn of nearly 14 minutes. Engine B does it in under 3. Make the moment the Moon's gravity takes over feel big: camera, sound, silence, one line of radio.
+**Key calls.** A flight has one to three, and time stops while you think. They come from your real design, its faults and your people. Example: an engine runs hot 40 seconds after launch.
 
-### Contracts
+- Throttle down: safer, but you end up in a lower orbit and need more fuel later.
+- Keep going: full orbit, with a 15% risk of losing the engine.
+- Switch to the backup sensor: only if you ran the engine test. It shows that the engine is fine.
 
-Each has **standard** and **ambitious** terms, chosen before design. Ambitious pays 1.5× research points for a lower cap and half the tolerance.
+You always see the risk before you choose, and the dice are never changed behind your back.
 
-| Contract | Objective | Payload kg | Need m/s | Cap standard / ambitious |
-|---|---|---|---|---|
-| C1 Clean Sweep | From 600 km circular, lower perigee to ≤ 60 km so an old satellite burns up | 2000 | 157 | 22 / 16 |
-| C2 Long Look | Reach 300 × 3000 km, ±100 km | 500 | 625 | 22 / 16 |
-| C3 Weather Eye | Reach 1200 × 1200 km, ±40 km | 1500 | 473 | 24 / 16 |
-| C4 Fixed Star | Reach geostationary altitude, 35786 km circular, ±500 km | 400 | 3893 | 45 / 35 |
-| C5 Lunar Post | Enter lunar orbit: lowest point ≥ 100 km, highest ≤ 12000 km | 300 | 3540 | 46 / 34 |
+**When something fails.** A lost spacecraft is really lost. You get a clear cause, such as "The valve froze. A heat test would have found it." You keep part of the research, and that fault becomes less likely. Insurance is optional and pays back 60% of the cost. A partly successful mission pays about a quarter to two thirds.
 
-For C1 and C5 only the budget changes on ambitious terms. C5 opens after M3. C1–C3 open after M1, C4 after M2.
+### What's real and what's simplified
 
-### History
+| Real                                                                           | Simplified                                 |
+| ------------------------------------------------------------------------------ | ------------------------------------------ |
+| Distances, travel times and launch windows, such as Mars about every 26 months | All planets move in one flat plane         |
+| Fuel use, engine power and weight                                              | One body pulls at a time                   |
+| Burns take time and are never perfect                                          | The autopilot steers launches and landings |
+| Less sunlight and slower radio far away                                        | Radiation and heat are one number each     |
 
-Each mission's debrief ends with a short "How it was really done" (for example Sputnik 1 for M1, Syncom 3 for C4, Luna 10 for C5). Look up every historical claim, store its source link in the mission data, and leave out anything you cannot verify. No agency logos, and no suggestion of endorsement.
+Polar orbits are their own mission type with a higher fuel need, because a flat model can't show them being steered.
 
-## 8. Scoring, budget and research
+## 11. Screens
 
-**Budget** is a cap per contract, not a bank account. It cannot be exceeded, and unspent money raises the score. Nobody can go bankrupt.
+Your land is the main menu. Clicking a building flies the camera to it and opens its screen. A slim bar on top always shows money, date, speed of time and the next step.
 
-**Score out of 100**, for completed missions:
-- Accuracy 40
-- Propellant 25: reference Δv compared with Δv used
-- Budget 20: share of the cap left unspent, full marks for the cheapest workable craft
-- Attempts 15: first try 15, second 10, third 5, then 0
-- Recovery bonus +10 after a part failure, total capped at 100
+| Screen                | Opened from                   | Its one job                    |
+| --------------------- | ----------------------------- | ------------------------------ |
+| Land                  | Start                         | See everything, build, upgrade |
+| Contracts and roadmap | Office                        | Choose what's next             |
+| People                | Office                        | Leaders and team sizes         |
+| Money                 | Money in the top bar          | Where it comes from and goes   |
+| Designer              | Assembly hall                 | Build a spacecraft or rocket   |
+| Parts                 | Designer or warehouse         | Compare, buy and sell          |
+| Tests                 | Test centre                   | Reduce risk                    |
+| Research              | Lab                           | Start projects                 |
+| Flight                | Mission control or launch pad | Direct a mission               |
+| Result                | After each mission            | What happened and why          |
 
-**Research points** = base × (0.6 + 0.4 × score/100). Bases: M1 60, M2 90, M3 200, C1 50, C2 60, C3 70, C4 120, C5 160. Replaying pays only the improvement over the previous best.
+- Each screen has one main button. Details open on request.
+- A building you don't own yet has no screen, so the first hour has only a few.
+- A small team explains each new thing once, in two sentences. The "next step" can be switched off.
+- Everything has a shortcut key for experienced players.
+- The game needs a computer. On a phone, it says so politely.
 
-| Node | Cost | Unlocks | Requires |
-|---|---|---|---|
-| S1 Structures | 60 | Standard frame, L tank | – |
-| S2 Structures | 120 | Composite frame, XL tank | S1 |
-| P1 Propulsion | 80 | Engine B | – |
-| P2 Propulsion | 140 | Engine C | P1 |
-| N1 Navigation | 70 | Mid guidance | – |
-| N2 Navigation | 130 | Advanced guidance | N1 |
-| W1 Power | 50 | Solar | – |
+## 12. Look and sound
 
-Before M3 a player can earn 198 to 330 points from M1, M2 and C1–C3 on standard terms, and M3 needs 110. So nobody can buy everything. **Research can be reassigned freely at headquarters between flights**, because otherwise a player who spends early points on navigation and propulsion could lock themselves out of the Moon. Reassigning also invites experimenting. Keep both properties when tuning.
+- **Land.** An aerial shot of a real space centre, seen at an angle, with limited turning and zooming. Light changes over the day, and trucks and people move about. Buildings visibly grow, and an unfinished spacecraft can be seen through the open hall door.
+- **Spacecraft.** Real engineering: foil, metal, wiring and shadows. The older game's models and materials are the starting point.
+- **Space.** Earth stays as it is in the older game. The Moon, Mars and Jupiter use real NASA pictures where they're free to use.
+- **Interface.** Calm, dark panels, one typeface with a second for numbers, and one accent colour used only for the next action. No glowing frames, no decorative numbers and no invented readings.
+- **Sound.** Wind and distant work on the land, a launch you can feel, and real silence in space with only the radio. Music stays quiet and grows at big moments.
 
-**Balance check:** write a script, `npm run balance`, that tries every part combination against every contract. It must confirm that each contract's standard terms allow at least two different craft, that ambitious terms allow at least one, that M2 cannot be flown with the M1 craft, and that a player with the lowest possible passing scores can still afford the research M3 needs. Run it whenever parts, missions or rewards change. It should also report how often a craft with 10 % spare Δv can recover from each failure type. I have not tested failure recovery, so tune those numbers if some failures are nearly always fatal.
+## 13. Smooth first
 
-## 9. The debrief
+- Target: 60 pictures a second at 1920 × 1080 on Adi's laptop, and never below 45 in a launch.
+- Detail drops automatically before it stutters. A setting lets players choose "Smooth" or "Beautiful" instead.
+- Expensive light and shadows on the land are calculated in advance rather than while playing.
+- When nothing moves, nothing is redrawn.
+- Every step is measured on that laptop before it counts as finished.
 
-This is the second most important screen after the first 90 seconds.
+The older game still lags a bit there, and the cause isn't known yet. The look test starts by measuring it.
 
-Classify the cause from the flight record, in this order: part failure, ran out of propellant, the plan itself missed the target, or execution error. Then show:
+## 14. Saving and difficulty
 
-1. **What happened**, in one sentence with one number.
-2. **Why**, with planned and flown paths overlaid and the moment they separated marked.
-3. **What would have changed it.** Re-simulate the same flight with one change, for example no guidance error, the burn 90 seconds earlier, or the next tank size. Show the result as a ghost path. Offer at most two of these.
-4. **One suggestion** and one button: Fly again. The previous plan is kept.
+Three save slots, and the game saves all the time. Closing the browser in mid-flight loses nothing. A save can be exported as a file, because clearing browser data would otherwise delete it.
 
-Every explanation must come from a real re-simulation. Never show a generic tip that ignores the actual flight. A successful flight gets the same treatment, focused on what would have scored higher.
+Two choices at the start:
 
-## 10. The team
+| Choice     | Options                                                                                                                  |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Decisions  | Strict (recommended): what happens, happens. Relaxed: you can go back to just before a launch.                           |
+| Difficulty | Easy: 16 M to start, long deadlines, more reliable parts. Normal: 12 M. Hard: 9 M, short deadlines, less reliable parts. |
 
-Four people speak through short text radio calls. No voice acting in version 1.
+The physics never changes. Normal is balanced first. Replays differ through the finale, the leaders on offer, the contracts and which research you skip.
 
-| Role | Name | Voice |
-|---|---|---|
-| Flight director | Marlow | Calm, few words, trusts you |
-| Flight dynamics | Reyes | Loves geometry, talks in shapes and timing |
-| Propulsion | Brandt | Blunt, protective of the engine |
-| Guidance | Lindqvist | Precise, slightly dry |
+## 15. Technical plan
 
-Rules: two sentences at most. Each person speaks only about their own field, which is how the player learns who to listen to. Plain words first, with the technical term after them. Never more than one message at a time, never block the controls, never repeat a line within a flight. Humour is allowed when it is dry and rare. Never mock the player.
+The game stays in the browser with the tools it already uses, and no new paid software is expected. Rules and calculations stay separate from the graphics, which keeps a later download version possible.
 
-## 11. Look and feel
+| Part of the older game                         | What happens to it                                            |
+| ---------------------------------------------- | ------------------------------------------------------------- |
+| Flight calculations and their tests            | Kept, then extended with the Sun, planets, launch and landing |
+| Earth, stars, light and spacecraft materials   | Kept                                                          |
+| 3D parts and the assembly hall                 | Kept, and rebuilt to fit the new bodies                       |
+| Pulling the path to plan a burn                | Kept for chapter 1                                            |
+| One part per place builder                     | Replaced by guided building                                   |
+| Headquarters with job list and research points | Replaced by the land, the calendar and research projects      |
+| Single flights with free retries               | Replaced by many missions on one calendar                     |
+| Opening flight, launch film and phone version  | Leave the game; the older version stays saved on GitHub       |
+| Test saves                                     | Won't carry over                                              |
 
-**Direction: modern flight software.** Quiet, exact and expensive-looking. The planet is the only spectacle and the interface stays out of its way.
+What has to be built new:
 
-- **Colour:** neutral near-black `#0B0C0E`, warm off-white text `#E8E6E1`, secondary text `#8F9297`, one warm accent `#FF8A3D`. The accent means **"your plan"** and the main action, nothing else. Red appears only for danger or failure.
-- **Paths:** planned = dashed accent. Flown = solid off-white. Target = thin grey. Never rely on colour alone.
-- **Type:** IBM Plex Sans for text, IBM Plex Mono with tabular figures for numbers. Self-hosted and subset.
-- **Layout:** the 3D view fills the screen. Telemetry sits along one edge, the burn timeline along the bottom, radio in one corner. All panels can be hidden with one key.
-- **Show few numbers:** altitude, speed, highest point, lowest point, Δv left, next event. Everything else is one click away.
-- **Motion:** purposeful and short. Respect reduced-motion settings.
-- **Avoid:** glowing cyan, navy gradients, glass panels, card grids, fake sci-fi readouts, decorative numbers, pills everywhere, emoji.
+- **One clock for everything.** All events, such as deliveries, salaries and arrivals, sit in one calendar. The game jumps from event to event, so fast-forwarding stays exact and quick.
+- **The agency model:** money, people, buildings, stock, contracts and research, without any graphics. It can then play thousands of games automatically to test the balance.
+- **The route finder.** It searches possible routes in the background, so the picture doesn't freeze.
+- **Missions, parts and technologies as plain data lists,** so chapters can be added without rewriting the game.
+- **Loading by chapter,** so Jupiter isn't downloaded before you need it.
 
-**Earth** should look convincing: day and night sides, city lights, clouds, thin atmosphere at the edge. Use public-domain NASA imagery (Blue Marble, Black Marble, CGI Moon Kit) resized and compressed, with a credits page. If you cannot download a file, tell me exactly which one to fetch and where to put it.
+### Physics reference results
 
-**Camera:** smooth zoom from the craft to the whole Earth–Moon system. Double-click focuses. The craft becomes an icon when it is too small to see.
-
-**Phone, Mission 1 only:** portrait, 3D view on top, one large control in a bottom sheet, touch targets of at least 44 px. After the debrief: say that the coming missions need a bigger screen, with share and copy-link buttons. Say honestly that progress stays on this device, and never suggest that it moves to a computer.
-
-**Accessibility:** everything works by keyboard, visible focus, readable contrast, text that scales.
-
-## 12. Technical architecture
-
-**Stack:** Vite, React, TypeScript (strict), Three.js with React Three Fiber and Drei, Zustand, Tailwind CSS, Vitest, Playwright. A static site with no backend.
-
-Vite instead of the Next.js in the earlier spec: nothing here needs a server, and a smaller, simpler build serves "instant" better.
-
-Latest versions in December 2026 were Vite 8.4, React 19.3, Three 0.188, React Three Fiber 9.8, Drei 10.7, Zustand 5.1, Tailwind 4.3, TypeScript 7.1 and Vitest 5.1. Check peer dependencies before installing, since React Three Fiber 9.8 requires React below 19.4. Read current documentation rather than relying on memory. Ask before adding any other runtime dependency.
-
-```text
-src/
-  sim/        pure TypeScript: no React, Three.js, DOM, Date or Math.random
-    kepler, bodies, burn, frames, predict, flight, events, rng, elements
-  game/       missions, scoring, failures, debrief, economy, research, save
-  data/       bodies, parts, contracts, research, all as typed data
-  text/       every player-facing string
-  render/     3D scene, reads simulation state and never changes it
-  ui/         screens and components
-  state/      Zustand stores
-scripts/      balance
-docs/         SPEC.md, ROADMAP.md, DECISIONS.md
-```
-
-Rules:
-1. `sim` and `game` import nothing from `render`, `ui` or `state`. Enforce this with an automated check.
-2. The flight is a function of plan, craft, seed and simulation time. Real time only decides how far simulation time advances per frame.
-3. Per-frame values never go through React state. The scene reads them directly, and telemetry text updates about 10 times a second.
-4. Predictions must feel instant while dragging: under 8 ms on a laptop. My prototype took about 1–2 ms.
-5. Handle the scale range (metres to 400000 km) with a floating origin around the camera focus and a suitable depth-buffer strategy. No jitter or flickering at any zoom level.
-6. Time acceleration: 1×, 10×, 100×, 1000×, 10000×, 100000×, plus **Skip to next event**. It drops automatically before burns, gravity hand-offs and failures, and is limited to 100× during burns.
-7. Saves use localStorage with a version number, validation on load, and migrations. A broken save never crashes the game. Test that a refresh mid-flight resumes that flight.
-8. Load the 3D flight assets separately from the headquarters screens.
-
-## 13. Phases
-
-Work through one phase at a time. A phase is finished when its checks pass **and** I have said OK.
-
-**Phase 0, Foundation.**
-Check that Node, npm, git and the GitHub CLI (`gh`) are ready, and guide me if not. Create the GitHub repository as described in section 14. Set up the project, folder structure, tests, linting and the import check. Save this file as `docs/SPEC.md`, create `docs/ROADMAP.md` from this section and an empty `docs/DECISIONS.md`. Write a `CLAUDE.md` under 60 lines containing only commands, the rules from section 12, the way of working from section 14, and links to the docs.
-*Done when:* the app starts and shows an empty page with the right background and fonts, one command runs every check, and the first commit is visible on GitHub.
-
-**Phase 1, Physics.**
-Everything in section 5 except failures, with no graphics at all.
-*Done when:* every test in 5.5 passes, and you have shown me the results as a readable table.
-
-**Phase 2, First playable flight.**
-Mission 1 from arrival to result with plain graphics: planner, live prediction, commit, time acceleration, success or failure.
-*Done when:* a browser test completes the mission.
-*I check:* **is dragging the burn and watching the orbit close already fun?** If not, we improve this before anything else. Polish will not rescue it.
-
-**Phase 3, The first 90 seconds.**
-Section 4 complete: real Earth, launch cinematic, team, first debrief, phone version, loading targets. Then help me put a private preview online.
-*I check:* I give the link to three people who don't play space games and watch without helping. We fix what confuses them.
-
-_Changed on 2026-12-22 by Adi: the agency (Phase 7) moved into Phase 4. The current order is in [ROADMAP.md](ROADMAP.md)._
-
-**Phase 4, Vehicle lab and Mission 2.**
-Parts, live performance, multi-burn planning, `npm run balance`.
-*I check:* did I understand why my first craft couldn't do it?
-
-**Phase 5, Things go wrong.**
-Guidance errors, corrections, failures, the full debrief with ghost paths.
-*I check:* after failing, do I know why, and do I want to try again?
-
-**Phase 6, The Moon.**
-Gravity hand-off in the interface, long time acceleration, camera across the full scale, Refine, Mission 3.
-*I check:* does arriving at the Moon give me goosebumps?
-
-**Phase 7, The agency.**
-Headquarters, contracts with standard and ambitious terms, research, scoring, saves, history texts.
-*I check:* play from the start to the Moon in one go.
-
-**Phase 8, Polish.**
-Sound, transitions, accessibility, performance, copy, a second round of testing with new people.
-
-**Phase 9, Release.**
-Name and domain, credits, "What's simplified" page, share image, privacy-friendly basic statistics only if I agree, public launch. Free hosting plans often forbid commercial use, so check the terms with me before we add paid content.
-
-## 14. How to work with me
-
-I have no experience with this kind of code. You write all of it.
-
-**Always**
-- Explain in plain language. When a technical word is necessary, explain it once.
-- Give me exact steps: which command, which link to open, what I should see.
-- Decide technical questions yourself and note them in `docs/DECISIONS.md` with one line of reasoning. Ask me about anything that changes how the game feels, what it costs or what players see, with a recommendation.
-- Work in small steps, run the checks, and save progress to GitHub as described below.
-- Look at the running game yourself with screenshots before telling me something works.
-- Tell me when you disagree with this spec. It is a strong starting point, not a law. Update the docs when we change something.
-
-**Never**
-- Fake anything. No scripted flight paths, invented telemetry or buttons that do nothing. The launch cinematic is the one exception, because it is clearly a film.
-- Start the next phase without my OK.
-- Weaken or delete a test to make it pass.
-- Put the game online, make the repository public, buy or sign up for anything without asking me first. Pushing to our private repository is always fine.
-- Report something as finished when you have not checked it.
-
-**Saving progress to GitHub**
-- In Phase 0, create a new **private** repository called `plan-the-burn` on my GitHub account (`adipro1`) and connect this folder to it. If I am not logged in, walk me through `gh auth login`. I do the login myself. If a repository with that name already exists, ask me and never overwrite it.
-- Before the first commit, add a `.gitignore` that covers `node_modules`, build output and `.env` files. Never commit passwords, keys or tokens.
-- Commit after every small step that works, with a short message in plain English, and **push straight after each commit**. Never leave more than about 30 minutes of work unpushed.
-- `main` always holds a version that passes all checks. Build each phase on its own branch, such as `phase-2-first-flight`, and push that branch as you go. Unfinished work may be pushed there if the commit message starts with `WIP`.
-- When I say OK to a phase, merge it into `main`, tag it (`phase-2`), and push both.
-- Never force-push, delete branches or rewrite history without asking me. If a push fails, tell me and fix it before continuing.
-- If I say "go back", show me the saved versions in plain language and restore the one I pick without losing the current state.
-
-**End every phase with this report**
-1. What works now, in three sentences or fewer.
-2. How to try it: exact steps.
-3. What I should pay attention to: two or three questions.
-4. What is not good yet, honestly.
-5. What comes next.
-6. The link to the saved version on GitHub.
-
-Then stop and wait.
-
----
-
-**Start now with Phase 0.** First tell me in a few sentences how you understand the game, and name anything in this document that looks wrong or contradictory to you. Then begin.
+These still hold for the kept flight calculations and are checked by automated tests in `tests/`. If a result is off, find out why. Never adjust the test to pass. `npm run physics` prints them next to the calculated values, and the details of the model are in section 5 of the older spec.

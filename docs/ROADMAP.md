@@ -1,64 +1,46 @@
 # Roadmap
 
-One phase at a time. A phase is finished when its checks pass **and** Adi has said OK.
-The full description is in [SPEC.md](SPEC.md), section 13.
+One step at a time. Each step ends with something Adi tries, and the next one starts only with Adi's OK. A step also has to be measured on Adi's laptop before it counts as finished. What the game should become is in [SPEC.md](SPEC.md).
 
-**Now:** Phase 4 is built and waits for its OK. Phases 0 to 3 are approved. Adi changed the order after Phase 3: the agency came forward, so phases 4 to 7 differ from the spec.
+**Now:** step 1, the look test, is being built. Nothing after it has started.
 
-## Phase 0: Foundation
+| Step                 | What gets built                                                              | We go on when                                                | Size       |
+| -------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------ | ---------- |
+| **1 Look test**      | Your land with two buildings, and one live launch                            | It's smooth on Adi's laptop and Adi likes the look           | Small      |
+| 2 Rough game         | Contract, design, parts, assembly, test, launch and pay, with plain graphics | You want to play a second round without being asked          | Medium     |
+| 3 First version      | Chapter 1 complete with final look, sound and saving                         | Three people who don't know it play for an hour without help | Large      |
+| 4 Own rocket         | Chapter 2, with power, radio link and rivals                                 | Your first own launch feels like a triumph                   | Large      |
+| 5 Moon               | Chapter 3, with landing and investors                                        | People hold their breath during the landing                  | Large      |
+| 6 Mars               | Chapter 4, with launch windows, routes and rover                             | Choosing a route is interesting, not confusing               | Very large |
+| 7 Jupiter and beyond | Chapter 5 and the three finales                                              | Someone finishes the whole game                              | Very large |
+| 8 Release            | Balance over the full game, polish, name check                               | Adi decides to publish                                       | Medium     |
 
-Check that Node, npm, git and the GitHub CLI (`gh`) are ready, and guide me if not. Create the GitHub repository as described in section 14. Set up the project, folder structure, tests, linting and the import check. Save this file as `docs/SPEC.md`, create `docs/ROADMAP.md` from this section and an empty `docs/DECISIONS.md`. Write a `CLAUDE.md` under 60 lines containing only commands, the rules from section 12, the way of working from section 14, and links to the docs.
+## Step 1: Look test
 
-_Done when:_ the app starts and shows an empty page with the right background and fonts, one command runs every check, and the first commit is visible on GitHub.
+The question: do realistic and smooth go together on a laptop with Intel Iris Xe graphics?
 
-## Phase 1: Physics
+- The land with an assembly hall and an office, at any time of day.
+- One live launch of a rented rocket with a small satellite, from the countdown to the first signal.
+- A smoothness readout that Adi can copy and send back.
 
-Everything in section 5 except failures, with no graphics at all.
+If it isn't smooth, we use a stylised look, as in an architect's model.
 
-_Done when:_ every test in 5.5 passes, and you have shown me the results as a readable table.
+## Biggest risks
 
-## Phase 2: First playable flight
+| Risk                                     | What we do about it                                                                                                                                                 |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Realistic 3D is too heavy for the laptop | The look test comes first. If it fails, we use a stylised look                                                                                                      |
+| Managing feels like work                 | The rough game is judged on fun before any polish                                                                                                                   |
+| The whole game is too big                | Every step is a complete game by itself. If needed, these go first: rivals, the workshop, the third finale                                                          |
+| Losing a mission is frustrating          | Clear causes, partial successes, insurance and the relaxed setting                                                                                                  |
+| It resembles other games                 | Mars Horizon also has an agency, a base and rocket building, but turn-based missions. Ours stands out through real routes and designs that decide how a flight goes |
 
-Mission 1 from arrival to result with plain graphics: planner, live prediction, commit, time acceleration, success or failure.
+## Before: the older game
 
-_Done when:_ a browser test completes the mission.
+"Plan the Burn" was built in phases. Its spec is in the git history (`git show 316e0b8:docs/SPEC.md`), and the game itself stays playable as `old.html`. Its later phases (5 to 9) were replaced by the steps above.
 
-_I check:_ **is dragging the burn and watching the orbit close already fun?** If not, we improve this before anything else. Polish will not rescue it.
-
-## Phase 3: The first 90 seconds
-
-Section 4 complete: real Earth, launch cinematic, team, first debrief, phone version, loading targets. Then help me put a private preview online.
-
-_I check:_ I give the link to three people who don't play space games and watch without helping. We fix what confuses them.
-
-## Phase 4: Your space agency
-
-Headquarters, contracts with standard and ambitious terms, budgets, research, scoring, saves, history texts, the 3D workshop, planning with several burns, corrections in flight, Mission 2, `npm run balance`.
-
-_I check:_ does it feel like running my own agency and building my own spacecraft? Did I understand why my first craft couldn't do Mission 2?
-
-## Phase 5: Things go wrong
-
-Part failures and reliability, the full debrief with ghost paths.
-
-_I check:_ after failing, do I know why, and do I want to try again?
-
-## Phase 6: The Moon
-
-Gravity hand-off in the interface, long time acceleration, camera across the full scale, Refine, Mission 3.
-
-_I check:_ does arriving at the Moon give me goosebumps?
-
-## Phase 7: The whole way
-
-What came forward into Phase 4 is played as one piece and balanced again with failures and the Moon.
-
-_I check:_ play from the start to the Moon in one go.
-
-## Phase 8: Polish
-
-Sound, transitions, accessibility, performance, copy, a second round of testing with new people.
-
-## Phase 9: Release
-
-Name and domain, credits, "What's simplified" page, share image, privacy-friendly basic statistics only if I agree, public launch. Free hosting plans often forbid commercial use, so check the terms with me before we add paid content.
+- Phase 0, Foundation: approved.
+- Phase 1, Physics: approved.
+- Phase 2, First playable flight: approved.
+- Phase 3, The first 90 seconds: approved.
+- Phase 4, Your space agency: built. The new design came before a separate OK.
