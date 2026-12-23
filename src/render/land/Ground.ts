@@ -267,6 +267,9 @@ const GROUND_COLOR = /* glsl */ `
     vec3 stain = texture2D(groundLight, stainPlace).rgb;
     openSky = stain.r;
     lampLight = vec2(stain.b * 1.6, stain.g * stain.g * 2.4);
+    // The office shines on its own yard, so an empty plot stays dark. Its home is at (-44, 28).
+    vec2 away = abs(spot - vec2(-44.0, 28.0));
+    if (noCars > 0.0) lampLight *= max(smoothstep(24.0, 34.0, away.x), smoothstep(3.0, 16.0, away.y));
   }`;
 
 const SEA_FRAGMENT = /* glsl */ `

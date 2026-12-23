@@ -78,7 +78,8 @@ export function AgencyApp() {
   useEffect(() => {
     // The designer covers so much that nothing of the land needs to stay in view.
     stage?.cover(screen === null ? 0 : 480);
-    if (screen === null && useLand.getState().place !== null) stage?.visit(null);
+    // Closing the screen of a building leaves the building too. The pad has no screen.
+    if (screen === null && typeof useLand.getState().place === 'number') stage?.visit(null);
   }, [stage, screen]);
   useEffect(() => {
     if (mode === 'done') endFlight();
@@ -265,6 +266,7 @@ function Land({ stage, company }: { stage: LandStage; company: Company }) {
     stage.prepare(
       massOf(design),
       deltaV === null ? Math.min(altitude, HIGHEST_DROP) : DROP_FOR_ENGINES,
+      design.parts['panels'] === 'folding-panel',
     );
   };
   return (

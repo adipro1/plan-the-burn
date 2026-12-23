@@ -2,7 +2,7 @@
 
 A browser game about building a private space agency, from an empty field to Europa. Docs: [SPEC](docs/SPEC.md), [ROADMAP](docs/ROADMAP.md), [DECISIONS](docs/DECISIONS.md).
 
-Now: step 1, the look test. `index.html` is the look test, `old.html` the older game.
+Now: step 2, the rough game: chapter 1 playable with plain graphics. `index.html` is the new game, `old.html` the older one.
 
 ## Commands
 

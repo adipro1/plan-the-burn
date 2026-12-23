@@ -108,6 +108,11 @@ export const companyTextC = {
     vacuum: 'A vacuum and heat test could have found it.',
     firing: 'An engine firing could have found it.',
   },
+  missed: {
+    shaking: 'The shaking test did not show it. A test finds most faults, but not all.',
+    vacuum: 'The vacuum and heat test did not show it. A test finds most faults, but not all.',
+    firing: 'The engine firing did not show it. A test finds most faults, but not all.',
+  },
   problems: {
     'not-researched': 'Your team does not know how to use one of these parts yet.',
     'no-radio': 'Without an antenna you would never hear from it.',

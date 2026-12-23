@@ -2,7 +2,7 @@
 
 A browser game about building your own space agency: start with an empty field, design spacecraft, and direct their flights. The name is a proposal.
 
-It is at its first step, the **look test**: your land with two buildings and one live rocket launch. It shows whether the game can look real and stay smooth on an ordinary laptop. There is nothing to manage yet.
+It is at its second step, the **rough game**: the first chapter can be played from an empty field to three satellites that photograph the Earth. You build, sign jobs, design satellites, order parts, test, launch and get paid. New buildings still look plain.
 
 [Spec](docs/SPEC.md) · [Roadmap](docs/ROADMAP.md) · [Decisions](docs/DECISIONS.md)
 

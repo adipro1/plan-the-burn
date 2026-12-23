@@ -49,6 +49,7 @@ export const testText = (key: string) =>
   (c.tests as Record<string, { name: string; text: string }>)[key] ?? { name: key, text: '' };
 export const faultText = (key: string) => from(c.faults, key);
 export const testWouldHaveFound = (key: string) => from(c.wouldHaveFound, key);
+export const testMissed = (key: string) => from(c.missed, key);
 export const problemText = (key: string) => from(c.problems, key);
 export const changeText = (key: string) => from(c.changes, key);
 
@@ -208,6 +209,9 @@ export const agencyText = {
   level: (n: number) => `Level ${String(n)}`,
   build: {
     text: 'What should stand here?',
+    yours: 'Your buildings',
+    change: 'Enlarge or sell',
+    more: 'New buildings',
     choose: 'Which plot?',
     cost: (cost: string, days: number, upkeep: string) =>
       `${cost}, ${String(days)} days to build, ${upkeep} a month`,
@@ -372,7 +376,7 @@ export const agencyText = {
     income: 'Your satellites earn each month',
     fixed: 'Fixed costs each month',
     forecast: 'If you do nothing new',
-    after: (months: number) => `in ${String(months)} months`,
+    after: (months: number) => (months === 1 ? 'in 1 month' : `in ${String(months)} months`),
     last: 'Last 90 days',
     kinds: {
       contract: 'Jobs',

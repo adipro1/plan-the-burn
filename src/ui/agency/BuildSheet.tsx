@@ -45,14 +45,41 @@ export function BuildSheet({ visit }: { visit: (plot: number) => void }) {
   const place = (kind: BuildingKind) => {
     const where = plot ?? freePlot(company, kind);
     if (where === null) return useAgency.setState({ why: 'plot-taken' });
-    if (!doIt(placeBuilding(kind, where))) return undefined;
-    open(null);
-    visit(where);
+    if (doIt(placeBuilding(kind, where))) open(null);
     return undefined;
   };
   return (
     <Sheet title={plot === null ? agencyText.screens.build : agencyText.plot(plot)}>
-      <p>{text.text}</p>
+      {plot === null && company.buildings.length > 0 ? (
+        <>
+          <Heading>{text.yours}</Heading>
+          <ul>
+            {company.buildings.map((one) => (
+              <li key={one.id} className="flex items-center justify-between gap-4 py-1.5">
+                <span>
+                  {buildingText(one.kind).name}{' '}
+                  <span className="text-muted">
+                    {one.works
+                      ? agencyText.building(one.works.ready - company.day)
+                      : agencyText.level(one.level)}
+                  </span>
+                </span>
+                <Small
+                  onClick={() => {
+                    open('build', { plot: one.plot });
+                    visit(one.plot);
+                  }}
+                >
+                  {text.change}
+                </Small>
+              </li>
+            ))}
+          </ul>
+          <Heading>{text.more}</Heading>
+        </>
+      ) : (
+        <p>{text.text}</p>
+      )}
       <ul className="mt-4">
         {kinds.map((kind) => {
           const { name, text: about } = buildingText(kind);

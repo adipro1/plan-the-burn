@@ -11,6 +11,7 @@ import {
   agencyText,
   faultText,
   noticeText,
+  testMissed,
   testWouldHaveFound,
 } from '../../text/agency.ts';
 import { MainButton, SideButton } from '../MainButton.tsx';
@@ -133,7 +134,8 @@ export function ResultCard({
         <>
           <h2 className="mt-4 font-medium">{text.why}</h2>
           <p>
-            {faultText(fault.kind)} {test && testWouldHaveFound(test)}
+            {faultText(fault.kind)}{' '}
+            {test && (craft?.tests.includes(test) ? testMissed(test) : testWouldHaveFound(test))}
           </p>
           <p className="mt-1 text-muted">{text.learned}</p>
         </>

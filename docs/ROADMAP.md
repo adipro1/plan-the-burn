@@ -2,7 +2,7 @@
 
 One step at a time. Each step ends with something Adi tries, and the next one starts only with Adi's OK. A step also has to be measured on Adi's laptop before it counts as finished. What the game should become is in [SPEC.md](SPEC.md).
 
-**Now:** step 1, the look test, is being built. Nothing after it has started.
+**Now:** step 2, the rough game, is on the test link and waits for Adi's verdict. Step 1 was approved on 2026-12-23: the land runs at 60 pictures a second on Adi's laptop, 47 at the slowest. The launch still has to be measured in its new version.
 
 | Step                 | What gets built                                                              | We go on when                                                | Size       |
 | -------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------ | ---------- |
@@ -24,6 +24,16 @@ The question: do realistic and smooth go together on a laptop with Intel Iris Xe
 - A smoothness readout that Adi can copy and send back.
 
 If it isn't smooth, we use a stylised look, as in an architect's model.
+
+## Step 2: Rough game
+
+The question: is it fun to build a satellite, launch it and plan the next one?
+
+- Chapter 1 from the empty field to three working satellites that photograph the Earth.
+- Every screen for it: jobs, spacecraft, people, research, parts, building and money, with one suggested next step.
+- The game saves by itself.
+
+Left for step 3: burns set by hand, decisions during the flight, your own design seen in space, finished models for the new buildings, several saved games, and sound for the screens.
 
 ## Biggest risks
 

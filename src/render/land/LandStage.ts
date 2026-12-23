@@ -226,9 +226,10 @@ export class LandStage {
   }
 
   /** Goes to the pad with a satellite, kg, for an orbit, km, and waits for the player's decision. */
-  prepare(payload: number, altitude: number): void {
+  prepare(payload: number, altitude: number, foldingPanels: boolean): void {
     this.#cut(() => {
       this.#launch.plan(payload, altitude);
+      this.#launch.launcher.showPanels(foldingPanels);
       flightNow.t = HOLD;
       useLand.setState({ mode: 'ready', place: null, caption: null });
     });

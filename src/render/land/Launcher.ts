@@ -202,6 +202,11 @@ export class Launcher {
     }
   }
 
+  /** Fixed panels are one piece on each side, folding ones three. */
+  showPanels(folding: boolean): void {
+    for (const [, second] of this.#wings) if (second) second.visible = folding;
+  }
+
   /**
    * Puts every part where it belongs at one moment. `s` is the flight at that time; before
    * lift-off `t` is negative and the rocket stands still.
