@@ -86,7 +86,7 @@ export const companyTextB = {
     'landing-radar': tech('Landing radar', 'Measures the height above the ground.'),
     'planet-flybys': tech('Planet flybys', 'Use the pull of a planet to gain speed.'),
     'self-steering-probes': tech('Self-steering probes', 'Find their way far from home.'),
-    'better-antenna': tech('Better antenna', 'Sends more data home.'),
+    'better-antenna': tech('Strong antenna', 'Sends more data home.'),
     'relay-satellites': tech('Relay satellites', 'Pass signals on around the Earth.'),
     'large-dish': tech('Large dish', 'Sends data home from the Moon and beyond.'),
     'deep-space-link': tech('Deep-space link', 'Keeps contact between the planets.'),

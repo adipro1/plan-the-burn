@@ -32,6 +32,7 @@ export function countdown(seconds: number): string {
 }
 
 /** Kilograms, with thin spaces between thousands. */
+export const watts = (value: number) => `${number(value)} W`;
 export const kg = (value: number) => `${number(value)} kg`;
 /** A share, as in 0.4 %. */
 export const percent = (value: number) => `${Number((value * 100).toFixed(1))} %`;

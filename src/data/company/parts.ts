@@ -71,7 +71,7 @@ export const PARTS: Readonly<Record<string, PartInfo>> = {
     needs: null,
     faults: 0.5,
     uses: 0,
-    stores: 60,
+    stores: 48,
   },
   'large-battery': {
     function: 'battery',

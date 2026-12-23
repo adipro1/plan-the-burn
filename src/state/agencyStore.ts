@@ -5,7 +5,13 @@ import { act } from '../game/company/engine.ts';
 import type { Change } from '../game/company/engine.ts';
 import { readSave, writeSave } from '../game/company/save.ts';
 import { lessonOf, nextStep } from '../game/company/guide.ts';
-import type { Company, Difficulty, FlightReport, Notice } from '../game/company/state.ts';
+import type {
+  BuildingKind,
+  Company,
+  Difficulty,
+  FlightReport,
+  Notice,
+} from '../game/company/state.ts';
 import { useLand } from './landStore.ts';
 
 export type Screen =
@@ -29,6 +35,8 @@ interface AgencyState {
   screen: Screen | null;
   /** The plot that the build screen is about. */
   plot: number | null;
+  /** The building that waits for a click on a plot. */
+  placing: BuildingKind | null;
   /** The contract that is being designed for. */
   designing: number | null;
   /** Why the last action was not possible. */
@@ -48,6 +56,7 @@ export const useAgency = create<AgencyState>()(() => ({
   running: false,
   screen: null,
   plot: null,
+  placing: null,
   designing: null,
   why: null,
   launchDay: null,
@@ -75,8 +84,13 @@ const write = (text: string | null) => {
 export function loadAgency(): void {
   const text = read();
   const stored = readSave(text);
-  if (stored) useAgency.setState({ company: stored.company, seen: stored.seen });
-  else useAgency.setState({ broken: text !== null });
+  if (stored) {
+    const { company, seen } = stored;
+    const flight = nextFlight(company);
+    // Whoever left on the evening before a launch comes back to it.
+    const launchDay = flight && company.day + 1 >= flight.day ? flight.craft : null;
+    useAgency.setState({ company, seen, launchDay });
+  } else useAgency.setState({ broken: text !== null });
 }
 
 function save(): void {
@@ -139,12 +153,12 @@ export const allOf =
   };
 
 /** Flights and empty accounts have cards of their own, and the guide speaks of finished things. */
-const QUIET = ['money-gone', 'building-ready', 'craft-ready'];
-const isAlert = (notice: Notice) =>
-  notice.stop && !notice.kind.startsWith('flight-') && !QUIET.includes(notice.kind);
+const QUIET = ['money-gone', 'craft-ready'];
+const isAlert = ({ stop, kind, values }: Notice) =>
+  stop && !kind.startsWith('flight-') && !QUIET.includes(kind) && values['building'] !== 'hall';
 
 /** Whether there is nothing for the player to do but wait. */
-const isWaiting = (company: Company): boolean => {
+export const isWaiting = (company: Company): boolean => {
   const lesson = lessonOf(company);
   if (lesson) return lesson === 'works' || lesson === 'making' || lesson === 'rocket';
   const { kind } = nextStep(company);
@@ -171,7 +185,7 @@ export function closeAlert(notice: Notice): void {
 }
 
 export function open(screen: Screen | null, more: Partial<AgencyState> = {}): void {
-  useAgency.setState({ screen, why: null, designing: null, plot: null, ...more });
+  useAgency.setState({ screen, why: null, designing: null, plot: null, placing: null, ...more });
 }
 
 /** Whether time passes now. It waits while the player plans or has something to decide. */
@@ -181,6 +195,7 @@ export function isRunning(state: AgencyState): boolean {
     (lessonOf(state.company) ? isWaiting(state.company) : state.running) &&
     !state.company.rescue &&
     state.screen === null &&
+    state.placing === null &&
     state.launchDay === null &&
     state.after === null &&
     state.result === null &&

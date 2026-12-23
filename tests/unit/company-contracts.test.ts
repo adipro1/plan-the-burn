@@ -6,6 +6,7 @@ import {
   progress,
   settle,
   sign,
+  trust,
   startContracts,
 } from '../../src/game/company/contracts.ts';
 import { act, advance } from '../../src/game/company/engine.ts';
@@ -184,6 +185,18 @@ function flown(outcome: 'success' | 'partial' | 'lost', day = 10, dice = 7) {
   const contract = state.contracts.find((c) => c.id === id);
   return { state, contract, share: (contract?.paid ?? 0) / pay, paid, id };
 }
+
+it('pays less to an agency that has lost satellites, but only for a year', () => {
+  const agency = known(4, []);
+  const lost = { craft: 1, day: 0, outcome: 'lost', fault: null, test: null, pay: 0 } as const;
+  expect(trust(agency)).toBe(1);
+  agency.reports = [lost];
+  expect(trust(agency)).toBeCloseTo(0.88);
+  agency.reports = Array.from({ length: 20 }, () => lost);
+  expect(trust(agency)).toBe(0.6);
+  agency.day = 400;
+  expect(trust(agency)).toBe(1);
+});
 
 describe('the pay after a flight', () => {
   it('is the whole rest after a success', () => {

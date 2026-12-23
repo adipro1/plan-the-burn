@@ -149,7 +149,7 @@ describe('a month', () => {
   });
 
   it('starts with the money of the difficulty', () => {
-    expect(startMoney).toEqual({ easy: 16, normal: 12, hard: 9 });
+    expect(startMoney).toEqual({ easy: 12, normal: 8, hard: 7 });
   });
 });
 

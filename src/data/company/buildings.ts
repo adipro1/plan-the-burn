@@ -27,12 +27,12 @@ export const BUILDINGS: Readonly<Record<BuildingKind, Readonly<Record<Level, Bui
   },
   lab: {
     1: { cost: 0.8, upkeep: 0.025, days: 30, room: 1 },
-    2: { cost: 6, upkeep: 0.12, days: 75, room: 2 },
+    2: { cost: 2, upkeep: 0.06, days: 45, room: 2 },
     3: { cost: 25, upkeep: 0.5, days: 180, room: 3 },
   },
   tests: {
     1: { cost: 0.9, upkeep: 0.025, days: 25, room: 1 },
-    2: { cost: 8, upkeep: 0.12, days: 90, room: 2 },
+    2: { cost: 2.5, upkeep: 0.06, days: 45, room: 2 },
     3: { cost: 15, upkeep: 0.3, days: 150, room: 3 },
   },
   warehouse: {

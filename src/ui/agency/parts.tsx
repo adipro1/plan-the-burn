@@ -124,13 +124,11 @@ export function Facts({ list }: { list: readonly (readonly [string, ReactNode])[
 /** A bar with a mark for what is needed or allowed. */
 export function Bar({
   value,
-  mark,
   most,
   bad,
   label,
 }: {
   value: number;
-  mark: number;
   most: number;
   bad: boolean;
   label: string;
@@ -140,7 +138,6 @@ export function Bar({
     <div className="relative mt-2 h-2.5 bg-text/20">
       <meter className="sr-only" aria-label={label} min={0} max={most} value={value} />
       <div className={`h-full ${bad ? 'bg-danger' : 'bg-text'}`} style={{ width: share(value) }} />
-      <div className="absolute -top-1 h-4.5 w-0.5 bg-text" style={{ left: share(mark) }} />
     </div>
   );
 }

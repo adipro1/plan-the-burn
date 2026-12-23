@@ -31,7 +31,7 @@ export const companyTextA = {
   buildings: {
     office: { name: 'Office', text: 'Room for your people.' },
     hall: { name: 'Assembly hall', text: 'Its size limits how heavy a spacecraft can be.' },
-    lab: { name: 'Research lab', text: 'Each level lets one more project run.' },
+    lab: { name: 'Research lab', text: 'Better parts, and with them better jobs.' },
     tests: { name: 'Test centre', text: 'Finds hidden faults before the launch does.' },
     warehouse: { name: 'Warehouse', text: 'Keeps spare parts for later.' },
     control: { name: 'Mission control', text: 'Lets you fly several missions at the same time.' },
@@ -57,7 +57,7 @@ export const companyTextA = {
     },
     'earth-photos': {
       name: 'The whole Earth',
-      text: 'Three working satellites that photograph Earth. Each one brings part of the pay.',
+      text: 'Three working satellites that photograph the whole Earth.',
     },
     'rescue-job': {
       name: 'Rush job',
@@ -67,13 +67,21 @@ export const companyTextA = {
   /** Small contracts are named after their building blocks, as in `small-photo-high`. */
   smallJobs: {
     message: { name: 'Radio relay', text: 'Pass on short radio messages.' },
+    experiment: {
+      name: 'Experiment flight',
+      text: 'Give an experiment a place on board. It needs a lot of power, day and night.',
+    },
+    load: {
+      name: 'Heavy load',
+      text: 'Carry 112 kg of equipment into orbit. That leaves little weight for the rest.',
+    },
     photo: { name: 'Photo job', text: 'Take pictures of the ground.' },
     signal: { name: 'Listening job', text: 'Collect signals from devices on the ground.' },
   },
   smallOrbits: {
-    low: 'Low orbit',
-    middle: 'Middle orbit',
-    high: 'High orbit, needs an engine',
+    low: '450 km up',
+    middle: '600 km up',
+    high: '1000 km up, so it needs an engine',
   },
   clients: {
     university: 'The university',

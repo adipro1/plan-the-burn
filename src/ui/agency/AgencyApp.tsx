@@ -3,13 +3,15 @@ import { findMission } from '../../data/company/missions.ts';
 import { massOf } from '../../game/company/design.ts';
 import { HOME } from '../../data/land.ts';
 import { areasOf, lessonOf, nextStep } from '../../game/company/guide.ts';
-import type { Company, Difficulty } from '../../game/company/state.ts';
+import { placeBuilding } from '../../game/company/land.ts';
+import type { BuildingKind, Company, Difficulty } from '../../game/company/state.ts';
 import { HOLD, LandStage } from '../../render/land/LandStage.ts';
 import { IGNITION } from '../../render/land/Launcher.ts';
 import type { PlotView } from '../../render/land/Site.ts';
 import {
   alertOf,
   beginFlight,
+  doIt,
   endFlight,
   forgetAgency,
   isRunning,
@@ -23,8 +25,14 @@ import {
   useAgency,
 } from '../../state/agencyStore.ts';
 import { type Place, flightNow, useLand } from '../../state/landStore.ts';
-import { agencyText, buildingText, noticeText, stepText } from '../../text/agency.ts';
-import { lessonText } from '../../text/agency.ts';
+import {
+  agencyText,
+  buildingText,
+  lessonText,
+  noticeText,
+  refusalText,
+  stepText,
+} from '../../text/agency.ts';
 import { NEW_NAME, landText as text } from '../../text/land.ts';
 import { Credits } from '../Credits.tsx';
 import { MainButton, SideButton } from '../MainButton.tsx';
@@ -40,6 +48,7 @@ import { MoneySheet } from './MoneySheet.tsx';
 import { PeopleSheet } from './PeopleSheet.tsx';
 import { ResearchSheet } from './ResearchSheet.tsx';
 import { StoreSheet } from './StoreSheet.tsx';
+import { jobName } from './names.ts';
 import { buildHall, Lesson } from './Lesson.tsx';
 import { FollowButton, More, Sheet, WorkBar } from './parts.tsx';
 
@@ -129,6 +138,12 @@ function goTo(stage: LandStage, place: Place): void {
     if (lesson === 'hall' && place === HOME.hall) buildHall();
     return;
   }
+  const { placing } = useAgency.getState();
+  if (placing) {
+    if (typeof place === 'number' && !company.buildings.some((one) => one.plot === place))
+      if (doIt(placeBuilding(placing, place))) open(null);
+    return;
+  }
   if (place === 'pad') {
     open(null);
     stage.visit('pad');
@@ -175,11 +190,14 @@ function Tags({
 }) {
   const company = useAgency((s) => s.company);
   const lesson = company ? lessonOf(company) : null;
-  const asked = (key: Place) => lesson === 'hall' && key === HOME.hall;
+  const placing = useAgency((s) => s.placing);
+  const free = (key: Place) =>
+    typeof key === 'number' && !company?.buildings.some((one) => one.plot === key);
+  const asked = (key: Place) => (placing ? free(key) : lesson === 'hall' && key === HOME.hall);
   const working = (key: Place) =>
     !lesson && company?.buildings.some((one) => one.plot === key && one.works);
   const nameOf = ({ plot, kind }: PlotView) => {
-    if (asked(plot)) return lessonText.hall.tag;
+    if (asked(plot)) return placing ? agencyText.build.spot : lessonText.hall.tag;
     if (kind === null) return agencyText.empty;
     const works = company?.buildings.find((one) => one.plot === plot)?.works;
     const { name } = buildingText(kind);
@@ -273,12 +291,13 @@ function watch(stage: LandStage): void {
   const design = next.designs.find((one) => one.id === craft?.design);
   const contract = next.contracts.find((one) => one.id === craft?.contract);
   if (!design || !contract || !report) return endFlight();
-  const { altitude, deltaV } = findMission(contract.mission);
+  const { altitude, deltaV, cargo } = findMission(contract.mission);
   useLand.setState({ outcome: report.outcome });
   stage.prepare(
-    massOf(design),
+    massOf(design, cargo),
     deltaV === null ? Math.min(altitude, HIGHEST_DROP) : DROP_FOR_ENGINES,
-    design.parts['panels'] === 'folding-panel',
+    Object.values(design.parts),
+    cargo !== undefined,
   );
 }
 
@@ -359,6 +378,7 @@ function TopBar({ company }: { company: Company }) {
         <p className="px-3 text-lg font-medium">{company.name}</p>
       ) : (
         <nav className="flex items-center" aria-label={bar.menu}>
+          <p className="mr-3 max-w-44 truncate pl-3 text-lg font-medium">{company.name}</p>
           {areas.map((key) => (
             <button
               key={key}
@@ -455,15 +475,28 @@ function SpeedButton({
 }
 
 /** The last thing worth knowing that did not stop the clock. */
+/** From so many days before a deadline on, the player is reminded of it. */
+const DUE_SOON = 30;
 const NEWS: readonly string[] = ['new-offer', 'delivery-late', 'team-tired', 'satellite-retired'];
 
 /** The one thing to do next, or what everybody is waiting for. */
 function Next({ company, stage }: { company: Company; stage: LandStage }) {
+  const placing = useAgency((s) => s.placing);
   const place = useLand((s) => s.place);
   const step = nextStep(company);
   const { text: line, about } = stepText(step);
   const news = company.notices.findLast((one) => NEWS.includes(one.kind));
   const craft = company.crafts.find((one) => one.stage !== 'gone' && one.until !== null);
+  if (placing) return <Placing kind={placing} />;
+  // A job that is not yet on its way to the rocket and has little time left.
+  const late = company.contracts.find(
+    ({ id, stage: state, deadline }) =>
+      state === 'signed' &&
+      deadline !== null &&
+      deadline >= company.day &&
+      deadline - company.day <= DUE_SOON &&
+      !company.crafts.some((one) => one.contract === id && one.stage === 'waiting'),
+  );
   return (
     <section className="guide land-sheet px-6 py-5" aria-live="polite">
       <div className="flex items-center justify-between gap-6">
@@ -479,9 +512,32 @@ function Next({ company, stage }: { company: Company; stage: LandStage }) {
       {step.kind === 'wait' && craft?.until != null && (
         <WorkBar name={`${String(craft.id)} ${craft.stage}`} left={craft.until - company.day} />
       )}
-      {news && news.day > company.day - 10 && step.kind !== 'sign' && (
+      {late && (
+        <p className="mt-3 text-danger">
+          {agencyText.jobs.due(jobName(late), (late.deadline ?? 0) - company.day)}
+        </p>
+      )}
+      {!late && news && news.day > company.day - 10 && step.kind !== 'sign' && (
         <p className="mt-3 text-muted">{noticeText(news).title}</p>
       )}
+    </section>
+  );
+}
+
+/** Asks for a click on the land. */
+function Placing({ kind }: { kind: BuildingKind }) {
+  const { where, click, cancel } = agencyText.build;
+  const why = useAgency((s) => s.why);
+  return (
+    <section className="guide land-sheet px-6 py-5" aria-live="polite">
+      <div className="flex items-center justify-between gap-6">
+        <div>
+          <h1 className="text-xl font-medium">{where(buildingText(kind).name)}</h1>
+          <p className="mt-1">{click}</p>
+        </div>
+        <SideButton onClick={() => open(null)}>{cancel}</SideButton>
+      </div>
+      {why && <p className="mt-3 text-danger">{refusalText(why)}</p>}
     </section>
   );
 }

@@ -568,6 +568,11 @@
 .agency .land-caption {
   color: #fff;
 }
+.agency .land-caption:not(:empty) {
+  padding: 6px 16px;
+  background: rgb(22 38 43 / 0.72);
+  text-shadow: none;
+}
 .agency .land-field {
   background: #e6ebe0;
 }

@@ -58,7 +58,6 @@ export const refusalText = (key: string) => refusals[key] ?? 'This is not possib
 
 /** One sentence for everything that the agency reports. */
 export function noticeText({ kind, values }: Notice): { title: string; text: string } {
-  const design = String(values['design'] ?? '');
   switch (kind) {
     case 'building-ready':
       return {
@@ -67,7 +66,7 @@ export function noticeText({ kind, values }: Notice): { title: string; text: str
       };
     case 'craft-ready':
       return {
-        title: `${design} is finished`,
+        title: 'Your satellite is finished',
         text: 'Test it first, or send it to the next rocket.',
       };
     case 'test-done': {
@@ -76,8 +75,8 @@ export function noticeText({ kind, values }: Notice): { title: string; text: str
         title: `${from(c.tests, values['test'])} finished`,
         text:
           found === 0
-            ? `It found nothing wrong with ${design}. That makes a hidden fault less likely.`
-            : `It found ${found === 1 ? 'one fault' : `${String(found)} faults`} in ${design}. Your team has repaired ${found === 1 ? 'it' : 'them'}.`,
+            ? `It found nothing wrong. That makes a hidden fault less likely.`
+            : `It found ${found === 1 ? 'one fault' : `${String(found)} faults`}. Your team has repaired ${found === 1 ? 'it' : 'them'}.`,
       };
     }
     case 'research-done': {
@@ -92,10 +91,10 @@ export function noticeText({ kind, values }: Notice): { title: string; text: str
     case 'milestone-reached':
       return {
         title: 'Chapter 1 is complete',
-        text: 'Three of your satellites photograph the whole Earth. This is where the rough game ends for now. You can keep playing.',
+        text: 'Three of your satellites now photograph the whole Earth. You began with an empty field.',
       };
     case 'assembly-started':
-      return { title: `Your team is building ${design}`, text: '' };
+      return { title: 'Your team is building the satellite', text: '' };
     case 'delivery-late':
       return {
         title: `${partText(String(values['part'])).name} comes ${String(values['days'])} days late`,
@@ -133,11 +132,14 @@ export function stepText(step: Step): { text: string; about?: string; button: st
     case 'build': {
       const why: Record<string, [string, string]> = {
         hall: ['Build your assembly hall', 'This is where satellites are put together.'],
-        office: ['Build an office', 'Your crew is full. An office makes room for six more people.'],
+        office: [
+          'Build an office',
+          'Your crew shares a small cabin. An office has room for ten people.',
+        ],
         lab: ['Build a research lab', 'Better parts bring better jobs.'],
       };
       const [text, about] = why[step.building] ?? ['', ''];
-      return { text, about, button: 'Choose a place' };
+      return { text, about, button: 'See the buildings' };
     }
     case 'wait':
       return { text: waits[step.why], button: null };
@@ -178,8 +180,8 @@ export const lessonText = {
   works: 'The builders are at work',
   job: {
     title: 'The university has a job for you',
-    text: (pay: string) =>
-      `Students want to hear their own satellite call from space. They pay ${pay}.`,
+    text: (now: string, later: string) =>
+      `Students want to hear their own satellite call from space. They pay ${now} now and ${later} when it works.`,
     button: 'Take the job',
   },
   team: { title: 'Who should build it?', text: 'Pick one. The rest of the crew comes along.' },
@@ -215,9 +217,9 @@ export const agencyText = {
     suggestion: 'Open Sky',
     difficulty: 'Difficulty',
     levels: {
-      easy: ['Easy', '16 M to start, long deadlines, better parts'],
-      normal: ['Normal', '12 M to start'],
-      hard: ['Hard', '9 M to start, short deadlines, worse parts'],
+      easy: ['Easy', '12 M to start, long deadlines, better parts'],
+      normal: ['Normal', '8 M to start'],
+      hard: ['Hard', '7 M to start, short deadlines, worse parts'],
     },
     begin: 'Start',
     broken: 'Your last game could not be read, so this is a new start.',
@@ -260,6 +262,10 @@ export const agencyText = {
     cost: (cost: string, days: number) => `${cost}, ${String(days)} days`,
     upkeep: (cost: string) => `${cost} a month to run`,
     place: 'Build',
+    where: (building: string) => `Where should the ${building.toLowerCase()} stand?`,
+    click: 'Click one of the free plots.',
+    spot: 'Here',
+    cancel: 'Not now',
     upgrade: 'Enlarge',
     larger: 'Make it bigger',
     sell: (gain: string) => `Sell for ${gain}`,
@@ -283,9 +289,13 @@ export const agencyText = {
     offers: 'On offer',
     later: 'You need better parts for these',
     none: 'Nothing right now. A new job comes every few weeks.',
-    pay: (pay: string, days: number) => `${pay}, ${String(days)} days`,
+    pay: (now: string, later: string) => `${now} now, ${later} when it works`,
+    each: (now: string, later: string) => `${now} now, ${later} for each satellite that works`,
+    days: (days: number) => `${String(days)} days`,
+    for: (name: string, client: string) =>
+      `${name} for ${client.charAt(0).toLowerCase()}${client.slice(1)}`,
+    due: (name: string, days: number) => `${name}: ${String(days)} days until the deadline`,
     keeps: (amount: string) => `The satellite stays yours and earns ${amount} a month.`,
-    three: 'Three satellites, and each one is paid when it works.',
     missing: (names: string) => `Research first: ${names}`,
     sign: 'Take it',
     left: (n: number) => (n >= 0 ? `${String(n)} days left` : `${String(-n)} days late`),
@@ -308,7 +318,12 @@ export const agencyText = {
     },
     need: (n: number) => (n === 1 ? 'One more would help' : `${String(n)} more would help`),
     enough: 'Enough people',
-    tired: 'Too much work. They are slow and make mistakes.',
+    tired: 'Still tired. They recover when there is less to do.',
+    busy: 'Too much work. They get tired, slow down and make mistakes.',
+    sure: (name: string) => `Really let ${name} go?`,
+    team: 'Change a team',
+    more: 'One more',
+    pay: 'Whoever leaves gets one more month of pay.',
     hire: (pay: string) => `Hire one, ${pay} a month`,
     letGo: (name: string) => `Let ${name} go`,
     less: 'Let one go',
@@ -317,7 +332,7 @@ export const agencyText = {
   },
   research: {
     now: 'In the lab',
-    needed: 'For your three satellites',
+    needed: 'Needed to photograph the whole Earth',
     others: 'Other ideas',
     known: 'Known',
     price: (days: number, monthly: string) => `${String(days)} days, ${monthly} a month`,
@@ -346,6 +361,11 @@ export const agencyText = {
     about: (share: string) => `about ${share}`,
     testWhy: 'Look for hidden faults first?',
     test: (price: string, days: number) => `${price}, ${String(days)} days`,
+    testFinds: {
+      shaking: 'Finds two of three loose parts',
+      vacuum: 'Finds two of three faults from heat and cold',
+      firing: 'Finds two of three engine faults',
+    },
     tested: 'Done',
     run: 'Test',
     insure: (price: string, payout: string) =>
@@ -365,13 +385,15 @@ export const agencyText = {
     weight: 'Weight',
     limit: (kg: string) => `of ${kg}`,
     pays: 'Still to come from this job',
+    cargo: 'From the client',
+    cargoIs: (kg: string, watts: string) => (watts ? `${kg}, uses ${watts}` : kg),
     range: 'Fuel range',
     needs: (value: string) => `needs ${value}`,
     fits: 'This will do the job.',
     supplier: 'Where the parts come from',
     fromStore: (n: number) => `${String(n)} parts come from your warehouse.`,
     order: (price: string) => `Order the parts for ${price}`,
-    more: 'More spots, suppliers and the name',
+    more: 'More options',
     all: 'Show every spot',
   },
   store: {
@@ -406,7 +428,7 @@ export const agencyText = {
       operations: 'Control room',
     } as Readonly<Record<string, string>>,
     satellites: 'Your satellites in orbit',
-    noSatellites: 'None yet. Some jobs let you keep the satellite.',
+    noSatellites: 'None that earn money yet. Some jobs let you keep the satellite.',
     help: 'Money is getting short. These are ways to get help before it is gone.',
   },
   rescue: {
@@ -439,9 +461,18 @@ export const agencyText = {
     insurance: 'Insurance',
     own: (amount: string) => `The satellite stays yours and earns ${amount} a month.`,
     learned: 'Your crew has learned from it.',
+    trust: 'But new clients will pay you less for a year.',
     proven: 'The next copy of this design is more reliable.',
     again: 'The job has to be done again.',
     home: 'Back to your land',
+  },
+  chapter: {
+    since: (name: string) => `${name} has existed for`,
+    flights: 'Launches',
+    lost: 'Satellites lost',
+    jobs: 'Jobs done',
+    own: 'Your own satellites in orbit',
+    next: 'Chapter 2 is not built yet. You can go on with your agency as long as you like.',
   },
   settings: {
     volume: 'Sound',

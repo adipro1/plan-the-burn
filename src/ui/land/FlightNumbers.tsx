@@ -33,6 +33,9 @@ const captions = (
   [end, e.release + 8, Infinity],
 ];
 
+/** The satellite is in orbit by then, so there is nothing left to skip. */
+const AT_THE_END: readonly Caption[] = ['release', 'signal', 'weak', 'silence'];
+
 /** What is heard of the satellite once it flies alone. */
 const ENDS = { success: 'signal', partial: 'weak', lost: 'silence' } as const;
 
@@ -87,7 +90,9 @@ export function FlightNumbers({ stage }: { stage: LandStage }) {
         {caption && lines[caption]}
       </output>
       <div className="land-panel absolute right-4 bottom-4">
-        <SideButton onClick={() => stage.skip()}>{text.launch.skip}</SideButton>
+        <SideButton onClick={() => stage.skip()}>
+          {caption !== null && AT_THE_END.includes(caption) ? agencyText.goOn : text.launch.skip}
+        </SideButton>
       </div>
     </>
   );

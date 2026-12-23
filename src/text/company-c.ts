@@ -1,7 +1,10 @@
 /** Texts for parts, designs, the workshop and flights. The keys come from the rules and the data. */
 export const companyTextC = {
   parts: {
-    'rod-antenna': { name: 'Rod antenna', text: 'Light and cheap, and enough for low orbits.' },
+    'rod-antenna': {
+      name: 'Rod antenna',
+      text: 'Light and cheap. Its signal is strong enough up to 1500 km.',
+    },
     'strong-antenna': {
       name: 'Strong antenna',
       text: 'Sends more data, so your own satellites earn more. It needs more power.',
@@ -68,7 +71,7 @@ export const companyTextC = {
     antenna: 'Antenna',
     battery: 'Battery',
     panels: 'Solar panels',
-    'instrument-1': 'First instrument',
+    'instrument-1': 'Instrument',
     'instrument-2': 'Second instrument',
     engine: 'Engine',
     tank: 'Tank',
@@ -105,8 +108,8 @@ export const companyTextC = {
   },
   wouldHaveFound: {
     shaking: 'A shaking test could have found it.',
-    vacuum: 'A vacuum and heat test could have found it.',
-    firing: 'An engine firing could have found it.',
+    vacuum: 'A vacuum and heat test could have found it. A large test centre has one.',
+    firing: 'An engine firing could have found it. Only the largest test centre has one.',
   },
   missed: {
     shaking: 'The shaking test did not show it. A test finds most faults, but not all.',

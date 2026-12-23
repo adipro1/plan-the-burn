@@ -120,6 +120,23 @@ describe('the check', () => {
     expect(makes / 62).toBeLessThan(0.66);
   });
 
+  it('has to fit what the client brings along', () => {
+    // The experiment is hungry, so the small battery does not last through the night.
+    const experiment = needsOf('small-experiment-low');
+    expect(problems(plan(), experiment)).toEqual([
+      { problem: 'battery-too-small', change: 'use-large-battery' },
+    ]);
+    expect(problems(plan({ battery: 'large-battery' }), experiment)).toEqual([]);
+    // The heavy load leaves no weight for a better battery.
+    const load = needsOf('small-load-low');
+    expect(problems(plan(), load)).toEqual([]);
+    expect(
+      problems(plan({ battery: 'large-battery', antenna: 'strong-antenna' }), load)[0],
+    ).toMatchObject({
+      problem: 'too-heavy',
+    });
+  });
+
   it('names each problem with one change', () => {
     const { antenna, battery } = basics;
     const dark = { body: 'small-satellite', parts: { antenna, battery } };

@@ -33,6 +33,8 @@ const LOOKS = {
   sand: { color: 0xb9a67f, rough: 0.65 },
   roof: { color: 0x7d8083, rough: 0.85 },
   glass: { color: 0x10181e, rough: 0.05 },
+  room: { color: 0xc9b38a, rough: 0.3 },
+  hedge: { color: 0x33471f, rough: 0.95 },
   steel: { color: 0x9aa0a4, rough: 0.4, metal: 0.8 },
   yellow: { color: 0xd19a1c, rough: 0.55 },
   wood: { color: 0x9a7448, rough: 0.85 },
@@ -43,7 +45,7 @@ class Kit {
   readonly #parts: BufferGeometry[] = [];
 
   /** Adds a shape with everything that the material for small parts reads from the corners. */
-  add(shape: BufferGeometry, look: LookName, open = 1): this {
+  add(shape: BufferGeometry, look: LookName, open = 1, lamp = 0): this {
     const { color, rough, metal = 0 }: Look = LOOKS[look];
     const plain = shape.index ? shape.toNonIndexed() : shape;
     const count = plain.getAttribute('position').count;
@@ -54,7 +56,7 @@ class Kit {
     const roots = [paint.r, paint.g, paint.b].map(Math.sqrt);
     for (let i = 0; i < count; i++) {
       colors.set(roots, i * 3);
-      light[i * 3] = Math.sqrt(open);
+      light.set([Math.sqrt(open), lamp, 0], i * 3);
       surface.set([rough, metal], i * 2);
     }
     plain.setAttribute('color', new BufferAttribute(colors, 3));
@@ -65,8 +67,8 @@ class Kit {
   }
 
   /** A box that stands on `y`. */
-  box([x, y, z]: Spot, [w, h, d]: Spot, look: LookName, open = 1): this {
-    return this.add(new BoxGeometry(w, h, d).translate(x, y + h / 2, z), look, open);
+  box([x, y, z]: Spot, [w, h, d]: Spot, look: LookName, open = 1, lamp = 0): this {
+    return this.add(new BoxGeometry(w, h, d).translate(x, y + h / 2, z), look, open, lamp);
   }
 
   tube([x, y, z]: Spot, r: number, h: number, look: LookName, lying = false): this {
@@ -100,12 +102,16 @@ class Kit {
     return this;
   }
 
-  /** A band of windows with posts between them. */
+  /** A band of windows with posts between them. Behind some of them the light is on at night. */
   windows(from: number, to: number, y: number, z: number, h: number): this {
     this.box([(from + to) / 2, y, z], [to - from, h, 0.12], 'glass');
     this.box([(from + to) / 2, y - 0.12, z], [to - from + 0.3, 0.12, 0.3], 'dark');
-    for (let x = from; x <= to + 0.01; x += (to - from) / Math.round((to - from) / 1.8))
+    const wide = (to - from) / Math.round((to - from) / 1.8);
+    for (let x = from, i = 0; x <= to + 0.01; x += wide, i++) {
       this.box([x, y, z], [0.1, h, 0.2], 'dark');
+      const lit = (i * 7 + Math.round(y)) % 5 > 1 && x + wide <= to + 0.01;
+      if (lit) this.box([x + wide / 2, y + 0.1, z], [wide - 0.2, h - 0.2, 0.14], 'room', 0.02, 0.2);
+    }
     return this;
   }
 
@@ -147,13 +153,36 @@ const material = () => (shared ??= partsMaterial());
 const MODELS: Readonly<Partial<Record<BuildingKind, () => Kit>>> = {
   lab: () => {
     const kit = new Kit().slab(36, 24);
-    kit.box([0, 0, -2], [28, 8, 13], 'white').box([0, 8, -2], [28.6, 0.7, 13.6], 'dark');
-    kit.windows(-12.5, 4.5, 1.2, 4.55, 2.1).windows(-12.5, 12.5, 5, 4.55, 1.9);
-    kit.box([9, 0, 5.4], [6.4, 9.6, 3], 'blue').windows(6.6, 11.4, 0.4, 6.95, 2.7);
-    for (const x of [-9, -5, -1]) kit.tube([x, 8.7, -4], 0.5, 1.9, 'steel');
-    return kit
-      .box([4, 8.7, -4], [3.4, 1.4, 2.4], 'sheet')
-      .box([9, 8.7, -5], [2.2, 1.2, 2.2], 'sheet');
+    // Two floors with white panels on a dark foot, and joints between the panels.
+    kit.box([-1, 0, -2], [28, 0.6, 13], 'dark').box([-1, 0.6, -2], [28, 7.4, 13], 'white');
+    for (let x = -15; x <= 13; x += 2.8) kit.box([x, 0.6, 4.52], [0.06, 7.4, 0.06], 'sheet');
+    for (let z = -8.5; z <= 4.5; z += 2.6)
+      for (const x of [-15, 13]) kit.box([x, 0.6, z], [0.08, 7.4, 0.06], 'sheet');
+    kit.box([-1, 8, -2], [28.8, 0.5, 13.8], 'dark').box([-1, 8.5, -2], [27.6, 0.25, 12.6], 'sheet');
+    kit.windows(-14, 4.4, 1.3, 4.55, 2.1).windows(-14, 4.4, 5, 4.55, 1.9);
+    // The stairs in the blue tower, with the door and a roof over it.
+    kit.box([9, 0, 4.4], [7, 9.8, 4.6], 'blue').box([9, 9.8, 4.4], [7.4, 0.35, 5], 'dark');
+    kit.windows(6.4, 11.6, 4, 6.75, 4.6);
+    kit
+      .box([9, 0.1, 6.72], [3.4, 2.7, 0.12], 'glass')
+      .box([9, 0.1, 6.76], [0.1, 2.7, 0.14], 'dark');
+    kit.box([9, 0.2, 6.75], [2.9, 2.4, 0.1], 'room', 0.02, 0.32);
+    kit.box([9, 3, 7.9], [5, 0.22, 2.6], 'dark');
+    for (const x of [6.8, 11.2]) kit.tube([x, 0, 8.9], 0.07, 3, 'steel');
+    // What a lab needs on its roof: air, and a lot of it.
+    for (const x of [-12, -9.6, -7.2]) kit.tube([x, 8.7, -4], 0.45, 2.3, 'steel');
+    for (const x of [-12, -9.6, -7.2]) kit.tube([x, 11, -4], 0.62, 0.25, 'dark');
+    kit.box([-1, 8.7, -5], [6, 1.7, 3], 'sheet').box([-1, 10.4, -5], [5, 0.16, 2.2], 'dark');
+    kit.tube([-4.6, 9.3, -4.6], 0.32, 6, 'steel', true).box([6, 8.7, -6], [2.4, 1.2, 2.4], 'sheet');
+    for (const z of [-7.8, 3.8]) kit.box([-1, 9.5, z], [27, 0.06, 0.06], 'steel');
+    for (let x = -14.4; x <= 12.6; x += 3)
+      for (const z of [-7.8, 3.8]) kit.box([x, 8.6, z], [0.06, 0.95, 0.06], 'steel');
+    // Gas tanks behind a low wall, a hedge and somewhere to lock a bicycle.
+    kit.box([15.6, 0, -4], [0.25, 1.6, 7], 'concrete');
+    for (const z of [-6, -3.6]) kit.tube([14.3, 0.4, z], 0.8, 4.2, 'white');
+    kit.box([-9.5, 0, 6.6], [10, 0.9, 1], 'hedge').box([1, 0, 6.6], [6, 0.9, 1], 'hedge');
+    for (const x of [14, 15, 16]) kit.box([x, 0.06, 8.4], [0.06, 0.8, 1], 'steel');
+    return kit.box([-3.8, 0.06, 8.6], [2, 0.45, 0.5], 'wood');
   },
   tests: () => {
     const kit = new Kit().slab(40, 26);

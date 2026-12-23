@@ -56,7 +56,7 @@ function withCraft(seed = 5): Company {
 
 it('starts with empty land, one job, applicants and a full calendar', () => {
   const company = startCompany('  Echo ', 'hard', 12.7);
-  expect(company).toMatchObject({ name: 'Echo', day: 0, buildings: [], plots: 4, money: 9 });
+  expect(company).toMatchObject({ name: 'Echo', day: 0, buildings: [], plots: 4, money: 7 });
   expect(openOffers(company).map((offer) => offer.mission)).toEqual([mission]);
   expect(company.applicants).toHaveLength(8);
   expect(JSON.parse(JSON.stringify(company))).toEqual(company);

@@ -4,7 +4,7 @@ import { spotName } from '../../text/agency.ts';
 
 /** Where each spot is in the drawing, and the area that can be clicked. */
 const PLACES: Readonly<Record<string, readonly [x: number, y: number, w: number, h: number]>> = {
-  antenna: [222, 18, 56, 92],
+  antenna: [212, 18, 76, 92],
   panels: [16, 146, 144, 108],
   cover: [172, 118, 40, 40],
   guidance: [288, 118, 40, 40],
@@ -15,7 +15,8 @@ const PLACES: Readonly<Record<string, readonly [x: number, y: number, w: number,
   'instrument-2': [270, 286, 74, 66],
   engine: [232, 286, 36, 70],
 };
-const [WIDTH, HEIGHT] = [500, 380];
+const SHORT_PANELS = [84, 158, 82, 84] as const;
+const [WIDTH, HEIGHT] = [500, 362];
 const LINE = { stroke: '#eef4f7', strokeWidth: 1.75 } as const;
 const percent = (value: number, of: number) => `${String((value / of) * 100)}%`;
 const [METAL, DARK, CELL, FOIL] = ['#2c5f92', '#16395d', '#122f4d', '#3d73a8'];
@@ -29,6 +30,7 @@ export function SatelliteDrawing({
   spots,
   chosen,
   now = null,
+  cargo = false,
   onChoose,
 }: {
   parts: Design['parts'];
@@ -36,6 +38,8 @@ export function SatelliteDrawing({
   chosen: string | null;
   /** The spot that a lesson asks for. */
   now?: string | null;
+  /** Something of the client rides along. */
+  cargo?: boolean;
   onChoose: (spot: string) => void;
 }) {
   const covered = parts['cover'] !== undefined;
@@ -62,6 +66,17 @@ export function SatelliteDrawing({
               strokeOpacity={0.45}
             />
           ))}
+        {cargo && (
+          <g>
+            <rect x={218} y={122} width={64} height={38} fill={FOIL} {...LINE} />
+            <path
+              d="M218 122 l64 38 M282 122 l-64 38"
+              stroke="#eef4f7"
+              strokeOpacity={0.6}
+              fill="none"
+            />
+          </g>
+        )}
         {spots.map((spot) => {
           const [place, part] = [PLACES[spot], parts[spot]];
           return place && part !== undefined && <g key={spot}>{draw(part, place)}</g>;
@@ -74,7 +89,8 @@ export function SatelliteDrawing({
         )}
       </svg>
       {spots.map((spot) => {
-        const place = PLACES[spot];
+        // The short panels leave most of their place empty, and the frame stays close to them.
+        const place = parts[spot] === 'fixed-panels' ? SHORT_PANELS : PLACES[spot];
         if (!place) return null;
         const [x, y, w, h] = place;
         return (
@@ -93,7 +109,7 @@ export function SatelliteDrawing({
               height: percent(h, HEIGHT),
             }}
           >
-            {parts[spot] === undefined && (w > 50 ? spotName(spot) : '+')}
+            {parts[spot] === undefined && (w > 50 || h > 60 ? spotName(spot) : '+')}
           </button>
         );
       })}

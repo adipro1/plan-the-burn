@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   dismissLeader,
   headcount,
@@ -9,6 +10,7 @@ import {
   TIRED,
 } from '../../game/company/people.ts';
 import { applicantsFor, GOOD_SIZE, nextStep } from '../../game/company/guide.ts';
+import { workload } from '../../game/company/workshop.ts';
 import { levelOf, officeRoom } from '../../game/company/land.ts';
 import type { Company, TeamName } from '../../game/company/state.ts';
 import { doIt } from '../../state/agencyStore.ts';
@@ -45,7 +47,7 @@ export function PeopleSheet() {
       <p className={used >= room ? '' : 'text-muted'}>
         {used >= room ? text.full : text.desks(used, room)}
       </p>
-      <LetGo />
+      <Change />
     </Sheet>
   );
 }
@@ -87,6 +89,7 @@ function Team({ team, full, asked }: { team: TeamName; full: boolean; asked: boo
       <div className="mt-3 flex items-end justify-between gap-4">
         <Figures label={text.count(teamName(team), have)} have={have} wanted={GOOD_SIZE[team]} />
         {!full &&
+          missing > 0 &&
           (asked ? (
             <MainButton onClick={hire}>{text.hire(pay(MEMBER_SALARY))}</MainButton>
           ) : (
@@ -94,7 +97,13 @@ function Team({ team, full, asked }: { team: TeamName; full: boolean; asked: boo
           ))}
       </div>
       <p className={`mt-2 ${tired >= TIRED ? 'text-danger' : 'text-muted'}`}>
-        {tired >= TIRED ? text.tired : missing > 0 ? text.need(missing) : text.enough}
+        {tired >= TIRED
+          ? workload(company, team) > have
+            ? text.busy
+            : text.tired
+          : missing > 0
+            ? text.need(missing)
+            : text.enough}
       </p>
     </>
   );
@@ -130,29 +139,41 @@ function Figures({ have, wanted, label }: { have: number; wanted: number; label:
   );
 }
 
-function LetGo() {
+/** Hiring more than usual and letting people go, for whoever wants to. */
+function Change() {
   const company = useCompany();
+  const [leaving, setLeaving] = useState<TeamName | null>(null);
+  const full = headcount(company) >= officeRoom(company);
   return (
-    <More label={agencyText.more}>
+    <More label={text.team}>
       <ul>
         {TEAMS.map((team) => {
           const { leader, size } = company.teams[team];
           if (!leader) return null;
+          const name = leaderName(leader.person).split(' ')[0] ?? '';
+          const dismiss = () => {
+            if (leaving !== team) setLeaving(team);
+            else if (doIt(dismissLeader(team))) setLeaving(null);
+          };
           return (
-            <li key={team} className="flex items-center justify-between gap-3 py-1.5">
-              <span>{teamName(team)}</span>
-              <span className="flex gap-2">
+            <Row key={team}>
+              <p className="mb-2">{text.count(teamName(team), people(company, team))}</p>
+              <div className="flex flex-wrap gap-2">
+                {!full && (
+                  <Small onClick={() => doIt(setTeamSize(team, size + 1))}>{text.more}</Small>
+                )}
                 {size > 0 && (
                   <Small onClick={() => doIt(setTeamSize(team, size - 1))}>{text.less}</Small>
                 )}
-                <Small onClick={() => doIt(dismissLeader(team))}>
-                  {text.letGo(leaderName(leader.person).split(' ')[0] ?? '')}
+                <Small onClick={dismiss}>
+                  {leaving === team ? text.sure(name) : text.letGo(name)}
                 </Small>
-              </span>
-            </li>
+              </div>
+            </Row>
           );
         })}
       </ul>
+      <p className="mt-2 text-muted">{text.pay}</p>
     </More>
   );
 }

@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { BUILDINGS, OPENS } from '../../data/company/buildings.ts';
 import { LAST_CHAPTER } from '../../data/company/technologies.ts';
-import { HOME } from '../../data/land.ts';
 import {
   buyPlot,
   nextPlotPrice,
@@ -11,7 +10,7 @@ import {
   upgrade,
 } from '../../game/company/land.ts';
 import { nextStep } from '../../game/company/guide.ts';
-import type { Building, BuildingKind, Company, Level } from '../../game/company/state.ts';
+import type { Building, BuildingKind, Level } from '../../game/company/state.ts';
 import { doIt, open, useAgency } from '../../state/agencyStore.ts';
 import { agencyText, buildingText } from '../../text/agency.ts';
 import { MainButton, SideButton } from '../MainButton.tsx';
@@ -23,16 +22,6 @@ const KINDS = (Object.keys(BUILDINGS) as BuildingKind[]).filter(
   // The ground station only matters from chapter 2 on.
   (kind) => (OPENS[kind] ?? 1) <= LAST_CHAPTER && kind !== 'station',
 );
-
-/** The plot a building goes to if the player has not chosen one: its own place, or a free one. */
-function freePlot(company: Company, kind: BuildingKind): number | null {
-  const free = (plot: number) => !company.buildings.some((one) => one.plot === plot);
-  const home = kind === 'hall' || kind === 'office' ? HOME[kind] : null;
-  if (home !== null && free(home)) return home;
-  const kept = Object.values(HOME) as number[];
-  const all = Array.from({ length: company.plots }, (_, plot) => plot).filter(free);
-  return all.find((plot) => !kept.includes(plot)) ?? all[0] ?? null;
-}
 
 export function BuildSheet({ visit }: { visit: (plot: number) => void }) {
   const company = useCompany();
@@ -47,10 +36,12 @@ export function BuildSheet({ visit }: { visit: (plot: number) => void }) {
   const kinds = KINDS.toSorted((x, y) => rank(x) - rank(y));
   const price = nextPlotPrice(company);
   const place = (kind: BuildingKind) => {
-    const where = plot ?? freePlot(company, kind);
-    if (where === null) return useAgency.setState({ why: 'plot-taken' });
-    if (doIt(placeBuilding(kind, where))) open(null);
-    return undefined;
+    if (plot !== null) {
+      if (doIt(placeBuilding(kind, plot))) open(null);
+    } else if (company.buildings.length >= company.plots) useAgency.setState({ why: 'plot-taken' });
+    else if (company.money < BUILDINGS[kind][1].cost)
+      useAgency.setState({ why: 'not-enough-money' });
+    else open(null, { placing: kind });
   };
   return (
     <Sheet title={agencyText.screens.build}>

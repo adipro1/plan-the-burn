@@ -6,7 +6,6 @@ import { TIRED } from '../../game/company/people.ts';
 import type { Craft, TestKind } from '../../game/company/state.ts';
 import {
   assignCraft,
-  nameOf,
   runTest,
   successRange,
   testOffer,
@@ -17,6 +16,7 @@ import { agencyText, missionText, testText } from '../../text/agency.ts';
 import { MainButton } from '../MainButton.tsx';
 import { million, percent } from '../format.ts';
 import { Designer } from './Designer.tsx';
+import { craftName, jobName } from './names.ts';
 import { Heading, Row, Sheet, Small, useCompany, WorkBar } from './parts.tsx';
 
 const text = agencyText.craft;
@@ -50,7 +50,7 @@ export function CraftSheet() {
             {jobs.map((job) => (
               <Row key={job.id}>
                 <div className="flex items-center justify-between gap-4">
-                  <span className="text-lg font-medium">{missionText(job.mission).name}</span>
+                  <span className="text-lg font-medium">{jobName(job)}</span>
                   <Small onClick={() => open('craft', { designing: job.id })}>{text.design}</Small>
                 </div>
               </Row>
@@ -74,7 +74,7 @@ function OneCraft({ craft }: { craft: Craft }) {
   const left = craft.until === null ? null : craft.until - company.day;
   return (
     <>
-      <p className="text-lg font-medium">{nameOf(company, craft)}</p>
+      <p className="text-lg font-medium">{craftName(company, craft)}</p>
       <p className="flex justify-between gap-4 text-muted">
         <span>
           {craft.stage === 'parts' && left === null ? text.unknown : text.stages[craft.stage]}
@@ -85,7 +85,7 @@ function OneCraft({ craft }: { craft: Craft }) {
         <WorkBar name={`${String(craft.id)} ${craft.stage}`} left={left} />
       )}
       {craft.stage === 'assembly' && company.teams.assembly.tired >= TIRED && (
-        <p className="mt-2 text-danger">{agencyText.people.tired}</p>
+        <p className="mt-2 text-danger">{agencyText.people.busy}</p>
       )}
       {craft.contract === null &&
         openJobs(company).map((job) => (
@@ -108,6 +108,7 @@ function OneCraft({ craft }: { craft: Craft }) {
               <li key={test} className="mt-2 flex items-center justify-between gap-4">
                 <div>
                   <p>{testText(test).name}</p>
+                  <p>{text.testFinds[test]}</p>
                   <p className="text-muted">
                     {typeof possible !== 'string' &&
                       text.test(million(possible.price), possible.days)}
@@ -116,7 +117,9 @@ function OneCraft({ craft }: { craft: Craft }) {
                 {craft.tests.includes(test) ? (
                   <span className="text-muted">{text.tested}</span>
                 ) : (
-                  <Small onClick={() => doIt(runTest(craft.id, test))}>{text.run}</Small>
+                  <Small onClick={() => doIt(runTest(craft.id, test)) && open(null)}>
+                    {text.run}
+                  </Small>
                 )}
               </li>
             ))}

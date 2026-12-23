@@ -27,11 +27,7 @@ export function SmoothPanel() {
   ] as const;
   if (!open)
     return (
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="land-panel min-h-11 px-4 hover:text-plan"
-      >
+      <button type="button" onClick={() => setOpen(true)} className="side-button">
         {text.smooth.open}
       </button>
     );

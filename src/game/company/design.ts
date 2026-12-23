@@ -1,6 +1,7 @@
 import { BODIES } from '../../data/company/bodies.ts';
 import type { BodyInfo } from '../../data/company/bodies.ts';
 import { findMission } from '../../data/company/missions.ts';
+import type { Cargo } from '../../data/company/missions.ts';
 import { PARTS } from '../../data/company/parts.ts';
 import type { PartFunction, PartInfo } from '../../data/company/parts.ts';
 import { newId } from './engine.ts';
@@ -18,12 +19,19 @@ export interface Needs {
   readonly deltaV: number;
   /** km above the ground. */
   readonly altitude: number;
+  /** What the client brings along. */
+  readonly cargo?: Cargo;
 }
 
 /** What the mission of a contract asks for. */
 export function needsOf(mission: string): Needs {
   const found = findMission(mission);
-  return { functions: found.equipment, deltaV: found.deltaV ?? 0, altitude: found.altitude };
+  return {
+    functions: found.equipment,
+    deltaV: found.deltaV ?? 0,
+    altitude: found.altitude,
+    ...(found.cargo && { cargo: found.cargo }),
+  };
 }
 
 /** A body and its parts, saved or not. */
@@ -143,11 +151,11 @@ function misfit({ body, parts }: Plan): Refusal | null {
 export function check(plan: Plan, needs: Needs | null, company: Company): Check {
   const body = BODIES[plan.body];
   if (!body) throw new Error(`There is no body ${plan.body}.`);
-  const numbers = measure(plan, body, needs?.altitude ?? USUAL_ALTITUDE);
+  const numbers = measure(plan, body, needs);
   const problems = [
     ...unknownParts(plan, company),
     ...missingParts(plan, needs),
-    ...weightProblems(plan, body, numbers.mass, company),
+    ...weightProblems(plan, body, numbers.mass, needs, company),
     ...rangeProblem(plan, needs, company),
     ...powerProblems(plan, numbers, needs, company),
     ...radioProblem(plan, needs),
@@ -157,14 +165,14 @@ export function check(plan: Plan, needs: Needs | null, company: Company): Check 
 
 type Numbers = Omit<Check, 'problems'>;
 
-function measure(plan: Plan, body: BodyInfo, altitude: number): Numbers {
+function measure(plan: Plan, body: BodyInfo, needs: Needs | null): Numbers {
   const parts = fitted(plan);
-  const uses = body.uses + sum(parts, (part) => part.uses);
-  const { sunlit, darkHours } = orbit(altitude);
+  const uses = body.uses + sum(parts, (part) => part.uses) + (needs?.cargo?.uses ?? 0);
+  const { sunlit, darkHours } = orbit(needs?.altitude ?? USUAL_ALTITUDE);
   return {
-    mass: massOf(plan),
+    mass: massOf(plan, needs?.cargo),
     price: cents(body.price + sum(parts, (part) => part.price)),
-    deltaV: deltaV(plan),
+    deltaV: deltaV(plan, needs?.cargo),
     power: { makes: sum(parts, (part) => part.makes ?? 0) * sunlit, uses },
     battery: {
       has: sum(parts, (part) => part.stores ?? 0) * BATTERY_USE,
@@ -173,19 +181,19 @@ function measure(plan: Plan, body: BodyInfo, altitude: number): Numbers {
   };
 }
 
-/** kg with full tanks. */
-export function massOf(plan: Plan): number {
-  const dry = itemInfo(plan.body)?.mass ?? 0;
+/** kg with full tanks and with what the client brings along. */
+export function massOf(plan: Plan, cargo?: Cargo): number {
+  const dry = (itemInfo(plan.body)?.mass ?? 0) + (cargo?.mass ?? 0);
   return dry + sum(fitted(plan), (part) => part.mass + (part.propellant ?? 0));
 }
 
 /** The rocket equation, less the fuel that steering uses up. */
-function deltaV(plan: Plan): number {
+function deltaV(plan: Plan, cargo?: Cargo): number {
   const parts = fitted(plan);
   const engine = parts.find((part) => part.function === 'engine');
   const fuel = sum(parts, (part) => part.propellant ?? 0);
   if (!engine?.isp || fuel === 0) return 0;
-  const mass = massOf(plan);
+  const mass = massOf(plan, cargo);
   const exact = parts.some((part) => part.function === 'guidance');
   const useful = 1 - (exact ? WASTE.exact : WASTE.simple);
   return engine.isp * STANDARD_GRAVITY * Math.log(mass / (mass - fuel)) * useful;
@@ -217,13 +225,25 @@ function missingParts(plan: Plan, needs: Needs | null): Problem[] {
     .map((missing) => ({ problem: `no-${missing}`, change: `add-${missing}` }));
 }
 
-function weightProblems(plan: Plan, body: BodyInfo, mass: number, company: Company): Problem[] {
+function weightProblems(
+  plan: Plan,
+  body: BodyInfo,
+  mass: number,
+  needs: Needs | null,
+  company: Company,
+): Problem[] {
   const problems: Problem[] = [];
   if (mass > body.limit) {
-    const fits = (other: Plan) => massOf(other) <= (BODIES[other.body]?.limit ?? 0);
+    const fits = (other: Plan) => massOf(other, needs?.cargo) <= (BODIES[other.body]?.limit ?? 0);
     problems.push({
       problem: 'too-heavy',
-      change: suggest(plan, company, ['small-satellite-light', 'small-tank'], fits, 'remove-part'),
+      change: suggest(
+        plan,
+        company,
+        ['small-satellite-light', 'small-tank', 'rod-antenna', 'small-battery'],
+        fits,
+        'remove-part',
+      ),
     });
   }
   const hall = hallLimit(company);
@@ -234,10 +254,15 @@ function weightProblems(plan: Plan, body: BodyInfo, mass: number, company: Compa
 
 function rangeProblem(plan: Plan, needs: Needs | null, company: Company): Problem[] {
   // Without engine or tank, the missing part is the problem to talk about.
-  if (!needs || deltaV(plan) >= needs.deltaV || !has(plan, 'engine') || !has(plan, 'tank'))
+  if (
+    !needs ||
+    deltaV(plan, needs.cargo) >= needs.deltaV ||
+    !has(plan, 'engine') ||
+    !has(plan, 'tank')
+  )
     return [];
   const better = ['large-tank', 'small-thruster', 'star-tracker', 'small-satellite-light'];
-  const reaches = (other: Plan) => deltaV(other) >= needs.deltaV;
+  const reaches = (other: Plan) => deltaV(other, needs.cargo) >= needs.deltaV;
   return [
     {
       problem: 'not-enough-fuel-range',
@@ -253,8 +278,7 @@ function powerProblems(
   company: Company,
 ): Problem[] {
   const problems: Problem[] = [];
-  const altitude = needs?.altitude ?? USUAL_ALTITUDE;
-  const numbers = (other: Plan) => measure(other, BODIES[other.body]!, altitude);
+  const numbers = (other: Plan) => measure(other, BODIES[other.body]!, needs);
   if (has(plan, 'panel') && power.makes < power.uses) {
     const enough = (other: Plan) => numbers(other).power.makes >= numbers(other).power.uses;
     const change = suggest(plan, company, ['folding-panel'], enough, 'use-less-power');

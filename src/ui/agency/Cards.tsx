@@ -3,10 +3,9 @@ import { EARTH } from '../../data/bodies.ts';
 import { findMission } from '../../data/company/missions.ts';
 import { INSURANCE } from '../../game/company/flight.ts';
 import { openJobs } from '../../game/company/guide.ts';
-import { nameOf } from '../../game/company/workshop.ts';
 import type { FlightReport, Notice } from '../../game/company/state.ts';
 import type { LandStage } from '../../render/land/LandStage.ts';
-import { closeAlert, open, useAgency } from '../../state/agencyStore.ts';
+import { closeAlert, isWaiting, open, useAgency } from '../../state/agencyStore.ts';
 import {
   agencyText,
   faultText,
@@ -16,6 +15,7 @@ import {
 } from '../../text/agency.ts';
 import { MainButton, SideButton } from '../MainButton.tsx';
 import { duration, km, kmPerHour, million } from '../format.ts';
+import { craftName } from './names.ts';
 import { RescueList } from './RescueList.tsx';
 import { Facts, useCompany } from './parts.tsx';
 
@@ -37,7 +37,9 @@ export function AlertCard({ notice }: { notice: Notice }) {
   const { title, text } = noticeText(notice);
   const goOn = () => {
     closeAlert(notice);
-    useAgency.setState({ running: true });
+    const { company } = useAgency.getState();
+    // Time goes on only if there is nothing else for the player to do.
+    useAgency.setState({ running: company !== null && isWaiting(company) });
   };
   const look = {
     'test-done': 'craft',
@@ -48,6 +50,7 @@ export function AlertCard({ notice }: { notice: Notice }) {
   return (
     <Card title={title}>
       <p className="mt-2">{text}</p>
+      {notice.kind === 'milestone-reached' && <ChapterEnd />}
       <div className="mt-5 flex gap-3">
         {screen && (
           <MainButton
@@ -66,6 +69,28 @@ export function AlertCard({ notice }: { notice: Notice }) {
         )}
       </div>
     </Card>
+  );
+}
+
+const count = (list: readonly unknown[]) => String(list.length);
+
+/** What the player has done in this chapter. */
+function ChapterEnd() {
+  const { day, reports, contracts, satellites, name } = useCompany();
+  const text = agencyText.chapter;
+  return (
+    <div className="mt-4">
+      <Facts
+        list={[
+          [text.since(name), agencyText.days(day)],
+          [text.flights, count(reports)],
+          [text.lost, count(reports.filter(({ outcome }) => outcome === 'lost'))],
+          [text.jobs, count(contracts.filter(({ stage }) => stage === 'done'))],
+          [text.own, count(satellites.filter(({ until }) => until > day))],
+        ]}
+      />
+      <p className="mt-4">{text.next}</p>
+    </div>
   );
 }
 
@@ -93,7 +118,7 @@ export function LaunchCard({
   const text = agencyText.launch;
   return (
     <Card title={text.title}>
-      <p className="mt-2">{text.text(craft ? nameOf(company, craft) : '')}</p>
+      <p className="mt-2">{text.text(craft ? craftName(company, craft) : '')}</p>
       <div className="mt-5 flex gap-3">
         <MainButton onClick={onWatch}>{text.watch}</MainButton>
         {/* The first launch is the moment that everything before was for. */}
@@ -137,7 +162,9 @@ export function ResultCard({
             {faultText(fault.kind)}{' '}
             {test && (craft?.tests.includes(test) ? testMissed(test) : testWouldHaveFound(test))}
           </p>
-          <p className="mt-1 text-muted">{text.learned}</p>
+          <p className="mt-1 text-muted">
+            {text.learned} {outcome === 'lost' && text.trust}
+          </p>
         </>
       )}
       {outcome === 'success' && !first && <p className="mt-3">{text.proven}</p>}

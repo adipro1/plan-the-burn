@@ -37,6 +37,9 @@ const STRICT_LATE_DAYS = 10;
 const REPEATED = 0.8;
 const LEAST_DEMAND = 0.5;
 const DEMAND_DAYS = 360;
+/** What new jobs still pay after each lost satellite, and at the least. */
+const LOST_TRUST = 0.88;
+const LEAST_TRUST = 0.6;
 /** What a rescue job pays on top of its advance, M. */
 const RESCUE_REST = 0.6;
 
@@ -290,6 +293,14 @@ export function demand(company: Company, mission: Mission): number {
   ).length;
   return Math.max(LEAST_DEMAND, REPEATED ** delivered);
 }
+/** Clients pay less to an agency that has lost satellites in the last year, as a factor. */
+export const trust = (company: Company): number =>
+  Math.max(
+    LEAST_TRUST,
+    LOST_TRUST **
+      company.reports.filter((r) => r.outcome === 'lost' && r.day > company.day - DEMAND_DAYS)
+        .length,
+  );
 /** The same job in another orbit is still the same job. */
 const jobOf = (key: string) => key.split('-').slice(0, 2).join('-');
 const flownLately = (company: Company, craft: number) =>
@@ -299,15 +310,15 @@ const flownLately = (company: Company, craft: number) =>
 function offerSmall(company: Company): void {
   const possible = MISSIONS.filter((m) => m.type === 'small' && canDo(company, m));
   // The same job twice on the table would be no choice.
-  const open = new Set(openOffers(company).map((contract) => contract.mission));
-  const fresh = possible.filter((m) => !open.has(m.key));
+  const open = new Set(openOffers(company).map((contract) => jobOf(contract.mission)));
+  const fresh = possible.filter((m) => !open.has(jobOf(m.key)));
   const mission = pick(company, fresh.length > 0 ? fresh : possible);
   const client = pick(company, SMALL_CLIENTS);
   const hurry = pick(company, HURRY);
   if (!mission || !client || !hurry) return;
   const [shortest, longest] = PATIENCE;
   const until = company.day + shortest + Math.floor(roll(company) * (longest - shortest + 1));
-  const pay = mission.pay * client.pay * hurry.pay * demand(company, mission);
+  const pay = mission.pay * client.pay * hurry.pay * demand(company, mission) * trust(company);
   offer(company, mission, client.key, pay, mission.days * hurry.days, until);
 }
 

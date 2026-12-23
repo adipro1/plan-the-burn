@@ -13,15 +13,15 @@ import { doIt, open } from '../../state/agencyStore.ts';
 import {
   agencyText,
   changeText,
-  missionText,
   partText,
   problemText,
   spotName,
   supplierText,
 } from '../../text/agency.ts';
 import { MainButton } from '../MainButton.tsx';
-import { kg, metresPerSecond, million } from '../format.ts';
+import { kg, metresPerSecond, million, watts } from '../format.ts';
 import { buildDesign, freshName, priceOfPlan } from './plan.ts';
+import { jobName } from './names.ts';
 import { SatelliteDrawing } from './SatelliteDrawing.tsx';
 import { Bar, Facts, More, Sheet, useCompany } from './parts.tsx';
 
@@ -32,7 +32,6 @@ const ALWAYS: readonly PartFunction[] = ['radio', 'battery', 'panel'];
 /** Builds a satellite for one job, part by part. */
 export function Designer({ contract }: { contract: Contract }) {
   const company = useCompany();
-  const mission = missionText(contract.mission);
   const needs = needsOf(contract.mission);
   const [plan, setPlan] = useState<Plan>(() => firstPlan(company, needs));
   const [name, setName] = useState(() => freshName(company, contract));
@@ -74,7 +73,7 @@ export function Designer({ contract }: { contract: Contract }) {
 
   return (
     <Sheet
-      title={text.for(mission.name)}
+      title={jobName(contract)}
       wide
       foot={
         <>
@@ -91,8 +90,14 @@ export function Designer({ contract }: { contract: Contract }) {
     >
       <div className="grid grid-cols-[1fr_360px] gap-7">
         <div>
-          <div className="blueprint p-5">
-            <SatelliteDrawing parts={plan.parts} spots={spots} chosen={spot} onChoose={setSpot} />
+          <div className="blueprint px-12 py-2">
+            <SatelliteDrawing
+              parts={plan.parts}
+              spots={spots}
+              chosen={spot}
+              onChoose={setSpot}
+              cargo={needs.cargo !== undefined}
+            />
           </div>
           <Numbers numbers={numbers} plan={plan} needs={needs} contract={contract} />
         </div>
@@ -107,6 +112,20 @@ export function Designer({ contract }: { contract: Contract }) {
               onChoose={put}
             />
           )}
+          <fieldset className="mt-7">
+            <legend className="mb-1 text-lg font-medium">{text.supplier}</legend>
+            {(Object.keys(SUPPLIERS) as Supplier[]).map((key) => (
+              <Choice
+                key={key}
+                group="supplier"
+                checked={supplier === key}
+                onChoose={() => setSupplier(key)}
+                name={supplierText(key).name}
+                about={supplier === key ? supplierText(key).text : ''}
+                aside={`${million(priceOfPlan(company, plan, key).total)}, ${agencyText.days(SUPPLIERS[key].days)}`}
+              />
+            ))}
+          </fieldset>
           <More label={text.more}>
             {all.length > needed.length && (
               <label className="flex cursor-pointer items-center gap-3">
@@ -140,20 +159,6 @@ export function Designer({ contract }: { contract: Contract }) {
               </label>
             )}
             <Bodies company={company} plan={plan} onChange={setPlan} />
-            <fieldset className="mt-5">
-              <legend className="font-medium">{text.supplier}</legend>
-              {(Object.keys(SUPPLIERS) as Supplier[]).map((key) => (
-                <Choice
-                  key={key}
-                  group="supplier"
-                  checked={supplier === key}
-                  onChoose={() => setSupplier(key)}
-                  name={supplierText(key).name}
-                  about={supplierText(key).text}
-                  aside={`${million(priceOfPlan(company, plan, key).total)}, ${agencyText.days(SUPPLIERS[key].days)}`}
-                />
-              ))}
-            </fieldset>
             {!twin && (
               <label className="mt-5 block">
                 {text.name}
@@ -196,13 +201,7 @@ function Numbers({
           {kg(numbers.mass)} <span className="text-muted">{text.limit(kg(limit))}</span>
         </span>
       </p>
-      <Bar
-        label={text.weight}
-        value={numbers.mass}
-        mark={limit}
-        most={limit * 1.25}
-        bad={numbers.mass > limit}
-      />
+      <Bar label={text.weight} value={numbers.mass} most={limit} bad={numbers.mass > limit} />
       {needs.deltaV > 0 && (
         <>
           <p className="mt-4 flex justify-between">
@@ -215,14 +214,28 @@ function Numbers({
           <Bar
             label={text.range}
             value={numbers.deltaV}
-            mark={needs.deltaV}
-            most={needs.deltaV * 2}
+            most={needs.deltaV}
             bad={numbers.deltaV < needs.deltaV}
           />
         </>
       )}
       <div className="mt-4">
-        <Facts list={[[text.pays, million(rest)]]} />
+        <Facts
+          list={[
+            ...(needs.cargo
+              ? ([
+                  [
+                    text.cargo,
+                    text.cargoIs(
+                      kg(needs.cargo.mass),
+                      needs.cargo.uses > 0 ? watts(needs.cargo.uses) : '',
+                    ),
+                  ],
+                ] as const)
+              : []),
+            [text.pays, million(rest)],
+          ]}
+        />
       </div>
     </div>
   );

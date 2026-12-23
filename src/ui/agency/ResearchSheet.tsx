@@ -9,7 +9,7 @@ import {
   startResearch,
   stopResearch,
 } from '../../game/company/research.ts';
-import { doIt } from '../../state/agencyStore.ts';
+import { doIt, open } from '../../state/agencyStore.ts';
 import { agencyText, technologyText } from '../../text/agency.ts';
 import { pay } from '../format.ts';
 import { Bar, Heading, More, Row, Sheet, Small, useCompany } from './parts.tsx';
@@ -33,9 +33,9 @@ export function ResearchSheet() {
     (key) => (TECHNOLOGIES[key]?.chapter ?? 9) <= LAST_CHAPTER,
   );
   const running = all.filter((key) => isRunning(company, key));
-  const open = all.filter((key) => !running.includes(key) && !knows(company, key));
-  const next = open.filter((key) => needed.includes(key));
-  const others = open.filter((key) => !needed.includes(key));
+  const unknown = all.filter((key) => !running.includes(key) && !knows(company, key));
+  const next = unknown.filter((key) => needed.includes(key));
+  const others = unknown.filter((key) => !needed.includes(key));
   const known = all.filter((key) => knows(company, key));
   return (
     <Sheet title={agencyText.screens.research}>
@@ -100,19 +100,13 @@ function Idea({ technology: key }: { technology: string }) {
         {running ? (
           <Small onClick={() => doIt(stopResearch(key))}>{text.stop}</Small>
         ) : (
-          <Small disabled={few} onClick={() => doIt(startResearch(key))}>
+          <Small disabled={few} onClick={() => doIt(startResearch(key)) && open(null)}>
             {text.start}
           </Small>
         )}
       </div>
       {running && project && (
-        <Bar
-          label={name}
-          value={project.done}
-          mark={project.needed}
-          most={project.needed}
-          bad={false}
-        />
+        <Bar label={name} value={project.done} most={project.needed} bad={false} />
       )}
     </Row>
   );

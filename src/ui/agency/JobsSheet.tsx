@@ -1,11 +1,12 @@
 import { findMission } from '../../data/company/missions.ts';
-import { openOffers, progress, sign } from '../../game/company/contracts.ts';
+import { ADVANCE, openOffers, progress, sign } from '../../game/company/contracts.ts';
 import { MILESTONE, openJobs } from '../../game/company/guide.ts';
 import { knows } from '../../game/company/research.ts';
 import type { Contract } from '../../game/company/state.ts';
 import { doIt, open } from '../../state/agencyStore.ts';
 import { agencyText, clientName, missionText, technologyText } from '../../text/agency.ts';
 import { million, pay } from '../format.ts';
+import { jobName } from './names.ts';
 import { Heading, Row, Sheet, Small, useCompany } from './parts.tsx';
 
 const text = agencyText.jobs;
@@ -32,7 +33,7 @@ export function JobsSheet() {
                 <Row key={contract.id}>
                   <div className="flex items-center justify-between gap-4">
                     <div>
-                      <p className="text-lg font-medium">{missionText(contract.mission).name}</p>
+                      <p className="text-lg font-medium">{jobName(contract)}</p>
                       <p className={left < 0 ? 'text-danger' : 'text-muted'}>
                         {needed > 1 && `${text.progress(done, needed)}, `}
                         {text.left(left)}
@@ -99,8 +100,15 @@ function Offer({ contract }: { contract: Contract }) {
         <Small onClick={() => doIt(sign(contract.id))}>{text.sign}</Small>
       </div>
       <p className="mt-2">{about}</p>
-      <p className="mt-2 font-medium">{text.pay(million(contract.pay), contract.days)}</p>
-      {mission.flights > 1 && <p>{text.three}</p>}
+      <p className="mt-2 flex justify-between gap-4 font-medium">
+        <span>
+          {(mission.flights > 1 ? text.each : text.pay)(
+            million(contract.pay * ADVANCE),
+            million((contract.pay * (1 - ADVANCE)) / mission.flights),
+          )}
+        </span>
+        <span className="shrink-0 font-normal text-muted">{text.days(contract.days)}</span>
+      </p>
       {mission.ownIncome !== null && <p>{text.keeps(pay(mission.ownIncome))}</p>}
     </Row>
   );
