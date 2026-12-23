@@ -67,8 +67,7 @@ export function Aftermath({
       return setPages(rest);
     }
     useAgency.setState({ result: null });
-    if (!flown)
-      useLand.setState({ flightMood: report.outcome === 'lost' ? 'shocked' : 'cheering' });
+    useLand.setState({ flightMood: report.outcome === 'lost' ? 'shocked' : 'cheering' });
     setTimeout(() => {
       if (useLand.getState().mode === 'land') useLand.setState({ flightMood: null });
     }, TALK_OF_THE_TOWN);

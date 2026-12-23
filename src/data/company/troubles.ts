@@ -71,7 +71,7 @@ export const TROUBLES: Readonly<Record<string, Trouble>> = {
     at: 'low',
     cause: 'cracked-pipe',
     choices: [
-      full('shut', 0.9, 'lost', 'fireball'),
+      full('shut', 0.95, 'lost', 'fireball'),
       full('push', 0.76, 'lost', 'fireball'),
       safe('throttle', 0.97, 'fireball'),
     ],
@@ -83,7 +83,7 @@ export const TROUBLES: Readonly<Record<string, Trouble>> = {
     cause: 'loose-strut',
     helps: 'shaking',
     choices: [
-      full('soften', 0.89, 'lost', 'breakup'),
+      full('soften', 0.94, 'lost', 'breakup'),
       full('push', 0.79, 'lost', 'breakup'),
       safe('crawl', 0.97, 'breakup'),
     ],
@@ -93,7 +93,7 @@ export const TROUBLES: Readonly<Record<string, Trouble>> = {
     from: 'rocket',
     at: 'fairing',
     cause: 'dead-bolt',
-    choices: [full('fire', 0.89, 'lost', 'tumble'), full('swing', 0.82, 'lost', 'tumble')],
+    choices: [full('fire', 0.94, 'lost', 'tumble'), full('swing', 0.82, 'lost', 'tumble')],
     idle: idle(0.6, 'lost', 'tumble'),
   },
   'rough-engine': {
@@ -101,7 +101,7 @@ export const TROUBLES: Readonly<Record<string, Trouble>> = {
     at: 'climb',
     cause: 'bad-injector',
     choices: [
-      full('restart', 0.88, 'lost', 'burst'),
+      full('restart', 0.93, 'lost', 'burst'),
       full('push', 0.77, 'lost', 'burst'),
       safe('gentle', 0.97, 'burst'),
     ],

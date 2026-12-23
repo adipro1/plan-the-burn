@@ -438,7 +438,6 @@ export const flightText = {
     timer: 'Time left to decide',
     says: (name: string, share: string) => `${name} says ${share}`,
     sure: 'Certain',
-    said: (choice: string) => `You said: ${choice.charAt(0).toLowerCase()}${choice.slice(1)}`,
   },
   replay: 'Replay',
   skipReplay: 'Enough',

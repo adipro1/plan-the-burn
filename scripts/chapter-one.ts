@@ -17,6 +17,7 @@ import type { Change } from '../src/game/company/engine.ts';
 import { launch } from '../src/game/company/flight.ts';
 import { levelOf, officeRoom, placeBuilding } from '../src/game/company/land.ts';
 import { fixedCosts, monthlyIncome, rescueOptions, takeRescue } from '../src/game/company/money.ts';
+import type { RescueOption } from '../src/game/company/money.ts';
 import { headcount, hireLeader, setTeamSize, TEAMS } from '../src/game/company/people.ts';
 import { canStart, knows, startResearch } from '../src/game/company/research.ts';
 import type {
@@ -206,8 +207,11 @@ function signJobs(now: Now, style: Style, attempt: Attempt): void {
 function askForHelp(now: Now, attempt: Attempt): void {
   if (working(now()).some(({ stage }) => stage !== 'ready')) return;
   const options = rescueOptions(now());
+  // Without the hall nothing could ever be built again.
+  const isHall = (one: RescueOption) =>
+    one.kind === 'sell' && now().buildings.find(({ id }) => id === one.building)?.kind === 'hall';
   const help = ['contract', 'sell'].flatMap(
-    (way) => options.find(({ kind }) => kind === way) ?? [],
+    (way) => options.find((one) => one.kind === way && !isHall(one)) ?? [],
   )[0];
   if (help) attempt(takeRescue(help));
 }

@@ -4,7 +4,7 @@ import { massOf } from '../../game/company/design.ts';
 import type { Company, FlightPlan, FlightReport } from '../../game/company/state.ts';
 import type { LandStage } from '../../render/land/LandStage.ts';
 import { type Fate, QUIET } from '../../render/land/fate.ts';
-import { answerFlight, beginFlight, endFlight, useAgency } from '../../state/agencyStore.ts';
+import { answerFlight, beginFlight, endFlight } from '../../state/agencyStore.ts';
 import { useLand } from '../../state/landStore.ts';
 import { LEADERS } from '../../data/company/leaders.ts';
 import { agencyText, leaderName } from '../../text/agency.ts';
@@ -67,6 +67,3 @@ export function speaker(company: Company): { portrait: string; name: string; sho
   const name = leaderName(person);
   return { portrait, name, short: name.split(' ')[0] ?? name };
 }
-
-/** The agency as it is while the rocket flies. */
-export const flightCompany = () => useAgency.getState().after ?? useAgency.getState().company;

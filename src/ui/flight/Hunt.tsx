@@ -89,7 +89,7 @@ export function Hunt({
           </div>
           {photo && <Note line={words.note} />}
         </div>
-        <div className="suspects">
+        <div className="suspects" data-right={guess === guilty}>
           {suspects.map((part) => (
             <button
               key={part}

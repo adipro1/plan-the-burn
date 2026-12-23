@@ -79,7 +79,9 @@ export class LaunchView {
   #smokePuffs: Puffs | null = null;
   #clouds: Clouds | null = null;
   #ascent: Ascent | null = null;
-  #shots: Shot[] = [];
+  #shots: readonly Shot[] = [];
+  /** All views of a flight that goes well. */
+  #whole: readonly Shot[] = [];
   #mirror: Texture | null = null;
   #smokeTime = Number.NaN;
   /** The rocket already stands on its pad for the view of the land. */
@@ -137,8 +139,7 @@ export class LaunchView {
     this.asksAt = fate.answered ? Infinity : this.troubleAt;
     this.lossAt = lossAt(fate, events);
     this.launcher.mishap = this.#mishap();
-    this.#shots = this.#shots.filter((shot) => !this.#lossShots.includes(shot));
-    this.#lossShots = [];
+    this.#shots = this.#whole;
     this.bangs = [];
     const { ending } = fate;
     const at = this.lossAt;
@@ -156,8 +157,8 @@ export class LaunchView {
       SPEED.add(this.#foot(this.state(at + 0.5), PLACE));
     }
     blast.set(ending, SPOT, SPEED, state.lean);
-    this.#lossShots = lossShots(ending, at, this.#shots, blast);
-    this.#shots = [...this.#shots, ...this.#lossShots];
+    const before = this.#whole.filter(({ from }) => from < at);
+    this.#shots = [...before, ...lossShots(ending, at, before, blast)];
     const again = replayAt(ending, at) + REPLAY_LEAD;
     if (ending === 'fireball')
       this.bangs = [
@@ -170,7 +171,6 @@ export class LaunchView {
         { at: again + 0.4, loud: 0.45, slow: true },
       ];
   }
-  #lossShots: Shot[] = [];
 
   /** How the trouble looks from outside. */
   #mishap(): Mishap {
@@ -206,7 +206,7 @@ export class LaunchView {
 
   async load(gl: WebGLRenderer): Promise<void> {
     this.#ascent = planAscent(RENTED_ROCKET, LOOK_TEST_FLIGHT);
-    this.#shots = launchShots(this.#ascent);
+    this.#shots = this.#whole = launchShots(this.#ascent);
     const [a, b, cloudsA, cloudsB] = await Promise.all([
       loadPicture('smoke-a', { flip: true }),
       loadPicture('smoke-b', { flip: true }),
@@ -241,8 +241,7 @@ export class LaunchView {
     if (wanted === this.#planned) return;
     this.#planned = wanted;
     this.#ascent = planAscent(RENTED_ROCKET, { ...LOOK_TEST_FLIGHT, payload, altitude });
-    this.#shots = launchShots(this.#ascent);
-    this.#lossShots = [];
+    this.#shots = this.#whole = launchShots(this.#ascent);
     this.#smokeTime = Number.NaN;
     this.#resting = false;
   }

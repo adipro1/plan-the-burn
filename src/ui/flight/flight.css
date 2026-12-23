@@ -555,6 +555,11 @@
   background: #5a2622;
   box-shadow: 0 0 0 3px var(--alarm);
 }
+.suspects[data-right='true'] .suspect[data-fate='guilty'] {
+  background: #17473a;
+  box-shadow: 0 0 0 3px var(--go);
+  --alarm: var(--go);
+}
 .suspect[data-fate='guilty']::after {
   content: '';
   position: absolute;

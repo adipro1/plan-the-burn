@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { LandStage } from '../../render/land/LandStage.ts';
+import { isBlast } from '../../render/land/fate.ts';
 import { flightNow, useLand } from '../../state/landStore.ts';
 import { agencyText } from '../../text/agency.ts';
 import { landText as text } from '../../text/land.ts';
@@ -22,6 +23,12 @@ export function FlightNumbers({ stage }: { stage: LandStage }) {
   const replay = useRef<HTMLParagraphElement>(null);
   const caption = useLand((s) => s.caption);
   const asking = useLand((s) => s.asking);
+  const mood = useLand((s) => s.flightMood);
+  const { fate, troubleAt, ascent } = stage.launch;
+  const upThere =
+    caption === null
+      ? fate.answered && !asking && troubleAt > ascent.events.release && troubleAt < Infinity
+      : AT_THE_END.includes(caption);
 
   useEffect(() => {
     let known: unknown = null;
@@ -57,7 +64,7 @@ export function FlightNumbers({ stage }: { stage: LandStage }) {
       const { outcome: end, flightMood } = useLand.getState();
       const { events } = launch.ascent;
       const certain = t > events.release + (launch.troubleAt > events.release ? 10.5 : 8);
-      const mood = lost
+      const feeling = lost
         ? 'shocked'
         : certain
           ? end === 'lost'
@@ -66,7 +73,7 @@ export function FlightNumbers({ stage }: { stage: LandStage }) {
           : t < 0
             ? 'waiting'
             : 'flying';
-      if (mood !== flightMood) useLand.setState({ flightMood: mood });
+      if (feeling !== flightMood) useLand.setState({ flightMood: feeling });
     };
     write();
     const timer = setInterval(write, 100);
@@ -98,7 +105,11 @@ export function FlightNumbers({ stage }: { stage: LandStage }) {
       <Trouble stage={stage} />
       <div className="absolute right-4 bottom-4" hidden={asking}>
         <SideButton onClick={() => stage.skip()}>
-          {caption !== null && AT_THE_END.includes(caption) ? agencyText.goOn : text.launch.skip}
+          {mood === 'shocked' && isBlast(stage.launch.fate.ending)
+            ? flightText.skipReplay
+            : upThere
+              ? agencyText.goOn
+              : text.launch.skip}
         </SideButton>
       </div>
     </>

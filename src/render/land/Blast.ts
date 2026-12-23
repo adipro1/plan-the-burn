@@ -60,7 +60,7 @@ interface Cloud extends Puff {
 
 const STEP = 1 / 30;
 const GRAVITY = 9.81;
-const LARGE = 34;
+const LARGE = 40;
 const SPARKS = 90;
 const PIECES = LARGE + SPARKS;
 /** Balls of fire and smoke at the same time. The trail of the rocket needs room too. */
@@ -178,7 +178,7 @@ export class Blast {
     this.#mesh.frustumCulled = false;
     this.#mesh.renderOrder = 4;
     this.#wave = new Mesh(
-      new IcosahedronGeometry(1, 5),
+      new IcosahedronGeometry(1, 12),
       new ShaderMaterial({
         uniforms: { color: { value: new Color(1, 1, 1) }, power: { value: 0 } },
         vertexShader: WAVE_VERTEX,
@@ -267,7 +267,7 @@ export class Blast {
     const speed = this.#second ? this.#noseSpeed : this.#speed;
     for (let i = 0; i < count; i++) {
       const way = ball(random, WAY);
-      const push = (thin || 190 * share) * (0.35 + 0.65 * random()) * (thin ? 2.2 : 1);
+      const push = (thin || 330 * share) * (0.35 + 0.65 * random()) * (thin ? 2.2 : 1);
       this.clouds.push({
         x: from.x + way.x * 5 * share,
         y: from.y + way.y * 5 * share,
@@ -284,8 +284,8 @@ export class Blast {
         first: 4 + random() * 6,
         age: 0,
         life: thin ? 0.7 + 0.8 * random() : 11 + 10 * random(),
-        from: thin ? 1.2 : 7 * share,
-        to: thin ? 11 : (19 + 22 * random()) * share,
+        from: thin ? 1.2 : 11 * share,
+        to: thin ? 11 : (30 + 32 * random()) * share,
         brake: thin ? 0 : 2.9,
         rise: thin ? 0 : 9 + 6 * random(),
         strength: thin ? 0.5 : 0.96,
@@ -405,7 +405,8 @@ export class Blast {
     const far = way.length();
     if (far < gap || now > 14) return;
     last.copy(at);
-    this.#puff(at, size, {
+    // Fast pieces drop their smoke further apart, so each ball has to be larger.
+    this.#puff(at, size * (1 + 0.0042 * speed.length()) * (0.8 + 0.4 * this.#random()), {
       vx: speed.x * 0.1,
       vy: speed.y * 0.1,
       vz: speed.z * 0.1,
@@ -452,7 +453,7 @@ export class Blast {
     const flashing = this.#flash;
     flashing.visible = flash > 0.01;
     flashing.position.copy(again > 0 && again < 2 ? nose.at : this.at);
-    set(flashing.material, 'power', flash * (space ? 2.4 : 4.5));
+    set(flashing.material, 'power', flash * (space ? 2.4 : this.#kind === 'breakup' ? 1.6 : 4.5));
     set(flashing.material, 'size', space ? 30 : 300);
     set(flashing.material, 'least', 0.05);
     // It lights the pad and the smoke for as long as the fuel burns.

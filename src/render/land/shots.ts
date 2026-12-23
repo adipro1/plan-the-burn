@@ -269,7 +269,7 @@ export function lossShots(
         exposure: 0.42,
         aim: (camera, { share }) => {
           // From a boat off the island.
-          EYE.set(spot.x + mix(430, 340, share), 34, spot.z + mix(420, 470, share));
+          EYE.set(spot.x + mix(300, 230, share), 60, spot.z + mix(290, 330, share));
           LOOK.copy(middle).y += 10;
           put(camera, EYE, LOOK, mix(40, 46, share));
         },
@@ -293,9 +293,11 @@ export function lossShots(
         ...again,
         place: 'land',
         exposure: 0.44,
-        aim: (camera, { share }) => {
-          LOOK.copy(middle);
-          around(mix(170, 300, share), mix(-0.7, -0.35, share), mix(-0.3, -0.16, share));
+        aim: (camera, { t, share, at: foot, nose }) => {
+          // Along with the rocket, and then with what is left of it.
+          if (t < at) LOOK.copy(foot).addScaledVector(nose, 35);
+          else LOOK.copy(middle);
+          around(mix(230, 420, share), mix(-0.7, -0.35, share), mix(-0.3, -0.16, share));
           put(camera, EYE, LOOK, 52);
         },
       },

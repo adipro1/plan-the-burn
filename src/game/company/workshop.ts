@@ -51,7 +51,7 @@ const PARTS_QUALITY: Readonly<Record<Difficulty, number>> = { easy: 0.7, normal:
 /** How far off the estimate of hidden faults may be, both ways. */
 const DOUBT = 0.4;
 /** What sensible answers to trouble in flight do on average. A test measures these again. */
-export const ON_THE_WAY = { saved: 0.17, spoiled: 0.03 } as const;
+export const ON_THE_WAY = { saved: 0.17, spoiled: 0.02 } as const;
 const QUIET = { saved: 0, spoiled: 0 } as const;
 
 /** Working days of a solid small team for each part, and for preparing a design that is new. */
