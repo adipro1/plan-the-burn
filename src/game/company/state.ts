@@ -58,6 +58,14 @@ export interface Design {
   flown: number;
 }
 
+/** What stands in the workshop for a job and is not ordered yet. */
+export interface Draft {
+  readonly body: string;
+  readonly parts: Readonly<Record<string, string>>;
+  /** Who delivers what, by spot, and `body` for the body. Whatever is not named is standard. */
+  readonly suppliers: Readonly<Record<string, Supplier>>;
+}
+
 export interface Fault {
   /** Key in the list of faults. */
   readonly kind: string;
@@ -68,6 +76,16 @@ export interface Fault {
   found: boolean;
 }
 export type TestKind = 'shaking' | 'vacuum' | 'firing';
+/** `hard` goes beyond what a launch does. It finds more, but can break a part that was fine. */
+export type TestStrength = 'normal' | 'hard';
+/** What a test showed, for the screen on which the player watches it. */
+export interface TestResult {
+  readonly test: TestKind;
+  readonly strength: TestStrength;
+  readonly found: readonly { readonly kind: string; readonly part: string }[];
+  /** A good part that was too weak for a hard test. */
+  readonly broke: string | null;
+}
 /** A fault that a craft could have. This is what the player's estimate is made of. */
 export interface Risk {
   readonly kind: string;
@@ -90,6 +108,9 @@ export interface Craft {
   /** The player does not see faults that are not found. */
   faults: Fault[];
   tests: TestKind[];
+  /** The tests that were done harder than needed. Older saves have none. */
+  hard?: TestKind[];
+  lastTest?: TestResult;
   insured: boolean;
   /** Everything spent on it so far, M. */
   cost: number;
@@ -216,4 +237,6 @@ export interface Company {
   rescue: boolean;
   calendar: Appointment[];
   notices: Notice[];
+  /** Unfinished satellites by the number of their contract. Older saves have none. */
+  drafts?: Record<string, Draft>;
 }

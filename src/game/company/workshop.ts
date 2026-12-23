@@ -12,7 +12,8 @@ import type { Change, Handlers, Refusal } from './engine.ts';
 import { levelOf } from './land.ts';
 import { careful, strength } from './people.ts';
 import { scientistsBusy } from './research.ts';
-import { buy, cannotBuy, cents, priceOf, SUPPLIERS } from './shop.ts';
+import { buy, cannotBuy, cents, priceOf, supplierOf, SUPPLIERS } from './shop.ts';
+import type { Suppliers } from './shop.ts';
 import type {
   Company,
   Craft,
@@ -22,6 +23,7 @@ import type {
   Supplier,
   TeamName,
   TestKind,
+  TestStrength,
 } from './state.ts';
 
 export interface TestInfo {
@@ -39,6 +41,15 @@ const TEST_PRICE = 0.05;
 const RENTED = { price: 0.1, moreDays: 7 } as const;
 /** Chance that a test finds a fault of its kind. */
 export const FINDS = 0.65;
+/** A test beyond what a launch does: what it finds, and what it may cost. */
+export const HARD = {
+  finds: 0.85,
+  /** Chance that it breaks a part that was fine. */
+  breaks: 0.2,
+  /** Days and share of the normal price for a new one. */
+  days: 5,
+  price: 0.5,
+} as const;
 
 /** Factor on hidden faults for a design that has flown. */
 const PROVEN = 0.5;
@@ -73,7 +84,7 @@ const CREW = {
 export function startCraft(
   designId: number,
   contractId: number | null,
-  supplier: Supplier = 'standard',
+  suppliers: Suppliers = 'standard',
 ): Change {
   return (company) => {
     const design = findDesign(company, designId);
@@ -82,22 +93,27 @@ export function startCraft(
     const why = unfit(company, design, contractId);
     if (why) return why;
 
-    const keys = [design.body, ...Object.values(design.parts)];
+    const wanted = [['body', design.body], ...Object.entries(design.parts)] as const;
     const taken: StockItem[] = [];
-    const missing: string[] = [];
-    for (const key of keys) {
+    const missing: { key: string; supplier: Supplier }[] = [];
+    for (const [spot, key] of wanted) {
       const item = looseItem(company, key, taken);
       if (item) taken.push(item);
-      else missing.push(key);
+      else missing.push({ key, supplier: supplierOf(suppliers, spot) });
     }
-    const closed = missing.map((key) => cannotBuy(company, key)).find((reason) => reason !== null);
+    const closed = missing
+      .map(({ key }) => cannotBuy(company, key))
+      .find((reason) => reason !== null);
     if (closed) return closed;
-    const price = missing.reduce((sum, key) => sum + priceOf(key, supplier), 0);
+    const price = missing.reduce((sum, { key, supplier }) => sum + priceOf(key, supplier), 0);
     if (company.money < price) return 'not-enough-money';
 
     const id = newId(company);
     for (const item of taken) item.craft = id;
-    const items = [...taken, ...missing.map((key) => buy(company, key, supplier, id))];
+    const items = [
+      ...taken,
+      ...missing.map(({ key, supplier }) => buy(company, key, supplier, id)),
+    ];
     company.crafts.push({
       id,
       design: designId,
@@ -217,19 +233,31 @@ export function testOffer(
   return { price: cents(worth * RENTED.price), days: days + RENTED.moreDays, rented: true };
 }
 
-export function runTest(craftId: number, test: TestKind): Change {
+/**
+ * Tests a craft. What the test shows is known at once, and the days that it costs are for setting
+ * up and for repairs. Another test can follow while the craft is still on the bench.
+ */
+export function runTest(
+  craftId: number,
+  test: TestKind,
+  strength: TestStrength = 'normal',
+): Change {
   return (company) => {
     const craft = findCraft(company, craftId);
     if (!craft) return 'unknown-craft';
-    if (craft.stage !== 'ready') return 'craft-not-ready';
+    if (craft.stage !== 'ready' && craft.stage !== 'testing') return 'craft-not-ready';
     if (craft.tests.includes(test)) return 'already-tested';
     const offer = testOffer(company, craft, test);
     if (typeof offer === 'string') return offer;
     if (company.money < offer.price) return 'not-enough-money';
     book(company, 'tests', -offer.price);
     craft.cost = cents(craft.cost + offer.price);
+    const broke = shake(company, craft, test, strength);
+    craft.until =
+      Math.max(company.day, craft.stage === 'testing' ? (craft.until ?? 0) : 0) +
+      offer.days +
+      (broke === null ? 0 : HARD.days);
     craft.stage = 'testing';
-    craft.until = company.day + offer.days;
     schedule(company, craft.until, `test-${test}`, craft.id);
     return null;
   };
@@ -254,17 +282,60 @@ export const workshopHandlers: Handlers = {
   'test-firing': (company, about) => endTest(company, about, 'firing'),
 };
 
-/** The team repairs what the test has found, so a found fault no longer matters in flight. */
+/** Throws the dice of a test. Returns the good part that broke, if one did. */
+function shake(
+  company: Company,
+  craft: Craft,
+  test: TestKind,
+  strength: TestStrength,
+): string | null {
+  craft.tests.push(test);
+  if (strength === 'hard') craft.hard = [...(craft.hard ?? []), test];
+  const found: { kind: string; part: string }[] = [];
+  for (const fault of craft.faults) {
+    if (fault.found || FAULTS[fault.kind]?.test !== test || roll(company) >= finds(craft, test))
+      continue;
+    fault.found = true;
+    found.push({ kind: fault.kind, part: fault.part });
+  }
+  const broke =
+    strength === 'hard' && roll(company) < HARD.breaks
+      ? breakOne(
+          company,
+          craft,
+          found.map(({ part }) => part),
+        )
+      : null;
+  craft.lastTest = { test, strength, found, broke };
+  return broke;
+}
+
+/** A part that was fine did not stand the test. A new one costs a little. */
+function breakOne(company: Company, craft: Craft, spared: readonly string[]): string | null {
+  const parts = itemsOf(company, craft)
+    .map((item) => item.part)
+    .filter((part) => PARTS[part] !== undefined && !spared.includes(part));
+  const broke = parts[Math.floor(roll(company) * parts.length)];
+  if (broke === undefined) return null;
+  // The spare part is on credit if the last money went into the test, so nobody gets stuck here.
+  const price = Math.min(company.money, cents(priceOf(broke, 'standard') * HARD.price));
+  book(company, 'tests', -price);
+  craft.cost = cents(craft.cost + price);
+  return broke;
+}
+
+/** Chance that a test of this craft has found a fault of its kind. */
+const finds = (craft: Craft, test: TestKind): number =>
+  craft.hard?.includes(test) ? HARD.finds : FINDS;
+
+/** The team has repaired what the test has found, so a found fault no longer matters in flight. */
 function endTest(company: Company, about: number, test: TestKind): void {
   const craft = findCraft(company, about);
   if (craft?.stage !== 'testing') return;
-  let found = 0;
-  for (const fault of craft.faults) {
-    if (fault.found || FAULTS[fault.kind]?.test !== test || roll(company) >= FINDS) continue;
-    fault.found = true;
-    found += 1;
-  }
-  craft.tests.push(test);
+  // In saves from before the test bench, the dice were still to be thrown.
+  if (!craft.tests.includes(test)) shake(company, craft, test, 'normal');
+  if (craft.until !== null && craft.until > company.day) return;
+  const found = craft.lastTest?.found.length ?? 0;
   craft.stage = 'ready';
   craft.until = null;
   const values = { craft: craft.id, design: nameOf(company, craft), test, found };
@@ -346,8 +417,11 @@ export function successRange(company: Company, craft: Craft): readonly [low: num
       continue;
     }
     // A test that found nothing makes the fault less likely, but does not rule it out.
-    const missed = 1 - FINDS;
-    const left = craft.tests.includes(test) ? (likely * missed) / (1 - likely * FINDS) : likely;
+    const chanceToFind = finds(craft, test);
+    const missed = 1 - chanceToFind;
+    const left = craft.tests.includes(test)
+      ? (likely * missed) / (1 - likely * chanceToFind)
+      : likely;
     safe *= 1 - left * chance;
   }
   // The fewer faults can be left, the closer together the two ends are.

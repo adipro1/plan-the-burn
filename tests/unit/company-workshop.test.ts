@@ -283,3 +283,113 @@ it('ignores entries about things that are gone', () => {
   for (const [type, handler] of Object.entries(handlers))
     expect(() => handler(start(), 12345), type).not.toThrow();
 });
+
+describe('a supplier for each part', () => {
+  it('orders every part where the player wants it, and the rest as usual', () => {
+    const company = ready();
+    const begun = must(
+      company,
+      startCraft(designId(company), 500, { body: 'premium', battery: 'budget' }),
+    );
+    const from = Object.fromEntries(begun.stock.map((item) => [item.part, item.supplier]));
+    expect(from).toEqual({
+      'small-satellite': 'premium',
+      'rod-antenna': 'standard',
+      'small-battery': 'budget',
+      'fixed-panels': 'standard',
+    });
+    expect(company.money - begun.money).toBeCloseTo(0.5 * 1.5 + 0.28 + 0.12 * 0.75 + 0.25);
+    // The slowest part decides when the crew can begin.
+    expect(craftOf(begun).until).toBe(28);
+  });
+
+  it('puts the risk where the cheap part is', () => {
+    const company = ready();
+    const built = advance(
+      must(company, startCraft(designId(company), 500, { antenna: 'budget' })),
+      200,
+      handlers,
+    );
+    const usual = build(ready());
+    const likely = (one: Company, part: string) =>
+      craftOf(one)
+        .risks.filter((risk) => risk.part === part)
+        .reduce((sum, risk) => sum + risk.likely, 0);
+    expect(likely(built, 'rod-antenna')).toBeCloseTo(likely(usual, 'rod-antenna') * 1.5);
+    expect(likely(built, 'small-battery')).toBeCloseTo(likely(usual, 'small-battery'));
+  });
+});
+
+describe('the test bench', () => {
+  it('shows at once what a test finds, and the repairs take the days', () => {
+    const built = build(ready());
+    const shaken = must(built, runTest(craftOf(built).id, 'shaking'));
+    expect(craftOf(shaken)).toMatchObject({ stage: 'testing', until: built.day + 14 });
+    const { found } = craftOf(shaken).lastTest!;
+    expect(found).toHaveLength(craftOf(shaken).faults.filter((fault) => fault.found).length);
+    const done = advance(shaken, 400, handlers);
+    expect(craftOf(done)).toMatchObject({ stage: 'ready', until: null });
+    expect(craftOf(done).faults).toEqual(craftOf(shaken).faults);
+  });
+
+  it('lets a second test follow while the craft is on the bench', () => {
+    const built = build(ready({ buildings: [...ready().buildings, centre] }));
+    const { id } = craftOf(built);
+    const both = must(must(built, runTest(id, 'shaking')), runTest(id, 'vacuum'));
+    expect(craftOf(both).until).toBe(built.day + 7 + 14);
+    const half = advance(both, built.day + 10, handlers);
+    expect(craftOf(half).stage).toBe('testing');
+    const done = advance(both, 400, handlers);
+    expect(done.day).toBe(built.day + 21);
+    expect(craftOf(done)).toMatchObject({ stage: 'ready', tests: ['shaking', 'vacuum'] });
+  });
+
+  it('finds more when it is hard, but sometimes breaks a good part', () => {
+    let [normal, hard, broke, days] = [0, 0, 0, 0];
+    for (let i = 0; i < 1500; i++) {
+      const built = build(ready({ dice: i * 104729 }));
+      const { id } = craftOf(built);
+      normal += craftOf(must(built, runTest(id, 'shaking'))).lastTest!.found.length;
+      const after = craftOf(must(built, runTest(id, 'shaking', 'hard')));
+      hard += after.lastTest!.found.length;
+      expect(after.lastTest!.found.map(({ part }) => part)).not.toContain(after.lastTest!.broke);
+      if (after.lastTest!.broke === null) continue;
+      broke += 1;
+      days = after.until! - built.day;
+      expect(after.cost).toBeGreaterThan(craftOf(built).cost * 1.1);
+    }
+    expect(hard).toBeGreaterThan(normal * 1.2);
+    expect(broke / 1500).toBeGreaterThan(0.15);
+    expect(broke / 1500).toBeLessThan(0.25);
+    expect(days).toBe(14 + 5);
+  });
+
+  it('makes the player surer when it was hard', () => {
+    const built = build(ready());
+    const { id } = craftOf(built);
+    const after = (strength: 'normal' | 'hard') =>
+      middle(must(built, runTest(id, 'shaking', strength)));
+    // With the same faults found, a hard test leaves less room for hidden ones.
+    const [a, b] = [
+      must(built, runTest(id, 'shaking')),
+      must(built, runTest(id, 'shaking', 'hard')),
+    ];
+    if (craftOf(a).lastTest!.found.length === craftOf(b).lastTest!.found.length)
+      expect(after('hard')).toBeGreaterThan(after('normal'));
+    expect(after('normal')).toBeGreaterThan(middle(built));
+  });
+
+  it('finishes a test that an older save had begun', () => {
+    const built = build(ready());
+    const old = structuredClone(built);
+    Object.assign(craftOf(old), { stage: 'testing', until: old.day + 3 });
+    old.calendar.push({
+      id: 99999,
+      day: old.day + 3,
+      type: 'test-shaking',
+      about: craftOf(old).id,
+    });
+    const done = advance(old, 400, handlers);
+    expect(craftOf(done)).toMatchObject({ stage: 'ready', tests: ['shaking'] });
+  });
+});

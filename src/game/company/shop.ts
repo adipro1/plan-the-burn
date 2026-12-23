@@ -38,6 +38,11 @@ export const itemInfo = (key: string): Item | undefined => PARTS[key] ?? BODIES[
 export const priceOf = (key: string, supplier: Supplier): number =>
   cents((itemInfo(key)?.price ?? 0) * SUPPLIERS[supplier].price);
 
+/** One supplier for everything, or one for each spot of a design and for its `body`. */
+export type Suppliers = Supplier | Readonly<Partial<Record<string, Supplier>>>;
+export const supplierOf = (suppliers: Suppliers, spot: string): Supplier =>
+  typeof suppliers === 'string' ? suppliers : (suppliers[spot] ?? 'standard');
+
 /** Whole credits, as in the books. */
 export const cents = (amount: number): number => Math.round(amount * 1e6) / 1e6;
 

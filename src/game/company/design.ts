@@ -240,7 +240,16 @@ function weightProblems(
       change: suggest(
         plan,
         company,
-        ['small-satellite-light', 'small-tank', 'rod-antenna', 'small-battery'],
+        [
+          'small-satellite-light',
+          'small-tank',
+          'rod-antenna',
+          'small-battery',
+          'wide-camera',
+          'catch-net',
+          'fixed-panels',
+          'ship-receiver',
+        ],
         fits,
         'remove-part',
       ),
@@ -281,12 +290,16 @@ function powerProblems(
   const numbers = (other: Plan) => measure(other, BODIES[other.body]!, needs);
   if (has(plan, 'panel') && power.makes < power.uses) {
     const enough = (other: Plan) => numbers(other).power.makes >= numbers(other).power.uses;
-    const change = suggest(plan, company, ['folding-panel'], enough, 'use-less-power');
-    problems.push({ problem: 'not-enough-power', change });
+    const swaps = ['folding-panel', ...HUNGRY];
+    const change = suggest(plan, company, swaps, enough, 'use-less-power');
+    // Better panels would help too, but nobody here knows how to build them yet.
+    const later = !canUse(company, 'folding-panel') && enough(withItem(plan, 'folding-panel'));
+    const or = later && change !== 'use-less-power' ? '-or-research-panels' : '';
+    problems.push({ problem: 'not-enough-power', change: change + or });
   }
   if (has(plan, 'battery') && battery.has < battery.needs) {
     const enough = (other: Plan) => numbers(other).battery.has >= numbers(other).battery.needs;
-    const change = suggest(plan, company, ['large-battery'], enough, 'use-less-power');
+    const change = suggest(plan, company, ['large-battery', ...HUNGRY], enough, 'use-less-power');
     problems.push({ problem: 'battery-too-small', change });
   }
   return problems;
@@ -299,7 +312,18 @@ function radioProblem(plan: Plan, needs: Needs | null): Problem[] {
   return [{ problem: 'radio-too-weak', change: 'use-strong-antenna' }];
 }
 
-/** The first swap that the player can make today and that really solves the problem. */
+/** What needs less power than its rival. */
+const HUNGRY = ['rod-antenna', 'wide-camera', 'ship-receiver'];
+
+const canUse = (company: Company, key: string): boolean => {
+  const needs = itemInfo(key)?.needs ?? null;
+  return needs === null || knows(company, needs);
+};
+
+/**
+ * A swap that the player can make today and that really solves the problem. If one is not enough,
+ * it is the first of the fewest that solve it together.
+ */
 function suggest(
   plan: Plan,
   company: Company,
@@ -307,11 +331,35 @@ function suggest(
   solves: (plan: Plan) => boolean,
   otherwise: string,
 ): string {
-  const found = swaps.find((key) => {
-    const needs = itemInfo(key)?.needs ?? null;
-    return (needs === null || knows(company, needs)) && solves(withItem(plan, key));
-  });
-  return found === undefined ? otherwise : `use-${found}`;
+  const possible = swaps.filter(
+    (key) => canUse(company, key) && !sameDesign(withItem(plan, key), plan) && replaces(plan, key),
+  );
+  const works = (from: Plan, left: number, start: number): string | undefined =>
+    possible.find((key, at) => {
+      if (at < start) return false;
+      const next = withItem(from, key);
+      return left === 1 ? solves(next) : works(next, left - 1, at + 1) !== undefined;
+    });
+  for (let count = 1; count <= possible.length; count++) {
+    const found = works(plan, count, 0);
+    if (found !== undefined) return `use-${found}`;
+  }
+  return otherwise;
+}
+
+/** Whether a part takes the place of another one. Only better steering is worth adding. */
+const replaces = (plan: Plan, key: string): boolean => {
+  const part = PARTS[key];
+  return !part || part.function === 'guidance' || has(plan, part.function);
+};
+
+/** The parts and bodies that solve a problem, so that the workshop can point at them. */
+export function helpers(change: string): string[] {
+  const [, verb = '', what = ''] = /^(use|add)-(.+?)(?:-or-research-panels)?$/.exec(change) ?? [];
+  if (verb === 'use') return itemInfo(what) ? [what] : [];
+  return Object.entries(PARTS)
+    .filter(([, part]) => part.function === what)
+    .map(([key]) => key);
 }
 
 /** The plan with another body, or with a part in the spot made for it. */

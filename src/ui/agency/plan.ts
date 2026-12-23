@@ -2,13 +2,14 @@ import { missionText } from '../../text/agency.ts';
 import { sameDesign, saveDesign } from '../../game/company/design.ts';
 import type { Plan } from '../../game/company/design.ts';
 import type { Change } from '../../game/company/engine.ts';
-import { itemInfo, priceOf } from '../../game/company/shop.ts';
-import type { Company, Contract, Supplier } from '../../game/company/state.ts';
+import { priceOf, supplierOf, SUPPLIERS } from '../../game/company/shop.ts';
+import type { Suppliers } from '../../game/company/shop.ts';
+import type { Company, Contract } from '../../game/company/state.ts';
 import { startCraft } from '../../game/company/workshop.ts';
 
 /** Orders a satellite. A design that is already known is used again, so that it counts as proven. */
 export const buildDesign =
-  (plan: Plan, name: string, contract: number, supplier: Supplier): Change =>
+  (plan: Plan, name: string, contract: number, suppliers: Suppliers): Change =>
   (company) => {
     let id = company.designs.find((design) => sameDesign(design, plan))?.id;
     if (id === undefined) {
@@ -16,7 +17,7 @@ export const buildDesign =
       if (why) return why;
       id = company.designs.at(-1)?.id ?? 0;
     }
-    return startCraft(id, contract, supplier)(company);
+    return startCraft(id, contract, suppliers)(company);
   };
 
 export function freshName(company: Company, contract: Contract): string {
@@ -27,16 +28,20 @@ export function freshName(company: Company, contract: Contract): string {
   return `${mission} ${String(n)}`;
 }
 
-/** What still has to be bought from a supplier, less what is already in the store. */
-export function priceOfPlan(company: Company, plan: Plan, supplier: Supplier) {
+/** What still has to be bought, less what is already in the store, and when the last part comes. */
+export function priceOfPlan(company: Company, plan: Plan, suppliers: Suppliers) {
   const loose = company.stock.filter((item) => item.craft === null).map((item) => item.part);
-  let [total, stored] = [0, 0];
-  for (const key of [plan.body, ...Object.values(plan.parts)]) {
+  let [total, stored, days] = [0, 0, 0];
+  for (const [spot, key] of [['body', plan.body], ...Object.entries(plan.parts)] as const) {
     const at = loose.indexOf(key);
     if (at >= 0) {
       loose.splice(at, 1);
       stored += 1;
-    } else if (itemInfo(key)) total += priceOf(key, supplier);
+      continue;
+    }
+    const supplier = supplierOf(suppliers, spot);
+    total += priceOf(key, supplier);
+    days = Math.max(days, SUPPLIERS[supplier].days);
   }
-  return { total, stored };
+  return { total, stored, days };
 }
