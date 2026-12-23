@@ -24,7 +24,7 @@ jobs:
     timeout-minutes: 15
     environment:
       name: github-pages
-      url: ${{ steps.pages.outputs.page_url }}
+      url: https://adipro1.github.io/plan-the-burn/
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -39,5 +39,18 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
-      - id: pages
+      # GitHub sometimes needs a while before it finds what was just uploaded, so there are
+      # several tries.
+      - id: first
+        continue-on-error: true
+        uses: actions/deploy-pages@v5
+      - if: ${{ steps.first.outcome == 'failure' }}
+        run: sleep 120
+      - id: second
+        if: ${{ steps.first.outcome == 'failure' }}
+        continue-on-error: true
+        uses: actions/deploy-pages@v5
+      - if: ${{ steps.second.outcome == 'failure' }}
+        run: sleep 300
+      - if: ${{ steps.second.outcome == 'failure' }}
         uses: actions/deploy-pages@v5
