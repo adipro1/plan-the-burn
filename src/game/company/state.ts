@@ -1,3 +1,5 @@
+import type { Ending } from '../../data/company/troubles.ts';
+
 /**
  * The whole agency as plain data. It can be saved as text at any moment, and the same state with
  * the same actions always gives the same result. Money is in millions of credits (M), time in
@@ -78,6 +80,21 @@ export interface Risk {
   /** Chance that it then shows in flight. */
   readonly chance: number;
 }
+/** All the dice of one flight, thrown before lift-off. The player's answer is added when it is given. */
+export interface FlightPlan {
+  /** The hidden fault that shows. */
+  readonly fault: Fault | null;
+  /** Key in the list of troubles, or null for a quiet flight. */
+  readonly trouble: string | null;
+  /** The real chance of every answer, and what the crew says. */
+  readonly options: readonly {
+    readonly key: string;
+    readonly chance: number;
+    readonly says: number;
+  }[];
+  readonly dice: number;
+  choice: string | null;
+}
 export interface Craft {
   readonly id: number;
   readonly design: number;
@@ -93,6 +110,8 @@ export interface Craft {
   insured: boolean;
   /** Everything spent on it so far, M. */
   cost: number;
+  /** Known from the launch day on. */
+  flight?: FlightPlan;
 }
 
 export interface Contract {
@@ -140,6 +159,16 @@ export interface FlightReport {
   /** The test that would have found it. */
   readonly test: TestKind | null;
   readonly pay: number;
+  /** What happened on the way and what was done about it. Older saves do not have these. */
+  readonly trouble?: string;
+  readonly choice?: string;
+  readonly ending?: Ending;
+  /** What was broken: a fault of the satellite, or something on the rocket. */
+  readonly cause?: string;
+  /** Something was really wrong, and the answer saved the flight. */
+  readonly saved?: boolean;
+  /** Whether the player found the cause of a loss. */
+  readonly solved?: 'right' | 'wrong' | 'skipped';
 }
 
 /** Something the player should hear about. `stop` ends fast-forward. */

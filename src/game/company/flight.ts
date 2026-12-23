@@ -3,14 +3,15 @@ import { findMission } from '../../data/company/missions.ts';
 import { PARTS } from '../../data/company/parts.ts';
 import { settle } from './contracts.ts';
 import { findDesign, sameDesign } from './design.ts';
-import { book, newId, roll, schedule, tell } from './engine.ts';
+import { book, newId, schedule, tell } from './engine.ts';
 import type { Change, Handlers } from './engine.ts';
+import { crewChoice, endOf, planFlight } from './flightPlan.ts';
 import { controlRoom, levelOf } from './land.ts';
 import { relieve } from './money.ts';
 import { learn } from './people.ts';
 import { useData as shareData } from './research.ts';
 import { cents } from './shop.ts';
-import type { Company, Craft, Design, Fault, Outcome } from './state.ts';
+import type { Company, Craft, Design, FlightPlan, FlightReport, Outcome } from './state.ts';
 import { findCraft, nameOf } from './workshop.ts';
 
 /** M for a place on another company's rocket. */
@@ -86,24 +87,15 @@ export const flightHandlers: Handlers = {
   flight(company, about) {
     const craft = findCraft(company, about);
     if (craft?.stage !== 'waiting') return;
-    // Key calls come in here later: the craft then stays in the stage `flying`, time stops for a
-    // decision, and `land` runs with the answer. The dice below stay the same.
-    land(company, craft, decidingFault(company, craft));
+    // The dice may have been thrown on the evening before, and the player may have answered.
+    const plan = craft.flight ?? planFlight(company, craft);
+    land(company, craft, plan, plan.choice ?? crewChoice(plan));
   },
 };
 
-/**
- * Throws the dice for every fault that nobody has found. A fault that ends the mission counts
- * more than one that only harms it.
- */
-function decidingFault(company: Company, craft: Craft): Fault | null {
-  const shown = craft.faults.filter((fault) => !fault.found && roll(company) < fault.chance);
-  return shown.find((fault) => FAULTS[fault.kind]?.severity === 'lost') ?? shown[0] ?? null;
-}
-
 /** Everything that follows from the result of a flight. */
-function land(company: Company, craft: Craft, fault: Fault | null): void {
-  const outcome: Outcome = fault === null ? 'success' : (FAULTS[fault.kind]?.severity ?? 'lost');
+function land(company: Company, craft: Craft, plan: FlightPlan, answer: string): void {
+  const { outcome, ending, fault, cause: broken, saved } = endOf(plan, answer);
   const mission = company.contracts.find((one) => one.id === craft.contract)?.mission;
   const design = findDesign(company, craft.design);
   craft.stage = 'gone';
@@ -125,7 +117,13 @@ function land(company: Company, craft: Craft, fault: Fault | null): void {
 
   const test = fault ? (FAULTS[fault.kind]?.test ?? null) : null;
   // The report also makes this fault rarer in later crafts: the workshop counts the reports.
-  company.reports.push({ craft: craft.id, day: company.day, outcome, fault, test, pay });
+  const story: Partial<FlightReport> = {
+    ending,
+    ...(plan.trouble !== null && { trouble: plan.trouble, choice: answer }),
+    ...(broken !== null && { cause: broken }),
+    ...(saved && { saved }),
+  };
+  company.reports.push({ craft: craft.id, day: company.day, outcome, fault, test, pay, ...story });
   const cause = fault && test ? { fault: fault.kind, part: fault.part, test } : {};
   const values = { craft: craft.id, design: nameOf(company, craft), pay, ...cause };
   tell(company, `flight-${outcome}`, values, true);

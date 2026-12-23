@@ -293,13 +293,16 @@ export function demand(company: Company, mission: Mission): number {
   ).length;
   return Math.max(LEAST_DEMAND, REPEATED ** delivered);
 }
+/** How much a loss still counts once the player has found out why it happened. */
+const EXPLAINED = { right: 0.5, wrong: 0.75, skipped: 1 } as const;
 /** Clients pay less to an agency that has lost satellites in the last year, as a factor. */
 export const trust = (company: Company): number =>
   Math.max(
     LEAST_TRUST,
     LOST_TRUST **
-      company.reports.filter((r) => r.outcome === 'lost' && r.day > company.day - DEMAND_DAYS)
-        .length,
+      company.reports
+        .filter((r) => r.outcome === 'lost' && r.day > company.day - DEMAND_DAYS)
+        .reduce((sum, r) => sum + EXPLAINED[r.solved ?? 'skipped'], 0),
   );
 /** The same job in another orbit is still the same job. */
 const jobOf = (key: string) => key.split('-').slice(0, 2).join('-');
