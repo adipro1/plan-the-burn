@@ -7,6 +7,7 @@ import { useGame } from '../state/gameStore.ts';
 import { useSave } from '../state/storage.ts';
 import { en } from '../text/en.ts';
 import { km, precise } from './format.ts';
+import { isRisky } from './words.ts';
 
 /** Help for a player who has not touched the control after this long, s. */
 const HELP_AFTER = 9;
@@ -30,7 +31,7 @@ function talkAboutJob(radio: Radio, now: number, flights: number): void {
     if (mission.placedBurn !== undefined) return;
     if (burns.length === 0 && now > HELP_AFTER) radio.say('first-burn', calls['first-burn']);
     const { misses, verdict } = plannedOutcome;
-    if (verdict === 'good' && !problem) {
+    if (verdict === 'good' && !problem && !isRisky(useFlight.getState())) {
       const down = mission.standard.goal.lowest.from === -Infinity;
       radio.say(
         down ? 'on-target-down' : 'on-target',
@@ -61,6 +62,7 @@ function talkAboutJob(radio: Radio, now: number, flights: number): void {
     const { verdict } = flownOutcome;
     if (verdict === 'good') radio.say('job-good', calls['job-good']);
     else if (verdict === 'falls') radio.say('job-falls', calls['job-falls']);
+    else if (flown.over) radio.say('job-shallow', calls['job-shallow']);
     else if (flown.propellantLeft < 1) radio.say('job-empty', calls['job-empty']);
     else if (verdict === 'too-low') radio.say('job-low', calls['job-low']);
     else radio.say('job-high', calls['job-high']);

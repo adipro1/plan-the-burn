@@ -39,6 +39,8 @@ const EDGE = 28;
 const SHORTEST_PULL = 44;
 /** Room a label needs, CSS pixels. */
 const LABEL = 140;
+/** Share of the width that the left panel of headquarters covers. */
+const HOME_PANEL = 0.27;
 
 /**
  * Moves page elements to places in the 3D scene, every frame and without React.
@@ -173,7 +175,9 @@ export function Markers({
       const length = Math.hypot(outX, outY) || 1;
       // On a small planet a label beside it would cover it.
       element.toggleAttribute('data-small', length < SMALL_PLANET);
-      element.style.setProperty('--out-x', (outX / length).toFixed(3));
+      // At headquarters a label turns to the other side before it would slide under a panel.
+      const hidden = atHome && outX < 0 && x < size.width * HOME_PANEL + LABEL;
+      element.style.setProperty('--out-x', hidden ? '1' : (outX / length).toFixed(3));
       element.style.setProperty('--out-y', (outY / length).toFixed(3));
     }
   });

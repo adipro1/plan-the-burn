@@ -9,7 +9,7 @@ import { passage } from '../game/plan.ts';
 import { en } from '../text/en.ts';
 import { MainButton, SideButton } from './MainButton.tsx';
 import { duration, metresPerSecond } from './format.ts';
-import { planWords } from './words.ts';
+import { isRisky, planWords } from './words.ts';
 
 // What the player can do never changes, so nothing has to watch it.
 const { addBurn, commit, carryOn, select, setPush, removeBurn, placeBurn } = useFlight.getState();
@@ -20,7 +20,7 @@ export function BurnPlanner() {
   const selected = useFlight((s) => s.selected);
   const started = useFlight((s) => s.started);
   const correcting = useFlight((s) => s.correcting);
-  const good = useFlight((s) => s.plannedOutcome.verdict === 'good' && !s.problem);
+  const good = useFlight((s) => s.plannedOutcome.verdict === 'good' && !s.problem && !isRisky(s));
   const blocked = useFlight((s) => s.problem !== null);
   const words = useFlight(planWords);
   const left = useFlight(({ setup: { craft }, planned }) =>

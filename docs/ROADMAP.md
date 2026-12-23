@@ -3,7 +3,7 @@
 One phase at a time. A phase is finished when its checks pass **and** Adi has said OK.
 The full description is in [SPEC.md](SPEC.md), section 13.
 
-**Now:** Phase 3 is built, and its graphics and film were rebuilt after the first preview. It waits for its OK. Phases 0, 1 and 2 are approved.
+**Now:** Phase 4 is built and waits for its OK. Phases 0 to 3 are approved. Adi changed the order after Phase 3: the agency came forward, so phases 4 to 7 differ from the spec.
 
 ## Phase 0: Foundation
 
@@ -31,15 +31,15 @@ Section 4 complete: real Earth, launch cinematic, team, first debrief, phone ver
 
 _I check:_ I give the link to three people who don't play space games and watch without helping. We fix what confuses them.
 
-## Phase 4: Vehicle lab and Mission 2
+## Phase 4: Your space agency
 
-Parts, live performance, multi-burn planning, `npm run balance`.
+Headquarters, contracts with standard and ambitious terms, budgets, research, scoring, saves, history texts, the 3D workshop, planning with several burns, corrections in flight, Mission 2, `npm run balance`.
 
-_I check:_ did I understand why my first craft couldn't do it?
+_I check:_ does it feel like running my own agency and building my own spacecraft? Did I understand why my first craft couldn't do Mission 2?
 
 ## Phase 5: Things go wrong
 
-Guidance errors, corrections, failures, the full debrief with ghost paths.
+Part failures and reliability, the full debrief with ghost paths.
 
 _I check:_ after failing, do I know why, and do I want to try again?
 
@@ -49,9 +49,9 @@ Gravity hand-off in the interface, long time acceleration, camera across the ful
 
 _I check:_ does arriving at the Moon give me goosebumps?
 
-## Phase 7: The agency
+## Phase 7: The whole way
 
-Headquarters, contracts with standard and ambitious terms, research, scoring, saves, history texts.
+What came forward into Phase 4 is played as one piece and balanced again with failures and the Moon.
 
 _I check:_ play from the start to the Moon in one go.
 

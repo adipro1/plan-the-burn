@@ -69,7 +69,7 @@ export function Headquarters() {
         <Footer />
       </section>
       <div />
-      <section className="side side-right pointer-events-auto flex min-h-0 flex-col">
+      <section className="side side-right pointer-events-auto relative flex min-h-0 flex-col">
         {view === 'jobs' ? <Job /> : <ResearchDetail id={node} />}
       </section>
     </div>
@@ -98,7 +98,7 @@ function Row({
       type="button"
       aria-pressed={chosen}
       onClick={onClick}
-      className={`flex w-full items-baseline gap-4 rounded-sm px-3 text-left hover:bg-text/5 aria-pressed:bg-text/10 ${dim ? 'text-muted' : ''} ${tight ? 'py-1.5' : 'py-3'}`}
+      className={`flex w-full items-baseline gap-4 rounded-sm px-3 text-left hover:bg-text/5 aria-pressed:bg-text/10 ${dim ? 'text-muted' : ''} ${tight ? 'py-1.5' : 'py-3 [@media(max-height:720px)]:py-2'}`}
     >
       <span className="flex-1">
         <span className="block font-medium">{title}</span>
@@ -197,7 +197,7 @@ function Job() {
       <PartPicture
         slot="payload"
         part={job.id}
-        className="mx-auto mt-2 size-[clamp(5rem,20vh,12rem)]"
+        className="mx-auto mt-2 size-[clamp(5rem,20vh,12rem)] [@media(max-height:720px)]:float-right [@media(max-height:720px)]:m-0 [@media(max-height:720px)]:ml-3 [@media(max-height:720px)]:size-20"
       />
       <p className="mt-2">{words.goal}</p>
       <p className="mt-2 text-sm text-muted">{words.brief}</p>
@@ -207,12 +207,12 @@ function Job() {
             {value}
           </Fact>
         ))}
-        <Fact label={text.payload}>{kg(job.payload)}</Fact>
-        <Fact label={text.need}>{metresPerSecond(job.need)}</Fact>
         <Fact label={text.budget}>{text.credits(terms.cap)}</Fact>
         <Fact label={text.pays}>
           {text.paysPoints(pointsFor(job, ambitious, 0), pointsFor(job, ambitious, 100))}
         </Fact>
+        <Fact label={text.payload}>{kg(job.payload)}</Fact>
+        <Fact label={text.need}>{metresPerSecond(job.need)}</Fact>
       </dl>
       {results[job.id] && (
         <details className="mt-8 border-t border-muted/25 pt-3 text-sm">

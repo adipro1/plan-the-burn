@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { findMission } from '../../src/data/missions.ts';
 import { type Design, GUIDANCE } from '../../src/data/parts.ts';
-import { typicalMiss } from '../../src/game/miss.ts';
+import { confidence, typicalMiss } from '../../src/game/miss.ts';
 import { missionSetup } from '../../src/game/mission.ts';
 import { toNode } from '../../src/game/plan.ts';
 import { solve } from '../../src/game/solve.ts';
@@ -45,5 +45,32 @@ describe('the typical miss', () => {
     expect(of('basic')?.miss).toBeGreaterThan(1000);
     expect(of('advanced')?.miss).toBeLessThan(250);
     expect(of('basic')?.allowed).toBe(500);
+  });
+});
+
+describe('how sure a plan is', () => {
+  const sweep = findMission('clean-sweep');
+  const higher = findMission('higher-ground');
+  const of = (mission: typeof sweep, lowest: number, highest: number) =>
+    confidence(mission, { ...strong, guidance: 'basic' }, mission.standard.goal, {
+      verdict: 'good',
+      lowest,
+      highest,
+      misses: [],
+    });
+
+  it('warns when the usual error is larger than the room that is left', () => {
+    expect(of(sweep, 56, 600)).toMatchObject({ kind: 'risky', best: 30 });
+    expect(of(higher, 778, 800)).toMatchObject({ kind: 'risky', best: 800 });
+  });
+
+  it('says how far a safe plan is from the best height', () => {
+    expect(of(higher, 792, 793)).toMatchObject({ kind: 'near', off: 8, best: 800 });
+    expect(of(higher, 799, 800).kind).toBe('exact');
+    expect(of(sweep, 31, 600).kind).toBe('exact');
+  });
+
+  it('asks for a correction when better aim would not help', () => {
+    expect(of(findMission('fixed-star'), 35786, 35786).kind).toBe('coarse');
   });
 });

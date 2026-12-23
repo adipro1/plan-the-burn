@@ -1,5 +1,6 @@
 import { EARTH } from '../data/bodies.ts';
 import type { Goal, Mission, Range } from '../data/missions.ts';
+import type { Outcome } from './mission.ts';
 import { type Design, GUIDANCE } from '../data/parts.ts';
 
 export interface TypicalMiss {
@@ -42,4 +43,41 @@ function slip(at: number, before: number, after: number, share: number): number 
   const a = (at + after) / 2;
   const deltaV = Math.abs(speed(after) - speed(before));
   return ((4 * a * a * speed(after)) / EARTH.mu) * deltaV * share;
+}
+
+/** A plan this close to the best height, as a share of the room around it, needs no advice. */
+const CLOSE_ENOUGH = 0.12;
+
+/** How good a plan is that reaches the goal, before any engine has fired. */
+export type Confidence =
+  | { readonly kind: 'exact' }
+  /** It will probably work, but another height would be better, km. */
+  | { readonly kind: 'near'; readonly off: number; readonly best: number }
+  /** So close to the limit that the usual error can spoil it. Aiming better helps. */
+  | { readonly kind: 'risky'; readonly miss: number; readonly best: number }
+  /** The guidance is too coarse for this job. It takes a correction, however well it is aimed. */
+  | { readonly kind: 'coarse'; readonly miss: number };
+
+export function confidence(
+  mission: Mission,
+  design: Design,
+  goal: Goal,
+  outcome: Outcome,
+): Confidence {
+  const usual = typicalMiss(mission, design, goal);
+  if (usual && usual.miss > usual.allowed) return { kind: 'coarse', miss: usual.miss };
+  let worst = { off: 0, share: 0, best: 0, room: Infinity };
+  for (const end of ['highest', 'lowest'] as const) {
+    const { from, to, best: wanted } = goal[end];
+    if (!Number.isFinite(to)) continue;
+    const off = Math.abs(outcome[end] - wanted);
+    const share = off / (to - wanted);
+    const room = Math.min(to - outcome[end], outcome[end] - from);
+    if (share >= worst.share) worst = { off, share, best: wanted, room };
+  }
+  if (usual && usual.miss > worst.room)
+    return { kind: 'risky', miss: usual.miss, best: worst.best };
+  return worst.share > CLOSE_ENOUGH
+    ? { kind: 'near', off: worst.off, best: worst.best }
+    : { kind: 'exact' };
 }

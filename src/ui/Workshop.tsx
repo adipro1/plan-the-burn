@@ -204,57 +204,58 @@ function Numbers() {
   const expensive = result.cost > cap;
   const weak = result.deltaV < result.need;
   return (
-    <section
-      aria-label={text.numbers}
-      className="side side-right relative flex min-h-0 flex-col overflow-y-auto p-7 pt-20"
-    >
-      <Bar
-        label={text.deltaV}
-        value={text.deltaVOf(metresPerSecond(result.deltaV), metresPerSecond(result.need))}
-        share={result.deltaV / result.need}
-        mark
-        bad={weak}
-        large
-      />
-      <Bar
-        label={text.mass}
-        value={text.of(kg(result.loadedMass), kg(result.maxLoadedMass))}
-        share={result.loadedMass / result.maxLoadedMass}
-        bad={heavy}
-      />
-      <Bar
-        label={text.cost}
-        value={text.of(en.headquarters.credits(result.cost), en.headquarters.credits(cap))}
-        share={result.cost / cap}
-        bad={expensive}
-      />
-      <dl className="mt-1 text-sm">
-        <Line label={text.burnTime}>{duration(result.burnTime)}</Line>
-        <Line label={text.error}>
-          {percent(guidance.cutoff)}, {degrees(guidance.pointing)}
-        </Line>
-        {expected && (
-          <>
-            <Line label={text.miss}>
-              <span className={inexact ? 'text-danger' : ''}>{km(expected.miss)}</span>
-            </Line>
-            <Line label={text.missAllowed}>{km(expected.allowed)}</Line>
-          </>
-        )}
-        <Line label={text.power}>
-          {Number.isFinite(result.endurance) ? duration(result.endurance) : en.parts.powerEndless}
-        </Line>
-      </dl>
-      <p className="mt-6 min-h-18" aria-live="polite" data-testid="advice">
-        <Advice result={result} inexact={inexact} />
-      </p>
-      <div className="mt-2 flex flex-wrap gap-3">
-        <MainButton onClick={fly} disabled={!canFly(result)} quiet={weak}>
-          {text.fly}
-        </MainButton>
-        <SideButton onClick={goToHeadquarters}>{text.back}</SideButton>
+    <section aria-label={text.numbers} className="side side-right relative flex min-h-0 flex-col">
+      <div className="min-h-0 flex-1 overflow-y-auto p-7 pt-20 pb-4">
+        <Bar
+          label={text.deltaV}
+          value={text.deltaVOf(metresPerSecond(result.deltaV), metresPerSecond(result.need))}
+          share={result.deltaV / result.need}
+          mark
+          bad={weak}
+          large
+        />
+        <Bar
+          label={text.mass}
+          value={text.of(kg(result.loadedMass), kg(result.maxLoadedMass))}
+          share={result.loadedMass / result.maxLoadedMass}
+          bad={heavy}
+        />
+        <Bar
+          label={text.cost}
+          value={text.of(en.headquarters.credits(result.cost), en.headquarters.credits(cap))}
+          share={result.cost / cap}
+          bad={expensive}
+        />
+        <dl className="mt-1 text-sm">
+          <Line label={text.burnTime}>{duration(result.burnTime)}</Line>
+          <Line label={text.error}>
+            {percent(guidance.cutoff)}, {degrees(guidance.pointing)}
+          </Line>
+          {expected && (
+            <>
+              <Line label={text.miss}>
+                <span className={inexact ? 'text-danger' : ''}>{km(expected.miss)}</span>
+              </Line>
+              <Line label={text.missAllowed}>{km(expected.allowed)}</Line>
+            </>
+          )}
+          <Line label={text.power}>
+            {Number.isFinite(result.endurance) ? duration(result.endurance) : en.parts.powerEndless}
+          </Line>
+        </dl>
+        <Equation />
       </div>
-      <Equation />
+      <div className="border-t border-muted/20 px-7 py-5">
+        <p className="mb-4" aria-live="polite" data-testid="advice">
+          <Advice result={result} inexact={inexact} />
+        </p>
+        <div className="flex flex-wrap gap-3">
+          <MainButton onClick={fly} disabled={!canFly(result)} quiet={weak}>
+            {text.fly}
+          </MainButton>
+          <SideButton onClick={goToHeadquarters}>{text.back}</SideButton>
+        </div>
+      </div>
     </section>
   );
 }

@@ -26,6 +26,7 @@ export const SPEAKERS = {
   'job-low': 'reyes',
   'job-high': 'reyes',
   'job-empty': 'brandt',
+  'job-shallow': 'reyes',
 } as const satisfies Record<string, Speaker>;
 
 export type Moment = keyof typeof SPEAKERS;

@@ -58,7 +58,13 @@ export function JobResult() {
     >
       <div className="max-w-prose flex-1 basis-72">
         <h2 ref={heading} tabIndex={-1} className="text-xl font-medium outline-none">
-          {score ? text.jobGood : outcome.verdict === 'falls' ? text.jobFalls : text.jobMissed}
+          {score
+            ? text.jobGood
+            : outcome.verdict === 'falls'
+              ? text.jobFalls
+              : flown.over
+                ? text.jobShallow
+                : text.jobMissed}
         </h2>
         <p className="mt-1 text-muted">
           {empty
@@ -66,6 +72,7 @@ export function JobResult() {
             : mayCorrect
               ? text.jobMissedWhy(words, metresPerSecond(left))
               : words}{' '}
+          {!score && flown.over && outcome.verdict !== 'falls' && text.jobShallowWhy}
           {score && weakest && score.total < 95 && advice(weakest, goal, outcome)}
         </p>
       </div>

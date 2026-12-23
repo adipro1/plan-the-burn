@@ -1,4 +1,5 @@
 import type { Goal, Range } from '../data/missions.ts';
+import { confidence } from '../game/miss.ts';
 import type { Outcome } from '../game/mission.ts';
 import type { FlightStore } from '../state/flightStore.ts';
 import { en } from '../text/en.ts';
@@ -39,6 +40,15 @@ export function outcomeWords(outcome: Outcome, goal: Goal, minutes: number): str
   return words(en.goal[miss.end], km(outcome[miss.end]), km(best), km(Math.max(1, off)));
 }
 
+/** A plan that works on paper but that a usual error would spoil. */
+export function isRisky({ mission, design, terms, plannedOutcome, started }: FlightStore): boolean {
+  return (
+    started === 0 &&
+    plannedOutcome.verdict === 'good' &&
+    confidence(mission, design, terms.goal, plannedOutcome).kind === 'risky'
+  );
+}
+
 /** One sentence on where the plan leads, or what is wrong with it. */
 export function planWords(store: FlightStore): string {
   const { problem, planned, plannedOutcome, terms, burns, design } = store;
@@ -50,5 +60,18 @@ export function planWords(store: FlightStore): string {
   if (planned.burns.some((burn) => burn.ranOut)) return planner.empties;
   const last = burns.findIndex(({ time }) => design.power === 'battery' && time > 12 * 3600);
   if (last >= 0) return planner.noPower(last + 1);
-  return outcomeWords(plannedOutcome, terms.goal, Math.round(planned.end.t / 60));
+  const words = outcomeWords(plannedOutcome, terms.goal, Math.round(planned.end.t / 60));
+  if (plannedOutcome.verdict !== 'good' || store.started > 0) return words;
+  // Before the first burn there is still time to aim better.
+  const sure = confidence(store.mission, design, terms.goal, plannedOutcome);
+  switch (sure.kind) {
+    case 'exact':
+      return words;
+    case 'near':
+      return planner.verdicts.near(words, km(Math.max(1, sure.off)), km(sure.best));
+    case 'risky':
+      return planner.verdicts.risky(km(sure.miss), km(sure.best));
+    case 'coarse':
+      return planner.verdicts.coarse(km(sure.miss));
+  }
 }

@@ -126,8 +126,8 @@ export function FleetMarkers() {
   const { highest } = job.standard.goal;
   return (
     <>
-      <div className="marker text-muted" data-marker="home-goal" hidden>
-        <span className="mark-label text-xs">
+      <div className="marker" data-marker="home-goal" hidden>
+        <span className="mark-label rounded-sm bg-ground/70 px-1 text-xs">
           {en.headquarters.goalAt(km(Number.isFinite(highest.to) ? highest.best : 60))}
         </span>
       </div>
@@ -141,7 +141,9 @@ export function FleetMarkers() {
           <svg viewBox="-8 -8 16 16" className="mark size-3.5 fill-text stroke-ground stroke-3">
             <circle r="6" paintOrder="stroke" />
           </svg>
-          <span className="mark-label text-xs">{en.missions[id].name}</span>
+          <span className="mark-label rounded-sm bg-ground/70 px-1 text-xs">
+            {en.missions[id].name}
+          </span>
         </div>
       ))}
     </>

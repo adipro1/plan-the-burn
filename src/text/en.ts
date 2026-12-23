@@ -52,6 +52,8 @@ export const en = {
       'job-good': 'Right where they wanted it. Good work.',
       'job-falls': 'We lost it to the air. The spacecraft is easy to build again.',
       'job-low': 'Below the line, but it holds. With propellant left, one more burn can fix it.',
+      'job-shallow':
+        'It came in too flat for the client. Push harder next time, and aim for 30 km.',
       'job-empty':
         'The tank is dry, so this is where it stays. It needs a bigger tank or a better engine.',
       'job-high': 'Above the line, but it holds. With propellant left, one more burn can fix it.',
@@ -131,7 +133,7 @@ export const en = {
       goal: 'Reach a round orbit at 35 786 km, where a satellite stays above one place.',
       client: 'Halden Broadcasting',
       brief:
-        'Nobody expects a small agency to get there. It takes more than ten times the Δv of anything you have flown, so it takes research.',
+        'Nobody expects a small agency to get there. It takes about six times the Δv of any other job, so it takes research.',
       history: {
         text: 'The Syncom satellites showed that this works. One of them carried live pictures of the 1964 Olympic Games from Tokyo to North America and Europe.',
         source: 'NASA',
@@ -289,7 +291,7 @@ export const en = {
     forwards: 'forwards',
     back: 'backwards',
     place: 'Place',
-    at: { highest: 'Highest point', lowest: 'Lowest point', free: 'Anywhere' },
+    at: { highest: 'Highest so far', lowest: 'Lowest so far', free: 'Anywhere' },
     inTime: (time: string) => `in ${time}`,
     less: 'A little less',
     more: 'A little more',
@@ -301,9 +303,15 @@ export const en = {
     carryOn: 'Carry on',
     left: (deltaV: string) => `${deltaV} left after this plan`,
     verdicts: {
+      near: (good: string, off: string, best: string) =>
+        `${good.replace(/\.$/, '')}, ${off} from the perfect ${best}.`,
+      risky: (miss: string, best: string) =>
+        `This counts, but your guidance can miss by ${miss}. Aim for ${best}.`,
+      coarse: (miss: string) =>
+        `On paper this works, but your guidance often misses by ${miss}. Keep Δv for a correction.`,
       falls: (minutes: number) => `Falls back into the atmosphere after ${minutes} min.`,
       good: 'This is the orbit they asked for.',
-      burnsUp: 'It dives deep enough to burn up. Just what the job asks for.',
+      burnsUp: 'It dives deep enough to burn up.',
       low: (end: string, height: string, best: string, by: string) =>
         `${end} ${height}. Aim for ${best}: ${by} to go.`,
       high: (end: string, height: string, best: string, by: string) =>
@@ -393,6 +401,9 @@ export const en = {
     jobGood: 'Job done.',
     jobFalls: 'You fell back to Earth.',
     jobMissed: 'Not quite where they wanted it.',
+    jobShallow: 'Too flat.',
+    jobShallowWhy:
+      'On a flat path the pieces come down spread over a very long way, so the client wants a steeper one.',
     jobMissedWhy: (what: string, left: string) => `${what} You still have ${left} of Δv.`,
     ranOut: 'The tank ran dry before the last burn was done.',
     score: 'Score',
