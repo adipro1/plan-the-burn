@@ -1,4 +1,5 @@
 import type { TeamName } from '../../game/company/state.ts';
+import type { Nature } from './moments.ts';
 
 /** What a trait can change. Every number is a factor, so 1 means no difference. */
 export interface Effects {
@@ -37,29 +38,79 @@ export interface LeaderInfo {
   readonly weakness: Trait;
   /** Experience on the first day, from 0 to 1. */
   readonly experience: number;
+  /** How they see the world. It shows in what they say and in what they want to do. */
+  readonly nature: Nature;
   /** Key of the picture. */
   readonly portrait: string;
 }
 
 /** All of them are invented. Careful and hasty only matter in engineering, so only engineers are. */
 export const LEADERS: Readonly<Record<string, LeaderInfo>> = {
-  'mira-okonjo': person('engineering', 0.026, 'careful', 'slow', 0.25, 'portrait-01'),
-  'tomas-lindqvist': person('engineering', 0.02, 'quick', 'hasty', 0.2, 'portrait-02'),
-  'yuki-haranobe': person('engineering', 0.017, 'tireless', 'loner', 0.15, 'portrait-03'),
-  'farid-benmansour': person('engineering', 0.036, 'organised', 'stubborn', 0.5, 'portrait-04'),
+  'mira-okonjo': person(
+    'engineering',
+    0.026,
+    'careful',
+    'slow',
+    0.25,
+    'perfectionist',
+    'portrait-01',
+  ),
+  'tomas-lindqvist': person('engineering', 0.02, 'quick', 'hasty', 0.2, 'daredevil', 'portrait-02'),
+  'yuki-haranobe': person(
+    'engineering',
+    0.017,
+    'tireless',
+    'loner',
+    0.15,
+    'worrier',
+    'portrait-03',
+  ),
+  'farid-benmansour': person(
+    'engineering',
+    0.036,
+    'organised',
+    'stubborn',
+    0.5,
+    'miser',
+    'portrait-04',
+  ),
 
-  'lupe-carranza': person('assembly', 0.024, 'quick', 'demanding', 0.25, 'portrait-05'),
-  'anselm-grube': person('assembly', 0.018, 'tireless', 'slow', 0.3, 'portrait-06'),
-  'noa-peretti': person('assembly', 0.015, 'curious', 'loner', 0.1, 'portrait-07'),
-  'kofi-adomako': person('assembly', 0.032, 'organised', 'stubborn', 0.45, 'portrait-08'),
+  'lupe-carranza': person(
+    'assembly',
+    0.024,
+    'quick',
+    'demanding',
+    0.25,
+    'daredevil',
+    'portrait-05',
+  ),
+  'anselm-grube': person('assembly', 0.018, 'tireless', 'slow', 0.3, 'grumbler', 'portrait-06'),
+  'noa-peretti': person('assembly', 0.015, 'curious', 'loner', 0.1, 'dreamer', 'portrait-07'),
+  'kofi-adomako': person('assembly', 0.032, 'organised', 'stubborn', 0.45, 'miser', 'portrait-08'),
 
-  'sunniva-dahlberg': person('research', 0.028, 'quick', 'loner', 0.3, 'portrait-09'),
-  'ravi-chandrasen': person('research', 0.016, 'curious', 'slow', 0.15, 'portrait-10'),
-  'elif-karaduman': person('research', 0.04, 'organised', 'demanding', 0.5, 'portrait-11'),
+  'sunniva-dahlberg': person('research', 0.028, 'quick', 'loner', 0.3, 'daredevil', 'portrait-09'),
+  'ravi-chandrasen': person('research', 0.016, 'curious', 'slow', 0.15, 'dreamer', 'portrait-10'),
+  'elif-karaduman': person(
+    'research',
+    0.04,
+    'organised',
+    'demanding',
+    0.5,
+    'perfectionist',
+    'portrait-11',
+  ),
 
-  'mateo-ibarrola': person('operations', 0.022, 'tireless', 'stubborn', 0.35, 'portrait-12'),
-  'hana-novotna': person('operations', 0.03, 'quick', 'demanding', 0.35, 'portrait-13'),
-  'tala-whitcombe': person('operations', 0.016, 'curious', 'slow', 0.1, 'portrait-14'),
+  'mateo-ibarrola': person(
+    'operations',
+    0.022,
+    'tireless',
+    'stubborn',
+    0.35,
+    'grumbler',
+    'portrait-12',
+  ),
+  'hana-novotna': person('operations', 0.03, 'quick', 'demanding', 0.35, 'worrier', 'portrait-13'),
+  'tala-whitcombe': person('operations', 0.016, 'curious', 'slow', 0.1, 'dreamer', 'portrait-14'),
 };
 
 function person(
@@ -68,7 +119,8 @@ function person(
   strength: Trait,
   weakness: Trait,
   experience: number,
+  nature: Nature,
   portrait: string,
 ): LeaderInfo {
-  return { team, salary, strength, weakness, experience, portrait };
+  return { team, salary, strength, weakness, experience, nature, portrait };
 }

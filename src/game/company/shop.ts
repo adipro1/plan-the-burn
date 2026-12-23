@@ -21,6 +21,8 @@ export interface SupplierInfo {
 }
 
 export const SUPPLIERS: Readonly<Record<Supplier, SupplierInfo>> = {
+  // Second-hand things of unclear origin. Cheap and at once, but a shaking test is a good idea.
+  surplus: { price: 0.35, days: 4, late: 0.12, faults: 4.5 },
   budget: { price: 0.75, days: 28, late: 0.12, faults: 1.5 },
   standard: { price: 1, days: 14, late: 0.05, faults: 1 },
   premium: { price: 1.5, days: 6, late: 0.02, faults: 0.6 },

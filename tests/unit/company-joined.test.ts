@@ -7,6 +7,7 @@ import {
   progress,
   sign,
 } from '../../src/game/company/contracts.ts';
+import { crewHandlers } from '../../src/game/company/crew.ts';
 import { findMission } from '../../src/data/company/missions.ts';
 import { saveDesign } from '../../src/game/company/design.ts';
 import { flightHandlers, launch } from '../../src/game/company/flight.ts';
@@ -75,6 +76,7 @@ it('has one handler for every kind of event, and no two with the same name', () 
     shopHandlers,
     workshopHandlers,
     flightHandlers,
+    crewHandlers,
   ];
   const names = lists.flatMap((list) => Object.keys(list));
   expect(new Set(names).size).toBe(names.length);

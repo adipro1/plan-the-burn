@@ -300,7 +300,8 @@ export const agencyText = {
     keeps: (amount: string) => `The satellite stays yours and earns ${amount} a month.`,
     missing: (names: string) => `Research first: ${names}`,
     sign: 'Take it',
-    left: (n: number) => (n >= 0 ? `${String(n)} days left` : `${String(-n)} days late`),
+    left: (n: number) =>
+      `${String(Math.abs(n))} ${Math.abs(n) === 1 ? 'day' : 'days'} ${n >= 0 ? 'left' : 'late'}`,
     progress: (done: number, needed: number) => `${String(done)} of ${String(needed)} working`,
     design: 'Design',
     working: 'In the making',
@@ -376,6 +377,7 @@ export const agencyText = {
     after: (months: number) => (months === 1 ? 'in 1 month' : `in ${String(months)} months`),
     last: 'Last 90 days',
     kinds: {
+      crew: 'Ideas of the crew',
       contract: 'Jobs',
       satellite: 'Your satellites',
       sale: 'Sales',

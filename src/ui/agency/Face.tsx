@@ -1,157 +1,226 @@
-/** What makes a face different from the next, so that people are known again. */
-interface Look {
-  readonly skin: string;
-  readonly hair: string;
-  readonly shirt: string;
-  /** The hair behind the head and in front of it, as drawn paths. */
-  readonly back?: string;
-  readonly front: string;
-  readonly glasses?: boolean;
-  readonly beard?: string;
-  readonly headset?: boolean;
+import type { Nature } from '../../data/company/moments.ts';
+import { LOOKS, type Mood, natureOfPortrait } from '../crew/looks.tsx';
+
+export type { Mood } from '../crew/looks.tsx';
+
+const line = { fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
+
+/** Eyebrows, how far the lids come down, where the eyes look, and the mouth. */
+interface Expression {
+  readonly brows: string;
+  readonly lid: number;
+  readonly look: readonly [number, number];
+  readonly mouth: 'line' | 'smile' | 'grin' | 'smirk' | 'frown' | 'wavy' | 'teeth' | 'small';
 }
 
-/** How somebody feels about what is happening. */
-export type Mood = 'calm' | 'happy' | 'worried' | 'angry';
-
-const MOUTHS: Readonly<Record<Mood, string>> = {
-  calm: 'M43.5 66.5 q6.5 4 13 0',
-  happy: 'M41 64 q9 11 18 0 z',
-  worried: 'M44 69 q6 -5 12 0',
-  angry: 'M43 68 q7 -3 14 0',
+const MOODS: Readonly<Record<Exclude<Mood, 'calm'>, Expression>> = {
+  happy: { brows: 'M33 38q7-6 14-2M53 36q7-4 14 2', lid: 0, look: [0, 0], mouth: 'grin' },
+  worried: { brows: 'M33 41q6-1 13-6M54 35q7 5 13 6', lid: 0, look: [0, 1], mouth: 'wavy' },
+  angry: { brows: 'M33 36q7 1 14 6M53 42q7-5 14-6', lid: 2.6, look: [0, 0.5], mouth: 'teeth' },
 };
-const BROWS: Readonly<Record<Mood, string>> = {
-  calm: 'M35.5 43.5 q5 -3 9.5 -0.5 M55 43 q4.5 -2.5 9.5 0.5',
-  happy: 'M35 41.5 q5 -4 10 -1 M55 40.5 q5 -3 10 1',
-  worried: 'M35 44 q5 -2 9.5 -4.5 M55.5 39.5 q4.5 2.5 9.5 4.5',
-  angry: 'M35 40.5 q5 1 10 4 M55 44.5 q5 -3 10 -4',
-};
-
-const SHORT =
-  'M27 44 C24 22 38 14 51 15 C66 15 77 25 73 45 C70 37 66 31 58 30 C46 33 34 31 27 44 Z';
-const SIDE = 'M26 46 C22 20 44 9 62 17 C75 21 77 35 73 46 C71 36 66 29 60 27 C52 36 36 36 29 38 Z';
-const CROPPED =
-  'M28 40 C27 22 39 16 50 16 C62 16 73 22 72 40 C69 31 62 27 50 27 C38 27 31 31 28 40 Z';
-const CURLS =
-  'M25 46 C17 40 21 29 27 27 C26 17 37 12 43 15 C50 8 62 10 65 17 C75 17 80 28 75 34 C80 40 77 46 74 47 C72 38 67 32 60 31 C50 36 36 33 29 40 Z';
-const BUN = 'M50 2 a10 9 0 1 1 -0.1 0 Z';
-const LONG = 'M24 44 C20 16 40 10 50 10 C62 10 80 16 76 44 L79 82 L21 82 Z';
-const BOB =
-  'M24 44 C20 16 40 11 50 11 C62 11 80 16 76 44 L77 63 C70 67 62 66 60 60 L40 60 C38 66 30 67 23 63 Z';
-const PARTED =
-  'M27 47 C25 24 40 16 48 17 C62 14 76 25 73 47 C70 37 60 31 47 24 C42 32 33 36 27 47 Z';
-const FULL_BEARD =
-  'M29 52 C30 74 40 81 50 81 C60 81 70 74 71 52 C68 60 62 62 50 61 C38 62 32 60 29 52 Z';
-
-const LOOKS: Readonly<Record<string, Look>> = {
-  // The player's co-founder, who is always there.
-  toni: { skin: '#d9a27a', hair: '#e0572f', shirt: '#25466f', front: SIDE, headset: true },
-  'portrait-01': { skin: '#7a4a32', hair: '#1d1614', shirt: '#2f5d62', back: BUN, front: CROPPED },
-  'portrait-02': {
-    skin: '#e9c0a0',
-    hair: '#b98a4b',
-    shirt: '#37475a',
-    front: SIDE,
-    beard: FULL_BEARD,
+/** When nothing happens, everybody looks the way they are. */
+const CALM: Readonly<Record<Nature, Expression>> = {
+  optimist: { brows: 'M33 39q7-5 14-1M53 38q7-4 14 1', lid: 0, look: [0, 0], mouth: 'smile' },
+  daredevil: { brows: 'M33 40q7-2 14 1M53 36q7-5 14 0', lid: 1.6, look: [0.8, 0], mouth: 'smirk' },
+  worrier: { brows: 'M33 40q6-1 13-4M54 36q7 3 13 4', lid: 0, look: [1.4, 0.4], mouth: 'small' },
+  perfectionist: {
+    brows: 'M33 39q7-3 14 0M53 39q7-3 14 0',
+    lid: 2.2,
+    look: [0, 0.4],
+    mouth: 'line',
   },
-  'portrait-03': { skin: '#e8bd94', hair: '#1f1c1d', shirt: '#8b3f35', back: BOB, front: PARTED },
-  'portrait-04': {
-    skin: '#c08a62',
-    hair: '#4a4543',
-    shirt: '#4f6245',
-    front: CROPPED,
-    glasses: true,
-  },
-  'portrait-05': { skin: '#c98f68', hair: '#2b1b17', shirt: '#c26a2c', back: LONG, front: PARTED },
-  'portrait-06': {
-    skin: '#efc9ae',
-    hair: '#a9a59f',
-    shirt: '#3d5468',
-    front: SHORT,
-    beard: FULL_BEARD,
-  },
-  'portrait-07': { skin: '#e3b38c', hair: '#5a3524', shirt: '#54744f', front: CURLS },
-  'portrait-08': {
-    skin: '#5f3a28',
-    hair: '#171212',
-    shirt: '#274b6d',
-    front: CROPPED,
-    glasses: true,
-  },
-  'portrait-09': { skin: '#f0cdb4', hair: '#c9a062', shirt: '#5c4a6b', back: LONG, front: SIDE },
-  'portrait-10': { skin: '#a56f49', hair: '#191516', shirt: '#7b5a2d', front: SIDE, glasses: true },
-  'portrait-11': { skin: '#dba883', hair: '#3a241c', shirt: '#2f5d62', back: BOB, front: SHORT },
-  'portrait-12': {
-    skin: '#c48c64',
-    hair: '#241a18',
-    shirt: '#6b3d3a',
-    front: CURLS,
-    beard: FULL_BEARD,
-  },
-  'portrait-13': { skin: '#efc7aa', hair: '#7a3d22', shirt: '#37475a', back: BUN, front: PARTED },
-  'portrait-14': { skin: '#b57f5a', hair: '#201817', shirt: '#4f6245', back: LONG, front: CROPPED },
+  dreamer: { brows: 'M33 38q7-4 14-1M53 37q7-3 14 1', lid: 0.6, look: [1.6, -2], mouth: 'smile' },
+  miser: { brows: 'M33 39q7-1 14 2M53 37q7-4 14 1', lid: 3, look: [-1.4, 0.6], mouth: 'line' },
+  grumbler: { brows: 'M32 40q8-1 15 2M53 42q7-3 15-2', lid: 2.6, look: [0, 0.4], mouth: 'frown' },
 };
 
-/** The picture on the badge of a leader. */
-export function Face({ portrait, mood = 'calm' }: { portrait: string; mood?: Mood }) {
+const NOSES = {
+  small: 'M48 57q2 2 4 0',
+  long: 'M50 47q-4 9-4 12 4 3 8 0',
+  round: 'M45.5 58q0-5 4.500-5t4.500 5-4.500 4-4.500-4Z',
+  wide: 'M44 59q0-4 3-4 1-6 3-6t3 6q3 0 3 4-6 3.500-12 0Z',
+  sharp: 'M50.500 48l-3.500 11h5',
+} as const;
+
+function Mouth({ kind }: { kind: Expression['mouth'] }) {
+  const lips = { stroke: '#6b2a24', strokeWidth: 2.8, ...line };
+  switch (kind) {
+    case 'line':
+      return <path d="M43.500 68.500h13" {...lips} />;
+    case 'smile':
+      return <path d="M42 66.500q8 6.500 16 0" {...lips} />;
+    case 'smirk':
+      return <path d="M43 68.500q9 2.500 15-4M57 62.500l2.500 2" {...lips} />;
+    case 'small':
+      return <path d="M46 69.500q4-3 8 0" {...lips} />;
+    case 'frown':
+      return <path d="M42 70.500q8-5.500 16 0" {...lips} />;
+    case 'wavy':
+      return <path d="M42 69.500q2.700-3.500 5.300 0t5.300 0 5.400 0" {...lips} />;
+    case 'grin':
+      return (
+        <>
+          <path d="M39.500 63.500h21q-1.500 12.500-10.500 12.500t-10.500-12.500Z" fill="#6b2a24" />
+          <path d="M41 64h18l-.8 3.600H41.800Z" fill="#fff" />
+          <path
+            d="M44.500 73.200q5.500-3.700 11 0-2.300 2.500-5.500 2.500t-5.500-2.500Z"
+            fill="#ef7d72"
+          />
+        </>
+      );
+    case 'teeth':
+      return (
+        <>
+          <path
+            d="M42 66q8-3 16 0v6.500q-8-2.500-16 0Z"
+            fill="#fff"
+            stroke="#6b2a24"
+            strokeWidth="2.400"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M42 69q8-2.600 16 0M47.300 65v6.300M52.700 65v6.300"
+            stroke="#6b2a24"
+            strokeWidth="1.300"
+            fill="none"
+          />
+        </>
+      );
+  }
+}
+
+/**
+ * Somebody of the crew. `facing` turns the look to the side, so that two people can talk to each
+ * other: 1 looks to the right.
+ */
+export function Face({
+  portrait,
+  mood = 'calm',
+  facing = 0,
+}: {
+  portrait: string;
+  mood?: Mood;
+  facing?: -1 | 0 | 1;
+}) {
   const look = LOOKS[portrait];
   if (!look) return null;
-  const { skin, hair, shirt } = look;
+  const { skin, hair, brow, nose } = look;
+  const nature = natureOfPortrait(portrait);
+  const { brows, lid, look: gaze, mouth } = mood === 'calm' ? CALM[nature] : MOODS[mood];
+  const turn = `translate(${String(facing * 3.5)} 0)`;
+  const [x, y] = facing === 0 ? gaze : [facing * 2, gaze[1] / 2];
+  const moustache = portrait === 'portrait-06';
+  // A big grin does not fit under some moustaches, so those smile with the eyes.
   return (
     <svg viewBox="0 0 100 112" aria-hidden="true">
-      {look.back && <path d={look.back} fill={hair} />}
-      <path d="M8 112 C9 91 25 86 39 83 L61 83 C75 86 91 91 92 112 Z" fill={shirt} />
-      <path d="M40 66 h20 v18 c-4 9 -16 9 -20 0 Z" fill={skin} />
-      <path d="M40 72 c6 8 14 8 20 0 v6 c-5 6 -15 6 -20 0 Z" fill="#000" opacity="0.18" />
+      {look.behind}
+      {look.clothes}
+      <path d="M39 66h22v17c-3 9-19 9-22 0Z" fill={skin} />
+      <path d="M39 74c7 8 15 8 22 0v7c-6 5-16 5-22 0Z" fill="#000" opacity=".2" />
+      <ellipse cx="26" cy="52" rx="5" ry="7" fill={skin} />
+      <ellipse cx="74" cy="52" rx="5" ry="7" fill={skin} />
       <path
-        d="M38 82 l12 13 l12 -13 l6 3 l-13 20 l-5 -7 l-5 7 l-13 -20 Z"
-        fill="#000"
-        opacity="0.22"
-      />
-      <ellipse cx="27.5" cy="51" rx="4" ry="6.5" fill={skin} />
-      <ellipse cx="72.5" cy="51" rx="4" ry="6.5" fill={skin} />
-      <path
-        d="M28 42 C28 24 38 19 50 19 C62 19 72 24 72 42 C73 62 63 77 50 77 C37 77 27 62 28 42 Z"
-        fill={skin}
-      />
-      <path
-        d="M56 19 C67 21 72 28 72 42 C73 62 63 77 52 77 C64 66 66 40 56 19 Z"
-        fill="#000"
-        opacity="0.09"
-      />
-      {look.beard && <path d={look.beard} fill={hair} />}
-      <path d={look.front} fill={hair} />
-      <path d={BROWS[mood]} fill="none" stroke={hair} strokeWidth="2.4" />
-      <circle cx="40.5" cy="49.5" r="2.3" fill="#1c1a1a" />
-      <circle cx="59.5" cy="49.5" r="2.3" fill="#1c1a1a" />
-      <path
-        d="M50 50 l-2.5 9 h4"
-        fill="none"
+        d="M25 50q2 1 1.500 5M75 50q-2 1-1.500 5"
         stroke="#000"
-        strokeOpacity="0.32"
-        strokeWidth="1.8"
+        strokeOpacity=".25"
+        strokeWidth="1.600"
+        {...line}
       />
+      <path d={look.head} fill={skin} />
+      {/* The light comes from the left. */}
+      <clipPath id={`head-${portrait}`}>
+        <path d={look.head} />
+      </clipPath>
       <path
-        d={MOUTHS[mood]}
-        fill={mood === 'happy' ? '#fff' : 'none'}
-        stroke="#5e2a22"
-        strokeWidth="2"
-        strokeLinecap="round"
+        d="M60 16C70 30 71 62 52 84H80V16Z"
+        fill="#000"
+        opacity=".1"
+        clipPath={`url(#head-${portrait})`}
       />
-      {look.headset && (
-        <g fill="none" stroke="#10182a" strokeWidth="4" strokeLinecap="round">
-          <path d="M26 48 C24 6 76 6 74 48" />
-          <path d="M27 56 C27 70 34 74 42 74" strokeWidth="2.4" />
-          <path d="M26 45 v13 M74 45 v13" strokeWidth="8" />
-        </g>
-      )}
-      {look.glasses && (
-        <g fill="none" stroke="#20282b" strokeWidth="1.8">
-          <rect x="33" y="44" width="14.5" height="11" rx="4" />
-          <rect x="52.5" y="44" width="14.5" height="11" rx="4" />
-          <path d="M47.5 48 h5" />
-        </g>
+      <g transform={turn}>{look.onSkin}</g>
+      <g transform={turn}>
+        {mood === 'happy' && (
+          <g fill="#e8564a" opacity=".28">
+            <ellipse cx="33" cy="59" rx="5" ry="3.400" />
+            <ellipse cx="67" cy="59" rx="5" ry="3.400" />
+          </g>
+        )}
+        <Eye at={40.5} lid={lid} gaze={[x, y]} skin={skin} glad={mood === 'happy'} />
+        <Eye at={59.5} lid={lid} gaze={[x, y]} skin={skin} glad={mood === 'happy'} />
+        <path
+          d={NOSES[nose]}
+          stroke="#000"
+          strokeOpacity={nose === 'round' || nose === 'wide' ? 0 : 0.35}
+          strokeWidth="2.200"
+          {...line}
+          fill={nose === 'round' || nose === 'wide' ? '#000' : 'none'}
+          fillOpacity=".17"
+        />
+        <Mouth kind={mouth} />
+        {moustache && (
+          <path
+            d="M50 60C43 56 32 61 27 73 36 75 45 74 50 68 55 74 64 75 73 73 68 61 57 56 50 60Z"
+            fill={hair}
+          />
+        )}
+      </g>
+      {look.top}
+      <g transform={turn}>
+        {look.glasses}
+        <path d={brows} stroke={look.brows ?? hair} strokeWidth={brow} {...line} />
+      </g>
+      {mood === 'worried' && <path d="M79 26q5 7 0 9.500t-5-3.500q1-3 5-6Z" fill="#8fd8ff" />}
+      {mood === 'angry' && (
+        <path
+          d="M84 22l7-5M87 31l9-1M16 22l-7-5M13 31l-9-1"
+          stroke="#ff6251"
+          strokeWidth="3.4"
+          {...line}
+        />
       )}
     </svg>
+  );
+}
+
+function Eye({
+  at,
+  lid,
+  gaze: [x, y],
+  skin,
+  glad,
+}: {
+  at: number;
+  /** How far the upper lid comes down, from 0. */
+  lid: number;
+  gaze: readonly [number, number];
+  skin: string;
+  glad: boolean;
+}) {
+  if (glad)
+    return (
+      <path
+        d={`M${String(at - 5.5)} 51q5.500-8.500 11 0`}
+        stroke="#1d1a1c"
+        strokeWidth="3.200"
+        {...line}
+      />
+    );
+  return (
+    <>
+      <ellipse cx={at} cy="49" rx="5.800" ry="6.300" fill="#fff" />
+      <circle cx={at + x} cy={49.5 + y} r="3.300" fill="#1d1a1c" />
+      <circle cx={at + x + 1.1} cy={48.2 + y} r="1.100" fill="#fff" />
+      {lid > 0 && (
+        <>
+          <path d={`M${String(at - 7)} 41h14v${String(1.8 + lid)}h-14Z`} fill={skin} />
+          <path
+            d={`M${String(at - 6)} ${String(43 + lid)}h12`}
+            stroke="#1d1a1c"
+            strokeWidth="1.800"
+            {...line}
+          />
+        </>
+      )}
+    </>
   );
 }

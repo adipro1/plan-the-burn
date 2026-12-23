@@ -1,7 +1,8 @@
 import type { Difficulty, TeamName } from '../../game/company/state.ts';
+import { BETS } from './bets.ts';
 
 /** What a part can do. A mission asks for functions, so the player chooses the parts. */
-export type PartFunction = 'radio' | 'camera' | 'receiver' | 'grapple' | 'engine';
+export type PartFunction = 'radio' | 'camera' | 'receiver' | 'grapple' | 'engine' | 'cover';
 
 export interface Cargo {
   readonly mass: number;
@@ -10,7 +11,7 @@ export interface Cargo {
 
 export interface Mission {
   readonly key: string;
-  readonly type: 'handmade' | 'small' | 'milestone' | 'rescue';
+  readonly type: 'handmade' | 'small' | 'milestone' | 'rescue' | 'bet';
   readonly client: string;
   /** M in total, before a small contract is adapted to its client. */
   readonly pay: number;
@@ -34,6 +35,14 @@ export interface Mission {
   readonly lifeDays: number;
   /** Successful flights until the contract is fulfilled. */
   readonly flights: number;
+  /** Share of the pay that comes with the signature, where it is not the usual one. */
+  readonly advance?: number;
+  /** What a loss costs besides the satellite: M, and a part of the good name for a year. */
+  readonly penalty?: { readonly money: number; readonly fame: number };
+  /** A fault that the cargo can have, and how likely it is. */
+  readonly delicate?: { readonly fault: string; readonly likely: number };
+  /** After the deadline the pay falls every ten days instead of every month. */
+  readonly strict?: true;
 }
 
 /** Three years. */
@@ -222,7 +231,7 @@ const SMALL: readonly Mission[] = Object.entries(JOBS).flatMap(([jobKey, job]) =
     })),
 );
 
-export const MISSIONS: readonly Mission[] = [...HANDMADE, ...SMALL, RESCUE];
+export const MISSIONS: readonly Mission[] = [...HANDMADE, ...SMALL, ...BETS, RESCUE];
 
 export function findMission(key: string): Mission {
   const mission = MISSIONS.find((m) => m.key === key);

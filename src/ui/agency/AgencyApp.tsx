@@ -52,6 +52,9 @@ import { ResearchSheet } from './ResearchSheet.tsx';
 import { StoreSheet } from './StoreSheet.tsx';
 import { jobName } from './names.ts';
 import { buildHall, Lesson } from './Lesson.tsx';
+import { Bubble } from '../crew/Bubble.tsx';
+import { LateCard, useLateJob } from '../crew/LateCard.tsx';
+import { MomentScene, MomentTold } from '../crew/MomentScene.tsx';
 import { answerClicks, play } from './effects.ts';
 import { Face } from './Face.tsx';
 import { Icon } from './Icon.tsx';
@@ -317,6 +320,8 @@ function Land({ stage, company }: { stage: LandStage; company: Company }) {
   const state = useAgency();
   const { screen, launchDay, result, after } = state;
   const alert = alertOf(state);
+  const lateJob = useLateJob(alert);
+  const { moment, told } = company.crew ?? {};
   const busy = launchDay !== null || result !== null || after !== null;
   const lesson = lessonOf(company);
   // The first launch is what everything led to, so nobody asks whether to watch it.
@@ -329,13 +334,24 @@ function Land({ stage, company }: { stage: LandStage; company: Company }) {
   return (
     <>
       <Hud company={company} />
-      {!busy && !company.rescue && <Dock company={company} />}
+      <Bubble />
+      {!busy && !company.rescue && ((!moment && !told && !alert) || screen !== null) && (
+        <Dock company={company} />
+      )}
       {result ? (
         <Result stage={stage} flown={false} />
       ) : company.rescue ? (
         <RescueCard />
       ) : alert && screen === null ? (
-        <AlertCard notice={alert} />
+        lateJob ? (
+          <LateCard job={lateJob} notice={alert} />
+        ) : (
+          <AlertCard notice={alert} />
+        )
+      ) : told && !busy && screen === null ? (
+        <MomentTold told={told} />
+      ) : moment && !busy && screen === null ? (
+        <MomentScene moment={moment} />
       ) : lesson ? (
         !busy && screen !== 'settings' && screen !== 'money' && <Lesson />
       ) : launchDay !== null && after === null ? (

@@ -1,0 +1,348 @@
+import type { TeamName } from '../../game/company/state.ts';
+
+/** What a choice does. Everything is shown to the player before the choice, in a few words. */
+export interface Effect {
+  /** M, positive for income. */
+  readonly money?: number;
+  /** Added to the tiredness, from -1 to 1. */
+  readonly tired?: readonly [TeamName | 'all', number];
+  /** Days that the satellite in the hall is finished later. Negative is sooner. */
+  readonly days?: number;
+  /** The same for the building that is being built. */
+  readonly works?: number;
+  /** Change of the hidden faults in the satellites being made, as a share. */
+  readonly faults?: number;
+  /** Change of what new jobs pay for a year, as a share. */
+  readonly fame?: number;
+  /** Share of the rest of the running research that is done at once, or lost if negative. */
+  readonly research?: number;
+  /** What the leader of a team learns, as a share of what is still to learn. */
+  readonly learns?: readonly [TeamName, number];
+  /** People who join a team. */
+  readonly joins?: readonly [TeamName, number];
+}
+export interface End extends Effect {
+  /** How likely, compared with the other ends. */
+  readonly odds?: number;
+}
+export interface Choice {
+  /** Happens at once and for sure. */
+  readonly now?: Effect;
+  /** One of these happens. A single one is certain. */
+  readonly ends: readonly End[];
+  /** Days until the end is known, or 0 for at once. */
+  readonly after?: number;
+}
+
+export type Nature =
+  'optimist' | 'daredevil' | 'worrier' | 'perfectionist' | 'dreamer' | 'miser' | 'grumbler';
+
+/** What has to be true for a moment. The rules know how to look it up. */
+export type Need =
+  | 'hall-busy'
+  | 'waiting-for-parts'
+  | 'on-rocket'
+  | 'building'
+  | 'researching'
+  | 'engineer'
+  | 'free-desk'
+  | 'just-won'
+  | 'just-lost'
+  | 'tired'
+  | 'poor'
+  | 'signed';
+
+export interface MomentInfo {
+  readonly needs: readonly Need[];
+  /** Who would say something like this, the best one first. */
+  readonly bold: readonly Nature[];
+  readonly wary: readonly Nature[];
+  readonly choices: readonly [Choice, Choice];
+}
+
+/** The first choice is always the wild one. Over many games both are worth about the same. */
+export const MOMENTS: Readonly<Record<string, MomentInfo>> = {
+  pink: {
+    needs: ['hall-busy'],
+    bold: ['optimist', 'daredevil', 'miser'],
+    wary: ['perfectionist', 'grumbler', 'worrier'],
+    choices: [{ ends: [{ money: 0.4, faults: 0.3 }] }, { ends: [{ fame: 0.02 }] }],
+  },
+  weekend: {
+    needs: ['hall-busy'],
+    bold: ['daredevil', 'miser', 'perfectionist'],
+    wary: ['grumbler', 'worrier', 'optimist', 'dreamer'],
+    choices: [
+      { ends: [{ days: -5, tired: ['assembly', 0.25] }] },
+      { ends: [{ tired: ['assembly', -0.2] }] },
+    ],
+  },
+  goat: {
+    needs: ['hall-busy'],
+    bold: ['optimist', 'daredevil', 'miser'],
+    wary: ['perfectionist', 'worrier', 'grumbler'],
+    choices: [{ ends: [{ faults: 0.3 }] }, { ends: [{ money: -0.08, days: 3 }] }],
+  },
+  shed: {
+    needs: ['engineer'],
+    bold: ['daredevil', 'dreamer', 'optimist'],
+    wary: ['worrier', 'miser', 'grumbler', 'perfectionist'],
+    choices: [
+      {
+        ends: [
+          { odds: 6, learns: ['engineering', 0.25] },
+          { odds: 4, money: -0.25, learns: ['engineering', 0.05] },
+        ],
+      },
+      { ends: [{ tired: ['engineering', -0.1] }] },
+    ],
+  },
+  school: {
+    needs: ['on-rocket'],
+    bold: ['dreamer', 'optimist'],
+    wary: ['worrier', 'perfectionist', 'grumbler', 'miser'],
+    choices: [
+      {
+        ends: [
+          { odds: 7, fame: 0.05 },
+          { odds: 3, money: -0.12 },
+        ],
+      },
+      { ends: [{ tired: ['all', -0.08] }] },
+    ],
+  },
+  cousin: {
+    needs: ['free-desk'],
+    bold: ['optimist', 'dreamer'],
+    wary: ['perfectionist', 'miser', 'grumbler', 'worrier'],
+    choices: [
+      {
+        ends: [
+          { odds: 5, joins: ['assembly', 1], tired: ['assembly', -0.1] },
+          { odds: 5, joins: ['assembly', 1], money: -0.15 },
+        ],
+      },
+      { ends: [{ learns: ['assembly', 0.04] }] },
+    ],
+  },
+  camera: {
+    needs: ['hall-busy'],
+    bold: ['optimist', 'daredevil', 'dreamer'],
+    wary: ['grumbler', 'worrier', 'perfectionist', 'miser'],
+    choices: [{ ends: [{ fame: 0.05, days: 4 }] }, { ends: [{ faults: -0.1 }] }],
+  },
+  suit: {
+    needs: ['poor'],
+    bold: ['optimist', 'miser', 'daredevil'],
+    wary: ['worrier', 'grumbler', 'perfectionist'],
+    choices: [
+      {
+        now: { money: 0.6 },
+        after: 60,
+        ends: [{ odds: 5 }, { odds: 5, money: -1.2 }],
+      },
+      { ends: [{ fame: 0.02 }] },
+    ],
+  },
+  overnight: {
+    needs: ['researching'],
+    bold: ['daredevil', 'dreamer', 'optimist'],
+    wary: ['worrier', 'perfectionist', 'grumbler', 'miser'],
+    choices: [
+      {
+        ends: [
+          { odds: 5, research: 0.35 },
+          { odds: 5, research: -0.15, money: -0.1 },
+        ],
+      },
+      { ends: [{ research: 0.06 }] },
+    ],
+  },
+  cake: {
+    needs: ['just-won'],
+    bold: ['optimist', 'dreamer', 'daredevil'],
+    wary: ['miser', 'perfectionist', 'grumbler', 'worrier'],
+    choices: [
+      { ends: [{ money: -0.1, tired: ['all', -0.3] }] },
+      { ends: [{ learns: ['engineering', 0.05] }] },
+    ],
+  },
+  sea: {
+    needs: ['just-lost'],
+    bold: ['optimist', 'dreamer', 'daredevil'],
+    wary: ['perfectionist', 'grumbler', 'worrier', 'miser'],
+    choices: [
+      { ends: [{ money: -0.12, tired: ['all', -0.3] }] },
+      { ends: [{ learns: ['engineering', 0.12], tired: ['engineering', 0.15] }] },
+    ],
+  },
+  sheep: {
+    needs: ['hall-busy'],
+    bold: ['miser', 'optimist', 'dreamer'],
+    wary: ['worrier', 'perfectionist', 'grumbler'],
+    choices: [
+      {
+        ends: [
+          { odds: 6, money: 0.18 },
+          { odds: 4, money: 0.18, days: 5, faults: 0.1 },
+        ],
+      },
+      { ends: [{ faults: -0.05 }] },
+    ],
+  },
+  bank: {
+    needs: ['signed'],
+    bold: ['miser', 'optimist', 'daredevil'],
+    wary: ['grumbler', 'dreamer', 'perfectionist'],
+    choices: [{ ends: [{ money: 0.45, fame: -0.05 }] }, { ends: [{ fame: 0.02 }] }],
+  },
+  screws: {
+    needs: ['waiting-for-parts'],
+    bold: ['perfectionist', 'worrier'],
+    wary: ['miser', 'daredevil', 'grumbler', 'optimist'],
+    choices: [{ ends: [{ money: -0.1, faults: -0.25 }] }, { ends: [{ tired: ['all', -0.05] }] }],
+  },
+  rival: {
+    needs: ['engineer'],
+    bold: ['optimist', 'dreamer', 'worrier'],
+    wary: ['miser', 'grumbler', 'daredevil'],
+    choices: [
+      { ends: [{ money: -0.12, learns: ['engineering', 0.08] }] },
+      {
+        ends: [{ odds: 6 }, { odds: 4, tired: ['engineering', 0.35] }],
+      },
+    ],
+  },
+  fortune: {
+    needs: ['on-rocket'],
+    bold: ['worrier', 'dreamer', 'optimist'],
+    wary: ['perfectionist', 'miser', 'grumbler', 'daredevil'],
+    choices: [
+      { ends: [{ money: -0.03, tired: ['all', -0.12] }] },
+      { ends: [{ tired: ['all', 0.04], money: 0 }] },
+    ],
+  },
+  storm: {
+    needs: ['building'],
+    bold: ['daredevil', 'perfectionist', 'optimist'],
+    wary: ['worrier', 'grumbler', 'miser'],
+    choices: [
+      {
+        ends: [
+          { odds: 6, works: -5 },
+          { odds: 4, money: -0.15, works: 3 },
+        ],
+      },
+      { ends: [{ works: 3 }] },
+    ],
+  },
+  auction: {
+    needs: [],
+    bold: ['optimist', 'daredevil', 'dreamer'],
+    wary: ['miser', 'worrier', 'grumbler', 'perfectionist'],
+    choices: [
+      {
+        now: { money: -0.25 },
+        after: 9,
+        ends: [
+          { odds: 5, money: 0.55 },
+          { odds: 5, tired: ['all', -0.05] },
+        ],
+      },
+      { ends: [{ fame: 0.02 }] },
+    ],
+  },
+  shirts: {
+    needs: [],
+    bold: ['optimist', 'dreamer', 'miser'],
+    wary: ['grumbler', 'worrier', 'perfectionist', 'miser'],
+    choices: [
+      {
+        now: { money: -0.15 },
+        after: 25,
+        ends: [
+          { odds: 5, money: 0.35, fame: 0.02 },
+          { odds: 5, money: 0.05 },
+        ],
+      },
+      { ends: [{ tired: ['all', -0.05] }] },
+    ],
+  },
+  student: {
+    needs: ['researching'],
+    bold: ['dreamer', 'optimist', 'daredevil'],
+    wary: ['perfectionist', 'grumbler', 'worrier', 'miser'],
+    choices: [
+      {
+        after: 14,
+        ends: [
+          { odds: 4, research: 0.4 },
+          { odds: 6, research: -0.08 },
+        ],
+      },
+      { ends: [{ research: 0.05 }] },
+    ],
+  },
+  kittens: {
+    needs: ['hall-busy'],
+    bold: ['dreamer', 'optimist', 'worrier'],
+    wary: ['perfectionist', 'miser', 'daredevil', 'grumbler'],
+    choices: [
+      { ends: [{ days: 5, fame: 0.05 }] },
+      {
+        ends: [{ odds: 6 }, { odds: 4, tired: ['assembly', 0.2] }],
+      },
+    ],
+  },
+  coffee: {
+    needs: ['tired'],
+    bold: ['optimist', 'daredevil', 'perfectionist', 'dreamer'],
+    wary: ['miser', 'grumbler', 'worrier'],
+    choices: [
+      { ends: [{ money: -0.08, tired: ['all', -0.2] }] },
+      { ends: [{ tired: ['all', 0.08] }] },
+    ],
+  },
+  form: {
+    needs: ['signed'],
+    bold: ['daredevil', 'optimist', 'dreamer'],
+    wary: ['worrier', 'perfectionist', 'miser', 'grumbler'],
+    choices: [
+      {
+        after: 20,
+        ends: [
+          { odds: 7, tired: ['all', -0.05] },
+          { odds: 3, money: -0.3 },
+        ],
+      },
+      { ends: [{ tired: ['all', 0.12] }] },
+    ],
+  },
+  rock: {
+    needs: ['researching'],
+    bold: ['dreamer', 'optimist', 'daredevil'],
+    wary: ['miser', 'worrier', 'perfectionist', 'grumbler'],
+    choices: [
+      {
+        now: { money: -0.12 },
+        after: 7,
+        ends: [{ odds: 4, research: 0.35, fame: 0.03 }, { odds: 6 }],
+      },
+      { ends: [{ research: 0.04 }] },
+    ],
+  },
+  film: {
+    needs: ['hall-busy'],
+    bold: ['daredevil', 'miser', 'optimist'],
+    wary: ['worrier', 'perfectionist', 'grumbler'],
+    choices: [
+      {
+        ends: [
+          { odds: 6, money: 0.35 },
+          { odds: 4, money: 0.35, faults: 0.4, days: 6 },
+        ],
+      },
+      { ends: [{ faults: -0.1 }] },
+    ],
+  },
+};

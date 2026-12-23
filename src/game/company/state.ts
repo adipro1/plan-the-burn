@@ -34,7 +34,7 @@ export interface Team {
   tired: number;
 }
 
-export type Supplier = 'budget' | 'standard' | 'premium';
+export type Supplier = 'surplus' | 'budget' | 'standard' | 'premium';
 export interface StockItem {
   readonly id: number;
   readonly part: string;
@@ -114,6 +114,8 @@ export interface Craft {
   insured: boolean;
   /** Everything spent on it so far, M. */
   cost: number;
+  /** Factor on hidden faults from what the crew did while it was made. Missing means 1. */
+  care?: number;
 }
 
 export interface Contract {
@@ -131,6 +133,8 @@ export interface Contract {
   stage: 'offered' | 'signed' | 'done' | 'failed' | 'gone';
   /** Paid so far, M. */
   paid: number;
+  /** The client has agreed to a later date once. There is no second time. */
+  extended?: boolean;
 }
 
 export interface ResearchProject {
@@ -184,6 +188,7 @@ export interface Appointment {
 }
 
 export type MoneyKind =
+  | 'crew'
   | 'contract'
   | 'satellite'
   | 'sale'
@@ -203,6 +208,39 @@ export interface Booking {
   readonly kind: MoneyKind;
   /** Income is positive. */
   readonly amount: number;
+}
+
+/** A scene in which two people of the crew want different things. */
+export interface Moment {
+  readonly id: number;
+  /** Key in the list of moments. */
+  readonly key: string;
+  readonly day: number;
+  /** Who argues for the first and for the second choice: `toni` or a key of the list of leaders. */
+  readonly people: readonly [string, string];
+}
+/** A choice that has been made, with the end that the dice have given it. */
+export interface MomentEnd extends Moment {
+  readonly choice: 0 | 1;
+  /** Which of its possible ends. */
+  readonly end: number;
+}
+/** Everything about the people that is not a number of a team. */
+export interface CrewState {
+  /** Day from which on something can happen again. */
+  next: number;
+  /** Waits for an answer. Time stands still until then. */
+  moment: Moment | null;
+  /** Something that has just turned out and that the player has not closed yet. */
+  told: MomentEnd | null;
+  /** Choices whose end is not known yet. */
+  open: MomentEnd[];
+  /** The day of each moment that has been, by key. */
+  met: Record<string, number>;
+  /** What people say about the agency: each entry changes the pay of new jobs for a year. */
+  fame: { readonly day: number; readonly by: number }[];
+  /** Day of the last crazy contract. */
+  lastBet: number;
 }
 
 export interface Company {
@@ -239,4 +277,6 @@ export interface Company {
   notices: Notice[];
   /** Unfinished satellites by the number of their contract. Older saves have none. */
   drafts?: Record<string, Draft>;
+  /** Missing in saves from before the crew had opinions. Read it with `crewOf`. */
+  crew?: CrewState;
 }

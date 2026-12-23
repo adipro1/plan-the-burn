@@ -9,7 +9,15 @@ import { findMission } from '../src/data/company/missions.ts';
 import { PARTS } from '../src/data/company/parts.ts';
 import { TECHNOLOGIES } from '../src/data/company/technologies.ts';
 import { play, startCompany } from '../src/game/company/company.ts';
-import { openOffers, progress, sign } from '../src/game/company/contracts.ts';
+import {
+  canExtend,
+  extend,
+  openOffers,
+  ordinaryContracts,
+  progress,
+  sign,
+} from '../src/game/company/contracts.ts';
+import { choose, closeMoment } from '../src/game/company/crew.ts';
 import { check, findDesign, needsOf, saveDesign } from '../src/game/company/design.ts';
 import type { Plan } from '../src/game/company/design.ts';
 import { act } from '../src/game/company/engine.ts';
@@ -45,6 +53,10 @@ export interface Style {
   readonly engineer: string;
   /** Buildings besides hall, office and lab, in this order. */
   readonly extras: readonly BuildingKind[];
+  /** Who is right when two people of the crew disagree. */
+  readonly listens: 'to the wild one' | 'to the wary one' | 'to both in turn';
+  /** Whether crazy contracts are taken. */
+  readonly bets: boolean;
 }
 
 export const STYLES = {
@@ -57,6 +69,8 @@ export const STYLES = {
     teams: { engineering: 3, assembly: 2, research: 2, operations: 0 },
     engineer: 'careful',
     extras: ['tests'],
+    listens: 'to the wary one',
+    bets: false,
   },
   normal: {
     reserve: 1.5,
@@ -67,6 +81,8 @@ export const STYLES = {
     teams: { engineering: 2, assembly: 2, research: 2, operations: 0 },
     engineer: 'tireless',
     extras: ['control', 'tests'],
+    listens: 'to both in turn',
+    bets: true,
   },
   hasty: {
     reserve: 0,
@@ -77,6 +93,8 @@ export const STYLES = {
     teams: { engineering: 1, assembly: 2, research: 2, operations: 1 },
     engineer: 'quick',
     extras: ['control', 'warehouse'],
+    listens: 'to the wild one',
+    bets: true,
   },
 } as const satisfies Record<string, Style>;
 
@@ -159,6 +177,7 @@ type Now = () => Company;
 
 /** Everything a player does on one day. Every step looks at the company as it is by then. */
 function decide(now: Now, style: Style, attempt: Attempt): void {
+  talk(now, style, attempt);
   signJobs(now, style, attempt);
   finishCrafts(now, style, attempt);
   askForHelp(now, attempt);
@@ -168,6 +187,21 @@ function decide(now: Now, style: Style, attempt: Attempt): void {
   for (const technology of RESEARCH)
     if (canStart(now(), technology) === null && spare(now(), style) > 0.5)
       attempt(startResearch(technology));
+}
+
+/** Answers whatever the crew and the clients ask. */
+function talk(now: Now, style: Style, attempt: Attempt): void {
+  const { moment, told } = now().crew ?? {};
+  if (told) attempt(closeMoment);
+  if (moment) {
+    const wild =
+      style.listens === 'to both in turn'
+        ? moment.id % 2 === 0
+        : style.listens === 'to the wild one';
+    if (!attempt(choose(wild ? 0 : 1))) attempt(choose(wild ? 1 : 0));
+  }
+  for (const contract of now().contracts)
+    if (canExtend(now(), contract)) attempt(extend(contract.id));
 }
 
 /** M that can be spent on things that could wait. */
@@ -192,9 +226,11 @@ function signJobs(now: Now, style: Style, attempt: Attempt): void {
     .filter(({ mission }) => mission !== MILESTONE)
     .toSorted((a, b) => b.pay - a.pay);
   for (const offer of offers) {
-    const ordinary = signed(now()).filter(({ mission }) => mission !== MILESTONE);
     // A real player does not sign more than can be built soon.
-    if (ordinary.length >= style.crafts) return;
+    if (ordinaryContracts(now()) >= style.crafts) return;
+    const bet = findMission(offer.mission).penalty;
+    // Nobody pays for a bet before it has worked, so there has to be money for the way.
+    if (bet && (!style.bets || now().money < 3 + bet.money)) continue;
     if (planFor(now(), offer.mission)) attempt(sign(offer.id));
   }
 }
@@ -287,7 +323,7 @@ function planFor(company: Company, mission: string): Plan | null {
   const spots = { camera: own ? 'earth-camera' : 'wide-camera', receiver: 'double-receiver' };
   let spot = 1;
   for (const wanted of needs.functions) {
-    if (wanted === 'radio' || wanted === 'engine') continue;
+    if (wanted === 'radio' || wanted === 'engine' || wanted === 'cover') continue;
     const best = wanted in spots ? spots[wanted as keyof typeof spots] : 'grapple-arm';
     parts[`instrument-${spot}`] = pick(wanted, best);
     spot += 1;

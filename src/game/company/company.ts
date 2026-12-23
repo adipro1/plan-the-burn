@@ -1,5 +1,6 @@
 import { FIRST_PLOTS } from '../../data/company/buildings.ts';
 import { contractHandlers, startContracts } from './contracts.ts';
+import { crewHandlers, passCrewWeek } from './crew.ts';
 import { advance } from './engine.ts';
 import type { Handlers } from './engine.ts';
 import { flightHandlers } from './flight.ts';
@@ -21,6 +22,11 @@ export const handlers: Handlers = {
   ...shopHandlers,
   ...workshopHandlers,
   ...flightHandlers,
+  ...crewHandlers,
+  week(company, about) {
+    peopleHandlers['week']?.(company, about);
+    passCrewWeek(company);
+  },
 };
 
 const team = (): Team => ({ leader: null, size: 0, tired: 0 });

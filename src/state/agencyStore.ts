@@ -156,7 +156,7 @@ export const allOf =
   };
 
 /** Flights, empty accounts and tests show themselves, and the guide speaks of finished things. */
-const QUIET = ['money-gone', 'craft-ready', 'test-done'];
+const QUIET = ['money-gone', 'craft-ready', 'test-done', 'moment', 'moment-end'];
 const isAlert = ({ stop, kind, values }: Notice) =>
   stop && !kind.startsWith('flight-') && !QUIET.includes(kind) && values['building'] !== 'hall';
 
@@ -207,6 +207,8 @@ export function isRunning(state: AgencyState): boolean {
     !state.company.rescue &&
     state.screen === null &&
     state.placing === null &&
+    !state.company.crew?.moment &&
+    !state.company.crew?.told &&
     state.launchDay === null &&
     state.after === null &&
     state.result === null &&

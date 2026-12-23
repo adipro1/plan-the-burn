@@ -346,10 +346,11 @@ function risksOf(company: Company, craft: Craft): Risk[] {
   const everywhere =
     careful(company) *
     (1 + 0.4 * company.teams.assembly.tired) *
+    (craft.care ?? 1) *
     (design.flown > 0 ? PROVEN : 1) *
     PARTS_QUALITY[company.difficulty];
 
-  return items.flatMap((item) =>
+  const inside = items.flatMap((item) =>
     sources(item.part, functions).flatMap(({ place, faults }) =>
       Object.entries(FAULTS)
         .filter(([, fault]) => fault.in === place)
@@ -364,6 +365,18 @@ function risksOf(company: Company, craft: Craft): Risk[] {
         }),
     ),
   );
+  return [...inside, ...cargoRisks(company, craft, covered)];
+}
+
+/** What a delicate thing from a client can suffer, however good the satellite is. */
+function cargoRisks(company: Company, craft: Craft, covered: boolean): Risk[] {
+  const contract = company.contracts.find((one) => one.id === craft.contract);
+  const delicate = contract ? findMission(contract.mission).delicate : undefined;
+  const fault = delicate && FAULTS[delicate.fault];
+  if (!delicate || !fault) return [];
+  const { fault: kind, likely } = delicate;
+  const kept = covered && fault.test === 'vacuum' ? COVERED : 1;
+  return [{ kind, part: 'cargo', test: fault.test, likely: likely * kept, chance: fault.chance }];
 }
 
 /** The spaceport checks the very first satellite together with the player, so it cannot fail. */

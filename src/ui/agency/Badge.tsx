@@ -1,28 +1,30 @@
 import { LEADERS } from '../../data/company/leaders.ts';
-import { agencyText, leaderName, traitText } from '../../text/agency.ts';
+import { leaderName } from '../../text/agency.ts';
+import { hireText, natures, quotes, traitShort } from '../../text/crew.ts';
+import { pay } from '../format.ts';
 import { Face } from './Face.tsx';
 
-/** Somebody who can lead a team. With `onChoose` the whole badge is a button. */
-export function Badge({ person, onChoose }: { person: string; onChoose?: () => void }) {
+/** Somebody who could lead a team, as a person and not as a form. The whole badge is a button. */
+export function Badge({ person, onChoose }: { person: string; onChoose: () => void }) {
   const info = LEADERS[person];
   if (!info) return null;
-  const inside = (
-    <>
-      <Face portrait={info.portrait} />
-      <span className="self-center">
-        <span className="block text-lg font-medium">{leaderName(person)}</span>
-        <span className="mt-1 block">{traitText(info.strength).text}</span>
-        <span className="block text-muted">
-          {agencyText.people.but(traitText(info.weakness).text)}
-        </span>
-      </span>
-    </>
-  );
-  return onChoose ? (
+  const name = leaderName(person);
+  return (
     <button type="button" className="badge" onClick={onChoose}>
-      {inside}
+      <span className="badge-face" data-nature={info.nature}>
+        <Face portrait={info.portrait} />
+      </span>
+      <span className="badge-words">
+        <b className="title">{name}</b>
+        <span className="text-sm text-muted">{natures[info.nature]}</span>
+        <q>{quotes[person]}</q>
+        <span className="badge-trait" data-good="">
+          {traitShort[info.strength]}
+        </span>
+        <span className="badge-trait">{traitShort[info.weakness]}</span>
+        <span className="text-sm text-muted">{hireText.pay(pay(info.salary))}</span>
+      </span>
+      <span className="badge-hire">{hireText.hire(name.split(' ')[0] ?? name)}</span>
     </button>
-  ) : (
-    <div className="badge">{inside}</div>
   );
 }
