@@ -1,3 +1,5 @@
+import { surplusText } from './crew.ts';
+
 /** Texts for parts, designs, the workshop and flights. The keys come from the rules and the data. */
 export const companyTextC = {
   parts: {
@@ -80,6 +82,7 @@ export const companyTextC = {
     cover: 'Cover',
   },
   suppliers: {
+    surplus: { name: 'Surplus', text: surplusText.about },
     budget: { name: 'Budget', text: 'A quarter cheaper, but slow, and more faults slip through.' },
     standard: { name: 'Standard', text: 'Normal price, normal quality.' },
     premium: { name: 'Premium', text: 'Half as much again, but fast and carefully checked.' },
@@ -103,6 +106,8 @@ export const companyTextC = {
     'frozen-valve': 'The valve froze.',
     'cracked-nozzle': 'The engine nozzle cracked.',
     'leaking-tank': 'The tank leaked.',
+    'broken-cargo': 'The client’s precious thing arrived in pieces.',
+    'spoiled-cargo': 'The client’s precious thing froze solid.',
     'computer-crash': 'The computer crashed.',
     'lost-direction': 'The satellite lost its sense of direction.',
   },
@@ -124,6 +129,7 @@ export const companyTextC = {
     'no-camera': 'This job needs a camera.',
     'no-receiver': 'This job needs a receiver for ship signals.',
     'no-grapple': 'This job needs something to catch the junk with.',
+    'no-cover': 'This job needs foil, or the cargo freezes.',
     'no-engine': 'This job needs an engine to change its orbit.',
     'no-tank': 'The engine has no fuel.',
     'too-heavy': 'It is too heavy for its frame.',
@@ -141,6 +147,7 @@ export const companyTextC = {
     'add-camera': 'Add a camera.',
     'add-receiver': 'Add a ship receiver.',
     'add-grapple': 'Add a grapple arm or a net.',
+    'add-cover': 'Add insulating foil.',
     'add-engine': 'Add an engine.',
     'add-tank': 'Add a tank.',
     'remove-part': 'Take out a part that the job does not need.',

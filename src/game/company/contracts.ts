@@ -9,8 +9,9 @@ import {
 } from '../../data/company/missions.ts';
 import type { Mission } from '../../data/company/missions.ts';
 import { book, cancel, newId, roll, schedule, tell } from './engine.ts';
-import type { Change, Handlers } from './engine.ts';
-import { relieve } from './money.ts';
+import type { Change, Handlers, Refusal } from './engine.ts';
+import { addFame, fame } from './fame.ts';
+import { checkMoney, relieve } from './money.ts';
 import { knows } from './research.ts';
 import type { Company, Contract, Outcome } from './state.ts';
 
@@ -40,6 +41,8 @@ const DEMAND_DAYS = 360;
 /** What new jobs still pay after each lost satellite, and at the least. */
 const LOST_TRUST = 0.88;
 const LEAST_TRUST = 0.6;
+/** What a job that was given back does to the good name. */
+const HANDED_BACK = 0.05;
 /** What a rescue job pays on top of its advance, M. */
 const RESCUE_REST = 0.6;
 
@@ -62,7 +65,7 @@ export function sign(id: number): Change {
     if (mission.type !== 'milestone' && ordinaryContracts(company) >= MOST_CONTRACTS)
       return 'too-many-contracts';
     cancel(company, 'offer-ends', id);
-    begin(company, contract, contract.pay * ADVANCE);
+    begin(company, contract, contract.pay * advanceOf(mission));
     if (hasFlown(company)) fillOffers(company);
     return null;
   };
@@ -72,10 +75,12 @@ const canDo = (company: Company, mission: Mission) =>
   mission.technologies.every((technology) => knows(company, technology));
 
 /** The milestone and a rescue job never keep the player from ordinary work. */
-const ordinaryContracts = (company: Company) =>
+export const ordinaryContracts = (company: Company) =>
   company.contracts.filter((c) => c.stage === 'signed' && isOrdinary(findMission(c.mission)))
     .length;
-const isOrdinary = (mission: Mission) => mission.type === 'handmade' || mission.type === 'small';
+const isOrdinary = (mission: Mission) => mission.type !== 'milestone' && mission.type !== 'rescue';
+/** Share of the pay that comes with the signature. Rich clients pay only when it has worked. */
+export const advanceOf = (mission: Mission) => mission.advance ?? ADVANCE;
 
 function begin(company: Company, contract: Contract, advance: number): void {
   contract.stage = 'signed';
@@ -111,7 +116,10 @@ export function takeRescueContract(company: Company, advance: number): void {
 export function lateFactor(company: Company, contract: Contract): number {
   const late = contract.deadline === null ? 0 : company.day - contract.deadline;
   if (late <= 0) return 1;
-  const step = contract.mission === RESCUE_MISSION ? STRICT_LATE_DAYS : LATE_DAYS;
+  const step =
+    contract.mission === RESCUE_MISSION || findMission(contract.mission).strict
+      ? STRICT_LATE_DAYS
+      : LATE_DAYS;
   return 1 - Math.min(MOST_LOST, Math.ceil(late / step) * LATE_STEP);
 }
 
@@ -124,6 +132,64 @@ export function progress(company: Company, mission: Mission): { done: number; ne
   if (company.achieved.includes(mission.key)) return { done: needed, needed };
   const done = company.achieved.filter((key) => key.startsWith(`${mission.key}-`)).length;
   return { done, needed };
+}
+
+/** What a later date costs, as a share of the pay, and how many days it brings. */
+export const LATER = { less: 0.15, days: 60 } as const;
+
+/** Whether the deadline is over and the client has not been asked yet for a later one. */
+export const canExtend = (company: Company, { stage, deadline, extended }: Contract): boolean =>
+  stage === 'signed' && deadline !== null && deadline <= company.day && !extended;
+
+/** The client agrees to a later date for less money, but only once. */
+export function extend(id: number): Change {
+  return (company) => {
+    const at = company.contracts.findIndex((c) => c.id === id);
+    const contract = company.contracts[at];
+    if (!contract || !canExtend(company, contract)) return 'no-later-date';
+    const deadline = company.day + LATER.days;
+    // What has been paid already stays paid.
+    const pay = contract.paid + (contract.pay - contract.paid) * (1 - LATER.less);
+    company.contracts[at] = {
+      ...contract,
+      pay: Math.round(pay * 10) / 10,
+      deadline,
+      extended: true,
+    };
+    schedule(company, deadline, 'deadline', id);
+    return null;
+  };
+}
+
+/** What has to be paid back when a job is handed back: the advance, as far as there is money. */
+export const payBack = (company: Company, contract: Contract): number =>
+  Math.min(contract.paid, Math.max(0, company.money));
+
+/** Why a job cannot be handed back, or null. */
+export function cannotHandBack(company: Company, contract: Contract): Refusal | null {
+  if (contract.stage !== 'signed') return 'contract-not-signed';
+  if (!isOrdinary(findMission(contract.mission))) return 'cannot-hand-back';
+  return company.crafts.some(
+    (c) => c.contract === contract.id && ['waiting', 'flying'].includes(c.stage),
+  )
+    ? 'already-on-rocket'
+    : null;
+}
+
+/** Somebody else gets the job. A satellite that is being made for it can take another one. */
+export function handBack(id: number): Change {
+  return (company) => {
+    const contract = company.contracts.find((c) => c.id === id);
+    const why = contract ? cannotHandBack(company, contract) : 'offer-gone';
+    if (!contract || why) return why;
+    book(company, 'contract', -payBack(company, contract));
+    addFame(company, -HANDED_BACK);
+    contract.stage = 'gone';
+    cancel(company, 'deadline', id);
+    company.crafts = company.crafts.map((c) => (c.contract === id ? { ...c, contract: null } : c));
+    if (!company.achieved.includes(FIRST_MISSION)) offerFirstAgain(company);
+    return null;
+  };
 }
 
 /** Pays what is due after a flight and returns the amount, M. */
@@ -153,11 +219,20 @@ function settleWhole(
   outcome: Outcome,
 ): number {
   contract.stage = outcome === 'lost' ? 'failed' : 'done';
-  if (outcome === 'lost') return 0;
+  if (outcome === 'lost') return punish(company, mission);
   if (outcome === 'success') achieve(company, mission.key);
   const share = outcome === 'success' ? 1 : partialShare(company);
   // The advance is never taken back, even if a late and partial result is worth less.
   return Math.max(0, contract.pay * lateFactor(company, contract) * share - contract.paid);
+}
+
+/** A rich client who has lost something dear wants money for it, and talks about it. */
+function punish(company: Company, { penalty }: Mission): 0 {
+  if (!penalty) return 0;
+  book(company, 'contract', -penalty.money);
+  if (penalty.fame > 0) addFame(company, -penalty.fame);
+  checkMoney(company);
+  return 0;
 }
 
 /**
@@ -214,13 +289,15 @@ export const contractHandlers: Handlers = {
   deadline(company, id) {
     const contract = company.contracts.find((c) => c.id === id);
     if (contract?.stage !== 'signed') return;
-    tell(company, 'deadline-missed', { mission: contract.mission, client: contract.client }, true);
+    // The client asks once what should happen now. After that the pay just goes on falling.
+    const values = { mission: contract.mission, client: contract.client, contract: id };
+    tell(company, 'deadline-missed', values, !contract.extended);
   },
 };
 
-/** Milestones wait next to the ordinary offers and do not take the place of one. */
+/** Milestones and crazy contracts wait next to the ordinary offers and do not take the place of one. */
 const countedOffers = (company: Company) =>
-  openOffers(company).filter((contract) => typeOf(contract) !== 'milestone');
+  openOffers(company).filter((contract) => !['milestone', 'bet'].includes(typeOf(contract)));
 
 /** Keeps at least two offers open that can be done with today's technology. */
 function fillOffers(company: Company): void {
@@ -297,9 +374,10 @@ export function demand(company: Company, mission: Mission): number {
 export const trust = (company: Company): number =>
   Math.max(
     LEAST_TRUST,
-    LOST_TRUST **
-      company.reports.filter((r) => r.outcome === 'lost' && r.day > company.day - DEMAND_DAYS)
-        .length,
+    fame(company) *
+      LOST_TRUST **
+        company.reports.filter((r) => r.outcome === 'lost' && r.day > company.day - DEMAND_DAYS)
+          .length,
   );
 /** The same job in another orbit is still the same job. */
 const jobOf = (key: string) => key.split('-').slice(0, 2).join('-');
@@ -322,7 +400,7 @@ function offerSmall(company: Company): void {
   offer(company, mission, client.key, pay, mission.days * hurry.days, until);
 }
 
-function offer(
+export function offer(
   company: Company,
   mission: Mission,
   client: string,
@@ -346,5 +424,5 @@ function offer(
   tell(company, 'new-offer', { mission: mission.key, client });
 }
 
-const pick = <T>(company: Company, list: readonly T[]): T | undefined =>
+export const pick = <T>(company: Company, list: readonly T[]): T | undefined =>
   list.length === 0 ? undefined : list[Math.floor(roll(company) * list.length)];

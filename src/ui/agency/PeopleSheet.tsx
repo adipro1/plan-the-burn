@@ -15,6 +15,7 @@ import { levelOf, officeRoom } from '../../game/company/land.ts';
 import type { Company, TeamName } from '../../game/company/state.ts';
 import { doIt } from '../../state/agencyStore.ts';
 import { agencyText, leaderName, teamName } from '../../text/agency.ts';
+import { hireText, natures } from '../../text/crew.ts';
 import { MainButton } from '../MainButton.tsx';
 import { pay } from '../format.ts';
 import { LEADERS } from '../../data/company/leaders.ts';
@@ -72,9 +73,9 @@ function Team({ team, full, asked }: { team: TeamName; full: boolean; asked: boo
   if (!leader)
     return (
       <>
-        <h2 className="text-lg font-medium">{teamName(team)}</h2>
-        <p className="mb-3 text-muted">{applicants.length > 0 ? text.choose : text.nobody}</p>
-        <div className="flex flex-col gap-2">
+        <h2 className="text-lg font-medium">{hireText.title(teamName(team))}</h2>
+        <p className="mb-3 text-muted">{applicants.length > 0 ? text.does[team] : text.nobody}</p>
+        <div className="grid grid-cols-2 gap-2.5">
           {applicants.map((person) => (
             <Badge key={person} person={person} onChoose={() => doIt(hireLeader(team, person))} />
           ))}
@@ -84,7 +85,7 @@ function Team({ team, full, asked }: { team: TeamName; full: boolean; asked: boo
   return (
     <>
       <div className="flex items-center gap-4">
-        <span className="size-16 shrink-0 overflow-hidden rounded-xl bg-line">
+        <span className="size-20 shrink-0 overflow-hidden rounded-xl bg-line">
           <Face
             portrait={LEADERS[leader.person]?.portrait ?? ''}
             mood={tired >= TIRED ? 'worried' : 'calm'}
@@ -92,7 +93,7 @@ function Team({ team, full, asked }: { team: TeamName; full: boolean; asked: boo
         </span>
         <div>
           <h2 className="text-lg font-medium">{leaderName(leader.person)}</h2>
-          <p className="text-sm text-muted">{`${teamName(team)}. ${text.does[team]}`}</p>
+          <p className="text-sm text-muted">{`${natures[LEADERS[leader.person]?.nature ?? 'optimist']}. ${teamName(team)}`}</p>
         </div>
       </div>
       <div className="mt-3 flex items-end justify-between gap-4">

@@ -1,6 +1,9 @@
+import { betClients, betMissions, crewRefusals } from './crew.ts';
+
 /** Texts for the land, the money and the contracts of the agency. */
 export const companyTextA = {
   refusals: {
+    ...crewRefusals,
     'chapter-not-open': 'This belongs to a later chapter.',
     'plot-not-yours': 'This land is not yours yet.',
     'plot-taken': 'There is already a building here.',
@@ -17,7 +20,7 @@ export const companyTextA = {
     'control-in-use': 'A flight is still being directed from here.',
     'offer-gone': 'This offer is no longer open.',
     'technology-missing': 'You need to finish some research before you can take this job.',
-    'too-many-contracts': 'You already have three jobs. Finish one first.',
+    'too-many-contracts': 'Three jobs at a time are the most. Finish one first.',
     'rescue-not-possible': 'This way out is no longer possible.',
   },
   notices: {
@@ -39,6 +42,7 @@ export const companyTextA = {
     pad: { name: 'Launch pad', text: 'For launches with your own rocket.' },
   },
   missions: {
+    ...betMissions,
     'university-radio': {
       name: 'University radio',
       text: 'Students want to hear their own satellite call from space.',
@@ -84,6 +88,7 @@ export const companyTextA = {
     high: '1000 km up, so it needs an engine',
   },
   clients: {
+    ...betClients,
     university: 'The university',
     'weather-service': 'The weather service',
     'harbour-office': 'The harbour office',

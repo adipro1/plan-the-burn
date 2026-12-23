@@ -13,6 +13,7 @@ import {
   testMissed,
   testWouldHaveFound,
 } from '../../text/agency.ts';
+import { jobsText } from '../../text/crew.ts';
 import { MainButton, SideButton } from '../MainButton.tsx';
 import { duration, km, kmPerHour, million } from '../format.ts';
 import { craftName } from './names.ts';
@@ -149,7 +150,16 @@ export function ResultCard({
   const contract = company.contracts.find((one) => one.id === craft?.contract);
   const mission = contract ? findMission(contract.mission) : null;
   const own = company.satellites.filter((one) => one.design === craft?.design).at(-1);
-  const facts: (readonly [string, string])[] = [[text.pay, pay > 0 ? million(pay) : text.noPay]];
+  const facts: (readonly [string, string])[] = [
+    [
+      text.pay,
+      pay > 0
+        ? million(pay)
+        : mission?.penalty && outcome === 'lost'
+          ? jobsText.noPay(million(mission.penalty.money))
+          : text.noPay,
+    ],
+  ];
   if (outcome === 'lost' && craft?.insured)
     facts.push([text.insurance, million(craft.cost * INSURANCE.pays)]);
   return (

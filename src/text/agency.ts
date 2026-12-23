@@ -414,6 +414,7 @@ export const agencyText = {
     after: (months: number) => (months === 1 ? 'in 1 month' : `in ${String(months)} months`),
     last: 'Last 90 days',
     kinds: {
+      crew: 'Ideas of the crew',
       contract: 'Jobs',
       satellite: 'Your satellites',
       sale: 'Sales',

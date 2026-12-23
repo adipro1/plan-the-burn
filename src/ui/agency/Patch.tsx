@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
+import { BET_LOOKS } from '../crew/betPatches.tsx';
 
 /** What a patch shows: its cloth, its edge, and the picture sewn on it, 100 units wide. */
-interface Look {
+export interface Look {
   readonly cloth: string;
   readonly edge: string;
   readonly shape: 'round' | 'shield' | 'triangle' | 'square';
@@ -198,6 +199,7 @@ const LOOKS = {
       </>
     ),
   },
+  ...BET_LOOKS,
 } satisfies Readonly<Record<string, Look>>;
 
 const OWN: Readonly<Record<string, keyof typeof LOOKS>> = {

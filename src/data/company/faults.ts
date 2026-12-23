@@ -3,7 +3,7 @@ import type { PartFunction } from './parts.ts';
 
 export interface FaultInfo {
   /** The kind of part that can have it. */
-  readonly in: PartFunction | 'body';
+  readonly in: PartFunction | 'body' | 'cargo';
   /** The test that can find it. */
   readonly test: TestKind;
   /** What happens to the mission if it shows in flight. */
@@ -28,6 +28,9 @@ export const FAULTS: Readonly<Record<string, FaultInfo>> = {
   'frozen-valve': { in: 'engine', test: 'vacuum', severity: 'lost', share: 0.5, chance: 0.12 },
   'cracked-nozzle': { in: 'engine', test: 'firing', severity: 'lost', share: 0.5, chance: 0.14 },
   'leaking-tank': { in: 'tank', test: 'shaking', severity: 'lost', share: 1, chance: 0.12 },
+  // The strange things that rich clients send up are not made for it.
+  'broken-cargo': { in: 'cargo', test: 'shaking', severity: 'lost', share: 0.5, chance: 0.55 },
+  'spoiled-cargo': { in: 'cargo', test: 'vacuum', severity: 'lost', share: 0.5, chance: 0.55 },
   'computer-crash': { in: 'computer', test: 'vacuum', severity: 'lost', share: 1, chance: 0.12 },
   'lost-direction': { in: 'guidance', test: 'shaking', severity: 'partial', share: 1, chance: 0.1 },
 };

@@ -153,7 +153,7 @@ export const allOf =
   };
 
 /** Flights and empty accounts have cards of their own, and the guide speaks of finished things. */
-const QUIET = ['money-gone', 'craft-ready'];
+const QUIET = ['money-gone', 'craft-ready', 'moment', 'moment-end'];
 const isAlert = ({ stop, kind, values }: Notice) =>
   stop && !kind.startsWith('flight-') && !QUIET.includes(kind) && values['building'] !== 'hall';
 
@@ -196,6 +196,8 @@ export function isRunning(state: AgencyState): boolean {
     !state.company.rescue &&
     state.screen === null &&
     state.placing === null &&
+    !state.company.crew?.moment &&
+    !state.company.crew?.told &&
     state.launchDay === null &&
     state.after === null &&
     state.result === null &&
