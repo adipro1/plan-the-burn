@@ -1,3 +1,4 @@
+import { CylinderGeometry, ExtrudeGeometry, Shape, Vector2 } from 'three';
 import { LAND, LIFE_SPOTS, MEADOW } from '../../data/land.ts';
 import type { Growth, Life } from '../../game/company/life.ts';
 import { createRandom } from '../../sim/rng.ts';
@@ -710,6 +711,11 @@ export function fair(size: 1 | 2 | 3, height: (x: number, z: number) => number):
       kit.beam([Math.cos(a) * 0.5, 0, Math.sin(a) * 0.5], [0, 1.15, 0], 0.05, 'dark');
     kit.beam([0, 1.1, 0.4], [0, 1.45, -0.7], 0.2, k % 2 ? 'white' : 'red', 12);
   }
+  for (let i = 0; i < ([0, 2, 8, 16][size] ?? 0); i++) {
+    const k = Math.floor(i / 2);
+    at(6 + (i % 2 ? 1 : -1) * (40 + k * 3.4), -169 + (k % 2) * 0.6, 1.57 + (k % 3) * 0.06 - 0.05);
+    guestCar(kit, CAR_LOOKS[i % CAR_LOOKS.length] ?? 'gloss');
+  }
   if (size === 1) return kit;
   const tents = [
     [-34, -174, 'orange'],
@@ -757,10 +763,41 @@ export function fair(size: 1 | 2 | 3, height: (x: number, z: number) => number):
   return kit;
 }
 
-/** Where the cars of the guests stand on the meadow. */
-export const guestCars = (guests: number): (readonly [x: number, z: number, turn: number])[] =>
-  Array.from({ length: Math.min(16, Math.ceil(guests / 22)) }, (_, i) => {
-    const side = i % 2 ? 1 : -1;
-    const k = Math.floor(i / 2);
-    return [6 + side * (40 + k * 3.4), -169 + (k % 2) * 0.6, 1.57 + (k % 3) * 0.06 - 0.05] as const;
-  });
+/** A flat outline made into a solid piece, across the middle. */
+const cut = (shape: Shape, wide: number) =>
+  new ExtrudeGeometry(shape, { depth: wide, bevelEnabled: false }).translate(0, 0, -wide / 2);
+
+/**
+ * A car of the guests, seen from far away or from behind. The cars of the car park have a hundred
+ * times as many triangles, which nobody would see out here.
+ */
+function guestCar(kit: Kit, look: LookName): void {
+  const side = new Shape(
+    [
+      [-2.1, 0.32],
+      [2.05, 0.32],
+      [2.1, 0.66],
+      [1.95, 0.84],
+      [0.95, 0.96],
+      [-2, 0.98],
+      [-2.12, 0.8],
+    ].map(([x, y]) => new Vector2(x, y)),
+  );
+  const top = new Shape(
+    [
+      [-1.98, 0.96],
+      [1.02, 0.94],
+      [0.3, 1.42],
+      [-1.5, 1.44],
+    ].map(([x, y]) => new Vector2(x, y)),
+  );
+  kit.add(cut(side, 1.72), look).add(cut(top, 1.5), 'glass');
+  kit.box([-0.6, 1.42, 0], [1.75, 0.05, 1.46], look);
+  for (const x of [-1.32, 1.3])
+    for (const z of [-0.8, 0.8])
+      kit.add(
+        new CylinderGeometry(0.32, 0.32, 0.2, 10).rotateX(Math.PI / 2).translate(x, 0.32, z),
+        'black',
+      );
+}
+const CAR_LOOKS: readonly LookName[] = ['gloss', 'blue', 'red', 'sheet', 'navy', 'white', 'dark'];

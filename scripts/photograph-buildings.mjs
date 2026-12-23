@@ -19,12 +19,12 @@ await page.route('**/blank', (route) =>
 await page.goto(`http://localhost:${process.env.PORT ?? '5199'}/blank`);
 const photos = await page.evaluate(async (kinds) => {
   const { LandPhotos } = await import('/src/render/land/photograph.ts');
-  const photos = new LandPhotos();
-  await photos.load();
+  const camera = new LandPhotos();
+  await camera.load();
   const taken = {};
   for (const kind of kinds)
     for (const level of [1, 2, 3])
-      taken[`${kind}-${level}`] = photos.building({ kind, level, stage: 0 }, [480, 300]);
+      taken[`${kind}-${level}`] = camera.building({ kind, level, stage: 0 }, [480, 300]);
   return taken;
 }, KINDS);
 mkdirSync('public/land/pictures', { recursive: true });

@@ -30,7 +30,6 @@ import {
   fair,
   fairSize,
   flagsOf,
-  guestCars,
   lifeProps,
 } from './LifeProps.ts';
 import { LifeShow } from './LifeShow.ts';
@@ -186,12 +185,11 @@ export class LifeView {
       this.#lamps = bulbMesh(life, party);
       if (this.#lamps) this.group.add(this.#lamps);
     }
-    const guests = this.#guests.group.visible ? life.guests : 0;
-    const parked = `${String(life.cars)} ${String(guests)}`;
+    const parked = String(life.cars);
     if (parked !== this.#carsFor) {
       this.#carsFor = parked;
       if (this.#cars) letGo(this.#cars);
-      this.#cars = this.#parkCars(life.cars, guests);
+      this.#cars = this.#parkCars(life.cars);
       if (this.#cars) this.group.add(this.#cars);
       this.changed = true;
     }
@@ -208,7 +206,7 @@ export class LifeView {
     }
   }
 
-  #parkCars(own: number, guests: number): Mesh | null {
+  #parkCars(own: number): Mesh | null {
     const { cars, height, carPaint } = this.#land;
     const placed: BufferGeometry[] = [];
     const park = (x: number, z: number, turn: number, i: number) => {
@@ -218,7 +216,6 @@ export class LifeView {
       placed.push(shape.clone().applyMatrix4(at));
     };
     CAR_BAYS.slice(0, own).forEach(([x, z], i) => park(x, z, i % 3 ? 0 : Math.PI, i));
-    if (guests > 0) guestCars(guests).forEach(([x, z, turn], i) => park(x, z, turn - 1.57, i + 3));
     if (placed.length === 0) return null;
     const mesh = new Mesh(mergeGeometries(placed), carPaint);
     mesh.name = 'life cars';

@@ -81,7 +81,7 @@ const SPARK_VERTEX = /* glsl */ `
       vec3 out_ = vec3(sqrt(1.0 - z * z) * cos(a), z, sqrt(1.0 - z * z) * sin(a));
       float far = lot.y;
       // Some are drawn as a planet with its ring.
-      if (far < 0.0) { out_ = normalize(vec3(cos(a), cos(a) * 0.35, sin(a))) * (1.55 + 0.1 * z); far = -far; }
+      if (far < 0.0) { out_ = normalize(vec3(cos(a), cos(a) * 0.35 + sin(a) * 0.36, sin(a))) * (1.55 + 0.1 * z); far = -far; }
       float drag = 1.0 - exp(-2.6 * t);
       vec3 place = from.xyz + out_ * far * drag - vec3(0.0, 2.6 * t * t, 0.0);
       way = (out_ * far * 2.6 * exp(-2.6 * t) - vec3(0.0, 5.2 * t, 0.0)) * 0.19;

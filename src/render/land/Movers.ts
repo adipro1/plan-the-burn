@@ -43,6 +43,12 @@ interface Driver {
  * with anybody else, however long the game runs.
  */
 export const TIMETABLE = 170;
+/** When each leaves in every round, s, and where the delivery stops: after how many metres, how long. */
+export const DEPARTURES = {
+  delivery: { start: -40, stop: [497, 24] },
+  road: { start: 34 },
+  back: { start: 8 },
+} as const;
 /** How fast it goes on the road and on the land, m/s. */
 const ON_ROAD = 11;
 const ON_LAND = 5;
@@ -336,9 +342,15 @@ export class Movers {
         delivers: stop !== undefined,
       });
     };
-    add(WAYS.delivery, -40, [497, 24]);
-    add(WAYS.road, 34, undefined, car?.shape ? { shape: car.shape, paint: car.paint } : null);
-    add(WAYS.back, 8);
+    const { delivery, road, back } = DEPARTURES;
+    add(WAYS.delivery, delivery.start, delivery.stop);
+    add(
+      WAYS.road,
+      road.start,
+      undefined,
+      car?.shape ? { shape: car.shape, paint: car.paint } : null,
+    );
+    add(WAYS.back, back.start);
     // The soft dark patch below everybody and below the trucks.
     const patch = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
     this.#contact = new InstancedMesh(patch, contactMaterial(), count + this.#drivers.length);
