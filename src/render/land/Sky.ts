@@ -19,7 +19,7 @@ import {
   WebGLRenderTarget,
 } from 'three';
 import { SUNLIGHT } from '../sunlight.ts';
-import { SKY_LOOKUP, outdoor } from './outdoor.ts';
+import { GLOW, SKY_LOOKUP, outdoor } from './outdoor.ts';
 
 const FILL_VERTEX = /* glsl */ `
   varying vec2 at;
@@ -44,7 +44,9 @@ const FILL_FRAGMENT = /* glsl */ `
     float shell = SURFACE + 0.11;
     float far = middle + sqrt(max(shell * shell - eye.y * eye.y + middle * middle, 0.0));
     float ground = SURFACE * SURFACE - eye.y * eye.y + middle * middle;
-    if (ground > 0.0 && ray.y < 0.0) far = middle - sqrt(ground);
+    // From high up the horizon lies below level, so not every line that goes down meets the sea.
+    bool meets = ground > 0.0 && ray.y < 0.0;
+    if (meets) far = middle - sqrt(ground);
     vec3 added, left;
     // Most of the air is near the eye, so the way is cut into a short and a long piece.
     float near = min(far, 0.03);
@@ -55,7 +57,7 @@ const FILL_FRAGMENT = /* glsl */ `
       added += more * left;
     }
     // The sea below the horizon is dark blue behind the haze.
-    if (ray.y < 0.0) added += left * vec3(0.010, 0.026, 0.045) * SUN_POWER * max(sun.y, 0.0);
+    if (meets) added += left * vec3(0.010, 0.026, 0.045) * SUN_POWER * max(sun.y, 0.0);
     // After sunset the high air still glows, and the night is never quite black.
     float dusk = smoothstep(-0.32, 0.02, sun.y) * (1.0 - smoothstep(0.0, 0.25, sun.y));
     float low = exp(-max(ray.y, 0.0) * 3.0);
@@ -67,6 +69,7 @@ const FILL_FRAGMENT = /* glsl */ `
 
 const DOME_FRAGMENT = /* glsl */ `
   ${SKY_LOOKUP}
+  ${GLOW}
   uniform sampler2D detailMap;
   uniform float windTime;
   uniform float veil;
@@ -90,7 +93,7 @@ const DOME_FRAGMENT = /* glsl */ `
     // The Sun and the glare around it.
     float r = acos(min(near, 1.0));
     color += sunColor * (smoothstep(0.0062, 0.0046, r) * 14.0 + 0.0011 / (r * r + 0.0011) * 0.10);
-    gl_FragColor = vec4(color, 1.0);
+    gl_FragColor = vec4(color, 1.0 - glowOf(color));
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }`;
@@ -118,6 +121,10 @@ export class Sky {
   readonly #flat = new OrthographicCamera();
   readonly #mirrored = new Scene();
   #mirror: WebGLRenderTarget | null = null;
+  /** Kept, because making its shaders anew stops the picture for a moment. */
+  #maker: PMREMGenerator | null = null;
+  readonly #doneSun = new Vector3();
+  #doneHeight = Number.NaN;
   readonly sunColor = new Color();
 
   constructor() {
@@ -155,8 +162,12 @@ export class Sky {
     this.#mirrored.add(copy);
   }
 
-  /** `height` of the eye in metres. Cheap enough for every frame. */
+  /** `height` of the eye in metres. Works only when the Sun or the eye has moved enough to see it. */
   update(gl: WebGLRenderer, height: number): void {
+    const moved = Math.abs(height - this.#doneHeight);
+    if (moved < 4 + height * 0.01 && this.#doneSun.equals(outdoor.sun.value)) return;
+    this.#doneSun.copy(outdoor.sun.value);
+    this.#doneHeight = height;
     const { sun, eyeHeight } = this.#fill.uniforms;
     if (sun) (sun.value as Vector3).copy(outdoor.sun.value);
     if (eyeHeight) eyeHeight.value = height / 1e6;
@@ -168,9 +179,8 @@ export class Sky {
 
   /** What shiny surfaces mirror. Only needed when the light has changed. */
   mirror(gl: WebGLRenderer): Texture {
-    const maker = new PMREMGenerator(gl);
-    const made = maker.fromScene(this.#mirrored, 0, 0.1, 100, { size: 128 });
-    maker.dispose();
+    this.#maker ??= new PMREMGenerator(gl);
+    const made = this.#maker.fromScene(this.#mirrored, 0, 0.1, 100, { size: 128 });
     this.#mirror?.dispose();
     this.#mirror = made;
     return made.texture;

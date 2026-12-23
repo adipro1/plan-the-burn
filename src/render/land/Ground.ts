@@ -9,10 +9,12 @@ import {
   RGBAFormat,
   RingGeometry,
   ShaderMaterial,
+  SRGBColorSpace,
   type Texture,
   Vector4,
 } from 'three';
 import { LAND, POLES } from '../../data/land.ts';
+import { loadPicture } from './load.ts';
 import { SKY_LOOKUP, STAIN_WIDTH, makeOutdoor, outdoor } from './outdoor.ts';
 
 const STAIN = 256;
@@ -94,37 +96,167 @@ function readGrid(buffer: ArrayBuffer): BufferGeometry {
   return geometry;
 }
 
+/** The picture of the island: west and north edge, width and depth, m. Also in `land/ground.py`. */
+const ISLAND = [-7050, -5150, 12544, 7840] as const;
+
+/** Close-up pictures that repeat over the ground, and how many metres each covers. */
+const TILES = { blades: 5, meadow: 40, stones: 4, tar: 3 } as const;
+
+const m = (value: number) => value.toFixed(3);
+
 const GROUND_HEAD = /* glsl */ `
   uniform sampler2D nearMap;
   uniform sampler2D islandMap;
-  uniform vec4 maps;`;
+  uniform sampler2D bladesMap;
+  uniform sampler2D meadowMap;
+  uniform sampler2D stonesMap;
+  uniform sampler2D tarMap;
+  uniform vec4 maps;
+  // How far a place is from a box, below 0 inside.
+  float boxed(vec2 p, vec2 middle, vec2 size) {
+    vec2 q = abs(p - middle) - size * 0.5;
+    return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0);
+  }
+  float line(float away, float reach, float soft) { return 1.0 - smoothstep(reach - soft, reach + soft, away); }
+  float chance(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+  // Where the middle of the public road runs. The same curve as ROAD in land/ground.py.
+  float roadAt(float a) { return ((((((0.0101) * a + -0.0012) * a + -0.3002) * a + 0.4349) * a + 5.0439) * a + -1.8737) * a + 79.6336; }
+  float roadTurn(float a) { return ((((((0.0606) * a + -0.0060) * a + -1.2008) * a + 1.3047) * a + 10.0878) * a + -1.8737) / 100.0; }`;
 
 const GROUND_COLOR = /* glsl */ `
-  vec2 nearPlace = onLand.xz / ${LAND.near.toFixed(1)} + 0.5;
-  vec2 farPlace = (onLand.xz - maps.xy) / maps.z + 0.5;
-  vec4 island = texture2D(islandMap, farPlace);
+  vec2 spot = onLand.xz;
+  vec2 nearPlace = spot / ${m(LAND.near)} + 0.5;
+  vec2 farPlace = (spot - maps.xy) / maps.zw;
+  // Turned against each other, so that the eye finds no pattern.
+  vec2 bladesPlace = mat2(0.921, 0.389, -0.389, 0.921) * spot / ${m(TILES.blades)};
+  vec2 meadowPlace = mat2(0.788, -0.616, 0.616, 0.788) * spot / ${m(TILES.meadow)};
+  vec2 stonesPlace = mat2(0.966, 0.259, -0.259, 0.966) * spot / ${m(TILES.stones)};
+  vec2 tarPlace = spot / ${m(TILES.tar)};
   float eyeAway = distance(onLand, cameraPosition);
+  // How much ground one dot of the screen covers.
+  float dotSize = max(length(fwidth(spot)) * 0.6, 0.002);
   vec2 rim = min(nearPlace, 1.0 - nearPlace);
   float close = smoothstep(0.0, 0.06, min(rim.x, rim.y));
-  float grassy = smoothstep(0.55, 0.95, island.a);
-  vec3 earth = island.rgb;
+
+  // The big pictures give the tint. Only one of them is read, except where they meet.
+  vec3 earth = vec3(0.0);
+  float grassy = 0.0, clean = 1.0;
+  if (close < 1.0) {
+    vec4 island = texture2D(islandMap, farPlace);
+    earth = island.rgb;
+    grassy = smoothstep(0.55, 0.95, island.a);
+    earth *= 1.0 + (texture2D(detailMap, spot / 540.0).r - 0.5) * 0.35;
+  }
   if (close > 0.0) {
     vec4 near = texture2D(nearMap, nearPlace);
     earth = mix(earth, near.rgb, close);
     grassy = mix(grassy, near.a, close);
+    clean = near.a;
   }
-  // Fine structure that the big pictures are too coarse for.
-  float clear = exp(-eyeAway / 420.0);
-  vec4 fine = texture2D(detailMap, onLand.xz / 7.3);
-  vec4 wide = texture2D(detailMap, onLand.xz / 61.0);
-  vec4 broad = texture2D(detailMap, onLand.xz / 540.0);
-  earth *= 1.0 + (mix(fine.g, fine.r, grassy) - 0.5) * mix(0.35, 1.05, grassy) * clear;
-  earth *= 1.0 + (wide.r - 0.5) * 0.45 * grassy;
-  earth *= 1.0 + (broad.r - 0.5) * 0.5 * (1.0 - close);
+
+  // Roads, yards and floors have exact edges, so their distance is worked out here.
+  float tar = 9.0, slab = 9.0, road = 9.0, lane = 9.0;
+  vec2 joints = vec2(9.0);
+  float tone = 1.0;
+  bool built = abs(spot.x) < 330.0 && spot.y > -62.0 && spot.y < 128.0;
+  if (built) {
+    float a = spot.x / 100.0;
+    float bend = roadTurn(a);
+    road = (spot.y - roadAt(a)) / sqrt(1.0 + bend * bend);
+    lane = max(abs(spot.x) - 2.9, max(-52.0 - spot.y, spot.y - 80.0));
+    float wide = abs(road) - 3.3;
+    // The corner where the lane leaves the road is round.
+    float blend = max(5.0 - abs(wide - lane), 0.0) / 5.0;
+    tar = min(wide, lane) - blend * blend * 1.25;
+    tar = min(tar, min(boxed(spot, vec2(-34.0, 41.5), vec2(27.0, 11.0)), boxed(spot, vec2(-11.0, 40.0), vec2(20.0, 5.6))));
+    vec4 floors = vec4(
+      boxed(spot, vec2(44.0, -7.0), vec2(26.0, 13.0)),
+      boxed(spot, vec2(44.0, -32.0), vec2(27.0, 37.0)),
+      boxed(spot, vec2(-52.0, 24.0), vec2(31.0, 17.0)),
+      boxed(spot, vec2(23.0, -7.0), vec2(18.0, 6.0)));
+    slab = min(min(floors.x, floors.y), min(floors.z, floors.w));
+    if (slab < 0.0) {
+      vec3 grid = floors.x < 0.0 ? vec3(31.0, -13.5, 4.333) : floors.y < 0.0 ? vec3(30.5, -50.5, 4.5)
+        : floors.z < 0.0 ? vec3(-67.5, 15.5, 3.1) : vec3(14.0, -10.0, 3.0);
+      vec2 cell = (spot - grid.xy) / grid.z;
+      joints = (0.5 - abs(fract(cell) - 0.5)) * grid.z;
+      tone = 0.93 + 0.13 * chance(floor(cell) + grid.xy);
+    }
+  }
+  float hard = min(tar, slab);
+
+  if (hard > -0.6) {
+    // Grass and stones. Close up each has its own picture, and the taller one covers the other.
+    if (hard < 0.0) grassy = 0.0;
+    vec4 meadow = texture2D(meadowMap, meadowPlace) * vec4(4.0, 4.0, 4.0, 1.0);
+    float detail = 1.0 - smoothstep(140.0, 260.0, eyeAway);
+    vec4 blades = vec4(1.0, 1.0, 1.0, 0.35), stones = vec4(1.0, 1.0, 1.0, 0.3);
+    if (detail > 0.0) {
+      if (grassy > 0.04) blades = mix(blades, texture2D(bladesMap, bladesPlace) * vec4(4.0, 4.0, 4.0, 1.0), detail);
+      if (grassy < 0.96) stones = mix(stones, texture2D(stonesMap, stonesPlace) * vec4(4.0, 4.0, 4.0, 1.0), detail);
+    }
+    float over = smoothstep(0.38, 0.62, grassy + (blades.a - stones.a) * 0.55 + (meadow.a - 0.4) * 0.35);
+    float far = smoothstep(15.0, 90.0, eyeAway);
+    stones.rgb = max(vec3(0.15), (stones.rgb - 1.0) * 1.7 + 0.96);
+    vec3 green = max(vec3(0.1), (blades.rgb - 1.0) * 1.2 + 1.0) * mix(vec3(1.0), meadow.rgb, mix(0.55, 1.0, far));
+    float speck = dot(meadow.rgb, vec3(0.333));
+    vec3 loose = stones.rgb * mix(1.0, speck, 0.45) * vec3(0.90, 0.87, 0.82);
+    earth *= mix(loose, green, over);
+    // Edges lie in the shade of the grass beside them.
+    if (built) earth *= mix(0.72, 1.0, smoothstep(0.0, 0.25, hard));
+  }
+
+  if (built && hard < 0.3) {
+    vec3 grain = texture2D(tarMap, tarPlace).rgb * 4.0;
+    float worn = texture2D(tarMap, tarPlace.yx / 8.0).a;
+    // Earth and grass creep over the edge, a bit more here and less there.
+    float creep = (worn - 0.6) * 0.5 + (grain.r - 1.0) * 0.05;
+    float soft = max(dotSize, 0.02);
+    vec3 paved;
+    if (slab < tar) {
+      paved = vec3(0.402, 0.381, 0.332) * tone * mix(vec3(1.0), grain, 0.22) * (0.55 + 0.72 * worn);
+      float joint = min(joints.x, joints.y);
+      paved *= 1.0 - 0.62 * line(joint, 0.014, soft) * min(1.0, 0.03 / soft);
+      paved *= 1.0 - 0.14 * line(joint, 0.16, 0.14);
+      // The yellow line in front of the great door.
+      float door = abs(boxed(spot, vec2(44.0, -6.5), vec2(21.0, 9.5)));
+      paved = mix(paved, vec3(0.62, 0.36, 0.05) * (0.7 + 0.3 * grain.r), line(door, 0.075, soft) * smoothstep(0.42, 0.62, worn) * 0.85);
+    } else {
+      paved = vec3(0.108, 0.106, 0.101) * grain * (0.42 + 0.95 * worn);
+      // Mended places: darker, with a seam of fresh tar around them.
+      float mend = min(min(boxed(spot, vec2(0.9, 31.0), vec2(2.3, 6.0)), boxed(spot, vec2(-1.2, -21.0), vec2(2.0, 3.4))), min(boxed(spot, vec2(60.0, 82.3), vec2(9.0, 2.4)), boxed(spot, vec2(-90.0, 85.0), vec2(5.0, 2.6))));
+      paved *= 1.0 - 0.30 * line(mend, 0.0, soft) - 0.35 * line(abs(mend), 0.035, soft);
+      // Drains beside the lane.
+      vec2 drain = abs(vec2(abs(spot.x) - 2.55, mod(spot.y + 5.0, 26.0) - 13.0));
+      if (lane < 0.0 && drain.x < 0.24 && drain.y < 0.3)
+        paved = vec3(0.05) * mix(0.35 + 0.65 * smoothstep(0.35, 0.6, abs(fract(spot.y * 12.0) - 0.5) * 2.0), 0.75, smoothstep(0.01, 0.04, soft));
+      // Paint, rubbed off by the wheels.
+      float middle = abs(road), along = mod(spot.x + 3.0, 9.0);
+      float paint = line(middle, 0.065, soft) * step(along, 3.0) * step(7.5, abs(spot.x));
+      paint = max(paint, line(abs(middle - 2.95), 0.06, soft) * smoothstep(6.4, 6.6, abs(spot.x)));
+      paint = max(paint, line(abs(spot.y - 75.2), 0.17, soft) * step(abs(spot.x - 1.42), 1.3));
+      vec2 bay = spot - vec2(-34.0, 43.9);
+      float bays = line(abs(mod(bay.x + 14.85, 2.7) - 1.35), 0.05, soft) * step(abs(bay.y), 2.45);
+      bays = max(bays, line(abs(bay.y + 2.45), 0.05, soft));
+      paint = max(paint, bays * step(abs(bay.x), 13.4));
+      paved = mix(paved, vec3(0.60, 0.585, 0.53) * (0.65 + 0.35 * grain.g), clamp(paint, 0.0, 1.0) * smoothstep(0.40, 0.60, worn + (grain.g - 1.0) * 0.10) * 0.9);
+      // A kerb of concrete along the lane and the car park, not along the public road.
+      float kerb = smoothstep(3.6, 4.4, abs(road)) * line(abs(tar + 0.07), 0.07, soft * 0.7) * step(tar - 0.02, slab);
+      vec3 stone = vec3(0.36, 0.345, 0.305) * mix(vec3(1.0), grain, 0.25) * (1.0 - 0.5 * line(abs(mod(spot.x + spot.y, 1.0) - 0.5), 0.012, soft) * min(1.0, 0.02 / soft));
+      paved = mix(paved, stone, kerb);
+      // Dust gathers along the edge of the road.
+      paved = mix(paved, vec3(0.215, 0.185, 0.135), smoothstep(-0.7, 0.1, abs(road) - 3.3 + creep) * 0.55 * (1.0 - step(tar + 0.01, abs(road) - 3.3)));
+    }
+    paved *= mix(1.0, clean, smoothstep(-0.2, -0.6, hard));
+    float edge = hard + max(creep, -0.05) * (1.0 - smoothstep(4.0, 9.0, abs(road)) * 0.75);
+    earth = mix(earth, paved, 1.0 - smoothstep(-soft, soft, edge));
+  }
+  // Real meadows are less bright green than they are remembered.
+  earth = mix(vec3(dot(earth, vec3(0.30, 0.59, 0.11))), earth, 0.88);
   // Wet sand and rock at the water line.
   earth *= mix(0.45, 1.0, smoothstep(0.2, 1.8, onLand.y));
   diffuseColor.rgb = earth * 0.92;
-  vec2 stainPlace = onLand.xz / ${STAIN_WIDTH.toFixed(1)} + 0.5;
+  vec2 stainPlace = spot / ${STAIN_WIDTH.toFixed(1)} + 0.5;
   if (abs(stainPlace.x - 0.5) < 0.498 && abs(stainPlace.y - 0.5) < 0.498) {
     vec3 stain = texture2D(groundLight, stainPlace).rgb;
     openSky = stain.r;
@@ -162,7 +294,7 @@ const SEA_FRAGMENT = /* glsl */ `
     vec3 color = skyIn(normalize(bounced)) * mirror;
 
     // The map knows how shallow the sea is.
-    vec2 at = (place.xz - maps.xy) / maps.z + 0.5;
+    vec2 at = (place.xz - maps.xy) / maps.zw;
     float shallow = 0.0;
     if (at.x > 0.0 && at.y > 0.0 && at.x < 1.0 && at.y < 1.0) shallow = min(texture2D(islandMap, at).a * 2.0, 1.0);
     vec3 light = sunColor * max(sunDirection.y, 0.0) + skyColor;
@@ -173,7 +305,7 @@ const SEA_FRAGMENT = /* glsl */ `
     float line = texture2D(detailMap, place.xz / 23.0 + windTime * 0.02).r * 0.6 + texture2D(detailMap, place.xz / 7.0).g * 0.4;
     float swell = 0.5 + 0.5 * sin(shallow * 38.0 - windTime * 0.55 + line * 5.0);
     float foam = smoothstep(0.72, 0.97, shallow + (line - 0.5) * 0.35) * (0.35 + 0.65 * swell) * smoothstep(0.40, 0.62, line + shallow * 0.12);
-    float caps = smoothstep(0.71, 0.80, w2.x + 0.5 + (gust - 0.5) * 0.5) * exp(-away / 2500.0) * 0.25;
+    float caps = smoothstep(0.72, 0.92, w2.x + 0.5 + (gust - 0.5) * 0.5 + (line - 0.5) * 0.25) * exp(-away / 2500.0) * mix(0.18, 0.4, smoothstep(100.0, 500.0, away));
     color = mix(color, light * 0.24, clamp(foam + caps, 0.0, 0.9));
 
     // The Sun on the waves.
@@ -211,10 +343,31 @@ function seaDisc(): BufferGeometry {
   return disc;
 }
 
-/** The island and the sea around it. */
+/** Starts loading a close-up picture. Until it is there, the ground shows its plain tint. */
+function tile(name: string): { value: Texture; ready: Promise<void> } {
+  const plain = new DataTexture(new Uint8Array([137, 137, 137, 90]), 1, 1, RGBAFormat);
+  plain.colorSpace = SRGBColorSpace;
+  plain.needsUpdate = true;
+  const uniform = { value: plain as Texture, ready: Promise.resolve() };
+  uniform.ready = loadPicture(name, { color: true, repeat: true }).then((picture) => {
+    picture.anisotropy = 4;
+    uniform.value = picture;
+    plain.dispose();
+  });
+  return uniform;
+}
+
+/** The island and the sea around it. `ready` tells when the close-up pictures have arrived. */
 export function createGround(pictures: GroundPictures) {
   outdoor.stain.value = groundLight();
-  const maps = { value: new Vector4(...LAND.farAt, LAND.far, 0) };
+  const maps = { value: new Vector4(...ISLAND) };
+  const tiles = {
+    bladesMap: tile('ground-grass'),
+    meadowMap: tile('ground-meadow'),
+    stonesMap: tile('ground-gravel'),
+    tarMap: tile('ground-asphalt'),
+  };
+  const ready = Promise.all(Object.values(tiles).map((one) => one.ready)).then(() => undefined);
   const land = new Mesh(
     readGrid(pictures.grid),
     makeOutdoor(new MeshLambertMaterial(), {
@@ -224,6 +377,7 @@ export function createGround(pictures: GroundPictures) {
         nearMap: { value: pictures.near },
         islandMap: { value: pictures.island },
         maps,
+        ...tiles,
       },
     }),
   );
@@ -256,5 +410,5 @@ export function createGround(pictures: GroundPictures) {
     }),
   );
   sea.renderOrder = -1;
-  return { land, sea, lights };
+  return { land, sea, lights, ready };
 }

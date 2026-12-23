@@ -7,9 +7,6 @@ export const LAND = {
   level: 24,
   /** Width of the detailed ground picture, which lies around (0, 0). */
   near: 512,
-  /** Width of the picture of the whole island, and its middle. */
-  far: 14336,
-  farAt: [-1000, -1600],
   hall: [44, -30],
   office: [-52, 22],
 } as const;

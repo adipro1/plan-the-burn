@@ -126,8 +126,16 @@ export class Smoke {
       const left = 1 - p.age / p.life;
       p.cover = p.strength * Math.min(1, p.age * 5) * Math.min(1, Math.max(0, left) * 2.2);
     }
-    this.#all = this.#all.filter((p) => p.age < p.life);
-    if (this.#all.length > MOST) this.#all.splice(0, this.#all.length - MOST);
+    // Closes the gaps in place, so that no new list is made for every picture.
+    const all = this.#all;
+    const first = Math.max(0, all.reduce((n, p) => n + (p.age < p.life ? 1 : 0), 0) - MOST);
+    let alive = 0;
+    let kept = 0;
+    for (const p of all) {
+      if (p.age >= p.life || alive++ < first) continue;
+      all[kept++] = p;
+    }
+    all.length = kept;
     if (camera) this.#puffs.draw(this.#all, camera);
   }
 
@@ -146,35 +154,3 @@ export class Smoke {
 }
 
 const STEP = new Vector3();
-
-/** Fair weather clouds over the sea, each a heap of a few balls with a flat foot. */
-export function fairWeather(): Puff[] {
-  const random = createRandom(12);
-  const out: Puff[] = [];
-  for (let k = 0; k < 40; k++) {
-    const turn = random() * Math.PI * 2;
-    const far = 5200 + random() * 21000;
-    const x = Math.cos(turn) * far;
-    const z = Math.sin(turn) * far - 1500;
-    // The sky over the pad stays free, so that the climb can be seen.
-    if (Math.hypot(x - PAD.at[0], z - PAD.at[1]) < 4200) continue;
-    const big = 260 + random() * 420;
-    const foot = 1150 + random() * 120;
-    const count = 9 + Math.floor(random() * 7);
-    for (let i = 0; i < count; i++) {
-      const aside = random() - 0.5;
-      const size = big * (0.28 + 0.75 * random() * (1 - Math.abs(aside) * 1.5) + 0.12);
-      out.push({
-        x: x + aside * big * 4.2,
-        y: foot + size * (0.42 + 0.35 * random()),
-        z: z + (random() - 0.5) * big * 1.6,
-        size: size * 1.35,
-        turn: (random() - 0.5) * 1.1,
-        cell: Math.floor(random() * 4),
-        cover: 0.93,
-        heat: 0,
-      });
-    }
-  }
-  return out;
-}

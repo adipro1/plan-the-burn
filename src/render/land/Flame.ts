@@ -3,10 +3,12 @@ import {
   CylinderGeometry,
   Mesh,
   OneFactor,
+  OneMinusSrcAlphaFactor,
   ShaderMaterial,
   type Texture,
   ZeroFactor,
 } from 'three';
+import { GLOW } from './outdoor.ts';
 
 const VERTEX = /* glsl */ `
   uniform float reach;
@@ -42,6 +44,7 @@ const FRAGMENT = /* glsl */ `
   varying vec3 place;
   varying vec3 eye;
   varying vec3 downwards;
+  ${GLOW}
   void main() {
     vec3 ray = normalize(place - eye);
     // Where the line of sight leaves the cylinder around the flame.
@@ -89,7 +92,9 @@ const FRAGMENT = /* glsl */ `
       high += vec3(1.0, 0.80, 0.58) * exp(-pow(length(p.xz) / (radius * 0.86), 4.0)) * exp(-down / (radius * 2.6)) * mix(2.0, 0.8, clean);
       light += mix(low, high * mix(0.16, 0.55, clean), thin) * stride / radius;
     }
-    gl_FragColor = vec4(light * power * strength, 1.0);
+    // Added to the picture. The last value only says how much it shines into its surroundings.
+    vec3 fire = light * power * strength;
+    gl_FragColor = vec4(fire, glowOf(fire));
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }`;
@@ -134,7 +139,7 @@ export class Flame {
         blendSrc: OneFactor,
         blendDst: OneFactor,
         blendSrcAlpha: ZeroFactor,
-        blendDstAlpha: OneFactor,
+        blendDstAlpha: OneMinusSrcAlphaFactor,
       }),
     );
     this.mesh.frustumCulled = false;

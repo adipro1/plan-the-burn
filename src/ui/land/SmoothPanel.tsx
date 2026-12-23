@@ -15,11 +15,14 @@ export const smoothText = (value: Smoothness | null) =>
 export function SmoothPanel() {
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
-  const { land, launch, sharpness, chip, look } = useLand();
+  const { land, launch, sharpness, drawn, screen, chip, chipTime, look } = useLand();
   const rows = [
     [text.smooth.land, smoothText(land)],
     [text.smooth.launch, smoothText(launch)],
-    [text.smooth.sharpness, percent(sharpness)],
+    [text.smooth.sharpness, text.smooth.drawn(percent(sharpness), drawn, screen)],
+    ...(chipTime > 0
+      ? [[text.smooth.chipTime, text.smooth.chipTimeValue(chipTime.toFixed(1))] as const]
+      : []),
     [text.smooth.chip, chip],
   ] as const;
   if (!open)
@@ -34,7 +37,13 @@ export function SmoothPanel() {
     );
   const copy = () => {
     const size = `${window.innerWidth} × ${window.innerHeight}, ×${window.devicePixelRatio}`;
-    const all = [...rows, [text.smooth.look, `${text.smooth.looks[look]}, ${size}`] as const];
+    const { landSlow, launchSlow } = useLand.getState();
+    const all = [
+      ...rows,
+      [text.smooth.look, `${text.smooth.looks[look]}, ${size}`] as const,
+      [text.smooth.slowLand, landSlow.join('; ') || text.smooth.noneLate] as const,
+      [text.smooth.slowLaunch, launchSlow.join('; ') || text.smooth.noneLate] as const,
+    ];
     navigator.clipboard
       .writeText(all.map(([name, value]) => `${name}: ${value}`).join('\n'))
       .then(() => setCopied(true))

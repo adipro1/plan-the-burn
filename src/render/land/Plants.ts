@@ -1,240 +1,327 @@
 import {
   BufferAttribute,
   BufferGeometry,
+  CustomBlending,
   DoubleSide,
+  InstancedBufferAttribute,
   InstancedMesh,
   Matrix4,
+  MeshDepthMaterial,
   MeshLambertMaterial,
+  OneFactor,
   Quaternion,
+  RGBADepthPacking,
+  Sphere,
   type Texture,
   Vector3,
+  ZeroFactor,
 } from 'three';
 import { createRandom } from '../../sim/rng.ts';
-import { makeOutdoor } from './outdoor.ts';
+import { makeOutdoor, outdoor } from './outdoor.ts';
 
-/** The square of the picture that each kind of plant uses: spray, branch, flowers, grass. */
-const SQUARES = [
-  [0, 0.5],
-  [0.5, 0.5],
-  [0, 0],
-  [0.5, 0],
+/** Numbers of `land/trees.py`: how the pictures of the plants lie on their sheet. */
+const AROUND = 12;
+const TILE = 224;
+const SHEET = [2688, 4928] as const;
+/** Middle, half a picture, half of the width that the plant needs, half its height; left and top on the sheet, size of a picture there. */
+const KINDS = [
+  [3.9, 4.7, 4.5, 4.6, 0, 0, TILE],
+  [4.5, 5.0, 4.4, 4.9, 0, TILE * 4, TILE],
+  [4.0, 5.4, 5.2, 4.6, 0, TILE * 8, TILE],
+  [5.6, 6.0, 3.3, 5.95, 0, TILE * 12, TILE],
+  [5.7, 6.1, 4.2, 6.05, 0, TILE * 16, TILE],
+  [0.765, 1.65, 1.6, 1.1, 0, TILE * 20, TILE / 2],
+  [0.7425, 1.65, 1.6, 1.1, SHEET[0] / 2, TILE * 20, TILE / 2],
 ] as const;
+const GRASS = 7;
 
-/** Collects flat cards that carry a picture of leaves. */
-class Cards {
-  readonly places: number[] = [];
-  readonly normals: number[] = [];
-  readonly uvs: number[] = [];
-  readonly shades: number[] = [];
-  readonly index: number[] = [];
+const number = (value: number) => value.toFixed(4);
 
-  /** `right` and `up` reach from the middle to the edges. */
-  add(
-    middle: Vector3,
-    right: Vector3,
-    up: Vector3,
-    square: number,
-    normal: (corner: Vector3) => Vector3,
-    shade: (corner: Vector3) => number,
-    tint: readonly [number, number, number] = [1, 1, 1],
-  ): void {
-    const first = this.places.length / 3;
-    const [u, v] = SQUARES[square] ?? [0, 0];
-    for (const [a, b] of [
-      [-1, -1],
-      [1, -1],
-      [1, 1],
-      [-1, 1],
-    ] as const) {
-      const corner = middle.clone().addScaledVector(right, a).addScaledVector(up, b);
-      this.places.push(...corner.toArray());
-      this.normals.push(...normal(corner).normalize().toArray());
-      this.uvs.push(u + (a * 0.49 + 0.5) * 0.5, v + (b * 0.49 + 0.5) * 0.5);
-      const s = shade(corner);
-      this.shades.push(s * tint[0], s * tint[1], s * tint[2]);
+/** Turns the card of a plant towards `eye` and works out which pictures to show. */
+const PLACE_CARD = /* glsl */ `
+  attribute vec3 plant;
+  varying vec3 onPlant;
+  flat varying vec3 eyeAt;
+  flat varying vec3 plantTone;
+  flat varying vec4 plantFrame;
+  flat varying vec3 plantSheet;
+  flat varying vec4 plantView;
+  const vec4 FRAMES[${String(KINDS.length)}] = vec4[](${KINDS.map((k) => `vec4(${k.slice(0, 4).map(number).join(',')})`).join(',')});
+  const vec3 SHEETS[${String(KINDS.length)}] = vec3[](${KINDS.map((k) => `vec3(${k.slice(4).map(number).join(',')})`).join(',')});
+  vec3 cardRight, cardUp, cardTo;
+  vec3 placeCard(vec3 to, float grow) {
+    int kind = int(plant.x + 0.5);
+    plantFrame = FRAMES[kind];
+    plantSheet = SHEETS[kind];
+    plantTone = vec3(1.0 + 0.24 * plant.y, 1.0 + 0.04 * plant.y, 1.0 - 0.12 * plant.y) * plant.z;
+    cardTo = to;
+    cardRight = normalize(cross(vec3(0.0, 1.0, 0.0), to) + vec3(1e-5, 0.0, 0.0));
+    cardUp = cross(to, cardRight);
+    float flat_ = length(to.xz);
+    float high = flat_ * plantFrame.w + abs(to.y) * plantFrame.z;
+    // Which of the ${String(AROUND)} directions around the plant, and which of the 4 heights.
+    float around = fract(atan(-to.z, to.x) / 6.2831853) * ${number(AROUND)};
+    float rise = degrees(asin(clamp(to.y, -1.0, 1.0)));
+    float row = rise < 20.0 ? max(rise - 4.0, 0.0) / 16.0 : rise < 38.0 ? 1.0 + (rise - 20.0) / 18.0 : 2.0 + min((rise - 38.0) / 22.0, 0.9999);
+    plantView = vec4(floor(around), smoothstep(0.12, 0.88, fract(around)), floor(row), smoothstep(0.12, 0.88, fract(row)));
+    return vec3(0.0, plantFrame.x, 0.0) + (cardRight * position.x * plantFrame.z + cardUp * position.y * high) * grow;
+  }
+  #define PLANT_TURN mat3(instanceMatrix)
+  float plantSize2() { return dot(instanceMatrix[1].xyz, instanceMatrix[1].xyz); }`;
+
+const LOOK_CARD = /* glsl */ `
+  uniform sampler2D plantMap;
+  uniform sampler2D plantColors;
+  varying vec3 onPlant;
+  flat varying vec3 eyeAt;
+  flat varying vec3 plantTone;
+  flat varying vec4 plantFrame;
+  flat varying vec3 plantSheet;
+  flat varying vec4 plantView;
+  const float RISE[4] = float[](0.0698132, 0.3490659, 0.6632251, 1.0471976);
+  void plantAxes(float column, float row, out vec3 right, out vec3 up, out vec3 to) {
+    float a = column / ${number(AROUND)} * 6.2831853, e = RISE[int(row)];
+    right = vec3(-sin(a), 0.0, -cos(a));
+    to = vec3(cos(e) * cos(a), sin(e), -cos(e) * sin(a));
+    up = cross(to, right);
+  }
+  vec2 plantUv(vec2 at, float column, float row) {
+    vec2 inside = clamp(vec2(0.5 + 0.5 * at.x, 0.5 - 0.5 * at.y), 0.004, 0.996);
+    return (plantSheet.xy + (vec2(column, row) + inside) * plantSheet.z) / vec2(${number(SHEET[0])}, ${number(SHEET[1])});
+  }`;
+
+/**
+ * Mixes the pictures from the nearest directions. Each knows how far its leaves lie in front of
+ * the middle, so the pictures are bent to fit each other, and the plant turns as a solid thing.
+ */
+const READ_CARD = /* glsl */ `
+  vec3 plantNormal = vec3(0.0);
+  float plantOpen = 0.0;
+  {
+    vec3 middle = onPlant - vec3(0.0, plantFrame.x, 0.0);
+    vec3 ray = normalize(onPlant - eyeAt);
+    vec3 stepX = dFdx(onPlant), stepY = dFdy(onPlant);
+    float inUv = 0.5 * plantSheet.z / plantFrame.y;
+    vec2 perSheet = 0.8 * inUv / vec2(${number(SHEET[0])}, ${number(SHEET[1])});
+    float texels = max(length(stepX), length(stepY)) * inUv;
+    vec4 paint = vec4(0.0);
+    for (int i = 0; i < 4; i++) {
+      float side = float(i & 1), above = float(i >> 1);
+      float share = mix(1.0 - plantView.y, plantView.y, side) * mix(1.0 - plantView.w, plantView.w, above);
+      if (share < 0.02) continue;
+      float column = mod(plantView.x + side, ${number(AROUND)}), row = min(plantView.z + above, 3.0);
+      vec3 right, up, to;
+      plantAxes(column, row, right, up, to);
+      vec2 gx = vec2(dot(right, stepX), -dot(up, stepX)) * perSheet, gy = vec2(dot(right, stepY), -dot(up, stepY)) * perSheet;
+      float faced = min(dot(to, ray), -0.3), front = dot(to, middle);
+      vec3 hit = middle - ray * front / faced;
+      vec2 uv = plantUv(vec2(dot(right, hit), dot(up, hit)) / plantFrame.y, column, row);
+      float deep = (textureGrad(plantColors, uv, gx, gy).a * 2.0 - 1.0) * plantFrame.y;
+      hit = middle + ray * (deep - front) / faced;
+      uv = plantUv(vec2(dot(right, hit), dot(up, hit)) / plantFrame.y, column, row);
+      vec4 shape = textureGrad(plantMap, uv, gx, gy);
+      vec3 tone = textureGrad(plantColors, uv, gx, gy).rgb;
+      float weight = share * shape.a;
+      paint += vec4(tone * tone, 1.0) * weight;
+      vec2 lean = shape.rb * 2.0 - 1.0;
+      plantNormal += vec3(lean, sqrt(max(1.0 - dot(lean, lean), 0.0))) * weight;
+      plantOpen += shape.g * shape.g * 1.5 * weight;
     }
-    this.index.push(first, first + 1, first + 2, first, first + 2, first + 3);
-  }
-
-  /** A trunk with a few sides. It uses a brown spot of the picture. */
-  trunk(height: number, low: number, high: number): void {
-    const first = this.places.length / 3;
-    const sides = 6;
-    for (let k = 0; k <= sides; k++) {
-      const a = (k / sides) * Math.PI * 2;
-      for (const [y, r] of [
-        [-0.5, low],
-        [height, high],
-      ] as const) {
-        this.places.push(Math.cos(a) * r, y, Math.sin(a) * r);
-        this.normals.push(Math.cos(a), 0, Math.sin(a));
-        this.uvs.push(0.5 + 0.25 + (y > 0 ? 0.05 : 0), 0.7495);
-        this.shades.push(0.8, 0.8, 0.8);
-      }
+    float cover = paint.a;
+    if (cover < 0.03) discard;
+    paint.rgb /= cover;
+    plantOpen /= cover;
+    // Up close the pictures get coarse: small leaves of a finer pattern break up the soft spots.
+    float close = clamp(1.0 - texels * 1.6, 0.0, 1.0);
+    if (close > 0.0) {
+      vec2 fine = vec2(dot(onPlant, normalize(vec3(stepX))), onPlant.y);
+      float leaf = texture2D(detailMap, fine * 0.55).g + texture2D(detailMap, fine * 1.35 + 0.3).r - 1.0;
+      cover += leaf * 0.5 * close;
+      plantOpen *= 1.0 + leaf * 0.9 * close;
     }
-    for (let k = 0; k < sides; k++) {
-      const a = first + k * 2;
-      this.index.push(a, a + 1, a + 2, a + 2, a + 1, a + 3);
-    }
-  }
-
-  build(): BufferGeometry {
-    const geometry = new BufferGeometry();
-    const set = (name: string, values: number[], size: number) =>
-      geometry.setAttribute(name, new BufferAttribute(new Float32Array(values), size));
-    set('position', this.places, 3);
-    set('normal', this.normals, 3);
-    set('uv', this.uvs, 2);
-    set('color', this.shades, 3);
-    geometry.setIndex(this.index);
-    return geometry;
-  }
-}
-
-/** A crown made of balls of leaves. Light falls on it as on one soft, round shape. */
-function crown(
-  seed: number,
-  options: {
-    high: number;
-    balls: readonly (readonly [x: number, y: number, z: number, r: number])[];
-    cards: number;
-    size: number;
-    square: number;
-    trunk: number;
-    /** Every third card shows green leaves instead, and the others get this colour. */
-    bloom?: readonly [number, number, number];
-  },
-): BufferGeometry {
-  const random = createRandom(seed);
-  const cards = new Cards();
-  if (options.trunk > 0) cards.trunk(options.high * 0.62, options.trunk, options.trunk * 0.5);
-  const heart = new Vector3(0, options.high * 0.55, 0);
-  for (const [x, y, z, r] of options.balls) {
-    const ball = new Vector3(x, y, z);
-    for (let k = 0; k < options.cards; k++) {
-      const out = new Vector3(random() * 2 - 1, random() * 1.7 - 0.7, random() * 2 - 1).normalize();
-      const at = ball.clone().addScaledVector(out, r * (0.45 + 0.45 * random()));
-      // Cards lie roughly across the direction out of the ball, turned at random.
-      const right = new Vector3(random() - 0.5, random() - 0.5, random() - 0.5)
-        .cross(out)
-        .normalize();
-      const up = new Vector3().crossVectors(out, right).normalize();
-      const size = options.size * (0.75 + 0.5 * random());
-      cards.add(
-        at,
-        right.multiplyScalar(size),
-        up.multiplyScalar(size),
-        options.bloom && k % 3 === 0 ? 0 : options.square,
-        (corner) =>
-          corner
-            .clone()
-            .sub(ball)
-            .normalize()
-            .multiplyScalar(0.35)
-            .add(corner.clone().sub(heart).normalize())
-            .add(new Vector3(0, 0.35, 0)),
-        (corner) => {
-          const deep = corner.distanceTo(ball) / (r * 1.25);
-          return 0.45 + 0.55 * Math.min(1, deep * 0.45 + (corner.y / options.high) * 0.6);
-        },
-        options.bloom && k % 3 ? options.bloom : undefined,
-      );
-    }
-  }
-  return cards.build();
-}
-
-function conifer(): BufferGeometry {
-  const random = createRandom(21);
-  const cards = new Cards();
-  const high = 11;
-  cards.trunk(high * 0.9, 0.24, 0.06);
-  const levels = 21;
-  for (let level = 0; level < levels; level++) {
-    const t = level / (levels - 1);
-    const y = high * (0.07 + 0.9 * t);
-    const wide = (2.75 * (1 - t) ** 0.8 + 0.3) * (0.86 + 0.28 * random());
-    const count = t < 0.4 ? 8 : t < 0.8 ? 6 : 4;
-    for (let k = 0; k < count; k++) {
-      const reach = wide * (0.8 + 0.35 * random());
-      const a = ((k + random() * 0.6) / count) * Math.PI * 2 + level * 0.8;
-      // Low branches hang, high ones point up. Each one is a flat spray with a second hanging from it.
-      const out = new Vector3(
-        Math.cos(a),
-        -0.55 + 0.9 * t - 0.2 * random(),
-        Math.sin(a),
-      ).normalize();
-      const side = new Vector3(-Math.sin(a), 0, Math.cos(a));
-      const tilt = side.clone().applyAxisAngle(out, 0.9 * (random() - 0.5));
-      const across = new Vector3().crossVectors(out, tilt);
-      const middle = new Vector3(0, y, 0).addScaledVector(out, reach * 0.52);
-      const normal = (corner: Vector3) =>
-        new Vector3(corner.x, 0.9 + 0.15 * (corner.y - y), corner.z)
-          .normalize()
-          .add(new Vector3(0, 0.45, 0));
-      const shade = (corner: Vector3) =>
-        0.3 + 0.7 * Math.min(1, Math.hypot(corner.x, corner.z) / (wide * 0.95)) ** 1.3;
-      const along = out.clone().multiplyScalar(reach * 0.56);
-      cards.add(middle, along, tilt.multiplyScalar(reach * 0.5), 1, normal, shade);
-      if (t < 0.9)
-        cards.add(
-          middle.clone().setY(middle.y - 0.1),
-          along,
-          across.multiplyScalar(reach * 0.36),
-          1,
-          normal,
-          shade,
-        );
-    }
-  }
-  return cards.build();
-}
-
-function grass(): BufferGeometry {
-  const cards = new Cards();
-  for (let k = 0; k < 3; k++) {
-    const a = (k / 3) * Math.PI;
-    cards.add(
-      new Vector3(0, 0.36, 0),
-      new Vector3(Math.cos(a) * 0.62, 0, Math.sin(a) * 0.62),
-      new Vector3(0, 0.4, 0),
-      3,
-      () => new Vector3(0, 1, 0),
-      (corner) => (corner.y < 0.2 ? 0.55 : 1.05),
-    );
-  }
-  return cards.build();
-}
+    // Small copies of the pictures lose leaves. This keeps far plants as full as near ones.
+    float cut = mix(0.40, 0.24, clamp(texels * 0.35, 0.0, 1.0));
+    diffuseColor.a = clamp((cover - cut) / max(fwidth(cover), 0.08) + 0.5, 0.0, 1.0);
+    // Far away one pixel holds many leaves, so the edge of a crown is truly half see-through.
+    diffuseColor.a = mix(diffuseColor.a, clamp(cover * 1.5 - 0.12, 0.0, 1.0), clamp(texels * 0.7 - 0.3, 0.0, 1.0));
+    if (diffuseColor.a < 0.1) discard;
+    diffuseColor.rgb = paint.rgb * plantTone;
+    openSky = clamp(0.2 + plantOpen, 0.0, 1.1);
+    // Lamps on low posts light the lowest branches most.
+    lampLight *= plantOpen * exp(-0.3 * max(onPlant.y - 1.0, 0.0)) * 0.6;
+    plantNormal = normalize(plantNormal.x * plantRight + plantNormal.y * plantUp + plantNormal.z * plantTo);
+  }`;
 
 const SWAY = /* glsl */ `
-  #ifdef USE_INSTANCING
+  {
     vec2 root = instanceMatrix[3].xz;
-    float lean = max(position.y, 0.0) * 0.012;
-    float gusts = sin(windTime * 1.1 + root.x * 0.05 + root.y * 0.03) + 0.5 * sin(windTime * 2.7 + root.x * 0.21 + position.x);
-    transformed.xz += vec2(gusts, gusts * 0.4) * lean;
-  #endif`;
+    float gusts = sin(windTime * 1.1 + root.x * 0.05 + root.y * 0.03) + 0.5 * sin(windTime * 2.7 + root.x * 0.21 + transformed.x);
+    transformed.xz += vec2(gusts, gusts * 0.4) * max(transformed.y, 0.0) * 0.008;
+  }`;
 
-/** Every tree, bush and tuft of grass, from the list that `land/ground.py` wrote. */
-export function createPlants(list: ArrayBuffer, picture: Texture): InstancedMesh[] {
-  const data = new Float32Array(list);
-  picture.anisotropy = 2;
+function cards(sheet: Texture, colors: Texture): MeshLambertMaterial {
+  const uniforms = { plantMap: { value: sheet }, plantColors: { value: colors } };
   const material = makeOutdoor(
     new MeshLambertMaterial({
-      map: picture,
-      vertexColors: true,
       side: DoubleSide,
-      alphaTest: 0.42,
+      // Leaves cover a part of each pixel. The cover must not end up in the picture, where that
+      // place tells how much a spot glows.
+      alphaToCoverage: true,
+      blending: CustomBlending,
+      blendSrc: OneFactor,
+      blendDst: ZeroFactor,
+      blendSrcAlpha: ZeroFactor,
+      blendDstAlpha: OneFactor,
     }),
     {
-      vertex: SWAY,
       onGround: true,
-      // Small copies of the picture lose leaves. This keeps far trees as full as near ones.
-      color: 'diffuseColor.a *= 1.0 + 0.35 * clamp(length(fwidth(vMapUv)) * 260.0, 0.0, 2.4);',
-      // Leaves let some light through.
-      shade: 'reflectedLight.directDiffuse *= 1.12;',
+      uniforms,
+      vertexHead: `${PLACE_CARD}
+        flat varying vec3 plantRight; flat varying vec3 plantUp; flat varying vec3 plantTo;`,
+      vertex: `
+        eyeAt = (cameraPosition - instanceMatrix[3].xyz) * PLANT_TURN / plantSize2();
+        transformed = placeCard(normalize(eyeAt - vec3(0.0, FRAMES[int(plant.x + 0.5)].x, 0.0)), 1.04);
+        onPlant = transformed;
+        mat3 plantToView = mat3(viewMatrix) * PLANT_TURN / sqrt(plantSize2());
+        plantRight = plantToView * cardRight; plantUp = plantToView * cardUp; plantTo = plantToView * cardTo;
+        ${SWAY}`,
+      head: `${LOOK_CARD}
+        flat varying vec3 plantRight; flat varying vec3 plantUp; flat varying vec3 plantTo;`,
+      color: READ_CARD,
+      shade: /* glsl */ `
+        #if NUM_DIR_LIGHTS > 0
+          vec3 toSun = directionalLights[0].direction;
+          // Leaves shade each other, and let some light through when the Sun is behind them.
+          reflectedLight.directDiffuse *= mix(0.22, 1.2, smoothstep(0.1, 0.85, plantOpen));
+          float behind = max(dot(normalize(vViewPosition), -toSun), 0.0);
+          float through = clamp(0.35 - dot(normal, toSun), 0.0, 1.0) * (0.10 + 0.40 * behind * behind);
+          #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 1
+            if (through > 0.0 && dot(normal, toSun) <= 0.0) through *= landShadow();
+          #endif
+          reflectedLight.directDiffuse += BRDF_Lambert(diffuseColor.rgb * vec3(1.15, 1.1, 0.6)) * directLight.color * through * openSky;
+        #endif`,
     },
   );
-  // Both faces of a card are lit from outside, as the crown is one round thing.
+  const compile = material.onBeforeCompile.bind(material);
+  material.onBeforeCompile = (shader, gl) => {
+    compile(shader, gl);
+    // A plant asks for shadows in front of its own card, or it would lie in its own shadow.
+    shader.vertexShader = shader.vertexShader
+      .replace('varying vec3 onLand;', 'varying vec3 onLand; uniform vec3 sunDirection;')
+      .replace(
+        '#include <shadowmap_vertex>',
+        /* glsl */ `#ifdef USE_SHADOWMAP
+          {
+            float size = sqrt(plantSize2());
+            vec3 heart = instanceMatrix[3].xyz + vec3(0.0, plantFrame.x * size, 0.0);
+            worldPosition.xyz += sunDirection * (plantFrame.z * 0.8 * size - dot(worldPosition.xyz - heart, sunDirection));
+          }
+        #endif
+        #include <shadowmap_vertex>`,
+      );
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <normal_fragment_begin>',
+      '#include <normal_fragment_begin>\n normal = plantNormal;',
+    );
+  };
+  return material;
+}
+
+/** Draws plants into the shadow picture: cards that face the Sun. */
+function shadows(sheet: Texture): MeshDepthMaterial {
+  const material = new MeshDepthMaterial({ depthPacking: RGBADepthPacking, side: DoubleSide });
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, {
+      plantMap: { value: sheet },
+      sunDirection: outdoor.sun,
+    });
+    shader.vertexShader = shader.vertexShader
+      .replace('void main() {', `uniform vec3 sunDirection;\n${PLACE_CARD}\nvoid main() {`)
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        transformed = placeCard(normalize(sunDirection * PLANT_TURN), 1.0);
+        eyeAt = cardTo;
+        onPlant = transformed;`,
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        'void main() {',
+        `${LOOK_CARD.replace('uniform sampler2D plantColors;', '')}\nvoid main() {`,
+      )
+      .replace(
+        '#include <map_fragment>',
+        /* glsl */ `
+        vec3 right, up, to;
+        float column = mod(plantView.x + step(0.5, plantView.y), ${number(AROUND)}), row = plantView.z + step(0.5, plantView.w);
+        plantAxes(column, row, right, up, to);
+        vec3 middle = onPlant - vec3(0.0, plantFrame.x, 0.0);
+        // Along the light, onto the plane of the picture.
+        vec3 hit = middle - eyeAt * dot(to, middle) / max(dot(to, eyeAt), 0.3);
+        if (texture2D(plantMap, plantUv(vec2(dot(right, hit), dot(up, hit)) / plantFrame.y, column, row)).a < 0.33) discard;`,
+      );
+  };
+  return material;
+}
+
+/** A patch of thin, bent blades. Some are dry, some carry seeds. */
+function tuft(): BufferGeometry {
+  const random = createRandom(12);
+  const places: number[] = [];
+  const colors: number[] = [];
+  const roots: number[] = [];
+  for (let k = 0; k < 18; k++) {
+    const a = random() * Math.PI * 2;
+    const far = Math.sqrt(random()) * 0.55;
+    const x = Math.cos(a) * far;
+    const z = Math.sin(a) * far;
+    const turn = random() * Math.PI * 2;
+    const high = 0.14 + 0.36 * random() * random() * (1.3 - far);
+    const lean = 0.06 + 0.2 * random();
+    const wide = 0.007 + 0.005 * random();
+    const dx = Math.cos(turn);
+    const dz = Math.sin(turn);
+    const dry = random() < 0.22 ? 1 : 0;
+    const tone = 0.8 + 0.4 * random();
+    // Root left, root right, tip.
+    places.push(x - dz * wide, -0.05, z + dx * wide, x + dz * wide, -0.05, z - dx * wide);
+    places.push(x + dx * lean, high, z + dz * lean);
+    for (const light of [0.42, 0.42, 1.25])
+      colors.push(
+        tone * light * (dry ? 0.2 : 0.098),
+        tone * light * (dry ? 0.178 : 0.148),
+        tone * light * (dry ? 0.085 : 0.034),
+      );
+    for (let j = 0; j < 3; j++) roots.push(x, z);
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new BufferAttribute(new Float32Array(places), 3));
+  geometry.setAttribute('color', new BufferAttribute(new Float32Array(colors), 3));
+  geometry.setAttribute('root', new BufferAttribute(new Float32Array(roots), 2));
+  geometry.setAttribute(
+    'normal',
+    new BufferAttribute(new Float32Array(places.map((_, i) => (i % 3 === 1 ? 1 : 0))), 3),
+  );
+  return geometry;
+}
+
+function meadow(): MeshLambertMaterial {
+  const material = makeOutdoor(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }), {
+    onGround: true,
+    vertexHead: 'attribute vec2 root;',
+    // Far blades get wider, so that they do not flicker, and shorter, until they are gone.
+    vertex: /* glsl */ `
+      {
+        vec3 at = instanceMatrix[3].xyz;
+        float far = distance(cameraPosition, at);
+        transformed.xz = root + (transformed.xz - root) * clamp(far / 16.0, 1.0, 4.0);
+        float gusts = sin(windTime * 1.6 + at.x * 0.16 + at.z * 0.09) + 0.5 * sin(windTime * 3.9 + at.x * 0.7 + root.x * 5.0);
+        transformed.xz += vec2(gusts, gusts * 0.4) * max(transformed.y, 0.0) * 0.11;
+        transformed *= 1.0 - smoothstep(75.0, 135.0, far);
+      }`,
+    // Blades stand close together: all are lit like the ground they grow on.
+    shade: 'reflectedLight.directDiffuse *= 0.95;',
+  });
   const compile = material.onBeforeCompile.bind(material);
   material.onBeforeCompile = (shader, gl) => {
     compile(shader, gl);
@@ -243,79 +330,85 @@ export function createPlants(list: ArrayBuffer, picture: Texture): InstancedMesh
       '#include <normal_fragment_begin>\n normal = normalize(vNormal);',
     );
   };
-  const shapes = [
-    crown(3, {
-      high: 8.6,
-      trunk: 0.26,
-      balls: [
-        [0, 5.3, 0, 2.4],
-        [2.0, 4.0, 0.8, 1.7],
-        [-1.9, 3.6, 1.2, 1.6],
-        [0.3, 3.4, -2.0, 1.7],
-        [0.7, 3.2, 1.9, 1.5],
-        [-0.9, 7.0, -0.5, 1.5],
-        [0.9, 6.6, 0.9, 1.3],
-        [-1.6, 5.7, -1.3, 1.4],
-      ],
-      cards: 17,
-      size: 0.86,
-      square: 0,
-    }),
-    conifer(),
-    crown(5, {
-      high: 1.9,
-      trunk: 0,
-      balls: [
-        [0, 0.85, 0, 0.85],
-        [0.55, 0.65, 0.3, 0.6],
-        [-0.5, 0.6, -0.3, 0.6],
-      ],
-      cards: 6,
-      size: 0.62,
-      square: 0,
-    }),
-    crown(6, {
-      high: 1.5,
-      trunk: 0,
-      balls: [
-        [0, 0.68, 0, 0.72],
-        [0.5, 0.52, -0.25, 0.5],
-        [-0.45, 0.5, 0.3, 0.5],
-      ],
-      cards: 6,
-      size: 0.54,
-      square: 2,
-      bloom: [0.8, 0.82, 1.75],
-    }),
-    grass(),
-  ];
+  return material;
+}
+
+/** Plants that stand near each other are drawn together, and left out together when out of sight. */
+const FIELD = 420;
+
+/**
+ * Every tree, bush and tuft of grass, from the list that `land/trees.py` wrote. Each plant is one
+ * card that shows pictures of a finely modelled plant, taken from all sides. The last mesh is the
+ * grass.
+ */
+export function createPlants(list: ArrayBuffer, sheet: Texture, colors: Texture): InstancedMesh[] {
+  const data = new Float32Array(list);
+  sheet.anisotropy = colors.anisotropy = 1;
+  const material = cards(sheet, colors);
+  const depth = shadows(sheet);
+  const fields = new Map<string, number[]>();
+  const grass: number[] = [];
+  for (let i = 0; i < data.length; i += 6) {
+    if (data[i + 5] === GRASS) {
+      grass.push(i);
+      continue;
+    }
+    const name = [data[i] ?? 0, data[i + 2] ?? 0].map((v) => Math.round(v / FIELD)).join(' ');
+    const field = fields.get(name);
+    if (field) field.push(i);
+    else fields.set(name, [i]);
+  }
   const matrix = new Matrix4();
   const turn = new Quaternion();
   const up = new Vector3(0, 1, 0);
   const place = new Vector3();
   const scale = new Vector3();
-  return shapes.map((shape, kind) => {
-    const rows: number[] = [];
-    for (let i = 0; i < data.length; i += 6) if (data[i + 5] === kind) rows.push(i);
-    // In random order, so that any share of them is spread evenly.
-    const random = createRandom(9);
-    if (kind === 4)
-      for (const [k, row] of rows.entries()) {
-        const other = Math.floor(random() * rows.length);
-        rows[k] = rows[other] ?? row;
-        rows[other] = row;
-      }
-    const mesh = new InstancedMesh(shape, material, rows.length);
+  const put = (mesh: InstancedMesh, k: number, i: number) => {
+    place.set(data[i] ?? 0, data[i + 1] ?? 0, data[i + 2] ?? 0);
+    turn.setFromAxisAngle(up, data[i + 4] ?? 0);
+    mesh.setMatrixAt(k, matrix.compose(place, turn, scale.setScalar(data[i + 3] ?? 1)));
+  };
+  const random = createRandom(9);
+  const meshes: InstancedMesh[] = [];
+  for (const rows of fields.values()) {
+    const card = new BufferGeometry();
+    card.setAttribute(
+      'position',
+      new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3),
+    );
+    card.setAttribute(
+      'normal',
+      new BufferAttribute(new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0]), 3),
+    );
+    card.setIndex([0, 1, 2, 0, 2, 3]);
+    const own = new Float32Array(rows.length * 3);
+    const mesh = new InstancedMesh(card, material, rows.length);
+    const around = new Sphere().makeEmpty();
     rows.forEach((i, k) => {
-      const size = data[i + 3] ?? 1;
-      place.set(data[i] ?? 0, data[i + 1] ?? 0, data[i + 2] ?? 0);
-      turn.setFromAxisAngle(up, data[i + 4] ?? 0);
-      scale.set(size, size * (0.9 + 0.2 * ((k * 0.618) % 1)), size);
-      mesh.setMatrixAt(k, matrix.compose(place, turn, scale));
+      put(mesh, k, i);
+      around.expandByPoint(place);
+      // Its kind, how yellow it is and how bright.
+      own.set([data[i + 5] ?? 0, random() + random() - 1, 0.95 + 0.4 * random()], k * 3);
     });
-    mesh.castShadow = kind !== 4;
-    mesh.receiveShadow = true;
-    mesh.frustumCulled = false;
-    return mesh;
+    card.setAttribute('plant', new InstancedBufferAttribute(own, 3));
+    around.radius += 20;
+    mesh.boundingSphere = around;
+    mesh.customDepthMaterial = depth;
+    mesh.castShadow = mesh.receiveShadow = true;
+    meshes.push(mesh);
+  }
+  // In random order, so that any share of the grass is spread evenly.
+  for (const [k, row] of grass.entries()) {
+    const other = Math.floor(random() * grass.length);
+    grass[k] = grass[other] ?? row;
+    grass[other] = row;
+  }
+  const tufts = new InstancedMesh(tuft(), meadow(), grass.length);
+  grass.forEach((i, k) => {
+    put(tufts, k, i);
   });
+  tufts.receiveShadow = true;
+  tufts.frustumCulled = false;
+  meshes.push(tufts);
+  return meshes;
 }

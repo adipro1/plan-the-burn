@@ -82,6 +82,13 @@ export const landText = {
     value: (average: number, slowest: number) =>
       `${average} pictures a second, slowest moments ${slowest}`,
     sharpness: 'Sharpness',
+    drawn: (share: string, drawn: readonly [number, number], screen: readonly [number, number]) =>
+      `${share}, ${drawn[0]} × ${drawn[1]} of ${screen[0]} × ${screen[1]} pixels`,
+    chipTime: 'Work for the graphics chip',
+    chipTimeValue: (ms: string) => `${ms} thousandths of a second for each picture`,
+    slowLand: 'Late pictures on the land',
+    slowLaunch: 'Late pictures during the launch',
+    noneLate: 'none',
     chip: 'Graphics chip',
     copy: 'Copy for Claude',
     copied: 'Copied',

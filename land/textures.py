@@ -6,7 +6,7 @@ import sys
 
 sys.path[:0] = ['/tmp/film/py']
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image
 from scipy.ndimage import gaussian_filter, zoom
 
 OUT = sys.argv[1]
@@ -75,85 +75,6 @@ def smoke():
     Image.fromarray((join(sheet_b) * 255).astype(np.uint8), 'RGB').save(f'{OUT}/smoke-b.webp', quality=88)
 
 
-def leaf(draw, x, y, long, wide, turn, color):
-    pts = []
-    for t in np.linspace(0, 2 * np.pi, 12, endpoint=False):
-        a, b = np.cos(t) * long / 2, np.sin(t) * wide / 2 * (1 - 0.35 * np.cos(t))
-        pts.append((x + a * np.cos(turn) - b * np.sin(turn), y + a * np.sin(turn) + b * np.cos(turn)))
-    draw.polygon(pts, fill=color)
-
-
-def plants():
-    """Four squares: a spray of leaves, a conifer branch, a flowering spray, tall grass."""
-    S = 1024
-    sheet = Image.new('RGBA', (S * 2, S * 2))
-    def square(paint, base):
-        image = Image.new('RGBA', (S, S), (*base, 0))
-        paint(ImageDraw.Draw(image))
-        return image
-    def tone(c, spread=26):
-        k = rng.normal(0, spread)
-        return tuple(int(np.clip(v + k * s, 0, 255)) for v, s in zip(c, (1, 1, 0.6))) + (255,)
-
-    def spray(d, colors=((84, 104, 52), (70, 90, 44), (100, 116, 62)), count=820, flowers=0):
-        for _ in range(26):
-            a = rng.uniform(0, 2 * np.pi)
-            r = rng.uniform(0.2, 0.42) * S
-            d.line([(S / 2, S / 2), (S / 2 + r * np.cos(a), S / 2 + r * np.sin(a))], fill=(82, 66, 46, 255), width=7)
-        for k in range(count):
-            a, r = rng.uniform(0, 2 * np.pi), S * 0.46 * rng.random() ** 0.62
-            r *= 0.8 + 0.2 * np.sin(a * 5 + 1)
-            shade = 0.62 + 0.38 * k / count
-            c = tone(tuple(v * shade for v in colors[rng.integers(len(colors))]))
-            leaf(d, S / 2 + r * np.cos(a), S / 2 + r * np.sin(a), rng.uniform(40, 62), rng.uniform(20, 31), rng.uniform(0, 6.3), c)
-        for _ in range(flowers):
-            a, r = rng.uniform(0, 2 * np.pi), S * 0.40 * rng.random() ** 0.6
-            x, y, size = S / 2 + r * np.cos(a), S / 2 + r * np.sin(a), rng.uniform(42, 66)
-            hue = ((92, 122, 214), (120, 138, 226), (150, 116, 204), (178, 186, 236))[rng.integers(4)]
-            for _ in range(46):
-                b, q = rng.uniform(0, 6.3), size * rng.random() ** 0.5
-                e = 9
-                px, py = x + q * np.cos(b), y + q * np.sin(b)
-                d.ellipse([px - e, py - e, px + e, py + e], fill=tone(tuple(v * (0.72 + 0.35 * (1 - (py - y + size) / (2 * size))) for v in hue), 12))
-
-    def branch(d):
-        # The branch hangs from the left edge to the right one, with needles on twigs.
-        for k in range(44):
-            t = k / 43
-            x, y = S * (0.03 + 0.93 * t), S * (0.5 + 0.03 * np.sin(t * 9))
-            long = S * 0.42 * (1 - t) ** 0.7 + 34
-            for s in (-1, 1):
-                a = s * rng.uniform(0.75, 1.1)
-                ex, ey = x + long * np.cos(a) * 0.8, y + long * np.sin(a)
-                d.line([(x, y), (ex, ey)], fill=(70, 58, 42, 255), width=5)
-                for q in np.linspace(0.05, 1, max(5, int(long / 11))):
-                    for w in (-1, 1):
-                        nx, ny = x + (ex - x) * q, y + (ey - y) * q
-                        b = a + w * rng.uniform(0.4, 0.9)
-                        l = rng.uniform(22, 38)
-                        d.line([(nx, ny), (nx + l * np.cos(b), ny + l * np.sin(b))], fill=tone((58, 82, 48), 16), width=6)
-        d.line([(0, S * 0.5), (S * 0.95, S * 0.5)], fill=(76, 60, 44, 255), width=9)
-
-    def grass(d):
-        for k in range(330):
-            x, h = rng.uniform(0.06, 0.94) * S, S * rng.uniform(0.35, 0.97) * (1 - 0.3 * rng.random())
-            lean = rng.normal(0, 0.16) * h
-            w = rng.uniform(5, 11)
-            c = tone(((104, 116, 58), (124, 126, 72), (88, 104, 50), (146, 138, 92))[rng.integers(4)], 14)
-            d.polygon([(x - w, S), (x + w, S), (x + lean * 0.35 + w * 0.6, S - h * 0.55), (x + lean, S - h), (x + lean * 0.35 - w * 0.6, S - h * 0.55)], fill=c)
-
-    for k, (paint, base) in enumerate(((spray, (80, 102, 46)), (branch, (56, 76, 44)), (lambda d: spray(d, ((70, 100, 48), (86, 116, 56)), 430, 26), (84, 108, 80)), (grass, (126, 128, 72)))):
-        image = square(paint, base)
-        sheet.paste(image, ((k % 2) * S, (k // 2) * S))
-    small = sheet.resize((1024, 1024), Image.LANCZOS)
-    # Pillow blends towards transparent black at edges; put the plant's own colour back there.
-    data = np.asarray(small).copy()
-    for k, base in enumerate(((80, 102, 46), (56, 76, 44), (84, 108, 80), (126, 128, 72))):
-        part = data[(k // 2) * 512:(k // 2 + 1) * 512, (k % 2) * 512:(k % 2 + 1) * 512]
-        part[part[..., 3] < 20, :3] = base
-    Image.fromarray(data, 'RGBA').save(f'{OUT}/plants.webp', quality=88, exact=True)
-
-
 def fractal(size, first, slope, last):
     f = np.hypot(np.fft.rfftfreq(size)[None, :], np.fft.fftfreq(size)[:, None]) * size
     f[0, 0] = 1
@@ -180,6 +101,6 @@ def details():
     os.remove(f'{OUT}/detail.png')
 
 
-for name in sys.argv[2:] or ['smoke', 'plants', 'details']:
+for name in sys.argv[2:] or ['smoke', 'details']:
     globals()[name]()
     print(name, flush=True)

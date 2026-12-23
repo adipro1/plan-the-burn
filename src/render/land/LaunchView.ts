@@ -1,6 +1,5 @@
 import {
   BackSide,
-  Color,
   DirectionalLight,
   HemisphereLight,
   Mesh,
@@ -17,11 +16,12 @@ import { PAD } from '../../data/land.ts';
 import { LOOK_TEST_FLIGHT, RENTED_ROCKET } from '../../data/rocket.ts';
 import { type Ascent, ascentAt, planAscent } from '../../sim/ascent.ts';
 import { createNoise } from '../noise.ts';
+import { Clouds } from './Clouds.ts';
 import { Launcher, PAD_FOOT } from './Launcher.ts';
 import { Planet } from './Planet.ts';
 import { Puffs } from './Puffs.ts';
-import { Smoke, fairWeather } from './Smoke.ts';
-import type { World } from './World.ts';
+import { Smoke } from './Smoke.ts';
+import { MOVING_LAYER, type World } from './World.ts';
 import { SUN_POWER, daylight, sunlightAt } from './light.ts';
 import { loadPicture } from './load.ts';
 import { outdoor } from './outdoor.ts';
@@ -63,12 +63,15 @@ export class LaunchView {
   readonly #sunHere = new Vector3();
   #smoke: Smoke | null = null;
   #smokePuffs: Puffs | null = null;
-  #clouds: Puffs | null = null;
-  readonly #cloudList = fairWeather();
+  #clouds: Clouds | null = null;
   #ascent: Ascent | null = null;
   #shots: Shot[] = [];
   #mirror: Texture | null = null;
   #smokeTime = Number.NaN;
+  /** The rocket already stands on its pad for the view of the land. */
+  #resting = false;
+  /** The booster and the shells are far away. */
+  #alone = false;
   readonly #at = new Vector3();
   readonly #nose = new Vector3();
   readonly #latitude = LOOK_TEST_FLIGHT.latitude;
@@ -79,6 +82,7 @@ export class LaunchView {
     this.planet = new Planet(this.#noise, LOOK_TEST_FLIGHT);
     this.#sun.castShadow = true;
     this.#sun.shadow.mapSize.set(2048, 2048);
+    this.#sun.shadow.radius = 1.4;
     this.#front.add(this.#sun, this.#sun.target, this.#sky);
   }
 
@@ -93,9 +97,11 @@ export class LaunchView {
   async load(gl: WebGLRenderer): Promise<void> {
     this.#ascent = planAscent(RENTED_ROCKET, LOOK_TEST_FLIGHT);
     this.#shots = launchShots(this.#ascent);
-    const [a, b] = await Promise.all([
+    const [a, b, cloudsA, cloudsB] = await Promise.all([
       loadPicture('smoke-a', { flip: true }),
       loadPicture('smoke-b', { flip: true }),
+      loadPicture('clouds-a', { flip: true }),
+      loadPicture('clouds-b', { flip: true }),
       this.launcher.load(),
       this.planet.load(),
     ]);
@@ -103,9 +109,12 @@ export class LaunchView {
     this.#smokePuffs = new Puffs(620, { a, b }, light);
     this.#smokePuffs.setFloor(PAD.level, 3);
     this.#smoke = new Smoke(this.#smokePuffs);
-    this.#clouds = new Puffs(this.#cloudList.length, { a, b }, light, new Color(0.95, 0.95, 0.95));
+    this.#clouds = new Clouds({ a: cloudsA, b: cloudsB }, light);
     this.#world.scene.add(this.#clouds.mesh, this.#smokePuffs.mesh);
     this.#world.land.add(this.launcher.pad);
+    // Their shadows are drawn anew while the arms swing and the rocket rises.
+    for (const things of [this.launcher.pad, this.launcher.rocket])
+      things.traverse((part) => part.layers.enable(MOVING_LAYER));
     this.#makeMirror(gl);
   }
 
@@ -128,7 +137,10 @@ export class LaunchView {
   }
 
   /** The rocket stands on its pad, far away, while the player looks at the land. */
-  rest(gl: WebGLRenderer, camera: PerspectiveCamera): void {
+  rest(camera: PerspectiveCamera): void {
+    this.#clouds?.sort(camera.position);
+    if (this.#resting) return;
+    this.#resting = true;
     const state = this.state(0);
     this.#world.openRoads(true);
     this.#place(this.#world.scene, PAD_FOOT);
@@ -136,12 +148,11 @@ export class LaunchView {
     outdoor.clouds.value = 1;
     if (this.#smokePuffs) this.#smokePuffs.mesh.visible = false;
     this.#smokeTime = Number.NaN;
-    this.#clouds?.draw(this.#cloudList, camera);
-    gl.shadowMap.needsUpdate = false;
   }
 
   /** Draws one moment of the launch. `time` is a clock for everything that only flickers. */
   draw(gl: WebGLRenderer, t: number, time: number, aspect: number): void {
+    this.#resting = false;
     const { shot, share } = this.shot(t);
     const state = this.state(t);
     const space = shot.place === 'space';
@@ -185,6 +196,7 @@ export class LaunchView {
       this.#sunHere.copy(outdoor.sun.value);
       this.#drawLand(gl, t, time, state.altitude * 1000, shot);
     }
+    this.#alone = t > this.ascent.events.fairing + 6;
     if (shot.along) this.#drawFront(gl, state.altitude, space);
   }
 
@@ -224,13 +236,14 @@ export class LaunchView {
       if (steps === 0) smoke.update(0, launcher.nozzle, 0, height, camera);
       this.#smokeTime = t;
     }
-    this.#clouds?.draw(this.#cloudList, camera);
+    this.#clouds?.sort(camera.position);
     const world = this.#world;
     world.openRoads(false);
-    if (shot.along) world.setShadowPlace(world.landMiddle, 150);
-    else if (shot.from < 8) world.setShadowPlace(PAD_FOOT, 85);
-    else world.setShadowPlace(world.landMiddle, 150);
-    if (!shot.along && shot.from < 8 && height < 250) world.redrawShadows();
+    // Close to the pad only the tower and the rocket throw shadows that anyone sees.
+    const close = !shot.along && shot.from < 8;
+    if (close) world.setShadowPlace(PAD_FOOT, 70, true);
+    else world.setShadowPlace(world.landMiddle, 100);
+    if (close && height < 200) world.redrawShadows();
     world.update(gl, time, camera.position.y);
     gl.render(world.scene, camera);
   }
@@ -252,16 +265,18 @@ export class LaunchView {
       this.#front.environment = this.#world.scene.environment;
     }
     const { shadow, target } = this.#sun;
-    target.position.copy(this.#at).addScaledVector(this.#nose, 18);
+    if (space && this.#alone) target.position.copy(this.launcher.focus);
+    else target.position.copy(this.#at).addScaledVector(this.#nose, 18);
     this.#sun.position.copy(target.position).addScaledVector(sun, 60);
     target.updateMatrixWorld();
-    const r = 26;
+    // Around the small satellite the shadows can be finer.
+    const r = space && this.#alone ? 12 : 26;
     shadow.camera.left = shadow.camera.bottom = -r;
     shadow.camera.right = shadow.camera.top = r;
     shadow.camera.near = 1;
     shadow.camera.far = 130;
     shadow.camera.updateProjectionMatrix();
-    shadow.normalBias = 0.03;
+    shadow.normalBias = r * 0.0014;
     shadow.bias = -0.0004;
     camera.near = 0.4;
     camera.far = 12000;

@@ -31,6 +31,14 @@ interface LandState {
   launch: Smoothness | null;
   /** Sharpness of the picture, as a share of the screen's own pixels. */
   sharpness: number;
+  /** The size of the drawn picture and of the screen under it, in the screen's own pixels. */
+  drawn: readonly [width: number, height: number];
+  screen: readonly [width: number, height: number];
+  /** How long the graphics chip works on one picture, ms. 0 when the browser does not tell. */
+  chipTime: number;
+  /** The views with late pictures, for the report that can be copied. */
+  landSlow: readonly string[];
+  launchSlow: readonly string[];
   chip: string;
 }
 
@@ -48,6 +56,11 @@ export const useLand = create<LandState>()(() => ({
   land: null,
   launch: null,
   sharpness: 1,
+  drawn: [0, 0],
+  screen: [0, 0],
+  chipTime: 0,
+  landSlow: [],
+  launchSlow: [],
   chip: '',
 }));
 

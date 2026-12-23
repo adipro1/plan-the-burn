@@ -18,6 +18,7 @@ import {
   ShaderMaterial,
   SphereGeometry,
   type Texture,
+  Vector2,
   Vector3,
   type WebGLRenderer,
   WebGLRenderTarget,
@@ -25,6 +26,7 @@ import {
 import { AIR_FRAGMENT, AIR_VERTEX, GROUND_FRAGMENT } from '../earthShader.ts';
 import { EARTH_RADIUS } from '../scale.ts';
 import { loadPicture } from './load.ts';
+import { GLOW } from './outdoor.ts';
 
 /**
  * The part of the globe that can be seen from the rocket: a bowl of rings around the point
@@ -114,11 +116,13 @@ export class Planet {
     depthBuffer: false,
   });
   readonly #page = new Scene();
+  readonly #size = new Vector2();
   readonly #flat = new OrthographicCamera();
   readonly #ground: ShaderMaterial;
   readonly #padToGlobe = new Matrix4();
-  /** Share of the screen's pixels in each direction. */
-  sharpness = 0.6;
+  /** The size it is drawn at, in pixels. */
+  width = 960;
+  height = 540;
 
   constructor(noise: Texture, place: { latitude: number; longitude: number }) {
     // Three.js puts north at +y and longitude 0 at +x, with east towards -z.
@@ -173,13 +177,28 @@ export class Planet {
     const page = new Mesh(
       new PlaneGeometry(2, 2),
       new ShaderMaterial({
-        uniforms: { picture: { value: this.#target.texture } },
+        uniforms: { picture: { value: this.#target.texture }, size: { value: this.#size } },
         vertexShader: `varying vec2 at; void main() { at = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
         fragmentShader: /* glsl */ `
           uniform sampler2D picture;
+          uniform vec2 size;
           varying vec2 at;
+          ${GLOW}
+          // Enlarges with a smooth curve (Catmull-Rom) instead of straight lines, for sharper coasts.
           void main() {
-            gl_FragColor = vec4(texture2D(picture, at).rgb, 1.0);
+            vec2 p = at * size, middle = floor(p - 0.5) + 0.5, f = p - middle;
+            vec2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f)), w1 = 1.0 + f * f * (-2.5 + 1.5 * f);
+            vec2 w2 = f * (0.5 + f * (2.0 - 1.5 * f)), w3 = f * f * (-0.5 + 0.5 * f);
+            vec2 w12 = w1 + w2;
+            vec2 a = (middle - 1.0) / size, b = (middle + w2 / w12) / size, c = (middle + 2.0) / size;
+            vec3 color = texture2D(picture, vec2(b.x, a.y)).rgb * w12.x * w0.y;
+            color += texture2D(picture, vec2(a.x, b.y)).rgb * w0.x * w12.y;
+            color += texture2D(picture, b).rgb * w12.x * w12.y;
+            color += texture2D(picture, vec2(c.x, b.y)).rgb * w3.x * w12.y;
+            color += texture2D(picture, vec2(b.x, c.y)).rgb * w12.x * w3.y;
+            float all = w12.x * w0.y + w0.x * w12.y + w12.x * w12.y + w3.x * w12.y + w12.x * w3.y;
+            color = max(color / all, 0.0);
+            gl_FragColor = vec4(color, 1.0 - glowOf(color));
             #include <tonemapping_fragment>
             #include <colorspace_fragment>
           }`,
@@ -232,8 +251,8 @@ export class Planet {
     downrange: number,
     sun: Vector3,
   ): void {
-    const width = Math.max(1, Math.round(gl.domElement.width * this.sharpness));
-    const height = Math.max(1, Math.round(gl.domElement.height * this.sharpness));
+    const { width, height } = this;
+    this.#size.set(width, height);
     if (this.#target.width !== width || this.#target.height !== height)
       this.#target.setSize(width, height);
     this.#sun.copy(sun);

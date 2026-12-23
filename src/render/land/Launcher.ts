@@ -1,17 +1,19 @@
 import {
-  AdditiveBlending,
   BoxGeometry,
   BufferAttribute,
   type BufferGeometry,
   Color,
+  CustomBlending,
   Group,
   Mesh,
   MeshLambertMaterial,
   type Object3D,
+  OneFactor,
   PlaneGeometry,
   ShaderMaterial,
   type Texture,
   Vector3,
+  ZeroFactor,
 } from 'three';
 import { LAND, PAD } from '../../data/land.ts';
 import { type Ascent, type AscentState, airDensity } from '../../sim/ascent.ts';
@@ -70,7 +72,11 @@ function createGlare(): Mesh<PlaneGeometry, ShaderMaterial> {
         }`,
       transparent: true,
       depthWrite: false,
-      blending: AdditiveBlending,
+      blending: CustomBlending,
+      blendSrc: OneFactor,
+      blendDst: OneFactor,
+      blendSrcAlpha: ZeroFactor,
+      blendDstAlpha: OneFactor,
     }),
   );
   glare.frustumCulled = false;

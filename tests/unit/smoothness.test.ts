@@ -47,7 +47,33 @@ describe('the frame meter', () => {
   });
 });
 
+test('names the views with late pictures, worst first', () => {
+  const meter = new FrameMeter();
+  for (let i = 0; i < 50; i++) meter.add(FAST, 'office');
+  for (let i = 0; i < 3; i++) meter.add(40 + i, 'hall');
+  meter.add(90, 'pad');
+  expect(meter.worst()).toEqual([
+    { view: 'hall', late: 3, longest: 42 },
+    { view: 'pad', late: 1, longest: 90 },
+  ]);
+  meter.clear();
+  expect(meter.worst()).toEqual([]);
+});
+
 describe('the choice of detail', () => {
+  test('never draws less than 0.6 of the screen in each direction', () => {
+    for (const { screen, space } of STEPS) expect(Math.min(screen, space)).toBeGreaterThan(0.6);
+  });
+
+  test('does not try a step that the graphics chip has no time for', () => {
+    const governor = new Governor();
+    const start = governor.step;
+    for (let i = 0; i < 3000; i++) governor.add(FAST, 0, TOP, 13);
+    expect(governor.step).toBe(start);
+    for (let i = 0; i < 300; i++) governor.add(FAST, 0, TOP, 6);
+    expect(governor.step).toBeGreaterThan(start);
+  });
+
   test('goes down on slow pictures, one step at a time, to the lowest step', () => {
     const governor = new Governor();
     const start = governor.step;

@@ -9,8 +9,9 @@ import {
 } from 'three';
 import { LAND, PAD } from '../../data/land.ts';
 import { type Place, flightNow, useLand } from '../../state/landStore.ts';
-import { FrameMeter, Governor, STEPS } from './FrameMeter.ts';
+import { ChipClock, FrameMeter, Governor, STEPS } from './FrameMeter.ts';
 import { LAUNCH_HOUR, LaunchView } from './LaunchView.ts';
+import { Screen } from './Screen.ts';
 import { World } from './World.ts';
 import { sunAt } from './light.ts';
 
@@ -64,7 +65,17 @@ export class LandStage {
   /** Where the camera is going. */
   readonly #aim: View = { ...OVERVIEW, look: OVERVIEW.look.clone() };
   readonly #meter = new FrameMeter();
-  readonly #governor = new Governor();
+  readonly #chip: ChipClock;
+  readonly #screen = new Screen();
+  /** The land and the launch are different work, so each finds its own detail. */
+  readonly #detail = { land: new Governor(), launch: new Governor() };
+  /** Where the fine shadows are, and how far they reach, m. */
+  readonly #shadowAt = new Vector3();
+  #shadowReach = 0;
+  /** The view of the launch that was drawn last. */
+  #shot = -1;
+  #sized = '';
+  #clearAt = 0;
   readonly #pointer = new Vector2(9, 9);
   readonly #ray = new Raycaster();
   readonly #stop = new AbortController();
@@ -83,7 +94,14 @@ export class LandStage {
   #hovered: Place | null = null;
 
   constructor(canvas: HTMLCanvasElement) {
-    this.#gl = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    this.#gl = new WebGLRenderer({
+      canvas,
+      // The scene is drawn into a picture of its own, which has smooth edges.
+      antialias: false,
+      depth: false,
+      powerPreference: 'high-performance',
+    });
+    this.#chip = new ChipClock(this.#gl.getContext() as WebGL2RenderingContext);
     this.#gl.toneMapping = ACESFilmicToneMapping;
     this.#gl.autoClear = false;
     const info = this.#gl.getContext().getExtension('WEBGL_debug_renderer_info');
@@ -103,21 +121,24 @@ export class LandStage {
     this.#world.update(gl, 0, 100);
     await this.#launch.load(gl);
     step(0.7);
-    gl.setPixelRatio(1);
-    gl.setSize(256, 144, false);
     const { shots } = this.#launch;
+    this.#screen.resize(gl, 256, 144, 1, 1);
+    this.#launch.planet.width = 128;
+    this.#launch.planet.height = 72;
     for (const [i, shot] of shots.entries()) {
       if (this.#ended) return;
-      gl.clear();
+      this.#screen.begin(gl, shot.place === 'space');
       this.#launch.draw(gl, shot.from + 0.6, 0, 16 / 9);
+      this.#screen.end(gl);
       step(0.7 + (0.28 * (i + 1)) / shots.length);
       // The page gets time to draw its bar.
       await new Promise((resolve) => setTimeout(resolve, 0));
     }
-    this.#width = 0;
+    this.#resize();
     this.#drawLand(0);
     useLand.setState({ loaded: true, progress: 1 });
     this.#last = performance.now();
+    this.#clearAt = this.#last + 1000;
     this.#frame = requestAnimationFrame(this.#tick);
   }
 
@@ -135,6 +156,7 @@ export class LandStage {
     this.#ended = true;
     cancelAnimationFrame(this.#frame);
     this.#stop.abort();
+    this.#screen.dispose();
     this.#gl.dispose();
   }
 
@@ -188,7 +210,7 @@ export class LandStage {
   }
   home(): void {
     this.#cut(() => {
-      this.#meter.clear();
+      this.#clearAt = performance.now() + 1000;
       this.visit(null);
       this.#now.look.copy(this.#aim.look);
       Object.assign(this.#now, { ...this.#aim, look: this.#now.look });
@@ -217,29 +239,77 @@ export class LandStage {
     const seconds = Math.min(Math.max(ms, 0) / 1000, 0.1);
     this.#clock += seconds;
     const { mode, dark, look } = useLand.getState();
-    this.#meter.add(ms);
+    const land = mode === 'land';
+    // The first pictures after a cut also unpack things, which says nothing about the view itself.
+    if (this.#clearAt && now > this.#clearAt) {
+      this.#clearAt = 0;
+      this.#meter.clear();
+    }
+    this.#meter.add(ms, land ? this.#landView() : `launch ${String(this.#shot + 1)}`);
     const [lowest, highest] = look === 'smooth' ? [0, 2] : look === 'beautiful' ? [3, 4] : [0, 4];
-    // While the picture is dark nobody sees the change of size.
-    if (this.#governor.add(ms, lowest, highest)) this.#width = 0;
-    this.#resize();
-    if (mode === 'land') this.#drawLand(seconds);
+    this.#detail[land ? 'land' : 'launch'].add(ms, lowest, highest, this.#chip.ms);
+    // During the launch the detail changes only where the view changes, so nobody sees it happen.
+    const shot = land ? -1 : this.#launch.shots.indexOf(this.#launch.shot(flightNow.t).shot);
+    if (land || shot !== this.#shot) this.#resize();
+    this.#shot = shot;
+    this.#chip.begin();
+    if (land) this.#drawLand(seconds);
     else this.#drawLaunch(mode === 'launch' && !dark ? seconds : 0);
-    this.#report(now, mode === 'land');
+    this.#chip.end();
+    this.#report(now, land);
   };
 
+  /** What the land shows, for the list of slow views. */
+  #landView(): string {
+    const { place, hour } = useLand.getState();
+    const what = place ?? 'whole land';
+    if (Math.abs(this.#hour - hour) > 0.01) return `${what}, time changes`;
+    const moving = Math.abs(this.#now.far - this.#aim.far) > this.#aim.far * 0.01;
+    return moving || Math.abs(this.#now.turn - this.#aim.turn) > 0.004
+      ? `${what}, camera moves`
+      : what;
+  }
+
   #resize(): void {
-    const canvas = this.#gl.domElement;
-    const { clientWidth, clientHeight } = canvas;
-    if (clientWidth === this.#width && clientHeight === this.#height) return;
+    const { clientWidth, clientHeight } = this.#gl.domElement;
+    const land = STEPS[this.#detail.land.step] ?? STEPS[2];
+    const launch = STEPS[this.#detail.launch.step] ?? STEPS[2];
+    const flying = useLand.getState().mode !== 'land';
+    const now = flying ? launch : land;
+    const ratio = window.devicePixelRatio;
+    const sized = [clientWidth, clientHeight, ratio, now.screen, launch.space].join(' ');
+    if (sized === this.#sized) return;
+    this.#sized = sized;
     this.#width = clientWidth;
     this.#height = clientHeight;
-    const detail = STEPS[this.#governor.step] ?? STEPS[2];
-    const sharpness = Math.min(detail.screen, window.devicePixelRatio);
-    this.#gl.setPixelRatio(sharpness);
-    this.#gl.setSize(clientWidth, clientHeight, false);
-    this.#launch.planet.sharpness = detail.planet;
-    this.#world.setGrass(detail.grass);
-    useLand.setState({ sharpness: sharpness / window.devicePixelRatio });
+    const screen = this.#screen;
+    screen.resize(this.#gl, clientWidth * ratio, clientHeight * ratio, now.screen, launch.space);
+    const { planet } = this.#launch;
+    const [wide, high] = screen.drawn(true);
+    planet.width = Math.max(1, Math.round((wide * launch.planet) / launch.space));
+    planet.height = Math.max(1, Math.round((high * launch.planet) / launch.space));
+    this.#world.setGrass(now.grass);
+    const drawn = screen.drawn(false);
+    useLand.setState({
+      sharpness: drawn[0] / screen.width,
+      drawn,
+      screen: [screen.width, screen.height],
+    });
+  }
+
+  /**
+   * Puts the fine shadows where the camera looks. They jump from place to place in wide steps,
+   * because every jump draws all shadows again.
+   */
+  #aimShadows(): void {
+    const { look, far } = this.#aim;
+    const reach = far > 170 ? 105 : far > 85 ? 70 : 42;
+    const strayed = Math.hypot(look.x - this.#shadowAt.x, look.z - this.#shadowAt.z);
+    if (reach !== this.#shadowReach || strayed > reach * 0.3) {
+      this.#shadowReach = reach;
+      this.#shadowAt.copy(look);
+    }
+    this.#world.setShadowPlace(this.#shadowAt, reach);
   }
 
   #drawLand(seconds: number): void {
@@ -271,11 +341,12 @@ export class LandStage {
     const day = clamp((height + 0.08) / 0.45, 0, 1);
     gl.toneMappingExposure = 0.5 + 1.8 * (1 - day) ** 2;
     this.#world.setHour(this.#hour);
-    this.#world.setShadowPlace(this.#world.landMiddle, 150);
-    this.#launch.rest(gl, camera);
+    this.#aimShadows();
+    this.#launch.rest(camera);
     this.#world.update(gl, this.#clock, camera.position.y);
-    gl.clear();
+    this.#screen.begin(gl, false);
     gl.render(this.#world.scene, camera);
+    this.#screen.end(gl);
     this.#follow();
   }
 
@@ -292,10 +363,15 @@ export class LandStage {
     // Against the ground at first, and against the stars in orbit, as flight controllers count.
     flightNow.fromOrbit = t > ascent.events.upperIgnition;
     flightNow.speed = flightNow.fromOrbit ? state.orbitalSpeed : state.speed;
-    this.#gl.clear();
+    this.#screen.begin(this.#gl, this.#launch.shot(t).shot.place === 'space');
     this.#launch.draw(this.#gl, t, this.#clock, this.#width / Math.max(this.#height, 1) || 16 / 9);
+    this.#screen.end(this.#gl);
     if (t >= end && useLand.getState().mode === 'launch') {
-      useLand.setState({ mode: 'done', launch: this.#meter.result() });
+      useLand.setState({
+        mode: 'done',
+        launch: this.#meter.result(),
+        launchSlow: slowText(this.#meter),
+      });
       this.#meter.clear();
     }
   }
@@ -318,7 +394,8 @@ export class LandStage {
     this.#reported = now;
     const result = this.#meter.result();
     if (land) {
-      if (result) useLand.setState({ land: result });
+      if (result) useLand.setState({ land: result, landSlow: slowText(this.#meter) });
+      useLand.setState({ chipTime: this.#chip.ms });
       if (this.#meter.count > 1200) this.#meter.clear();
     }
   }
@@ -399,6 +476,13 @@ export class LandStage {
   }
 }
 
+const slowText = (meter: FrameMeter) =>
+  meter
+    .worst()
+    .map(
+      ({ view: name, late, longest }) =>
+        `${name}: ${String(late)} late, longest ${String(Math.round(longest))} ms`,
+    );
 const step = (progress: number) => useLand.setState({ progress });
 const onLand = () => useLand.getState().mode === 'land' && useLand.getState().loaded;
 const clamp = (x: number, low: number, high: number) => Math.min(high, Math.max(low, x));

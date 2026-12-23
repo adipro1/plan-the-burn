@@ -1,25 +1,29 @@
 import {
   CatmullRomCurve3,
   Color,
+  DynamicDrawUsage,
   Group,
+  InstancedBufferAttribute,
   InstancedMesh,
+  type Material,
   Matrix4,
   Mesh,
   MeshBasicMaterial,
   MeshLambertMaterial,
   type Object3D,
+  PlaneGeometry,
   Quaternion,
   Vector3,
 } from 'three';
 import { LAND, WAYS } from '../../data/land.ts';
 import { makeOutdoor, outdoor } from './outdoor.ts';
+import { alsoCompile, contactMaterial, vehicleMaterial } from './Paint.ts';
 
 interface Walker {
   readonly path: CatmullRomCurve3;
   readonly length: number;
   readonly speed: number;
   readonly start: number;
-  readonly color: Color;
 }
 interface Driver {
   readonly model: Object3D;
@@ -31,11 +35,107 @@ interface Driver {
   readonly stop?: readonly [at: number, seconds: number];
 }
 
-const JACKETS = [0xd9d6cc, 0x2f5f8a, 0xe0832b, 0xd9d6cc, 0x7a2f2f, 0xe0b52b, 0x3b4148, 0x2f5f8a];
-const HIP = 0.86;
-const SHOULDER = 1.38;
 /** Everything lies a hair above the ground, so that the shadows do not flicker. */
 const SHADOW_HEIGHT = 0.05;
+
+/** What somebody wears: colours of jacket, trousers, skin and hair, and the extras. */
+type Looks = readonly [
+  jacket: number,
+  trousers: number,
+  skin: number,
+  hair: number,
+  extras: number,
+];
+const HAT = 1;
+const VEST = 2;
+const LONG_HAIR = 4;
+const BAG = 8;
+const LOOKS: readonly Looks[] = [
+  [0xb9c4cc, 0x2c3440, 0xc98f6c, 0x2a1c12, BAG],
+  [0x35608a, 0x3b3a38, 0x8a5a3c, 0x15100c, LONG_HAIR],
+  [0xa8463a, 0x27303c, 0xd6a07e, 0x6b4423, LONG_HAIR | BAG],
+  [0x34465c, 0x2b3a52, 0xc48a66, 0x23180f, HAT | VEST],
+  [0x4a5058, 0x3a4658, 0x6d4630, 0x120d0a, HAT | VEST],
+  [0x2f5272, 0x4a4438, 0xd3a383, 0x7a5a34, HAT | VEST | LONG_HAIR],
+  [0xd8d2c2, 0x54504a, 0xb37a55, 0x1c1410, 0],
+  [0x3d4a44, 0x2d3542, 0xc9936f, 0x3a2616, HAT | VEST],
+  [0xdfe3e6, 0xdfe3e6, 0xc08864, 0x20160f, 0],
+  [0x3a5878, 0x2c3645, 0x7c4f35, 0x120d0a, VEST],
+  [0x6e8a78, 0x35332f, 0xd2a07c, 0x8a6236, LONG_HAIR],
+  [0x8c6f9c, 0x2a313d, 0x9b6748, 0x17100b, BAG],
+];
+/** People who stand and work or talk: place, the way they look, and what their arms do. */
+const STANDING: readonly (readonly [x: number, z: number, turn: number, arms: 1 | 2])[] = [
+  [42.5, -21.2, 0.1, 2],
+  [36.0, -23.2, Math.PI, 2],
+  [-33.2, 31.5, 0.5, 1],
+  [-32.1, 30.7, 0.5 + Math.PI, 1],
+];
+
+/**
+ * Bends the arms, legs, knees and elbows of a person. The models carry the limb and the kind of
+ * each corner in place of a picture position; see `person` in `land/vehicles.py`.
+ */
+const PERSON_HEAD = /* glsl */ `
+  attribute vec4 pose; // place in the stride, 0 walking 1 standing 2 working, open sky, height
+  attribute vec4 jacketColor; // and the extras
+  attribute vec3 trousersColor;
+  attribute vec3 skinColor;
+  attribute vec3 hairColor;
+  varying float personSky;
+  void turnAt(inout vec3 p, inout vec3 n, float y, float a) {
+    float c = cos(a), s = sin(a);
+    p.y -= y;
+    p.xy = vec2(c * p.x - s * p.y, s * p.x + c * p.y);
+    p.y += y;
+    n.xy = vec2(c * n.x - s * n.y, s * n.x + c * n.y);
+  }
+  float hipAngle(float t) { return 0.40 * cos(t) + 0.03; }
+  float kneeAngle(float t) {
+    t = mod(t, 6.2831853);
+    float press = (t - 0.95) / 0.45;
+    float swing = (t - 4.45) / 0.72;
+    return 0.09 + 0.17 * exp(-press * press) + 0.95 * exp(-swing * swing);
+  }
+  float reach(float t) { return 0.42 * cos(hipAngle(t)) + 0.48 * cos(hipAngle(t) - kneeAngle(t)); }
+  bool has(float extras, float which) { return mod(floor(extras / which), 2.0) > 0.5; }`;
+const personPose = (colored: boolean) => /* glsl */ `
+  {
+    int limb = int(uv.x + 0.5), kind = int(uv.y + 0.5);
+    vec3 n = normal;
+    bool walks = pose.y < 0.5;
+    float t = pose.x + (limb == 2 || limb == 4 ? 3.14159265 : 0.0);
+    if (limb == 1 || limb == 2) {
+      float hip = walks ? hipAngle(t) : 0.0, knee = walks ? kneeAngle(t) : 0.02;
+      turnAt(transformed, n, 0.08, -(hip - knee) * 0.55 * smoothstep(0.13, 0.07, transformed.y));
+      turnAt(transformed, n, 0.48, -knee * smoothstep(0.55, 0.41, position.y));
+      turnAt(transformed, n, 0.90, hip);
+    } else if (limb > 2) {
+      float arm = walks ? -0.42 * cos(t) - 0.04 : pose.y > 1.5 ? 0.55 + 0.05 * sin(pose.x * 1.7 + t) : 0.05;
+      float elbow = walks ? 0.38 - 0.24 * cos(t) : pose.y > 1.5 ? 0.95 + 0.14 * sin(pose.x * 2.3 + t * 1.3) : 0.25 + (limb == 3 ? 1.25 : 0.0);
+      turnAt(transformed, n, 1.12, elbow * smoothstep(1.19, 1.05, position.y));
+      turnAt(transformed, n, 1.41, arm);
+    }
+    if (walks) {
+      transformed.x += transformed.z * 0.16 * cos(pose.x) * smoothstep(0.95, 1.4, position.y);
+      transformed.x += (position.y - 0.9) * 0.035 * float(position.y > 0.9);
+      transformed.y -= 0.90 - max(reach(pose.x), reach(pose.x + 3.14159265));
+    } else transformed.x += 0.012 * sin(pose.x * 0.6) * position.y;
+    if ((kind == 5 && !has(jacketColor.a, 1.0)) || (kind == 6 && !has(jacketColor.a, 2.0)) ||
+        (kind == 7 && !has(jacketColor.a, 4.0)) || (kind == 8 && !has(jacketColor.a, 8.0)))
+      transformed = vec3(0.0, 1.2, 0.0);
+    transformed *= pose.w;
+    personSky = pose.z;
+    ${
+      colored
+        ? `if (kind == 1) vColor.rgb *= jacketColor.rgb;
+    if (kind == 2) vColor.rgb *= trousersColor;
+    if (kind == 3) vColor.rgb *= skinColor;
+    if (kind == 4 || kind == 7) vColor.rgb *= hairColor;
+    vNormal = normalize(normalMatrix * mat3(instanceMatrix) * n);`
+        : ''
+    }
+  }`;
 
 const way = (points: readonly (readonly [number, number])[], closed: boolean) =>
   new CatmullRomCurve3(
@@ -44,12 +144,21 @@ const way = (points: readonly (readonly [number, number])[], closed: boolean) =>
     'centripetal',
   );
 
+/** How much sky somebody sees: little inside the hall. */
+const underRoof = (x: number, z: number) => {
+  const inside = Math.abs(x - LAND.hall[0]) < 11 ? LAND.hall[1] + 15 - z : 0;
+  return 1 - 0.8 * Math.min(1, Math.max(0, inside / 6));
+};
+
 /** People and trucks. Their shadows are flat copies, so the big shadow picture can stay as it is. */
 export class Movers {
   readonly group = new Group();
   readonly #walkers: Walker[] = [];
   readonly #drivers: Driver[] = [];
-  readonly #limbs: { mesh: InstancedMesh; shadow: InstancedMesh; part: string }[] = [];
+  readonly #people: InstancedMesh;
+  readonly #peopleShadow: InstancedMesh;
+  readonly #pose: InstancedBufferAttribute;
+  readonly #contact: InstancedMesh;
   readonly #flat = new Matrix4();
   readonly #shadowMaterial = new MeshBasicMaterial({
     color: 0x000000,
@@ -60,12 +169,10 @@ export class Movers {
     polygonOffsetFactor: -2,
     polygonOffsetUnits: -2,
   });
+  readonly #shadeMaterials: Material[];
   readonly #shadows: { from: Object3D; shadow: Object3D }[] = [];
 
   constructor(models: Object3D) {
-    const material = makeOutdoor(new MeshLambertMaterial({ vertexColors: true }), {
-      onGround: true,
-    });
     const find = (name: string) => {
       const found = models.getObjectByName(name.replace(/ /g, '_')) ?? models.getObjectByName(name);
       if (!(found instanceof Mesh)) throw new Error(`No model called ${name}.`);
@@ -81,26 +188,71 @@ export class Movers {
         length: path.getLength(),
         speed: 1.15 + ((i * 0.37) % 0.4),
         start: (i * 0.618) % 1,
-        color: new Color(JACKETS[i % JACKETS.length]),
       });
     });
-    const count = this.#walkers.length;
-    const people = makeOutdoor(new MeshLambertMaterial({ vertexColors: true }), { onGround: true });
-    for (const part of ['body', 'leg -1', 'leg 1', 'arm -1', 'arm 1']) {
-      const { geometry } = find(`person ${part}`);
-      const mesh = new InstancedMesh(geometry, people, count);
-      const shadow = new InstancedMesh(geometry, this.#shadowMaterial, count);
-      mesh.frustumCulled = shadow.frustumCulled = false;
-      this.#walkers.forEach((w, i) => {
-        mesh.setColorAt(i, part.startsWith('leg') ? new Color(1, 1, 1) : w.color);
-        shadow.setColorAt(i, new Color(0, 0, 0));
-      });
-      shadow.matrixAutoUpdate = false;
-      this.#limbs.push({ mesh, shadow, part });
-      this.group.add(mesh, shadow);
+    const count = this.#walkers.length + STANDING.length;
+    const people = alsoCompile(
+      makeOutdoor(new MeshLambertMaterial({ vertexColors: true }), {
+        onGround: true,
+        vertexHead: PERSON_HEAD,
+        vertex: personPose(true),
+        head: 'varying float personSky;',
+        color: 'openSky = personSky; lampLight.x += (1.0 - personSky) * 0.9;',
+      }),
+      'person',
+      () => undefined,
+    );
+    const shade = alsoCompile(this.#shadowMaterial.clone(), 'person shade', (shader) => {
+      shader.vertexShader = shader.vertexShader
+        .replace('void main() {', `${PERSON_HEAD}\nvoid main() {`)
+        .replace('#include <begin_vertex>', `#include <begin_vertex>\n${personPose(false)}`);
+    });
+    this.#shadeMaterials = [this.#shadowMaterial, shade];
+    const color = new Color();
+    const looks = {
+      jacketColor: new InstancedBufferAttribute(new Float32Array(count * 4), 4),
+      trousersColor: new InstancedBufferAttribute(new Float32Array(count * 3), 3),
+      skinColor: new InstancedBufferAttribute(new Float32Array(count * 3), 3),
+      hairColor: new InstancedBufferAttribute(new Float32Array(count * 3), 3),
+    };
+    this.#pose = new InstancedBufferAttribute(new Float32Array(count * 4), 4);
+    this.#pose.setUsage(DynamicDrawUsage);
+    for (let i = 0; i < count; i++) {
+      const [jacket, trousers, skin, hair, extras] = LOOKS[i % LOOKS.length] as Looks;
+      color.set(jacket).toArray(looks.jacketColor.array, i * 4);
+      looks.jacketColor.setW(i, extras);
+      color.set(trousers).toArray(looks.trousersColor.array, i * 3);
+      color.set(skin).toArray(looks.skinColor.array, i * 3);
+      color.set(hair).toArray(looks.hairColor.array, i * 3);
+      // Nobody is as tall as the next.
+      this.#pose.setXYZW(i, 0, 0, 1, 0.95 + ((i * 0.37) % 1) * 0.09);
     }
+    const crowd = (name: string, material: Material) => {
+      const geometry = find(name).geometry.clone();
+      for (const [key, value] of Object.entries(looks)) geometry.setAttribute(key, value);
+      geometry.setAttribute('pose', this.#pose);
+      const mesh = new InstancedMesh(geometry, material, count);
+      mesh.frustumCulled = false;
+      this.group.add(mesh);
+      return mesh;
+    };
+    this.#people = crowd('person', people);
+    this.#people.receiveShadow = true;
+    this.#peopleShadow = crowd('shade person', shade);
+    this.#peopleShadow.matrixAutoUpdate = false;
+    STANDING.forEach(([x, z, turn, arms], k) => {
+      const i = this.#walkers.length + k;
+      TURN.setFromAxisAngle(UP, turn);
+      MATRIX.compose(POINT.set(x, LAND.level + 0.06, z), TURN, ONE);
+      this.#people.setMatrixAt(i, MATRIX);
+      this.#peopleShadow.setMatrixAt(i, MATRIX);
+      this.#pose.setY(i, arms);
+      this.#pose.setZ(i, underRoof(x, z));
+    });
     // Trucks.
     const { geometry } = find('truck');
+    const { geometry: plainShape } = find('shade truck');
+    const material = vehicleMaterial(true);
     const add = (
       points: readonly (readonly [number, number])[],
       speed: number,
@@ -110,7 +262,8 @@ export class Movers {
     ) => {
       const path = way(back ? points.toReversed() : points, false);
       const model = new Mesh(geometry, material);
-      const shadow = new Mesh(geometry, this.#shadowMaterial);
+      model.receiveShadow = true;
+      const shadow = new Mesh(plainShape, this.#shadowMaterial);
       shadow.matrixAutoUpdate = false;
       this.group.add(model, shadow);
       this.#shadows.push({ from: model, shadow });
@@ -122,10 +275,28 @@ export class Movers {
     add(WAYS.delivery, 6.5, 0.24, false, [497, 24]);
     add(WAYS.road, 15, 0.1);
     add(WAYS.road, 13, 0.7, true);
+    // The soft dark patch below everybody and below the trucks.
+    const patch = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+    this.#contact = new InstancedMesh(patch, contactMaterial(), count + this.#drivers.length);
+    this.#contact.frustumCulled = false;
+    this.group.add(this.#contact);
+    STANDING.forEach(([x, z], k) => {
+      this.#patch(this.#walkers.length + k, x, z, 0, 0.75, 0.75);
+    });
   }
 
   /** On launch day the roads are closed, so that no truck stands before the camera. */
   roadsOpen = true;
+
+  #patch(i: number, x: number, z: number, turn: number, long: number, wide: number): void {
+    TURN.setFromAxisAngle(UP, turn);
+    MATRIX.compose(
+      POINT.set(x, LAND.level + SHADOW_HEIGHT + 0.01, z),
+      TURN,
+      SIZE.set(long, 1, wide),
+    );
+    this.#contact.setMatrixAt(i, MATRIX);
+  }
 
   update(time: number): void {
     // Everything on the shadow is pushed down along the sunlight, onto the ground.
@@ -150,36 +321,38 @@ export class Movers {
       0,
       1,
     );
-    this.#shadowMaterial.opacity = 0.5 * Math.min(1, Math.max(0, (sun.y - 0.02) / 0.1));
+    const opacity = 0.5 * Math.min(1, Math.max(0, (sun.y - 0.02) / 0.1));
+    for (const material of this.#shadeMaterials) material.opacity = opacity;
 
     this.#walkers.forEach((w, i) => {
       const gone = w.start * w.length + time * w.speed;
       const at = w.path.getPointAt((gone / w.length) % 1, POINT);
       const ahead = w.path.getTangentAt((gone / w.length) % 1, AHEAD);
       TURN.setFromAxisAngle(UP, Math.atan2(-ahead.z, ahead.x));
-      const stride = gone * 4.1;
-      BASE.compose(at.setY(at.y + 0.03 * Math.abs(Math.cos(stride))), TURN, ONE);
-      for (const { mesh, shadow, part } of this.#limbs) {
-        MATRIX.copy(BASE);
-        if (part !== 'body') {
-          const side = part.endsWith('-1') ? 1 : -1;
-          const leg = part.startsWith('leg');
-          const pivot = leg ? HIP : SHOULDER;
-          const swing = Math.sin(stride) * side * (leg ? 0.5 : -0.4);
-          MATRIX.multiply(LIMB.makeTranslation(0, pivot, 0))
-            .multiply(LIMB.makeRotationZ(swing))
-            .multiply(LIMB.makeTranslation(0, -pivot, 0));
-        }
-        mesh.setMatrixAt(i, MATRIX);
-        shadow.setMatrixAt(i, MATRIX);
-      }
+      BASE.compose(at, TURN, ONE);
+      this.#people.setMatrixAt(i, BASE);
+      this.#peopleShadow.setMatrixAt(i, BASE);
+      // One turn of the stride is two steps, 1.45 m together.
+      this.#pose.setX(i, (gone * 4.33) % (Math.PI * 2));
+      this.#pose.setZ(i, underRoof(at.x, at.z));
+      this.#patch(i, at.x, at.z, 0, 0.75, 0.75);
     });
-    for (const { mesh, shadow } of this.#limbs) {
-      mesh.instanceMatrix.needsUpdate = shadow.instanceMatrix.needsUpdate = true;
-      shadow.matrix.copy(this.#flat);
-      shadow.matrixWorldNeedsUpdate = true;
-    }
-    for (const d of this.#drivers) this.#drive(d, time);
+    STANDING.forEach((_, k) => {
+      this.#pose.setX(this.#walkers.length + k, time + k * 2.1);
+    });
+    this.#pose.needsUpdate = true;
+    this.#people.instanceMatrix.needsUpdate = true;
+    this.#peopleShadow.instanceMatrix.needsUpdate = true;
+    this.#peopleShadow.matrix.copy(this.#flat);
+    this.#peopleShadow.matrixWorldNeedsUpdate = true;
+    this.#drivers.forEach((d, k) => {
+      this.#drive(d, time);
+      const { x, z } = d.model.position;
+      const size = d.model.visible ? 1 : 0;
+      const i = this.#walkers.length + STANDING.length + k;
+      this.#patch(i, x, z, d.model.rotation.y, 10.4 * size, 4.4 * size);
+    });
+    this.#contact.instanceMatrix.needsUpdate = true;
     for (const { from, shadow } of this.#shadows) {
       from.updateMatrixWorld();
       shadow.matrix.multiplyMatrices(this.#flat, from.matrixWorld);
@@ -216,4 +389,4 @@ const ONE = new Vector3(1, 1, 1);
 const TURN = new Quaternion();
 const BASE = new Matrix4();
 const MATRIX = new Matrix4();
-const LIMB = new Matrix4();
+const SIZE = new Vector3();
