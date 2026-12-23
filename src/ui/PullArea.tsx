@@ -8,7 +8,9 @@ import { ghost, scene } from '../state/scene.ts';
 const { setPush, placeBurn, addBurn, select } = useFlight.getState();
 
 /** How far the strongest burn is pulled, as a share of the width of the picture. */
-export const PULL_WIDTH = 0.42;
+const PULL_WIDTH = 0.42;
+/** Later burns are also pulled up and down, where there is less room: a share of the height. */
+const PULL_HEIGHT = 0.5;
 /** From the burn to its handle when there is no push, CSS pixels. The same as in styles.css. */
 const REST = 44;
 /** A new burn can be placed when the pointer is this near to the path, CSS pixels. */
@@ -39,7 +41,7 @@ export function PullArea({ children }: { children: ReactNode }) {
 
   const onDown = (event: PointerEvent<HTMLDivElement>) => {
     if (!editing || event.button !== 0) return;
-    const { x, y, width } = place(event);
+    const { x, y, span } = place(event, first);
     const target = event.target instanceof Element ? event.target : null;
     if (target?.closest('button, a, input, select, summary')) return;
     if (first) {
@@ -52,7 +54,7 @@ export function PullArea({ children }: { children: ReactNode }) {
     if (marked && target?.closest('[data-handle]')) {
       const turn = parseFloat(marked.style.getPropertyValue('--travel')) || 0;
       const now = useFlight.getState().burns[burn]?.push ?? 0;
-      const from = now === 0 ? REST : Math.sign(now) * lengthOf(now, strongest, width);
+      const from = now === 0 ? REST : Math.sign(now) * lengthOf(now, strongest, span);
       grip.current = { kind: 'push', burn, x, y, along: [Math.cos(turn), Math.sin(turn)], from };
       select(burn);
     } else if (marked) {
@@ -69,7 +71,7 @@ export function PullArea({ children }: { children: ReactNode }) {
   };
 
   const onMove = (event: PointerEvent<HTMLDivElement>) => {
-    const { x, y, width } = place(event);
+    const { x, y, span } = place(event, first);
     const held = grip.current;
     if (!held) {
       // Near the path a mark shows where a new burn would go.
@@ -84,13 +86,13 @@ export function PullArea({ children }: { children: ReactNode }) {
       return;
     }
     if (held.kind === 'first') {
-      const pulled = (x - held.x) / (width * PULL_WIDTH);
+      const pulled = (x - held.x) / span;
       setPush(Math.round(Math.min(strongest, Math.max(0, held.push + pulled * strongest))));
     } else if (held.kind === 'push') {
       const [cos, sin] = held.along;
       const at = held.from + (x - held.x) * cos + (y - held.y) * sin;
       // Between the two resting places of the handle there is no push.
-      const pulled = Math.max(0, Math.abs(at) - REST) / (width * PULL_WIDTH);
+      const pulled = Math.max(0, Math.abs(at) - REST) / span;
       setPush(Math.sign(at) * Math.round(Math.min(1, pulled) * strongest), held.burn);
     } else {
       const spot = scene.nearest(x, y, held.burn);
@@ -101,7 +103,14 @@ export function PullArea({ children }: { children: ReactNode }) {
   return (
     <div
       className={`pull-area absolute inset-0 ${editing && first ? 'cursor-grab active:cursor-grabbing' : ''}`}
-      style={{ '--share': push / strongest, '--pull-width': PULL_WIDTH } as CSSProperties}
+      style={
+        {
+          '--share': push / strongest,
+          '--span': first
+            ? `${PULL_WIDTH * 100}cqw`
+            : `min(${PULL_WIDTH * 100}cqw, ${PULL_HEIGHT * 100}cqh)`,
+        } as CSSProperties
+      }
       onPointerDown={onDown}
       onPointerMove={onMove}
       onPointerUp={letGo}
@@ -113,12 +122,17 @@ export function PullArea({ children }: { children: ReactNode }) {
   );
 }
 
-/** The pointer in the picture, CSS pixels. */
-function place(event: PointerEvent<HTMLDivElement>) {
+/** The pointer in the picture, and how far the strongest burn is pulled, CSS pixels. */
+function place(event: PointerEvent<HTMLDivElement>, first: boolean) {
   const box = event.currentTarget.getBoundingClientRect();
-  return { x: event.clientX - box.left, y: event.clientY - box.top, width: box.width };
+  const wide = box.width * PULL_WIDTH;
+  return {
+    x: event.clientX - box.left,
+    y: event.clientY - box.top,
+    span: first ? wide : Math.min(wide, box.height * PULL_HEIGHT),
+  };
 }
 
-function lengthOf(push: number, strongest: number, width: number): number {
-  return REST + Math.min(1, Math.abs(push) / strongest) * PULL_WIDTH * width;
+function lengthOf(push: number, strongest: number, span: number): number {
+  return REST + Math.min(1, Math.abs(push) / strongest) * span;
 }

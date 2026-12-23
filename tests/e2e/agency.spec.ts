@@ -82,13 +82,13 @@ test('burns are put on the path and pulled with the mouse', async ({ page }) => 
   await button(page, en.workshop.fly).click();
   await expect(page.getByTestId('plan')).toHaveText(en.planner.empty, { timeout: 20000 });
   // Let the camera arrive. The craft is on the path, so a burn fits a little ahead of it.
-  const craft = page.locator('[data-marker="craft"]');
+  const craft = page.locator('[data-marker="craft"] svg');
   await expect(craft).toBeVisible({ timeout: 20000 });
   await page.waitForTimeout(4000);
-  const at = await craft.locator('svg').boundingBox();
+  const at = await craft.boundingBox();
   if (!at) throw new Error('The craft is not on the page.');
   await page.mouse.move(at.x + at.width / 2 + 14, at.y + at.height / 2 - 10);
-  const here = page.locator('[data-marker="ghost"]');
+  const here = page.locator('[data-marker="ghost"] .mark-label');
   await expect(here).toBeVisible();
   await page.mouse.down();
   await page.mouse.up();

@@ -7,7 +7,9 @@ import { km } from './format.ts';
 /** Where one end of the orbit has to be, in words. */
 export function rangeWords({ from, to }: Range): string {
   if (!Number.isFinite(to)) return en.goal.any;
-  return Number.isFinite(from) ? en.goal.between(km(from), km(to)) : en.goal.atMost(km(to));
+  return Number.isFinite(from)
+    ? en.goal.between(km(from).replace(/\s*km$/, ''), km(to))
+    : en.goal.atMost(km(to));
 }
 
 export function goalRows(goal: Goal): { label: string; value: string }[] {

@@ -31,6 +31,9 @@ type MarkerId =
 const MARK_FROM = 0.0004;
 /** A burn jumps to the highest or lowest point from this near, CSS pixels. */
 const SNAP = 16;
+/** Handles keep this far from the edge of the picture, and never come closer than this to their burn, CSS pixels. */
+const EDGE = 28;
+const SHORTEST_PULL = 44;
 /** Room a label needs, CSS pixels. */
 const LABEL = 140;
 
@@ -141,6 +144,12 @@ export function Markers({
       const turn = Math.atan2((point.y - ahead.y) * size.height, (ahead.x - point.x) * size.width);
       element.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
       element.style.setProperty('--travel', `${turn.toFixed(3)}rad`);
+      const burn = element.dataset['burn'];
+      if (burn !== undefined) {
+        const back = (burns[Number(burn)]?.push ?? 0) < 0 ? -1 : 1;
+        const room = roomAhead(x, y, Math.cos(turn) * back, Math.sin(turn) * back, size);
+        element.style.setProperty('--room', `${room.toFixed(1)}px`);
+      }
       // Close up the spacecraft itself is drawn, so its mark steps aside.
       element.style.setProperty('--away', away < MARK_FROM ? '0' : '1');
       // Without room beside the path the label stands high above it, at the end of a line.
@@ -154,6 +163,21 @@ export function Markers({
     }
   });
   return null;
+}
+
+/** How far a handle can go in one direction before it leaves the picture, CSS pixels. */
+function roomAhead(
+  x: number,
+  y: number,
+  alongX: number,
+  alongY: number,
+  { width, height }: { width: number; height: number },
+): number {
+  const right = width - EDGE;
+  const bottom = Math.min(height, approach.visible) - EDGE;
+  const across = ((alongX > 0 ? right : EDGE) - x) / alongX;
+  const down = ((alongY > 0 ? bottom : EDGE) - y) / alongY;
+  return Math.max(SHORTEST_PULL, Math.min(across, down));
 }
 
 type Places = { [K in MarkerId]?: Vectors | undefined };

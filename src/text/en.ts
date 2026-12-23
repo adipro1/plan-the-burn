@@ -30,6 +30,8 @@ export const en = {
       'climbs-too-high':
         'Look at the far side. A push here lifts the point opposite, the apoapsis.',
       ignition: 'Engine is lit and happy. Pushing straight along the path, what we call prograde.',
+      'ignition-back':
+        'Engine is lit. Pushing against the path to slow down, what we call retrograde.',
       cutoff: (difference: string) => ({
         over: `Engine off, ${difference} more than planned. Normal guidance error.`,
         under: `Engine off, ${difference} less than planned. Normal guidance error.`,
@@ -49,6 +51,8 @@ export const en = {
       'job-good': 'Right where they wanted it. Good work.',
       'job-falls': 'We lost it to the air. The spacecraft is easy to build again.',
       'job-low': 'Below the line, but it holds. With propellant left, one more burn can fix it.',
+      'job-empty':
+        'The tank is dry, so this is where it stays. It needs a bigger tank or a better engine.',
       'job-high': 'Above the line, but it holds. With propellant left, one more burn can fix it.',
     },
     briefings: {
@@ -146,7 +150,7 @@ export const en = {
     jobs: 'Jobs',
     research: 'Research',
     points: (points: number) => `${points} research point${points === 1 ? '' : 's'} to spend`,
-    pointsNone: 'No research points to spend yet',
+    pointsNone: 'No research points to spend',
     best: (score: number) => `Best ${score}`,
     done: 'Done',
     open: 'Open',
@@ -237,7 +241,7 @@ export const en = {
     parts: 'Parts',
     numbers: 'What it can do',
     deltaV: 'Δv, how much it can change its speed',
-    deltaVOf: (have: string, need: string) => `${have} of ${need}`,
+    deltaVOf: (have: string, need: string) => `${have}, needs ${need}`,
     mass: 'Mass on this frame',
     cost: 'Cost',
     of: (value: string, limit: string) => `${value} of ${limit}`,
@@ -387,6 +391,8 @@ export const en = {
     pointsNone: 'No new research points. An earlier flight paid at least as much.',
     most: {
       accuracy: 'Most is lost on accuracy. A small correction at the end would pay off.',
+      depth: (best: string) =>
+        `Most is lost on accuracy. ${best} would have been the perfect depth.`,
       propellant: 'Most is lost on propellant. A plan with less Δv would pay off.',
       budget: 'Most is lost on the budget. A cheaper spacecraft would pay off.',
       tries: 'Most is lost on tries. Next time you know the way.',

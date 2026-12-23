@@ -39,7 +39,10 @@ function talkAboutJob(radio: Radio, now: number, flights: number): void {
   }
   if (!flown) return;
   const burn = flown.burns.find((one) => clock.t < one.cutoff);
-  if (burn && clock.t >= burn.ignition) radio.say('ignition', calls.ignition);
+  if (burn && clock.t >= burn.ignition) {
+    const back = (burns[burn.node]?.push ?? 0) < 0;
+    radio.say(back ? 'ignition-back' : 'ignition', calls[back ? 'ignition-back' : 'ignition']);
+  }
   const last = flown.burns.findLast((one) => one.cutoff <= clock.t);
   const wanted = last && burns[last.node];
   if (last && wanted) {
@@ -52,6 +55,7 @@ function talkAboutJob(radio: Radio, now: number, flights: number): void {
     const { verdict } = flownOutcome;
     if (verdict === 'good') radio.say('job-good', calls['job-good']);
     else if (verdict === 'falls') radio.say('job-falls', calls['job-falls']);
+    else if (flown.propellantLeft < 1) radio.say('job-empty', calls['job-empty']);
     else if (verdict === 'too-low') radio.say('job-low', calls['job-low']);
     else radio.say('job-high', calls['job-high']);
   }

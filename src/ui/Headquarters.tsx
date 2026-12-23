@@ -29,7 +29,7 @@ export function Headquarters() {
     sidePanels.left = sidePanels.right = 0;
   }, []);
   return (
-    <div className="panel pointer-events-none absolute inset-0 grid grid-cols-[minmax(20rem,24rem)_1fr_minmax(20rem,25rem)]">
+    <div className="panel pointer-events-none absolute inset-0 grid grid-cols-[clamp(17rem,27%,24rem)_1fr_clamp(18rem,28%,25rem)]">
       <section
         aria-label={en.headquarters.label}
         className="side side-left pointer-events-auto flex min-h-0 flex-col p-7"
@@ -64,7 +64,7 @@ export function Headquarters() {
         <Footer />
       </section>
       <div />
-      <section className="side side-right pointer-events-auto flex min-h-0 flex-col overflow-y-auto p-7">
+      <section className="side side-right pointer-events-auto flex min-h-0 flex-col">
         {view === 'jobs' ? <Job /> : <ResearchDetail id={node} />}
       </section>
     </div>
@@ -154,6 +154,16 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
+/** What the chosen row is about. Its button stays in view, however long the text is. */
+function Detail({ action, children }: { action: ReactNode; children: ReactNode }) {
+  return (
+    <>
+      <div className="min-h-0 flex-1 overflow-y-auto p-7 pb-4">{children}</div>
+      <div className="border-t border-muted/20 px-7 py-5">{action}</div>
+    </>
+  );
+}
+
 function Job() {
   const job = useGame((s) => s.job);
   const ambitious = useGame((s) => s.ambitious);
@@ -163,10 +173,24 @@ function Job() {
   const open = isOpen(job, results);
   const text = en.headquarters;
   return (
-    <>
-      <h2 className="text-2xl font-medium">{words.name}</h2>
+    <Detail
+      action={
+        open ? (
+          <MainButton onClick={accept}>
+            {job.placedBurn === undefined ? text.design : text.fly}
+          </MainButton>
+        ) : (
+          <p className="text-muted">{job.after && text.lockedBy(en.missions[job.after].name)}</p>
+        )
+      }
+    >
+      <h2 className="pr-10 text-2xl font-medium">{words.name}</h2>
       <p className="text-sm text-muted">{words.client}</p>
-      <PartPicture slot="payload" part={job.id} className="mx-auto mt-2 size-52" />
+      <PartPicture
+        slot="payload"
+        part={job.id}
+        className="mx-auto mt-2 size-[clamp(6rem,24vh,13rem)]"
+      />
       <p className="mt-2">{words.brief}</p>
       <dl className="mt-5 border-t border-muted/20 text-sm">
         {goalRows(terms.goal).map(({ label, value }) => (
@@ -182,15 +206,6 @@ function Job() {
         </Fact>
       </dl>
       {job.ambitious && <Terms job={job} ambitious={ambitious} onChange={setAmbitious} />}
-      <div className="mt-6">
-        {open ? (
-          <MainButton onClick={accept}>
-            {job.placedBurn === undefined ? text.design : text.fly}
-          </MainButton>
-        ) : (
-          <p className="text-muted">{job.after && text.lockedBy(en.missions[job.after].name)}</p>
-        )}
-      </div>
       {results[job.id] && (
         <details className="mt-8 border-t border-muted/25 pt-3 text-sm">
           <summary className="min-h-8 cursor-pointer">{text.history}</summary>
@@ -205,7 +220,7 @@ function Job() {
           </a>
         </details>
       )}
-    </>
+    </Detail>
   );
 }
 
@@ -297,8 +312,28 @@ function ResearchDetail({ id }: { id: ResearchId }) {
   const { cost, requires } = RESEARCH[id];
   const problem = hindrance(id, save);
   return (
-    <>
-      <h2 className="text-2xl font-medium">{words.name}</h2>
+    <Detail
+      action={
+        problem === 'known' ? (
+          <button
+            type="button"
+            onClick={() => forget(id)}
+            className="min-h-11 rounded-sm border border-muted/50 px-4 hover:border-text"
+          >
+            {en.research.giveBack}
+          </button>
+        ) : (
+          <MainButton onClick={() => learn(id)} disabled={problem !== null}>
+            {problem === 'order' && requires
+              ? en.research.needs(en.research.nodes[requires].name)
+              : problem === 'points'
+                ? en.research.short(cost - points(save).left)
+                : en.research.learn}
+          </MainButton>
+        )
+      }
+    >
+      <h2 className="pr-10 text-2xl font-medium">{words.name}</h2>
       <p className="font-mono text-sm text-muted">{en.research.cost(cost)}</p>
       <p className="mt-4">{words.why}</p>
       <h3 className="mt-6 text-sm text-muted">{en.research.opens}</h3>
@@ -316,27 +351,8 @@ function ResearchDetail({ id }: { id: ResearchId }) {
           </li>
         ))}
       </ul>
-      <div className="mt-6">
-        {problem === 'known' ? (
-          <button
-            type="button"
-            onClick={() => forget(id)}
-            className="min-h-11 rounded-sm border border-muted/50 px-4 hover:border-text"
-          >
-            {en.research.giveBack}
-          </button>
-        ) : (
-          <MainButton onClick={() => learn(id)} disabled={problem !== null}>
-            {problem === 'order' && requires
-              ? en.research.needs(en.research.nodes[requires].name)
-              : problem === 'points'
-                ? en.research.short(cost - points(save).left)
-                : en.research.learn}
-          </MainButton>
-        )}
-      </div>
       <p className="mt-4 text-sm text-muted">{en.research.freely}</p>
-    </>
+    </Detail>
   );
 }
 

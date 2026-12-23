@@ -22,7 +22,7 @@ import {
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { Mission } from '../data/missions.ts';
 import type { Design } from '../data/parts.ts';
-import { stateAt } from '../sim/flight.ts';
+import { type Trajectory, stateAt } from '../sim/flight.ts';
 import type { State } from '../sim/state.ts';
 import { clock, useFlight } from '../state/flightStore.ts';
 import { useGame } from '../state/gameStore.ts';
@@ -145,6 +145,9 @@ export class CraftView {
   #built: Design | null = null;
   #job: Mission | null = null;
   #rest = 1;
+  /** How far the craft has turned round for a burn against its flight. */
+  #flip = 0;
+  #seen = false;
   #loaded = false;
   #time = 0;
   #wasBurning = false;
@@ -262,7 +265,10 @@ export class CraftView {
     const away = this.#place.distanceTo(main.position) * METRES;
     this.away = away;
     this.#ship.visible = away < FAR;
-    if (!this.#ship.visible) return;
+    if (!this.#ship.visible) {
+      this.#seen = false;
+      return;
+    }
 
     // The difference is worked out in full precision, before the graphics card sees it.
     this.camera.position.copy(main.position).sub(this.#place).multiplyScalar(METRES);
@@ -275,8 +281,13 @@ export class CraftView {
     this.camera.updateProjectionMatrix();
     this.camera.updateMatrixWorld();
 
-    // The nose points along the path, because that is where the engine has to push.
+    // The nose points where the engine has to push: along the path, or against it.
     this.#nose.set(state.vx, state.vy, 0).normalize();
+    const back = this.#pushesBack(trajectory) ? Math.PI : 0;
+    this.#flip = this.#seen
+      ? this.#flip + (back - this.#flip) * (1 - Math.exp(-seconds * 2.5))
+      : back;
+    this.#nose.applyAxisAngle(ORBIT_AXIS, this.#flip);
     this.#turn.setFromUnitVectors(UP, this.#nose);
     // When the engine has nothing left to do, the craft may turn. It shows its side to the camera.
     const resting = useGame.getState().stage === 'founded';
@@ -284,9 +295,17 @@ export class CraftView {
     this.#up.set(state.x, state.y, 0).normalize();
     if (resting) this.#turn.premultiply(ASIDE.setFromAxisAngle(this.#up, this.#rest));
     this.#ship.quaternion.copy(this.#turn);
+    this.#seen = true;
 
     this.#light(state);
     this.#burn(seconds);
+  }
+
+  /** Whether the engine fires against the direction of flight, now or in the next burn. */
+  #pushesBack({ burns: made }: Trajectory): boolean {
+    const { burns } = useFlight.getState();
+    const next = made.find((burn) => clock.t < burn.cutoff) ?? made.at(-1);
+    return next !== undefined && (burns[next.node]?.push ?? 0) < 0;
   }
 
   #light(state: State): void {
@@ -350,6 +369,7 @@ export class CraftView {
 
 const UP = new Vector3(0, 1, 0);
 const ASIDE = new Quaternion();
+const ORBIT_AXIS = new Vector3(0, 0, 1);
 
 function smooth(value: number): number {
   const x = Math.min(1, Math.max(0, value));

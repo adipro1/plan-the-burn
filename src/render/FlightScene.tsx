@@ -159,20 +159,28 @@ function Projector({ overlay }: { overlay: Scene }) {
 
   // The number makes this run after everything else, and take over the drawing.
   const covered = useRef(0);
+  const rested = useRef(0);
   useFrame((_, delta) => {
     // The film hides the scene. It draws its next view a few times and then rests.
     const { stage } = useGame.getState();
     covered.current = stage === 'launch' ? covered.current + 1 : 0;
     if (covered.current > 3) return;
+    // From headquarters the way leads to the workshop, so it is made ready there.
+    if (stage === 'headquarters' || stage === 'workshop') workshop.start(gl);
     if (stage === 'workshop') {
-      workshop.start(gl);
-      workshop.update(size.width, size.height, Math.min(delta, 0.1));
+      const changed = workshop.update(size.width, size.height, Math.min(delta, 0.1));
+      // A craft that nobody turns or changes stays on the screen without drawing it again.
+      rested.current = changed ? 0 : rested.current + 1;
+      if (!workshop.ready) gl.clear();
+      if (!workshop.ready || rested.current > 3) return;
       sharpness.watch(delta);
-      const share = sharpness.shares[0] < 0.5 ? 0.75 : 1;
+      const [planet, ship] = sharpness.shares;
+      const share = Math.min(ship, planet < 0.5 ? 0.75 : 1);
       picture.setSize(size.width, size.height, gl.getPixelRatio(), 0.1, share);
-      if (workshop.ready) picture.render(gl, null, workshop);
+      picture.render(gl, null, workshop);
       return;
     }
+    rested.current = 0;
     craft.update(camera as PerspectiveCamera, Math.min(delta, 0.1));
     sharpness.watch(delta);
     const [planet, ship] = sharpness.shares;

@@ -20,6 +20,7 @@ const TIGHT = 0.1;
 
 /** Where the player builds. The craft stands in the middle, and every change shows on it. */
 export function Workshop() {
+  const ready = useGame((s) => s.workshopReady);
   const job = useGame((s) => s.job);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
@@ -57,7 +58,9 @@ export function Workshop() {
           ))}
         </div>
       </section>
-      <div />
+      <div className="pointer-events-none relative grid place-items-center text-muted">
+        {!ready && en.workshop.loading}
+      </div>
       <Numbers />
     </div>
   );

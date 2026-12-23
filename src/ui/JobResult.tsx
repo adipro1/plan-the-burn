@@ -1,11 +1,12 @@
 import { useEffect, useRef } from 'react';
+import type { Goal } from '../data/missions.ts';
 import { FULL_MARKS } from '../game/score.ts';
 import { rocketDeltaV } from '../sim/burn.ts';
 import { useFlight } from '../state/flightStore.ts';
 import { useGame } from '../state/gameStore.ts';
 import { en } from '../text/en.ts';
 import { MainButton, SideButton } from './MainButton.tsx';
-import { metresPerSecond } from './format.ts';
+import { km, metresPerSecond } from './format.ts';
 import { outcomeWords } from './words.ts';
 
 // What the player can do never changes, so nothing has to watch it.
@@ -13,6 +14,14 @@ const { correct } = useFlight.getState();
 const { flyAgain, goToHeadquarters, accept } = useGame.getState();
 
 const MARKS = ['accuracy', 'propellant', 'budget', 'tries'] as const;
+
+/** What would raise the score the most. A craft that burned up cannot be corrected. */
+function advice(mark: (typeof MARKS)[number], goal: Goal): string {
+  const { most } = en.result;
+  if (mark === 'accuracy' && goal.lowest.from === -Infinity)
+    return most.depth(km(goal.lowest.best));
+  return most[mark];
+}
 
 /** After every flight for a client: what happened, what it was worth, and what to do next. */
 export function JobResult() {
@@ -50,7 +59,7 @@ export function JobResult() {
             : mayCorrect
               ? text.jobMissedWhy(words, metresPerSecond(left))
               : words}{' '}
-          {score && weakest && score.total < 95 && text.most[weakest]}
+          {score && weakest && score.total < 95 && advice(weakest, goal)}
         </p>
       </div>
       {score && (
@@ -86,8 +95,14 @@ export function JobResult() {
           <>
             <SideButton onClick={goToHeadquarters}>{text.headquarters}</SideButton>
             <SideButton onClick={accept}>{text.redesign}</SideButton>
-            {mayCorrect && <SideButton onClick={correct}>{text.correct}</SideButton>}
-            <MainButton onClick={flyAgain}>{text.again}</MainButton>
+            {mayCorrect ? (
+              <>
+                <SideButton onClick={flyAgain}>{text.again}</SideButton>
+                <MainButton onClick={correct}>{text.correct}</MainButton>
+              </>
+            ) : (
+              <MainButton onClick={flyAgain}>{text.again}</MainButton>
+            )}
           </>
         )}
       </div>

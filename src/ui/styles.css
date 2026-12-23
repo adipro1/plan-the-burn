@@ -93,11 +93,12 @@
 
 /* The burn control: a handle pulled out of the path. The whole picture can be dragged. */
 .pull-area {
-  container-type: inline-size;
+  container-type: size;
   touch-action: none;
 }
 .pull {
-  --length: calc(44px + var(--share) * var(--pull-width) * 100cqw);
+  /* The handle stays in the picture, even when the hand goes on. */
+  --length: min(44px + var(--share) * var(--span), var(--room, 9999px));
   position: absolute;
   transform-origin: 0 0;
   rotate: var(--travel);

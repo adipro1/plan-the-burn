@@ -85,6 +85,7 @@ export class WorkshopView {
   #started = false;
   #size = { width: 1, height: 1 };
   #first = true;
+  readonly #before = new Vector3();
   /** Nothing moves any more, so the shadows can stay as they are. */
   #still = false;
 
@@ -104,6 +105,7 @@ export class WorkshopView {
       stand.rotation.y = -0.4;
       this.scene.add(stand);
       this.#parts = parts;
+      useGame.setState({ workshopReady: true });
     };
     run().catch((error: unknown) => console.warn('The workshop could not be loaded.', error));
   }
@@ -187,14 +189,23 @@ export class WorkshopView {
     wall.material.dispose();
   }
 
-  /** Brings the craft up to date with the player's choice, and moves everything one frame on. */
-  update(width: number, height: number, seconds: number): void {
+  /**
+   * Brings the craft up to date with the player's choice, and moves everything one frame on.
+   * False when the picture is the same as in the last frame.
+   */
+  update(width: number, height: number, seconds: number): boolean {
+    const resized = width !== this.#size.width || height !== this.#size.height;
     this.#size = { width, height };
     const { design, job, slot } = useGame.getState();
     if (this.#parts && (design !== this.#design || job !== this.#job))
       this.#rebuild(this.#parts, design, job);
     this.#move(Math.min(seconds, 0.05));
+    const wasStill = this.#still;
+    const { x, y, z } = this.camera.position;
+    const covered = this.camera.view?.offsetX;
     this.#look(width, height, design, slot, seconds);
+    const moved = this.camera.position.distanceTo(this.#before.set(x, y, z));
+    return resized || !wasStill || moved > 1e-4 || covered !== this.camera.view?.offsetX;
   }
 
   #rebuild(parts: ShipParts, design: Design, job: Mission): void {

@@ -29,6 +29,8 @@ export interface GameStore {
   readonly design: Design;
   /** The place in the craft whose parts are shown. */
   readonly slot: Slot;
+  /** The hall and the parts are loaded. */
+  readonly workshopReady: boolean;
   /** What the last flight added to the research points. */
   readonly gained: number;
   setReady: () => void;
@@ -72,6 +74,7 @@ export const useGame = create<GameStore>()((set, get) => ({
   ambitious: false,
   design: draft(suggested(useSave.getState().results)),
   slot: 'engine',
+  workshopReady: false,
   gained: 0,
 
   setReady: () => set({ ready: true }),
