@@ -64,7 +64,7 @@ def shore(x, z):
     cape = 330 - np.hypot(np.maximum(np.abs(x + 1500) - 1300, 0), (z + 3080) * (1 + 0 * x))
     isle = 90 - np.hypot(x - 1750, (z + 2400) * 1.5)
     d = np.maximum(np.maximum(south, west), np.maximum(cape, isle))
-    rough = look_up(COAST, u, v) * 70
+    rough = look_up(COAST, u, v) * 60 + look_up(COAST, u * 5.3, v * 5.3) * 26
     near_land = np.exp(-((np.hypot(x, z + 60) / 300) ** 4))
     return d + rough * (1 - 0.75 * near_land)
 
@@ -119,7 +119,7 @@ def curve(points, steps=12):
 # The land. The same numbers are in src/data/land.ts.
 PLOTS = [(-44, -30), (44, -30), (-44, 28), (44, 28)]
 PLOT = (60, 42)
-LANE = curve([(0, 80), (0, 55), (0, 0), (0, -48), (6, -58), (30, -60)])
+LANE = curve([(0, 80), (0, 55), (0, 20), (0, -20), (0, -52)])
 ROAD = curve([(-330, 104), (-160, 92), (-60, 82), (0, 80), (90, 82), (190, 94), (330, 120)])
 FENCE = (-86, -62, 86, 66)
 
@@ -158,7 +158,7 @@ def near():
         color = lay(color, tint * (1 + 0.16 * (big + mid * 0.6)[..., None]) * (1 - rows * 0.22 * row)[..., None], inside * 0.86)
 
     # Worn ground around everything that is used.
-    lane, road = line(wx, wz, LANE), line(x, z, ROAD)
+    lane, road = line(x + mid * 0.12, z + mid * 0.12, LANE), line(x, z, ROAD)
     plots = np.min([rect(x, z, *p, *PLOT, 1.5) for p in PLOTS], axis=0)
     used = np.minimum(np.minimum(lane - 3.1, road - 3.6), plots)
     worn = smooth(3.2, -0.2, used + mid * 2.2 + fine * 1.0)
@@ -180,7 +180,7 @@ def near():
 
     # Asphalt: the public road and the lane.
     asphalt = np.minimum(road - 3.3, lane - 2.9)
-    share = smooth(0.12, -0.12, asphalt + fine * 0.16 + np.maximum(mid, 0) * 0.15)
+    share = smooth(0.12, -0.12, asphalt + fine * 0.16 + np.maximum(mid, 0) * 0.05)
     tar = np.broadcast_to(C(86, 85, 83), (n, n, 3)) * (1 + 0.10 * mid + 0.10 * grit + 0.06 * fine)[..., None]
     # Where wheels run the surface is polished and darker, the edges are dusty.
     for d, half in ((road, 1.65), (lane, 1.45)):
@@ -237,7 +237,7 @@ def near():
     color *= (1 + grass * (0.20 * fine + 0.20 * grit + 0.10 * mid))[..., None]
     rock = smooth(0.55, 1.1, slope_of(x, z, step)) * grass
     color = lay(color, C(92, 82, 70) * (1 + 0.3 * mid + 0.2 * fine)[..., None], rock)
-    save(np.dstack([color, grass]), f'{OUT}/ground.webp', 80)
+    save(np.dstack([color, grass]), f'{OUT}/ground.webp', 66)
 
 
 def slope_of(x, z, step):
@@ -299,8 +299,9 @@ def far():
     color = lay(color, C(206, 198, 186), (dots > 0.75) * smooth(330, 200, village + mid * 60) * (d > 25))
     color = lay(color, C(158, 92, 66), (np.roll(dots, 1, 0) > 0.95) * smooth(330, 200, village + mid * 60) * (d > 25))
     # The far map carries how deep the water is instead of how much grass grows.
+    color = lay(color, C(60, 66, 60), smooth(-25, -60, d))
     alpha = np.where(d > 0, 0.5 + 0.5 * (1 - np.maximum(rock, coast)), 0.5 * np.exp(d / 90))
-    save(np.dstack([color, alpha]), f'{OUT}/island.webp', 80)
+    save(np.dstack([color, alpha]), f'{OUT}/island.webp', 62)
 
 
 def save(picture, path, quality):
@@ -383,16 +384,17 @@ def plants():
     keep = (group > 0.42) & (np.hypot(x, z) > 270)
     put(x[keep], z[keep], 0, rng.uniform(0.9, 1.7, keep.sum()))
     # Tall grass where nobody mows: along the fence, on the unused plots, at the edges.
-    count = 26000
+    count = 60000
     x, z = rng.uniform(-125, 125, count), rng.uniform(-105, 100, count)
     group = look_up(COAST, x * 1.9, z * 1.9) + 0.5 * look_up(COAST, x * 7.7, z * 7.7)
     lane, road = line(x, z, LANE), line(x, z, ROAD)
     plots = np.min([rect(x, z, *p, *PLOT, 1.5) for p in PLOTS], axis=0)
     park = np.minimum(rect(x, z, -34, 41.5, 28, 12), rect(x, z, -11, 40, 21, 7))
-    free = np.minimum(np.minimum(np.minimum(lane - 3.6, road - 4.2), plots - 0.6), park)
+    park = np.minimum(park, np.minimum(rect(x, z, 44, -7, 28, 15), rect(x, z, 23, -7, 20, 8)))
+    free = np.minimum(np.minimum(np.minimum(lane - 3.8, road - 4.4), plots - 0.8), park)
     fence = np.abs(rect(x, z, 0, 2, 172, 128))
-    keep = (free > 0) & (group + 0.9 * np.exp(-fence / 1.5) + 0.5 * np.exp(-free / 1.2) > 0.42)
-    put(x[keep], z[keep], 4, rng.uniform(0.6, 1.25, keep.sum()))
+    keep = (free > 0) & (group + 0.9 * np.exp(-fence / 1.5) + 0.5 * np.exp(-free / 1.2) > 0.55)
+    put(x[keep], z[keep], 4, rng.uniform(0.4, 0.95, keep.sum()))
     data = np.array(rows, np.float32)
     data = data[np.argsort(data[:, 5], kind='stable')]
     open(f'{OUT}/plants.bin', 'wb').write(data.tobytes())
