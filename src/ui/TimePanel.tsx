@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useRef } from 'react';
 import { clock, useFlight } from '../state/flightStore.ts';
 import { en } from '../text/en.ts';
+import { SideButton } from './MainButton.tsx';
 import { times } from './format.ts';
 
 export function TimePanel() {
@@ -8,6 +9,9 @@ export function TimePanel() {
   const togglePause = useFlight((s) => s.togglePause);
   const changeWarp = useFlight((s) => s.changeWarp);
   const skip = useFlight((s) => s.skip);
+  const correct = useFlight((s) => s.correct);
+  // The first flight is one push. Later flights can be changed on the way.
+  const mayCorrect = useFlight((s) => s.mission.placedBurn === undefined);
   const speed = useRef<HTMLSpanElement>(null);
   const engine = useRef<HTMLParagraphElement>(null);
 
@@ -41,6 +45,7 @@ export function TimePanel() {
           <path d={paused ? 'M6 4l10 6-10 6z' : 'M7 4v12M13 4v12'} />
         </SmallButton>
       </div>
+      {mayCorrect && <SideButton onClick={correct}>{en.time.correct}</SideButton>}
       <button
         type="button"
         onClick={skip}

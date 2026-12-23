@@ -40,6 +40,7 @@
     "test": "vitest run",
     "test:browser": "playwright test",
     "check": "npm run format:check && npm run lint && npm run typecheck && npm test && npm run build && npm run test:browser",
-    "physics": "node scripts/physics.ts"
+    "physics": "node scripts/physics.ts",
+    "balance": "node scripts/balance.ts"
   }
 }

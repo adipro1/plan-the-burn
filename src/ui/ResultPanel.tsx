@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import type { Outcome } from '../game/mission.ts';
 import { useFlight } from '../state/flightStore.ts';
 import { useGame } from '../state/gameStore.ts';
+import { useSave } from '../state/storage.ts';
 import { en } from '../text/en.ts';
 import { MainButton, SideButton } from './MainButton.tsx';
 import { km } from './format.ts';
@@ -11,7 +12,8 @@ export function ResultPanel() {
   const flown = useFlight((s) => s.flownOutcome);
   const flyAgain = useGame((s) => s.flyAgain);
   const askForName = useGame((s) => s.askForName);
-  const unnamed = useGame((s) => s.agency === null);
+  const goToHeadquarters = useGame((s) => s.goToHeadquarters);
+  const unnamed = useSave((s) => s.agency === null);
   const heading = useRef<HTMLHeadingElement>(null);
   // Tell keyboard and screen reader users that the flight is over.
   useEffect(() => heading.current?.focus(), []);
@@ -48,6 +50,14 @@ export function ResultPanel() {
           <>
             <SideButton onClick={flyAgain}>{en.result.again}</SideButton>
             <MainButton onClick={askForName}>{en.result.next}</MainButton>
+          </>
+        ) : flown.verdict === 'good' ? (
+          <>
+            <SideButton onClick={flyAgain}>{en.result.again}</SideButton>
+            {/* Headquarters needs a larger screen than a phone has. */}
+            <div className="hidden md:block">
+              <MainButton onClick={goToHeadquarters}>{en.result.headquarters}</MainButton>
+            </div>
           </>
         ) : (
           <MainButton onClick={flyAgain}>{en.result.again}</MainButton>

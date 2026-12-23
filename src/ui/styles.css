@@ -172,6 +172,56 @@
   }
 }
 
+/* The panels of headquarters and the workshop. They fade into the picture between them. */
+.side {
+  background: rgb(11 12 14 / 0.9);
+}
+.side-left {
+  border-right: 1px solid rgb(143 146 151 / 0.18);
+}
+.side-right {
+  border-left: 1px solid rgb(143 146 151 / 0.18);
+}
+
+/* Burns of the later flights. A push backwards points against the direction of travel. */
+.pull-back {
+  rotate: calc(var(--travel) + 180deg);
+}
+.pull-small {
+  width: 20px;
+  height: 20px;
+  opacity: 0.75;
+}
+.pull-small::before {
+  inset: 6px 8px 6px 5px;
+  border-width: 2px 2px 0 0;
+}
+.pull-ghost {
+  border-style: dashed;
+}
+/* A larger area to catch the burn with. */
+.pull-grip::after {
+  content: '';
+  position: absolute;
+  inset: -14px;
+  border-radius: 50%;
+}
+.burn-label {
+  position: absolute;
+  left: calc(var(--out-x) * -24px);
+  top: calc(var(--out-y) * -24px);
+  translate: calc(var(--out-x) * -50% - 50%) calc(var(--out-y) * -50% - 50%);
+  white-space: nowrap;
+  text-shadow:
+    0 0 6px var(--color-ground),
+    0 0 2px var(--color-ground);
+}
+.burn-slider {
+  accent-color: var(--color-plan);
+  height: 44px;
+  margin: 0;
+}
+
 /* Keeps text readable over the bright side of the planet. The steps make a fade without an edge. */
 .shade {
   isolation: isolate;

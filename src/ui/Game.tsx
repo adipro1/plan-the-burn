@@ -3,9 +3,13 @@ import { useFlight } from '../state/flightStore.ts';
 import { useGame } from '../state/gameStore.ts';
 import { en } from '../text/en.ts';
 import { FoundedName, FoundedPanel } from './Founded.tsx';
+import { BurnPlanner } from './BurnPlanner.tsx';
 import { FilmScreen } from './FilmScreen.tsx';
+import { Headquarters } from './Headquarters.tsx';
+import { JobResult } from './JobResult.tsx';
+import { Workshop } from './Workshop.tsx';
 import { NamingPanel } from './NamingPanel.tsx';
-import { PathMarkers } from './PathMarkers.tsx';
+import { FleetMarkers, PathMarkers } from './PathMarkers.tsx';
 import { PlanPanel } from './PlanPanel.tsx';
 import { PullArea } from './PullArea.tsx';
 import { RadioPanel } from './RadioPanel.tsx';
@@ -14,7 +18,6 @@ import { SoundButton } from './SoundButton.tsx';
 import { Telemetry } from './Telemetry.tsx';
 import { TimePanel } from './TimePanel.tsx';
 import { TitleScreen } from './TitleScreen.tsx';
-import { km } from './format.ts';
 import { play } from './sound.ts';
 import { useRadio } from './useRadio.ts';
 import { useSound } from './useSound.ts';
@@ -48,8 +51,13 @@ export function Game() {
           <FlightScene markers={markers} panel={panel} onClose={playClosed} />
         </Suspense>
         {/* Always there, because the scene moves the marks. */}
-        <div hidden={!inFlight}>
-          <PathMarkers ref={markers} />
+        <div
+          ref={markers}
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 overflow-hidden text-sm select-none"
+        >
+          {inFlight && <PathMarkers />}
+          {stage === 'headquarters' && <FleetMarkers />}
         </div>
         <FilmScreen />
         {stage === 'title' && <TitleScreen />}
@@ -63,9 +71,11 @@ export function Game() {
             <RadioPanel />
           </div>
         )}
+        {stage === 'headquarters' && <Headquarters />}
+        {stage === 'workshop' && <Workshop />}
         {stage !== 'title' && <SoundButton />}
       </PullArea>
-      {stage !== 'title' && stage !== 'launch' && (
+      {(inFlight || stage === 'founded') && (
         // Not quite solid: over a solid panel some browsers cut off the wrong end of the 3D picture.
         <footer
           hidden={hidden}
@@ -76,7 +86,7 @@ export function Game() {
               <RadioPanel />
             </div>
           )}
-          <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col justify-end md:justify-center">
+          <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col justify-end md:justify-center">
             <Panel />
           </div>
         </footer>
@@ -112,12 +122,12 @@ function useMeasure(height: RefObject<number>) {
 }
 
 function FlightHeader() {
-  const goal = useFlight((s) => s.mission.goal);
+  const id = useFlight((s) => s.mission.id);
   return (
     <header className="shade pointer-events-none absolute inset-x-0 top-0 p-4 md:right-auto md:w-80 md:p-5">
-      <h1 className="text-lg font-medium">{en.mission.name}</h1>
+      <h1 className="text-lg font-medium">{en.missions[id].name}</h1>
       <p className="mt-0.5 pr-10 text-xs text-muted md:mt-1 md:max-w-52 md:pr-0 md:text-sm">
-        {en.mission.goal(km(goal.lowestAtLeast), km(goal.highestAtMost))}
+        {en.missions[id].goal}
       </p>
       <div className="mt-2 md:mt-6">
         <Telemetry />
@@ -129,17 +139,21 @@ function FlightHeader() {
 function Panel() {
   const phase = useFlight((s) => s.phase);
   const stage = useGame((s) => s.stage);
+  const first = useFlight((s) => s.mission.placedBurn !== undefined);
+  const correcting = useFlight((s) => s.correcting);
   if (stage === 'naming') return <NamingPanel />;
   if (stage === 'founded') return <FoundedPanel />;
+  if (correcting || (phase === 'planning' && !first)) return <BurnPlanner />;
   if (phase === 'planning') return <PlanPanel />;
   if (phase === 'flying') return <TimePanel />;
-  return <ResultPanel />;
+  return first ? <ResultPanel /> : <JobResult />;
 }
 
 function useKeys() {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.target instanceof HTMLSelectElement) return;
       if (useGame.getState().stage !== 'flight') return;
       const { togglePanels, togglePause, toggleMuted } = useFlight.getState();
       if (event.key === 'h' || event.key === 'H') togglePanels();

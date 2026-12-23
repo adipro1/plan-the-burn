@@ -52,8 +52,8 @@ export function Telemetry() {
 
 /** While planning, the numbers that the plan changes show what they will become. */
 function Planned({ row }: { row: Row }) {
-  const text = useFlight(({ phase, deltaV, planned, plannedOutcome }) => {
-    if (phase !== 'planning' || deltaV === 0) return null;
+  const text = useFlight(({ phase, burns, correcting, planned, plannedOutcome }) => {
+    if ((phase !== 'planning' && !correcting) || !burns.some(({ push }) => push !== 0)) return null;
     if (row === 'highest') return km(plannedOutcome.highest);
     if (row === 'lowest') return km(plannedOutcome.lowest);
     if (row === 'deltaV') return metresPerSecond(deltaVLeft(planned.propellantLeft));

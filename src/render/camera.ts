@@ -1,8 +1,10 @@
 import { type PerspectiveCamera, Vector3 } from 'three';
 import { stateAt } from '../sim/flight.ts';
 import { clock, useFlight } from '../state/flightStore.ts';
+import { COME_CLOSE } from '../game/pace.ts';
 import { useGame } from '../state/gameStore.ts';
-import { type PlanMotion, lessMotion } from './motion.ts';
+import { craftSize } from './CraftView.ts';
+import { type PlanMotion, farthest, lessMotion } from './motion.ts';
 import type { SampledPath } from './samplePath.ts';
 import { EARTH_RADIUS, KM } from './scale.ts';
 import { SUN } from './sunlight.ts';
@@ -51,10 +53,11 @@ const SUNRISE_VIEW_TALL = { height: 1.35e-5, sideways: -1.63, upwards: 0.1 };
 const BESIDE_NAME = { right: 0.2, down: 0.1 };
 /** Seconds the camera stays with the craft, and how long it takes to back away or come close. */
 const ARRIVAL_HOLD = 2.1;
+/** The craft for which the close views were made, m. */
+const FIRST_CRAFT = 6.4;
 /** The same after the film was skipped. */
 const HURRIED_HOLD = 0.8;
 const BACK_AWAY = 2.3;
-const COME_CLOSE = 0.95;
 const FOLLOW_AFTER = 0.55;
 /**
  * The title: just before sunrise. The night side fills the lower part of the screen, with
@@ -86,6 +89,12 @@ const BURN_AT_WIDE_SCREEN = 0.46;
 const BURN_AT_TALL_SCREEN = 0.5;
 /** Share of the width on both sides that stays free, for the numbers on the left. */
 const EDGE = 0.17;
+/** Headquarters looks down on the orbits at an angle, so that they stand around the planet. */
+const HOME = { sideways: 0.35, upwards: 0.62 };
+/** Around a whole orbit in the middle of the picture. */
+const AROUND = 1.17;
+/** The goal is shown while planning, unless it is so far away that the craft would be lost, scene units. */
+const GOAL_IN_VIEW = 10.5;
 /** Share of the picture kept free around the path. */
 const MARGIN = 1.24;
 
@@ -100,6 +109,8 @@ export class CameraDriver {
   readonly #target = new Vector3();
   #time = 0;
   #onTitle = false;
+  /** The last picture was headquarters or the workshop. */
+  #atHome = false;
   /** 0 at the craft, 1 at the view of the whole path. */
   #zoom = 1;
   #hold = 0;
@@ -142,14 +153,24 @@ export class CameraDriver {
           : 0
         : LABEL_BELOW / height;
     this.#time += seconds;
-    const burn = flown?.burns[0];
-    const burning = burn !== undefined && clock.t >= burn.ignition && clock.t < burn.cutoff;
+    const burning =
+      flown?.burns.some((burn) => clock.t >= burn.ignition && clock.t < burn.cutoff) ?? false;
     let rate = 9;
 
     if (stage === 'title') {
       this.#title(camera, aspect);
       this.#onTitle = true;
       return;
+    } else if (stage === 'headquarters') {
+      this.#home(aspect);
+      rate = lessMotion.matches || this.#onTitle ? Infinity : 2.6;
+      if (rate === Infinity) this.#shot.height = 0;
+      this.#onTitle = false;
+      this.#atHome = true;
+    } else if (useFlight.getState().mission.placedBurn === undefined) {
+      this.#around(aspect, (phase !== 'planning' && flownPath) || motion.path, motion.path);
+      rate = phase === 'flying' ? 3.2 : 6;
+      if (lessMotion.matches) rate = Infinity;
     } else if (lessMotion.matches) {
       this.#frame(aspect, null);
       rate = Infinity;
@@ -161,9 +182,9 @@ export class CameraDriver {
     }
 
     const shot = this.#shot;
-    if (this.#onTitle) {
+    if (stage !== 'headquarters' && (this.#onTitle || this.#atHome)) {
       // The flight opens on the craft, where the film ends.
-      this.#onTitle = false;
+      this.#onTitle = this.#atHome = false;
       rate = Infinity;
       this.#near = ARRIVAL;
       this.#zoom = 0;
@@ -236,6 +257,37 @@ export class CameraDriver {
     camera.updateMatrixWorld();
   }
 
+  /** Earth with the orbits of the agency and the goal of the job that is being looked at. */
+  #home(aspect: number): void {
+    const { job } = useGame.getState();
+    const { highest, lowest } = job.standard.goal;
+    const height = Number.isFinite(highest.to) ? highest.best : lowest.to + 540;
+    const reach = Math.max(EARTH_RADIUS * 1.32, EARTH_RADIUS + height * KM);
+    const wanted = this.#wanted;
+    // The panels at both sides leave only the middle free.
+    wanted.height = Math.max(reach * 2.35, (reach * 2 * AROUND) / (aspect * 0.46));
+    wanted.x = wanted.y = 0;
+    wanted.sideways = HOME.sideways + (lessMotion.matches ? 0 : 0.04 * Math.sin(this.#time * 0.1));
+    wanted.upwards = HOME.upwards;
+  }
+
+  /** Shows whole orbits with Earth in the middle, so that the picture stays calm while burns move. */
+  #around(aspect: number, path: SampledPath, planned: SampledPath): void {
+    const { terms } = useFlight.getState();
+    const goal = EARTH_RADIUS + terms.goal.highest.best * KM;
+    const reach = Math.max(
+      EARTH_RADIUS * 1.12,
+      farthest(path),
+      farthest(planned),
+      goal < GOAL_IN_VIEW ? goal : 0,
+    );
+    const wanted = this.#wanted;
+    wanted.height = Math.max(reach * 2 * AROUND, (reach * 2 * AROUND) / (aspect * (1 - EDGE)));
+    wanted.x = wanted.y = 0;
+    wanted.sideways = WIDE.sideways;
+    wanted.upwards = 0.16;
+  }
+
   /** Shows a whole path, or the whole planet when there is none. */
   #frame(aspect: number, path: SampledPath | null): void {
     let left = -EARTH_RADIUS;
@@ -275,12 +327,18 @@ export class CameraDriver {
    * so it grows by the same factor every moment, and the craft never leaves it.
    */
   #approach(far: Shot, motion: PlanMotion, aspect: number, seconds: number): Shot {
-    const { phase, flown, planned, deltaV } = useFlight.getState();
+    const { phase, flown, planned, burns, correcting, mission } = useFlight.getState();
     const { stage } = useGame.getState();
     approach.arrived = true;
     approach.clear = 1;
-    if (stage === 'title' || lessMotion.matches) return far;
-    const burn = flown?.burns.at(-1);
+    if (stage === 'title' || stage === 'headquarters' || lessMotion.matches) return far;
+    const burn = flown?.burns.find((one) => clock.t < one.cutoff);
+    // On the first flight the camera comes at once. Later it comes when the engine is about to fire.
+    const soon =
+      burn !== undefined &&
+      !correcting &&
+      (mission.placedBurn !== undefined ||
+        (burn.ignition - clock.t) / Math.max(1, clock.warp) < COME_CLOSE);
     let close = false;
     if (stage === 'launch') {
       // The film covers the scene, which already waits in its first view.
@@ -293,7 +351,7 @@ export class CameraDriver {
       if (this.#near !== view) this.#zoom = 0;
       this.#near = view;
       close = true;
-    } else if (phase === 'flying' && burn && clock.t < burn.cutoff) {
+    } else if (phase === 'flying' && soon) {
       if (this.#zoom > 0.5) this.#near = BURN_VIEW;
       this.#hold = FOLLOW_AFTER;
       close = true;
@@ -301,7 +359,7 @@ export class CameraDriver {
       // Another try starts with the whole path at once.
       this.#near = ARRIVAL;
       this.#zoom = 1;
-    } else if (phase === 'planning' && (deltaV > 0 || motion.speed !== 0)) {
+    } else if (phase === 'planning' && (burns.some(({ push }) => push !== 0) || motion.moving)) {
       // The player has already started: do not make them wait.
       this.#hold = 0;
     } else if (phase === 'planning' && useGame.getState().hurried) {
@@ -319,7 +377,8 @@ export class CameraDriver {
     // It leaves gently and arrives gently.
     const way = smooth(this.#zoom);
     // On an upright screen the craft needs more room to fit in from end to end.
-    const closest = near.height * Math.max(1, 1.11 / aspect);
+    const size = Math.max(1, craftSize.now / FIRST_CRAFT);
+    const closest = near.height * size * Math.max(1, 1.11 / aspect);
     const height = Math.exp(Math.log(closest) * (1 - way) + Math.log(far.height) * way);
     // It stays in the middle until the curve of the planet has come into view.
     const share = ((height - closest) / (far.height - closest)) * smooth((way - 0.5) / 0.5);

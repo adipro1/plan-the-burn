@@ -131,12 +131,13 @@ export class Picture {
 
   render(
     gl: WebGLRenderer,
-    scene: Scene,
-    camera: PerspectiveCamera,
+    /** Null in the workshop, where the near picture fills everything. */
+    planet: { scene: Scene; camera: PerspectiveCamera } | null,
     craft: { scene: Scene; camera: PerspectiveCamera } | null,
   ): void {
     gl.setRenderTarget(this.#planet);
-    gl.render(scene, camera);
+    if (planet) gl.render(planet.scene, planet.camera);
+    else gl.clear();
     if (craft) {
       const alpha = gl.getClearAlpha();
       gl.setClearAlpha(0);

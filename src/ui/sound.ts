@@ -40,6 +40,18 @@ export function createSounds(context: BaseAudioContext) {
     step(share: number) {
       note(220 * 2 ** (share * 2.5), context.currentTime, 0.07, 0.12, 'triangle');
     },
+    /** A burn is put on the path. */
+    placed() {
+      note(620, context.currentTime, 0.09, 0.12, 'triangle');
+    },
+    /** A part slides onto its mount and the bolts catch. */
+    landed() {
+      const now = context.currentTime;
+      const thud = note(118, now, 0.24, 0.4, 'triangle');
+      thud.frequency.exponentialRampToValueAtTime(52, now + 0.14);
+      for (const [i, frequency] of [1720, 2140, 1880].entries())
+        note(frequency, now + 0.05 + i * 0.055, 0.05, 0.035, 'square');
+    },
     /** The path has become an orbit. */
     closed() {
       const now = context.currentTime;

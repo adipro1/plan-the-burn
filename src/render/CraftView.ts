@@ -3,34 +3,33 @@ import {
   OneFactor,
   ZeroFactor,
   BackSide,
-  Color,
   ConeGeometry,
   DirectionalLight,
   Group,
   HemisphereLight,
   Mesh,
-  MeshStandardMaterial,
   type Object3D,
   PMREMGenerator,
   PerspectiveCamera,
   PointLight,
   Quaternion,
-  RepeatWrapping,
   Scene,
   ShaderMaterial,
   SphereGeometry,
-  type Texture,
-  TextureLoader,
   Vector3,
   type WebGLRenderer,
 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import type { Mission } from '../data/missions.ts';
+import type { Design } from '../data/parts.ts';
 import { stateAt } from '../sim/flight.ts';
 import type { State } from '../sim/state.ts';
 import { clock, useFlight } from '../state/flightStore.ts';
 import { useGame } from '../state/gameStore.ts';
+import { craftMaterial, loadFolds } from './craftMaterials.ts';
 import { createNoise } from './noise.ts';
 import { EARTH_RADIUS, KM } from './scale.ts';
+import { NOZZLE, ShipParts, sizeOf } from './shipParts.ts';
 import { SUN } from './sunlight.ts';
 
 /** Metres in one scene unit. */
@@ -41,40 +40,11 @@ const PLUME_LENGTH = 30;
 /** The middle of the craft along its axis, measured from the end of the nozzle, m. */
 const MIDDLE = 3.2;
 
-/** How each material of the model looks: colour, roughness, metal, and how crumpled it is. */
-const LOOKS: Record<
-  string,
-  [color: number, rough: number, metal: number, crumple: number, size: number]
-> = {
-  'gold foil': [0xf3b85c, 0.33, 1, 0.8, 3.1],
-  'silver foil': [0xe0e1e4, 0.31, 1, 0.9, 3.1],
-  'craft paint': [0xf0efea, 0.45, 0, 0.006, 1],
-  carbon: [0x17171a, 0.5, 0, 0.03, 5],
-  steel: [0xa5a39e, 0.34, 1, 0.04, 3],
-  bell: [0x75655a, 0.36, 1, 0.05, 4],
-  'bell inside': [0x3a3431, 0.55, 0.6, 0.03, 4],
-};
+/** Turns the best side of the craft to the camera, rad. */
+const FACING = 0.5 + Math.PI;
 
-/** The cooling tubes that run down the main nozzle. They fade where they get finer than a pixel. */
-const BELL_TUBES = /* glsl */ `
-  float round = length(onCraft.xz);
-  if (round < 0.7) {
-    float turn = atan(onCraft.x, onCraft.z) * 30.0;
-    float clear = 1.0 - smoothstep(0.7, 1.9, length(fwidth(onCraft)) * 30.0 / max(round, 0.05));
-    float tube = sin(turn);
-    vec3 around = vec3(onCraft.z, 0.0, -onCraft.x) / max(round, 0.05);
-    normal = normalize(normal - normalize(normalMatrix * around) * sign(tube) * cos(turn) * 0.55 * clear);
-    diffuseColor.rgb *= mix(1.0, 0.45 + 0.75 * abs(tube), clear);
-  }`;
-
-/** Finer folds between the big dents of the foil, and shade down in the creases. */
-const FOIL_CREASES = /* glsl */ `
-  vec3 finer = onCraft * 1.9;
-  vec3 fx = crease(finer.zy + 0.3), fy = crease(finer.xz + 0.3), fz = crease(finer.xy + 0.3);
-  vec3 fold = vec3(0.0, fx.y, fx.x) * share.x + vec3(fy.x, 0.0, fy.y) * share.y + vec3(fz.x, fz.y, 0.0) * share.z;
-  normal = normalize(normal - (normalMatrix * fold) * 0.5);
-  diffuseColor.rgb *= mix(1.12, 0.38, smoothstep(0.3, 1.15, length(push) + 0.6 * length(fold)));
-`;
+/** Height of the craft on the screen, m. The camera stays far enough away to show all of it. */
+export const craftSize = { now: 2 * MIDDLE };
 
 const PLUME_VERTEX = /* glsl */ `
   varying vec3 place;
@@ -166,11 +136,14 @@ export class CraftView {
   readonly #fire = new PointLight(0xffc9a0, 0, 30, 1.6);
   readonly #plume: Mesh<ConeGeometry, ShaderMaterial>;
   readonly #noise = createNoise();
-  #foil: Texture | null = null;
   readonly #place = new Vector3();
   readonly #up = new Vector3();
   readonly #nose = new Vector3();
   readonly #turn = new Quaternion();
+  #first: Object3D | null = null;
+  #model: Object3D | null = null;
+  #built: Design | null = null;
+  #job: Mission | null = null;
   #rest = 1;
   #loaded = false;
   #time = 0;
@@ -220,23 +193,55 @@ export class CraftView {
     this.#makeReflections(gl);
     const [{ scene }, foil] = await Promise.all([
       new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}craft.glb`),
-      new TextureLoader().loadAsync(`${import.meta.env.BASE_URL}foil.webp`),
+      loadFolds(),
     ]);
-    foil.wrapS = foil.wrapT = RepeatWrapping;
-    foil.anisotropy = 8;
-    this.#foil = foil;
     scene.traverse((part: Object3D) => {
       if (part instanceof Mesh)
-        part.material = this.#material((part.material.name as string).replace(/\.\d+$/, ''));
+        part.material = craftMaterial((part.material.name as string).replace(/\.\d+$/, ''), foil);
     });
-    // The craft turns around its middle, and the wall with the radiators faces the camera.
-    scene.position.y = -MIDDLE;
-    scene.rotation.y = 0.5 + Math.PI;
-    this.#plume.position.y = -MIDDLE;
-    this.#fire.position.y = -MIDDLE - 1.2;
-    this.#ship.add(scene);
+    // The wall with the radiators faces the camera.
+    scene.rotation.y = FACING;
+    this.#first = scene;
+    this.#show(scene, MIDDLE, 1);
     this.#loaded = true;
     await gl.compileAsync(this.scene, this.camera);
+  }
+
+  /** Puts another craft into place. It turns around its middle, `middle` metres above the nozzle. */
+  #show(model: Object3D, middle: number, wide: number): void {
+    if (this.#model) this.#ship.remove(this.#model);
+    this.#model = model;
+    model.position.y = -middle;
+    this.#plume.position.y = -middle;
+    this.#plume.scale.setScalar(wide);
+    this.#fire.position.y = -middle - 1.2 * wide;
+    this.#ship.add(model);
+  }
+
+  /** The first flight has its own model, which loads fast. Every other craft is built from parts. */
+  #build(): void {
+    const { mission, design } = useFlight.getState();
+    const wanted = mission.placedBurn !== undefined ? null : design;
+    if (!this.#loaded || !this.#first || (wanted === this.#built && mission === this.#job)) return;
+    this.#built = wanted;
+    this.#job = mission;
+    if (!wanted) {
+      craftSize.now = 2 * MIDDLE;
+      this.#show(this.#first, MIDDLE, 1);
+      return;
+    }
+    void ShipParts.load().then((parts) => {
+      if (this.#built !== wanted || this.#job !== mission) return;
+      const { low, high } = sizeOf(wanted);
+      const ship = parts.build(wanted, mission.id);
+      ship.rotation.y = FACING;
+      // The heights of the parts count from the engine mount, not from the nozzle.
+      const model = new Group();
+      ship.position.y = -low;
+      model.add(ship);
+      craftSize.now = high - low;
+      this.#show(model, (high - low) / 2, NOZZLE[wanted.engine].radius / NOZZLE.a.radius);
+    });
   }
 
   /** Distance from the camera, m. */
@@ -248,6 +253,7 @@ export class CraftView {
 
   /** Puts the craft where the simulation says, as seen by the camera of the big scene. */
   update(main: PerspectiveCamera, seconds: number): void {
+    this.#build();
     const { flown, planned, paused } = useFlight.getState();
     const trajectory = flown ?? planned;
     const { state } = stateAt(trajectory, clock.t);
@@ -339,55 +345,6 @@ export class CraftView {
     maker.dispose();
     wall.geometry.dispose();
     wall.material.dispose();
-  }
-
-  #material(name: string): MeshStandardMaterial {
-    const [color, roughness, metalness, crumple, size] = LOOKS[name] ?? [0x888888, 0.5, 0, 0, 1];
-    const material = new MeshStandardMaterial({
-      color: new Color(color),
-      roughness,
-      metalness,
-      vertexColors: true,
-    });
-    if (name === 'bell inside') material.side = BackSide;
-    // Creases in the foil and small unevenness in the paint, from the noise picture.
-    material.onBeforeCompile = (shader) => {
-      shader.uniforms['noiseMap'] = { value: this.#foil };
-      shader.vertexShader = shader.vertexShader
-        .replace('void main() {', 'varying vec3 onCraft;\nvarying vec3 craftNormal;\nvoid main() {')
-        .replace(
-          '#include <begin_vertex>',
-          '#include <begin_vertex>\nonCraft = position * vec3(length(modelMatrix[0].xyz));\ncraftNormal = normal;',
-        );
-      shader.fragmentShader = shader.fragmentShader
-        // At the rim of a face the shading can overshoot, which shows as single coloured dots.
-        .replace('#include <color_fragment>', 'diffuseColor.rgb *= clamp(vColor.rgb, 0.0, 1.0);')
-        .replace(
-          'void main() {',
-          /* glsl */ `
-          uniform sampler2D noiseMap;
-          varying vec3 onCraft;
-          varying vec3 craftNormal;
-          uniform mat3 normalMatrix;
-          vec3 crease(vec2 at) {
-            return vec3(texture2D(noiseMap, at).rg * 2.0 - 1.0, 0.0);
-          }
-          void main() {`,
-        )
-        .replace(
-          '#include <normal_fragment_maps>',
-          /* glsl */ `#include <normal_fragment_maps>
-          vec3 on = onCraft * ${(0.25 * size).toFixed(3)};
-          vec3 share = pow(abs(craftNormal), vec3(4.0));
-          share /= share.x + share.y + share.z;
-          vec3 cx = crease(on.zy), cy = crease(on.xz), cz = crease(on.xy);
-          vec3 push = vec3(0.0, cx.y, cx.x) * share.x + vec3(cy.x, 0.0, cy.y) * share.y + vec3(cz.x, cz.y, 0.0) * share.z;
-          normal = normalize(normal - normalize(normalMatrix * push + 1e-6) * length(push) * ${crumple.toFixed(3)} * 1.5);
-          ${name === 'bell' ? BELL_TUBES : name.endsWith('foil') ? FOIL_CREASES : ''}`,
-        );
-    };
-    material.customProgramCacheKey = () => name;
-    return material;
   }
 }
 

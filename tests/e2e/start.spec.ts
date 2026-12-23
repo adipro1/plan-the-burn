@@ -48,11 +48,18 @@ test('naming the agency is offered after success and survives a reload', async (
   await button(page, en.founded.again).click();
   await expect(push(page)).toHaveValue('205');
 
-  // It is remembered, so the next success does not ask again.
-  await arrive(page);
+  // It is remembered: the next visit goes to the agency instead of the launch.
+  await page.goto('/');
+  await button(page, en.title.continue).click({ timeout: 20000 });
+  await expect(page.getByRole('heading', { name: 'Nordlicht Space' })).toBeVisible();
+
+  // From there the first flight can be flown again, and nobody asks for a name.
+  await page.getByRole('button', { name: en.missions['first-orbit'].name }).click();
+  await button(page, en.headquarters.fly).click();
   await push(page).fill('205');
   await button(page, en.plan.commit).click();
   await expect(button(page, en.result.again)).toBeVisible({ timeout: 30000 });
+  await expect(button(page, en.result.headquarters)).toBeVisible();
   await expect(button(page, en.result.next)).toBeHidden();
 });
 

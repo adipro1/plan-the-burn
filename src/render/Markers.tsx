@@ -1,20 +1,36 @@
 import { useFrame, useThree } from '@react-three/fiber';
-import { type RefObject, useMemo } from 'react';
+import { type RefObject, useEffect, useMemo } from 'react';
 import { Vector3 } from 'three';
 import { EARTH } from '../data/bodies.ts';
+import type { MissionId } from '../data/missions.ts';
+import { type Apsis, type PlannedBurn, passage } from '../game/plan.ts';
 import { conic, timeToApoapsis, timeToPeriapsis } from '../sim/kepler.ts';
-import type { State } from '../sim/state.ts';
+import type { Vectors } from '../sim/state.ts';
 import { type Trajectory, stateAt } from '../sim/flight.ts';
-import { clock, useFlight } from '../state/flightStore.ts';
+import { clock, orbitBefore, useFlight } from '../state/flightStore.ts';
+import { useGame } from '../state/gameStore.ts';
+import { ghost, scene } from '../state/scene.ts';
+import { fleet } from './Fleet.tsx';
 import { approach } from './camera.ts';
+import { samplePath } from './samplePath.ts';
 import type { PlanMotion } from './motion.ts';
 import { KM, toScene } from './scale.ts';
 
 /** The marks that sit on the paths. The interface draws them; the scene only says where they are. */
-type MarkerId = 'craft' | 'burn' | 'highest' | 'lowest' | 'falls';
+type MarkerId =
+  | 'craft'
+  | 'burn'
+  | 'highest'
+  | 'lowest'
+  | 'falls'
+  | 'ghost'
+  | `burn-${number}`
+  | `fleet-${MissionId}`;
 
 /** The craft is drawn as a mark from this distance on, scene units. */
 const MARK_FROM = 0.0004;
+/** A burn jumps to the highest or lowest point from this near, CSS pixels. */
+const SNAP = 16;
 /** Room a label needs, CSS pixels. */
 const LABEL = 140;
 
@@ -36,20 +52,79 @@ export function Markers({
   const far = useMemo(() => new Vector3(), []);
   const centre = useMemo(() => new Vector3(), []);
 
+  // Lets the page ask which part of the path is under the pointer.
+  useEffect(() => {
+    const at = new Vector3();
+    const onScreen = (time: number, path: Trajectory) => {
+      toScene(stateAt(path, time).state, at).project(camera);
+      return { x: ((at.x + 1) / 2) * size.width, y: ((1 - at.y) / 2) * size.height };
+    };
+    let orbit: { of: string; path: Trajectory } | null = null;
+    scene.nearest = (x, y, burn) => {
+      const { burns, started, planned } = useFlight.getState();
+      let path = planned;
+      if (burn !== null) {
+        // The orbit that the craft is on before this burn. It stays the same during the drag.
+        const of = JSON.stringify([burn, started, burns.slice(0, burn)]);
+        if (orbit?.of !== of) orbit = { of, path: orbitBefore(burn) };
+        path = orbit.path;
+      }
+      const from = Math.max(clock.t, burn === null ? 0 : (path.burns.at(-1)?.cutoff ?? 0));
+      const { times, positions } = samplePath(path);
+      let best = Infinity;
+      let time = 0;
+      for (let i = 0; i < times.length; i++) {
+        const t = times[i] ?? 0;
+        if (t < from) continue;
+        at.fromArray(positions, i * 3).project(camera);
+        const away = Math.hypot(
+          ((at.x + 1) / 2) * size.width - x,
+          ((1 - at.y) / 2) * size.height - y,
+        );
+        if (away < best) [best, time] = [away, t];
+      }
+      if (best === Infinity) return null;
+      // Burns like the highest and the lowest point, so they snap to them.
+      let near: Apsis | null = null;
+      for (const end of ['highest', 'lowest'] as const) {
+        const passing = passage(path, end, from);
+        if (passing === null) continue;
+        const spot = onScreen(passing, path);
+        if (Math.hypot(spot.x - x, spot.y - y) < SNAP + best) [near, time] = [end, passing];
+      }
+      return { time, at: near, away: best };
+    };
+    return () => {
+      scene.nearest = () => null;
+    };
+  }, [camera, size]);
+
   useFrame(() => {
-    const { flown, phase } = useFlight.getState();
+    const { flown, phase, correcting, started, burns, mission } = useFlight.getState();
+    const atHome = useGame.getState().stage === 'headquarters';
     const planned = motion.trajectory;
     if (planned !== cache.of) {
       cache.of = planned;
-      cache.places = findPlaces(planned, useFlight.getState().mission.burn.time);
+      cache.places = findPlaces(planned, mission.placedBurn, burns);
     }
     const craft = stateAt(flown ?? planned, clock.t).state;
-    // Once the craft flies, the marks of the plan would only get in the way.
-    const places: Places = phase === 'planning' ? { ...cache.places, craft } : { craft };
+    let places: Places;
+    if (atHome) {
+      places = Object.fromEntries([...fleet].map(([id, at]) => [`fleet-${id}`, at]));
+    } else if (phase === 'planning' || correcting) {
+      places = { ...cache.places, craft };
+      if (ghost.time !== null) places.ghost = stateAt(planned, ghost.time).state;
+    } else {
+      // Once the craft flies, only the burns that are still to come are marked.
+      places = { craft };
+      if (mission.placedBurn === undefined)
+        for (let i = started; i < burns.length; i++)
+          if ((burns[i]?.time ?? 0) > clock.t) places[`burn-${i}`] = cache.places[`burn-${i}`];
+    }
     centre.set(0, 0, 0).project(camera);
     for (const element of container.current?.querySelectorAll<HTMLElement>('[data-marker]') ?? []) {
       const id = element.dataset['marker'] as MarkerId;
-      const place = approach.arrived || id === 'craft' ? places[id] : undefined;
+      const place = approach.arrived || atHome || id === 'craft' ? places[id] : undefined;
       element.hidden = !place;
       if (!place) continue;
       toScene(place, point).project(camera);
@@ -81,10 +156,17 @@ export function Markers({
   return null;
 }
 
-type Places = Partial<Record<MarkerId, State>>;
+type Places = { [K in MarkerId]?: Vectors | undefined };
 
-function findPlaces(planned: Trajectory, burnTime: number): Places {
-  const places: Places = { burn: stateAt(planned, burnTime).state };
+function findPlaces(
+  planned: Trajectory,
+  placed: number | undefined,
+  burns: readonly PlannedBurn[],
+): Places {
+  const places: Places = {};
+  if (placed !== undefined) places.burn = stateAt(planned, placed).state;
+  else
+    for (const [i, { time }] of burns.entries()) places[`burn-${i}`] = stateAt(planned, time).state;
   if (planned.over) return { ...places, falls: planned.end };
   const last = planned.segments.at(-1);
   if (!last || last.kind !== 'coast') return places;

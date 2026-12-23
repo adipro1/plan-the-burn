@@ -1,26 +1,31 @@
-import type { RefObject } from 'react';
+import type { CSSProperties } from 'react';
+import { MISSIONS } from '../data/missions.ts';
 import { useFlight } from '../state/flightStore.ts';
+import { useGame } from '../state/gameStore.ts';
+import { useSave } from '../state/storage.ts';
 import { en } from '../text/en.ts';
-import { km } from './format.ts';
+import { km, metresPerSecond } from './format.ts';
 
 /** Small marks on the paths. The 3D scene moves them; see render/Markers. */
-export function PathMarkers({ ref }: { ref: RefObject<HTMLDivElement | null> }) {
+export function PathMarkers() {
   const lowest = useFlight((s) => km(s.plannedOutcome.lowest));
   const highest = useFlight((s) => km(s.plannedOutcome.highest));
-  const untouched = useFlight((s) => s.deltaV === 0);
+  const untouched = useFlight((s) => !s.burns[0]?.push);
+  const first = useFlight((s) => s.mission.placedBurn !== undefined);
+  // Burning up is not a danger when it is the job.
+  const falling = useFlight((s) => s.terms.goal.lowest.from === -Infinity);
 
   return (
-    <div
-      ref={ref}
-      aria-hidden="true"
-      className="pointer-events-none absolute inset-0 overflow-hidden text-sm select-none"
-    >
+    <>
       <div className="marker" data-marker="falls" hidden>
-        <svg viewBox="-8 -8 16 16" className="mark size-4 stroke-danger stroke-2">
+        <svg
+          viewBox="-8 -8 16 16"
+          className={`mark size-4 stroke-2 ${falling ? 'stroke-plan' : 'stroke-danger'}`}
+        >
           <path d="M-5-5L5 5M5-5L-5 5" />
         </svg>
-        <span className="mark-label rounded-sm bg-ground/70 px-1 text-danger">
-          {en.markers.falls}
+        <span className={`mark-label rounded-sm bg-ground/70 px-1 ${falling ? '' : 'text-danger'}`}>
+          {falling ? en.markers.burnsUp : en.markers.falls}
         </span>
       </div>
       <div className="marker" data-marker="lowest" hidden>
@@ -35,22 +40,99 @@ export function PathMarkers({ ref }: { ref: RefObject<HTMLDivElement | null> }) 
           {en.markers.highest} <span className="font-mono tabular-nums">{highest}</span>
         </span>
       </div>
-      <div className="marker" data-marker="burn" hidden>
-        {/* The handle is pulled along the path, away from where the engine will fire. */}
-        <div className="pull">
-          <span className="pull-line" />
-          <span className="pull-from" />
-          <span className={`pull-handle ${untouched ? 'pull-invite' : ''}`}>
-            {untouched && <span className="pull-word">{en.plan.pull}</span>}
-          </span>
+      {first ? (
+        <div className="marker" data-marker="burn" hidden>
+          {/* The handle is pulled along the path, away from where the engine will fire. */}
+          <div className="pull">
+            <span className="pull-line" />
+            <span className="pull-from" />
+            <span className={`pull-handle ${untouched ? 'pull-invite' : ''}`}>
+              {untouched && <span className="pull-word">{en.plan.pull}</span>}
+            </span>
+          </div>
         </div>
-      </div>
+      ) : (
+        <BurnMarkers />
+      )}
       <div className="marker" data-marker="craft" hidden>
         <svg viewBox="-8 -8 16 16" className="mark craft size-5 fill-text">
           <path d="M7 0L-5 5L-2 0L-5-5Z" />
         </svg>
       </div>
-    </div>
+    </>
+  );
+}
+
+/** The burns of the plan. Each can be dragged along the orbit, and has a handle to pull. */
+function BurnMarkers() {
+  const burns = useFlight((s) => s.burns);
+  const selected = useFlight((s) => s.selected);
+  const started = useFlight((s) => s.started);
+  const strongest = useFlight((s) => s.mission.strongest);
+  const editing = useFlight((s) => s.phase === 'planning' || s.correcting);
+  return (
+    <>
+      <div className="marker" data-marker="ghost" hidden>
+        <span className="pull-from pull-ghost" />
+        <span className="mark-label text-plan">{en.planner.here}</span>
+      </div>
+      {burns.map(({ push }, i) => {
+        const chosen = editing && i === selected && i >= started;
+        const share = Math.min(1, Math.abs(push) / strongest);
+        return (
+          <div
+            key={i}
+            className="marker"
+            data-marker={`burn-${i}`}
+            data-burn={i}
+            hidden
+            style={{ '--share': share, zIndex: chosen ? 2 : 1 } as CSSProperties}
+          >
+            <div className={`pull ${push < 0 ? 'pull-back' : ''}`}>
+              {editing && i >= started && (
+                <>
+                  <span className="pull-line" style={{ opacity: chosen ? 1 : 0.6 }} />
+                  <span
+                    data-handle
+                    className={`pull-handle pointer-events-auto cursor-grab ${chosen ? '' : 'pull-small'} ${push === 0 && chosen ? 'pull-invite' : ''}`}
+                  />
+                </>
+              )}
+              <span
+                className={`pull-from ${editing ? 'pull-grip pointer-events-auto cursor-move' : ''}`}
+              />
+            </div>
+            <span className="burn-label rounded-sm bg-ground/70 px-1 font-mono text-sm tabular-nums">
+              {i + 1}
+              {push !== 0 && <span className="text-plan"> {metresPerSecond(Math.abs(push))}</span>}
+            </span>
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
+/** At headquarters: the agency's craft on their real orbits. */
+export function FleetMarkers() {
+  const results = useSave((s) => s.results);
+  const job = useGame((s) => s.job);
+  return (
+    <>
+      {MISSIONS.filter(({ id }) => results[id]?.orbit).map(({ id }) => (
+        <div
+          key={id}
+          className={`marker ${id === job.id ? '' : 'text-muted'}`}
+          data-marker={`fleet-${id}`}
+          hidden
+        >
+          <svg viewBox="-8 -8 16 16" className="mark size-3 fill-text">
+            <circle r="5" />
+          </svg>
+          <span className="mark-label text-xs">{en.missions[id].name}</span>
+        </div>
+      ))}
+    </>
   );
 }
 
