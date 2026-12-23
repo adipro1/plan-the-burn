@@ -597,6 +597,7 @@ export function lifeProps(life: Life): Kit {
 /** Ropes with small lamps: from, to, how far they hang down and how many lamps. */
 function strings(life: Life, party: boolean): (readonly [from: Spot, to: Spot, lamps: number])[] {
   const list: (readonly [Spot, Spot, number])[] = [];
+  if (life.grown.length === 0) return list;
   const [cx, cz] = LIFE_SPOTS.camp;
   list.push([[cx - 2.2, 2.4, cz + 1.9], [cx + 2, 2.4, cz + 1.4], 8]);
   if (life.grown.includes('coffee')) {

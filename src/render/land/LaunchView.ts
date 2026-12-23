@@ -12,7 +12,7 @@ import {
   Vector3,
   type WebGLRenderer,
 } from 'three';
-import { PAD } from '../../data/land.ts';
+import { MEADOW, PAD } from '../../data/land.ts';
 import { LOOK_TEST_FLIGHT, RENTED_ROCKET } from '../../data/rocket.ts';
 import { type Ascent, ascentAt, planAscent } from '../../sim/ascent.ts';
 import { createNoise } from '../noise.ts';
@@ -155,6 +155,7 @@ export class LaunchView {
     this.#resting = true;
     const state = this.state(0);
     this.#world.openRoads(true);
+    this.#world.against = 0;
     this.#place(this.#world.scene, PAD_FOOT);
     this.launcher.pose(-60, state, this.ascent, 0, 0);
     outdoor.clouds.value = 1;
@@ -254,7 +255,9 @@ export class LaunchView {
     // Close to the pad only the tower and the rocket throw shadows that anyone sees.
     const close = !shot.along && shot.from < 8;
     if (close) world.setShadowPlace(PAD_FOOT, 70, true);
+    else if (shot.crowd) world.setShadowPlace(GUESTS, 50);
     else world.setShadowPlace(world.landMiddle, 100);
+    world.against = shot.crowd ? 1 : 0;
     if (close && height < 200) world.redrawShadows();
     world.update(gl, time, camera.position.y);
     gl.render(world.scene, camera);
@@ -331,3 +334,5 @@ export class LaunchView {
 
 const SOUTH = new Vector3(0, 0, 1);
 const PLACE = new Vector3();
+/** Where the guests stand, m. */
+const GUESTS = new Vector3(MEADOW.eye[0], 22, MEADOW.eye[1] - 20);

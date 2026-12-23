@@ -119,7 +119,7 @@ export const cloth = () =>
         vec3 lift = vec3(-0.10 * free * free, -0.16 * free * free, 0.13 * reach * sqrt(free)) / length(modelMatrix[0].xyz);
         transformed += lift * (1.0 - 0.6 * flagsLow);
         // Half way down the pole, and without wind.
-        transformed += vec3(-1.45 * free, -2.6 - 1.05 * free, 0.0) * flagsLow / length(modelMatrix[0].xyz);
+        transformed += vec3(-1.45 * free, -1.7 - 1.05 * free, 0.0) * flagsLow / length(modelMatrix[0].xyz);
         vNormal = normalize(normalMatrix * vec3(-slope * 0.055 * sqrt(free), 0.12, 1.0));
       }`,
     head: 'varying vec2 onCloth;',

@@ -1,0 +1,44 @@
+/* What has just come to the land after a success. */
+.land-news {
+  position: absolute;
+  bottom: 24px;
+  left: 0;
+  translate: -50% 0;
+  padding: 10px 16px;
+  border-radius: 10px;
+  color: var(--white);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+  text-align: center;
+  background: var(--night);
+  animation: news-in 0.45s cubic-bezier(0.2, 1.5, 0.4, 1);
+}
+.land-news::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  width: 2px;
+  height: 24px;
+  translate: -50% 0;
+  background: var(--night);
+}
+.land-news span {
+  display: block;
+  color: var(--mist);
+  font-size: 13px;
+  font-weight: 500;
+}
+@keyframes news-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.9);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .land-news {
+    animation: none;
+  }
+}

@@ -11,6 +11,8 @@ import { HOME, LAND, PAD, PLOTS } from '../../data/land.ts';
 import { type Place, flightNow, useLand } from '../../state/landStore.ts';
 import { ChipClock, FrameMeter, Governor, STEPS } from './FrameMeter.ts';
 import { LAUNCH_HOUR, LaunchView } from './LaunchView.ts';
+import type { Growth, Life } from '../../game/company/life.ts';
+import { EVERYTHING, LifeView, NOTHING, PARTY } from './Life.ts';
 import { Screen } from './Screen.ts';
 import type { PlotView } from './Site.ts';
 import { World } from './World.ts';
@@ -37,6 +39,12 @@ const OVERVIEW = view([-6, 20, -62], 300, 0.12, 0.27, 32);
 const HALL = view([43, 28.5, -30], 48, -0.24, 0.12, 40);
 const OFFICE = view([-51, 27, 22], 40, 0.62, 0.2, 40);
 const PAD_VIEW = view([PAD.at[0], 45, PAD.at[1]], 520, 0.12, 0.07, 22);
+/** Low over the lawn: the party in front, and the fireworks in the sky over the bay. */
+const PARTY_VIEW = view([-12, 40, -30], 190, 0.05, 0.075, 36);
+/** A party begins after sunset. A sad evening is paler. */
+const EVENING = { win: 19.75, loss: 18.95 } as const;
+/** How much darker the picture stays, so that fire and lights can shine. */
+const DIM = { win: 0.42, loss: 0.3 } as const;
 const LIMITS = { near: 70, far: 380, turn: 0.95, low: 0.09, high: 0.85, side: 80 };
 
 // Far away, so it is easier to hit than it looks.
@@ -124,6 +132,11 @@ export class LandStage {
     this.#world.update(gl, 0, 100);
     await this.#launch.load(gl);
     step(0.7);
+    // Everything that success can bring is drawn once with the views of the launch.
+    const { life } = this.#world;
+    this.#world.showLife(EVERYTHING);
+    life?.setMood('waiting');
+    life?.setParty('win');
     const { shots } = this.#launch;
     this.#screen.resize(gl, 256, 144, 1, 1);
     this.#launch.planet.width = 128;
@@ -144,6 +157,9 @@ export class LandStage {
     );
     this.#screen.begin(gl, false);
     this.#drawLand(0);
+    life?.setParty(null);
+    life?.clearGuests();
+    this.#world.showLife(this.#life);
     this.#world.showPlots(this.#plots);
     this.#resize();
     this.#drawLand(0);
@@ -194,6 +210,84 @@ export class LandStage {
       const high = kind === null ? 1.5 : level === 0 ? 14 : kind === 'station' ? 18 : 11;
       this.#boxes.set(plot, box(x, y, z, kind ? 15 : 28, high, kind ? 11 : 19));
     }
+  }
+
+  /** Shows how the agency is doing: what has grown, who works and who comes to a launch. */
+  showLife(life: Life): void {
+    this.#life = life;
+    this.#world.showLife(life);
+  }
+  /** What hangs on the wall: the name of the agency and its patches. */
+  showWall(picture: HTMLCanvasElement): void {
+    this.#world.life?.setBoard(picture);
+  }
+  #life: Life = NOTHING;
+
+  /**
+   * Fifteen seconds of joy or sorrow, as soon as the land can be seen. It never holds the player
+   * up: every button works, and whoever moves the view keeps it.
+   */
+  celebrate(kind: 'win' | 'loss'): void {
+    this.#party = { kind, from: Number.NaN };
+  }
+  #party: { readonly kind: 'win' | 'loss'; from: number } | null = null;
+  /** The next morning comes after the party, through a short night. */
+  #morning = false;
+
+  /** The name of a new thing follows its place on the land. */
+  tagNews(name: Growth | null, element: HTMLElement | null): void {
+    this.#news = name && element ? { at: LifeView.placeOf(name), element } : null;
+  }
+  #news: { readonly at: Vector3; readonly element: HTMLElement } | null = null;
+
+  #celebrating(): void {
+    const party = this.#party;
+    const { dark, place, flightMood } = useLand.getState();
+    this.#world.life?.setMood(flightMood);
+    if (!party || dark) return;
+    const { life } = this.#world;
+    if (Number.isNaN(party.from)) {
+      party.from = this.#clock;
+      life?.setParty(party.kind);
+      if (place === null) {
+        const { look, ...rest } = PARTY_VIEW;
+        this.#aim.look.copy(look);
+        Object.assign(this.#aim, rest);
+      }
+      // Whoever comes home from the launch finds the evening. Otherwise the day passes quickly.
+      if (this.#fresh) {
+        this.#hour = EVENING[party.kind];
+        this.#dim = DIM[party.kind];
+        this.#now.look.copy(this.#aim.look);
+        Object.assign(this.#now, { ...this.#aim, look: this.#now.look });
+      }
+    } else if (this.#clock - party.from > PARTY) {
+      this.#party = null;
+      this.#morning = true;
+      life?.setParty(null);
+      useLand.setState({ flightMood: null });
+      if (this.#aim.far === PARTY_VIEW.far && place === null) this.visit(null);
+    }
+  }
+  #dim = 0;
+  /** The picture has just come back from the launch. */
+  #fresh = false;
+
+  /** Moves the hour of the day to where it should be, or past midnight into the next morning. */
+  #passTime(seconds: number): void {
+    const { hour } = useLand.getState();
+    if (this.#party || this.#morning) {
+      const wanted = this.#party ? EVENING[this.#party.kind] : hour + 24;
+      // It gets late quickly, and the night is short.
+      const pace = this.#party ? 6 : 5;
+      this.#hour = Math.min(wanted, this.#hour + pace * seconds);
+      if (this.#party || this.#hour < wanted) return;
+      this.#morning = false;
+      this.#hour = hour;
+      return;
+    }
+    this.#hour += (hour - this.#hour) * (1 - Math.exp(-seconds * 6));
+    if (Math.abs(hour - this.#hour) < 0.01) this.#hour = hour;
   }
 
   /** Makes room for a panel on the right side and for a card at the bottom. */
@@ -255,6 +349,8 @@ export class LandStage {
   }
   home(): void {
     this.#cut(() => {
+      this.#fresh = true;
+      this.#morning = false;
       this.#clearAt = performance.now() + 1000;
       this.visit(null);
       this.#now.look.copy(this.#aim.look);
@@ -359,9 +455,9 @@ export class LandStage {
 
   #drawLand(seconds: number): void {
     const gl = this.#gl;
-    const wanted = useLand.getState().hour;
-    this.#hour += (wanted - this.#hour) * (1 - Math.exp(-seconds * 6));
-    if (Math.abs(wanted - this.#hour) < 0.01) this.#hour = wanted;
+    this.#celebrating();
+    this.#fresh = false;
+    this.#passTime(seconds);
     const now = this.#now;
     const aim = this.#aim;
     const ease = 1 - Math.exp(-seconds * 3.2);
@@ -398,7 +494,10 @@ export class LandStage {
     // Eyes and cameras open up when it gets dark.
     const height = sunAt(this.#hour, SUN).y;
     const day = clamp((height + 0.08) / 0.45, 0, 1);
-    gl.toneMappingExposure = 0.5 + 1.8 * (1 - day) ** 2;
+    // For a party the evening stays a little darker, so that fire and lights can shine.
+    const darker = this.#party ? DIM[this.#party.kind] : this.#morning ? this.#dim : 0;
+    this.#dim += (darker - this.#dim) * (seconds > 0 ? 1 - Math.exp(-seconds * 2) : 0);
+    gl.toneMappingExposure = (0.5 + 1.8 * (1 - day) ** 2) * (1 - this.#dim);
     this.#world.setHour(this.#hour);
     this.#aimShadows();
     this.#launch.rest(camera);
@@ -410,6 +509,7 @@ export class LandStage {
   }
 
   #drawLaunch(seconds: number): void {
+    this.#world.life?.setMood(useLand.getState().flightMood);
     const { ascent, end } = this.#launch;
     this.#world.setHour(LAUNCH_HOUR);
     if (seconds > 0) {
@@ -437,15 +537,19 @@ export class LandStage {
 
   /** Names of places move along with the picture, without going through React. */
   #follow(): void {
+    if (this.#news) this.#put(this.#news.element, SPOT.copy(this.#news.at));
     for (const [place, element] of this.#tags) {
       const area = this.#boxes.get(place);
       if (!area) continue;
-      area.getCenter(SPOT).setY(place === 'pad' ? 92 : area.max.y + 2);
-      SPOT.project(this.#camera);
-      const seen = SPOT.z < 1 && Math.abs(SPOT.x) < 0.97 && Math.abs(SPOT.y) < 0.95;
-      element.style.visibility = seen ? 'visible' : 'hidden';
-      element.style.transform = `translate(${((SPOT.x + 1) / 2) * this.#width}px, ${((1 - SPOT.y) / 2) * this.#height}px)`;
+      this.#put(element, area.getCenter(SPOT).setY(place === 'pad' ? 92 : area.max.y + 2));
     }
+  }
+
+  #put(element: HTMLElement, at: Vector3): void {
+    at.project(this.#camera);
+    const seen = at.z < 1 && Math.abs(at.x) < 0.97 && Math.abs(at.y) < 0.95;
+    element.style.visibility = seen ? 'visible' : 'hidden';
+    element.style.transform = `translate(${((at.x + 1) / 2) * this.#width}px, ${((1 - at.y) / 2) * this.#height}px)`;
   }
 
   #report(now: number, land: boolean): void {

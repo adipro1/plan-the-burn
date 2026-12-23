@@ -45,7 +45,7 @@ const VIEW = /* glsl */ `
     along = long_ > 1e-4 ? along / long_ : vec2(0.0, 1.0);
     wide = max(wide, -a.z * least);
     vec4 seen = mix(b, a, position.y * 0.5 + 0.5);
-    seen.xy += vec2(-along.y, along.x) * position.x * wide + along * position.y * wide;
+    seen.xy += vec2(along.y, -along.x) * position.x * wide + along * position.y * wide;
     return projectionMatrix * seen;
   }`;
 
@@ -71,7 +71,7 @@ const SPARK_VERTEX = /* glsl */ `
         float up = 1.0 - (1.0 - h) * (1.0 - h);
         vec3 place = vec3(from.x + (lot.z - 0.5) * lot.y * 1.6 + 5.0 * (1.0 - h) * sin(from.x), mix(20.0, from.y, up), from.z);
         cover = (1.0 - lot.y) * (1.0 - s * 0.6);
-        color = vec3(1.0, 0.62, 0.25) * 2.4;
+        color = vec3(1.0, 0.5, 0.15);
         gl_Position = facing(place, vec2(max(0.35, 0.0011 * distance(place, cameraPosition))));
         return;
       }
@@ -84,24 +84,24 @@ const SPARK_VERTEX = /* glsl */ `
       if (far < 0.0) { out_ = normalize(vec3(cos(a), cos(a) * 0.35, sin(a))) * (1.55 + 0.1 * z); far = -far; }
       float drag = 1.0 - exp(-2.6 * t);
       vec3 place = from.xyz + out_ * far * drag - vec3(0.0, 2.6 * t * t, 0.0);
-      way = (out_ * far * 2.6 * exp(-2.6 * t) - vec3(0.0, 5.2 * t, 0.0)) * 0.11;
+      way = (out_ * far * 2.6 * exp(-2.6 * t) - vec3(0.0, 5.2 * t, 0.0)) * 0.19;
       float s = t / long_;
       cover = (1.0 - s) * (1.0 - s) * (s > 0.55 ? 0.6 + 0.4 * sin(lifeTime * 31.0 + lot.z * 60.0) : 1.0);
-      color = mix(vec3(1.0, 0.95, 0.85) * 2.2, tint * 2.6, smoothstep(0.0, 0.16, t));
-      gl_Position = drawn(place, way, 0.26, 0.0009);
+      color = mix(vec3(1.0, 0.95, 0.85) * 1.6, tint * tint * 1.9 + tint * 0.12, smoothstep(0.0, 0.2, t));
+      gl_Position = drawn(place, way, 0.34, 0.0011);
     } else if (kind < 2.5) {
       // Tongues of flame.
       float s = fract(lifeTime * (0.9 + lot.x * 0.7) + lot.y);
       vec3 place = from.xyz + vec3((lot.z - 0.5) * 1.3 * (1.0 - s), 0.25 + s * (1.5 + lot.x), (lot.w - 0.5) * 1.3 * (1.0 - s));
       place.x += 0.16 * sin(lifeTime * 5.0 + lot.y * 20.0) * s;
       cover = show >= 0.0 ? smoothstep(0.0, 0.12, s) * (1.0 - s) * smoothstep(0.0, 1.5, show) : 0.0;
-      color = mix(vec3(2.2, 1.15, 0.32), vec3(1.5, 0.28, 0.04), s);
+      color = mix(vec3(0.62, 0.27, 0.05), vec3(0.34, 0.05, 0.005), s);
       gl_Position = facing(place, vec2(0.42, 0.62) * (1.0 - 0.55 * s));
     } else if (kind < 3.5) {
       float s = fract(lifeTime * (0.22 + lot.x * 0.2) + lot.y);
       vec3 place = from.xyz + vec3((lot.z - 0.5) * (0.6 + 4.0 * s) + sin(lifeTime * 2.0 + lot.x * 30.0) * 0.4 * s, 0.6 + s * 9.0, (lot.w - 0.5) * (0.6 + 4.0 * s));
       cover = show >= 0.0 ? (1.0 - s) * 0.9 : 0.0;
-      color = vec3(2.4, 0.9, 0.2);
+      color = vec3(1.4, 0.5, 0.1);
       gl_Position = facing(place, vec2(max(0.035, 0.0008 * distance(place, cameraPosition))));
     } else {
       // One star of welding light, and drops of hot metal that jump away from it.
@@ -137,7 +137,7 @@ const SPARK_FRAGMENT = /* glsl */ `
     gl_FragColor = vec4(color * light * cover, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
-    gl_FragColor.a = clamp(light * cover * 0.5, 0.0, 1.0);
+    gl_FragColor.a = clamp(light * cover * 0.75, 0.0, 1.0);
   }`;
 
 const BIT_VERTEX = /* glsl */ `
@@ -245,7 +245,7 @@ class Cloud {
     this.mesh.renderOrder = 6;
   }
 
-  fill(things: readonly Thing[]): void {
+  list(things: readonly Thing[]): void {
     const { from, lot, tint } = this.#lists;
     const count = Math.min(things.length, this.#most);
     for (let i = 0; i < count; i++) {
@@ -286,8 +286,8 @@ const BURSTS = (() => {
     const side = i < 13 ? (random() - 0.5) * 190 : (i - 15.5) * 38;
     return {
       when,
-      at: [side - 14, 62 + random() * 46, -232 - random() * 30] as Place,
-      wide: 17 + random() * 13,
+      at: [side - 14, 70 + random() * 52, -232 - random() * 30] as Place,
+      wide: 25 + random() * 17,
       color: COLORS[i % COLORS.length] ?? COLORS[0],
       planet: i % 5 === 2,
     };
@@ -296,7 +296,7 @@ const BURSTS = (() => {
 /** The bursts of the fireworks, for their sound: seconds after the start of the party. */
 export const BURST_TIMES: readonly number[] = BURSTS.map(({ when }) => when);
 
-const SPARKS_EACH = 130;
+const SPARKS_EACH = 200;
 
 export class LifeShow {
   readonly #uniforms = {
@@ -330,7 +330,8 @@ export class LifeShow {
         depthWrite: false,
         blending: CustomBlending,
         blendSrc: OneFactor,
-        blendDst: OneFactor,
+        // Colours stay colours in front of a bright sky, instead of all turning white.
+        blendDst: OneMinusSrcAlphaFactor,
         // Less cover in the picture means more shine around it.
         blendSrcAlpha: ZeroFactor,
         blendDstAlpha: OneMinusSrcAlphaFactor,
@@ -429,8 +430,8 @@ export class LifeShow {
     if (this.#kind === 'loss')
       for (let i = 0; i < 1000; i++)
         bits.push({ from: [0, 0, 0], kind: BIT.rain, lot: lot(), tint: [0, 0, 0] });
-    this.#sparks.fill(sparks);
-    this.#bits.fill(bits);
+    this.#sparks.list(sparks);
+    this.#bits.list(bits);
   }
 
   /** `show` counts the seconds of the party, below 0 there is none. */

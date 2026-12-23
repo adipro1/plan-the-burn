@@ -1,5 +1,6 @@
 import { type PerspectiveCamera, Vector3 } from 'three';
 import type { Ascent, AscentState } from '../../sim/ascent.ts';
+import { MEADOW } from '../../data/land.ts';
 import { PAD_FOOT } from './Launcher.ts';
 
 /** One view of the launch. */
@@ -12,6 +13,8 @@ export interface Shot {
   readonly place: 'land' | 'space';
   /** The rocket is drawn over everything else, for cameras that fly along with it. */
   readonly along?: boolean;
+  /** Seen from behind the people on the meadow, who are dark against the sky. */
+  readonly crowd?: boolean;
   readonly exposure: number;
   /** Puts the camera. `share` runs from 0 to 1 over the view, `at` is the foot of the rocket. */
   readonly aim: (camera: PerspectiveCamera, view: ShotView) => void;
@@ -105,13 +108,15 @@ export function launchShots({ events }: Ascent): Shot[] {
       },
     },
     {
-      // Seen from the player's own land, across the bay.
+      // Seen over the heads of the guests on the player's own land, across the bay.
       from: 8.5,
       pace: [1.5, 2.6],
       place: 'land',
+      crowd: true,
       exposure: 0.5,
       aim: (camera, { at, share }) => {
-        EYE.set(35, 26.2, 12);
+        // Just above the heads, so that the phones reach up into the picture.
+        EYE.set(MEADOW.eye[0], 24.45, MEADOW.eye[1]);
         // The lens opens as the rocket climbs, so that ground and trail both stay in the picture.
         const high = Math.max(0, at.y - 60);
         LOOK.set(mix(at.x + 150, at.x + 420, share), 60 + high * 0.62, at.z);

@@ -34,7 +34,14 @@ export class LandPhotos {
   take(
     eye: Point,
     look: Point,
-    { fov = 36, hour = 9, time = 20, size = [320, 200] as readonly [number, number], reach = 60 },
+    {
+      fov = 36,
+      hour = 9,
+      time = 20,
+      size = [320, 200] as readonly [number, number],
+      reach = 60,
+      dim = 1,
+    },
   ): string {
     const { gl, camera, world } = this;
     this.canvas.width = 0;
@@ -47,7 +54,7 @@ export class LandPhotos {
     camera.updateMatrixWorld();
     const height = sunAt(hour).y;
     const day = Math.min(1, Math.max(0, (height + 0.08) / 0.45));
-    gl.toneMappingExposure = 0.5 + 1.8 * (1 - day) ** 2;
+    gl.toneMappingExposure = (0.5 + 1.8 * (1 - day) ** 2) * dim;
     world.setHour(hour);
     world.setShadowPlace(camera.position.clone().set(...look), reach);
     world.update(gl, time, eye[1]);

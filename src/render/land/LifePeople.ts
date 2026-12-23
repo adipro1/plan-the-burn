@@ -6,11 +6,13 @@ import {
   Group,
   InstancedBufferAttribute,
   InstancedMesh,
+  LatheGeometry,
   Matrix4,
   MeshLambertMaterial,
   Quaternion,
   ShaderMaterial,
   SphereGeometry,
+  Vector2,
   Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -48,6 +50,10 @@ export interface Somebody {
 const LIMB = { body: 0, leftLeg: 1, rightLeg: 2, leftArm: 3, rightArm: 4, head: 5 } as const;
 const PAINT = { jacket: 1, trousers: 2, skin: 3, hair: 4, shoes: 5, phone: 6 } as const;
 
+/** A round limb without its ends. */
+const rod = (top: number, low: number, y0: number, y1: number, z: number, sides = 6) =>
+  new CylinderGeometry(top, low, y1 - y0, sides, 1, true).translate(0, (y0 + y1) / 2, z);
+
 /** A person from few triangles. Each corner knows its limb and its paint. Looks along x. */
 function person(): BufferGeometry {
   const parts: BufferGeometry[] = [];
@@ -57,8 +63,6 @@ function person(): BufferGeometry {
     for (let i = 0; i < uv.count; i++) uv.setXY(i, limb + (lower ? 10 : 0), paint);
     parts.push(plain);
   };
-  const rod = (top: number, low: number, y0: number, y1: number, z: number, sides = 6) =>
-    new CylinderGeometry(top, low, y1 - y0, sides, 1, true).translate(0, (y0 + y1) / 2, z);
   for (const [limb, z] of [
     [LIMB.leftLeg, -0.095],
     [LIMB.rightLeg, 0.095],
@@ -67,22 +71,32 @@ function person(): BufferGeometry {
     add(rod(0.07, 0.05, 0.06, 0.48, z), limb, PAINT.trousers, true);
     add(new BoxGeometry(0.25, 0.09, 0.1).translate(0.05, 0.045, z), limb, PAINT.shoes, true);
   }
-  add(rod(0.2, 0.155, 0.88, 1.4, 0, 8).scale(0.68, 1, 1.02), LIMB.body, PAINT.jacket);
-  add(
-    new CylinderGeometry(0.075, 0.2, 0.1, 8).scale(0.68, 1, 1.02).translate(0, 1.45, 0),
-    LIMB.body,
-    PAINT.jacket,
-  );
+  const torso = [
+    [0.128, 0.86],
+    [0.132, 1.0],
+    [0.165, 1.22],
+    [0.172, 1.34],
+    [0.14, 1.42],
+    [0.06, 1.475],
+  ].map(([r, y]) => new Vector2(r, y));
+  add(new LatheGeometry(torso, 9).scale(0.68, 1, 1.08), LIMB.body, PAINT.jacket);
+  add(rod(0.05, 0.055, 1.44, 1.56, 0, 6), LIMB.body, PAINT.skin);
   for (const [limb, z] of [
-    [LIMB.leftArm, -0.235],
-    [LIMB.rightArm, 0.235],
+    [LIMB.leftArm, -0.205],
+    [LIMB.rightArm, 0.205],
   ] as const) {
-    add(rod(0.062, 0.05, 1.1, 1.43, z, 5), limb, PAINT.jacket);
-    add(rod(0.05, 0.036, 0.86, 1.12, z, 5), limb, PAINT.jacket, true);
-    add(new BoxGeometry(0.08, 0.11, 0.05).translate(0, 0.81, z), limb, PAINT.skin, true);
+    add(rod(0.05, 0.043, 1.1, 1.39, z), limb, PAINT.jacket);
+    add(new SphereGeometry(0.056, 6, 4).translate(0, 1.385, z), limb, PAINT.jacket);
+    add(rod(0.044, 0.03, 0.86, 1.13, z), limb, PAINT.jacket, true);
+    add(
+      new SphereGeometry(0.043, 5, 4).scale(0.9, 1.35, 0.7).translate(0, 0.82, z),
+      limb,
+      PAINT.skin,
+      true,
+    );
   }
   add(
-    new BoxGeometry(0.025, 0.16, 0.085).translate(0.03, 0.73, 0.235),
+    new BoxGeometry(0.02, 0.145, 0.07).translate(0.03, 0.73, 0.205),
     LIMB.rightArm,
     PAINT.phone,
     true,
@@ -112,7 +126,7 @@ const HEAD = /* glsl */ `
   float dice(float n) { return fract(sin(who.x * 91.7 + n * 37.3) * 4375.5); }
   Pose standing() {
     float sway = 0.03 * sin(lifeTime * 0.9 + who.x * 40.0);
-    return Pose(vec2(0.0), vec2(0.03), vec2(0.06 + sway), vec2(0.25), vec2(0.08), sway * 0.4, 0.0, 0.0);
+    return Pose(vec2(0.0), vec2(0.03), vec2(0.06 + sway), vec2(0.25), vec2(0.03), sway * 0.4, 0.0, 0.0);
   }
   Pose poseOf(float act) {
     Pose p = standing();
@@ -150,7 +164,7 @@ const HEAD = /* glsl */ `
     } else if (act < 9.5) {
       p.arm = vec2(0.1, 2.85); p.elbow = vec2(0.3, 0.35 + 0.1 * sin(t * 8.0)); p.side = vec2(0.08, 0.15 + 0.4 * sin(t * 8.0));
     } else if (act < 10.5) {
-      p.arm = vec2(2.25, 2.3); p.elbow = vec2(2.2); p.side = vec2(0.3); p.lean = 0.12 + 0.03 * sin(t); p.nod = -0.3;
+      p.arm = vec2(1.9, 1.85); p.elbow = vec2(2.45); p.side = vec2(0.3); p.lean = 0.12 + 0.03 * sin(t); p.nod = -0.3;
     } else if (act < 11.5) {
       p.arm = vec2(0.22, 0.24); p.elbow = vec2(0.55); p.side = vec2(-0.2); p.lean = 0.06; p.nod = -0.55;
     } else {
@@ -200,6 +214,8 @@ const HEAD = /* glsl */ `
       }
     } else pose = poseOf(act);
     if (uv.y > 5.5 && !(pose.arm.y > 1.95 && pose.arm.y < 2.2)) return vec3(0.0, 0.9, 0.0);
+    // Long hair falls to the shoulders.
+    if (uv.y > 3.5 && uv.y < 4.5 && p.x < 0.05 && p.y < 1.66 && dice(15.0) > 0.55) p.y -= 0.17;
     bool left = limb < 1.5 || (limb > 2.5 && limb < 3.5);
     if (limb > 0.5 && limb < 2.5) {
       float hip = left ? pose.hip.x : pose.hip.y, knee = left ? pose.knee.x : pose.knee.y;
@@ -211,7 +227,7 @@ const HEAD = /* glsl */ `
         float side = left ? -pose.side.x : pose.side.y;
         if (low) bend(p, n, 1.11, elbow);
         bend(p, n, 1.40, arm);
-        spread(p, n, vec2(left ? -0.235 : 0.235, 1.40), arm > 1.57 ? -side : side);
+        spread(p, n, vec2(left ? -0.205 : 0.205, 1.40), arm > 1.57 ? -side : side);
       } else if (limb > 4.5) bend(p, n, 1.48, pose.nod);
       bend(p, n, 0.92, -pose.lean);
     }
@@ -259,8 +275,9 @@ const clothes = () =>
           : uv.y < 4.5 ? hairOf(dice(14.0)) : uv.y < 5.5 ? vec3(0.03) : vec3(0.02);
       }`,
       head: 'varying vec3 worn; varying float bright; uniform float against;',
-      color: 'diffuseColor.rgb = worn * mix(1.0, 0.16, against); openSky = mix(1.0, 0.5, against);',
-      glow: 'outgoingLight += bright * vec3(0.30, 0.42, 0.60);',
+      color:
+        'diffuseColor.rgb = mix(worn, vec3(dot(worn, vec3(0.3, 0.5, 0.2))), 0.18 + 0.5 * against) * mix(0.8, 0.10, against); openSky = mix(1.0, 0.5, against);',
+      glow: 'outgoingLight += bright * vec3(0.16, 0.24, 0.36);',
     }),
     'life person',
     (shader) => {

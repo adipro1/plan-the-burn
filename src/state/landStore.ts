@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import type { Growth } from '../game/company/life.ts';
 
 /** What the player is looking at. */
 export type LandMode = 'land' | 'ready' | 'launch' | 'done';
@@ -34,6 +35,8 @@ interface LandState {
   /** What the satellite does once it flies alone. A lost one never sends a signal. */
   outcome: 'success' | 'partial' | 'lost';
   flightMood: FlightMood;
+  /** What has just come to the land after a success, as long as its name is shown. */
+  news: Growth | null;
   /** The caption on the screen, by the name of the moment. */
   caption: string | null;
   land: Smoothness | null;
@@ -64,6 +67,7 @@ export const useLand = create<LandState>()(() => ({
   dark: false,
   outcome: 'success',
   flightMood: null,
+  news: null,
   caption: null,
   land: null,
   launch: null,

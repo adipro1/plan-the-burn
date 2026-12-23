@@ -98,7 +98,7 @@ function readGrid(buffer: ArrayBuffer): BufferGeometry {
 }
 
 /** Tells the height of the ground at a place, m, from the same grid. */
-export function heights(buffer: ArrayBuffer): (x: number, z: number) => number {
+export function groundHeights(buffer: ArrayBuffer): (x: number, z: number) => number {
   const n = new Uint32Array(buffer, 0, 1)[0] ?? 0;
   const at = new Float32Array(buffer, 4, n * n * 3);
   const xs = Array.from({ length: n }, (_, i) => at[i * 3] ?? 0);
@@ -109,10 +109,10 @@ export function heights(buffer: ArrayBuffer): (x: number, z: number) => number {
     const [a = 0, b = 1] = [list[i], list[i + 1]];
     return [i, Math.min(1, Math.max(0, (value - a) / (b - a)))] as const;
   };
+  const y = (a: number, b: number) => at[(b * n + a) * 3 + 1] ?? 0;
   return (x, z) => {
     const [i, s] = find(xs, x);
     const [j, t] = find(zs, z);
-    const y = (a: number, b: number) => at[(b * n + a) * 3 + 1] ?? 0;
     const near = y(i, j) + (y(i + 1, j) - y(i, j)) * s;
     return near + (y(i, j + 1) + (y(i + 1, j + 1) - y(i, j + 1)) * s - near) * t;
   };

@@ -13,7 +13,7 @@ import {
   type WebGLRenderer,
 } from 'three';
 import { loadLandBuildings } from './Buildings.ts';
-import { createGround, heights } from './Ground.ts';
+import { createGround, groundHeights } from './Ground.ts';
 import type { Life } from '../../game/company/life.ts';
 import { LifeView, cutCars } from './Life.ts';
 import { Movers } from './Movers.ts';
@@ -99,7 +99,7 @@ export class World {
     this.#tufts = this.#grass?.count ?? 0;
     this.#site = new Site(buildings, land);
     this.life = new LifeView({
-      height: heights(grid),
+      height: groundHeights(grid),
       cars: shapes,
       carPaint: paint ?? new MeshBasicMaterial(),
       light: { sun: this.#sun.color, sky: this.#skyColor },

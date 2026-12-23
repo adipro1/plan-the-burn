@@ -16,10 +16,10 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { LAND, LIFE_SPOTS, MEADOW, PLOTS } from '../../data/land.ts';
-import type { Growth, Life } from '../../game/company/life.ts';
+import { GROWTH, type Growth, type Life } from '../../game/company/life.ts';
 import type { FlightMood } from '../../state/landStore.ts';
 import { cloth, flagsLow, lampOutside } from './Buildings.ts';
-import { letGo } from './Kit.ts';
+import { letGo, meshOf } from './Kit.ts';
 import { LifePeople, MOODS, type Somebody, lightPeople, setCrowd } from './LifePeople.ts';
 import {
   BLIMP_HEIGHT,
@@ -59,6 +59,35 @@ export interface Workplace {
 }
 
 /** Everything on the land that tells how the agency is doing: things, people and parties. */
+/** Everything at once, to draw it before the game starts. Nothing is then new in the middle of it. */
+export const EVERYTHING: Life = {
+  wins: 99,
+  losses: 1,
+  grown: GROWTH,
+  next: null,
+  patches: [],
+  crew: 30,
+  cars: 2,
+  bicycles: 2,
+  guests: 40,
+  wreck: true,
+  work: { hall: true, tests: true, lab: true, warehouse: true },
+  mood: 1,
+};
+/** Before anybody has come. */
+export const NOTHING: Life = {
+  ...EVERYTHING,
+  wins: 0,
+  losses: 0,
+  grown: [],
+  crew: 0,
+  cars: 0,
+  bicycles: 0,
+  guests: 0,
+  wreck: false,
+  work: { hall: false, tests: false, lab: false, warehouse: false },
+};
+
 export class LifeView {
   readonly group = new Group();
   readonly #land: LifeLand;
@@ -139,8 +168,8 @@ export class LifeView {
     if (shown !== this.#shown) {
       this.#shown = shown;
       if (this.#props) letGo(this.#props);
-      this.#props = lifeProps(life).mesh('life');
-      this.group.add(this.#props);
+      this.#props = meshOf(lifeProps(life), 'life');
+      if (this.#props) this.group.add(this.#props);
       if (this.#flags) letGo(this.#flags);
       this.#flags = flagMesh(life);
       if (this.#flags) this.group.add(this.#flags);
@@ -155,7 +184,7 @@ export class LifeView {
       this.#bulbsFor = lit;
       if (this.#lamps) letGo(this.#lamps);
       this.#lamps = bulbMesh(life, party);
-      this.group.add(this.#lamps);
+      if (this.#lamps) this.group.add(this.#lamps);
     }
     const guests = this.#guests.group.visible ? life.guests : 0;
     const parked = `${String(life.cars)} ${String(guests)}`;
@@ -211,6 +240,7 @@ export class LifeView {
       list.push({ at: [x, FLOOR + 0.03 + y, z], turn, act, ...(size && { size }) });
     };
     const has = (name: Growth) => life.grown.includes(name);
+    if (!has('camp')) return list;
     // South is minus a quarter turn, because a person without a turn looks east.
     const south = -Math.PI / 2;
     if (this.#party) {
@@ -254,7 +284,7 @@ export class LifeView {
       add(x - 0.4, z + 5.9, 1.7, 'talk');
     }
     if (has('dish')) add(LIFE_SPOTS.dish[0] - 2.8, LIFE_SPOTS.dish[1] + 3.6, 1.6, 'work');
-    if (has('playground')) {
+    if (has('playground') && this.#party !== 'loss') {
       const [x, z] = LIFE_SPOTS.playground;
       add(x + 2.5, z + 1.6, south, 'sit', { size: 0.62, y: 0.12 });
       add(x - 3.6, z + 1.6, 0.4, 'jump', { size: 0.6 });
@@ -329,7 +359,7 @@ export class LifeView {
         // More people means that they stand further to the sides, not closer together.
         const wide = 6 + 72 * Math.sqrt(list.length / 400);
         const x = ex + (random() + random() - 1) * wide * 1.25;
-        const z = ez - 7 - random() ** 1.3 * (9 + 19 * Math.sqrt(list.length / 400));
+        const z = ez - 10 - random() ** 1.3 * (9 + 19 * Math.sqrt(list.length / 400));
         group = { x, z, left: 1 + Math.floor(random() * 4.5) };
       }
       const x = group.x + (random() - 0.5) * 2.2;
@@ -338,7 +368,7 @@ export class LifeView {
       if (x < MEADOW.west || x > MEADOW.east || z < MEADOW.north || z > MEADOW.south) continue;
       // Nobody stands in the way of the camera, and nobody on somebody else's feet.
       const away = ez - z;
-      if (away < 11 && Math.abs(x - ex + away * 0.1) < 0.5) continue;
+      if (away < 14 && Math.abs(x - ex + away * 0.1) < 0.5) continue;
       if (list.some(({ at }) => Math.hypot(at[0] - x, at[2] - z) < 0.62)) continue;
       list.push({
         at: [x, height(x, z) + 0.02, z],
@@ -369,6 +399,16 @@ export class LifeView {
     this.#before = this.#now;
     this.#now = MOODS[mood];
     this.#since = outdoor.time.value;
+  }
+
+  /** The meadow is empty at once. */
+  clearGuests(): void {
+    this.#mood = null;
+    this.#left = Number.NaN;
+    this.#guests.show([]);
+    this.#guestsFor = -1;
+    this.#pitch(0);
+    this.#build();
   }
 
   /** Puts up the tents, or takes them down for 0 guests. */
@@ -404,11 +444,7 @@ export class LifeView {
     if (!life) return;
     const left = Number.isNaN(this.#left) ? 0 : (time - this.#left) / LEAVING;
     if (left >= 1) {
-      this.#left = Number.NaN;
-      this.#guests.show([]);
-      this.#guestsFor = -1;
-      this.#pitch(0);
-      this.#build();
+      this.clearGuests();
     }
     setCrowd(this.#now, this.#before, time - this.#since, Math.min(1, left));
     lightPeople(against);
@@ -435,11 +471,11 @@ export class LifeView {
       const [x, z] = LIFE_SPOTS.fire;
       const flash = this.#show.flash(show, this.#lift);
       const flicker = 1 + 0.16 * Math.sin(time * 13) + 0.1 * Math.sin(time * 31.7);
-      const warm = 5.4 * flicker * Math.min(1, show / 1.5);
+      const warm = 1.5 * flicker * Math.min(1, show / 1.5);
       outdoor.fireAt.value.set(x, FLOOR + 2 + flash * 5, z);
       outdoor.fireColor.value
         .setRGB(1.05 * warm, 0.42 * warm, 0.1 * warm)
-        .add(this.#lift.multiplyScalar(flash * 4));
+        .add(this.#lift.multiplyScalar(flash * 1.2));
       this.#lit = true;
     } else if (this.#lit) {
       this.#lit = false;
@@ -486,10 +522,10 @@ function flagMesh(life: Life): Mesh | null {
   return mesh;
 }
 
-function bulbMesh(life: Life, party: boolean): Mesh {
-  const one = new IcosahedronGeometry(party ? 0.11 : 0.06, 0);
+function bulbMesh(life: Life, party: boolean): Mesh | null {
+  const one = new IcosahedronGeometry(party ? 0.08 : 0.055, 0);
   const parts = bulbs(life, party).map(([x, y, z]) => one.clone().translate(x, y, z));
-  return new Mesh(mergeGeometries(parts), lampOutside());
+  return parts.length > 0 ? new Mesh(mergeGeometries(parts), lampOutside()) : null;
 }
 
 /** Takes the parked cars out of the merged yard, each around the middle of its bay. */

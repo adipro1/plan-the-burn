@@ -38,6 +38,8 @@ import { Credits } from '../Credits.tsx';
 import { MainButton, SideButton } from '../MainButton.tsx';
 import { date, million } from '../format.ts';
 import { FlightNumbers } from '../land/FlightNumbers.tsx';
+import { LifeNews } from '../land/LifeNews.tsx';
+import { useLife } from '../land/useLife.ts';
 import { SmoothPanel } from '../land/SmoothPanel.tsx';
 import { type LandSound, createLandSound } from '../land/sound.ts';
 import { BuildSheet } from './BuildSheet.tsx';
@@ -88,6 +90,7 @@ export function AgencyApp() {
   useEffect(() => (page.current ? answerClicks(page.current) : undefined), []);
   useLandSound(stage);
   useKeys(stage);
+  useLife(stage, company, loaded);
   const plots = usePlots(company);
   const lesson = company ? lessonOf(company) : null;
   const hallPlot = company?.buildings.find((one) => one.kind === 'hall')?.plot ?? HOME.hall;
@@ -115,6 +118,7 @@ export function AgencyApp() {
       {playing && mode === 'land' && (
         <Tags stage={stage} plots={plots} hovered={hovered} place={place} />
       )}
+      {playing && mode === 'land' && <LifeNews stage={stage} />}
       <div className={`land-dark ${dark ? 'opacity-100' : 'opacity-0'}`} />
       {!loaded && <Loading failed={failed} />}
       {loaded && !company && <Start />}
