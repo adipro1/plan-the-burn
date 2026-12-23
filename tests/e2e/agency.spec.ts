@@ -41,7 +41,7 @@ test('a job from headquarters to its points: build, two burns, research', async 
   await button(page, en.workshop.fly).click();
 
   await button(page, en.planner.add).click({ timeout: 20000 });
-  await strength(page).fill('139');
+  await strength(page).fill('138');
   await button(page, en.planner.add).click();
   await expect(page.getByRole('combobox', { name: en.planner.place })).toHaveValue('highest');
   await strength(page).fill('136');
