@@ -327,7 +327,9 @@ function Land({ stage, company }: { stage: LandStage; company: Company }) {
     <>
       <Hud company={company} />
       <Bubble />
-      {!busy && !company.rescue && <Dock company={company} />}
+      {!busy && !company.rescue && ((!moment && !told && !alert) || screen !== null) && (
+        <Dock company={company} />
+      )}
       {result ? (
         <Result stage={stage} flown={false} />
       ) : company.rescue ? (

@@ -129,7 +129,7 @@ export const traitShort: Readonly<Record<string, string>> = {
   hasty: 'Overlooks faults',
   slow: 'Takes their time',
   demanding: 'Wears the team out',
-  stubborn: 'Never learns',
+  stubborn: 'Learns very little',
   loner: 'Bad with big teams',
 };
 
@@ -688,7 +688,7 @@ export const lines: Readonly<Record<Nature, Readonly<Record<Occasion, readonly s
     ],
     tired: [
       'I dreamt I was awake. It was very disappointing.',
-      'I put the milk in the lab and the acid in the fridge.',
+      'The milk is in the lab. The acid is in the fridge.',
     ],
     quiet: [
       'From up there you cannot see fences.',
@@ -772,7 +772,7 @@ export const rescueText = {
 /** A job that has not been done in time. */
 export const lateText = {
   title: (client: string) => `${client} is waiting`,
-  text: (job: string) => `The deadline for ${job} has passed.`,
+  text: (job: string) => `${job} should be up there by now.`,
   later: (days: number) => `${String(days)} more days`,
   less: (now: string) => `The rest of the pay drops to ${now}`,
   giveUp: 'Give it to somebody else',

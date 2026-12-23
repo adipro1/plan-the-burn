@@ -40,8 +40,8 @@
   position: relative;
   align-self: end;
   width: calc(100% - 56px);
-  min-height: 88px;
-  margin-top: 22px;
+  min-height: 96px;
+  margin-top: 20px;
   padding: 12px 18px 14px;
   border-radius: 12px;
   color: #16253d;
@@ -61,14 +61,14 @@
   content: '';
   position: absolute;
   top: 100%;
-  left: 30%;
+  left: 18%;
   border: 11px solid transparent;
   border-top-color: #fff;
   border-left-color: #fff;
 }
 .scene-side[data-side='1'] .scene-words::after {
   left: auto;
-  right: 30%;
+  right: 18%;
   border-left-color: transparent;
   border-right-color: #fff;
 }

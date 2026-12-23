@@ -9,7 +9,14 @@ import { findMission } from '../src/data/company/missions.ts';
 import { PARTS } from '../src/data/company/parts.ts';
 import { TECHNOLOGIES } from '../src/data/company/technologies.ts';
 import { play, startCompany } from '../src/game/company/company.ts';
-import { canExtend, extend, openOffers, progress, sign } from '../src/game/company/contracts.ts';
+import {
+  canExtend,
+  extend,
+  openOffers,
+  ordinaryContracts,
+  progress,
+  sign,
+} from '../src/game/company/contracts.ts';
 import { choose, closeMoment } from '../src/game/company/crew.ts';
 import { check, findDesign, needsOf, saveDesign } from '../src/game/company/design.ts';
 import type { Plan } from '../src/game/company/design.ts';
@@ -219,9 +226,8 @@ function signJobs(now: Now, style: Style, attempt: Attempt): void {
     .filter(({ mission }) => mission !== MILESTONE)
     .toSorted((a, b) => b.pay - a.pay);
   for (const offer of offers) {
-    const ordinary = signed(now()).filter(({ mission }) => mission !== MILESTONE);
     // A real player does not sign more than can be built soon.
-    if (ordinary.length >= style.crafts) return;
+    if (ordinaryContracts(now()) >= style.crafts) return;
     const bet = findMission(offer.mission).penalty;
     // Nobody pays for a bet before it has worked, so there has to be money for the way.
     if (bet && (!style.bets || now().money < 3 + bet.money)) continue;

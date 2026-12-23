@@ -249,7 +249,7 @@ export const MOMENTS: Readonly<Record<string, MomentInfo>> = {
           { odds: 5, tired: ['all', -0.05] },
         ],
       },
-      { ends: [{ fame: 0.01 }] },
+      { ends: [{ fame: 0.02 }] },
     ],
   },
   shirts: {

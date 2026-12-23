@@ -1,6 +1,7 @@
 import { BODIES } from '../../data/company/bodies.ts';
 import { BUILDINGS } from '../../data/company/buildings.ts';
 import { MISSIONS } from '../../data/company/missions.ts';
+import { MOMENTS } from '../../data/company/moments.ts';
 import { PARTS } from '../../data/company/parts.ts';
 import { handlers } from './company.ts';
 import type { Company } from './state.ts';
@@ -24,6 +25,8 @@ export function readSave(text: string | null): Save | null {
     if (!isRecord(save) || save['version'] !== SAVE_VERSION) return null;
     const { company, seen } = save;
     if (!isCompany(company) || !isNumber(seen)) return null;
+    // The crew's opinions are not worth losing a game for: whatever is odd is left out.
+    if (company.crew !== undefined && !isCrew(company.crew)) delete company.crew;
     return { company, seen };
   } catch {
     return null;
@@ -53,6 +56,28 @@ const LISTS = [
 ] as const;
 const NUMBERS = ['day', 'dice', 'nextId', 'money', 'plots'] as const;
 const TEAMS = ['engineering', 'assembly', 'research', 'operations'] as const;
+
+function isCrew(value: unknown): boolean {
+  if (!isRecord(value) || !isNumber(value['next']) || !isNumber(value['lastBet'])) return false;
+  const { moment, told, open, met, fame } = value;
+  const isMoment = (one: unknown) =>
+    isRecord(one) &&
+    typeof one['key'] === 'string' &&
+    one['key'] in MOMENTS &&
+    Array.isArray(one['people']) &&
+    one['people'].length === 2;
+  const isEnd = (one: unknown) =>
+    isMoment(one) && isRecord(one) && isNumber(one['end']) && isNumber(one['choice']);
+  return (
+    (moment === null || isMoment(moment)) &&
+    (told === null || isEnd(told)) &&
+    Array.isArray(open) &&
+    open.every(isEnd) &&
+    isRecord(met) &&
+    Array.isArray(fame) &&
+    fame.every((one) => isRecord(one) && isNumber(one['day']) && isNumber(one['by']))
+  );
+}
 
 const known = (key: string) => PARTS[key] !== undefined || BODIES[key] !== undefined;
 

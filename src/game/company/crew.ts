@@ -13,7 +13,7 @@ import { runningProjects } from './research.ts';
 import type { Company, Craft, MomentEnd, TeamName } from './state.ts';
 
 /** Days between two moments, at least, and how many more the dice can add. */
-const REST = 30;
+const REST = 35;
 const MORE_REST = 20;
 /** After so many days a moment may come again, once the others have been. */
 const FORGOTTEN = 540;
