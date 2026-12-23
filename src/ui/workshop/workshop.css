@@ -1,0 +1,667 @@
+/*
+ * The workshop: the satellite stands in the middle, and everything else keeps to the edges.
+ * Colours and shapes are those of docs/PLAY.md.
+ */
+.ws {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  animation: ws-in 0.3s 0.3s backwards;
+}
+@keyframes ws-in {
+  from {
+    opacity: 0;
+  }
+}
+.ws > *,
+.ws-bottom > * {
+  pointer-events: auto;
+}
+.ws .ws-bottom {
+  pointer-events: none;
+}
+.ws-near,
+.ws-near * {
+  cursor: grabbing !important;
+}
+.ws-sign {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Whose satellite it is, and its numbers. */
+.ws-label {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  width: 284px;
+  padding: 14px 16px 16px;
+}
+.ws-label header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.ws-gauges {
+  display: grid;
+  gap: 13px;
+  margin-top: 16px;
+}
+.ws-gauge {
+  display: grid;
+  grid-template-columns: 22px 1fr auto;
+  align-items: center;
+  gap: 5px 8px;
+  font-size: 14px;
+}
+.ws-gauge .ws-sign {
+  color: var(--mist);
+}
+.ws-value {
+  font-weight: 650;
+}
+.ws-bar {
+  grid-column: 1 / -1;
+  height: 10px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: var(--night-3);
+}
+.ws-bar > div {
+  height: 100%;
+  border-radius: 5px;
+  background: var(--sky);
+  transition:
+    width 0.5s var(--bounce),
+    background-color 0.2s;
+}
+.ws-gauge[data-state='bad'] .ws-value,
+.ws-gauge[data-state='bad'] .ws-sign {
+  color: var(--alarm);
+}
+.ws-gauge[data-state='bad'] .ws-bar > div {
+  background: var(--alarm);
+}
+.ws-gauge[data-state='bad'] .ws-bar {
+  animation: ws-shake 0.35s;
+}
+@keyframes ws-shake {
+  25% {
+    transform: translateX(-4px);
+  }
+  50% {
+    transform: translateX(4px);
+  }
+  75% {
+    transform: translateX(-2px);
+  }
+}
+
+/* Money and the way out. */
+.ws-corner {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 56px;
+  padding: 0 8px 0 18px;
+  color: var(--mist);
+}
+.ws-corner b {
+  margin-left: 6px;
+  color: var(--white);
+  font-size: 18px;
+}
+
+/* The chosen part. */
+.ws-part {
+  position: absolute;
+  top: 84px;
+  right: 16px;
+  width: 300px;
+  max-height: calc(100dvh - 84px - 236px);
+  padding: 12px 16px 14px;
+  overflow-y: auto;
+}
+.ws-part header,
+.ws-part footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.ws-part header .round-button {
+  margin: -4px -8px -4px 0;
+}
+.ws-part footer {
+  margin-top: 12px;
+}
+.ws-suppliers {
+  display: grid;
+  gap: 5px;
+  margin-top: 10px;
+}
+.ws-suppliers legend {
+  margin-bottom: 6px;
+  font-weight: 650;
+}
+.ws-suppliers label {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  padding: 4px 12px 5px;
+  border-radius: 8px;
+  line-height: 1.3;
+  background: var(--night-2);
+  cursor: pointer;
+  transition: background-color 0.12s;
+}
+.ws-suppliers label:hover {
+  background: var(--night-3);
+}
+.ws-suppliers label:has(:checked) {
+  background: var(--night-3);
+  box-shadow: inset 0 0 0 2px var(--sky);
+}
+.ws-suppliers label:has(:focus-visible) {
+  outline: 3px solid var(--sky);
+  outline-offset: 2px;
+}
+.ws-suppliers input {
+  position: absolute;
+  opacity: 0;
+}
+.ws-suppliers span {
+  color: var(--mist);
+  font-size: 13px;
+}
+.ws-suppliers [data-risk='high'] {
+  color: var(--alarm);
+}
+.ws-suppliers [data-risk='low'] {
+  color: var(--go);
+}
+.ws-link {
+  min-height: 32px;
+  color: var(--sky);
+  font-weight: 600;
+}
+.ws-link:hover {
+  color: var(--white);
+}
+
+/* The lower edge: one sentence, the tray and the gold button. */
+.ws-bottom {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  left: 16px;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+}
+.ws-says {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 660px;
+  padding: 0 20px 0 0;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--night);
+  box-shadow:
+    inset 0 1px rgb(255 255 255 / 0.09),
+    0 10px 30px rgb(5 14 30 / 0.35);
+}
+.ws-says p {
+  padding: 9px 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+.ws-says[data-bad] p {
+  color: var(--alarm);
+}
+.ws-face {
+  flex: none;
+  align-self: end;
+  width: 58px;
+}
+.ws-face svg {
+  display: block;
+}
+.ws-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  max-width: 100%;
+  padding: 10px 18px 10px 10px;
+}
+.ws-order {
+  flex: none;
+}
+.ws-order .action-tag {
+  width: 100%;
+}
+
+/* The tray. */
+.ws-tray {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+.ws-tray > button {
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 56px;
+  translate: 0 -50%;
+  border-radius: 8px;
+  color: var(--white);
+  background: var(--night-3);
+  box-shadow: 0 0 0 6px var(--night);
+}
+.ws-tray > button:first-child {
+  left: 0;
+}
+.ws-tray > button:last-child {
+  right: 0;
+}
+.ws-tray > button:hover {
+  background: #365580;
+}
+.ws-tray ul {
+  display: flex;
+  gap: 8px;
+  padding: 8px 4px 4px;
+  overflow: auto hidden;
+  scrollbar-width: none;
+}
+.ws-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 122px;
+  height: 138px;
+  padding: 4px 10px 9px;
+  border-radius: 10px;
+  text-align: left;
+  background: var(--night-2);
+  cursor: grab;
+  touch-action: pan-x;
+  transition:
+    translate 0.2s var(--bounce),
+    background-color 0.12s;
+}
+.ws-card img {
+  width: 100%;
+  height: 74px;
+  object-fit: contain;
+  pointer-events: none;
+  filter: brightness(1.45);
+  transition:
+    scale 0.2s var(--bounce),
+    opacity 0.2s;
+}
+.ws-card-name {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.15;
+}
+.ws-card-facts {
+  display: flex;
+  justify-content: space-between;
+  color: var(--mist);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.ws-card:hover:not(:disabled) {
+  translate: 0 -4px;
+  background: var(--night-3);
+}
+.ws-card:hover:not(:disabled) img {
+  scale: 1.1;
+}
+.ws-card:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+.ws-card[data-on] {
+  background: rgb(26 44 71 / 0.5);
+  box-shadow: inset 0 0 0 1.5px var(--night-3);
+  cursor: pointer;
+}
+.ws-card[data-on] img {
+  opacity: 0.4;
+}
+.ws-card[data-chosen] {
+  box-shadow: inset 0 0 0 2px var(--sky);
+}
+.ws-card[data-marked] {
+  background: #1f4a70;
+  box-shadow: inset 0 0 0 2.5px var(--sky);
+  animation: ws-call 1.5s ease-in-out infinite;
+}
+@keyframes ws-call {
+  50% {
+    transform: translateY(-4px);
+  }
+}
+.ws-on {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  color: var(--night);
+  background: var(--go);
+  animation: pops 0.3s var(--bounce);
+}
+.ws-on .ws-sign {
+  stroke-width: 3.5;
+}
+.ws-ghost {
+  position: absolute;
+  top: -55px;
+  left: -70px;
+  width: 140px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* The first satellite: three cards, one sentence, one button. */
+.agency .ws-lesson {
+  right: auto;
+  bottom: 16px;
+  left: 50%;
+  display: block;
+  justify-items: normal;
+  width: min(780px, calc(100vw - 32px));
+  pointer-events: auto;
+}
+.ws-lesson .ws-row {
+  gap: 22px;
+  padding: 12px 20px 16px 16px;
+}
+.ws-lesson .ws-tray {
+  flex: none;
+}
+.ws-lesson .ws-order {
+  flex: 1;
+}
+.ws-lesson .ws-order .action-tag {
+  width: auto;
+}
+.ws-corner-only {
+  position: absolute;
+  inset: 0 0 auto;
+  pointer-events: none !important;
+}
+.ws-corner-only > * {
+  pointer-events: auto;
+}
+.ws > .ws-hand {
+  position: absolute;
+  width: 0;
+  pointer-events: none;
+  animation: ws-drag 2.6s 0.9s ease-in-out infinite backwards;
+}
+.ws-hand svg {
+  width: 44px;
+  margin: -4px 0 0 -14px;
+  fill: #fff;
+  stroke: var(--night);
+  stroke-width: 2;
+  filter: drop-shadow(0 3px 5px rgb(5 14 30 / 0.5));
+}
+@keyframes ws-drag {
+  0% {
+    opacity: 0;
+    transform: scale(1.25);
+  }
+  12% {
+    opacity: 1;
+    transform: scale(1.25);
+  }
+  22% {
+    transform: scale(1);
+  }
+  72% {
+    opacity: 1;
+    transform: translate(var(--to-x), var(--to-y)) scale(1);
+  }
+  86%,
+  100% {
+    opacity: 0;
+    transform: translate(var(--to-x), var(--to-y)) scale(1.25);
+  }
+}
+
+/* The test bench. */
+.ws-dial {
+  position: relative;
+  width: 190px;
+  margin: 12px auto 4px;
+  color: var(--white);
+}
+.ws-dial svg {
+  display: block;
+  overflow: visible;
+}
+.ws-dial path {
+  fill: none;
+  stroke-width: 10;
+}
+.ws-dial-back {
+  stroke: var(--night-3);
+}
+.ws-dial-band {
+  stroke: var(--sky);
+  transition:
+    d 0.7s var(--land),
+    stroke 0.3s;
+}
+.ws-dial[data-state='bad'] .ws-dial-band {
+  stroke: var(--alarm);
+}
+.ws-dial[data-state='good'] .ws-dial-band {
+  stroke: var(--go);
+}
+.ws-dial-needle {
+  transform-origin: 60px 60px;
+  transition: rotate 0.8s var(--bounce);
+}
+.ws-dial .ws-dial-needle path {
+  fill: currentColor;
+}
+.ws-dial circle {
+  fill: currentColor;
+}
+.ws-dial-value {
+  margin-top: 4px;
+  text-align: center;
+  font-size: 30px;
+  font-weight: 750;
+  font-stretch: 115%;
+  line-height: 1.1;
+}
+.ws-console {
+  width: min(1080px, 100%);
+  gap: 20px;
+  padding: 14px 18px;
+}
+.ws-tests {
+  display: grid;
+  flex: none;
+  gap: 6px;
+  width: 176px;
+}
+.ws-tests button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 8px;
+  color: var(--mist);
+  font-weight: 600;
+  background: var(--night-2);
+}
+.ws-tests button:hover:not(:disabled) {
+  color: var(--white);
+}
+.ws-tests button[aria-selected='true'] {
+  color: var(--white);
+  background: var(--night-3);
+  box-shadow: inset 0 0 0 2px var(--sky);
+}
+.ws-machine {
+  flex: 1;
+  min-width: 0;
+  min-height: 128px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.ws-what {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+.ws-insure {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 12px;
+  cursor: pointer;
+}
+.ws-lever {
+  --at: 0.5;
+  --power: 0;
+  --left: 0;
+  --right: 0;
+  position: relative;
+  margin: 10px 0 2px;
+}
+.ws-rail {
+  position: relative;
+  height: 40px;
+  border-radius: 20px;
+  overflow: hidden;
+  background: linear-gradient(to right, var(--night-3) 72%, #6b3340 72%);
+}
+.ws-lever[data-both] .ws-rail {
+  background: linear-gradient(to right, #6b3340 14%, #24507a 14% 50%, #7a5230 50% 86%, #6b3340 86%);
+}
+/* How long it has been held. */
+.ws-fill {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: calc(var(--right) * 100%);
+  height: 6px;
+  background: var(--go);
+}
+.ws-lever[data-both] .ws-fill-right {
+  left: 50%;
+  width: calc(var(--right) * 50%);
+}
+.ws-fill-left {
+  right: 50%;
+  left: auto;
+  width: calc(var(--left) * 50%);
+}
+.ws-knob {
+  position: absolute;
+  top: 3px;
+  left: calc(var(--power) * (100% - 58px) + 3px);
+  width: 52px;
+  height: 34px;
+  border-radius: 17px;
+  background: var(--white);
+  box-shadow:
+    inset 0 -4px rgb(15 28 48 / 0.18),
+    0 2px 6px rgb(5 14 30 / 0.5);
+}
+.ws-knob::before {
+  content: '';
+  position: absolute;
+  inset: 10px 18px 12px;
+  border: solid var(--night-3);
+  border-width: 0 2px;
+}
+.ws-lever[data-both] .ws-knob {
+  left: calc(var(--at) * (100% - 58px) + 3px);
+}
+.ws-lever input {
+  position: absolute;
+  inset: 0 0 auto;
+  width: 100%;
+  height: 40px;
+  margin: 0;
+  opacity: 0;
+  cursor: grab;
+  touch-action: none;
+}
+.ws-lever input:active {
+  cursor: grabbing;
+}
+.ws-lever:has(input:focus-visible) .ws-rail {
+  outline: 3px solid var(--sky);
+  outline-offset: 2px;
+}
+.ws-lever:has(input:disabled) {
+  opacity: 0.45;
+}
+.ws-zones {
+  display: flex;
+  margin-top: 4px;
+  color: var(--mist);
+  font-size: 13px;
+  text-align: center;
+}
+.ws-zones span {
+  flex: 28;
+}
+.ws-zones .ws-wide {
+  flex: 72;
+}
+.ws-lever[data-both] .ws-zones span {
+  flex: 14;
+}
+.ws-lever[data-both] .ws-zones .ws-wide {
+  flex: 36;
+}
+.ws-zones [data-hard] {
+  color: var(--alarm);
+}
+
+/* Small windows: the console and the tray get lower. */
+@media (max-height: 760px) {
+  .ws-card {
+    height: 120px;
+  }
+  .ws-card img {
+    height: 58px;
+  }
+}
+@media (max-width: 1180px) {
+  .ws-row {
+    gap: 12px;
+    padding-right: 12px;
+  }
+  .ws-label {
+    width: 240px;
+  }
+}

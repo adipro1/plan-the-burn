@@ -1,0 +1,90 @@
+import { BODIES } from '../../data/company/bodies.ts';
+import { PARTS } from '../../data/company/parts.ts';
+import { priceOf, supplierOf, SUPPLIERS } from '../../game/company/shop.ts';
+import type { Draft, Supplier } from '../../game/company/state.ts';
+import { partText, supplierText } from '../../text/agency.ts';
+import { workshopText } from '../../text/workshop.ts';
+import { kg, million, watts } from '../format.ts';
+import { SideButton } from '../MainButton.tsx';
+import { useCompany } from '../agency/parts.tsx';
+import { Sign } from './pieces.tsx';
+import { weightOf } from './Tray.tsx';
+
+const text = workshopText.part;
+
+/** The part that the player has clicked: what it is, who makes it, and how to take it off. */
+export function PartPanel({
+  draft,
+  spot,
+  onSupplier,
+  onAll,
+  onOff,
+  onClose,
+}: {
+  draft: Draft;
+  spot: string;
+  onSupplier: (supplier: Supplier) => void;
+  onAll: () => void;
+  onOff: () => void;
+  onClose: () => void;
+}) {
+  const company = useCompany();
+  const key = spot === 'body' ? draft.body : draft.parts[spot];
+  if (!key) return null;
+  const { name, text: about } = partText(key);
+  const part = PARTS[key];
+  const body = BODIES[key];
+  const now = supplierOf(draft.suppliers, spot);
+  const stored = company.stock.some((item) => item.part === key && item.craft === null);
+  const facts: [string, string][] = [[text.weight, kg(weightOf(key))]];
+  if (part && part.uses > 0) facts.push([text.uses, watts(part.uses)]);
+  if (part?.makes) facts.push([text.makes, watts(part.makes)]);
+  if (part?.stores) facts.push([text.stores, `${String(part.stores)} Wh`]);
+  if (body) facts.push([text.carries, kg(body.limit)]);
+  return (
+    <section key={key} className="ws-part land-sheet drawer" aria-label={name}>
+      <header>
+        <h2 className="text-lg">{name}</h2>
+        <button type="button" aria-label={text.done} onClick={onClose} className="round-button">
+          <Sign name="close" className="size-4" />
+        </button>
+      </header>
+      <p className="text-muted">{about}</p>
+      <p className="mt-2">{facts.map(([fact, value]) => `${fact} ${value}`).join(', ')}</p>
+      {stored ? (
+        <p className="mt-4">{text.stored}</p>
+      ) : (
+        <fieldset className="ws-suppliers">
+          <legend>{text.from}</legend>
+          {(Object.keys(SUPPLIERS) as Supplier[]).map((supplier) => {
+            const { days, faults } = SUPPLIERS[supplier];
+            return (
+              <label key={supplier}>
+                <input
+                  type="radio"
+                  name="supplier"
+                  checked={now === supplier}
+                  onChange={() => onSupplier(supplier)}
+                />
+                <b>{supplierText(supplier).name}</b>
+                <b>{million(priceOf(key, supplier))}</b>
+                <span data-risk={faults > 1.1 ? 'high' : faults < 0.9 ? 'low' : undefined}>
+                  {workshopText.risk(faults)}
+                </span>
+                <span>{workshopText.days(days)}</span>
+              </label>
+            );
+          })}
+        </fieldset>
+      )}
+      <footer>
+        {spot !== 'body' && <SideButton onClick={onOff}>{text.off}</SideButton>}
+        {!stored && (
+          <button type="button" onClick={onAll} className="ws-link">
+            {text.all}
+          </button>
+        )}
+      </footer>
+    </section>
+  );
+}

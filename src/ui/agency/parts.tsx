@@ -32,7 +32,12 @@ export function FollowButton({ step }: { step: Step }) {
   if (screen && (areasOf(company).includes(screen) || screen === 'people'))
     return (
       <MainButton
-        onClick={() => open(screen, step.kind === 'design' ? { designing: step.contract } : {})}
+        onClick={() =>
+          open(screen, {
+            ...(step.kind === 'design' && { designing: step.contract }),
+            ...(step.kind === 'finish' && { bench: step.craft }),
+          })
+        }
       >
         {stepText(step).button}
       </MainButton>

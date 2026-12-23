@@ -54,6 +54,8 @@ import { answerClicks, play } from './effects.ts';
 import { Face } from './Face.tsx';
 import { Icon } from './Icon.tsx';
 import { Talk } from './Talk.tsx';
+import { workshopNow } from '../workshop/place.ts';
+import { WorkshopScreen } from '../workshop/WorkshopScreen.tsx';
 import { FollowButton, More, SCREENS, Sheet, WorkBar } from './parts.tsx';
 
 /** The rented rocket lets go here at the highest. A satellite climbs further by itself, km. */
@@ -318,6 +320,8 @@ function Land({ stage, company }: { stage: LandStage; company: Company }) {
   useEffect(() => {
     if (first) watch(stage);
   }, [first, stage]);
+  const inWorkshop = alert ? null : workshopNow(state);
+  if (inWorkshop) return <WorkshopScreen key={inWorkshop.kind} stage={stage} what={inWorkshop} />;
   return (
     <>
       <Hud company={company} />

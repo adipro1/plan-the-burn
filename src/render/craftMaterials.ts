@@ -16,7 +16,7 @@ const LOOKS: Record<
   'silver foil': [0xe0e1e4, 0.31, 1, 0.9, 3.1],
   // The player's satellite is seen from close by, where deep creases would only flicker.
   'calm gold foil': [0xf3b256, 0.42, 0.9, 0.16, 1.7],
-  'calm silver foil': [0xd3d8e0, 0.5, 0.8, 0.12, 1.7],
+  'calm silver foil': [0xffffff, 0.52, 0.92, 0.2, 2.4],
   'craft paint': [0xf0efea, 0.45, 0, 0.006, 1],
   carbon: [0x17171a, 0.5, 0, 0.03, 5],
   steel: [0xa5a39e, 0.34, 1, 0.04, 3],

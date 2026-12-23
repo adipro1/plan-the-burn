@@ -1,0 +1,350 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { RefObject } from 'react';
+import { BODIES } from '../../data/company/bodies.ts';
+import { findMission } from '../../data/company/missions.ts';
+import { progress } from '../../game/company/contracts.ts';
+import { check, helpers, needsOf, type Check, type Needs } from '../../game/company/design.ts';
+import {
+  choicesFor,
+  draftOf,
+  isKnown,
+  keepDraft,
+  withPart,
+  withSupplier,
+} from '../../game/company/draft.ts';
+import { hallLimit } from '../../game/company/land.ts';
+import { supplierOf } from '../../game/company/shop.ts';
+import type { Contract, Draft } from '../../game/company/state.ts';
+import type { LandStage } from '../../render/land/LandStage.ts';
+import { allOf, doIt, open, useAgency } from '../../state/agencyStore.ts';
+import { changeText, lessonText, problemText, refusalText } from '../../text/agency.ts';
+import { workshopText as text } from '../../text/workshop.ts';
+import { kg, metresPerSecond, million, watts } from '../format.ts';
+import { MainButton } from '../MainButton.tsx';
+import { Steps } from '../agency/Lesson.tsx';
+import { play } from '../agency/effects.ts';
+import { jobName } from '../agency/names.ts';
+import { useCompany } from '../agency/parts.tsx';
+import { buildDesign, freshName, priceOfPlan } from '../agency/plan.ts';
+import { Gauge, Says } from './pieces.tsx';
+import { PartPanel } from './PartPanel.tsx';
+import { type Choice, Tray } from './Tray.tsx';
+import { useDrag } from './useDrag.ts';
+import { Corner, Label, usePatchOnCrate } from './WorkshopScreen.tsx';
+
+/** The three parts of the first satellite, in the order in which Toni asks for them. */
+const FIRST: readonly Choice[] = [
+  { spot: 'antenna', key: 'rod-antenna' },
+  { spot: 'battery', key: 'small-battery' },
+  { spot: 'panels', key: 'fixed-panels' },
+];
+
+/** Builds a satellite for one job: parts from the tray snap onto the body on the stand. */
+export function Build({ stage, contract }: { stage: LandStage; contract: Contract }) {
+  const company = useCompany();
+  const lesson = company.reports.length === 0;
+  const why = useAgency((s) => s.why);
+  const needs = useMemo(() => needsOf(contract.mission), [contract.mission]);
+  const draft = draftOf(company, contract);
+  const [chosen, setChosen] = useState<string | null>(null);
+  const { workshop } = stage;
+
+  const choices: readonly Choice[] = lesson ? FIRST : choicesFor(company, contract.mission, draft);
+  const fitted = ({ spot, key }: Choice) =>
+    (spot === 'body' ? draft.body : draft.parts[spot]) === key;
+  const next = lesson ? choices.find((one) => !fitted(one)) : undefined;
+  const numbers = check(draft, needs, company);
+  const [problem] = numbers.problems;
+  const marked = next
+    ? [next.key]
+    : problem
+      ? helpers(problem.change).filter((key) => choices.some((one) => one.key === key))
+      : [];
+
+  const keep = useCallback(
+    (change: (draft: Draft) => Draft) => {
+      const { company: now } = useAgency.getState();
+      if (now) doIt(keepDraft(contract.id, change(draftOf(now, contract))));
+    },
+    [contract],
+  );
+  const { ghost, dragged, begin } = useDrag(stage, (spot, key, stays) => {
+    if (stays) keep((now) => (now.parts[spot] === key ? now : withPart(now, spot, key)));
+    else if (chosen === spot && spot !== 'body') {
+      keep((now) => (now.parts[spot] === key ? withPart(now, spot, null) : now));
+      setChosen(null);
+    }
+  });
+  const fit = (choice: Choice) => {
+    if (fitted(choice)) {
+      play('tap');
+      setChosen(chosen === choice.spot ? null : choice.spot);
+      return;
+    }
+    play('grab');
+    workshop.hint(null, null);
+    keep((now) => withPart(now, choice.spot, choice.key));
+  };
+
+  // The room shows what the draft says.
+  const shown = JSON.stringify([draft.body, draft.parts]);
+  const cargo = needs.cargo !== undefined;
+  const fresh = useRef(true);
+  useEffect(() => {
+    const [body, parts] = JSON.parse(shown) as [string, Record<string, string>];
+    if (fresh.current) workshop.clear();
+    workshop.tell({ test: null });
+    workshop.show({ body, parts, cargo }, fresh.current);
+    fresh.current = false;
+  }, [workshop, shown, cargo, fresh]);
+  useEffect(() => {
+    workshop.tell({ chosen });
+    return () => {
+      workshop.tell({ chosen: null });
+    };
+  }, [workshop, chosen]);
+  const wanted = marked.filter((key) => {
+    const spot = choices.find((one) => one.key === key)?.spot;
+    return spot !== undefined && spot !== 'body' && draft.parts[spot] === undefined;
+  });
+  const ghosts = wanted.slice(0, 1).join();
+  useEffect(() => {
+    workshop.tell({ wanted: ghosts ? [ghosts] : [] });
+    return () => {
+      workshop.tell({ wanted: [] });
+    };
+  }, [workshop, ghosts]);
+  useEffect(() => {
+    const onPick = (spot: string | null) => {
+      if (lesson) return;
+      play('tap');
+      setChosen((now) => (now === spot ? null : spot));
+    };
+    workshop.tell({ onPick });
+    return () => {
+      workshop.tell({ onPick: () => undefined });
+    };
+  }, [workshop, lesson]);
+  usePatchOnCrate(stage, contract.mission);
+
+  const bill = priceOfPlan(company, draft, draft.suppliers);
+  const poor = bill.total > company.money;
+  const order = () => {
+    const made = buildDesign(draft, freshName(company, contract), contract.id, draft.suppliers);
+    if (doIt(allOf(made, keepDraft(contract.id, null)))) open(null);
+  };
+  const tray = (
+    <Tray
+      stage={stage}
+      choices={choices}
+      fitted={fitted}
+      marked={marked}
+      locked={
+        lesson ? choices.filter((one) => one !== next && !fitted(one)).map(({ key }) => key) : []
+      }
+      chosen={chosen}
+      onGrab={(spot, key, x, y) => begin(spot, key, x, y, false)}
+      onClick={(choice) => !(lesson && fitted(choice)) && fit(choice)}
+      dragged={dragged}
+    />
+  );
+  const picture = <img ref={ghost} alt="" className="ws-ghost" draggable={false} />;
+
+  if (lesson) {
+    const [line, button] = next
+      ? (lessonText.design.parts[next.spot] ?? ['', ''])
+      : [lessonText.design.done, lessonText.design.order(million(bill.total))];
+    return (
+      <>
+        <div className="ws-corner-only">
+          <Corner />
+        </div>
+        <section className="guide ws-bottom ws-lesson land-sheet" aria-live="polite">
+          <Steps step="design" />
+          <div className="ws-row">
+            {tray}
+            <div className="ws-order">
+              <h1 className="text-xl">{line}</h1>
+              <p className="text-muted">{text.lesson[next?.spot ?? 'done']}</p>
+              {why && <p className="text-danger">{refusalText(why)}</p>}
+              <div className="mt-3">
+                <MainButton onClick={next ? () => fit(next) : order}>{button}</MainButton>
+              </div>
+            </div>
+          </div>
+        </section>
+        {next && <Hand key={next.key} stage={stage} choice={next} busy={dragged} />}
+        {picture}
+      </>
+    );
+  }
+
+  const { done, needed } = progress(company, findMission(contract.mission));
+  const rest = (contract.pay - contract.paid) / Math.max(1, needed - done);
+  const again = isKnown(company, contract, draft);
+  const left = contract.deadline === null ? '' : text.job.left(contract.deadline - company.day);
+  return (
+    <>
+      <Label
+        mission={contract.mission}
+        title={jobName(contract)}
+        about={[left, text.job.pays(million(rest))].filter(Boolean).join(', ')}
+      >
+        <Gauges numbers={numbers} draft={draft} needs={needs} most={hallLimit(company)} />
+        {needs.cargo && (
+          <p className="mt-3 text-sm text-muted">{text.job.client(kg(needs.cargo.mass))}</p>
+        )}
+      </Label>
+      <Corner />
+      {chosen !== null && (
+        <PartPanel
+          draft={draft}
+          spot={chosen}
+          onSupplier={(supplier) => keep((now) => withSupplier(now, chosen, supplier))}
+          onAll={() =>
+            keep((now) => {
+              const supplier = supplierOf(now.suppliers, chosen);
+              const spots = ['body', ...Object.keys(now.parts)];
+              return {
+                ...now,
+                suppliers: Object.fromEntries(spots.map((spot) => [spot, supplier])),
+              };
+            })
+          }
+          onOff={() => {
+            keep((now) => withPart(now, chosen, null));
+            setChosen(null);
+          }}
+          onClose={() => setChosen(null)}
+        />
+      )}
+      <div className="ws-bottom">
+        {why ? (
+          <Says mood="worried" bad>
+            {refusalText(why)}
+          </Says>
+        ) : problem ? (
+          <Says mood={Object.keys(draft.parts).length > 0 ? 'worried' : 'calm'}>
+            {Object.keys(draft.parts).length === 0
+              ? text.empty
+              : `${problemText(problem.problem)} ${changeText(problem.change)}`}
+          </Says>
+        ) : poor ? (
+          <Says mood="worried" bad>
+            {text.short(million(bill.total), million(company.money))}
+          </Says>
+        ) : (
+          <Says mood="happy">{again ? text.again : text.fits(bill.days)}</Says>
+        )}
+        <div className="ws-row land-sheet">
+          {tray}
+          <div className="ws-order">
+            <MainButton onClick={order} disabled={problem !== undefined || poor}>
+              {(again ? text.buildAgain : text.build)(million(bill.total))}
+            </MainButton>
+          </div>
+        </div>
+      </div>
+      {picture}
+    </>
+  );
+}
+
+function Gauges({
+  numbers: { mass, power, battery, deltaV },
+  draft,
+  needs,
+  most,
+}: {
+  numbers: Check;
+  draft: Draft;
+  needs: Needs;
+  /** kg that the hall can lift. */
+  most: number;
+}) {
+  const limit = Math.min(BODIES[draft.body]?.limit ?? 0, most);
+  const { of, needs: asks, weight, day, night, fuel } = text.gauges;
+  return (
+    <div className="ws-gauges">
+      <Gauge
+        sign="weight"
+        name={weight}
+        value={of(String(Math.round(mass)), kg(limit))}
+        share={mass / limit}
+        state={mass > limit ? 'bad' : 'good'}
+      />
+      <Gauge
+        sign="day"
+        name={day}
+        value={
+          power.makes > 0
+            ? of(String(Math.round(power.uses)), watts(Math.round(power.makes)))
+            : asks(watts(Math.round(power.uses)))
+        }
+        share={power.makes > 0 ? power.uses / power.makes : 0}
+        state={power.makes === 0 ? 'open' : power.uses > power.makes ? 'bad' : 'good'}
+      />
+      <Gauge
+        sign="night"
+        name={night}
+        value={
+          battery.has > 0
+            ? of(String(Math.round(battery.needs)), `${String(Math.round(battery.has))} Wh`)
+            : asks(`${String(Math.round(battery.needs))} Wh`)
+        }
+        share={battery.has > 0 ? battery.needs / battery.has : 0}
+        state={battery.has === 0 ? 'open' : battery.needs > battery.has ? 'bad' : 'good'}
+      />
+      {needs.deltaV > 0 && (
+        <Gauge
+          sign="fuel"
+          name={fuel}
+          value={
+            deltaV > 0
+              ? of(String(Math.round(deltaV)), metresPerSecond(needs.deltaV))
+              : asks(metresPerSecond(needs.deltaV))
+          }
+          share={deltaV / needs.deltaV}
+          state={deltaV === 0 ? 'open' : deltaV < needs.deltaV ? 'bad' : 'good'}
+        />
+      )}
+    </div>
+  );
+}
+
+/** A hand that shows once, twice, again and again how a card is dragged to its place. */
+function Hand({
+  stage,
+  choice: { spot, key },
+  busy,
+}: {
+  stage: LandStage;
+  choice: Choice;
+  busy: RefObject<boolean>;
+}) {
+  const hand = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const place = () => {
+      const element = hand.current;
+      const card = document.querySelector(`[data-part="${key}"]`)?.getBoundingClientRect();
+      if (!element || !card) return;
+      const to = stage.workshop.screenOf(spot, key);
+      const from = { x: card.left + card.width / 2, y: card.top + card.height * 0.4 };
+      element.style.left = `${String(from.x)}px`;
+      element.style.top = `${String(from.y)}px`;
+      element.style.setProperty('--to-x', `${String(to.x - from.x)}px`);
+      element.style.setProperty('--to-y', `${String(to.y - from.y)}px`);
+      element.hidden = busy.current;
+    };
+    const timer = setInterval(place, 250);
+    place();
+    return () => clearInterval(timer);
+  }, [stage, spot, key, busy]);
+  return (
+    <div ref={hand} className="ws-hand" aria-hidden="true">
+      <svg viewBox="0 0 40 44">
+        <path d="M14 26V8a3.500 3.500 0 017 0v11l10 2.500c3 .8 4.500 3 4 6l-1.500 8c-.6 3.500-3 5.500-6.500 5.500h-6c-2.500 0-4.500-1-6-3l-8-10.500c-2-3 1.500-6 4-4z" />
+      </svg>
+    </div>
+  );
+}

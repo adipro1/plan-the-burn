@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { BUILDINGS } from '../../data/company/buildings.ts';
 import { FIRST_MISSION, findMission } from '../../data/company/missions.ts';
 import { HOME } from '../../data/land.ts';
@@ -9,7 +8,6 @@ import {
   hireFirstTeam,
   type Lesson as LessonStep,
   lessonOf,
-  openJobs,
 } from '../../game/company/guide.ts';
 import { placeBuilding } from '../../game/company/land.ts';
 import type { Company } from '../../game/company/state.ts';
@@ -18,8 +16,6 @@ import { leaderName, lessonText as text, refusalText } from '../../text/agency.t
 import { MainButton } from '../MainButton.tsx';
 import { million } from '../format.ts';
 import { Badge } from './Badge.tsx';
-import { buildDesign, freshName, priceOfPlan } from './plan.ts';
-import { SatelliteDrawing } from './SatelliteDrawing.tsx';
 import { useCompany, WorkBar } from './parts.tsx';
 import { Talk } from './Talk.tsx';
 
@@ -39,11 +35,9 @@ export const buildHall = () => doIt(placeBuilding('hall', HOME.hall));
 /** The first satellite: one task at a time, and nothing else on the screen. */
 export function Lesson() {
   const company = useCompany();
-  const screen = useAgency((s) => s.screen);
   const why = useAgency((s) => s.why);
   const step = lessonOf(company);
   if (!step) return null;
-  if (step === 'design' && screen === 'craft') return <FirstDesign />;
   return (
     <section key={step} className="guide land-sheet pops" aria-live="polite">
       <Steps step={step} />
@@ -53,7 +47,7 @@ export function Lesson() {
   );
 }
 
-function Steps({ step }: { step: LessonStep }) {
+export function Steps({ step }: { step: LessonStep }) {
   const now = PLACE_IN_LIST[step];
   return (
     <ol className="guide-steps">
@@ -168,52 +162,5 @@ function Wait({ name, left }: { name: string; left: number }) {
     <Talk title={name}>
       <WorkBar name={name} left={left} />
     </Talk>
-  );
-}
-
-const ORDER = ['antenna', 'battery', 'panels'] as const;
-const PARTS = { antenna: 'rod-antenna', battery: 'small-battery', panels: 'fixed-panels' };
-
-/** Three clicks on the drawing, and each one adds a part. */
-function FirstDesign() {
-  const company = useCompany();
-  const why = useAgency((s) => s.why);
-  const [parts, setParts] = useState<Record<string, string>>({});
-  const spot = ORDER.find((one) => parts[one] === undefined) ?? null;
-  const plan = { body: 'small-satellite', parts };
-  const { total } = priceOfPlan(company, plan, 'standard');
-  const fit = () => {
-    if (spot) setParts({ ...parts, [spot]: PARTS[spot] });
-  };
-  const order = () => {
-    const [contract] = openJobs(company);
-    if (contract && doIt(buildDesign(plan, freshName(company, contract), contract.id, 'standard')))
-      open(null);
-  };
-  const [line, button] = spot
-    ? (text.design.parts[spot] ?? ['', ''])
-    : [text.design.done, text.design.order(million(total))];
-  return (
-    <section className="guide land-sheet" aria-live="polite">
-      <Steps step="design" />
-      <div className="blueprint px-20 pt-5 pb-4">
-        <SatelliteDrawing
-          parts={parts}
-          spots={ORDER}
-          chosen={null}
-          now={spot}
-          onChoose={(chosen) => chosen === spot && fit()}
-        />
-      </div>
-      <div className="flex min-h-21 items-center justify-between gap-6 px-6 py-4">
-        <div>
-          <h1 className="text-xl font-medium">{line}</h1>
-          {why && <p className="text-danger">{refusalText(why)}</p>}
-        </div>
-        <span className="shrink-0">
-          <MainButton onClick={spot ? fit : order}>{button}</MainButton>
-        </span>
-      </div>
-    </section>
   );
 }

@@ -39,6 +39,8 @@ interface AgencyState {
   placing: BuildingKind | null;
   /** The contract that is being designed for. */
   designing: number | null;
+  /** The craft on the test bench. */
+  bench: number | null;
   /** Why the last action was not possible. */
   why: string | null;
   /** The craft whose rocket flies next. Time waits for the player's decision. */
@@ -58,6 +60,7 @@ export const useAgency = create<AgencyState>()(() => ({
   plot: null,
   placing: null,
   designing: null,
+  bench: null,
   why: null,
   launchDay: null,
   after: null,
@@ -152,8 +155,8 @@ export const allOf =
     return null;
   };
 
-/** Flights and empty accounts have cards of their own, and the guide speaks of finished things. */
-const QUIET = ['money-gone', 'craft-ready'];
+/** Flights, empty accounts and tests show themselves, and the guide speaks of finished things. */
+const QUIET = ['money-gone', 'craft-ready', 'test-done'];
 const isAlert = ({ stop, kind, values }: Notice) =>
   stop && !kind.startsWith('flight-') && !QUIET.includes(kind) && values['building'] !== 'hall';
 
@@ -185,7 +188,15 @@ export function closeAlert(notice: Notice): void {
 }
 
 export function open(screen: Screen | null, more: Partial<AgencyState> = {}): void {
-  useAgency.setState({ screen, why: null, designing: null, plot: null, placing: null, ...more });
+  useAgency.setState({
+    screen,
+    why: null,
+    designing: null,
+    bench: null,
+    plot: null,
+    placing: null,
+    ...more,
+  });
 }
 
 /** Whether time passes now. It waits while the player plans or has something to decide. */

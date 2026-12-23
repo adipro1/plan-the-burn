@@ -60,6 +60,9 @@ export class LandStage {
   readonly workshop = new Workshop();
   /** Whether the player wants to be in the workshop. The picture follows with a short fade. */
   inWorkshop = false;
+  goToWorkshop(on: boolean): void {
+    this.inWorkshop = on;
+  }
   readonly #camera = new PerspectiveCamera(32, 1, 2, 700000);
   readonly #now: View = { ...OVERVIEW, look: OVERVIEW.look.clone() };
   /** Where the camera is going. */

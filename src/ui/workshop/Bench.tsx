@@ -1,0 +1,241 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { needsOf } from '../../game/company/design.ts';
+import { act } from '../../game/company/engine.ts';
+import { launch, launchOffer } from '../../game/company/flight.ts';
+import type { Craft, TestKind, TestResult, TestStrength } from '../../game/company/state.ts';
+import { runTest, successRange, testOffer, TESTS } from '../../game/company/workshop.ts';
+import type { LandStage } from '../../render/land/LandStage.ts';
+import { doIt, open, useAgency } from '../../state/agencyStore.ts';
+import { faultText, partText, refusalText } from '../../text/agency.ts';
+import { workshopText } from '../../text/workshop.ts';
+import { million, percent } from '../format.ts';
+import { MainButton, SideButton } from '../MainButton.tsx';
+import { play } from '../agency/effects.ts';
+import { craftName } from '../agency/names.ts';
+import { useCompany } from '../agency/parts.tsx';
+import { Lever } from './Lever.tsx';
+import { Dial, Says, Sign } from './pieces.tsx';
+import { Corner, Label, usePatchOnCrate } from './WorkshopScreen.tsx';
+
+const text = workshopText.bench;
+const whole = (share: number) => percent(Math.round(share * 100) / 100);
+/** Milliseconds between two parts that come loose, and before the crew picks everything up. */
+const NEXT_CRACK = 420;
+const PICK_UP = 2600;
+
+/** A finished satellite on the test bench: shake it, heat it, or send it off as it is. */
+export function Bench({ stage, craft }: { stage: LandStage; craft: Craft }) {
+  const company = useCompany();
+  const why = useAgency((s) => s.why);
+  const { workshop } = stage;
+  const mission = company.contracts.find((one) => one.id === craft.contract)?.mission ?? null;
+  const design = company.designs.find((one) => one.id === craft.design);
+  const tests = (Object.keys(TESTS) as TestKind[]).filter(
+    (one) => testOffer(company, craft, one) !== 'nothing-to-fire',
+  );
+  const isOpen = (one: TestKind) =>
+    !craft.tests.includes(one) && typeof testOffer(company, craft, one) !== 'string';
+  const [test, setTest] = useState<TestKind>(() => tests.find(isOpen) ?? tests[0] ?? 'shaking');
+  const [insured, setInsured] = useState(false);
+  /** While parts lie on the floor, the next test has to wait. */
+  const [mess, setMess] = useState(false);
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+
+  const parts = design && JSON.stringify([design.body, design.parts]);
+  const cargo = mission !== null && needsOf(mission).cargo !== undefined;
+  useEffect(() => {
+    if (!parts) return undefined;
+    const [body, fitted] = JSON.parse(parts) as [string, Record<string, string>];
+    workshop.clear();
+    workshop.tell({ wanted: [] });
+    workshop.show({ body, parts: fitted, cargo }, true);
+    const running = timers.current;
+    return () => {
+      for (const timer of running) clearTimeout(timer);
+      workshop.repair();
+      workshop.tell({ test: null });
+    };
+  }, [workshop, parts, cargo]);
+  const done = craft.tests.includes(test);
+  const offer = testOffer(company, craft, test);
+  const locked = !done && typeof offer === 'string';
+  const machine = done || locked ? null : test;
+  useEffect(() => {
+    // The heat lamps go only when everything has cooled down and the crew is through.
+    if (machine) workshop.tell({ test: machine });
+    else {
+      const timer = setTimeout(() => {
+        workshop.tell({ test: null });
+      }, PICK_UP);
+      return () => clearTimeout(timer);
+    }
+    return undefined;
+  }, [workshop, machine]);
+  usePatchOnCrate(stage, mission);
+
+  const run = (how: TestStrength) => {
+    if (!doIt(runTest(craft.id, test, how))) return play('wrong');
+    const after = useAgency.getState().company?.crafts.find((one) => one.id === craft.id);
+    const result = after?.lastTest;
+    if (!result) return undefined;
+    const loose = [
+      ...result.found.map(({ part }) => part),
+      ...(result.broke ? [result.broke] : []),
+    ];
+    if (loose.length === 0) return play('confirm');
+    setMess(true);
+    loose.forEach((part, i) => {
+      const fall = () => {
+        workshop.breakOff(part, result.test);
+        play('crack');
+      };
+      timers.current.push(setTimeout(fall, i * NEXT_CRACK));
+    });
+    const tidy = () => {
+      workshop.repair();
+      setMess(false);
+    };
+    timers.current.push(setTimeout(tidy, loose.length * NEXT_CRACK + PICK_UP));
+    return undefined;
+  };
+
+  const [low, high] = successRange(company, craft);
+  const last = company.reports.findLast((report) => report.outcome === 'lost')?.test;
+  const costs = launchOffer(company, craft);
+  const price = costs.launch + costs.control + (insured ? costs.insurance : 0);
+  const send = useMemo(() => launch(craft.id, { insured }), [craft.id, insured]);
+  const answer = act(company, send);
+  const repairing = craft.stage === 'testing';
+  const left = Math.max(1, (craft.until ?? company.day) - company.day);
+  const paid = typeof offer !== 'string' && offer.price <= company.money;
+
+  let says: string = craft.tests.length === tests.length ? text.allDone : text.ready;
+  if (craft.lastTest) says = tell(craft.lastTest);
+  if (why) says = refusalText(why);
+  else if (!repairing && !answer.ok) {
+    says =
+      answer.why === 'not-enough-money'
+        ? workshopText.short(million(price), million(company.money))
+        : refusalText(answer.why);
+  }
+  const bad = why !== null || (!repairing && !answer.ok);
+
+  return (
+    <>
+      <Label mission={mission} title={craftName(company, craft)} about={text.title}>
+        <Dial low={low} high={high} label={whole((low + high) / 2)} />
+        <p className="text-center">{text.chance}</p>
+        <p className="text-center text-sm text-muted">{text.between(whole(low), whole(high))}</p>
+      </Label>
+      <Corner />
+      <div className="ws-bottom">
+        <Says mood={bad ? 'worried' : craft.lastTest?.broke ? 'worried' : 'happy'} bad={bad}>
+          {says}
+        </Says>
+        <div className="ws-row ws-console land-sheet">
+          <div className="ws-tests" role="tablist">
+            {tests.map((one) => {
+              const [over, shut] = [craft.tests.includes(one), !isOpen(one)];
+              return (
+                <button
+                  key={one}
+                  type="button"
+                  role="tab"
+                  aria-selected={one === test}
+                  disabled={mess}
+                  onClick={() => setTest(one)}
+                >
+                  <span>{text.tests[one]}</span>
+                  {over ? (
+                    <Sign name="tick" className="size-5 text-go" />
+                  ) : shut ? (
+                    <Sign name="lock" />
+                  ) : null}
+                </button>
+              );
+            })}
+          </div>
+          <div className="ws-machine">
+            {locked ? (
+              <>
+                <p className="font-medium">{text.lockedBy[test]}</p>
+                <p className="text-muted">{last === test ? text.lastTime : text.finds[test]}</p>
+                <div className="mt-2">
+                  <SideButton onClick={() => open('build')}>{text.buildCentre}</SideButton>
+                </div>
+              </>
+            ) : done ? (
+              <>
+                <p className="font-medium">{text.done}</p>
+                <p className="text-muted">{text.finds[test]}</p>
+              </>
+            ) : (
+              <>
+                <p className="ws-what">
+                  <span className="font-medium">{text.pull[test]}</span>
+                  {typeof offer !== 'string' && (
+                    <span className="text-muted">
+                      {text.price(million(offer.price), workshopText.days(offer.days))}
+                    </span>
+                  )}
+                </p>
+                <Lever key={test} stage={stage} test={test} disabled={!paid || mess} onDone={run} />
+                <p className="text-sm text-muted">
+                  {!paid && typeof offer !== 'string'
+                    ? text.tooDear(million(offer.price))
+                    : last === test
+                      ? text.lastTime
+                      : text.hard}
+                </p>
+              </>
+            )}
+          </div>
+          <div className="ws-order">
+            {repairing ? (
+              <>
+                <p className="mb-2">{text.repairs(workshopText.days(left))}</p>
+                <MainButton
+                  disabled={mess}
+                  onClick={() => {
+                    open(null);
+                    useAgency.setState({ running: true });
+                  }}
+                >
+                  {text.wait}
+                </MainButton>
+              </>
+            ) : (
+              <>
+                <label className="ws-insure">
+                  <input
+                    type="checkbox"
+                    className="tick"
+                    checked={insured}
+                    onChange={(event) => setInsured(event.target.checked)}
+                  />
+                  <span>
+                    {text.insure(million(costs.insurance))}
+                    <span className="block text-sm text-muted">
+                      {text.payout(million(costs.payout))}
+                    </span>
+                  </span>
+                </label>
+                <MainButton disabled={!answer.ok} onClick={() => doIt(send) && open(null)}>
+                  {text.launch(million(price))}
+                </MainButton>
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}
+
+/** What the last test has shown, in one breath. */
+function tell({ found, broke, test }: TestResult): string {
+  const lines: string[] = [];
+  if (found.length > 0) lines.push(text.fixed(found.map(({ kind }) => faultText(kind)).join(' ')));
+  if (broke) lines.push((test === 'shaking' ? text.broke : text.brokeHeat)(partText(broke).name));
+  return lines.length > 0 ? lines.join(' ') : text.nothing;
+}

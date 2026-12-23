@@ -90,6 +90,11 @@ interface Placed {
   smokes: number;
 }
 
+/** What the screen can set at any time. Each entry is explained at the field with its name. */
+export type Orders = Partial<
+  Pick<Workshop, 'chosen' | 'wanted' | 'test' | 'level' | 'onSeat' | 'onPick' | 'onPull'>
+>;
+
 /** The room in which the player builds and tests a satellite with their own hands. */
 export class Workshop {
   /** Whether it is drawn instead of the land. */
@@ -326,6 +331,14 @@ export class Workshop {
     this.hold(x, y);
   }
 
+  /** The screen says what it wants to know and to show. */
+  tell(orders: Orders): void {
+    Object.assign(this, orders);
+  }
+
+  /** What sits in a spot now. */
+  keyAt = (spot: string): string | undefined => this.#placed.get(spot)?.key;
+
   /** The hand moves to a point of the page. Returns whether the part would snap in there. */
   hold(x: number, y: number): boolean {
     const held = this.#held;
@@ -343,6 +356,8 @@ export class Workshop {
     const held = this.#held;
     if (!held) return false;
     this.#held = null;
+    const replaced = this.#placed.get(held.spot);
+    if (replaced) replaced.holder.visible = true;
     this.#turnRest = this.#near && ON_THE_BACK.has(held.spot) ? 1.6 : 0.01;
     this.hint(null, null);
     if (this.#near) {
@@ -658,7 +673,7 @@ export class Workshop {
     // The satellite with both wings always fits between the panels.
     const free = Math.max(1, height - top - below);
     const room = Math.max(1, width - left - right);
-    const need = Math.max(3.15 / free, 4.3 / room) * height;
+    const need = Math.max(3.08 / free, 4.3 / room) * height;
     camera.fov = (2 * Math.atan(need / 2 / EYE.far) * 180) / Math.PI;
     camera.position.set(0, EYE.height + 0.35, EYE.far);
     camera.lookAt(0, 1.72, 0);
@@ -712,6 +727,9 @@ export class Workshop {
   /** A held part follows the hand, and is drawn to its seat when it is near. */
   #carry(held: Placed): void {
     this.#moving = Math.max(this.#moving, 0.2);
+    // The part that it would replace makes room.
+    const old = this.#placed.get(held.spot);
+    if (old) old.holder.visible = !this.#near;
     if (this.#near) {
       held.aim.set(0, 0, 0);
       held.aimScale = 1;
