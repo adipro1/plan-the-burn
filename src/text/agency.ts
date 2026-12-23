@@ -120,55 +120,98 @@ export function noticeText({ kind, values }: Notice): { title: string; text: str
 }
 
 const waits = {
-  works: 'The builders are at work. Let time run.',
-  parts: 'The parts are on their way. Let time run.',
-  assembly: 'Your team is building the satellite. Let time run.',
-  test: 'The test is running. Let time run.',
-  rocket: 'The satellite is on its way to the rocket. Let time run.',
+  works: 'The builders are at work',
+  parts: 'The parts are on their way',
+  assembly: 'Your crew is building the satellite',
+  test: 'The test is running',
+  rocket: 'The satellite is on its way to the rocket',
 } as const;
 
 /** The one line that says what to do next, and the button beside it. */
-export function stepText(step: Step): { text: string; button: string | null } {
+export function stepText(step: Step): { text: string; about?: string; button: string | null } {
   switch (step.kind) {
     case 'build': {
-      const why: Record<string, string> = {
-        hall: 'Everything starts with a place to build spacecraft.',
-        office: 'An office makes room for more people.',
-        lab: 'A lab lets you research better parts.',
+      const why: Record<string, [string, string]> = {
+        hall: ['Build your assembly hall', 'This is where satellites are put together.'],
+        office: ['Build an office', 'Your crew is full. An office makes room for six more people.'],
+        lab: ['Build a research lab', 'Better parts bring better jobs.'],
       };
-      return {
-        text: why[step.building] ?? '',
-        button: `Build ${buildingText(step.building).name.toLowerCase()}`,
-      };
+      const [text, about] = why[step.building] ?? ['', ''];
+      return { text, about, button: 'Choose a place' };
     }
     case 'wait':
       return { text: waits[step.why], button: null };
     case 'sign':
-      return { text: 'A client is waiting for an answer.', button: 'See the jobs' };
+      return { text: 'Choose your next job', button: 'See the jobs' };
     case 'hire-builders':
       return {
-        text: 'You need an engineer, and at least two people to put the satellite together.',
-        button: 'Hire people',
+        text: 'Your crew is too small',
+        about: 'With more hands a satellite is finished sooner.',
+        button: 'See your crew',
       };
     case 'hire-scientists':
-      return { text: 'Research needs three people.', button: 'Hire scientists' };
+      return {
+        text: 'The lab is empty',
+        about: 'Three people are enough to start.',
+        button: 'Find scientists',
+      };
     case 'research':
-      return { text: 'The lab is empty.', button: 'Choose a project' };
+      return { text: 'Your scientists are free', button: 'Choose a project' };
     case 'design':
-      return { text: 'A signed job needs its satellite.', button: 'Design it' };
+      return { text: 'Design the satellite for your job', button: 'Open the drawing' };
     case 'finish':
-      return { text: 'A finished satellite is waiting in the hall.', button: 'Test or launch' };
+      return { text: 'Your satellite is ready', button: 'Test or launch it' };
     case 'free':
-      return { text: 'Everything is running. Let time run, or plan ahead.', button: null };
+      return { text: 'All is running', button: null };
   }
 }
+
+/** The first satellite, one thing at a time. */
+export const lessonText = {
+  steps: ['Hall', 'Job', 'Crew', 'Design', 'Build', 'Launch'],
+  hall: {
+    title: 'Build your assembly hall',
+    text: 'This is where your satellites are put together.',
+    button: (price: string) => `Build it for ${price}`,
+    tag: 'The hall goes here',
+  },
+  works: 'The builders are at work',
+  job: {
+    title: 'The university has a job for you',
+    text: (pay: string) =>
+      `Students want to hear their own satellite call from space. They pay ${pay}.`,
+    button: 'Take the job',
+  },
+  team: { title: 'Who should build it?', text: 'Pick one. The rest of the crew comes along.' },
+  design: {
+    title: 'Design the satellite',
+    text: 'Three parts are enough for this one.',
+    button: 'Open the drawing',
+    parts: {
+      antenna: ['It has to call home', 'Fit the antenna'],
+      battery: ['It has to work at night too', 'Fit the battery'],
+      panels: ['It needs power from the Sun', 'Fit the solar panels'],
+    } as Readonly<Record<string, readonly [string, string]>>,
+    done: 'That is a working satellite',
+    order: (price: string) => `Order the parts for ${price}`,
+  },
+  parts: 'The parts are on their way',
+  assembly: (name: string) => `${name} builds your satellite`,
+  send: {
+    title: 'Your satellite is ready',
+    text: 'You rent a place on a rocket. The spaceport checks your first satellite with you.',
+    button: (price: string) => `Put it on the rocket for ${price}`,
+  },
+  rocket: 'Your satellite goes onto the rocket',
+  first: 'Your first satellite is calling',
+} as const;
 
 export const agencyText = {
   stage: 'Rough game',
   start: {
-    title: 'An empty field and a little money',
-    text: 'Build a private space agency here. In this version you play the first chapter: from the empty field to three satellites that photograph the Earth.',
-    name: 'Name of your agency',
+    title: 'This field is yours',
+    text: 'Turn it into a space agency.',
+    name: 'What is your agency called?',
     suggestion: 'Open Sky',
     difficulty: 'Difficulty',
     levels: {
@@ -184,13 +227,14 @@ export const agencyText = {
     month: (amount: string) => `${amount} a month`,
     day: (day: number) => `Day ${String(day + 1)}`,
     pause: 'Pause',
-    speeds: { 1: 'Normal speed', 4: 'Fast', 12: 'Very fast' },
-    held: 'Time stands still while you plan.',
+    speeds: { 4: 'Normal speed', 12: 'Fast' },
+    settings: 'Settings',
+    menu: 'Your agency',
   },
   screens: {
     jobs: 'Jobs',
     craft: 'Spacecraft',
-    people: 'People',
+    people: 'Crew',
     research: 'Research',
     store: 'Parts',
     money: 'Money',
@@ -202,29 +246,26 @@ export const agencyText = {
   goOn: 'Go on',
   run: 'Let time run',
   look: 'Take a look',
+  more: 'More',
+  days: (n: number) => (n === 1 ? '1 day' : `${String(n)} days`),
   plot: (n: number) => `Plot ${String(n + 1)}`,
   empty: 'Empty plot',
   pad: 'Launch pad',
   building: (days: number) => `${String(days)} days to go`,
   level: (n: number) => `Level ${String(n)}`,
   build: {
-    text: 'What should stand here?',
-    yours: 'Your buildings',
-    change: 'Enlarge or sell',
-    more: 'New buildings',
-    choose: 'Which plot?',
-    cost: (cost: string, days: number, upkeep: string) =>
-      `${cost}, ${String(days)} days to build, ${upkeep} a month`,
-    place: 'Build here',
-    have: 'You already have one.',
-    upgrade: (n: number) => `Enlarge to level ${String(n)}`,
+    here: 'What should stand here?',
+    yours: 'Enlarge or sell a building',
+    change: 'Open',
+    cost: (cost: string, days: number) => `${cost}, ${String(days)} days`,
+    upkeep: (cost: string) => `${cost} a month to run`,
+    place: 'Build',
+    upgrade: 'Enlarge',
+    larger: 'Make it bigger',
     sell: (gain: string) => `Sell for ${gain}`,
     sure: 'Really sell it?',
-    land: 'More land',
-    buy: (price: string) => `Buy the next plot for ${price}`,
-    noLand: 'All the land around you is yours.',
-    works: (level: number, days: number) =>
-      `The builders work on level ${String(level)}. ${String(days)} days to go.`,
+    buy: (price: string) => `Buy more land for ${price}`,
+    works: (days: number) => `The builders need ${String(days)} more days.`,
     rooms: {
       office: (n: number) => `Room for ${String(n)} people`,
       hall: (n: number) => `Spacecraft up to ${String(n)} kg`,
@@ -238,130 +279,100 @@ export const agencyText = {
     },
   },
   jobs: {
-    offers: 'On the table',
-    signed: 'Signed',
-    none: 'Nothing on the table. New jobs come every few weeks.',
-    pay: 'Pays',
-    now: (amount: string) => `${amount} of it now`,
-    time: 'Time',
-    days: (n: number) => `${String(n)} days`,
-    needs: 'Needs',
-    keeps: (amount: string) => `You keep the satellite, and it earns about ${amount} a month.`,
-    three: 'Each of the three satellites brings a third of the rest.',
-    missing: (names: string) => `Needs research first: ${names}`,
-    sign: 'Sign',
+    signed: 'Your jobs',
+    offers: 'On offer',
+    later: 'You need better parts for these',
+    none: 'Nothing right now. A new job comes every few weeks.',
+    pay: (pay: string, days: number) => `${pay}, ${String(days)} days`,
+    keeps: (amount: string) => `The satellite stays yours and earns ${amount} a month.`,
+    three: 'Three satellites, and each one is paid when it works.',
+    missing: (names: string) => `Research first: ${names}`,
+    sign: 'Take it',
     left: (n: number) => (n >= 0 ? `${String(n)} days left` : `${String(-n)} days late`),
     progress: (done: number, needed: number) => `${String(done)} of ${String(needed)} working`,
-    design: 'Design a satellite',
-    working: 'Its satellite is being made.',
-    goal: 'Goal of the chapter',
-    goalText: 'Three working satellites that photograph Earth',
-    goalSteps: {
-      first: 'First satellite for the university',
-      technologies: 'Three technologies',
-      flights: 'Three working satellites',
-    },
-    equipment: {
-      radio: 'antenna',
-      camera: 'camera',
-      receiver: 'ship receiver',
-      grapple: 'arm or net',
-      engine: 'engine and tank',
-    } as Readonly<Record<string, string>>,
+    design: 'Design',
+    working: 'In the making',
+    goal: 'Three satellites that photograph the Earth',
+    goalText: 'Do this and the first chapter is won.',
   },
   people: {
     desks: (used: number, room: number) => `${String(used)} of ${String(room)} desks taken`,
-    costs: (amount: string) => `Salaries: ${amount} a month`,
-    nobody: 'Nobody leads this team yet.',
+    full: 'Every desk is taken. A bigger office makes room for more.',
+    choose: 'Who should lead?',
+    nobody: 'Nobody is looking for this job today. Ask again in a few weeks.',
     does: {
-      engineering: 'A good team makes fewer hidden faults.',
-      assembly: 'A bigger team builds faster.',
-      research: 'More scientists finish projects sooner.',
-      operations: 'Directs flights and looks after your own satellites.',
+      engineering: 'Fewer hidden faults',
+      assembly: 'Faster building',
+      research: 'Faster research',
+      operations: 'Safer flights',
     },
-    hire: 'Hire',
-    letGo: 'Let go',
-    month: (amount: string) => `${amount} a month`,
-    team: 'People in the team',
-    more: 'One more',
-    less: 'One less',
-    leaving: (cost: string) => `${cost} a month each, and again to let one go`,
-    tired: 'This team has too much to do. It is slower and overlooks more. Hire more people.',
-    experience: 'Experience',
-    without: 'Not needed for your first satellite.',
+    need: (n: number) => (n === 1 ? 'One more would help' : `${String(n)} more would help`),
+    enough: 'Enough people',
+    tired: 'Too much work. They are slow and make mistakes.',
+    hire: (pay: string) => `Hire one, ${pay} a month`,
+    letGo: (name: string) => `Let ${name} go`,
+    less: 'Let one go',
+    but: (weakness: string) => `But ${weakness.charAt(0).toLowerCase()}${weakness.slice(1)}`,
+    count: (team: string, n: number) => `${team}: ${String(n)}`,
   },
   research: {
-    noLab: 'You need a research lab first.',
-    scientists: (n: number, have: number) =>
-      `Needs ${String(n)} scientists, you have ${String(have)}`,
-    about: (days: number) => `about ${String(days)} days`,
+    now: 'In the lab',
+    needed: 'For your three satellites',
+    others: 'Other ideas',
+    known: 'Known',
+    price: (days: number, monthly: string) => `${String(days)} days, ${monthly} a month`,
+    few: (n: number) => `Needs ${String(n)} scientists`,
     left: (days: number | null) =>
       days === null ? 'Nobody works on it' : `${String(days)} days to go`,
     start: 'Start',
     stop: 'Stop',
-    known: 'Known',
-    needed: 'Needed for the goal of the chapter',
-    month: (amount: string) => `${amount} a month`,
   },
   craft: {
-    noHall: 'You need an assembly hall first.',
-    waitHall: 'The assembly hall is still being built.',
-    noJob: 'Sign a job first. It says what the satellite has to do.',
-    open: 'Jobs without a satellite',
+    open: 'Waiting for a design',
     design: 'Design',
-    now: 'In work',
-    none: 'No satellite is being made.',
+    none: 'Take a job first. It says what the satellite has to do.',
     stages: {
       parts: 'Waiting for parts',
       assembly: 'Being built',
-      ready: 'Finished',
+      ready: 'Ready',
       testing: 'Being tested',
-      waiting: 'Waiting for the rocket',
+      waiting: 'On its way to the rocket',
       flying: 'Flying',
       gone: '',
     },
-    until: (days: number) => `${String(days)} days to go`,
-    unknown: 'waits for a free hall',
-    chance: 'Chance that everything works',
-    range: (low: string, high: string) => `${low} to ${high}`,
+    left: (days: number) => `${String(days)} days`,
+    unknown: 'Waits for a free hall',
+    chance: 'Chance that it works',
+    about: (share: string) => `about ${share}`,
+    testWhy: 'Look for hidden faults first?',
     test: (price: string, days: number) => `${price}, ${String(days)} days`,
-    rented: 'on a rented machine',
     tested: 'Done',
-    testWhy: 'Tests',
-    run: 'Run test',
+    run: 'Test',
     insure: (price: string, payout: string) =>
-      `Insure it for ${price}. Pays ${payout} if it is lost.`,
-    launch: (price: string) => `Send to the rocket, ${price}`,
-    rocket: (days: number) => `The next shared rocket flies in ${String(days)} days.`,
-    flown: (n: number) =>
-      n === 0
-        ? 'New design'
-        : `Has worked ${n === 1 ? 'once' : `${String(n)} times`}, so it is more reliable`,
+      `Insure it for ${price}. You get ${payout} back if it is lost.`,
+    launch: (price: string) => `Put it on the rocket for ${price}`,
+    use: 'Use it for',
   },
   designer: {
-    for: (mission: string) => `Satellite for: ${mission}`,
-    name: 'Name',
-    saved: 'Use a design that you know',
+    for: (mission: string) => mission,
+    name: 'Name of the design',
+    saved: 'Start from a design that has worked',
+    fresh: 'New design',
+    flown: (name: string, n: number) =>
+      `${name}, has worked ${n === 1 ? 'once' : `${String(n)} times`}`,
     body: 'Body',
-    empty: 'Empty',
-    leave: 'Leave this spot empty',
-    needed: 'needed',
+    leave: 'Nothing',
     weight: 'Weight',
-    limit: (kg: string) => `at most ${kg}`,
-    cost: 'Parts cost',
-    pays: (amount: string) => `The job still pays ${amount}. Launch and control cost about 1 M.`,
+    limit: (kg: string) => `of ${kg}`,
+    pays: 'Still to come from this job',
     range: 'Fuel range',
     needs: (value: string) => `needs ${value}`,
-    fits: 'This design does the job.',
+    fits: 'This will do the job.',
     supplier: 'Where the parts come from',
-    days: (n: number) => `${String(n)} days`,
-    fromStore: (n: number) => `${String(n)} parts are already in your store.`,
-    order: (price: string) => `Order and build, ${price}`,
-    choose: 'Choose a spot on the satellite.',
-    first: 'This is the only job for now, so start simple: antenna, battery and solar panels.',
-    earns: 'More income from your own satellites',
-    reliable: 'Reliable',
-    risky: 'Fails more easily',
+    fromStore: (n: number) => `${String(n)} parts come from your warehouse.`,
+    order: (price: string) => `Order the parts for ${price}`,
+    more: 'More spots, suppliers and the name',
+    all: 'Show every spot',
   },
   store: {
     room: (used: number, room: number) => `${String(used)} of ${String(room)} places used`,
@@ -408,13 +419,14 @@ export const agencyText = {
   },
   launch: {
     title: 'Launch day',
-    text: (design: string) => `${design} is on top of the rocket.`,
+    text: (design: string) => `${design} is on the rocket.`,
     watch: 'Go to the launch pad',
     skip: 'Only tell me the result',
   },
   result: {
     titles: {
       success: 'It works',
+      first: 'Your first satellite is calling',
       partial: 'It works, but not completely',
       lost: 'The satellite is lost',
     },
@@ -426,12 +438,14 @@ export const agencyText = {
     noPay: 'Nothing. The money from the signature stays yours.',
     insurance: 'Insurance',
     own: (amount: string) => `The satellite stays yours and earns ${amount} a month.`,
-    learned: 'Your team has learned from it, so this fault becomes less likely.',
-    proven: 'This design has now proven itself, so its next copy is more reliable.',
+    learned: 'Your crew has learned from it.',
+    proven: 'The next copy of this design is more reliable.',
     again: 'The job has to be done again.',
     home: 'Back to your land',
   },
   settings: {
+    volume: 'Sound',
+    fast: 'Watch how smoothly it runs',
     new: 'Start a new game',
     sure: 'Your present game will be deleted. Start again?',
     yes: 'Yes, start again',

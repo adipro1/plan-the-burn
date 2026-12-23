@@ -1,7 +1,8 @@
+import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { nextStep } from '../../game/company/guide.ts';
+import { type Area, areasOf } from '../../game/company/guide.ts';
 import type { Step } from '../../game/company/guide.ts';
-import { open, type Screen, useAgency } from '../../state/agencyStore.ts';
+import { open, useAgency } from '../../state/agencyStore.ts';
 import { agencyText as text, refusalText, stepText } from '../../text/agency.ts';
 import { MainButton } from '../MainButton.tsx';
 
@@ -12,7 +13,7 @@ export function useCompany() {
   return company;
 }
 
-const SCREENS: Partial<Record<Step['kind'], Screen>> = {
+const SCREENS: Partial<Record<Step['kind'], Area>> = {
   build: 'build',
   sign: 'jobs',
   'hire-builders': 'people',
@@ -24,45 +25,21 @@ const SCREENS: Partial<Record<Step['kind'], Screen>> = {
 
 /** Goes where the suggested step happens, or lets time run if there is only waiting to do. */
 export function FollowButton({ step }: { step: Step }) {
-  const waiting = useAgency((s) => !s.running || s.screen !== null);
+  const running = useAgency((s) => s.running);
+  const company = useCompany();
   const screen = SCREENS[step.kind];
-  const { button } = stepText(step);
-  if (screen)
+  if (screen && (areasOf(company).includes(screen) || screen === 'people'))
     return (
       <MainButton
         onClick={() => open(screen, step.kind === 'design' ? { designing: step.contract } : {})}
       >
-        {button}
+        {stepText(step).button}
       </MainButton>
     );
-  return waiting ? (
-    <MainButton onClick={() => useAgency.setState({ running: true, screen: null })}>
-      {text.run}
-    </MainButton>
-  ) : null;
-}
-
-/** What comes next, at the foot of a screen where it does not happen. */
-function Next() {
-  const { company, screen } = useAgency();
-  if (!company || screen === 'settings') return null;
-  const step = nextStep(company);
-  if (SCREENS[step.kind] === screen) return null;
-  return (
-    <Foot>
-      <p>{stepText(step).text}</p>
-      <span className="shrink-0">
-        <FollowButton step={step} />
-      </span>
-    </Foot>
+  return running ? null : (
+    <MainButton onClick={() => useAgency.setState({ running: true })}>{text.run}</MainButton>
   );
 }
-
-const Foot = ({ children }: { children: ReactNode }) => (
-  <footer className="flex items-center justify-between gap-5 border-t border-muted/25 px-6 py-4">
-    {children}
-  </footer>
-);
 
 /** A screen of the agency on the right side, beside the land. */
 export function Sheet({
@@ -73,7 +50,6 @@ export function Sheet({
 }: {
   title: string;
   wide?: boolean;
-  /** Replaces the suggestion at the foot of the screen. */
   foot?: ReactNode;
   children: ReactNode;
 }) {
@@ -81,42 +57,60 @@ export function Sheet({
   return (
     <section
       aria-label={title}
-      className={`land-sheet absolute top-14 right-0 bottom-0 flex flex-col ${wide ? 'w-[920px]' : 'w-[480px]'} max-w-full`}
+      className={`land-sheet absolute top-14 right-0 bottom-0 flex flex-col ${wide ? 'w-[940px]' : 'w-[440px]'} max-w-full`}
     >
-      <header className="flex items-center justify-between px-6 pt-5 pb-3">
+      <header className="flex items-center justify-between px-6 pt-5 pb-4">
         <h1 className="text-2xl font-medium">{title}</h1>
         <button
           type="button"
+          aria-label={text.close}
+          title={text.close}
           onClick={() => open(null)}
-          className="min-h-11 rounded-sm px-3 text-muted hover:text-text"
+          className="-mr-3 grid size-11 place-items-center hover:bg-(--primer-deep)"
         >
-          {text.close}
+          <svg viewBox="0 0 20 20" className="size-5 stroke-current stroke-2" aria-hidden="true">
+            <path d="M4 4l12 12M16 4L4 16" />
+          </svg>
         </button>
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6">{children}</div>
       {why && (
-        <p role="alert" className="border-t border-muted/25 px-6 py-4 text-danger">
+        <p role="alert" className="border-t-2 border-danger px-6 py-4 text-danger">
           {refusalText(why)}
         </p>
       )}
-      {foot ? <Foot>{foot}</Foot> : !why && <Next />}
+      {foot && (
+        <footer className="flex items-center justify-between gap-5 bg-(--primer-deep) px-6 py-4">
+          {foot}
+        </footer>
+      )}
     </section>
   );
 }
 
 export function Heading({ children }: { children: ReactNode }) {
-  return <h2 className="mt-7 mb-2 text-lg font-medium first:mt-1">{children}</h2>;
+  return <h2 className="mt-8 mb-2 font-medium text-muted first:mt-0">{children}</h2>;
 }
 
 /** One entry of a list: a thin line above it, nothing around it. */
 export function Row({ children }: { children: ReactNode }) {
-  return <li className="border-t border-muted/25 py-4 first:border-t-0 first:pt-1">{children}</li>;
+  return <li className="border-t border-text/25 py-4">{children}</li>;
+}
+
+/** What is needed seldom stays folded away. */
+export function More({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <details className="mt-6">
+      <summary className="min-h-8 text-muted hover:text-text">{label}</summary>
+      <div className="mt-3">{children}</div>
+    </details>
+  );
 }
 
 /** Names and values, one pair a line. */
 export function Facts({ list }: { list: readonly (readonly [string, ReactNode])[] }) {
   return (
-    <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1">
+    <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1">
       {list.map(([name, value]) => (
         <div key={name} className="contents">
           <dt className="text-muted">{name}</dt>
@@ -143,13 +137,22 @@ export function Bar({
 }) {
   const share = (x: number) => `${String(Math.min(100, Math.max(0, (x / most) * 100)))}%`;
   return (
-    <div className="relative mt-2 h-2 rounded-sm bg-muted/25">
+    <div className="relative mt-2 h-2.5 bg-text/20">
       <meter className="sr-only" aria-label={label} min={0} max={most} value={value} />
-      <div
-        className={`h-full rounded-sm ${bad ? 'bg-danger' : 'bg-text'}`}
-        style={{ width: share(value) }}
-      />
-      <div className="absolute -top-1 h-4 w-0.5 bg-text" style={{ left: share(mark) }} />
+      <div className={`h-full ${bad ? 'bg-danger' : 'bg-text'}`} style={{ width: share(value) }} />
+      <div className="absolute -top-1 h-4.5 w-0.5 bg-text" style={{ left: share(mark) }} />
+    </div>
+  );
+}
+
+/** How far some work has come. It remembers how long the work was when it was first seen. */
+export function WorkBar({ name, left }: { name: string; left: number }) {
+  const [longest, setLongest] = useState({ name, days: left });
+  if (longest.name !== name || longest.days < left) setLongest({ name, days: left });
+  const done = longest.days > 0 ? 1 - left / longest.days : 0;
+  return (
+    <div className="work-bar mt-3" role="presentation">
+      <div style={{ width: `${String(Math.max(2, done * 100))}%` }} />
     </div>
   );
 }
@@ -169,11 +172,12 @@ export function Small({
 }) {
   return (
     <button
-      aria-label={label}
       type="button"
-      onClick={onClick}
+      aria-label={label}
+      title={label}
       disabled={disabled}
-      className="min-h-9 whitespace-nowrap rounded-sm border border-muted/50 px-3 hover:border-text disabled:border-muted/20 disabled:text-muted"
+      onClick={onClick}
+      className="side-button min-h-10 px-4 whitespace-nowrap"
     >
       {children}
     </button>

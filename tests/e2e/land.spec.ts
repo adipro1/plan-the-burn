@@ -1,7 +1,7 @@
 import { type Locator, type Page, expect, test } from '@playwright/test';
 import { flyNext, nextFlight, play } from '../../src/game/company/company.ts';
 import { writeSave } from '../../src/game/company/save.ts';
-import { agencyText, buildingText, stepText } from '../../src/text/agency.ts';
+import { agencyText, buildingText, lessonText } from '../../src/text/agency.ts';
 import { en } from '../../src/text/en.ts';
 import { NEW_NAME, landText as text } from '../../src/text/land.ts';
 import { km } from '../../src/ui/format.ts';
@@ -41,16 +41,20 @@ async function begin(page: Page): Promise<string[]> {
   return problems;
 }
 
-const build = stepText({ kind: 'build', building: 'hall' });
-const hall = buildingText('hall').name;
+/** The one thing that the game asks for right now. */
+const task = (page: Page) => page.locator('.guide').getByRole('heading');
+const doTask = (page: Page) => press(page.locator('.guide .action-tag'));
 
 test('the empty field opens without errors and shows its credits', async ({ page }) => {
   const problems = await begin(page);
   await expect(page).toHaveTitle(NEW_NAME);
-  await expect(button(page, agencyText.empty)).toHaveCount(4);
+  // Nothing but the first task: no menu and no other button to press.
+  await expect(task(page)).toHaveText(lessonText.hall.title);
+  await expect(page.getByRole('navigation')).toHaveCount(0);
+  await expect(page.locator('.guide').getByRole('button')).toHaveCount(1);
   await expect(page.getByText(text.failed)).toHaveCount(0);
 
-  await press(button(page, agencyText.screens.settings));
+  await press(button(page, agencyText.bar.settings));
   await press(button(page, text.credits));
   const credits = page.getByRole('dialog', { name: en.credits.title });
   await expect(credits).toBeVisible({ timeout: SLOW });
@@ -59,23 +63,30 @@ test('the empty field opens without errors and shows its credits', async ({ page
   expect(problems).toEqual([]);
 });
 
-test('the hall is built, visited and still there after loading again', async ({ page }) => {
+test('the first satellite is made one step at a time, also after loading again', async ({
+  page,
+}) => {
   const problems = await begin(page);
-  await press(button(page, build.button ?? ''));
-  await press(button(page, agencyText.build.place).first());
-  const site = page.getByRole('button', { name: new RegExp(`^${hall}, `) });
-  await expect(site).toBeAttached({ timeout: SLOW });
-  await expect(page.getByText(stepText({ kind: 'sign' }).text)).toBeVisible({ timeout: SLOW });
-  // The launch pad can be visited too, and the view comes back.
-  await press(button(page, agencyText.pad));
-  await press(button(page, text.back));
-  await expect(button(page, text.back)).toHaveCount(0, { timeout: SLOW });
-  await press(site);
-  await expect(heading(page, hall)).toBeVisible({ timeout: SLOW });
+  await doTask(page);
+  await expect(task(page)).toHaveText(lessonText.job.title, { timeout: SLOW * 2 });
+  await doTask(page);
+  await expect(task(page)).toHaveText(lessonText.team.title, { timeout: SLOW });
 
   await page.reload();
-  await expect(site).toBeVisible({ timeout: LOADING });
-  await expect(button(page, agencyText.empty)).toHaveCount(3);
+  await expect(task(page)).toHaveText(lessonText.team.title, { timeout: LOADING });
+  const badges = page.locator('.guide .badge');
+  await expect(badges).toHaveCount(2);
+  await press(badges.last());
+  for (const [line] of Object.values(lessonText.design.parts)) {
+    await expect(task(page)).toHaveText(line, { timeout: SLOW });
+    await doTask(page);
+  }
+  await expect(task(page)).toHaveText(lessonText.design.done, { timeout: SLOW });
+  await doTask(page);
+  await expect(task(page)).toHaveText(lessonText.send.title, { timeout: SLOW * 4 });
+  await doTask(page);
+  // Nobody has to ask for the first launch. The rocket is on the pad when its day has come.
+  await expect(page.getByText(text.launch.ready)).toBeVisible({ timeout: SLOW * 4 });
   expect(problems).toEqual([]);
 });
 
@@ -86,9 +97,12 @@ test('a broken save starts a new game instead of an error', async ({ page }) => 
   expect(problems).toEqual([]);
 });
 
-test('the slider changes the time of day', async ({ page }) => {
+test('the settings change the volume and the time of day', async ({ page }) => {
   const problems = await begin(page);
-  await press(button(page, agencyText.screens.settings));
+  await press(button(page, agencyText.bar.settings));
+  const volume = page.getByRole('slider', { name: agencyText.settings.volume });
+  await volume.fill('0.2', { timeout: SLOW });
+  await expect(volume).toHaveValue('0.2');
   const slider = page.getByRole('slider', { name: text.time });
   await expect(page.getByText(text.hour(9), { exact: true })).toBeVisible({ timeout: SLOW });
   for (const hour of [20.5, 6.25]) {
@@ -120,10 +134,7 @@ test('the first launch goes from the pad to orbit, is paid, and ends on the land
   const problems: string[] = [];
   page.on('pageerror', (error) => problems.push(error.message));
   await page.goto('/');
-  await expect(button(page, agencyText.bar.speeds[1])).toBeVisible({ timeout: LOADING });
-  await press(button(page, agencyText.bar.speeds[1]));
-  await press(button(page, agencyText.launch.watch));
-  await expect(page.getByText(text.launch.ready)).toBeVisible({ timeout: SLOW });
+  await expect(page.getByText(text.launch.ready)).toBeVisible({ timeout: LOADING });
   await press(button(page, text.launch.go));
 
   const clock = page.getByText(/^T[−+]\d+:\d\d$/);
@@ -145,7 +156,7 @@ test('the first launch goes from the pad to orbit, is paid, and ends on the land
   expect(await seconds()).toBeGreaterThan(0);
 
   await press(button(page, text.launch.skip));
-  await expect(heading(page, agencyText.result.titles.success)).toBeVisible({ timeout: SLOW * 2 });
+  await expect(heading(page, agencyText.result.titles.first)).toBeVisible({ timeout: SLOW * 2 });
   // The numbers of the flight, not only the sentence around them.
   const [, speed, round] =
     /up at (.+) km\/h and goes round the Earth once every (.+)\.$/.exec(
@@ -158,6 +169,16 @@ test('the first launch goes from the pad to orbit, is paid, and ends on the land
   await expect(page.getByText(agencyText.result.pay)).toBeVisible();
   await press(button(page, agencyText.result.home));
   await expect(button(page, agencyText.screens.jobs)).toBeVisible({ timeout: SLOW });
+  // The rest of the agency opens little by little.
+  await expect(button(page, agencyText.screens.research)).toHaveCount(0);
+
+  // A building opens when it is clicked, and the pad can be visited.
+  await press(button(page, buildingText('hall').name));
+  await expect(heading(page, agencyText.screens.craft)).toBeVisible({ timeout: SLOW });
+  await press(button(page, agencyText.close));
+  await press(button(page, agencyText.pad));
+  await press(button(page, text.back));
+  await expect(button(page, text.back)).toHaveCount(0, { timeout: SLOW });
   expect(problems).toEqual([]);
 });
 

@@ -12,7 +12,7 @@ import {
   workload,
   workshopHandlers,
 } from '../../src/game/company/workshop.ts';
-import { basics, must, refusal, signed, start } from './company-c-help.ts';
+import { basics, firstFlight, must, refusal, signed, start } from './company-c-help.ts';
 
 const people = vi.hoisted(() => ({ strength: 1, careful: 1 }));
 vi.mock('../../src/game/company/people.ts', () => ({
@@ -29,7 +29,11 @@ const handlers = { ...shopHandlers, ...workshopHandlers };
 
 /** With a saved design for the first job, and that job signed as number 500. */
 function ready(more: Partial<Company> = {}): Company {
-  const company = start({ contracts: [signed(500, 'university-radio')], ...more });
+  const company = start({
+    contracts: [signed(500, 'university-radio')],
+    reports: [firstFlight],
+    ...more,
+  });
   return must(company, saveDesign('Echo', 'small-satellite', basics));
 }
 const designId = (company: Company) => company.designs[0]!.id;
@@ -206,7 +210,7 @@ function plugFaults(failures: number): number {
   const report = { craft: 1, day: 0, outcome: 'lost', fault, test: 'shaking', pay: 0 } as const;
   let sum = 0;
   for (let i = 0; i < 1500; i++) {
-    const reports = Array.from({ length: failures }, () => report);
+    const reports = [firstFlight, ...Array.from({ length: failures }, () => report)];
     const { faults: hidden } = craftOf(build(ready({ dice: i * 104729, reports })));
     sum += hidden.filter((one) => one.kind === 'loose-plug').length;
   }

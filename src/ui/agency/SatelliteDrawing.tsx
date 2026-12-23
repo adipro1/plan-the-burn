@@ -16,9 +16,9 @@ const PLACES: Readonly<Record<string, readonly [x: number, y: number, w: number,
   engine: [232, 286, 36, 70],
 };
 const [WIDTH, HEIGHT] = [500, 380];
-const LINE = { stroke: '#e8e6e1', strokeWidth: 1.5 } as const;
+const LINE = { stroke: '#eef4f7', strokeWidth: 1.75 } as const;
 const percent = (value: number, of: number) => `${String((value / of) * 100)}%`;
-const [METAL, DARK, CELL, FOIL] = ['#4b5157', '#23282d', '#1c3150', '#a37a35'];
+const [METAL, DARK, CELL, FOIL] = ['#2c5f92', '#16395d', '#122f4d', '#3d73a8'];
 
 /**
  * A plain drawing of the design. Everything in it is a part that the player has chosen, and a
@@ -28,11 +28,14 @@ export function SatelliteDrawing({
   parts,
   spots,
   chosen,
+  now = null,
   onChoose,
 }: {
   parts: Design['parts'];
   spots: readonly string[];
   chosen: string | null;
+  /** The spot that a lesson asks for. */
+  now?: string | null;
   onChoose: (spot: string) => void;
 }) {
   const covered = parts['cover'] !== undefined;
@@ -55,7 +58,7 @@ export function SatelliteDrawing({
               key={y}
               d={`M170 ${y} l36 ${i % 2 ? -14 : 12} l40 ${i % 2 ? 18 : -16} l44 ${i % 2 ? -12 : 14} l40 ${i % 2 ? 8 : -10}`}
               fill="none"
-              stroke="#e0b567"
+              stroke="#eef4f7"
               strokeOpacity={0.45}
             />
           ))}
@@ -82,7 +85,7 @@ export function SatelliteDrawing({
             title={spotName(spot)}
             aria-pressed={chosen === spot}
             onClick={() => onChoose(spot)}
-            className={`satellite-spot ${parts[spot] === undefined ? 'satellite-spot-empty' : ''} ${chosen === spot ? 'satellite-spot-on' : ''}`}
+            className={`satellite-spot ${parts[spot] === undefined ? 'satellite-spot-empty' : ''} ${chosen === spot ? 'satellite-spot-on' : ''} ${now === spot ? 'satellite-spot-now' : ''}`}
             style={{
               left: percent(x, WIDTH),
               top: percent(y, HEIGHT),
@@ -106,11 +109,11 @@ function panel(x: number, y: number, w: number, h: number, columns: number): Rea
         <path
           key={i}
           d={`M${x + ((i + 1) * w) / columns} ${y} v${h}`}
-          stroke="#7c93ad"
+          stroke="#eef4f7"
           strokeOpacity={0.6}
         />
       ))}
-      <path d={`M${x} ${y + h / 2} h${w}`} stroke="#7c93ad" strokeOpacity={0.6} />
+      <path d={`M${x} ${y + h / 2} h${w}`} stroke="#eef4f7" strokeOpacity={0.6} />
     </g>
   );
 }
@@ -135,7 +138,7 @@ function draw(part: string, [x, y, w, h]: readonly [number, number, number, numb
             fill={METAL}
             {...LINE}
           />
-          <circle cx={cx} cy={y + 16} r={3} fill="#e8e6e1" />
+          <circle cx={cx} cy={y + 16} r={3} fill="#eef4f7" />
         </>
       );
     case 'fixed-panels':

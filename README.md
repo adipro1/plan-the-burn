@@ -12,7 +12,7 @@ Open https://adipro1.github.io/plan-the-burn/ on a computer. The first load is c
 
 - Drag to look around, scroll to go closer, click a building to visit it.
 - "Go to the launch pad" starts the launch.
-- "Smoothness and detail" shows how smoothly it runs, and "Copy for Claude" copies the numbers.
+- "Smoothness and detail" shows how smoothly it runs, and "Copy the numbers" copies the numbers.
 
 The older game, Plan the Burn, is at https://adipro1.github.io/plan-the-burn/old.html.
 

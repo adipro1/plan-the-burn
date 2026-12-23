@@ -24,6 +24,8 @@ interface LandState {
   hour: number;
   look: Look;
   muted: boolean;
+  /** Of all sounds, 0 to 1. */
+  volume: number;
   /** The picture is dark while the scene changes behind it. */
   dark: boolean;
   /** What the satellite does once it flies alone. A lost one never sends a signal. */
@@ -54,6 +56,7 @@ export const useLand = create<LandState>()(() => ({
   hour: 9,
   look: 'auto',
   muted: false,
+  volume: 0.6,
   dark: false,
   outcome: 'success',
   caption: null,

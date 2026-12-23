@@ -65,18 +65,34 @@ describe('the choice of detail', () => {
     for (const { screen, space } of STEPS) expect(Math.min(screen, space)).toBeGreaterThan(0.6);
   });
 
-  test('does not try a step that the graphics chip has no time for', () => {
+  test('waits before a step that the graphics chip seems to have no time for', () => {
     const governor = new Governor();
     const start = governor.step;
-    for (let i = 0; i < 3000; i++) governor.add(FAST, 0, TOP, 13);
+    // Nineteen looks of 30 pictures, almost ten seconds.
+    for (let i = 0; i < 570; i++) governor.add(FAST, 0, TOP, 13);
     expect(governor.step).toBe(start);
-    for (let i = 0; i < 300; i++) governor.add(FAST, 0, TOP, 6);
-    expect(governor.step).toBeGreaterThan(start);
+    // A chip with little to do slows down and only looks busy, so the step is tried in the end.
+    for (let i = 0; i < 30; i++) governor.add(FAST, 0, TOP, 13);
+    expect(governor.step).toBe(start + 1);
+    for (let i = 0; i < 60; i++) governor.add(SLOW, 0, TOP, 13);
+    expect(governor.step).toBe(start);
+    // It was too much, so it is not tried again for a while.
+    for (let i = 0; i < 1800; i++) governor.add(FAST, 0, TOP, 13);
+    expect(governor.step).toBe(start);
+  });
+
+  test('does not wait when the graphics chip has time', () => {
+    const governor = new Governor();
+    const start = governor.step;
+    for (let i = 0; i < 180; i++) governor.add(FAST, 0, TOP, 6);
+    expect(governor.step).toBe(start + 1);
   });
 
   test('goes down on slow pictures, one step at a time, to the lowest step', () => {
     const governor = new Governor();
     const start = governor.step;
+    // Half a slow second can be a building that appears. A whole one costs a step.
+    expect(run(governor, SLOW, 30)).toBe(0);
     expect(run(governor, SLOW, 30)).toBe(1);
     expect(governor.step).toBe(start - 1);
     run(governor, SLOW, 3000);
@@ -106,7 +122,7 @@ describe('the choice of detail', () => {
     run(governor, FAST, 180);
     const tooMuch = governor.step;
     expect(tooMuch).toBe(start + 1);
-    run(governor, SLOW, 30);
+    run(governor, SLOW, 60);
     expect(governor.step).toBe(tooMuch - 1);
     // Half a minute of fast pictures is not enough to try again, some minutes are.
     expect(run(governor, FAST, 1800)).toBe(0);

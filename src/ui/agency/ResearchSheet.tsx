@@ -1,7 +1,6 @@
 import { findMission } from '../../data/company/missions.ts';
 import { LAST_CHAPTER, TECHNOLOGIES } from '../../data/company/technologies.ts';
 import { MILESTONE } from '../../game/company/guide.ts';
-import { levelOf } from '../../game/company/land.ts';
 import { people, strength } from '../../game/company/people.ts';
 import {
   daysLeft,
@@ -12,66 +11,109 @@ import {
 } from '../../game/company/research.ts';
 import { doIt } from '../../state/agencyStore.ts';
 import { agencyText, technologyText } from '../../text/agency.ts';
-import { million } from '../format.ts';
-import { Bar, Row, Sheet, Small, useCompany } from './parts.tsx';
+import { pay } from '../format.ts';
+import { Bar, Heading, More, Row, Sheet, Small, useCompany } from './parts.tsx';
 
 const text = agencyText.research;
+
+function Ideas({ keys }: { keys: string[] }) {
+  return (
+    <ul>
+      {keys.map((key) => (
+        <Idea key={key} technology={key} />
+      ))}
+    </ul>
+  );
+}
 
 export function ResearchSheet() {
   const company = useCompany();
   const needed = findMission(MILESTONE).technologies;
-  const open = Object.entries(TECHNOLOGIES).filter(([, info]) => info.chapter <= LAST_CHAPTER);
-  const order = (key: string) =>
-    isRunning(company, key) ? 0 : knows(company, key) ? 3 : needed.includes(key) ? 1 : 2;
-  const list = open.toSorted(([one], [other]) => order(one) - order(other));
-  const have = people(company, 'research');
-  const daily = 4 * strength(company, 'research');
+  const all = Object.keys(TECHNOLOGIES).filter(
+    (key) => (TECHNOLOGIES[key]?.chapter ?? 9) <= LAST_CHAPTER,
+  );
+  const running = all.filter((key) => isRunning(company, key));
+  const open = all.filter((key) => !running.includes(key) && !knows(company, key));
+  const next = open.filter((key) => needed.includes(key));
+  const others = open.filter((key) => !needed.includes(key));
+  const known = all.filter((key) => knows(company, key));
   return (
     <Sheet title={agencyText.screens.research}>
-      {levelOf(company, 'lab') === 0 && <p className="mb-4">{text.noLab}</p>}
-      <ul>
-        {list.map(([key, info]) => {
-          const { name, text: about } = technologyText(key);
-          const project = company.research.find((one) => one.technology === key);
-          const running = isRunning(company, key);
-          const known = knows(company, key);
-          const rest = info.work - (project?.done ?? 0);
-          return (
-            <Row key={key}>
-              <div className="flex items-start justify-between gap-4">
-                <div className="min-w-0 flex-1">
-                  <p className={known ? 'text-muted' : 'font-medium'}>{name}</p>
-                  <p className="text-muted">{about}</p>
-                  {needed.includes(key) && !known && <p className="mt-1">{text.needed}</p>}
-                  {!known && (
-                    <p className="mt-1 text-sm text-muted">
-                      {`${text.scientists(info.scientists, have)}, ${text.month(million(info.monthly))}`}
-                      {!running && daily > 0 && `, ${text.about(Math.ceil(rest / daily))}`}
-                    </p>
-                  )}
-                </div>
-                {known ? (
-                  <span className="text-muted">{text.known}</span>
-                ) : running ? (
-                  <Small onClick={() => doIt(stopResearch(key))}>{text.stop}</Small>
-                ) : (
-                  <Small onClick={() => doIt(startResearch(key))}>{text.start}</Small>
-                )}
-              </div>
-              {project && !known && (
-                <Bar
-                  label={name}
-                  value={project.done}
-                  mark={project.needed}
-                  most={project.needed}
-                  bad={false}
-                />
-              )}
-              {running && <p className="mt-2">{text.left(daysLeft(company, key))}</p>}
-            </Row>
-          );
-        })}
-      </ul>
+      {running.length > 0 && (
+        <>
+          <Heading>{text.now}</Heading>
+          <Ideas keys={running} />
+        </>
+      )}
+      {next.length > 0 && (
+        <>
+          <Heading>{text.needed}</Heading>
+          <Ideas keys={next} />
+        </>
+      )}
+      {others.length > 0 &&
+        (next.length > 0 ? (
+          <More label={text.others}>
+            <Ideas keys={others} />
+          </More>
+        ) : (
+          <>
+            <Heading>{text.others}</Heading>
+            <Ideas keys={others} />
+          </>
+        ))}
+      {known.length > 0 && (
+        <>
+          <Heading>{text.known}</Heading>
+          <p>{known.map((key) => technologyText(key).name).join(', ')}</p>
+        </>
+      )}
     </Sheet>
+  );
+}
+
+function Idea({ technology: key }: { technology: string }) {
+  const company = useCompany();
+  const info = TECHNOLOGIES[key];
+  if (!info) return null;
+  const { name, text: about } = technologyText(key);
+  const project = company.research.find((one) => one.technology === key);
+  const running = isRunning(company, key);
+  const few = people(company, 'research') < info.scientists;
+  const days = Math.ceil(
+    ((project?.needed ?? info.work) - (project?.done ?? 0)) / (4 * strength(company, 'research')),
+  );
+  return (
+    <Row>
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <p className="text-lg font-medium">{name}</p>
+          <p>{about}</p>
+          <p className="text-muted">
+            {running
+              ? text.left(daysLeft(company, key))
+              : few
+                ? text.few(info.scientists)
+                : text.price(days, pay(info.monthly))}
+          </p>
+        </div>
+        {running ? (
+          <Small onClick={() => doIt(stopResearch(key))}>{text.stop}</Small>
+        ) : (
+          <Small disabled={few} onClick={() => doIt(startResearch(key))}>
+            {text.start}
+          </Small>
+        )}
+      </div>
+      {running && project && (
+        <Bar
+          label={name}
+          value={project.done}
+          mark={project.needed}
+          most={project.needed}
+          bad={false}
+        />
+      )}
+    </Row>
   );
 }

@@ -1,15 +1,14 @@
 import { useState } from 'react';
 import { BODIES } from '../../data/company/bodies.ts';
+import { findMission } from '../../data/company/missions.ts';
 import { PARTS } from '../../data/company/parts.ts';
 import type { PartFunction } from '../../data/company/parts.ts';
 import { progress } from '../../game/company/contracts.ts';
-import { check, needsOf, sameDesign, saveDesign } from '../../game/company/design.ts';
+import { check, needsOf, sameDesign } from '../../game/company/design.ts';
 import type { Check, Needs, Plan } from '../../game/company/design.ts';
-import { findMission } from '../../data/company/missions.ts';
 import { hallLimit } from '../../game/company/land.ts';
-import { cannotBuy, itemInfo, priceOf, SUPPLIERS } from '../../game/company/shop.ts';
-import type { Company, Contract, Design, Supplier } from '../../game/company/state.ts';
-import { startCraft } from '../../game/company/workshop.ts';
+import { cannotBuy, SUPPLIERS } from '../../game/company/shop.ts';
+import type { Company, Contract, Supplier } from '../../game/company/state.ts';
 import { doIt, open } from '../../state/agencyStore.ts';
 import {
   agencyText,
@@ -22,8 +21,9 @@ import {
 } from '../../text/agency.ts';
 import { MainButton } from '../MainButton.tsx';
 import { kg, metresPerSecond, million } from '../format.ts';
+import { buildDesign, freshName, priceOfPlan } from './plan.ts';
 import { SatelliteDrawing } from './SatelliteDrawing.tsx';
-import { Bar, Sheet, useCompany } from './parts.tsx';
+import { Bar, Facts, More, Sheet, useCompany } from './parts.tsx';
 
 const text = agencyText.designer;
 /** What every satellite needs, besides what its job asks for. */
@@ -35,32 +35,41 @@ export function Designer({ contract }: { contract: Contract }) {
   const mission = missionText(contract.mission);
   const needs = needsOf(contract.mission);
   const [plan, setPlan] = useState<Plan>(() => firstPlan(company, needs));
-  const [name, setName] = useState(() => freshName(company, mission.name));
-  const [spot, setSpot] = useState<string | null>('antenna');
+  const [name, setName] = useState(() => freshName(company, contract));
+  const [everything, setEverything] = useState(false);
   const [supplier, setSupplier] = useState<Supplier>('standard');
-  const numbers = check(plan, needs, company);
-  const spots = Object.keys(BODIES[plan.body]?.spots ?? {}).filter(
-    (key) => choicesFor(company, plan.body, key).length > 0,
+  const all = Object.keys(BODIES[plan.body]?.spots ?? {}).filter(
+    (key) => choicesFor(company, plan.body, key, null).length > 0,
   );
+  const needed = all.filter((key) => isNeeded(plan.body, key, needs));
+  const [spot, setSpot] = useState<string | null>(
+    () => needed.find((key) => plan.parts[key] === undefined) ?? needed[0] ?? null,
+  );
+  // Spots that this job does not need stay out of the way until the player asks for them.
+  const spots = everything
+    ? all
+    : all.filter((key) => needed.includes(key) || plan.parts[key] !== undefined);
+  const numbers = check(plan, needs, company);
+  const [first] = numbers.problems;
   const known = company.designs.filter(
     (design) => design.flown > 0 && check(design, needs, company).problems.length === 0,
   );
   const twin = company.designs.find((design) => sameDesign(design, plan));
-  const bill = price(company, plan, supplier);
+  const bill = priceOfPlan(company, plan, supplier);
 
-  const [first] = numbers.problems;
-
+  /** A chosen part goes in, and the drawing goes on to the next spot that is still empty. */
+  const put = (key: string | null) => {
+    if (spot === null) return;
+    const was = plan.parts[spot];
+    const parts = Object.fromEntries(Object.entries(plan.parts).filter(([at]) => at !== spot));
+    if (key !== null) parts[spot] = key;
+    setPlan({ ...plan, parts });
+    if (was !== undefined || key === null) return;
+    const next = needed.find((at) => parts[at] === undefined);
+    if (next) setSpot(next);
+  };
   const build = () => {
-    const done = doIt((draft) => {
-      let id = draft.designs.find((design) => sameDesign(design, plan))?.id;
-      if (id === undefined) {
-        const why = saveDesign(name, plan.body, plan.parts)(draft);
-        if (why) return why;
-        id = draft.designs.at(-1)?.id ?? 0;
-      }
-      return startCraft(id, contract.id, supplier)(draft);
-    });
-    if (done) open('craft');
+    if (doIt(buildDesign(plan, name, contract.id, supplier))) open(null);
   };
 
   return (
@@ -69,15 +78,8 @@ export function Designer({ contract }: { contract: Contract }) {
       wide
       foot={
         <>
-          <output>
-            {first ? (
-              <>
-                <span className="text-danger">{problemText(first.problem)}</span>{' '}
-                {changeText(first.change)}
-              </>
-            ) : (
-              text.fits
-            )}
+          <output className={first ? 'text-danger' : ''}>
+            {first ? `${problemText(first.problem)} ${changeText(first.change)}` : text.fits}
           </output>
           <span className="shrink-0">
             <MainButton onClick={build} disabled={first !== undefined}>
@@ -87,69 +89,84 @@ export function Designer({ contract }: { contract: Contract }) {
         </>
       }
     >
-      <div className="grid grid-cols-[1fr_360px] gap-8">
+      <div className="grid grid-cols-[1fr_360px] gap-7">
         <div>
-          <SatelliteDrawing parts={plan.parts} spots={spots} chosen={spot} onChoose={setSpot} />
-          <Numbers numbers={numbers} plan={plan} needs={needs} bill={bill} contract={contract} />
+          <div className="blueprint p-5">
+            <SatelliteDrawing parts={plan.parts} spots={spots} chosen={spot} onChoose={setSpot} />
+          </div>
+          <Numbers numbers={numbers} plan={plan} needs={needs} contract={contract} />
         </div>
         <div>
-          {known.length > 0 && (
-            <label className="mb-5 block">
-              <span className="text-muted">{text.saved}</span>
-              <select
-                className="land-field mt-1"
-                value={twin && twin.flown > 0 ? String(twin.id) : ''}
-                onChange={(event) => {
-                  const design = known.find((one) => String(one.id) === event.target.value);
-                  if (design) setPlan({ body: design.body, parts: { ...design.parts } });
-                }}
-              >
-                <option value="">{agencyText.craft.flown(0)}</option>
-                {known.map((design) => (
-                  <option key={design.id} value={design.id}>
-                    {`${design.name}. ${agencyText.craft.flown(design.flown)}`}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          {spot === null ? (
-            <p className="text-muted">{text.choose}</p>
-          ) : (
+          {spot !== null && (
             <Choices
               company={company}
               plan={plan}
               spot={spot}
-              needed={isNeeded(plan.body, spot, needs)}
-              onChange={setPlan}
+              needs={everything ? null : needs}
+              needed={needed.includes(spot)}
+              onChoose={put}
             />
           )}
-          <Bodies company={company} plan={plan} onChange={setPlan} />
-          <fieldset className="mt-6">
-            <legend className="text-lg font-medium">{text.supplier}</legend>
-            {(Object.keys(SUPPLIERS) as Supplier[]).map((key) => (
-              <Choice
-                key={key}
-                group="supplier"
-                checked={supplier === key}
-                onChoose={() => setSupplier(key)}
-                name={supplierText(key).name}
-                about={supplierText(key).text}
-                aside={`${million(price(company, plan, key).total)}, ${text.days(SUPPLIERS[key].days)}`}
-              />
-            ))}
-          </fieldset>
-          {!twin && (
-            <label className="mt-6 block">
-              <span className="text-muted">{text.name}</span>
-              <input
-                className="land-field mt-1"
-                value={name}
-                maxLength={40}
-                onChange={(event) => setName(event.target.value)}
-              />
-            </label>
-          )}
+          <More label={text.more}>
+            {all.length > needed.length && (
+              <label className="flex cursor-pointer items-center gap-3">
+                <input
+                  type="checkbox"
+                  className="tick"
+                  checked={everything}
+                  onChange={(event) => setEverything(event.target.checked)}
+                />
+                {text.all}
+              </label>
+            )}
+            {known.length > 0 && (
+              <label className="mt-5 block">
+                {text.saved}
+                <select
+                  className="land-field mt-1"
+                  value={twin && twin.flown > 0 ? String(twin.id) : ''}
+                  onChange={(event) => {
+                    const design = known.find((one) => String(one.id) === event.target.value);
+                    if (design) setPlan({ body: design.body, parts: { ...design.parts } });
+                  }}
+                >
+                  <option value="">{text.fresh}</option>
+                  {known.map((design) => (
+                    <option key={design.id} value={design.id}>
+                      {text.flown(design.name, design.flown)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <Bodies company={company} plan={plan} onChange={setPlan} />
+            <fieldset className="mt-5">
+              <legend className="font-medium">{text.supplier}</legend>
+              {(Object.keys(SUPPLIERS) as Supplier[]).map((key) => (
+                <Choice
+                  key={key}
+                  group="supplier"
+                  checked={supplier === key}
+                  onChoose={() => setSupplier(key)}
+                  name={supplierText(key).name}
+                  about={supplierText(key).text}
+                  aside={`${million(priceOfPlan(company, plan, key).total)}, ${agencyText.days(SUPPLIERS[key].days)}`}
+                />
+              ))}
+            </fieldset>
+            {!twin && (
+              <label className="mt-5 block">
+                {text.name}
+                <input
+                  className="land-field mt-1"
+                  value={name}
+                  maxLength={40}
+                  onChange={(event) => setName(event.target.value)}
+                />
+              </label>
+            )}
+            {bill.stored > 0 && <p className="mt-4">{text.fromStore(bill.stored)}</p>}
+          </More>
         </div>
       </div>
     </Sheet>
@@ -160,13 +177,11 @@ function Numbers({
   numbers,
   plan,
   needs,
-  bill,
   contract,
 }: {
   numbers: Check;
   plan: Plan;
   needs: Needs;
-  bill: { total: number; stored: number };
   contract: Contract;
 }) {
   const company = useCompany();
@@ -174,7 +189,7 @@ function Numbers({
   const { done, needed } = progress(company, findMission(contract.mission));
   const rest = (contract.pay - contract.paid) / Math.max(1, needed - done);
   return (
-    <div className="mt-4">
+    <div className="mt-5">
       <p className="flex justify-between">
         <span>{text.weight}</span>
         <span>
@@ -206,12 +221,9 @@ function Numbers({
           />
         </>
       )}
-      <p className="mt-4 flex justify-between">
-        <span>{text.cost}</span>
-        <span>{million(bill.total)}</span>
-      </p>
-      <p className="text-sm text-muted">{text.pays(million(rest))}</p>
-      {bill.stored > 0 && <p className="text-sm text-muted">{text.fromStore(bill.stored)}</p>}
+      <div className="mt-4">
+        <Facts list={[[text.pays, million(rest)]]} />
+      </div>
     </div>
   );
 }
@@ -220,43 +232,41 @@ function Choices({
   company,
   plan,
   spot,
+  needs,
   needed,
-  onChange,
+  onChoose,
 }: {
   company: Company;
   plan: Plan;
   spot: string;
+  /** Null shows every part that fits, not only those that help with this job. */
+  needs: Needs | null;
   needed: boolean;
-  onChange: (plan: Plan) => void;
+  onChoose: (part: string | null) => void;
 }) {
   const now = plan.parts[spot];
-  const put = (key: string | null) => {
-    const parts = Object.fromEntries(Object.entries(plan.parts).filter(([at]) => at !== spot));
-    onChange({ ...plan, parts: key === null ? parts : { ...parts, [spot]: key } });
-  };
   return (
     <fieldset>
-      <legend className="text-lg font-medium">
-        {spotName(spot)}
-        {needed && <span className="ml-2 text-base font-normal text-muted">{text.needed}</span>}
-      </legend>
-      {choicesFor(company, plan.body, spot).map((key) => (
+      <legend className="mb-1 text-lg font-medium">{spotName(spot)}</legend>
+      {choicesFor(company, plan.body, spot, needs).map((key) => (
         <Choice
           key={key}
           group="part"
           checked={now === key}
-          onChoose={() => put(key)}
+          onChoose={() => onChoose(key)}
           name={partText(key).name}
           about={partText(key).text}
           aside={`${kg((PARTS[key]?.mass ?? 0) + (PARTS[key]?.propellant ?? 0))}, ${million(PARTS[key]?.price ?? 0)}`}
         />
       ))}
-      <Choice
-        group="part"
-        checked={now === undefined}
-        onChoose={() => put(null)}
-        name={text.leave}
-      />
+      {(!needed || needs === null) && (
+        <Choice
+          group="part"
+          checked={now === undefined}
+          onChoose={() => onChoose(null)}
+          name={text.leave}
+        />
+      )}
     </fieldset>
   );
 }
@@ -306,7 +316,7 @@ function Choice({
   aside?: string;
 }) {
   return (
-    <label className="mt-1 flex cursor-pointer gap-3 border-t border-muted/20 py-2.5 first-of-type:border-t-0">
+    <label className="mt-1 flex cursor-pointer gap-3 border-t border-text/20 py-3">
       <input
         type="radio"
         name={group}
@@ -325,18 +335,26 @@ function Choice({
   );
 }
 
-/** The parts that fit into a spot and that the team knows. */
-function choicesFor(company: Company, body: string, spot: string): string[] {
+/** The parts that fit into a spot, that the team knows, and that help with the job. */
+function choicesFor(company: Company, body: string, spot: string, needs: Needs | null): string[] {
   const accepts = BODIES[body]?.spots[spot]?.accepts ?? [];
+  const wanted = needs && isNeeded(body, spot, needs) ? useful(needs) : null;
   return Object.entries(PARTS)
-    .filter(([key, part]) => accepts.includes(part.function) && cannotBuy(company, key) === null)
-    .map(([key]) => key);
+    .filter(([, part]) => accepts.includes(part.function))
+    .filter(([, part]) => wanted === null || wanted.includes(part.function))
+    .map(([key]) => key)
+    .filter((key) => cannotBuy(company, key) === null);
 }
+
+const useful = (needs: Needs): readonly PartFunction[] => [
+  ...ALWAYS,
+  ...needs.functions,
+  ...(needs.deltaV > 0 ? (['engine', 'tank'] as const) : []),
+];
 
 function isNeeded(body: string, spot: string, needs: Needs): boolean {
   const accepts = BODIES[body]?.spots[spot]?.accepts ?? [];
-  const wanted = [...ALWAYS, ...needs.functions, ...(needs.deltaV > 0 ? ['engine', 'tank'] : [])];
-  return spot !== 'instrument-2' && accepts.some((one) => wanted.includes(one));
+  return spot !== 'instrument-2' && accepts.some((one) => useful(needs).includes(one));
 }
 
 /** A design that has already worked, if it fits the job. Otherwise an empty body. */
@@ -347,25 +365,4 @@ function firstPlan(company: Company, needs: Needs): Plan {
   return proven
     ? { body: proven.body, parts: { ...proven.parts } }
     : { body: 'small-satellite', parts: {} };
-}
-
-function freshName(company: Company, mission: string): string {
-  const taken = new Set(company.designs.map((design: Design) => design.name));
-  let n = 1;
-  while (taken.has(`${mission} ${String(n)}`)) n += 1;
-  return `${mission} ${String(n)}`;
-}
-
-/** What still has to be bought from a supplier, less what is already in the store. */
-function price(company: Company, plan: Plan, supplier: Supplier) {
-  const loose = company.stock.filter((item) => item.craft === null).map((item) => item.part);
-  let [total, stored] = [0, 0];
-  for (const key of [plan.body, ...Object.values(plan.parts)]) {
-    const at = loose.indexOf(key);
-    if (at >= 0) {
-      loose.splice(at, 1);
-      stored += 1;
-    } else if (itemInfo(key)) total += priceOf(key, supplier);
-  }
-  return { total, stored };
 }

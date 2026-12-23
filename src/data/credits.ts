@@ -60,6 +60,11 @@ export const CREDITS: readonly Credit[] = [
     links: [{ label: 'Source', url: 'https://github.com/IBM/plex' }],
   },
   {
+    what: 'Font of the agency',
+    who: 'B612, made for the screens of Airbus cockpits, by the B612 Project Authors, under the SIL Open Font License.',
+    links: [{ label: 'Source', url: 'https://github.com/polarsys/b612' }],
+  },
+  {
     what: 'Tools',
     who: 'React, Three.js, React Three Fiber, Zustand and Tailwind CSS, all under the MIT License.',
     links: [],

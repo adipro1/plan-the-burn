@@ -24,7 +24,7 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
     <dialog
       open
       aria-label={title}
-      className="land-sheet absolute top-20 left-4 m-0 text-text max-h-[calc(100dvh-6rem)] w-96 overflow-y-auto p-6"
+      className="guide land-sheet m-0 max-h-[calc(100dvh-6rem)] overflow-y-auto px-6 py-5 text-text"
     >
       <h1 className="text-xl font-medium">{title}</h1>
       {children}
@@ -40,7 +40,6 @@ export function AlertCard({ notice }: { notice: Notice }) {
     useAgency.setState({ running: true });
   };
   const look = {
-    'craft-ready': 'craft',
     'test-done': 'craft',
     'research-done': 'research',
     'deadline-missed': 'jobs',
@@ -95,7 +94,7 @@ export function LaunchCard({
   return (
     <Card title={text.title}>
       <p className="mt-2">{text.text(craft ? nameOf(company, craft) : '')}</p>
-      <div className="mt-5 flex flex-col items-start gap-3">
+      <div className="mt-5 flex gap-3">
         <MainButton onClick={onWatch}>{text.watch}</MainButton>
         {/* The first launch is the moment that everything before was for. */}
         {company.reports.length > 0 && <SideButton onClick={onSkip}>{text.skip}</SideButton>}
@@ -120,6 +119,7 @@ export function ResultCard({
   const company = useCompany();
   const text = agencyText.result;
   const { outcome, fault, test, pay } = report;
+  const first = outcome === 'success' && company.reports.length === 1;
   const craft = company.crafts.find((one) => one.id === report.craft);
   const contract = company.contracts.find((one) => one.id === craft?.contract);
   const mission = contract ? findMission(contract.mission) : null;
@@ -128,7 +128,7 @@ export function ResultCard({
   if (outcome === 'lost' && craft?.insured)
     facts.push([text.insurance, million(craft.cost * INSURANCE.pays)]);
   return (
-    <Card title={text.titles[outcome]}>
+    <Card title={first ? text.titles.first : text.titles[outcome]}>
       {outcome === 'lost' ? <p className="mt-2">{text.lost}</p> : flown && <Orbit stage={stage} />}
       {fault && (
         <>
@@ -140,7 +140,7 @@ export function ResultCard({
           <p className="mt-1 text-muted">{text.learned}</p>
         </>
       )}
-      {outcome === 'success' && <p className="mt-3 text-muted">{text.proven}</p>}
+      {outcome === 'success' && !first && <p className="mt-3">{text.proven}</p>}
       <div className="mt-4">
         <Facts list={facts} />
       </div>
@@ -151,7 +151,7 @@ export function ResultCard({
         <p className="mt-3">{text.again}</p>
       )}
       <div className="mt-5">
-        <MainButton onClick={onClose}>{text.home}</MainButton>
+        <MainButton onClick={onClose}>{flown ? text.home : agencyText.goOn}</MainButton>
       </div>
     </Card>
   );

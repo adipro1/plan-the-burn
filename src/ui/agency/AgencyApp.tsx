@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { findMission } from '../../data/company/missions.ts';
 import { massOf } from '../../game/company/design.ts';
-import { nextStep } from '../../game/company/guide.ts';
-import { fixedCosts, monthlyIncome } from '../../game/company/money.ts';
+import { HOME } from '../../data/land.ts';
+import { areasOf, lessonOf, nextStep } from '../../game/company/guide.ts';
 import type { Company, Difficulty } from '../../game/company/state.ts';
 import { HOLD, LandStage } from '../../render/land/LandStage.ts';
 import { IGNITION } from '../../render/land/Launcher.ts';
@@ -24,6 +24,7 @@ import {
 } from '../../state/agencyStore.ts';
 import { type Place, flightNow, useLand } from '../../state/landStore.ts';
 import { agencyText, buildingText, noticeText, stepText } from '../../text/agency.ts';
+import { lessonText } from '../../text/agency.ts';
 import { NEW_NAME, landText as text } from '../../text/land.ts';
 import { Credits } from '../Credits.tsx';
 import { MainButton, SideButton } from '../MainButton.tsx';
@@ -39,7 +40,8 @@ import { MoneySheet } from './MoneySheet.tsx';
 import { PeopleSheet } from './PeopleSheet.tsx';
 import { ResearchSheet } from './ResearchSheet.tsx';
 import { StoreSheet } from './StoreSheet.tsx';
-import { FollowButton, Sheet } from './parts.tsx';
+import { buildHall, Lesson } from './Lesson.tsx';
+import { FollowButton, More, Sheet, WorkBar } from './parts.tsx';
 
 /** The rented rocket lets go here at the highest. A satellite climbs further by itself, km. */
 const HIGHEST_DROP = 700;
@@ -72,22 +74,28 @@ export function AgencyApp() {
   useLandSound(stage);
   useKeys(stage);
   const plots = usePlots(company);
+  const lesson = company ? lessonOf(company) : null;
+  const hallPlot = company?.buildings.find((one) => one.kind === 'hall')?.plot ?? HOME.hall;
   useEffect(() => {
     if (loaded) stage?.showPlots(plots);
   }, [stage, loaded, plots]);
   useEffect(() => {
-    // The designer covers so much that nothing of the land needs to stay in view.
-    stage?.cover(screen === null ? 0 : 480);
+    if (!loaded) return;
+    if (mode !== 'land') stage?.cover(0, 0);
+    else if (screen !== null && lesson === null) stage?.cover(440, 0);
+    else stage?.cover(0, lesson === null || lesson === 'hall' ? 120 : 210);
     // Closing the screen of a building leaves the building too. The pad has no screen.
-    if (screen === null && typeof useLand.getState().place === 'number') stage?.visit(null);
-  }, [stage, screen]);
+    // The first satellite is made in the hall, so the view stays there until it flies.
+    if (lesson !== null && lesson !== 'hall') stage?.visit(hallPlot);
+    else if (screen === null && typeof useLand.getState().place === 'number') stage?.visit(null);
+  }, [stage, loaded, mode, screen, lesson, hallPlot]);
   useEffect(() => {
     if (mode === 'done') endFlight();
   }, [mode]);
 
   const playing = loaded && stage !== null && company !== null;
   return (
-    <main className="relative h-dvh w-full overflow-hidden select-none">
+    <main className="agency relative h-dvh w-full overflow-hidden select-none">
       <canvas ref={canvas} className="block size-full touch-none" aria-label={NEW_NAME} />
       {playing && mode === 'land' && (
         <Tags stage={stage} plots={plots} hovered={hovered} place={place} />
@@ -116,13 +124,18 @@ export function AgencyApp() {
 function goTo(stage: LandStage, place: Place): void {
   const { company, launchDay, result, after } = useAgency.getState();
   if (!company || launchDay !== null || result || after) return;
+  const lesson = lessonOf(company);
+  if (lesson) {
+    if (lesson === 'hall' && place === HOME.hall) buildHall();
+    return;
+  }
   if (place === 'pad') {
     open(null);
     stage.visit('pad');
     return;
   }
   const building = company.buildings.find((one) => one.plot === place);
-  const screens = { hall: 'craft', office: 'jobs', lab: 'research', warehouse: 'store' } as const;
+  const screens = { hall: 'craft', office: 'people', lab: 'research', warehouse: 'store' } as const;
   const own =
     building && building.level > 0 && building.kind in screens
       ? screens[building.kind as keyof typeof screens]
@@ -161,19 +174,24 @@ function Tags({
   place: Place | null;
 }) {
   const company = useAgency((s) => s.company);
+  const lesson = company ? lessonOf(company) : null;
+  const asked = (key: Place) => lesson === 'hall' && key === HOME.hall;
+  const working = (key: Place) =>
+    !lesson && company?.buildings.some((one) => one.plot === key && one.works);
   const nameOf = ({ plot, kind }: PlotView) => {
+    if (asked(plot)) return lessonText.hall.tag;
     if (kind === null) return agencyText.empty;
     const works = company?.buildings.find((one) => one.plot === plot)?.works;
     const { name } = buildingText(kind);
     return works && company ? `${name}, ${agencyText.building(works.ready - company.day)}` : name;
   };
-  const tags: (readonly [Place, string, boolean])[] = [
-    ...plots.map((one) => [one.plot, nameOf(one), one.kind === null] as const),
-    ['pad', agencyText.pad, false],
+  const tags: (readonly [Place, string])[] = [
+    ...plots.map((one) => [one.plot, nameOf(one)] as const),
+    ['pad', agencyText.pad],
   ];
   return (
     <div className="pointer-events-none absolute inset-0 overflow-hidden">
-      {tags.map(([key, name, empty]) => (
+      {tags.map(([key, name]) => (
         <div
           key={key}
           ref={(element) => stage.tag(key, element)}
@@ -184,7 +202,8 @@ function Tags({
             type="button"
             onClick={() => goTo(stage, key)}
             hidden={place === key}
-            className={`land-tag pointer-events-auto ${hovered === key ? 'land-tag-on' : ''} ${empty ? 'text-muted' : ''}`}
+            tabIndex={lesson && !asked(key) ? -1 : 0}
+            className={`land-tag ${hovered === key && !lesson ? 'land-tag-on' : ''} ${working(key) ? 'land-tag-stays' : ''} ${asked(key) ? 'land-tag-act' : ''}`}
           >
             {name}
           </button>
@@ -201,50 +220,65 @@ function Start() {
   const [level, setLevel] = useState<Difficulty>('normal');
   return (
     <form
-      className="land-sheet absolute top-4 left-4 max-h-[calc(100dvh-2rem)] w-md overflow-y-auto p-7"
+      className="guide land-sheet px-7 py-6"
       onSubmit={(event) => {
         event.preventDefault();
         newAgency(name.trim() || start.suggestion, level);
       }}
     >
-      <p className="flex items-baseline justify-between text-muted">
-        <span className="font-medium text-text">{NEW_NAME}</span>
-        {agencyText.stage}
-      </p>
-      <h1 className="mt-5 text-2xl font-medium">{start.title}</h1>
+      <h1 className="text-2xl font-medium">{start.title}</h1>
+      <p className="mt-1">{start.text}</p>
       {broken && <p className="mt-2 text-danger">{start.broken}</p>}
-      <p className="mt-2 text-muted">{start.text}</p>
-      <label className="mt-6 block">
-        {start.name}
-        <input
-          className="land-field mt-1"
-          value={name}
-          maxLength={30}
-          onChange={(event) => setName(event.target.value)}
-        />
-      </label>
-      <fieldset className="mt-5">
-        <legend>{start.difficulty}</legend>
-        {(Object.keys(start.levels) as Difficulty[]).map((key) => (
-          <label key={key} className="mt-2 flex cursor-pointer items-start gap-3">
-            <input
-              type="radio"
-              name="level"
-              className="choice mt-1"
-              checked={level === key}
-              onChange={() => setLevel(key)}
-            />
-            <span>
-              {start.levels[key][0]}
-              <span className="block text-sm text-muted">{start.levels[key][1]}</span>
-            </span>
-          </label>
-        ))}
-      </fieldset>
-      <div className="mt-6">
+      <div className="mt-5 flex items-end gap-4">
+        <label className="flex-1">
+          {start.name}
+          <input
+            className="land-field mt-1"
+            value={name}
+            maxLength={30}
+            onChange={(event) => setName(event.target.value)}
+          />
+        </label>
         <MainButton submit>{start.begin}</MainButton>
       </div>
+      <More label={`${start.difficulty}: ${start.levels[level][0].toLowerCase()}`}>
+        <fieldset className="grid grid-cols-3 gap-4">
+          {(Object.keys(start.levels) as Difficulty[]).map((key) => (
+            <label key={key} className="flex cursor-pointer items-start gap-2">
+              <input
+                type="radio"
+                name="level"
+                className="choice mt-1"
+                checked={level === key}
+                onChange={() => setLevel(key)}
+              />
+              <span>
+                {start.levels[key][0]}
+                <span className="block text-sm text-muted">{start.levels[key][1]}</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
+      </More>
     </form>
+  );
+}
+
+/** Works out the flight and brings the rocket to the pad. */
+function watch(stage: LandStage): void {
+  const next = beginFlight(true);
+  if (!next) return;
+  const report = next.reports.at(-1);
+  const craft = next.crafts.find((one) => one.id === report?.craft);
+  const design = next.designs.find((one) => one.id === craft?.design);
+  const contract = next.contracts.find((one) => one.id === craft?.contract);
+  if (!design || !contract || !report) return endFlight();
+  const { altitude, deltaV } = findMission(contract.mission);
+  useLand.setState({ outcome: report.outcome });
+  stage.prepare(
+    massOf(design),
+    deltaV === null ? Math.min(altitude, HIGHEST_DROP) : DROP_FOR_ENGINES,
+    design.parts['panels'] === 'folding-panel',
   );
 }
 
@@ -253,22 +287,12 @@ function Land({ stage, company }: { stage: LandStage; company: Company }) {
   const { screen, launchDay, result, after } = state;
   const alert = alertOf(state);
   const busy = launchDay !== null || result !== null || after !== null;
-  const watch = () => {
-    const next = beginFlight(true);
-    if (!next) return;
-    const report = next.reports.at(-1);
-    const craft = next.crafts.find((one) => one.id === report?.craft);
-    const design = next.designs.find((one) => one.id === craft?.design);
-    const contract = next.contracts.find((one) => one.id === craft?.contract);
-    if (!design || !contract || !report) return endFlight();
-    const { altitude, deltaV } = findMission(contract.mission);
-    useLand.setState({ outcome: report.outcome });
-    stage.prepare(
-      massOf(design),
-      deltaV === null ? Math.min(altitude, HIGHEST_DROP) : DROP_FOR_ENGINES,
-      design.parts['panels'] === 'folding-panel',
-    );
-  };
+  const lesson = lessonOf(company);
+  // The first launch is what everything led to, so nobody asks whether to watch it.
+  const first = lesson !== null && launchDay !== null && after === null;
+  useEffect(() => {
+    if (first) watch(stage);
+  }, [first, stage]);
   return (
     <>
       <TopBar company={company} />
@@ -278,15 +302,23 @@ function Land({ stage, company }: { stage: LandStage; company: Company }) {
         <RescueCard />
       ) : alert && screen === null ? (
         <AlertCard notice={alert} />
+      ) : lesson ? (
+        !busy && screen !== 'settings' && screen !== 'money' && <Lesson />
       ) : launchDay !== null && after === null ? (
-        <LaunchCard craft={launchDay} onWatch={watch} onSkip={() => beginFlight(false)} />
+        <LaunchCard
+          craft={launchDay}
+          onWatch={() => watch(stage)}
+          onSkip={() => beginFlight(false)}
+        />
       ) : (
-        <>
-          {screen === null && <Next company={company} stage={stage} />}
-          {screen === null && <News company={company} />}
-        </>
+        screen === null && <Next company={company} stage={stage} />
       )}
-      {!busy && !company.rescue && screen && <Screens screen={screen} stage={stage} />}
+      {!busy &&
+        !company.rescue &&
+        screen &&
+        (!lesson || screen === 'settings' || screen === 'money') && (
+          <Screens screen={screen} stage={stage} />
+        )}
     </>
   );
 }
@@ -312,74 +344,79 @@ function Screens({ screen, stage }: { screen: Screen; stage: LandStage }) {
   }
 }
 
-const TABS: readonly Screen[] = ['jobs', 'craft', 'people', 'research', 'store', 'build'];
-const SPEEDS: readonly Speed[] = [1, 4, 12];
+const SPEEDS: readonly Speed[] = [4, 12];
 
 function TopBar({ company }: { company: Company }) {
   const state = useAgency();
   const { screen, speed, running } = state;
-  const bar = agencyText.bar;
-  const month = monthlyIncome(company) - fixedCosts(company);
+  const { bar, screens } = agencyText;
+  const areas = areasOf(company);
   const held = running && !isRunning(state);
+  const toggle = (key: Screen) => open(screen === key ? null : key);
   return (
-    <header className="land-sheet absolute inset-x-0 top-0 flex h-14 items-center gap-5 px-4 whitespace-nowrap">
-      <nav className="flex items-center">
-        {TABS.map((key) => (
-          <button
-            key={key}
-            type="button"
-            aria-pressed={screen === key}
-            onClick={() => open(screen === key ? null : key)}
-            className={`land-tab ${screen === key ? 'land-tab-on' : ''}`}
-          >
-            {agencyText.screens[key]}
-          </button>
-        ))}
-      </nav>
+    <header className="land-sheet absolute inset-x-0 top-0 flex h-14 items-center gap-6 pr-2 pl-3 whitespace-nowrap">
+      {areas.length === 0 ? (
+        <p className="px-3 text-lg font-medium">{company.name}</p>
+      ) : (
+        <nav className="flex items-center" aria-label={bar.menu}>
+          {areas.map((key) => (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={screen === key}
+              onClick={() => toggle(key)}
+              className={`land-tab ${screen === key ? 'land-tab-on' : ''}`}
+            >
+              {screens[key]}
+            </button>
+          ))}
+        </nav>
+      )}
       <button
         type="button"
-        onClick={() => open(screen === 'money' ? null : 'money')}
-        className="ml-auto min-h-11 text-right hover:underline"
-        aria-label={`${bar.money}: ${million(company.money)}, ${bar.month(million(month))}`}
+        onClick={() => toggle('money')}
+        className={`land-tab ml-auto text-lg font-medium ${screen === 'money' ? 'land-tab-on' : ''}`}
+        aria-label={`${bar.money}: ${million(company.money)}`}
+        title={bar.money}
       >
-        <span className="text-lg font-medium">{million(company.money)}</span>
-        <span className="ml-2 text-muted">{bar.month(million(month))}</span>
+        {million(company.money)}
       </button>
-      <p title={date(company.day)}>
-        {bar.day(company.day)} <span className="ml-1 text-muted">{date(company.day)}</span>
-      </p>
-      <div className="flex items-center" title={held ? bar.held : undefined}>
-        <SpeedButton
-          name={bar.pause}
-          on={!running}
-          onClick={() => useAgency.setState({ running: false })}
-          path="M6 4v12M14 4v12"
-        />
-        {SPEEDS.map((value, i) => (
-          <SpeedButton
-            key={value}
-            name={bar.speeds[value]}
-            on={running && speed === value}
-            held={held}
-            onClick={() => useAgency.setState({ running: true, speed: value, screen: null })}
-            path={
-              [
-                'M7 4l8 6-8 6z',
-                'M3 4l7 6-7 6zM10 4l7 6-7 6z',
-                'M1 5l6 5-6 5zM7 5l6 5-6 5zM13 5l6 5-6 5z',
-              ][i] ?? ''
-            }
-          />
-        ))}
-      </div>
+      {areas.length > 0 && (
+        <>
+          <p>{date(company.day)}</p>
+          <div className="flex items-center">
+            <SpeedButton
+              name={bar.pause}
+              on={!running}
+              onClick={() => useAgency.setState({ running: false })}
+              path="M6 4v12M14 4v12"
+            />
+            {SPEEDS.map((value, i) => (
+              <SpeedButton
+                key={value}
+                name={bar.speeds[value]}
+                on={running && speed === value}
+                held={held}
+                onClick={() => useAgency.setState({ running: true, speed: value, screen: null })}
+                path={['M7 4l8 6-8 6z', 'M3 4l7 6-7 6zM10 4l7 6-7 6z'][i] ?? ''}
+              />
+            ))}
+          </div>
+        </>
+      )}
       <button
         type="button"
-        onClick={() => open(screen === 'settings' ? null : 'settings')}
+        aria-label={bar.settings}
+        title={bar.settings}
+        onClick={() => toggle('settings')}
         className={`land-tab ${screen === 'settings' ? 'land-tab-on' : ''}`}
       >
-        {agencyText.screens.settings}
+        <svg viewBox="0 0 20 20" className="size-5 fill-none stroke-current stroke-2" aria-hidden>
+          <path d="M2 6h8M15 6h3M2 14h3M10 14h8" />
+          <circle cx="12.5" cy="6" r="2.5" />
+          <circle cx="7.5" cy="14" r="2.5" />
+        </svg>
       </button>
-      <SoundButton bare />
     </header>
   );
 }
@@ -417,37 +454,35 @@ function SpeedButton({
   );
 }
 
-/** The one thing to do next. */
+/** The last thing worth knowing that did not stop the clock. */
+const NEWS: readonly string[] = ['new-offer', 'delivery-late', 'team-tired', 'satellite-retired'];
+
+/** The one thing to do next, or what everybody is waiting for. */
 function Next({ company, stage }: { company: Company; stage: LandStage }) {
   const place = useLand((s) => s.place);
   const step = nextStep(company);
-  const { text: line } = stepText(step);
+  const { text: line, about } = stepText(step);
+  const news = company.notices.findLast((one) => NEWS.includes(one.kind));
+  const craft = company.crafts.find((one) => one.stage !== 'gone' && one.until !== null);
   return (
-    <section className="land-sheet absolute top-20 left-4 w-80 p-5">
-      <p className="font-medium">{company.name}</p>
-      <p className="mt-2">{line}</p>
-      <div className="mt-4 flex flex-wrap gap-3">
-        <FollowButton step={step} />
-        {place !== null && <SideButton onClick={() => stage.visit(null)}>{text.back}</SideButton>}
+    <section className="guide land-sheet px-6 py-5" aria-live="polite">
+      <div className="flex items-center justify-between gap-6">
+        <div>
+          <h1 className="text-xl font-medium">{line}</h1>
+          {about && <p className="mt-1">{about}</p>}
+        </div>
+        <div className="flex shrink-0 gap-3">
+          {place !== null && <SideButton onClick={() => stage.visit(null)}>{text.back}</SideButton>}
+          <FollowButton step={step} />
+        </div>
       </div>
+      {step.kind === 'wait' && craft?.until != null && (
+        <WorkBar name={`${String(craft.id)} ${craft.stage}`} left={craft.until - company.day} />
+      )}
+      {news && news.day > company.day - 10 && step.kind !== 'sign' && (
+        <p className="mt-3 text-muted">{noticeText(news).title}</p>
+      )}
     </section>
-  );
-}
-
-/** The last few things that happened, without stopping the clock. */
-function News({ company }: { company: Company }) {
-  const last = company.notices
-    .filter((notice) => !notice.stop && notice.day > company.day - 12)
-    .slice(-3);
-  if (last.length === 0) return null;
-  return (
-    <ul className="land-sheet absolute bottom-4 left-4 w-80 px-5 py-3">
-      {last.map((notice) => (
-        <li key={notice.id} className="py-1 text-sm">
-          {noticeText(notice).title}
-        </li>
-      ))}
-    </ul>
   );
 }
 
@@ -462,12 +497,23 @@ function Result({ stage, flown }: { stage: LandStage; flown: boolean }) {
 }
 
 function SettingsSheet() {
-  const hour = useLand((s) => s.hour);
+  const { hour, volume, muted } = useLand();
   const [credits, setCredits] = useState(false);
   const [asking, setAsking] = useState(false);
   const settings = agencyText.settings;
   return (
     <Sheet title={agencyText.screens.settings}>
+      <label htmlFor="volume">{settings.volume}</label>
+      <input
+        id="volume"
+        type="range"
+        min={0}
+        max={1}
+        step={0.01}
+        value={muted ? 0 : volume}
+        onChange={(event) => useLand.setState({ volume: Number(event.target.value), muted: false })}
+        className="land-slider mt-1 mb-5 w-full"
+      />
       <p className="flex justify-between">
         <label htmlFor="hour">{text.time}</label>
         <span className="font-mono">{text.hour(hour)}</span>
@@ -517,7 +563,7 @@ function SettingsSheet() {
   );
 }
 
-function SoundButton({ bare = false }: { bare?: boolean }) {
+function SoundButton() {
   const muted = useLand((s) => s.muted);
   const label = muted ? text.sound.on : text.sound.off;
   return (
@@ -526,7 +572,7 @@ function SoundButton({ bare = false }: { bare?: boolean }) {
       aria-label={label}
       title={label}
       onClick={() => useLand.setState({ muted: !muted })}
-      className={`grid size-11 place-items-center ${bare ? 'text-muted hover:text-text' : 'land-panel hover:text-plan'}`}
+      className={`grid size-11 place-items-center land-panel hover:bg-(--primer-deep)`}
     >
       <svg
         viewBox="0 0 20 20"
@@ -561,18 +607,21 @@ function Loading({ failed }: { failed: boolean }) {
 }
 
 function Ready({ stage }: { stage: LandStage }) {
+  const first = useAgency((s) => s.company?.reports.length === 0);
   return (
-    <section className="land-panel absolute bottom-10 left-1/2 w-96 -translate-x-1/2 p-5 text-center">
-      <p>{text.launch.ready}</p>
-      <div className="mt-4 flex justify-center gap-3">
-        <SideButton
-          onClick={() => {
-            useAgency.setState({ after: null });
-            stage.home();
-          }}
-        >
-          {text.launch.notNow}
-        </SideButton>
+    <section className="guide land-sheet flex items-center justify-between gap-6 px-6 py-5">
+      <h1 className="text-xl font-medium">{text.launch.ready}</h1>
+      <div className="flex shrink-0 gap-3">
+        {!first && (
+          <SideButton
+            onClick={() => {
+              useAgency.setState({ after: null });
+              stage.home();
+            }}
+          >
+            {text.launch.notNow}
+          </SideButton>
+        )}
         <MainButton onClick={() => stage.go()}>{text.launch.go}</MainButton>
       </div>
     </section>
@@ -622,18 +671,14 @@ function useLandSound(stage: LandStage | null): void {
     const start = () => {
       if (sound) return void sound.context.resume();
       sound = createLandSound(new AudioContext());
-      sound.mute(useLand.getState().muted);
     };
     window.addEventListener('pointerdown', start);
     window.addEventListener('keydown', start);
-    const stopListening = useLand.subscribe((now, before) => {
-      if (now.muted !== before.muted) sound?.mute(now.muted);
-    });
     const timer = setInterval(() => {
       if (!sound || !useLand.getState().loaded) return;
-      sound.mute(useLand.getState().muted || document.hidden);
-      const { mode } = useLand.getState();
-      if (mode === 'land') return sound.land(performance.now() / 1000);
+      const { mode, muted, volume } = useLand.getState();
+      sound.volume(muted || document.hidden ? 0 : volume);
+      if (mode === 'land') return sound.land();
       const { ascent } = stage.launch;
       const power = (t: number) =>
         t < IGNITION || t > ascent.events.boosterCutoff ? 0 : Math.min(1, (t - IGNITION) / 1.6);
@@ -649,7 +694,6 @@ function useLandSound(stage: LandStage | null): void {
     }, 60);
     return () => {
       clearInterval(timer);
-      stopListening();
       window.removeEventListener('pointerdown', start);
       window.removeEventListener('keydown', start);
       void sound?.context.close();

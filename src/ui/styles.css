@@ -522,3 +522,251 @@
 .satellite-spot-on:hover {
   border: 2px solid var(--color-text);
 }
+
+/*
+ * The agency has a look of its own: the pale green primer of aircraft halls for everything that
+ * can be read, orange tags like the ones that hang on a craft until it flies for the one thing to
+ * do next, and blueprint blue for drawings. B612 was made for the screens of a cockpit.
+ */
+@font-face {
+  font-family: 'B612';
+  src: url('./fonts/b612-400.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'B612';
+  src: url('./fonts/b612-700.woff2') format('woff2');
+  font-weight: 500 700;
+  font-display: swap;
+}
+.agency {
+  --font-mono: var(--font-sans);
+  --color-ground: #d5dccd;
+  --color-text: #16262b;
+  --color-muted: #4d5d5f;
+  --color-plan: #f7781f;
+  --color-danger: #a8261c;
+  --primer-deep: #bcc7b1;
+  --blueprint: #1c4a78;
+  color: var(--color-text);
+  font-family: 'B612', system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.45;
+}
+.agency .font-medium {
+  font-weight: 700;
+}
+.agency .land-sheet,
+.agency .land-panel {
+  background: var(--color-ground);
+  border-radius: 0;
+}
+.agency .land-sheet {
+  box-shadow: 0 0 0 1px rgb(22 38 43 / 0.35);
+}
+.agency .land-caption {
+  color: #fff;
+}
+.agency .land-field {
+  background: #e6ebe0;
+}
+/* The action tag: a cut corner and the hole for its wire. */
+.agency .action-tag {
+  position: relative;
+  min-height: 48px;
+  padding: 0 22px 0 40px;
+  color: var(--color-text);
+  font-weight: 700;
+  background: var(--color-plan);
+  border-radius: 0;
+  clip-path: polygon(14px 0, 100% 0, 100% 100%, 14px 100%, 0 calc(100% - 14px), 0 14px);
+}
+.agency .action-tag::before {
+  content: '';
+  position: absolute;
+  left: 15px;
+  top: 50%;
+  width: 11px;
+  height: 11px;
+  translate: 0 -50%;
+  border-radius: 50%;
+  background: var(--color-ground);
+  box-shadow: inset 0 0 0 2px rgb(22 38 43 / 0.55);
+}
+.agency .action-tag:hover {
+  background: #ff8c3a;
+}
+.agency .action-tag:disabled {
+  background: var(--primer-deep);
+  color: var(--color-muted);
+}
+.agency .action-tag:focus-visible {
+  outline-offset: -4px;
+}
+.agency .side-button {
+  border: 1.5px solid var(--color-text);
+  border-radius: 0;
+  background: transparent;
+}
+.agency .side-button:hover:not(:disabled) {
+  background: var(--color-text);
+  color: var(--color-ground);
+}
+.agency .side-button:disabled {
+  border-color: rgb(22 38 43 / 0.25);
+}
+.agency .land-tab {
+  padding: 0 14px;
+  color: var(--color-text);
+}
+.agency .land-tab:hover {
+  background: var(--primer-deep);
+}
+.agency .land-tab-on,
+.agency .land-tab-on:hover {
+  background: var(--color-text);
+  color: var(--color-ground);
+  box-shadow: none;
+}
+.agency .land-tag {
+  border-radius: 0;
+  background: var(--color-ground);
+  color: var(--color-text);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s;
+}
+.agency .land-tag::after {
+  background: var(--color-ground);
+}
+.agency .land-tag:focus-visible,
+.agency .land-tag-on,
+.agency .land-tag-stays {
+  opacity: 1;
+}
+.agency .land-tag-act {
+  opacity: 1;
+  pointer-events: auto;
+}
+.agency .land-tag-act:hover {
+  background: var(--primer-deep);
+}
+
+/* The one place that says what to do. */
+.guide {
+  position: absolute;
+  left: 50%;
+  bottom: 28px;
+  translate: -50% 0;
+  width: min(640px, calc(100vw - 32px));
+}
+.guide-steps {
+  display: flex;
+  gap: 18px;
+  padding: 10px 24px;
+  background: var(--color-text);
+  color: #97a7a2;
+  font-size: 14px;
+}
+.guide-steps li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.guide-steps li::before {
+  content: '';
+  width: 12px;
+  height: 12px;
+  border: 1.5px solid currentColor;
+}
+.guide-steps li[data-done]::before {
+  background: linear-gradient(currentColor, currentColor) center / 6px 6px no-repeat;
+}
+.guide-steps li[aria-current] {
+  color: #fff;
+  font-weight: 700;
+}
+.guide-steps li[aria-current]::before {
+  border-color: var(--color-plan);
+}
+.work-bar {
+  height: 10px;
+  background: var(--primer-deep);
+}
+.work-bar > div {
+  height: 100%;
+  background: var(--color-text);
+  transition: width 0.2s linear;
+}
+
+/* A badge of somebody who wants to join. */
+.badge {
+  display: grid;
+  grid-template-columns: 84px 1fr;
+  gap: 14px;
+  width: 100%;
+  padding: 10px;
+  text-align: left;
+  background: #e9ede4;
+  box-shadow: inset 0 0 0 1px rgb(22 38 43 / 0.3);
+}
+.badge > svg {
+  background: #a9bcc4;
+}
+button.badge:hover,
+button.badge:focus-visible {
+  background: #fff;
+  box-shadow: inset 0 0 0 3px var(--color-plan);
+}
+
+/* The drawing board. The fine lines are ten centimetres apart on the satellite. */
+.blueprint {
+  background-color: var(--blueprint);
+  background-image:
+    linear-gradient(rgb(255 255 255 / 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(255 255 255 / 0.07) 1px, transparent 1px);
+  background-size: 20px 20px;
+  color: #eef4f7;
+}
+.agency .satellite-spot {
+  color: #eef4f7;
+  border-radius: 0;
+}
+.agency .satellite-spot-empty {
+  border: 1.5px dashed rgb(238 244 247 / 0.65);
+}
+.agency .satellite-spot:hover {
+  border: 1.5px solid #fff;
+}
+.agency .satellite-spot-on,
+.agency .satellite-spot-on:hover {
+  border: 2px solid var(--color-plan);
+}
+.agency .satellite-spot-now {
+  border: 0;
+  background: var(--color-plan);
+  color: var(--color-text);
+  font-weight: 700;
+  animation: call 1.4s ease-in-out infinite;
+}
+@keyframes call {
+  50% {
+    box-shadow: 0 0 0 7px rgb(247 120 31 / 0.35);
+  }
+}
+.agency summary {
+  display: inline-block;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  list-style: none;
+}
+.agency summary::-webkit-details-marker {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .agency .satellite-spot-now {
+    animation: none;
+  }
+}

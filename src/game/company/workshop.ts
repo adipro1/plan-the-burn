@@ -277,7 +277,7 @@ function endTest(company: Company, about: number, test: TestKind): void {
  */
 function risksOf(company: Company, craft: Craft): Risk[] {
   const design = findDesign(company, craft.design);
-  if (!design) return [];
+  if (!design || isFirst(company, craft)) return [];
   const items = itemsOf(company, craft);
   const functions = new Set(items.map((item) => PARTS[item.part]?.function));
   const covered = functions.has('cover');
@@ -303,6 +303,10 @@ function risksOf(company: Company, craft: Craft): Risk[] {
     ),
   );
 }
+
+/** The spaceport checks the very first satellite together with the player, so it cannot fail. */
+const isFirst = (company: Company, craft: Craft) =>
+  company.reports.length === 0 && company.crafts[0]?.id === craft.id;
 
 /** Where faults can hide in an item. A body also has the simple devices that nothing replaces. */
 function sources(

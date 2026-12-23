@@ -4,7 +4,7 @@ import { copyDesign, saveDesign } from '../../src/game/company/design.ts';
 import { advance } from '../../src/game/company/engine.ts';
 import { flightHandlers, launch, launchOffer, nextRocket } from '../../src/game/company/flight.ts';
 import { shopHandlers } from '../../src/game/company/shop.ts';
-import type { Company, Craft, TestKind } from '../../src/game/company/state.ts';
+import type { Company, Craft, FlightReport, TestKind } from '../../src/game/company/state.ts';
 import {
   runTest,
   startCraft,
@@ -12,7 +12,7 @@ import {
   workshopHandlers,
 } from '../../src/game/company/workshop.ts';
 import { companyTextC } from '../../src/text/company-c.ts';
-import { basics, must, refusal, signed, start } from './company-c-help.ts';
+import { basics, firstFlight, must, refusal, signed, start } from './company-c-help.ts';
 
 const calls = vi.hoisted(() => ({
   settle: vi.fn((_company: unknown, _contract: number, outcome: string) =>
@@ -53,8 +53,14 @@ const centre = { id: 902, kind: 'tests', plot: 1, level: 3, works: null } as con
 const craftOf = (company: Company): Craft => company.crafts[0]!;
 
 /** A finished craft, with the design under two names. */
-function built(parts: Record<string, string>, mission: string, dice = 1, flown = 0): Company {
-  let company = start({ dice, contracts: [signed(500, mission)] });
+function built(
+  parts: Record<string, string>,
+  mission: string,
+  dice = 1,
+  flown = 0,
+  reports: FlightReport[] = [],
+): Company {
+  let company = start({ dice, reports, contracts: [signed(500, mission)] });
   company.buildings.push({ ...centre });
   company = must(company, saveDesign('Echo', 'small-satellite', parts));
   company.designs[0]!.flown = flown;
@@ -233,13 +239,13 @@ describe('the chance of success', () => {
     let low = 0;
     let high = 0;
     for (let i = 0; i < RUNS; i++) {
-      let company = built(parts, mission, i * 104729, flown);
+      let company = built(parts, mission, i * 104729, flown, [firstFlight]);
       for (const kind of tests)
         company = advance(must(company, runTest(craftOf(company).id, kind)), 1000, handlers);
       const range = successRange(company, craftOf(company));
       low += range[0] / RUNS;
       high += range[1] / RUNS;
-      if (fly(company).reports[0]?.outcome === 'success') successes += 1;
+      if (fly(company).reports.at(-1)?.outcome === 'success') successes += 1;
     }
     return { rate: successes / RUNS, low, high };
   }

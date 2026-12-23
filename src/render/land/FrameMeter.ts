@@ -82,6 +82,7 @@ export class Governor {
   /** A step that was too much is tried again only after a long time. */
   #ceiling: number = STEPS.length - 1;
   #patience = 0;
+  #bad = 0;
 
   /**
    * Returns true when the step has changed. `work` is how long the graphics chip itself needs for
@@ -96,7 +97,10 @@ export class Governor {
     // The middle one of 30 pictures: a single hitch does not cost any sharpness.
     const usual = this.#times.toSorted((a, b) => a - b)[15] ?? 0;
     this.#times.length = 0;
-    if (usual > 18.6 && this.step > lowest) {
+    this.#bad = usual > 18.6 ? this.#bad + 1 : 0;
+    // One slow half second can be a building that appears. Only a lasting one costs sharpness.
+    if (this.#bad >= 2 && this.step > lowest) {
+      this.#bad = 0;
       this.#ceiling = this.step - 1;
       this.#patience = 0;
       this.#good = 0;
@@ -109,10 +113,12 @@ export class Governor {
       this.#ceiling = Math.min(STEPS.length - 1, this.#ceiling + 1);
     }
     if (this.#good >= 6 && this.step < Math.min(highest, this.#ceiling)) {
-      this.#good = 0;
-      // The work grows with the number of pixels. A step that will not fit is not even tried.
+      // The work grows with the number of pixels, so a step that will not fit is not tried at once.
+      // But a chip with little to do also slows down and then looks busy. After ten smooth
+      // seconds the step is tried all the same, and taken back if it does not work out.
       const more = (STEPS[this.step + 1]?.screen ?? 1) / (STEPS[this.step]?.screen ?? 1);
-      if (work * more * more > ROOM) return false;
+      if (work * more * more > ROOM && this.#good < 20) return false;
+      this.#good = 0;
       this.step++;
       return true;
     }

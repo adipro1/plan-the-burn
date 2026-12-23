@@ -1,9 +1,11 @@
+import { LEADERS } from '../../data/company/leaders.ts';
 import { FIRST_MISSION, findMission } from '../../data/company/missions.ts';
 import { openOffers, progress } from './contracts.ts';
 import { levelOf, officeRoom } from './land.ts';
-import { headcount, people } from './people.ts';
+import { headcount, hireLeader, people, setTeamSize } from './people.ts';
 import { knows, runningProjects } from './research.ts';
-import type { BuildingKind, Company, Contract, Craft } from './state.ts';
+import type { Change } from './engine.ts';
+import type { BuildingKind, Company, Contract, Craft, TeamName } from './state.ts';
 
 /** The one thing that the game suggests next. The interface has a sentence for each. */
 export type Step =
@@ -25,6 +27,61 @@ export function openJobs(company: Company): Contract[] {
   });
 }
 
+/** The first satellite is a guided lesson with one thing to do at a time. */
+export type Lesson = 'hall' | 'works' | 'job' | 'team' | 'design' | 'making' | 'send' | 'rocket';
+
+/** Where the player is in the lesson, or null once the first satellite has flown. */
+export function lessonOf(company: Company): Lesson | null {
+  if (company.reports.length > 0) return null;
+  if (!has(company, 'hall')) return 'hall';
+  if (levelOf(company, 'hall') === 0) return 'works';
+  if (craftAt(company, 'waiting', 'flying')) return 'rocket';
+  if (craftAt(company, 'ready')) return 'send';
+  if (craftAt(company, 'parts', 'assembly', 'testing')) return 'making';
+  if (!company.contracts.some((contract) => contract.stage === 'signed')) return 'job';
+  return company.teams.assembly.leader ? 'design' : 'team';
+}
+
+/** Who wants to lead a team now. */
+export const applicantsFor = (company: Company, team: TeamName): string[] =>
+  company.applicants.filter((person) => LEADERS[person]?.team === team);
+
+/**
+ * The player chooses who builds the first satellite. An engineer and a helper come along, so the
+ * first hire is one simple choice.
+ */
+export const hireFirstTeam =
+  (person: string): Change =>
+  (company) => {
+    const why = hireLeader('assembly', person)(company);
+    if (why) return why;
+    const [engineer] = applicantsFor(company, 'engineering');
+    if (engineer && !company.teams.engineering.leader) hireLeader('engineering', engineer)(company);
+    if (company.teams.assembly.size === 0) setTeamSize('assembly', 1)(company);
+    return null;
+  };
+
+/** So many people do their usual work without hurry. */
+export const GOOD_SIZE: Readonly<Record<TeamName, number>> = {
+  engineering: 2,
+  assembly: 4,
+  research: 3,
+  operations: 2,
+};
+
+export type Area = 'jobs' | 'craft' | 'build' | 'people' | 'research' | 'store';
+
+/** The parts of the agency that the player can use already. They come one after another. */
+export function areasOf(company: Company): Area[] {
+  const flights = company.reports.length;
+  if (flights === 0) return [];
+  const areas: Area[] = ['jobs', 'craft', 'build'];
+  if (levelOf(company, 'office') > 0) areas.push('people');
+  if (levelOf(company, 'lab') > 0) areas.push('research');
+  if (levelOf(company, 'warehouse') > 0) areas.push('store');
+  return areas;
+}
+
 const has = (company: Company, kind: BuildingKind) =>
   company.buildings.some((building) => building.kind === kind);
 const craftAt = (company: Company, ...stages: Craft['stage'][]) =>
@@ -34,7 +91,9 @@ export function nextStep(company: Company): Step {
   if (!has(company, 'hall')) return { kind: 'build', building: 'hall' };
   const signed = company.contracts.some((contract) => contract.stage === 'signed');
   const flown = company.reports.length > 0;
-  if (!signed && !flown) return { kind: 'sign' };
+  // Right after the first flight only the next job matters. Everything else can wait until then.
+  const second = company.reports.length === 1 && openOffers(company).length > 0;
+  if (!signed && (!flown || second)) return { kind: 'sign' };
   // A leader who assembles alone is slow and soon tired, and overlooks more.
   const alone = people(company, 'assembly') < 2 && headcount(company) < officeRoom(company);
   if (people(company, 'engineering') === 0 || people(company, 'assembly') === 0 || alone)
@@ -46,7 +105,7 @@ export function nextStep(company: Company): Step {
   if (job && !craftAt(company, 'parts', 'assembly', 'testing'))
     return { kind: 'design', contract: job.id };
   if (!has(company, 'office')) return { kind: 'build', building: 'office' };
-  if (flown && !has(company, 'lab')) return { kind: 'build', building: 'lab' };
+  if (company.reports.length > 1 && !has(company, 'lab')) return { kind: 'build', building: 'lab' };
   if (levelOf(company, 'lab') > 0 && wantsResearch(company)) {
     if (people(company, 'research') < 3) return { kind: 'hire-scientists' };
     if (runningProjects(company).length === 0) return { kind: 'research' };

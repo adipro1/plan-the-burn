@@ -88,9 +88,9 @@ export class LandStage {
   /** What stands where, and the boxes around it that the pointer can hit. */
   #plots: readonly PlotView[] = [];
   readonly #boxes = new Map<Place, Box3>([['pad', PAD_BOX]]);
-  /** Pixels on the right that a panel covers. The view moves over to stay in the open part. */
-  #covered = 0;
-  #shifted = 0;
+  /** Pixels on the right and below that panels cover. The view moves to stay in the open part. */
+  #covered = { right: 0, below: 0 };
+  #shifted = { right: 0, below: 0 };
   onHover: (place: Place | null) => void = () => undefined;
   /** A click on a building or on an empty plot. */
   onPick: (place: Place) => void = (place) => this.visit(place);
@@ -137,6 +137,14 @@ export class LandStage {
       // The page gets time to draw its bar.
       await new Promise((resolve) => setTimeout(resolve, 0));
     }
+    // Every kind of building is drawn once before the first look, so none stutters when it is built.
+    const kinds = ['lab', 'hall', 'office', 'tests'] as const;
+    this.#world.showPlots(
+      kinds.map((kind, plot) => ({ plot, kind, level: plot === 3 ? 0 : 1, stage: 5 })),
+    );
+    this.#screen.begin(gl, false);
+    this.#drawLand(0);
+    this.#world.showPlots(this.#plots);
     this.#resize();
     this.#drawLand(0);
     useLand.setState({ loaded: true, progress: 1 });
@@ -188,9 +196,9 @@ export class LandStage {
     }
   }
 
-  /** Makes room for a panel on the right side. */
-  cover(pixels: number): void {
-    this.#covered = pixels;
+  /** Makes room for a panel on the right side and for a card at the bottom. */
+  cover(right: number, below: number): void {
+    this.#covered = { right, below };
   }
 
   /** The hall and the office have views of their own, which move along with them. */
@@ -371,13 +379,16 @@ export class LandStage {
     camera.aspect = this.#width / Math.max(this.#height, 1) || 16 / 9;
     // A narrow window shows as much of the land from side to side as a wide one.
     camera.fov = now.fov * Math.min(1.5, Math.max(1, 1.6 / camera.aspect));
-    this.#shifted += (this.#covered - this.#shifted) * (1 - Math.exp(-seconds * 6));
-    if (this.#shifted > 0.5)
+    const shifted = this.#shifted;
+    const shift = 1 - Math.exp(-seconds * 6);
+    shifted.right += (this.#covered.right - shifted.right) * shift;
+    shifted.below += (this.#covered.below - shifted.below) * shift;
+    if (shifted.right > 0.5 || shifted.below > 0.5)
       camera.setViewOffset(
         this.#width,
         this.#height,
-        this.#shifted / 2,
-        0,
+        shifted.right / 2,
+        shifted.below / 2,
         this.#width,
         this.#height,
       );

@@ -18,7 +18,7 @@ export const landText = {
     `${String(Math.floor(hour)).padStart(2, '0')}:${String(Math.floor((hour % 1) * 60)).padStart(2, '0')}`,
   back: 'Back to the whole land',
   launch: {
-    ready: 'All stations are ready. The decision is yours.',
+    ready: 'All is ready. Give the word.',
     go: 'Go for launch',
     notNow: 'Not today',
     skip: 'Skip to orbit',
@@ -62,7 +62,7 @@ export const landText = {
     slowLaunch: 'Late pictures during the launch',
     noneLate: 'none',
     chip: 'Graphics chip',
-    copy: 'Copy for Claude',
+    copy: 'Copy the numbers',
     copied: 'Copied',
     look: 'Detail',
     looks: { auto: 'Automatic', smooth: 'Smooth', beautiful: 'Beautiful' },

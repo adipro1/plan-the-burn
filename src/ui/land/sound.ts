@@ -84,29 +84,15 @@ export function createLandSound(context: AudioContext) {
     oscillator.stop(start + length + 0.02);
   };
 
-  let work = 0;
   return {
     context,
-    mute(muted: boolean) {
-      follow(master.gain, muted ? 0 : 0.9, 0.03);
+    /** From 0, silent, to 1. */
+    volume(share: number) {
+      follow(master.gain, 0.9 * share ** 1.5, 0.03);
     },
-    /** Wind, and now and then somebody working in the hall. */
-    land(time: number) {
-      const gust = 0.5 + 0.3 * Math.sin(time * 0.31) + 0.2 * Math.sin(time * 0.83 + 1);
-      follow(wind.gain, 0.05 + 0.07 * gust, 0.5);
-      follow(wind.tone, 300 + 260 * gust, 0.5);
-      for (const { gain } of [deep, roar, snap]) follow(gain, 0, 0.3);
-      if (time > work) {
-        if (work > 0) {
-          const pitch = 900 + Math.random() * 700;
-          const hits = 1 + Math.floor(Math.random() * 3);
-          for (let k = 0; k < hits; k++) {
-            tone(pitch, k * 0.42, 0.05, 0.01);
-            tone(pitch * 2.76, k * 0.42, 0.03, 0.006);
-          }
-        }
-        work = time + 6 + Math.random() * 9;
-      }
+    /** The land is quiet, so that a launch is loud. */
+    land() {
+      for (const { gain } of [wind, deep, roar, snap]) follow(gain, 0, 0.3);
     },
     /** What a microphone next to the camera would hear at this moment of the flight. */
     flight(t: number, ascent: Ascent, state: AscentState, power: (t: number) => number) {
@@ -117,21 +103,21 @@ export function createLandSound(context: AudioContext) {
       let breeze = 0;
       if (t < 8.5) {
         near = power(t) * (1 - 0.55 * smooth(2, 9, t));
-        breeze = 0.08;
+        breeze = 0.02;
       } else if (t < 33) {
         // The player's land lies three kilometres away.
         far = power(t - DELAY) * (1 - 0.5 * smooth(14, 33, t));
-        breeze = 0.07;
+        breeze = 0.02;
       } else if (t < boosterCutoff) {
         // Flying along, the sound fades with the air. The hull passes on the rest.
         near = power(t) * (0.05 + 0.6 * Math.sqrt(air));
-        breeze = 0.25 * smooth(0, 1, air);
+        breeze = 0.08 * smooth(0, 1, air);
       }
       follow(wind.gain, breeze, 0.2);
-      follow(deep.gain, near * 1.5 + far * 1.2);
-      follow(roar.gain, near * 0.9 + far * 0.3);
+      follow(deep.gain, near * 1.1 + far * 0.9);
+      follow(roar.gain, near * 0.55 + far * 0.2);
       follow(roar.tone, 260 + 900 * near, 0.2);
-      follow(snap.gain, near * 0.5 * air + far * 0.13);
+      follow(snap.gain, near * 0.32 * air + far * 0.09);
     },
     /** The short beep before somebody speaks on the radio. */
     radio() {

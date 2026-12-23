@@ -1,10 +1,20 @@
 import { act } from '../../src/game/company/engine.ts';
 import type { Change } from '../../src/game/company/engine.ts';
-import type { Company, Contract } from '../../src/game/company/state.ts';
+import type { Company, Contract, FlightReport } from '../../src/game/company/state.ts';
 
 const team = () => ({ leader: null, size: 4, tired: 0 });
 
-/** An agency on its first day with the first assembly hall and four people in each team. */
+/** The flight of the first satellite, which cannot fail. The rules for faults start after it. */
+export const firstFlight: FlightReport = {
+  craft: -1,
+  day: 0,
+  outcome: 'success',
+  fault: null,
+  test: null,
+  pay: 0,
+};
+
+/** An agency after its first flight, with the first assembly hall and four people in each team. */
 export const start = (more: Partial<Company> = {}): Company => ({
   version: 1,
   name: 'Test',

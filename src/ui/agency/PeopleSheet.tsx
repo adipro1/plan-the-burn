@@ -1,119 +1,158 @@
-import { LEADERS } from '../../data/company/leaders.ts';
-import { officeRoom } from '../../game/company/land.ts';
 import {
   dismissLeader,
   headcount,
   hireLeader,
   MEMBER_SALARY,
-  salaries,
+  people,
   setTeamSize,
   TEAMS,
   TIRED,
 } from '../../game/company/people.ts';
-import type { TeamName } from '../../game/company/state.ts';
+import { applicantsFor, GOOD_SIZE, nextStep } from '../../game/company/guide.ts';
+import { levelOf, officeRoom } from '../../game/company/land.ts';
+import type { Company, TeamName } from '../../game/company/state.ts';
 import { doIt } from '../../state/agencyStore.ts';
-import { agencyText, leaderName, teamName, traitText } from '../../text/agency.ts';
-import { million, percent } from '../format.ts';
-import { Row, Sheet, Small, useCompany } from './parts.tsx';
+import { agencyText, leaderName, teamName } from '../../text/agency.ts';
+import { MainButton } from '../MainButton.tsx';
+import { pay } from '../format.ts';
+import { Badge } from './Badge.tsx';
+import { More, Row, Sheet, Small, useCompany } from './parts.tsx';
 
 const text = agencyText.people;
 
 export function PeopleSheet() {
   const company = useCompany();
+  const [used, room] = [headcount(company), officeRoom(company)];
+  const teams = TEAMS.filter((team) => {
+    if (team === 'research') return levelOf(company, 'lab') > 0;
+    if (team === 'operations') return company.reports.length > 2 || people(company, team) > 0;
+    return true;
+  });
+  // The team that needs people now comes first, then the ones without a leader.
+  const asked = askedTeam(company);
+  const order = (team: TeamName) => (team === asked ? 0 : company.teams[team].leader ? 2 : 1);
   return (
     <Sheet title={agencyText.screens.people}>
-      <p>{text.desks(headcount(company), officeRoom(company))}</p>
-      <p className="mb-5 text-muted">{text.costs(million(salaries(company)))}</p>
       <ul>
-        {TEAMS.map((team) => (
-          <Row key={team}>
-            <Team team={team} />
-          </Row>
-        ))}
+        {teams
+          .toSorted((x, y) => order(x) - order(y))
+          .map((team) => (
+            <Row key={team}>
+              <Team team={team} full={used >= room} asked={team === asked} />
+            </Row>
+          ))}
       </ul>
+      <p className={used >= room ? '' : 'text-muted'}>
+        {used >= room ? text.full : text.desks(used, room)}
+      </p>
+      <LetGo />
     </Sheet>
   );
 }
 
-function Team({ team }: { team: TeamName }) {
+/** The team that the next step is about. */
+function askedTeam(company: Company): TeamName | null {
+  const { kind } = nextStep(company);
+  if (kind === 'hire-scientists') return 'research';
+  if (kind !== 'hire-builders') return null;
+  return people(company, 'engineering') === 0 ? 'engineering' : 'assembly';
+}
+
+function Team({ team, full, asked }: { team: TeamName; full: boolean; asked: boolean }) {
   const company = useCompany();
   const { leader, size, tired } = company.teams[team];
-  const applicants = company.applicants.filter((person) => LEADERS[person]?.team === team);
-  const early = company.reports.length === 0 && (team === 'research' || team === 'operations');
+  const applicants = applicantsFor(company, team).slice(0, 2);
+  const have = people(company, team);
+  const missing = GOOD_SIZE[team] - have;
+  const hire = () => doIt(setTeamSize(team, size + 1));
+  if (!leader)
+    return (
+      <>
+        <h2 className="text-lg font-medium">{teamName(team)}</h2>
+        <p className="mb-3 text-muted">{applicants.length > 0 ? text.choose : text.nobody}</p>
+        <div className="flex flex-col gap-2">
+          {applicants.map((person) => (
+            <Badge key={person} person={person} onChoose={() => doIt(hireLeader(team, person))} />
+          ))}
+        </div>
+      </>
+    );
   return (
     <>
-      <h2 className="text-lg font-medium">{teamName(team)}</h2>
-      <p className="text-muted">{early ? text.without : text.does[team]}</p>
-      {tired >= TIRED && <p className="mt-1 text-danger">{text.tired}</p>}
-      {leader ? (
-        <Person person={leader.person} experience={leader.experience}>
-          <Small onClick={() => doIt(dismissLeader(team))}>{text.letGo}</Small>
-        </Person>
-      ) : (
-        applicants.map((person) => (
-          <Person
-            key={person}
-            person={person}
-            experience={LEADERS[person]?.experience ?? 0}
-            salary={LEADERS[person]?.salary ?? 0}
-          >
-            <Small onClick={() => doIt(hireLeader(team, person))}>{text.hire}</Small>
-          </Person>
-        ))
-      )}
-      <div className="mt-3 flex items-center justify-between gap-3">
-        <span>
-          {text.team}
-          <span className="block text-sm text-muted">{text.leaving(million(MEMBER_SALARY))}</span>
-        </span>
-        <span className="flex items-center gap-2">
-          <Small
-            label={text.less}
-            disabled={size === 0}
-            onClick={() => doIt(setTeamSize(team, size - 1))}
-          >
-            −
-          </Small>
-          <span className="w-6 text-center font-mono text-lg">{size}</span>
-          <Small label={text.more} onClick={() => doIt(setTeamSize(team, size + 1))}>
-            +
-          </Small>
-        </span>
+      <div className="flex items-baseline justify-between gap-4">
+        <h2 className="text-lg font-medium">{teamName(team)}</h2>
+        <p className="text-muted">{text.does[team]}</p>
       </div>
+      <p>{leaderName(leader.person)}</p>
+      <div className="mt-3 flex items-end justify-between gap-4">
+        <Figures label={text.count(teamName(team), have)} have={have} wanted={GOOD_SIZE[team]} />
+        {!full &&
+          (asked ? (
+            <MainButton onClick={hire}>{text.hire(pay(MEMBER_SALARY))}</MainButton>
+          ) : (
+            <Small onClick={hire}>{text.hire(pay(MEMBER_SALARY))}</Small>
+          ))}
+      </div>
+      <p className={`mt-2 ${tired >= TIRED ? 'text-danger' : 'text-muted'}`}>
+        {tired >= TIRED ? text.tired : missing > 0 ? text.need(missing) : text.enough}
+      </p>
     </>
   );
 }
 
-function Person({
-  person,
-  experience,
-  salary,
-  children,
-}: {
-  person: string;
-  experience: number;
-  salary?: number;
-  children: React.ReactNode;
-}) {
-  const info = LEADERS[person];
-  if (!info) return null;
-  const [good, bad] = [traitText(info.strength), traitText(info.weakness)];
+/** Everybody in the team as a figure, and an outline for each person who would still help. */
+function Figures({ have, wanted, label }: { have: number; wanted: number; label: string }) {
+  const count = Math.max(have, wanted);
   return (
-    <div className="mt-3 flex items-start justify-between gap-4">
-      <div>
-        <p className="font-medium">{leaderName(person)}</p>
-        <p className="text-sm">
-          {good.name}. <span className="text-muted">{good.text}</span>
-        </p>
-        <p className="text-sm">
-          {bad.name}. <span className="text-muted">{bad.text}</span>
-        </p>
-        <p className="text-sm text-muted">
-          {`${text.experience} ${percent(Math.round(experience * 100) / 100)}`}
-          {salary !== undefined && `, ${text.month(million(salary))}`}
-        </p>
-      </div>
-      {children}
-    </div>
+    <svg
+      viewBox={`0 0 ${String(count * 22)} 40`}
+      style={{ width: count * 22 }}
+      className="h-10 shrink"
+      role="img"
+      aria-label={label}
+    >
+      {Array.from({ length: count }, (_, i) => (
+        <g
+          key={i}
+          transform={`translate(${String(i * 22 + 10)} 0)`}
+          fill={i < have ? 'currentColor' : 'none'}
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeDasharray={i < have ? undefined : '2.5 2.5'}
+        >
+          <circle cx="0" cy="8" r="5" />
+          <path d="M-7.5 38 V23 a7.5 7.5 0 0 1 15 0 V38 Z" />
+          {/* The leader wears a helmet. */}
+          {i === 0 && <path d="M-7 7 a7 7 0 0 1 14 0 Z" fill="var(--color-plan)" />}
+        </g>
+      ))}
+    </svg>
+  );
+}
+
+function LetGo() {
+  const company = useCompany();
+  return (
+    <More label={agencyText.more}>
+      <ul>
+        {TEAMS.map((team) => {
+          const { leader, size } = company.teams[team];
+          if (!leader) return null;
+          return (
+            <li key={team} className="flex items-center justify-between gap-3 py-1.5">
+              <span>{teamName(team)}</span>
+              <span className="flex gap-2">
+                {size > 0 && (
+                  <Small onClick={() => doIt(setTeamSize(team, size - 1))}>{text.less}</Small>
+                )}
+                <Small onClick={() => doIt(dismissLeader(team))}>
+                  {text.letGo(leaderName(leader.person).split(' ')[0] ?? '')}
+                </Small>
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </More>
   );
 }

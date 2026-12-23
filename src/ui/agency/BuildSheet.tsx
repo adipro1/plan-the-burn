@@ -15,12 +15,13 @@ import type { Building, BuildingKind, Company, Level } from '../../game/company/
 import { doIt, open, useAgency } from '../../state/agencyStore.ts';
 import { agencyText, buildingText } from '../../text/agency.ts';
 import { MainButton, SideButton } from '../MainButton.tsx';
-import { million } from '../format.ts';
-import { Heading, Row, Sheet, Small, useCompany } from './parts.tsx';
+import { million, pay } from '../format.ts';
+import { Heading, More, Row, Sheet, Small, useCompany } from './parts.tsx';
 
 const text = agencyText.build;
 const KINDS = (Object.keys(BUILDINGS) as BuildingKind[]).filter(
-  (kind) => (OPENS[kind] ?? 1) <= LAST_CHAPTER,
+  // The ground station only matters from chapter 2 on.
+  (kind) => (OPENS[kind] ?? 1) <= LAST_CHAPTER && kind !== 'station',
 );
 
 /** The plot a building goes to if the player has not chosen one: its own place, or a free one. */
@@ -40,7 +41,10 @@ export function BuildSheet({ visit }: { visit: (plot: number) => void }) {
   if (standing) return <Standing key={standing.id} building={standing} />;
   const step = nextStep(company);
   const suggested = step.kind === 'build' ? step.building : null;
-  const kinds = KINDS.toSorted((x, y) => Number(y === suggested) - Number(x === suggested));
+  // The suggested one first, and a second one of a kind last.
+  const rank = (kind: BuildingKind) =>
+    kind === suggested ? 0 : company.buildings.some((one) => one.kind === kind) ? 2 : 1;
+  const kinds = KINDS.toSorted((x, y) => rank(x) - rank(y));
   const price = nextPlotPrice(company);
   const place = (kind: BuildingKind) => {
     const where = plot ?? freePlot(company, kind);
@@ -49,10 +53,34 @@ export function BuildSheet({ visit }: { visit: (plot: number) => void }) {
     return undefined;
   };
   return (
-    <Sheet title={plot === null ? agencyText.screens.build : agencyText.plot(plot)}>
-      {plot === null && company.buildings.length > 0 ? (
-        <>
-          <Heading>{text.yours}</Heading>
+    <Sheet title={agencyText.screens.build}>
+      <ul>
+        {kinds.map((kind) => {
+          const { name, text: about } = buildingText(kind);
+          const { cost, days } = BUILDINGS[kind][1];
+          return (
+            <Row key={kind}>
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <p className="text-lg font-medium">{name}</p>
+                  <p>{about}</p>
+                  <p className="text-muted">{text.cost(million(cost), days)}</p>
+                </div>
+                {kind === suggested ? (
+                  <MainButton onClick={() => place(kind)}>{text.place}</MainButton>
+                ) : (
+                  <Small onClick={() => place(kind)}>{text.place}</Small>
+                )}
+              </div>
+            </Row>
+          );
+        })}
+      </ul>
+      {price !== null && (
+        <SideButton onClick={() => doIt(buyPlot())}>{text.buy(million(price))}</SideButton>
+      )}
+      {company.buildings.length > 0 && (
+        <More label={text.yours}>
           <ul>
             {company.buildings.map((one) => (
               <li key={one.id} className="flex items-center justify-between gap-4 py-1.5">
@@ -75,42 +103,7 @@ export function BuildSheet({ visit }: { visit: (plot: number) => void }) {
               </li>
             ))}
           </ul>
-          <Heading>{text.more}</Heading>
-        </>
-      ) : (
-        <p>{text.text}</p>
-      )}
-      <ul className="mt-4">
-        {kinds.map((kind) => {
-          const { name, text: about } = buildingText(kind);
-          const { cost, days, upkeep, room } = BUILDINGS[kind][1];
-          const have = company.buildings.some((one) => one.kind === kind);
-          const next = kind === suggested;
-          return (
-            <Row key={kind}>
-              <p className="text-lg font-medium">{name}</p>
-              <p className="text-muted">{about}</p>
-              <p className="mt-1">{text.rooms[kind](room)}</p>
-              <p className="mt-1 text-sm text-muted">
-                {text.cost(million(cost), days, million(upkeep))}
-                {have && `. ${text.have}`}
-              </p>
-              <div className="mt-3">
-                {next ? (
-                  <MainButton onClick={() => place(kind)}>{text.place}</MainButton>
-                ) : (
-                  <Small onClick={() => place(kind)}>{text.place}</Small>
-                )}
-              </div>
-            </Row>
-          );
-        })}
-      </ul>
-      <Heading>{text.land}</Heading>
-      {price === null ? (
-        <p>{text.noLand}</p>
-      ) : (
-        <SideButton onClick={() => doIt(buyPlot())}>{text.buy(million(price))}</SideButton>
+        </More>
       )}
     </Sheet>
   );
@@ -132,18 +125,16 @@ export function Standing({ building }: { building: Building }) {
           {`${agencyText.level(level)}. ${text.rooms[building.kind](info.room)}`}
         </p>
       )}
-      {works && <p className="mt-4">{text.works(works.level, works.ready - company.day)}</p>}
+      {works && <p className="mt-4">{text.works(works.ready - company.day)}</p>}
       {!works && next && (
         <>
-          <Heading>{text.upgrade(level + 1)}</Heading>
+          <Heading>{text.larger}</Heading>
           <p>{text.rooms[building.kind](next.room)}</p>
           <p className="text-muted">
-            {text.cost(million(next.cost), next.days, million(next.upkeep))}
+            {text.cost(million(next.cost), next.days)}, {text.upkeep(pay(next.upkeep))}
           </p>
           <div className="mt-3">
-            <SideButton onClick={() => doIt(upgrade(building.id))}>
-              {text.upgrade(level + 1)}
-            </SideButton>
+            <SideButton onClick={() => doIt(upgrade(building.id))}>{text.upgrade}</SideButton>
           </div>
         </>
       )}

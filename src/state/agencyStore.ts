@@ -4,12 +4,17 @@ import { flyNext, nextFlight, play, startCompany } from '../game/company/company
 import { act } from '../game/company/engine.ts';
 import type { Change } from '../game/company/engine.ts';
 import { readSave, writeSave } from '../game/company/save.ts';
+import { lessonOf, nextStep } from '../game/company/guide.ts';
 import type { Company, Difficulty, FlightReport, Notice } from '../game/company/state.ts';
 import { useLand } from './landStore.ts';
 
 export type Screen =
   'jobs' | 'craft' | 'people' | 'research' | 'store' | 'money' | 'settings' | 'build';
-export type Speed = 1 | 4 | 12;
+export type Speed = 4 | 12;
+/** Days a second while the first satellite is made, so that nobody has to wait long for it. */
+const LESSON_SPEED = 7;
+/** The game is saved at most this often while time runs, ms. Writing takes a moment each time. */
+const SAVE_REST = 2000;
 const KEY = 'field-to-orbit';
 
 interface AgencyState {
@@ -39,7 +44,7 @@ export const useAgency = create<AgencyState>()(() => ({
   company: null,
   broken: false,
   seen: 0,
-  speed: 1,
+  speed: 4,
   running: false,
   screen: null,
   plot: null,
@@ -77,7 +82,21 @@ export function loadAgency(): void {
 function save(): void {
   const { company, seen } = useAgency.getState();
   if (company) write(writeSave({ company, seen }));
+  saved = performance.now();
+  unsaved = false;
 }
+
+let saved = 0;
+let unsaved = false;
+function saveSoon(): void {
+  unsaved = true;
+  if (performance.now() - saved < SAVE_REST) return;
+  flush();
+}
+function flush(): void {
+  if (unsaved) save();
+}
+window.addEventListener('pagehide', flush);
 
 export function newAgency(name: string, difficulty: Difficulty): void {
   const seed = crypto.getRandomValues(new Uint32Array(1))[0] ?? 1;
@@ -119,9 +138,28 @@ export const allOf =
     return null;
   };
 
-/** Flights and empty accounts have cards of their own. */
+/** Flights and empty accounts have cards of their own, and the guide speaks of finished things. */
+const QUIET = ['money-gone', 'building-ready', 'craft-ready'];
 const isAlert = (notice: Notice) =>
-  notice.stop && !notice.kind.startsWith('flight-') && notice.kind !== 'money-gone';
+  notice.stop && !notice.kind.startsWith('flight-') && !QUIET.includes(notice.kind);
+
+/** Whether there is nothing for the player to do but wait. */
+const isWaiting = (company: Company): boolean => {
+  const lesson = lessonOf(company);
+  if (lesson) return lesson === 'works' || lesson === 'making' || lesson === 'rocket';
+  const { kind } = nextStep(company);
+  return kind === 'wait' || kind === 'free';
+};
+
+/**
+ * Time runs while there is only waiting to do, and stops when something needs the player. Only
+ * the change counts, so whoever starts the clock by hand keeps it running.
+ */
+useAgency.subscribe(({ company }, { company: before }) => {
+  if (!company || !before || company === before) return;
+  const waiting = isWaiting(company);
+  if (waiting !== isWaiting(before)) useAgency.setState({ running: waiting });
+});
 
 /** The next thing that stopped the clock and that the player has not closed yet. */
 export const alertOf = ({ company, seen }: AgencyState): Notice | null =>
@@ -139,8 +177,8 @@ export function open(screen: Screen | null, more: Partial<AgencyState> = {}): vo
 /** Whether time passes now. It waits while the player plans or has something to decide. */
 export function isRunning(state: AgencyState): boolean {
   return (
-    state.running &&
     state.company !== null &&
+    (lessonOf(state.company) ? isWaiting(state.company) : state.running) &&
     !state.company.rescue &&
     state.screen === null &&
     state.launchDay === null &&
@@ -162,7 +200,7 @@ export function passDay(): void {
     return;
   }
   useAgency.setState({ company: play(company, company.day + 1) });
-  save();
+  saveSoon();
 }
 
 /**
@@ -206,10 +244,12 @@ export function runClock(): () => void {
     last = now;
     const state = useAgency.getState();
     if (!isRunning(state) || document.hidden) {
+      flush();
       part = 0;
       return;
     }
-    part += seconds * state.speed;
+    const lesson = state.company !== null && lessonOf(state.company) !== null;
+    part += seconds * (lesson ? LESSON_SPEED : state.speed);
     while (part >= 1 && isRunning(useAgency.getState())) {
       part -= 1;
       passDay();
