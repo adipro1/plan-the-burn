@@ -20,6 +20,7 @@ import { companyTextA } from '../../src/text/company-a.ts';
 
 vi.mock('../../src/game/company/people.ts', () => ({ salaries: () => 0 }));
 vi.mock('../../src/game/company/research.ts', () => ({
+  runningProjects: (state: Company) => state.research,
   researchCosts: () => 0,
   knows: () => false,
 }));
@@ -91,6 +92,7 @@ function craft(stage: Craft['stage'], id = 900): Craft {
     contract: null,
     stage,
     until: null,
+    risks: [],
     faults: [],
     tests: [],
     insured: false,
@@ -123,7 +125,11 @@ describe('building', () => {
     expect(refused(state, placeBuilding('office', 0.5))).toBe('plot-not-yours');
     const one = done(state, placeBuilding('office', 2));
     expect(refused(one, placeBuilding('lab', 2))).toBe('plot-taken');
-    expect(refused(company(9.9), placeBuilding('pad', 0))).toBe('not-enough-money');
+    expect(refused(company(1.4), placeBuilding('hall', 0))).toBe('not-enough-money');
+  });
+
+  it('has no launch pad before chapter 2', () => {
+    expect(refused(company(100), placeBuilding('pad', 0))).toBe('chapter-not-open');
   });
 
   it('keeps the old level open during an extension', () => {

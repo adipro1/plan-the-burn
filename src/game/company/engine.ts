@@ -2,7 +2,8 @@ import type { Company, MoneyKind, Notice } from './state.ts';
 
 /** Why something cannot be done now. The interface has a sentence for each. */
 export type Refusal = string;
-export type Result = { readonly ok: true; readonly company: Company } | { readonly ok: false; readonly why: Refusal };
+export type Result =
+  { readonly ok: true; readonly company: Company } | { readonly ok: false; readonly why: Refusal };
 
 /** Changes a copy of the company. It returns a reason if the action is not possible. */
 export type Change = (company: Company) => Refusal | null;

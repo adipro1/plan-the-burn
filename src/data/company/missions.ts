@@ -113,7 +113,8 @@ const HANDMADE: readonly Mission[] = [
     altitude: 600,
     deltaV: null,
     staff: LARGER_STAFF,
-    technologies: ['earth-camera'],
+    // Good pictures, a strong enough radio to send them, and years of work without a repair.
+    technologies: ['earth-camera', 'better-antenna', 'reliable-electronics'],
     after: [FIRST_MISSION],
     ownIncome: 0.08,
     lifeDays: LIFE,
@@ -148,14 +149,14 @@ type Orbit = Pick<Mission, 'altitude' | 'deltaV'> & {
 
 /** The building blocks of small contracts: what to do, and where. */
 const JOBS: Readonly<Record<string, Job>> = {
-  message: { pay: 4.2, equipment: ['radio'], technologies: [] },
+  message: { pay: 3.6, equipment: ['radio'], technologies: [] },
   photo: {
-    pay: 5,
+    pay: 4.4,
     equipment: ['radio', 'camera'],
     technologies: ['earth-camera'],
   },
   signal: {
-    pay: 4.7,
+    pay: 4.1,
     equipment: ['radio', 'receiver'],
     technologies: ['better-antenna'],
   },

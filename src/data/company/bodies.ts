@@ -36,7 +36,7 @@ export const BODIES: Readonly<Record<string, BodyInfo>> = {
     faults: 0.35,
     limit: 180,
     uses: 8,
-    work: 8,
+    work: 16,
     spots: smallSpots,
   },
   // Less empty weight means more fuel range, and the stiffer frame carries more.
@@ -47,7 +47,7 @@ export const BODIES: Readonly<Record<string, BodyInfo>> = {
     faults: 0.35,
     limit: 220,
     uses: 8,
-    work: 8,
+    work: 16,
     spots: smallSpots,
   },
 };

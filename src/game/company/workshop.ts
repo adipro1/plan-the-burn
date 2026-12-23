@@ -11,11 +11,13 @@ import { book, newId, roll, schedule, tell } from './engine.ts';
 import type { Change, Handlers, Refusal } from './engine.ts';
 import { levelOf } from './land.ts';
 import { careful, strength } from './people.ts';
+import { scientistsBusy } from './research.ts';
 import { buy, cannotBuy, cents, priceOf, SUPPLIERS } from './shop.ts';
 import type {
   Company,
   Craft,
   Difficulty,
+  Risk,
   StockItem,
   Supplier,
   TeamName,
@@ -62,7 +64,6 @@ const CREW = {
   testing: 2,
   flying: 2,
   satellite: 0.5,
-  project: 3,
 } as const;
 
 /**
@@ -103,6 +104,7 @@ export function startCraft(
       contract: contractId,
       stage: 'parts',
       until: null,
+      risks: [],
       faults: [],
       tests: [],
       insured: false,
@@ -237,7 +239,8 @@ export const workshopHandlers: Handlers = {
   assembly(company, about) {
     const craft = findCraft(company, about);
     if (craft?.stage !== 'assembly') return;
-    craft.faults = risksOf(company, craft)
+    craft.risks = risksOf(company, craft);
+    craft.faults = craft.risks
       .filter((risk) => roll(company) < risk.likely)
       .map(({ kind, part, chance }) => ({ kind, part, chance, found: false }));
     craft.stage = 'ready';
@@ -268,19 +271,9 @@ function endTest(company: Company, about: number, test: TestKind): void {
   tell(company, 'test-done', values, true);
 }
 
-interface Risk {
-  readonly kind: string;
-  readonly part: string;
-  readonly test: TestKind;
-  /** Chance that the finished craft has this fault. */
-  readonly likely: number;
-  /** Chance that it then shows in flight. */
-  readonly chance: number;
-}
-
 /**
- * Every fault that a craft could have. The dice and the estimate for the player use this same
- * list, so the estimate is honest.
+ * Every fault that a craft built today could have. The list is kept with the finished craft, and
+ * the dice and the estimate for the player both use it, so the estimate stays honest.
  */
 function risksOf(company: Company, craft: Craft): Risk[] {
   const design = findDesign(company, craft.design);
@@ -334,12 +327,15 @@ function lesson(company: Company, kind: string): number {
 
 /**
  * The chance of full success as a range, from what the player can know: the parts, the suppliers,
- * the team, the design's history and the tests. It never looks at faults that nobody has found.
+ * the team that built it, the design's history and the tests. It never looks at faults that nobody has found.
  */
 export function successRange(company: Company, craft: Craft): readonly [low: number, high: number] {
   const repaired = craft.faults.filter((fault) => fault.found);
+  const building = craft.stage === 'parts' || craft.stage === 'assembly';
   let safe = 1;
-  for (const { kind, part, test, likely, chance } of risksOf(company, craft)) {
+  for (const { kind, part, test, likely, chance } of building
+    ? risksOf(company, craft)
+    : craft.risks) {
     const at = repaired.findIndex((fault) => fault.kind === kind && fault.part === part);
     if (at >= 0) {
       repaired.splice(at, 1);
@@ -364,7 +360,7 @@ export function workload(company: Company, team: TeamName): number {
     case 'assembly':
       return count('assembly') * CREW.assembly;
     case 'research':
-      return company.calendar.filter((entry) => entry.type === 'research').length * CREW.project;
+      return scientistsBusy(company);
     case 'operations':
       return (
         count('waiting', 'flying') * CREW.flying +

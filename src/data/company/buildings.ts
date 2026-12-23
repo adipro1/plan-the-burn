@@ -57,6 +57,9 @@ export const BUILDINGS: Readonly<Record<BuildingKind, Readonly<Record<Level, Bui
   },
 };
 
+/** Chapter in which a kind of building opens. The others are there from the start. */
+export const OPENS: Readonly<Partial<Record<BuildingKind, number>>> = { pad: 2 };
+
 export const FIRST_PLOTS = 4;
 /** M for the fifth to the twelfth plot. Every neighbour asks for more than the one before. */
 export const PLOT_PRICES: readonly number[] = [0.6, 0.9, 1.3, 1.8, 2.5, 3.5, 5, 7];

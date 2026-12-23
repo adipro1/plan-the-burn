@@ -1,0 +1,405 @@
+/**
+ * npm run chapter-one: three automatic players go from empty land to the three satellites that
+ * photograph Earth, many times, with the same actions that a real player has. It shows whether
+ * the money and the time of chapter 1 work out.
+ */
+import { pathToFileURL } from 'node:url';
+import { LEADERS } from '../src/data/company/leaders.ts';
+import { findMission } from '../src/data/company/missions.ts';
+import { PARTS } from '../src/data/company/parts.ts';
+import { TECHNOLOGIES } from '../src/data/company/technologies.ts';
+import { play, startCompany } from '../src/game/company/company.ts';
+import { openOffers, progress, sign } from '../src/game/company/contracts.ts';
+import { check, findDesign, needsOf, saveDesign } from '../src/game/company/design.ts';
+import type { Plan } from '../src/game/company/design.ts';
+import { act } from '../src/game/company/engine.ts';
+import type { Change } from '../src/game/company/engine.ts';
+import { launch } from '../src/game/company/flight.ts';
+import { levelOf, officeRoom, placeBuilding } from '../src/game/company/land.ts';
+import { fixedCosts, monthlyIncome, rescueOptions, takeRescue } from '../src/game/company/money.ts';
+import { headcount, hireLeader, setTeamSize, TEAMS } from '../src/game/company/people.ts';
+import { canStart, knows, startResearch } from '../src/game/company/research.ts';
+import type {
+  BuildingKind,
+  Company,
+  Contract,
+  Craft,
+  Difficulty,
+  Supplier,
+  TeamName,
+  TestKind,
+} from '../src/game/company/state.ts';
+import { runTest, startCraft, testOffer } from '../src/game/company/workshop.ts';
+
+export interface Style {
+  /** M that stay in the bank when something can wait. */
+  readonly reserve: number;
+  readonly supplier: Supplier;
+  readonly tests: 'all' | 'new designs' | 'none';
+  readonly insures: 'always' | 'new designs' | 'never';
+  /** Spacecraft at work at the same time. */
+  readonly crafts: number;
+  /** People that each team should have in the end, without the leader. */
+  readonly teams: Readonly<Record<TeamName, number>>;
+  /** Trait that a leader of engineering should have. */
+  readonly engineer: string;
+  /** Buildings besides hall, office and lab, in this order. */
+  readonly extras: readonly BuildingKind[];
+}
+
+export const STYLES = {
+  careful: {
+    reserve: 2.5,
+    supplier: 'standard',
+    tests: 'all',
+    insures: 'always',
+    crafts: 1,
+    teams: { engineering: 3, assembly: 2, research: 2, operations: 0 },
+    engineer: 'careful',
+    extras: ['tests'],
+  },
+  normal: {
+    reserve: 1.5,
+    supplier: 'standard',
+    tests: 'new designs',
+    insures: 'new designs',
+    crafts: 2,
+    teams: { engineering: 2, assembly: 2, research: 2, operations: 0 },
+    engineer: 'tireless',
+    extras: ['control', 'tests'],
+  },
+  hasty: {
+    reserve: 0,
+    supplier: 'budget',
+    tests: 'none',
+    insures: 'never',
+    crafts: 3,
+    teams: { engineering: 1, assembly: 2, research: 2, operations: 1 },
+    engineer: 'quick',
+    extras: ['control', 'warehouse'],
+  },
+} as const satisfies Record<string, Style>;
+
+const RESEARCH = [
+  'earth-camera',
+  'better-antenna',
+  'reliable-electronics',
+  'insulating-foil',
+  'folding-solar-panels',
+  'star-tracker',
+  'small-thrusters',
+  'light-frame',
+];
+const MILESTONE = 'earth-photos';
+/** Whoever is not there after eight years is stuck. */
+const LAST_DAY = 2880;
+
+export interface Game {
+  readonly firstLaunch: number;
+  /** Day of the milestone, or null if it was never reached. */
+  readonly milestone: number | null;
+  readonly lowestMoney: number;
+  readonly rescues: number;
+  readonly flights: number;
+  readonly successes: number;
+  readonly contracts: number;
+  readonly technologies: number;
+  readonly money: number;
+  /** Money at the end of every quarter. */
+  readonly curve: readonly number[];
+}
+
+/** One game, from the first day to the milestone. */
+export function playGame(style: Style, difficulty: Difficulty, seed: number): Game {
+  let company = startCompany('Test', difficulty, seed);
+  let firstLaunch = LAST_DAY;
+  let lowestMoney = company.money;
+  let rescues = 0;
+  const curve: number[] = [];
+
+  /** Does something if the rules allow it. */
+  const attempt = (change: Change): boolean => {
+    const result = act(company, change);
+    if (result.ok) company = result.company;
+    return result.ok;
+  };
+
+  while (company.day < LAST_DAY && !company.achieved.includes(MILESTONE)) {
+    if (company.rescue) {
+      rescues += 1;
+      const options = rescueOptions(company);
+      const option = options.find(({ kind }) => kind === 'contract') ?? options[0];
+      if (!option || !attempt(takeRescue(option))) throw new Error('No rescue is possible.');
+      continue;
+    }
+    decide(() => company, style, attempt);
+    lowestMoney = Math.min(lowestMoney, company.money);
+    company = play(company, company.day + 5);
+    lowestMoney = Math.min(lowestMoney, company.money);
+    if (company.reports.length === 1) firstLaunch = Math.min(firstLaunch, company.day);
+    while (company.day >= (curve.length + 1) * 90) curve.push(company.money);
+  }
+
+  return {
+    firstLaunch,
+    milestone: company.achieved.includes(MILESTONE) ? company.day : null,
+    lowestMoney,
+    rescues,
+    flights: company.reports.length,
+    successes: company.reports.filter(({ outcome }) => outcome === 'success').length,
+    contracts: company.contracts.filter(({ stage }) => stage === 'done').length,
+    technologies: company.technologies.length,
+    money: company.money,
+    curve,
+  };
+}
+
+type Attempt = (change: Change) => boolean;
+type Now = () => Company;
+
+/** Everything a player does on one day. Every step looks at the company as it is by then. */
+function decide(now: Now, style: Style, attempt: Attempt): void {
+  signJobs(now, style, attempt);
+  finishCrafts(now, style, attempt);
+  askForHelp(now, attempt);
+  startCrafts(now, style, attempt);
+  build(now, style, attempt);
+  hire(now, style, attempt);
+  for (const technology of RESEARCH)
+    if (canStart(now(), technology) === null && spare(now(), style) > 0.5)
+      attempt(startResearch(technology));
+}
+
+/** M that can be spent on things that could wait. */
+const spare = (company: Company, style: Style) => company.money - style.reserve;
+
+const working = (company: Company) => company.crafts.filter(({ stage }) => stage !== 'gone');
+
+const signed = (company: Company) => company.contracts.filter(({ stage }) => stage === 'signed');
+
+/** Signed contracts that still need a spacecraft. */
+function openJobs(company: Company): Contract[] {
+  return signed(company).filter((contract) => {
+    const { done, needed } = progress(company, findMission(contract.mission));
+    return working(company).filter((c) => c.contract === contract.id).length < needed - done;
+  });
+}
+
+function signJobs(now: Now, style: Style, attempt: Attempt): void {
+  const milestone = openOffers(now()).find(({ mission }) => mission === MILESTONE);
+  if (milestone) attempt(sign(milestone.id));
+  const offers = openOffers(now())
+    .filter(({ mission }) => mission !== MILESTONE)
+    .toSorted((a, b) => b.pay - a.pay);
+  for (const offer of offers) {
+    const ordinary = signed(now()).filter(({ mission }) => mission !== MILESTONE);
+    // A real player does not sign more than can be built soon.
+    if (ordinary.length >= style.crafts) return;
+    if (planFor(now(), offer.mission)) attempt(sign(offer.id));
+  }
+}
+
+/**
+ * Without a spacecraft at work and without the money for the next step, a badly paid job is the
+ * way out, and then a building that nobody needs.
+ */
+function askForHelp(now: Now, attempt: Attempt): void {
+  if (working(now()).some(({ stage }) => stage !== 'ready')) return;
+  const options = rescueOptions(now());
+  const help = ['contract', 'sell'].flatMap(
+    (way) => options.find(({ kind }) => kind === way) ?? [],
+  )[0];
+  if (help) attempt(takeRescue(help));
+}
+
+const monthsLeft = (company: Company) =>
+  company.money / Math.max(0.01, fixedCosts(company) - monthlyIncome(company));
+
+function finishCrafts(now: Now, style: Style, attempt: Attempt): void {
+  for (const { id } of now().crafts) {
+    const craft = now().crafts.find((one) => one.id === id);
+    if (craft?.stage !== 'ready') continue;
+    if (nextTest(now(), craft, style, attempt)) continue;
+    const proven = (findDesign(now(), craft.design)?.flown ?? 0) > 0;
+    const insured = style.insures === 'always' || (style.insures === 'new designs' && !proven);
+    if (!attempt(launch(id, { insured }))) attempt(launch(id, { insured: false }));
+  }
+}
+
+function nextTest(company: Company, craft: Craft, style: Style, attempt: Attempt): boolean {
+  const proven = (findDesign(company, craft.design)?.flown ?? 0) > 0;
+  if (style.tests === 'none' || (style.tests === 'new designs' && proven)) return false;
+  return (['shaking', 'vacuum', 'firing'] as TestKind[]).some(
+    (test) =>
+      typeof testOffer(company, craft, test) !== 'string' && attempt(runTest(craft.id, test)),
+  );
+}
+
+/** M that the next satellite for a contract brings. */
+function stillPays(company: Company, contract: Contract): number {
+  const { done, needed } = progress(company, findMission(contract.mission));
+  return (contract.pay - contract.paid) / Math.max(1, needed - done);
+}
+
+function startCrafts(now: Now, style: Style, attempt: Attempt): void {
+  // The oldest promise comes first, but with little money the job that still brings the most.
+  const open = openJobs(now());
+  const jobs =
+    now().money < 5 ? open.toSorted((a, b) => stillPays(now(), b) - stillPays(now(), a)) : open;
+  for (const contract of jobs) {
+    if (working(now()).length >= style.crafts) return;
+    const plan = planFor(now(), contract.mission);
+    if (!plan) continue;
+    const same = (one: Plan) => JSON.stringify(one) === JSON.stringify(plan);
+    const known = () => now().designs.find(({ body, parts }) => same({ body, parts }));
+    if (!known()) attempt(saveDesign(`Design ${now().designs.length + 1}`, plan.body, plan.parts));
+    const design = known();
+    // Whoever orders without the money for the launch gets stuck with a finished spacecraft.
+    const needed = check(plan, null, now()).price + (style.reserve > 0 ? 1.3 : 0);
+    if (design && now().money >= needed)
+      attempt(startCraft(design.id, contract.id, style.supplier));
+  }
+}
+
+const byKind = (kind: string, company: Company) =>
+  Object.keys(PARTS).filter((key) => {
+    const part = PARTS[key];
+    return part?.function === kind && (part.needs === null || knows(company, part.needs));
+  });
+
+/** A design that works for a mission: a proven one, or the cheapest with good extras. */
+function planFor(company: Company, mission: string): Plan | null {
+  const needs = needsOf(mission);
+  const works = (plan: Plan) => check(plan, needs, company).problems.length === 0;
+  const own = findMission(mission).ownIncome !== null;
+  const proven = company.designs.find((design) => design.flown > 0 && works(design));
+  if (proven) return { body: proven.body, parts: proven.parts };
+
+  const pick = (kind: string, best: string) => {
+    const known = byKind(kind, company);
+    return known.includes(best) ? best : (known[0] ?? '');
+  };
+  const parts: Record<string, string> = {
+    antenna: pick('radio', own ? 'strong-antenna' : 'rod-antenna'),
+    battery: 'small-battery',
+    panels: 'fixed-panels',
+  };
+  const spots = { camera: own ? 'earth-camera' : 'wide-camera', receiver: 'double-receiver' };
+  let spot = 1;
+  for (const wanted of needs.functions) {
+    if (wanted === 'radio' || wanted === 'engine') continue;
+    const best = wanted in spots ? spots[wanted as keyof typeof spots] : 'grapple-arm';
+    parts[`instrument-${spot}`] = pick(wanted, best);
+    spot += 1;
+  }
+  if (needs.deltaV > 0) {
+    parts['engine'] = pick('engine', 'small-thruster');
+    parts['tank'] = 'large-tank';
+  }
+  for (const [place, part] of [
+    ['computer', 'reliable-computer'],
+    ['guidance', 'star-tracker'],
+    ['cover', 'insulating-foil'],
+  ] as const)
+    if (knows(company, PARTS[part]?.needs ?? '')) parts[place] = part;
+
+  for (const battery of ['small-battery', 'large-battery'])
+    for (const panels of ['fixed-panels', ...byKind('panel', company).slice(1)])
+      for (const body of ['small-satellite', 'small-satellite-light']) {
+        const plan = { body, parts: { ...parts, battery, panels } };
+        if (works(plan)) return plan;
+      }
+  return null;
+}
+
+function build(now: Now, style: Style, attempt: Attempt): void {
+  const has = (kind: BuildingKind) => now().buildings.some((one) => one.kind === kind);
+  const place = (kind: BuildingKind) => {
+    const plot = [0, 1, 2, 3].find((at) => !now().buildings.some((one) => one.plot === at));
+    if (plot !== undefined && !has(kind)) attempt(placeBuilding(kind, plot));
+  };
+  place('hall');
+  if (now().crafts.length > 0 && now().money > 3) place('office');
+  // The story leads to research after the first flight, so nobody has a lab before that.
+  if (now().reports.length > 0 && spare(now(), style) > 1.5 && now().money > 3) place('lab');
+  const next = style.extras.find((kind) => !has(kind));
+  if (next && now().reports.length > 0 && spare(now(), style) > 2) place(next);
+}
+
+function hire(now: Now, style: Style, attempt: Attempt): void {
+  const lab = now().buildings.some(({ kind }) => kind === 'lab');
+  for (const team of TEAMS) {
+    if (team === 'research' && !lab) continue;
+    if (team === 'operations' && now().reports.length === 0) continue;
+    // Nobody hires more people while the money runs out.
+    if (monthsLeft(now()) < 6 && now().reports.length > 0) return;
+    if (!now().teams[team].leader) {
+      const applying = now().applicants.filter((key) => LEADERS[key]?.team === team);
+      const best = applying.find((key) => LEADERS[key]?.strength === style.engineer) ?? applying[0];
+      if (best) attempt(hireLeader(team, best));
+    }
+    const room = officeRoom(now()) - headcount(now());
+    // In the cabin, both first teams get one helper.
+    const wanted = levelOf(now(), 'office') === 0 ? 1 : style.teams[team];
+    const { size } = now().teams[team];
+    if (size < wanted && room > 0) attempt(setTeamSize(team, size + Math.min(room, wanted - size)));
+  }
+}
+
+export const middle = (numbers: readonly number[]): number => level(numbers, 0.5);
+/** The number that this share of all numbers is below. */
+export function level(numbers: readonly number[], share: number): number {
+  const sorted = numbers.toSorted((a, b) => a - b);
+  return sorted[Math.floor(share * (sorted.length - 1))] ?? 0;
+}
+export const average = (numbers: readonly number[]): number =>
+  numbers.reduce((sum, one) => sum + one, 0) / Math.max(1, numbers.length);
+
+function report(games: number): void {
+  console.log(`${games} games each. Days and money are the middle game, with 10 and 90 percent.\n`);
+  console.log(
+    'style    level   first launch   milestone          lowest money       rescues  success  jobs  known  money left  stuck',
+  );
+  const curves: string[] = [];
+  for (const [name, style] of Object.entries(STYLES))
+    for (const difficulty of ['easy', 'normal', 'hard'] as const) {
+      const all = Array.from({ length: games }, (_, i) =>
+        playGame(style, difficulty, (i + 1) * 7919),
+      );
+      const range = (value: (game: Game) => number, digits = 0) => {
+        const numbers = all.map(value);
+        const [low, mid, high] = [0.1, 0.5, 0.9].map((s) => level(numbers, s).toFixed(digits));
+        return `${mid} (${low}-${high})`;
+      };
+      const mean = (value: (game: Game) => number, digits = 1) =>
+        average(all.map(value)).toFixed(digits);
+      const flights = all.reduce((sum, game) => sum + game.flights, 0);
+      const successes = all.reduce((sum, game) => sum + game.successes, 0);
+      console.log(
+        name.padEnd(8),
+        difficulty.padEnd(7),
+        range((game) => game.firstLaunch).padEnd(14),
+        range((game) => game.milestone ?? LAST_DAY).padEnd(18),
+        range((game) => game.lowestMoney, 1).padEnd(18),
+        mean((game) => game.rescues, 2).padEnd(8),
+        `${Math.round((100 * successes) / flights)}%`.padEnd(8),
+        mean((game) => game.contracts).padEnd(5),
+        mean((game) => game.technologies).padEnd(6),
+        range((game) => game.money, 1).padEnd(17),
+        all.filter(({ milestone }) => milestone === null).length,
+      );
+      const quarters = Array.from({ length: 8 }, (_, quarter) =>
+        middle(all.flatMap(({ curve }) => curve[quarter] ?? []))
+          .toFixed(1)
+          .padStart(6),
+      );
+      curves.push(`${name.padEnd(8)} ${difficulty.padEnd(7)}${quarters.join('')}`);
+    }
+  console.log(`\nMoney at the end of each quarter, middle game\n${curves.join('\n')}`);
+  console.log(
+    `\nTechnologies of chapter 1: ${Object.values(TECHNOLOGIES).filter((t) => t.chapter === 1).length}`,
+  );
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
+  report(Number(process.argv[2] ?? 300));

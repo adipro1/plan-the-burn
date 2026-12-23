@@ -9,6 +9,9 @@ export type Branch =
   | 'deep-space';
 export type Chapter = 1 | 2 | 3 | 4 | 5;
 
+/** The first version of the game ends with chapter 1. Nothing of later chapters is open. */
+export const LAST_CHAPTER: Chapter = 1;
+
 export interface Technology {
   /** Branch and chapter as a number, such as 23. The calendar uses it, so it never changes. */
   readonly number: number;
@@ -73,9 +76,16 @@ const BRANCHES: Readonly<Record<Branch, readonly Step[]>> = {
     }),
   ],
   communication: [
-    step('better-antenna', 260, 0.03, 2, ['strong-antenna', 'ship-tracking'], {
-      helpedBy: ['university-radio'],
-    }),
+    step(
+      'better-antenna',
+      260,
+      0.03,
+      2,
+      ['strong-antenna', 'ship-receiver', 'double-receiver', 'ship-tracking', 'earth-photos'],
+      {
+        helpedBy: ['university-radio'],
+      },
+    ),
     step('relay-satellites', 640, 0.16, 5, ['relay-antenna'], {
       also: ['folding-solar-panels'],
       helpedBy: ['ship-tracking'],
@@ -94,9 +104,16 @@ const BRANCHES: Readonly<Record<Branch, readonly Step[]>> = {
     step('nuclear-battery', 2200, 1.5, 22, ['nuclear-battery']),
   ],
   science: [
-    step('earth-camera', 400, 0.06, 3, ['earth-camera', 'weather-camera', 'earth-photos'], {
-      helpedBy: ['university-radio'],
-    }),
+    step(
+      'earth-camera',
+      400,
+      0.06,
+      3,
+      ['earth-camera', 'wide-camera', 'weather-camera', 'earth-photos'],
+      {
+        helpedBy: ['university-radio'],
+      },
+    ),
     step('weather-radar', 680, 0.18, 5, ['weather-radar'], {
       helpedBy: ['weather-camera', 'earth-photos'],
     }),
@@ -116,7 +133,7 @@ const BRANCHES: Readonly<Record<Branch, readonly Step[]>> = {
     step('fast-arrival-shield', 2000, 1.3, 20, ['fast-arrival-shield']),
   ],
   'deep-space': [
-    step('reliable-electronics', 440, 0.06, 3, ['reliable-computer'], {
+    step('reliable-electronics', 480, 0.06, 3, ['reliable-computer', 'earth-photos'], {
       helpedBy: ['university-radio', 'weather-camera'],
     }),
     step('long-life-parts', 720, 0.2, 6, ['long-life-parts'], { helpedBy: ['earth-photos'] }),

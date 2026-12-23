@@ -33,6 +33,10 @@ const MOST_LOST = 0.5;
 const LATE_DAYS = 30;
 /** With a strict deadline the steps follow faster. */
 const STRICT_LATE_DAYS = 10;
+/** What a small job loses in worth with each delivery of the same kind, and how long that lasts. */
+const REPEATED = 0.8;
+const LEAST_DEMAND = 0.5;
+const DEMAND_DAYS = 360;
 /** What a rescue job pays on top of its advance, M. */
 const RESCUE_REST = 0.6;
 
@@ -111,6 +115,9 @@ export function lateFactor(company: Company, contract: Contract): number {
 /** Flights that have worked and that are needed, for a contract over several satellites. */
 export function progress(company: Company, mission: Mission): { done: number; needed: number } {
   const needed = mission.flights;
+  // The same small job can come again. What was done for an earlier client does not count.
+  const signed = company.contracts.some((c) => c.stage === 'signed' && c.mission === mission.key);
+  if (needed === 1 && signed) return { done: 0, needed };
   if (company.achieved.includes(mission.key)) return { done: needed, needed };
   const done = company.achieved.filter((key) => key.startsWith(`${mission.key}-`)).length;
   return { done, needed };
@@ -268,6 +275,26 @@ function offerHandmade(company: Company, mission: Mission, until: number): void 
   offer(company, mission, mission.client, mission.pay, mission.days, until);
 }
 
+/**
+ * What a kind of small job is still worth, as a factor. Every delivery of the last year makes it
+ * less special. Without this, one cheap proven satellite sold again and again would be the best
+ * way to get rich, and nobody would need research.
+ */
+export function demand(company: Company, mission: Mission): number {
+  const job = jobOf(mission.key);
+  const delivered = company.contracts.filter(
+    (c) =>
+      c.stage === 'done' &&
+      jobOf(c.mission) === job &&
+      company.crafts.some((craft) => craft.contract === c.id && flownLately(company, craft.id)),
+  ).length;
+  return Math.max(LEAST_DEMAND, REPEATED ** delivered);
+}
+/** The same job in another orbit is still the same job. */
+const jobOf = (key: string) => key.split('-').slice(0, 2).join('-');
+const flownLately = (company: Company, craft: number) =>
+  company.reports.some((r) => r.craft === craft && r.day > company.day - DEMAND_DAYS);
+
 /** Puts a small contract together from its building blocks. All of them can be done today. */
 function offerSmall(company: Company): void {
   const possible = MISSIONS.filter((m) => m.type === 'small' && canDo(company, m));
@@ -280,7 +307,7 @@ function offerSmall(company: Company): void {
   if (!mission || !client || !hurry) return;
   const [shortest, longest] = PATIENCE;
   const until = company.day + shortest + Math.floor(roll(company) * (longest - shortest + 1));
-  const pay = mission.pay * client.pay * hurry.pay;
+  const pay = mission.pay * client.pay * hurry.pay * demand(company, mission);
   offer(company, mission, client.key, pay, mission.days * hurry.days, until);
 }
 

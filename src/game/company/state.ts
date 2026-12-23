@@ -6,14 +6,7 @@
 export type Difficulty = 'easy' | 'normal' | 'hard';
 
 export type BuildingKind =
-  | 'office'
-  | 'hall'
-  | 'lab'
-  | 'tests'
-  | 'warehouse'
-  | 'control'
-  | 'station'
-  | 'pad';
+  'office' | 'hall' | 'lab' | 'tests' | 'warehouse' | 'control' | 'station' | 'pad';
 export type Level = 1 | 2 | 3;
 
 export interface Building {
@@ -75,6 +68,16 @@ export interface Fault {
   found: boolean;
 }
 export type TestKind = 'shaking' | 'vacuum' | 'firing';
+/** A fault that a craft could have. This is what the player's estimate is made of. */
+export interface Risk {
+  readonly kind: string;
+  readonly part: string;
+  readonly test: TestKind;
+  /** Chance that the finished craft has this fault. */
+  readonly likely: number;
+  /** Chance that it then shows in flight. */
+  readonly chance: number;
+}
 export interface Craft {
   readonly id: number;
   readonly design: number;
@@ -82,6 +85,8 @@ export interface Craft {
   stage: 'parts' | 'assembly' | 'ready' | 'testing' | 'waiting' | 'flying' | 'gone';
   /** Day on which the present stage ends, where that is known. */
   until: number | null;
+  /** What could be wrong, as it was on the day the team finished. Later changes do not count. */
+  risks: Risk[];
   /** The player does not see faults that are not found. */
   faults: Fault[];
   tests: TestKind[];

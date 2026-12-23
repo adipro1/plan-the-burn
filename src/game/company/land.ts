@@ -1,7 +1,9 @@
-import { BUILDINGS, FIRST_PLOTS, PLOT_PRICES } from '../../data/company/buildings.ts';
+import { BUILDINGS, FIRST_PLOTS, OPENS, PLOT_PRICES } from '../../data/company/buildings.ts';
+import { LAST_CHAPTER } from '../../data/company/technologies.ts';
 import { book, cancel, newId, schedule, tell } from './engine.ts';
 import type { Change, Handlers } from './engine.ts';
 import { relieve } from './money.ts';
+import { runningProjects } from './research.ts';
 import type { Building, BuildingKind, Company, Craft, Level } from './state.ts';
 
 /** People who find room in a cabin on the site while there is no office. */
@@ -47,6 +49,7 @@ export function upkeep(company: Company): number {
 
 export function placeBuilding(kind: BuildingKind, plot: number): Change {
   return (company) => {
+    if ((OPENS[kind] ?? 1) > LAST_CHAPTER) return 'chapter-not-open';
     if (!Number.isInteger(plot) || plot < 0 || plot >= company.plots) return 'plot-not-yours';
     if (company.buildings.some((b) => b.plot === plot)) return 'plot-taken';
     if (company.money < BUILDINGS[kind][1].cost) return 'not-enough-money';
@@ -122,7 +125,7 @@ export function inUse(company: Company, building: Building): boolean {
     case 'tests':
       return homeless(crafts('testing'));
     case 'lab':
-      return company.research.length > labRoom(without);
+      return runningProjects(company).length > labRoom(without);
     case 'warehouse':
       return company.stock.filter((item) => item.craft === null).length > warehouseRoom(without);
     case 'control':

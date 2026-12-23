@@ -1,11 +1,12 @@
 import { FAULTS } from '../../data/company/faults.ts';
-import { missionOf } from '../../data/company/missions.ts';
+import { findMission } from '../../data/company/missions.ts';
 import { PARTS } from '../../data/company/parts.ts';
 import { settle } from './contracts.ts';
 import { findDesign, sameDesign } from './design.ts';
 import { book, newId, roll, schedule, tell } from './engine.ts';
 import type { Change, Handlers } from './engine.ts';
 import { controlRoom, levelOf } from './land.ts';
+import { relieve } from './money.ts';
 import { learn } from './people.ts';
 import { useData as shareData } from './research.ts';
 import { cents } from './shop.ts';
@@ -24,6 +25,8 @@ const ROCKET_EVERY = 14;
 const DAYS_TO_LOAD = 5;
 /** What a satellite that works only in part still earns. */
 const PARTIAL_INCOME = 0.5;
+/** A lost craft has sent some data before the end, so even a failure helps research a little. */
+const LOST_DATA = 0.4;
 
 /** Day of the next shared rocket that a craft can still catch. */
 export const nextRocket = (company: Company): number =>
@@ -107,12 +110,15 @@ function land(company: Company, craft: Craft, fault: Fault | null): void {
   craft.until = null;
 
   const pay = craft.contract === null ? 0 : settle(company, craft.contract, outcome);
-  if (outcome === 'lost' && craft.insured)
+  if (outcome === 'lost' && craft.insured) {
     book(company, 'insurance', cents(craft.cost * INSURANCE.pays));
+    relieve(company);
+  }
   if (outcome === 'success' && design) proveDesign(company, design);
-  if (outcome !== 'lost' && mission !== undefined) {
-    shareData(company, mission);
-    if (design) addSatellite(company, design, mission, outcome);
+  if (mission !== undefined) {
+    if (outcome === 'lost') shareData(company, mission, LOST_DATA);
+    else shareData(company, mission);
+    if (outcome !== 'lost' && design) addSatellite(company, design, mission, outcome);
   }
   learn(company, outcome);
   company.stock = company.stock.filter((item) => item.craft !== craft.id);
@@ -132,8 +138,8 @@ function proveDesign(company: Company, flown: Design): void {
 
 /** Some missions leave a satellite that goes on earning money for the player. */
 function addSatellite(company: Company, design: Design, mission: string, outcome: Outcome): void {
-  const { income, lifeDays } = missionOf(mission);
-  if (income <= 0 || lifeDays <= 0) return;
+  const { ownIncome, lifeDays } = findMission(mission);
+  if (ownIncome === null) return;
   // Better instruments and antennas send data that sells for more.
   const quality = Object.values(design.parts).reduce(
     (product, key) => product * (PARTS[key]?.earns ?? 1),
@@ -143,7 +149,7 @@ function addSatellite(company: Company, design: Design, mission: string, outcome
     id: newId(company),
     mission,
     design: design.id,
-    income: cents(income * quality * (outcome === 'partial' ? PARTIAL_INCOME : 1)),
+    income: cents(ownIncome * quality * (outcome === 'partial' ? PARTIAL_INCOME : 1)),
     until: company.day + lifeDays,
   });
 }

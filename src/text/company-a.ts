@@ -1,6 +1,7 @@
 /** Texts for the land, the money and the contracts of the agency. */
 export const companyTextA = {
   refusals: {
+    'chapter-not-open': 'This belongs to a later chapter.',
     'plot-not-yours': 'This land is not yours yet.',
     'plot-taken': 'There is already a building here.',
     'not-enough-money': 'You do not have enough money for this.',

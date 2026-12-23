@@ -10,8 +10,11 @@ import type { Company, Satellite, TeamName } from './state.ts';
 
 const MONTH = 30;
 const KEPT_MONTHS = 24;
-/** With less than this no spacecraft can be paid, so help is possible before the money is gone. */
-export const POOR = 1;
+/**
+ * With less than this, not even the simplest satellite with its launch can be paid, so help is
+ * possible before the money is gone. Without it, a player with a little money could be stuck.
+ */
+export const POOR = 2.2;
 /** What a rescue contract leaves in the bank: one small satellite and the months it takes. */
 const FRESH_START = 3.5;
 

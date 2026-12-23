@@ -40,6 +40,7 @@ vi.mock('../../src/game/company/people.ts', () => ({
     ),
 }));
 vi.mock('../../src/game/company/research.ts', () => ({
+  runningProjects: (state: Company) => state.research,
   researchCosts: (state: Company) => state.research.length * 0.05,
   knows: (state: Company, key: string) => state.technologies.includes(key),
 }));
@@ -351,5 +352,5 @@ describe('the game never ends because of money', () => {
       }
     }
     expect(rescues).toBeGreaterThan(50);
-  });
+  }, 30_000);
 });

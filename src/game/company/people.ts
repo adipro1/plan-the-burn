@@ -1,7 +1,7 @@
 import { LEADERS, TRAITS } from '../../data/company/leaders.ts';
 import type { Effects, LeaderInfo } from '../../data/company/leaders.ts';
-import { roll, schedule, tell } from './engine.ts';
-import type { Change, Handlers } from './engine.ts';
+import { book, roll, schedule, tell } from './engine.ts';
+import type { Change, Handlers, Refusal } from './engine.ts';
 import { levelOf, officeRoom } from './land.ts';
 import type { Company, Outcome, TeamName } from './state.ts';
 import { workload } from './workshop.ts';
@@ -52,10 +52,22 @@ export function hireLeader(team: TeamName, person: string): Change {
   };
 }
 
+/**
+ * People who are sent away get one more month of pay. Without it, a team could be sent home the
+ * day before pay-day and hired again the day after. The rescues do not ask for it.
+ */
+function sendAway(company: Company, pay: number): Refusal | null {
+  if (company.money < pay) return 'not-enough-money';
+  book(company, 'salaries', -pay);
+  return null;
+}
+
 /** Whoever leaves takes their experience along. */
 export function dismissLeader(team: TeamName): Change {
   return (company) => {
     if (!company.teams[team].leader) return 'no-leader';
+    const why = sendAway(company, leaderInfo(company, team)?.salary ?? 0);
+    if (why) return why;
     company.teams[team].leader = null;
     return null;
   };
@@ -68,6 +80,8 @@ export function setTeamSize(team: TeamName, size: number): Change {
     // A smaller team is always allowed, even if the office has become too small for everybody.
     const more = size - company.teams[team].size;
     if (more > 0 && more > freeDesks(company)) return fullKey(company);
+    const why = more < 0 ? sendAway(company, -more * MEMBER_SALARY) : null;
+    if (why) return why;
     company.teams[team].size = size;
     return null;
   };

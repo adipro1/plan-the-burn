@@ -35,11 +35,17 @@ vi.mock('../../src/game/company/research.ts', () => ({
   useData: calls.useData,
   knows: () => true,
 }));
-vi.mock('../../src/data/company/missions.ts', async (original) => ({
-  ...(await original<object>()),
-  missionOf: (key: string) =>
-    key === 'earth-photos' ? { income: 0.1, lifeDays: 900 } : { income: 0, lifeDays: 0 },
-}));
+vi.mock('../../src/data/company/missions.ts', async (original) => {
+  const real = await original<typeof import('../../src/data/company/missions.ts')>();
+  return {
+    ...real,
+    findMission: (key: string) => ({
+      ...real.findMission(key),
+      ownIncome: key === 'earth-photos' ? 0.1 : null,
+      lifeDays: 900,
+    }),
+  };
+});
 beforeEach(() => vi.clearAllMocks());
 
 const handlers = { ...shopHandlers, ...workshopHandlers, ...flightHandlers };
@@ -145,7 +151,12 @@ describe('a fault in flight', () => {
       stop: true,
       values: { fault: 'hot-radio', test: 'vacuum' },
     });
-    expect(calls.useData).not.toHaveBeenCalled();
+    // Some data has arrived before the end, but not all of it.
+    expect(calls.useData).toHaveBeenCalledTimes(1);
+    const [, mission, share] = calls.useData.mock.calls[0] as unknown[];
+    expect(mission).toBe('earth-photos');
+    expect(share).toBeGreaterThan(0);
+    expect(share).toBeLessThan(0.6);
     expect(calls.learn).toHaveBeenCalledWith(expect.anything(), 'lost');
     expect(after.satellites).toEqual([]);
     expect(after.designs[0]!.flown).toBe(0);

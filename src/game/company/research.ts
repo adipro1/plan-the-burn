@@ -1,13 +1,10 @@
-import { TECHNOLOGIES } from '../../data/company/technologies.ts';
+import { LAST_CHAPTER, TECHNOLOGIES } from '../../data/company/technologies.ts';
 import type { Technology } from '../../data/company/technologies.ts';
 import { cancel, schedule, tell } from './engine.ts';
 import type { Change, Handlers, Refusal } from './engine.ts';
 import { labRoom } from './land.ts';
 import { people, strength } from './people.ts';
 import type { Company, ResearchProject } from './state.ts';
-
-/** The first version of the game ends with chapter 1. */
-const LAST_CHAPTER = 1;
 
 /** A team of strength 1 is four people, so it does four scientist days in a day. */
 const DAILY_WORK = 4;
@@ -103,13 +100,14 @@ export function daysLeft(company: Company, technology: string): number | null {
 
 /**
  * Data of a mission helps the projects that it fits, also those that have not started yet. It
- * saves a part of the remaining work, so the same data helps less and less.
+ * saves a part of the remaining work, so the same data helps less and less. `share` is less than 1
+ * if only a part of the data has arrived.
  */
-export function useData(company: Company, mission: string): void {
+export function useData(company: Company, mission: string, share = 1): void {
   for (const [technology, info] of Object.entries(TECHNOLOGIES)) {
     if (!info.helpedBy.includes(mission) || knows(company, technology)) continue;
     const project = projectFor(company, technology, info);
-    project.done += (project.needed - project.done) * DATA_HELPS;
+    project.done += (project.needed - project.done) * DATA_HELPS * share;
     tell(company, 'research-data', { technology, mission });
   }
 }
@@ -133,7 +131,9 @@ function projectFor(company: Company, technology: string, info: Technology): Res
   return project;
 }
 
-const scientistsBusy = (company: Company) => sumOverRunning(company, (info) => info.scientists);
+/** People that the running projects need. */
+export const scientistsBusy = (company: Company) =>
+  sumOverRunning(company, (info) => info.scientists);
 
 function sumOverRunning(company: Company, value: (info: Technology) => number): number {
   return runningProjects(company).reduce((sum, { technology }) => {

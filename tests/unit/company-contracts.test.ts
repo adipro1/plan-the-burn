@@ -18,7 +18,13 @@ vi.mock('../../src/game/company/research.ts', () => ({
   knows: (state: Company, key: string) => state.technologies.includes(key),
 }));
 
-const ALL = ['earth-camera', 'better-antenna', 'small-thrusters', 'star-tracker'];
+const ALL = [
+  'earth-camera',
+  'better-antenna',
+  'reliable-electronics',
+  'small-thrusters',
+  'star-tracker',
+];
 
 const team = () => ({ leader: null, size: 0, tired: 0 });
 function company(dice = 7, difficulty: Difficulty = 'normal'): Company {
