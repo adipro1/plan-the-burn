@@ -36,6 +36,8 @@ export async function patchWall(
   name: string,
   patches: readonly string[],
 ): Promise<HTMLCanvasElement> {
+  // React may be drawing right now, and the patches need a drawing of their own.
+  await Promise.resolve();
   // More jobs than places: the newest stay, and the number tells the rest.
   const shown = patches.slice(-PLACES);
   const [images] = await Promise.all([
