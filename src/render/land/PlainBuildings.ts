@@ -494,13 +494,21 @@ const control: Maker = (kit, level) => {
   }
 };
 
-const station: Maker = (kit) => {
+const station: Maker = (kit, level) => {
   kit.slab(34, 26);
   kit.tube([4, 0, -2], 3, 3.6, 'concrete').tube([4, 3.6, -2], 1.7, 4.8, 'white', { top: 1.3 });
   kit.door([4, 0.06, 1], 'blue').rail([1.8, 3.6, 0.6], [6.2, 3.6, 0.6], 'yellow');
   kit.dish([4, 9.4, -2.6], 8.4).box([4, 7.6, -3.6], [2.6, 2.2, 2], 'sheet');
   kit.box([-10, 0, 3], [8, 3.4, 6], 'white').box([-10, 3.4, 3], [8.5, 0.4, 6.5], 'dark');
   kit.windows(-13, -8.4, 1.1, 6.05, 1.3).door([-7.2, 0.06, 6.02]).cooler([-11, 3.8, 2]);
+  if (level > 1) {
+    kit.tube([-9, 0, -8], 1.5, 3, 'concrete').tube([-9, 3, -8], 0.8, 2.2, 'white');
+    kit.dish([-9, 6, -8.4], 4.2);
+  }
+  if (level > 2) {
+    kit.tube([13, 0, 8], 2.2, 1.6, 'concrete').ball([13, 4, 8], 3.2, 'white');
+    kit.box([-10, 3.8, 3], [5, 2.6, 4], 'white').box([-10, 6.4, 3], [5.5, 0.4, 4.5], 'dark');
+  }
 };
 
 const MODELS: Readonly<Partial<Record<BuildingKind, Maker>>> = {

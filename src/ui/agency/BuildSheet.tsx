@@ -15,7 +15,7 @@ import { doIt, open, useAgency } from '../../state/agencyStore.ts';
 import { agencyText, buildingText } from '../../text/agency.ts';
 import { MainButton, SideButton } from '../MainButton.tsx';
 import { million, pay } from '../format.ts';
-import { Heading, More, Row, Sheet, Small, useCompany } from './parts.tsx';
+import { Heading, More, Sheet, Small, useCompany } from './parts.tsx';
 
 const text = agencyText.build;
 const KINDS = (Object.keys(BUILDINGS) as BuildingKind[]).filter(
@@ -45,25 +45,28 @@ export function BuildSheet({ visit }: { visit: (plot: number) => void }) {
   };
   return (
     <Sheet icon="build" title={agencyText.screens.build}>
-      <ul>
+      <ul className="building-cards">
         {kinds.map((kind) => {
           const { name, text: about } = buildingText(kind);
           const { cost, days } = BUILDINGS[kind][1];
+          const best = kind === suggested;
+          const owned = company.buildings.some((one) => one.kind === kind);
           return (
-            <Row key={kind}>
-              <div className="flex items-start justify-between gap-4">
-                <div>
-                  <p className="text-lg font-medium">{name}</p>
-                  <p>{about}</p>
-                  <p className="text-muted">{text.cost(million(cost), days)}</p>
+            <li key={kind} className="card building-card" data-best={best || undefined}>
+              <BuildingPicture kind={kind} level={1} />
+              <div className="building-card-text">
+                <p className="text-lg leading-tight font-bold">{name}</p>
+                {(best || !owned) && <p className="mt-1 leading-snug">{about}</p>}
+                <p className="mt-1 mb-3 text-muted">{text.cost(million(cost), days)}</p>
+                <div className="mt-auto">
+                  {best ? (
+                    <MainButton onClick={() => place(kind)}>{text.place}</MainButton>
+                  ) : (
+                    <Small onClick={() => place(kind)}>{text.place}</Small>
+                  )}
                 </div>
-                {kind === suggested ? (
-                  <MainButton onClick={() => place(kind)}>{text.place}</MainButton>
-                ) : (
-                  <Small onClick={() => place(kind)}>{text.place}</Small>
-                )}
               </div>
-            </Row>
+            </li>
           );
         })}
       </ul>
@@ -100,6 +103,21 @@ export function BuildSheet({ visit }: { visit: (plot: number) => void }) {
   );
 }
 
+/** The building as it stands on the land, taken with `scripts/photograph-buildings.mjs`. */
+function BuildingPicture({ kind, level }: { kind: BuildingKind; level: number }) {
+  // There is no picture of the launch pad yet.
+  if (kind === 'pad') return null;
+  return (
+    <img
+      src={`${import.meta.env.BASE_URL}land/pictures/${kind}-${String(Math.max(1, level))}.webp`}
+      alt=""
+      width={480}
+      height={300}
+      className="building-picture"
+    />
+  );
+}
+
 /** A building that already stands: make it bigger or sell it. */
 export function Standing({ building }: { building: Building }) {
   const company = useCompany();
@@ -110,7 +128,8 @@ export function Standing({ building }: { building: Building }) {
   const next = level < 3 ? BUILDINGS[building.kind][(level + 1) as Level] : null;
   return (
     <Sheet title={name}>
-      <p>{about}</p>
+      <BuildingPicture kind={building.kind} level={level} />
+      <p className="mt-4">{about}</p>
       {info && (
         <p className="mt-2 text-muted">
           {`${agencyText.level(level)}. ${text.rooms[building.kind](info.room)}`}
@@ -120,7 +139,8 @@ export function Standing({ building }: { building: Building }) {
       {!works && next && (
         <>
           <Heading>{text.larger}</Heading>
-          <p>{text.rooms[building.kind](next.room)}</p>
+          <BuildingPicture kind={building.kind} level={level + 1} />
+          <p className="mt-3">{text.rooms[building.kind](next.room)}</p>
           <p className="text-muted">
             {text.cost(million(next.cost), next.days)}, {text.upkeep(pay(next.upkeep))}
           </p>

@@ -202,6 +202,8 @@ const GROUND_COLOR = /* glsl */ `
       boxed(officeSpot, vec2(-52.0, 24.0), vec2(31.0, 17.0)),
       noPath + boxed(spot, vec2(23.0, -7.0), vec2(18.0, 6.0)));
     slab = min(min(floors.x, floors.y), min(floors.z, floors.w));
+    // The picture of the ground only knows the dirt of the floors at their first places.
+    if (slab < 0.0 && (min(floors.x, floors.y) < 0.0 ? noPath : noCars) > 0.0) clean = 1.0;
     if (slab < 0.0) {
       vec3 grid = floors.x < 0.0 ? vec3(31.0, -13.5, 4.333) : floors.y < 0.0 ? vec3(30.5, -50.5, 4.5)
         : floors.z < 0.0 ? vec3(-67.5, 15.5, 3.1) : vec3(14.0, -10.0, 3.0);

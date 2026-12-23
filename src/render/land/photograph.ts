@@ -2,6 +2,7 @@ import { ACESFilmicToneMapping, PerspectiveCamera, WebGLRenderer } from 'three';
 import { PLOTS } from '../../data/land.ts';
 import { Screen } from './Screen.ts';
 import type { PlotView } from './Site.ts';
+import { NOTHING } from './Life.ts';
 import { World } from './World.ts';
 import { sunAt } from './light.ts';
 
@@ -14,6 +15,7 @@ export class LandPhotos {
   readonly gl: WebGLRenderer;
   readonly camera = new PerspectiveCamera(36, 1.6, 2, 700000);
   readonly #screen = new Screen();
+  #time = 20;
 
   constructor() {
     this.gl = new WebGLRenderer({
@@ -69,11 +71,19 @@ export class LandPhotos {
     const plot = 3;
     const [x, z] = PLOTS[plot] ?? [0, 0];
     this.world.showPlots([{ ...view, plot }]);
-    const far = 1 + 0.12 * Math.max(0, view.level - 1);
-    return this.take([x - 30 * far, 24 + 20 * far, z + 52 * far], [x, 27.5, z - 1], {
-      size,
-      fov: 38,
-      hour: 9.6,
-    });
+    this.world.showLife(NOTHING);
+    // One picture is thrown away: the shadows only follow a moment later.
+    const shoot = (time: number) => {
+      const far = 1 + 0.1 * Math.max(0, view.level - 1);
+      return this.take([x - 27 * far, 24 + 17 * far, z + 43 * far], [x + 0.5, 28, z - 2], {
+        size,
+        fov: 38,
+        hour: 9.6,
+        time,
+      });
+    };
+    const start = (this.#time += 10);
+    shoot(start);
+    return shoot(start + 5);
   }
 }

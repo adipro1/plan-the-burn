@@ -42,3 +42,40 @@
     animation: none;
   }
 }
+
+/* The build menu: every building with its picture, the next useful one large and first. */
+.building-cards {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.agency .building-cards .building-card {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+.building-card[data-best] {
+  grid-column: 1 / -1;
+}
+.building-card-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: 12px 14px 14px;
+}
+.building-picture {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1.6;
+  object-fit: cover;
+  border-radius: 10px;
+}
+.building-card .building-picture {
+  border-radius: 0;
+}
+.building-card[data-best] .building-picture {
+  aspect-ratio: 2.1;
+}
