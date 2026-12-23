@@ -15,11 +15,11 @@ const AT_THE_END: readonly string[] = ['release', 'signal', 'weak', 'silence', '
 
 /** Clock, height and speed of the flight, written ten times a second without React. */
 export function FlightNumbers({ stage }: { stage: LandStage }) {
-  const clock = useRef<HTMLParagraphElement>(null);
+  const clock = useRef<HTMLSpanElement>(null);
   const height = useRef<HTMLElement>(null);
   const speed = useRef<HTMLElement>(null);
   const speedName = useRef<HTMLElement>(null);
-  const fast = useRef<HTMLParagraphElement>(null);
+  const fast = useRef<HTMLSpanElement>(null);
   const replay = useRef<HTMLParagraphElement>(null);
   const caption = useLand((s) => s.caption);
   const asking = useLand((s) => s.asking);
@@ -83,14 +83,16 @@ export function FlightNumbers({ stage }: { stage: LandStage }) {
   return (
     <>
       <section className="land-panel absolute top-4 left-4 w-72 p-4">
-        <p ref={clock} className="font-mono text-2xl" />
+        <p className="flex items-baseline justify-between gap-3">
+          <span ref={clock} className="text-2xl font-bold" />
+          <span ref={fast} className="text-sm font-semibold text-sky" />
+        </p>
         <dl className="mt-2 grid grid-cols-[1fr_auto] gap-x-4 gap-y-1">
           <dt className="text-muted">{text.launch.height}</dt>
           <dd ref={height} className="text-right font-mono" />
           <dt ref={speedName} className="text-muted" />
           <dd ref={speed} className="text-right font-mono" />
         </dl>
-        <p ref={fast} className="mt-2 text-sm text-muted" />
       </section>
       <output
         key={caption}

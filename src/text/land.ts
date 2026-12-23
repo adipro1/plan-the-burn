@@ -25,7 +25,7 @@ export const landText = {
     height: 'Height',
     speed: 'Speed',
     orbitSpeed: 'Speed in orbit',
-    fast: (times: string) => `Time runs ${times} as fast`,
+    fast: (times: string) => `${times} speed`,
   },
   captions: {
     arms: 'The arms of the tower swing away.',
