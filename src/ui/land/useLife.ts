@@ -1,0 +1,90 @@
+import { useEffect, useMemo } from 'react';
+import { GROWTH, type Life, lifeOf } from '../../game/company/life.ts';
+import type { Company, Outcome } from '../../game/company/state.ts';
+import type { LandStage } from '../../render/land/LandStage.ts';
+import { BURST_TIMES } from '../../render/land/LifeShow.ts';
+import { useAgency } from '../../state/agencyStore.ts';
+import { type FlightMood, useLand } from '../../state/landStore.ts';
+import { play } from '../agency/effects.ts';
+import { patchWall } from './patchWall.tsx';
+
+/** How long the name of a new thing stays on the land, ms. */
+const NEWS_TIME = 26000;
+
+/** How the guests feel, from what is known about the flight. */
+function moodNow(): FlightMood {
+  const { mode, outcome } = useLand.getState();
+  const { launchDay, result } = useAgency.getState();
+  if (mode === 'launch') return 'flying';
+  if (mode === 'done') return outcome === 'lost' ? 'shocked' : 'cheering';
+  if (result) return result.outcome === 'lost' ? 'shocked' : 'cheering';
+  return launchDay !== null || mode === 'ready' ? 'waiting' : null;
+}
+
+/** Keeps the land in step with the agency: its growth, its people, the crowd and the parties. */
+export function useLife(stage: LandStage | null, company: Company | null, loaded: boolean): void {
+  // Most days change nothing that can be seen, so the text of it tells whether to do anything.
+  const text = company ? JSON.stringify(lifeOf(company)) : null;
+  const life = useMemo(() => (text ? (JSON.parse(text) as Life) : null), [text]);
+  const name = company?.name ?? '';
+  const patches = life?.patches.join(' ') ?? '';
+  useEffect(() => {
+    if (loaded && life) stage?.showLife(life);
+  }, [stage, loaded, life]);
+  useEffect(() => {
+    let old = false;
+    if (loaded && name)
+      void patchWall(name, patches ? patches.split(' ') : []).then((picture) => {
+        if (!old) stage?.showWall(picture);
+      });
+    return () => {
+      old = true;
+    };
+  }, [stage, loaded, name, patches]);
+
+  useEffect(() => {
+    if (!stage || !loaded) return undefined;
+    // The mood changes only when what it follows from has changed, so a flight can set its own.
+    let known: FlightMood = null;
+    const feel = () => {
+      const mood = moodNow();
+      if (mood === known) return;
+      known = mood;
+      // After the flight everybody stays for the party, which sends them home at its end.
+      if (mood !== null || useLand.getState().flightMood === 'waiting')
+        useLand.setState({ flightMood: mood });
+    };
+    feel();
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    const later = (ms: number, act: () => void) => timers.push(setTimeout(act, ms));
+    const party = (outcome: Outcome) => {
+      const won = outcome !== 'lost';
+      stage.celebrate(won ? 'win' : 'loss');
+      const now = useAgency.getState().company;
+      if (!won || !now) return;
+      const { wins, grown } = lifeOf(now);
+      const thing = grown.at(-1);
+      if (outcome === 'success' && wins < GROWTH.length && thing) {
+        later(900, () => useLand.setState({ news: thing }));
+        later(NEWS_TIME, () => useLand.setState({ news: null }));
+      }
+      later(700, () => play('cheer'));
+      // Sound takes a moment to come over the water.
+      for (const seconds of BURST_TIMES) later(900 + seconds * 1000, () => play('firework'));
+    };
+    const stopLand = useLand.subscribe(({ mode }, before) => {
+      feel();
+      // Whoever flies again does not hear the end of the last party.
+      if (mode !== 'land' && before.mode === 'land') timers.splice(0).forEach(clearTimeout);
+    });
+    const stopAgency = useAgency.subscribe(({ result }, before) => {
+      if (before.result && !result) party(before.result.outcome);
+      feel();
+    });
+    return () => {
+      stopLand();
+      stopAgency();
+      timers.forEach(clearTimeout);
+    };
+  }, [stage, loaded]);
+}

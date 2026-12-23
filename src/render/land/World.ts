@@ -13,7 +13,9 @@ import {
   type WebGLRenderer,
 } from 'three';
 import { loadLandBuildings } from './Buildings.ts';
-import { createGround } from './Ground.ts';
+import { createGround, groundHeights } from './Ground.ts';
+import type { Life } from '../../game/company/life.ts';
+import { LifeView, cutCars } from './Life.ts';
 import { Movers } from './Movers.ts';
 import { createPlants } from './Plants.ts';
 import { type PlotView, Site } from './Site.ts';
@@ -46,6 +48,13 @@ export class World {
   readonly #skyColor = new Color();
   #movers: Movers | null = null;
   #site: Site | null = null;
+  /** Everything that success brings to the land, and the people who come to see a launch. */
+  life: LifeView | null = null;
+  #living: Life | null = null;
+  #plots: readonly PlotView[] = [];
+  /** 1 while the camera stands behind the guests and looks against the light. */
+  against = 0;
+  #last = 0;
   #grass: InstancedMesh | null = null;
   #tufts = 0;
   #lit = '';
@@ -83,12 +92,19 @@ export class World {
     await ready;
     lights.sunColor.value = this.#sun.color;
     lights.skyColor.value = this.#skyColor;
-    this.#movers = new Movers(movers);
+    const { shapes, paint } = cutCars(buildings.yard);
+    this.#movers = new Movers(movers, paint ? { shape: shapes[1], paint } : null);
     const plants = createPlants(list, leaves, leafColors);
     this.#grass = plants.at(-1) ?? null;
     this.#tufts = this.#grass?.count ?? 0;
     this.#site = new Site(buildings, land);
-    this.land.add(land, sea, ...plants, this.#site.group, this.#movers.group);
+    this.life = new LifeView({
+      height: groundHeights(grid),
+      cars: shapes,
+      carPaint: paint ?? new MeshBasicMaterial(),
+      light: { sun: this.#sun.color, sky: this.#skyColor },
+    });
+    this.land.add(land, sea, ...plants, this.#site.group, this.#movers.group, this.life.group);
     // What hides the most is drawn first. The ground, the sea and the sky then only fill the
     // pixels that are left, so nothing is worked out twice.
     plants.forEach((plant, i) => (plant.renderOrder = 1 + i * 0.01));
@@ -142,9 +158,21 @@ export class World {
   showPlots(plots: readonly PlotView[]): void {
     const site = this.#site;
     if (!site?.show(plots)) return;
+    this.#plots = plots;
+    this.life?.setChimneys(site.chimneys);
+    if (this.#living) this.showLife(this.#living);
     // New materials need the glow of the lamps too.
     this.#fineOld = this.#wideOld = true;
     this.#movers?.show(site.atHome('hall'), site.atHome('office'));
+  }
+
+  /** Shows how the agency is doing: what has come to the land, and who works where. */
+  showLife(life: Life): void {
+    this.#living = life;
+    this.life?.show(
+      life,
+      this.#plots.flatMap(({ kind, plot, level }) => (kind && level > 0 ? [{ kind, plot }] : [])),
+    );
   }
 
   /** Height of a plot above the sea, m. */
@@ -164,7 +192,17 @@ export class World {
   /** `eye` is the height of the camera above the sea, m. */
   update(gl: WebGLRenderer, time: number, eye: number): void {
     outdoor.time.value = time;
-    if (this.land.visible) this.#movers?.update(time);
+    const seconds = Math.min(0.1, Math.max(0, time - this.#last));
+    this.#last = time;
+    if (this.land.visible) {
+      this.#movers?.update(time);
+      if (this.#living) this.#site?.update(time, seconds, this.#living.work);
+      this.life?.update(time, seconds, this.against);
+      if (this.life?.changed) {
+        this.life.changed = false;
+        this.#fineOld = this.#wideOld = true;
+      }
+    }
     const now = this.#hour.toFixed(2);
     if (now !== this.#lit) {
       this.#lit = now;

@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import './workshop/workshop.css';
+@import './base.css';
 
 /* Small laptop windows. */
 @custom-variant short (@media (max-height: 720px));

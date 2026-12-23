@@ -1,0 +1,81 @@
+/* What has just come to the land after a success. */
+.land-news {
+  position: absolute;
+  bottom: 24px;
+  left: 0;
+  translate: -50% 0;
+  padding: 10px 16px;
+  border-radius: 10px;
+  color: var(--white);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+  text-align: center;
+  background: var(--night);
+  animation: news-in 0.45s cubic-bezier(0.2, 1.5, 0.4, 1);
+}
+.land-news::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  width: 2px;
+  height: 24px;
+  translate: -50% 0;
+  background: var(--night);
+}
+.land-news span {
+  display: block;
+  color: var(--mist);
+  font-size: 13px;
+  font-weight: 500;
+}
+@keyframes news-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.9);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .land-news {
+    animation: none;
+  }
+}
+
+/* The build menu: every building with its picture, the next useful one large and first. */
+.building-cards {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.agency .building-cards .building-card {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+.building-card[data-best] {
+  grid-column: 1 / -1;
+}
+.building-card-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: 12px 14px 14px;
+}
+.building-picture {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1.6;
+  object-fit: cover;
+  border-radius: 10px;
+}
+.building-card .building-picture {
+  border-radius: 0;
+}
+.building-card[data-best] .building-picture {
+  aspect-ratio: 2.1;
+}

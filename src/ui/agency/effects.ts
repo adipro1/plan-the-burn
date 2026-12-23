@@ -4,7 +4,8 @@ import { useLand } from '../../state/landStore.ts';
  * Short sounds that answer a click, made by the browser. `play('snap')` is all that a screen needs.
  * Nothing is heard before the first click, because browsers do not allow it.
  */
-export type Effect = 'tap' | 'confirm' | 'grab' | 'snap' | 'wrong' | 'coin' | 'crack' | 'alarm';
+export type Effect =
+  'tap' | 'confirm' | 'grab' | 'snap' | 'wrong' | 'coin' | 'crack' | 'alarm' | 'firework' | 'cheer';
 
 let context: AudioContext | null = null;
 let noise: AudioBuffer | null = null;
@@ -59,6 +60,20 @@ function burst(audio: AudioContext, pitch: number, length: number, loud: number,
 
 const level = () => Math.max(0.0002, useLand.getState().volume ** 1.5 * 2);
 
+/** Many people at once: several bands of noise that swell and fade. */
+function crowd(audio: AudioContext, length: number, loud: number): void {
+  for (const [pitch, at] of [
+    [620, 0],
+    [980, 0.12],
+    [1500, 0.2],
+    [820, 0.55],
+    [1240, 0.8],
+  ] as const) {
+    burst(audio, pitch, length * 0.7, loud, at);
+    burst(audio, pitch * 1.1, length * 0.5, loud * 0.8, at + 0.35);
+  }
+}
+
 const EFFECTS: Readonly<Record<Effect, (audio: AudioContext) => void>> = {
   tap(audio) {
     burst(audio, 2400, 0.03, 0.05);
@@ -92,6 +107,21 @@ const EFFECTS: Readonly<Record<Effect, (audio: AudioContext) => void>> = {
     burst(audio, 1800, 0.05, 0.4);
     burst(audio, 500, 0.22, 0.3, 0.02);
     burst(audio, 2600, 0.08, 0.14, 0.12);
+  },
+  // Far away over the bay: a thud first, and then the crackle.
+  firework(audio) {
+    note(audio, { from: 95, to: 42, length: 0.4, loud: 0.09 });
+    burst(audio, 260, 0.35, 0.1);
+    for (const at of [0.25, 0.33, 0.38, 0.47, 0.55]) burst(audio, 3000, 0.03, 0.035, at);
+  },
+  cheer(audio) {
+    crowd(audio, 2.6, 0.035);
+    for (const [at, from] of [
+      [0.3, 700],
+      [0.9, 860],
+      [1.4, 760],
+    ] as const)
+      note(audio, { at, from, to: from * 1.7, length: 0.28, loud: 0.008 });
   },
   alarm(audio) {
     for (const at of [0, 0.22, 0.44])
