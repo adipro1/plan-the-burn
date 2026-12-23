@@ -17,6 +17,12 @@ export const metresPerSecond = (value: number) => `${number(value)} m/s`;
 export const precise = (value: number) => `${value.toFixed(1)} m/s`;
 export const kmPerSecond = (value: number) => `${value.toFixed(2)} km/s`;
 
+/** From km/s, in steps that can be read while they change. */
+export const kmPerHour = (value: number) => {
+  const v = value * 3600;
+  return `${number(v < 2000 ? v : Math.round(v / 10) * 10)} km/h`;
+};
+
 export function countdown(seconds: number): string {
   const total = Math.max(0, Math.ceil(seconds));
   const hours = Math.floor(total / 3600);
