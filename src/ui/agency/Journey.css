@@ -1,0 +1,528 @@
+/* The way from the field to Europa: the mark at the top, the map, and the small celebrations. */
+
+/* A round patch. Chalk shows where the thread will go. */
+.jp {
+  display: block;
+  flex: none;
+  overflow: visible;
+}
+.jp path[class^='jp-'] {
+  fill: none;
+}
+.jp .jp-chalk {
+  stroke: var(--white);
+  stroke-opacity: 0.55;
+  stroke-width: 1.8;
+  stroke-dasharray: 3.5 4.5;
+}
+.jp .jp-seam {
+  stroke: var(--foil);
+  stroke-width: 8;
+  stroke-dasharray: var(--sewn) 1;
+}
+.jp .jp-shade {
+  stroke: #7a4600;
+  stroke-opacity: 0.35;
+  stroke-width: 2;
+}
+.jp .jp-thread {
+  stroke: #7a4600;
+  stroke-opacity: 0.55;
+  stroke-width: 8;
+  stroke-dasharray: 1.3 2.3;
+}
+
+/* The label at the top edge, like the one that is sewn into a flight suit. */
+.agency .journey-mark {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  display: grid;
+  gap: 7px;
+  min-width: 232px;
+  padding: 11px 18px 13px;
+  translate: -50% 0;
+  color: var(--white);
+  background: var(--night);
+  border-radius: 0 0 12px 12px;
+  box-shadow: 0 10px 30px rgb(5 14 30 / 0.35);
+  animation: mark-in 0.5s var(--land);
+  transition:
+    padding 0.18s var(--land),
+    background-color 0.12s;
+}
+/* Its seam. */
+.journey-mark::before {
+  content: '';
+  position: absolute;
+  inset: 0 5px 5px;
+  border: 1.5px dashed rgb(255 183 27 / 0.45);
+  border-top: 0;
+  border-radius: 0 0 8px 8px;
+  pointer-events: none;
+}
+.agency .journey-mark:hover {
+  padding-top: 17px;
+  background: var(--night-2);
+}
+.journey-mark:hover::before {
+  border-color: var(--foil);
+}
+@keyframes mark-in {
+  from {
+    transform: translateY(-105%);
+  }
+}
+.journey-mark-words {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 8px;
+  white-space: nowrap;
+  line-height: 1.2;
+}
+.journey-mark-words > span {
+  color: var(--mist);
+  font-size: 13px;
+  font-weight: 600;
+}
+.journey-mark-words b {
+  font-size: 15px;
+}
+.journey-stitches {
+  display: flex;
+  gap: 5px;
+}
+/* Chalk until it is sewn. */
+.journey-stitches > span {
+  position: relative;
+  flex: 1;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--night-3);
+}
+.journey-stitches > span::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 3px;
+  background: repeating-linear-gradient(105deg, var(--foil) 0 5px, #d99208 5px 7px);
+  transform: translateX(calc((var(--sewn) - 1) * 100%));
+  transition: transform 0.7s 0.2s var(--land);
+}
+/* In a narrow window the name has to go. */
+@media (max-width: 1120px) {
+  .agency .journey-mark {
+    min-width: 130px;
+  }
+  .journey-mark-words b {
+    display: none;
+  }
+}
+
+/* A goal is reached. It lands under the label and flies into it. */
+.journey-moment {
+  position: absolute;
+  top: 88px;
+  left: 50%;
+  z-index: 3;
+  display: grid;
+  justify-items: center;
+  translate: -50% 0;
+  pointer-events: none;
+  animation: moment-out 0.45s 2.55s cubic-bezier(0.6, 0, 0.9, 0.4) forwards;
+}
+.journey-moment:has(ul) {
+  animation-delay: 2.95s;
+}
+@keyframes moment-out {
+  to {
+    opacity: 0;
+    transform: translateY(-120px) scale(0.12);
+  }
+}
+.journey-moment .jp {
+  width: 148px;
+  height: 148px;
+  filter: drop-shadow(0 6px 0 rgb(5 14 30 / 0.35));
+}
+.journey-moment-patch {
+  animation: moment-stamp 0.32s cubic-bezier(0.5, 0, 0.9, 0.6);
+}
+@keyframes moment-stamp {
+  from {
+    opacity: 0;
+    transform: scale(2.3) rotate(-14deg);
+  }
+}
+.journey-moment .jp-seam,
+.journey-moment .jp-thread {
+  animation: moment-seam 0.75s 0.3s ease-in-out backwards;
+}
+.journey-moment .jp-thread {
+  animation: dims 0.2s 1s backwards;
+}
+@keyframes moment-seam {
+  from {
+    stroke-dasharray: 0 1;
+  }
+}
+.journey-moment p {
+  display: grid;
+  margin-top: -14px;
+  padding: 9px 22px 11px;
+  border-radius: 10px;
+  text-align: center;
+  white-space: nowrap;
+  background: var(--night);
+  box-shadow: 0 10px 30px rgb(5 14 30 / 0.35);
+  animation: pops 0.32s 0.42s var(--bounce) backwards;
+}
+.journey-moment p b {
+  font-size: 22px;
+}
+.journey-moment p span {
+  color: var(--mist);
+  font-weight: 600;
+}
+.journey-moment ul {
+  display: flex;
+  gap: 10px;
+}
+.journey-moment li {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: 8px;
+  width: 148px;
+  padding: 14px 10px 12px;
+  border-radius: 12px;
+  line-height: 1.25;
+  text-align: center;
+  background: var(--night);
+  animation: moment-stamp 0.32s cubic-bezier(0.5, 0, 0.9, 0.6) backwards;
+}
+.journey-moment li:nth-child(2) {
+  animation-delay: 0.16s;
+}
+.journey-moment li:nth-child(3) {
+  animation-delay: 0.32s;
+}
+.journey-moment li .jp {
+  width: 84px;
+  height: 84px;
+  filter: none;
+}
+.journey-moment ul + p {
+  order: -1;
+  margin: 0 0 8px;
+  padding: 6px 16px 7px;
+}
+.journey-moment ul + p span {
+  color: var(--white);
+}
+
+/* The journey itself fills the screen like a poster. */
+.agency .journey {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  color: var(--white);
+  background: #0b1a36;
+  animation: dims 0.3s ease-out;
+}
+.journey::backdrop {
+  background: none;
+}
+.journey-map {
+  --w: min(100vw / var(--big), 100dvh / var(--big) * 16 / 9);
+  --u: calc(var(--w) / 1600);
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--w);
+  aspect-ratio: 16 / 9;
+  translate: -50% -50%;
+}
+.journey-map > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.journey-title.journey-title {
+  position: absolute;
+  top: 22px;
+  left: 28px;
+  font-size: 30px;
+  text-shadow: 0 2px 0 rgb(5 14 30 / 0.5);
+}
+.agency .journey-close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 48px;
+  height: 48px;
+  color: var(--white);
+}
+
+/* The thread. */
+.journey-map path[class^='jw-'] {
+  fill: none;
+  stroke-linecap: round;
+}
+.jw-chalk {
+  stroke: var(--white);
+  stroke-opacity: 0.6;
+  stroke-width: 3;
+  stroke-dasharray: 2 13;
+}
+.journey-map .jw-thread {
+  stroke: var(--foil);
+  stroke-width: 8;
+  stroke-linecap: butt;
+  stroke-dasharray: var(--sewn) 1;
+}
+.journey-map .jw-under {
+  stroke: #050b18;
+  stroke-opacity: 0.35;
+  stroke-width: 14;
+}
+.journey-map .jw-stitch {
+  stroke: #7a4600;
+  stroke-opacity: 0.5;
+  stroke-width: 8;
+  stroke-linecap: butt;
+  stroke-dasharray: 1.6 5;
+}
+.jw-stitch[data-part] {
+  display: none;
+}
+.jw-needle {
+  offset-distance: calc(var(--sewn) * 100%);
+  offset-rotate: auto;
+}
+
+/* The chapters. */
+.journey-map ol {
+  position: absolute;
+  inset: 0;
+}
+.journey-map li {
+  position: absolute;
+  top: var(--y);
+  left: var(--x);
+}
+.journey-map li > button {
+  --size: calc(var(--u) * 128);
+  position: absolute;
+  top: calc(var(--size) / -2);
+  left: 0;
+  display: grid;
+  justify-items: center;
+  width: max-content;
+  translate: -50% 0;
+  border-radius: 16px;
+  color: var(--white);
+  animation: pops 0.4s calc(var(--turn) * 0.09s + 0.1s) var(--bounce) backwards;
+}
+.journey-map li[data-now] > button {
+  --size: calc(var(--u) * 164);
+}
+.journey-map li > button > .jp {
+  width: var(--size);
+  height: var(--size);
+  transition: rotate 0.25s var(--bounce);
+}
+.journey-map li > button:not(:disabled):hover > .jp {
+  rotate: -5deg;
+}
+/* What is far away lies in the dark, and comes out when a hand comes near. */
+.journey-map .jp-art {
+  transition: opacity 0.2s;
+}
+.journey-map li:not([data-lit]) > button:not(:hover, :focus-visible) > .jp .jp-art {
+  opacity: 0.55;
+}
+.journey-map li[data-chosen] > button > .jp .jp-art {
+  opacity: 1 !important;
+}
+.journey-tape {
+  position: relative;
+  display: grid;
+  margin-top: -10px;
+  padding: 5px 14px 7px;
+  border-radius: 6px;
+  line-height: 1.15;
+  background: var(--night);
+  box-shadow:
+    inset 0 0 0 1.5px rgb(255 255 255 / 0.14),
+    0 3px 0 rgb(5 14 30 / 0.45);
+  transition: background-color 0.12s;
+}
+.journey-tape small {
+  color: var(--mist);
+  font-size: 12px;
+  font-weight: 600;
+}
+.journey-tape b {
+  font-size: clamp(15px, var(--u) * 20, 20px);
+  white-space: nowrap;
+}
+.journey-map li > button:hover .journey-tape {
+  background: var(--night-2);
+}
+.journey-map li[data-chosen] .journey-tape {
+  box-shadow:
+    inset 0 0 0 2px var(--foil),
+    0 3px 0 rgb(5 14 30 / 0.45);
+}
+.journey-treats {
+  display: flex;
+  gap: 5px;
+  margin-top: 7px;
+}
+.journey-treats .jp {
+  width: calc(var(--u) * 50);
+  height: calc(var(--u) * 50);
+}
+
+/* The ticket for the chosen chapter. */
+.journey-ticket {
+  position: absolute;
+  right: 24px;
+  bottom: 24px;
+  display: grid;
+  grid-template-columns: 262px minmax(0, 1fr);
+  gap: 26px;
+  align-items: center;
+  width: min(850px, 100% - 48px);
+  min-height: 196px;
+  padding: 20px 24px 20px 26px;
+  border-radius: 14px;
+  background: var(--night);
+  box-shadow:
+    inset 0 1px rgb(255 255 255 / 0.09),
+    0 12px 34px rgb(3 8 18 / 0.5);
+  animation: pops 0.3s var(--bounce);
+}
+.journey-ticket::before {
+  content: '';
+  position: absolute;
+  inset: 6px;
+  border: 1.5px dashed rgb(255 183 27 / 0.4);
+  border-radius: 9px;
+  pointer-events: none;
+}
+.journey-words > p:first-child {
+  display: flex;
+  gap: 10px;
+  color: var(--mist);
+  font-size: 13px;
+  font-weight: 600;
+}
+.agency .journey-words h2 {
+  margin: 2px 0 6px;
+  font-size: 27px;
+  line-height: 1.1;
+}
+.journey-words > p {
+  color: var(--mist);
+  line-height: 1.35;
+}
+.journey-ticket ul {
+  display: flex;
+  gap: 4px;
+}
+.journey-ticket li {
+  flex: 1 1 0;
+}
+.journey-goal {
+  position: relative;
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: 2px;
+  width: 100%;
+  height: 100%;
+  padding: 10px 6px;
+  border-radius: 10px;
+  line-height: 1.25;
+  text-align: center;
+}
+.journey-goal .jp {
+  width: 78px;
+  height: 78px;
+  margin-bottom: 7px;
+  transition: rotate 0.25s var(--bounce);
+}
+.journey-goal > span {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--mist);
+  font-size: 13px;
+  font-weight: 600;
+}
+.journey-goal[data-done] > span {
+  color: var(--foil);
+}
+.journey-goal .ws-sign {
+  stroke-width: 3.5;
+}
+button.journey-goal:hover,
+button.journey-goal[data-next] {
+  background: var(--night-2);
+}
+button.journey-goal:hover {
+  background: var(--night-3);
+}
+button.journey-goal:hover .jp {
+  rotate: -5deg;
+}
+.journey-goal[data-next] > span {
+  color: var(--white);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .journey-map .jw-thread {
+    animation: jw-sew calc(1.3s / var(--of)) calc(0.25s + 1.3s / var(--of) * var(--turn)) linear
+      backwards;
+  }
+  .jw-needle {
+    animation: jw-run calc(1.3s / var(--of)) calc(0.25s + 1.3s / var(--of) * var(--turn)) linear
+      backwards;
+  }
+  .jw-stitch {
+    animation: dims 0.2s 1.6s backwards;
+  }
+}
+@keyframes jw-sew {
+  from {
+    stroke-dasharray: 0 1;
+  }
+}
+@keyframes jw-run {
+  from {
+    offset-distance: 0%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .agency .journey,
+  .agency .journey *,
+  .journey-mark,
+  .journey-moment,
+  .journey-moment * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

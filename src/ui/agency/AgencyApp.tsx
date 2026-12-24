@@ -44,6 +44,8 @@ import { BuildSheet } from './BuildSheet.tsx';
 import { AlertCard, LaunchCard, RescueCard } from './Cards.tsx';
 import { CraftSheet } from './CraftSheet.tsx';
 import { JobsSheet } from './JobsSheet.tsx';
+import { JourneyMark, JourneyMoments } from './JourneyMark.tsx';
+import { JourneyScreen } from './JourneyScreen.tsx';
 import { MoneySheet } from './MoneySheet.tsx';
 import { PeopleSheet } from './PeopleSheet.tsx';
 import { ResearchSheet } from './ResearchSheet.tsx';
@@ -150,6 +152,7 @@ export function AgencyApp() {
       {playing && (
         <>
           {mode === 'land' && <Land stage={stage} company={company} />}
+          <JourneyMoments />
           {mode === 'ready' && !dark && <Ready stage={stage} />}
           {mode === 'launch' && <FlightNumbers stage={stage} />}
           {mode === 'done' && !dark && <Result stage={stage} flown />}
@@ -290,6 +293,7 @@ function Land({ stage, company }: { stage: LandStage; company: Company }) {
   return (
     <>
       <Hud company={company} />
+      <JourneyMark company={company} />
       <Bubble />
       {!busy && !company.rescue && ((!moment && !told && !alert) || screen !== null) && (
         <Dock company={company} />
@@ -348,6 +352,8 @@ function useParty(): boolean {
 
 function Screens({ screen, stage }: { screen: Screen; stage: LandStage }) {
   switch (screen) {
+    case 'journey':
+      return <JourneyScreen />;
     case 'jobs':
       return <JobsSheet />;
     case 'craft':
