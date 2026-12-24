@@ -99,3 +99,10 @@ export const workshopExtra = {
   /** On a card and on the part itself, for whoever does not buy the usual thing. */
   from: (name: string) => `From ${name}`,
 } as const;
+
+/** When a screen of the game itself breaks. */
+export const mishapText = {
+  title: 'Something came loose',
+  text: 'Your game is saved. Load the page again to go on.',
+  again: 'Load it again',
+} as const;

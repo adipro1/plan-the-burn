@@ -286,6 +286,9 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.agency .save-line .land-field {
+  min-height: 32px;
+}
 .save-tools {
   display: flex;
   flex-wrap: wrap;
@@ -389,4 +392,45 @@
   .save-picture {
     height: 70px;
   }
+}
+
+/* When the game itself breaks. */
+.mishap {
+  display: grid;
+  height: 100dvh;
+  place-items: center;
+  background: #2a4a68;
+}
+.mishap section {
+  display: flex;
+  align-items: flex-end;
+  gap: 20px;
+  width: min(560px, calc(100vw - 32px));
+  padding: 24px 28px 0 20px;
+  overflow: hidden;
+}
+.mishap svg {
+  display: block;
+  flex: none;
+  width: 130px;
+}
+.mishap section > div {
+  align-self: center;
+  padding-bottom: 28px;
+}
+
+.sorry {
+  display: grid;
+  min-height: 100dvh;
+  place-items: center;
+  padding: 32px;
+  text-align: center;
+  background: var(--night);
+}
+.sorry > div {
+  max-width: 24rem;
+}
+.sorry .game-patch {
+  width: 200px;
+  margin: 0 auto 28px;
 }
