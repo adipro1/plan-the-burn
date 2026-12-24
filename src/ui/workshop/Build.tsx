@@ -26,7 +26,7 @@ import { play } from '../agency/effects.ts';
 import { jobName } from '../agency/names.ts';
 import { useCompany } from '../agency/parts.tsx';
 import { buildDesign, freshName, priceOfPlan } from '../agency/plan.ts';
-import { Gauge, Says } from './pieces.tsx';
+import { Gauge, Says, Sign } from './pieces.tsx';
 import { PartPanel } from './PartPanel.tsx';
 import { type Choice, Tray } from './Tray.tsx';
 import { useDrag } from './useDrag.ts';
@@ -69,8 +69,10 @@ export function Build({ stage, contract }: { stage: LandStage; contract: Contrac
     [contract],
   );
   const { ghost, dragged, begin } = useDrag(stage, (spot, key, stays) => {
-    if (stays) keep((now) => (now.parts[spot] === key ? now : withPart(now, spot, key)));
-    else if (chosen === spot && spot !== 'body') {
+    if (stays) {
+      keep((now) => (now.parts[spot] === key ? now : withPart(now, spot, key)));
+      if (!lesson) setChosen(spot);
+    } else if (chosen === spot && spot !== 'body') {
       keep((now) => (now.parts[spot] === key ? withPart(now, spot, null) : now));
       setChosen(null);
     }
@@ -84,6 +86,8 @@ export function Build({ stage, contract }: { stage: LandStage; contract: Contrac
     play('grab');
     workshop.hint(null, null);
     keep((now) => withPart(now, choice.spot, choice.key));
+    // Who makes it is the next question, so the part opens by itself.
+    if (!lesson) setChosen(choice.spot);
   };
 
   // The room shows what the draft says.
@@ -138,6 +142,7 @@ export function Build({ stage, contract }: { stage: LandStage; contract: Contrac
       stage={stage}
       choices={choices}
       fitted={fitted}
+      makerOf={(spot) => supplierOf(draft.suppliers, spot)}
       marked={marked}
       locked={
         lesson ? choices.filter((one) => one !== next && !fitted(one)).map(({ key }) => key) : []
@@ -196,10 +201,12 @@ export function Build({ stage, contract }: { stage: LandStage; contract: Contrac
         )}
       </Label>
       <Corner />
+      <Makers stage={stage} draft={draft} />
       {chosen !== null && (
         <PartPanel
           draft={draft}
           spot={chosen}
+          pictures={workshop.pictures}
           onSupplier={(supplier) => keep((now) => withSupplier(now, chosen, supplier))}
           onAll={() =>
             keep((now) => {
@@ -308,6 +315,50 @@ function Gauges({
           state={deltaV === 0 ? 'open' : deltaV < needs.deltaV ? 'bad' : 'good'}
         />
       )}
+    </div>
+  );
+}
+
+/** Moves a mark away from the middle for what sits all around the satellite, in window heights. */
+const ASIDE: Readonly<Record<string, readonly [number, number]>> = {
+  body: [0, 0.13],
+  panels: [0.21, -0.02],
+};
+
+/** A small mark on every part that does not come from the usual maker. It follows the satellite. */
+function Makers({ stage, draft }: { stage: LandStage; draft: Draft }) {
+  const box = useRef<HTMLDivElement>(null);
+  const marks = Object.entries({ body: draft.body, ...draft.parts }).flatMap(([spot, key]) => {
+    const maker = supplierOf(draft.suppliers, spot);
+    return maker === 'standard' ? [] : [{ spot, key, maker }];
+  });
+  const some = marks.length > 0;
+  useEffect(() => {
+    if (!some) return undefined;
+    let frame = 0;
+    const follow = () => {
+      for (const mark of box.current?.children ?? []) {
+        if (!(mark instanceof HTMLElement)) continue;
+        const { spot = '', key = '' } = mark.dataset;
+        const { x, y } = stage.workshop.screenOf(spot, key);
+        const [right, down] = ASIDE[spot] ?? [0, 0];
+        const high = window.innerHeight;
+        mark.style.transform = `translate(${String(x + right * high)}px, ${String(y + down * high)}px)`;
+      }
+      frame = requestAnimationFrame(follow);
+    };
+    follow();
+    return () => cancelAnimationFrame(frame);
+  }, [stage, some]);
+  return (
+    <div ref={box} className="ws-makers" aria-hidden="true">
+      {marks.map(({ spot, key, maker }) => (
+        <span key={spot} data-spot={spot} data-key={key}>
+          <span data-supplier={maker}>
+            <Sign name={maker} className="size-4" />
+          </span>
+        </span>
+      ))}
     </div>
   );
 }

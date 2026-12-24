@@ -1,5 +1,66 @@
 /* The flight: trouble, the newspaper, the hunt for the cause, the result, the end of a chapter. */
 
+@font-face {
+  font-family: 'Old Standard';
+  src: url('../fonts/old-standard-400.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Old Standard';
+  src: url('../fonts/old-standard-400i.woff2') format('woff2');
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Old Standard';
+  src: url('../fonts/old-standard-700.woff2') format('woff2');
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Harbour Masthead';
+  src: url('../fonts/harbour-masthead.woff2') format('woff2');
+  font-display: swap;
+}
+
+/* Clock, height and speed in one low bar, so that the rocket has the picture for itself. */
+.flight-bar {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  height: 60px;
+  padding: 0 20px;
+  white-space: nowrap;
+}
+.flight-bar > p {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 164px;
+}
+.flight-bar dl {
+  display: flex;
+  gap: 24px;
+}
+.flight-bar dl > div {
+  min-width: 84px;
+}
+.flight-bar dt {
+  color: var(--mist);
+  font-size: 12.5px;
+  line-height: 1.2;
+}
+.flight-bar dd {
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 1.25;
+}
+
 /* Trouble. The edge of the picture turns red, and one card asks. */
 .alarm-rim {
   position: absolute;
@@ -223,7 +284,7 @@
   width: min(760px, calc(100vw - 48px));
   padding: 20px 30px 24px;
   color: #1d1a16;
-  font-family: Georgia, 'Times New Roman', serif;
+  font-family: 'Old Standard', Georgia, serif;
   font-variant-numeric: normal;
   background: #f1ead9;
   box-shadow:
@@ -240,22 +301,10 @@
     transform: scale(1.7) rotate(16deg);
   }
 }
-/* The fold across the middle. */
-.paper::after {
-  content: '';
-  position: absolute;
-  top: 51%;
-  right: 0;
-  left: 0;
-  height: 1px;
-  background: rgb(90 75 45 / 0.22);
-  box-shadow: 0 1px 0 rgb(255 255 255 / 0.5);
-}
 .paper-name {
-  font-size: 50px;
-  font-weight: 700;
+  font-family: 'Harbour Masthead', Georgia, serif;
+  font-size: 58px;
   line-height: 1;
-  letter-spacing: -0.02em;
   text-align: center;
 }
 .paper-line {
@@ -273,7 +322,7 @@
   font-stretch: 100%;
   font-weight: 700;
   line-height: 0.98;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.015em;
   text-align: center;
   text-wrap: balance;
 }
@@ -574,6 +623,13 @@
   animation: stamp 0.35s cubic-bezier(0.5, 0, 0.9, 0.6);
 }
 
+/* The right answer gets a tick, not a target. */
+.suspects[data-right='true'] .suspect[data-fate='guilty']::after {
+  border: 0;
+  background: var(--go)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12.500l4 4 8-9' fill='none' stroke='%230f1c30' stroke-width='3.500' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
 /* The end of the chapter: a large photo, and the wall with the patches. */
 .chapter {
   position: absolute;
@@ -645,7 +701,7 @@
     font-size: 42px;
   }
   .paper-name {
-    font-size: 40px;
+    font-size: 46px;
   }
   .polaroid canvas {
     height: 120px;

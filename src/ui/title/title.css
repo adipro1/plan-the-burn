@@ -2,6 +2,15 @@
  * The title: a pennant with the patch of the game hangs over the living land. Everything that opens
  * from it lies to the right of it.
  */
+/* Its width. What opens beside it needs to know it too. */
+.agency {
+  --pennant: 316px;
+}
+@media (min-height: 900px) {
+  .agency {
+    --pennant: 384px;
+  }
+}
 @property --sewn {
   syntax: '<number>';
   inherits: true;
@@ -72,11 +81,10 @@
 }
 
 .pennant {
-  --wide: 316px;
   position: absolute;
   top: -20px;
   left: max(24px, 3.4vw);
-  width: var(--wide);
+  width: var(--pennant);
   padding: 50px 28px 0;
   background: var(--night);
   /* It ends in a point, like the pennants on a mast. */
@@ -163,6 +171,16 @@
   left: 26%;
   opacity: 1;
 }
+.pennant-word small {
+  display: block;
+  margin: -2px 0 6px;
+  color: #ff8d80;
+  font-size: 13px;
+  font-stretch: 100%;
+}
+.pennant-word:has(small)::after {
+  content: none;
+}
 .pennant-word:active {
   translate: 0 2px;
 }
@@ -172,7 +190,7 @@
 
 /* What opens beside the pennant. */
 .beside {
-  --from: calc(max(24px, 3.4vw) + 316px + 24px);
+  --from: calc(max(24px, 3.4vw) + var(--pennant) + 24px);
   position: absolute;
   top: 24px;
   left: var(--from);
@@ -180,6 +198,8 @@
   max-height: calc(100dvh - 48px);
 }
 .agency .beside.guide {
+  left: var(--from);
+  width: min(700px, calc(100vw - var(--from) - 24px));
   top: auto;
   translate: none;
 }
@@ -215,6 +235,7 @@
 }
 /* The whole line can be clicked. What is on top of it can be clicked by itself. */
 .save-line {
+  position: relative;
   display: grid;
   grid-template-columns: 148px 1fr auto;
   align-items: center;
@@ -301,11 +322,14 @@
 .unsaved {
   display: block;
   position: absolute;
-  bottom: 16px;
+  bottom: 108px;
   left: 16px;
   z-index: 2;
   width: 300px;
   padding: 14px 16px;
+}
+.agency:has(.unsaved) .bubble {
+  display: none;
 }
 .elsewhere {
   position: absolute;
@@ -314,6 +338,30 @@
   display: grid;
   place-items: center;
   background: rgb(6 13 24 / 0.75);
+}
+
+/* High windows have room for a larger one. */
+@media (min-height: 900px) {
+  .pennant {
+    padding: 64px 34px 0;
+  }
+  .pennant .game-patch {
+    width: 300px;
+  }
+  .pennant nav {
+    gap: 6px;
+    margin-top: 32px;
+    padding-bottom: 96px;
+  }
+  .agency .pennant .action-tag {
+    min-height: 72px;
+    margin-bottom: 18px;
+    font-size: 22px;
+  }
+  .pennant-word {
+    min-height: 48px;
+    font-size: 20px;
+  }
 }
 
 /* Low windows: the pennant gets shorter, not smaller. */

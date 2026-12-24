@@ -21,19 +21,21 @@ export function MomentScene({ moment }: { moment: Moment }) {
   useEffect(() => play('grab'), []);
   if (!words || !info) return null;
   return (
-    <dialog open aria-label={words.title} className="scene land-sheet">
-      <header className="scene-title">
-        <h1>{words.title}</h1>
-      </header>
-      <div className="scene-stage">
-        {([0, 1] as const).map((side) => (
-          <Side key={side} moment={moment} side={side} choice={info.choices[side]} />
-        ))}
-        <span className="scene-prop">
-          <Prop moment={moment.key} />
-        </span>
-      </div>
-    </dialog>
+    <div className="scene-dim">
+      <dialog open aria-label={words.title} className="scene land-sheet">
+        <header className="scene-title">
+          <h1>{words.title}</h1>
+        </header>
+        <div className="scene-stage">
+          {([0, 1] as const).map((side) => (
+            <Side key={side} moment={moment} side={side} choice={info.choices[side]} />
+          ))}
+          <span className="scene-prop">
+            <Prop moment={moment.key} />
+          </span>
+        </div>
+      </dialog>
+    </div>
   );
 }
 

@@ -257,9 +257,11 @@ function Tags({
 function Land({ stage, company }: { stage: LandStage; company: Company }) {
   const state = useAgency();
   const { screen, launchDay, result, after } = state;
-  const alert = alertOf(state);
+  // Everybody celebrates first. What else has happened can wait that long.
+  const party = useParty();
+  const alert = party ? null : alertOf(state);
   const lateJob = useLateJob(alert);
-  const { moment, told } = company.crew ?? {};
+  const { moment, told } = (party ? null : company.crew) ?? {};
   const busy = launchDay !== null || result !== null || after !== null;
   const lesson = lessonOf(company);
   // The first launch is what everything led to, so nobody asks whether to watch it.
@@ -309,6 +311,27 @@ function Land({ stage, company }: { stage: LandStage; company: Company }) {
         )}
     </>
   );
+}
+
+/** The fireworks have the land for themselves for so long, ms. */
+const PARTY_TIME = 8000;
+
+/** Whether a success is being celebrated right now. */
+function useParty(): boolean {
+  const [party, setParty] = useState(false);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const stop = useAgency.subscribe(({ result }, before) => {
+      if (!before.result || result || before.result.outcome === 'lost') return;
+      setParty(true);
+      timer = setTimeout(() => setParty(false), PARTY_TIME);
+    });
+    return () => {
+      stop();
+      clearTimeout(timer);
+    };
+  }, []);
+  return party;
 }
 
 function Screens({ screen, stage }: { screen: Screen; stage: LandStage }) {
@@ -430,7 +453,11 @@ function Dock({ company }: { company: Company }) {
   if (areas.length === 0) return null;
   const calls = SCREENS[nextStep(company).kind];
   return (
-    <nav className="land-sheet dock" aria-label={bar.menu}>
+    <nav
+      className="land-sheet dock"
+      data-beside={screen === null ? undefined : ''}
+      aria-label={bar.menu}
+    >
       {areas.map((key) => (
         <button
           key={key}
@@ -587,7 +614,7 @@ function SoundButton() {
 function Ready({ stage }: { stage: LandStage }) {
   const first = useAgency((s) => s.company?.reports.length === 0);
   return (
-    <section className="guide land-sheet pops">
+    <section className="guide guide-corner land-sheet pops">
       <Talk
         title={text.launch.ready}
         aside={

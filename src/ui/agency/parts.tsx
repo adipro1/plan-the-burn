@@ -5,6 +5,7 @@ import type { Step } from '../../game/company/guide.ts';
 import { open, useAgency } from '../../state/agencyStore.ts';
 import { agencyText as text, refusalText, stepText } from '../../text/agency.ts';
 import { MainButton } from '../MainButton.tsx';
+import { Scrolls } from '../workshop/pieces.tsx';
 import { Icon, type IconName } from './Icon.tsx';
 
 /** The company, for screens that are only there while a game runs. */
@@ -88,7 +89,9 @@ export function Sheet({
           </svg>
         </button>
       </header>
-      <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5">{children}</div>
+      <Scrolls className="flex-1 px-5">
+        <div className="pb-5">{children}</div>
+      </Scrolls>
       {why && (
         <p role="alert" className="bg-danger px-5 py-3 font-medium text-panel">
           {refusalText(why)}

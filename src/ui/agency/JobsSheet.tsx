@@ -54,10 +54,10 @@ export function JobsSheet() {
                     <Patch mission={contract.mission} />
                     <div className="min-w-0 flex-1">
                       <p className="text-lg font-medium">{jobName(contract)}</p>
-                      <p className={left < 0 ? 'text-danger' : 'text-muted'}>
-                        {needed > 1 && `${text.progress(done, needed)}, `}
-                        {text.left(left)}
-                      </p>
+                      <p className={left < 0 ? 'text-danger' : 'text-muted'}>{text.left(left)}</p>
+                      {needed > 1 && (
+                        <p className="text-sm text-muted">{text.progress(done, needed)}</p>
+                      )}
                       {contract.mission === MILESTONE && (
                         <p className="text-sm text-muted">{jobsText.extra}</p>
                       )}
@@ -177,7 +177,7 @@ function Offer({ contract, full }: { contract: Contract; full: boolean }) {
   return (
     <Row>
       <div className="flex gap-4">
-        <Patch mission={contract.mission} size={72} />
+        <Patch mission={contract.mission} />
         <div className="min-w-0 flex-1">
           <p className="flex justify-between gap-3 text-lg font-medium">
             <span>{name}</span>

@@ -673,7 +673,8 @@ export class LandStage {
 
   /** Names of places move along with the picture, without going through React. */
   #follow(): void {
-    if (this.#news) this.#put(this.#news.element, SPOT.copy(this.#news.at));
+    // Its words need more room at the sides than the name of a building.
+    if (this.#news) this.#put(this.#news.element, SPOT.copy(this.#news.at), 200);
     for (const [place, element] of this.#tags) {
       const area = this.#boxes.get(place);
       if (!area) continue;
@@ -681,11 +682,12 @@ export class LandStage {
     }
   }
 
-  #put(element: HTMLElement, at: Vector3): void {
+  #put(element: HTMLElement, at: Vector3, room = 0): void {
     at.project(this.#camera);
     const seen = at.z < 1 && Math.abs(at.x) < 0.97 && Math.abs(at.y) < 0.95;
     element.style.visibility = seen ? 'visible' : 'hidden';
-    element.style.transform = `translate(${((at.x + 1) / 2) * this.#width}px, ${((1 - at.y) / 2) * this.#height}px)`;
+    const x = clamp(((at.x + 1) / 2) * this.#width, room, this.#width - room);
+    element.style.transform = `translate(${x}px, ${((1 - at.y) / 2) * this.#height}px)`;
   }
 
   #report(now: number, land: boolean): void {

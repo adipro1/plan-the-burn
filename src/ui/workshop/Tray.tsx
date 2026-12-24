@@ -3,7 +3,9 @@ import type { RefObject } from 'react';
 import type { LandStage } from '../../render/land/LandStage.ts';
 import { priceOf, itemInfo } from '../../game/company/shop.ts';
 import { PARTS } from '../../data/company/parts.ts';
-import { partText } from '../../text/agency.ts';
+import type { Supplier } from '../../game/company/state.ts';
+import { partText, supplierText } from '../../text/agency.ts';
+import { workshopExtra } from '../../text/screens.ts';
 import { workshopText as text } from '../../text/workshop.ts';
 import { kg, million } from '../format.ts';
 import { Sign } from './pieces.tsx';
@@ -22,6 +24,7 @@ export function Tray({
   stage,
   choices,
   fitted,
+  makerOf,
   marked,
   locked = [],
   chosen,
@@ -32,6 +35,8 @@ export function Tray({
   stage: LandStage;
   choices: readonly Choice[];
   fitted: (choice: Choice) => boolean;
+  /** Who the part in a spot comes from. */
+  makerOf: (spot: string) => Supplier;
   /** Cards that solve the problem of the moment. */
   marked: readonly string[];
   /** Cards whose turn has not come yet. */
@@ -92,7 +97,9 @@ export function Tray({
           const { spot, key } = choice;
           const { name } = partText(key);
           const on = fitted(choice);
-          const [weight, price] = [kg(weightOf(key)), million(priceOf(key, 'standard'))];
+          const maker = on ? makerOf(spot) : 'standard';
+          const other = maker === 'standard' ? null : maker;
+          const [weight, price] = [kg(weightOf(key)), million(priceOf(key, maker))];
           const picture = stage.workshop.pictures.get(key);
           return (
             <li key={key}>
@@ -105,7 +112,7 @@ export function Tray({
                 data-marked={!on && marked.includes(key) ? '' : undefined}
                 disabled={locked.includes(key)}
                 aria-pressed={on}
-                aria-label={text.card(name, weight, price)}
+                aria-label={`${text.card(name, weight, price)}${other ? `. ${workshopExtra.from(supplierText(other).name)}` : ''}`}
                 className="ws-card"
                 onPointerDown={(event) => {
                   if (event.button !== 0 || on) return;
@@ -123,7 +130,14 @@ export function Tray({
                 {picture && <img src={picture} alt="" draggable={false} />}
                 <span className="ws-card-name">{name}</span>
                 <span className="ws-card-facts">
-                  <span>{weight}</span>
+                  {other ? (
+                    <span className="ws-maker-mark" data-supplier={other}>
+                      <Sign name={other} className="size-3.5" />
+                      {supplierText(other).name}
+                    </span>
+                  ) : (
+                    <span>{weight}</span>
+                  )}
                   <span>{price}</span>
                 </span>
                 {on && (

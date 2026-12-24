@@ -5,14 +5,16 @@ import {
   latestSlotNow,
   newAgency,
   playSlot,
+  shelf,
   showTitle,
   useAgency,
 } from '../../state/agencyStore.ts';
 import type { Difficulty } from '../../game/company/state.ts';
+import { readSlot, SLOTS } from '../../state/slots.ts';
 import { useLand } from '../../state/landStore.ts';
 import { agencyText } from '../../text/agency.ts';
 import { landText } from '../../text/land.ts';
-import { titleText as text } from '../../text/screens.ts';
+import { savesText, titleText as text } from '../../text/screens.ts';
 import { date } from '../format.ts';
 import { MainButton, SideButton } from '../MainButton.tsx';
 import { Talk } from '../agency/Talk.tsx';
@@ -80,6 +82,7 @@ export function Title({ stage }: { stage: LandStage }) {
   const [known, setKnown] = useState(company);
   if (company && company !== known) setKnown(company);
   const latest = latestSlotNow();
+  const broken = SLOTS.some((slot) => readSlot(shelf, slot).state === 'broken');
   useEffect(() => {
     const press = (event: KeyboardEvent) => {
       const { title: page } = useAgency.getState();
@@ -133,6 +136,7 @@ export function Title({ stage }: { stage: LandStage }) {
             onClick={() => toggle('saves')}
           >
             {text.saves}
+            {broken && title === 'home' && <small>{savesText.broken}</small>}
           </button>
           <button
             type="button"

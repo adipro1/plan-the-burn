@@ -659,8 +659,40 @@
   box-shadow: inset 0 0 0 1.5px var(--night-3);
   font-weight: 600;
 }
+.agency .tick {
+  appearance: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: var(--night-2);
+  box-shadow: inset 0 0 0 2px var(--night-3);
+  cursor: pointer;
+  transition: background-color 0.12s;
+}
+.agency label:hover .tick {
+  box-shadow: inset 0 0 0 2px var(--sky);
+}
+.agency .tick:checked {
+  background: var(--sky);
+  box-shadow: none;
+}
+.agency .tick::before {
+  content: '';
+  width: 7px;
+  height: 12px;
+  margin-top: -3px;
+  border: solid var(--night);
+  border-width: 0 3px 3px 0;
+  rotate: 42deg;
+  scale: 0;
+  transition: scale 0.18s var(--bounce);
+}
+.agency .tick:checked::before {
+  scale: 1;
+}
 .agency .land-slider,
-.agency .tick,
 .agency .choice {
   accent-color: var(--foil);
 }
@@ -703,6 +735,11 @@
   display: flex;
   gap: 4px;
   padding: 6px;
+  transition: left 0.28s var(--land);
+}
+/* An open screen covers the right side, so the dock keeps to the middle of what is left. */
+.dock[data-beside] {
+  left: calc((100% - 456px) / 2);
 }
 .dock-button {
   position: relative;
@@ -732,8 +769,20 @@
   translate: 0 -3px;
 }
 .dock-button[aria-pressed='true'] {
-  color: #241500;
-  background: var(--foil);
+  color: var(--white);
+  background: var(--night-3);
+}
+.dock-button[aria-pressed='true'] svg {
+  color: var(--foil);
+}
+/* A piece of thread under the open one. */
+.dock-button[aria-pressed='true']::before {
+  content: '';
+  position: absolute;
+  right: 24px;
+  bottom: 2px;
+  left: 24px;
+  border-bottom: 2px dashed var(--foil);
 }
 /* Something waits for the player in there. */
 .dock-button[data-calls]::after {
@@ -814,6 +863,13 @@
 .guide-high {
   bottom: 108px;
 }
+/* On the pad the rocket stands in the middle, so the question keeps to the corner. */
+.agency .guide-corner {
+  left: 16px;
+  bottom: 16px;
+  width: 500px;
+  translate: none;
+}
 .guide-steps {
   display: flex;
   gap: 6px;
@@ -838,7 +894,7 @@
   flex: none;
   align-self: flex-end;
   width: 118px;
-  margin-left: -4px;
+  margin: 12px 0 0 -4px;
   overflow: hidden;
   border-radius: 12px 12px 0 0;
 }

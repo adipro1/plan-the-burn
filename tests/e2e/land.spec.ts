@@ -5,6 +5,7 @@ import { agencyText, buildingText, lessonText } from '../../src/text/agency.ts';
 import { flightText } from '../../src/text/flight.ts';
 import { en } from '../../src/text/en.ts';
 import { NEW_NAME, landText as text } from '../../src/text/land.ts';
+import { savesText, titleText } from '../../src/text/screens.ts';
 import { km } from '../../src/ui/format.ts';
 import { toTheLaunch } from '../first-launch.ts';
 
@@ -22,7 +23,7 @@ async function press(target: Locator): Promise<void> {
   await target.evaluate((element: HTMLElement) => element.click());
 }
 
-/** Opens the page, waits for the land and returns the list that collects all errors. */
+/** Opens the page, waits for the title over the land and returns the list that collects all errors. */
 async function openLand(page: Page): Promise<string[]> {
   const problems: string[] = [];
   page.on('pageerror', (error) => problems.push(error.message));
@@ -30,13 +31,15 @@ async function openLand(page: Page): Promise<string[]> {
     if (message.type() === 'error') problems.push(message.text());
   });
   await page.goto('/');
-  await expect(heading(page, agencyText.start.title)).toBeVisible({ timeout: LOADING });
+  await expect(button(page, titleText.settings)).toBeVisible({ timeout: LOADING });
   return problems;
 }
 
 /** Starts a new game in the empty field. */
 async function begin(page: Page): Promise<string[]> {
   const problems = await openLand(page);
+  await press(button(page, titleText.fresh));
+  await expect(heading(page, agencyText.start.title)).toBeVisible({ timeout: SLOW });
   await press(button(page, agencyText.start.begin));
   await expect(page.getByText(agencyText.start.suggestion)).toBeVisible({ timeout: SLOW });
   return problems;
@@ -91,10 +94,14 @@ test('the first satellite is made one step at a time, also after loading again',
   expect(problems).toEqual([]);
 });
 
-test('a broken save starts a new game instead of an error', async ({ page }) => {
+test('a broken save is shown as broken, and a new game starts beside it', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('field-to-orbit', '{"version":1,'));
   const problems = await openLand(page);
-  await expect(page.getByText(agencyText.start.broken)).toBeVisible();
+  await press(button(page, titleText.saves));
+  await expect(page.getByText(savesText.broken)).toBeVisible({ timeout: SLOW });
+  await press(button(page, titleText.fresh));
+  await press(button(page, agencyText.start.begin));
+  await expect(task(page)).toHaveText(lessonText.hall.title, { timeout: SLOW });
   expect(problems).toEqual([]);
 });
 
@@ -135,7 +142,9 @@ test('the first launch goes from the pad to orbit, is paid, and ends on the land
   const problems: string[] = [];
   page.on('pageerror', (error) => problems.push(error.message));
   await page.goto('/');
-  await expect(page.getByText(text.launch.ready)).toBeVisible({ timeout: LOADING });
+  await expect(button(page, titleText.settings)).toBeVisible({ timeout: LOADING });
+  await press(page.locator('.pennant .action-tag'));
+  await expect(page.getByText(text.launch.ready)).toBeVisible({ timeout: SLOW });
   await press(button(page, text.launch.go));
 
   const clock = page.getByText(/^T[−+]\d+:\d\d$/);
