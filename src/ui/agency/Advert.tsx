@@ -22,7 +22,8 @@ function AdvertDialog() {
   useEffect(() => {
     const element = dialog.current;
     if (!element || !frame.current) return undefined;
-    // The browser keeps the keyboard inside, and gives it back afterwards.
+    const before = document.activeElement;
+    // The browser keeps the keyboard inside.
     element.showModal();
     const stop = new AbortController();
     playAdvert({ frame: frame.current, onLeft: setLeft, signal: stop.signal }).then(
@@ -39,6 +40,7 @@ function AdvertDialog() {
     return () => {
       stop.abort();
       element.close();
+      if (before instanceof HTMLElement) before.focus();
     };
   }, []);
   // The button that had the keyboard is gone, so the next one gets it.
