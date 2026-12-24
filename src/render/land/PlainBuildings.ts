@@ -1,48 +1,17 @@
 import { BoxGeometry, type Mesh, SphereGeometry } from 'three';
 import type { BuildingKind } from '../../game/company/state.ts';
 import { Kit, type Spot } from './Kit.ts';
+import { hallMore, officeMore } from './Extensions.ts';
+import { mark, observatory, panels, roofThings, roundGlass, solar } from './Walls.ts';
 
 /**
  * The buildings that have no model from Blender. Each is put together from blocks, looks larger
  * with every level, and may have one piece that moves. x points right, z to the front.
  */
-type Maker = (kit: Kit, level: number) => void;
-
-/** Things on a flat roof: air, pipes, a rail around it. */
-function roofThings(kit: Kit, y: number, w: number, d: number, x = 0, z = 0): void {
-  kit.cooler([x - w * 0.22, y, z - d * 0.16], 2.4, 1.9).cooler([x + w * 0.08, y, z - d * 0.2]);
-  kit.pipe(
-    [
-      [x - w * 0.22 + 1.2, y + 0.6, z - d * 0.16],
-      [x + w * 0.08 - 1, y + 0.6, z - d * 0.16],
-    ],
-    0.16,
-    'steel',
-  );
-  const [l, r, b, f] = [x - w / 2 + 0.4, x + w / 2 - 0.4, z - d / 2 + 0.4, z + d / 2 - 0.4];
-  kit.rail([l, y, f], [r, y, f]).rail([l, y, b], [r, y, b]);
-  kit.rail([l, y, b], [l, y, f]).rail([r, y, b], [r, y, f]);
-}
-
-/** White panels on a dark foot, with joints between them. */
-function panels(
-  kit: Kit,
-  [x, y, z]: Spot,
-  [w, h, d]: Spot,
-  look: 'white' | 'gloss' | 'cream' = 'white',
-): void {
-  kit.box([x, y, z], [w, 0.5, d], 'dark').box([x, y + 0.5, z], [w, h - 0.5, d], look);
-  for (let k = -w / 2; k <= w / 2 + 0.01; k += w / Math.round(w / 2.6))
-    kit.box([x + k, y + 0.5, z + d / 2 + 0.01], [0.06, h - 0.5, 0.05], 'sheet');
-  for (let k = -d / 2; k <= d / 2 + 0.01; k += d / Math.round(d / 2.6))
-    for (const side of [-1, 1])
-      kit.box([x + (side * w) / 2, y + 0.5, z + k], [0.05, h - 0.5, 0.06], 'sheet');
-  kit.box([x, y + h, z], [w + 0.7, 0.45, d + 0.7], 'dark');
-  kit.box([x, y + h + 0.45, z], [w - 0.4, 0.08, d - 0.4], 'roof');
-}
+export type Maker = (kit: Kit, level: number) => void;
 
 const lab: Maker = (kit, level) => {
-  kit.slab(38, 26);
+  kit.slab(level === 1 ? 38 : 50, level === 1 ? 26 : 28);
   const floors = level === 1 ? 2 : 3;
   const h = floors * 3.9 + 0.2;
   panels(kit, [-2, 0, -3], [27, h, 13]);
@@ -108,11 +77,14 @@ const lab: Maker = (kit, level) => {
   // Green in front of the windows, bicycles, a bench, bins.
   for (let x = -14; x <= 2; x += 1.15) kit.bush([x, 0, 5.7], 0.72, x % 3 > 1 ? 'leaf' : 'hedge');
   kit.box([-6, 0, 5.7], [17.6, 0.35, 1.5], 'stone');
-  for (const x of [13.6, 14.5, 15.4, 16.3]) kit.box([x, 0.06, 8.6], [0.06, 0.8, 1], 'steel');
-  for (const [x, look] of [
-    [13.8, 'red'],
-    [15.6, 'sky'],
-  ] as const)
+  if (level < 3)
+    for (const x of [13.6, 14.5, 15.4, 16.3]) kit.box([x, 0.06, 8.6], [0.06, 0.8, 1], 'steel');
+  for (const [x, look] of level > 2
+    ? []
+    : ([
+        [13.8, 'red'],
+        [15.6, 'sky'],
+      ] as const))
     bicycle(kit, x, 8.6, look);
   kit.at(0, 0);
   kit
@@ -121,24 +93,54 @@ const lab: Maker = (kit, level) => {
   for (const x of [-9.8, -8.2]) kit.box([x, 0, 8.4], [0.1, 0.42, 0.5], 'dark');
   kit.box([-15.6, 0, 5.4], [1.2, 1.2, 0.9], 'green').box([-14.2, 0, 5.4], [1.2, 1.2, 0.9], 'sky');
   if (level > 1) {
-    // A glass room on the roof, and a small telescope.
-    kit
-      .box([2.4, roof, -3.6], [9, 0.2, 7], 'dark')
-      .box([2.4, roof + 0.2, -3.6], [8.6, 2.7, 6.6], 'glass');
-    kit.box([2.4, roof + 0.4, -3.6], [8, 1.9, 6.7], 'room', { open: 0.04, lamp: 0.25 });
-    for (let x = -1.8; x <= 6.7; x += 1.4)
-      kit.box([x, roof + 0.2, -0.26], [0.1, 2.7, 0.12], 'white');
-    kit.box([2.4, roof + 2.9, -3.6], [9.4, 0.25, 7.4], 'white');
-    kit.tube([-11.6, roof, 0.4], 2.1, 1.3, 'white').dome([-11.6, roof + 1.3, 0.4], 2.2, 'gloss');
-    kit.tilted([-11.6, roof + 2.5, 1.5], [0.8, 1.9, 1.6], 'dark', -0.6);
+    // A round house with the library in it, and the observatory on top.
+    roundGlass(kit, [-19, 0, -3.4], 4.9, 14.8);
+    observatory(kit, [-19, 14.8, -3.4], 4.5, 0.25);
+    kit.box([-15.2, 0, -3.4], [3, h, 5], 'blue');
+    for (let k = -4; k <= 4; k++)
+      kit.bush([-19 + Math.sin(k * 0.36) * 6.2, 0, -3.4 + Math.cos(k * 0.36) * 6.2], 0.66, 'leaf');
+    // Plants for the way to Mars grow on the roof, under a light all night.
+    const [gx, gz, gw, gd] = [2.2, -3.6, 10.4, 6.4];
+    kit.box([gx, roof, gz], [gw, 0.5, gd], 'white');
+    for (const row of [-2, 0, 2])
+      for (let k = -4.4; k <= 4.4; k += 0.88)
+        kit.bush([gx + k, roof + 0.5, gz + row], 0.5, k % 1.7 > 0.4 ? 'leaf' : 'green');
+    for (let k = -gw / 2; k <= gw / 2 + 0.01; k += gw / 8) {
+      for (const side of [-1, 1]) {
+        kit.beam(
+          [gx + k, roof, gz + (side * gd) / 2],
+          [gx + k, roof + 2.2, gz + (side * gd) / 2],
+          0.12,
+          'gloss',
+          4,
+        );
+        kit.beam(
+          [gx + k, roof + 2.2, gz + (side * gd) / 2],
+          [gx + k, roof + 3.7, gz],
+          0.12,
+          'gloss',
+          4,
+        );
+      }
+    }
+    for (const [up, out] of [
+      [2.2, -1],
+      [2.2, 1],
+      [3.7, 0],
+      [2.95, 0.5],
+      [2.95, -0.5],
+    ] as const)
+      kit.box([gx, roof + up, gz + (out * gd) / 2], [gw, 0.12, 0.12], 'gloss');
+    for (const row of [-1.6, 1.6])
+      kit.box([gx, roof + 2.4, gz + row], [gw - 0.8, 0.07, 0.24], 'lamp');
+    solar(kit, [-8.2, roof, -4.6], 7.6, 4.4);
   }
   if (level > 2) {
-    kit.tube([-15.6, 0, -4], 4, 9, 'glass').tube([-15.6, 9, -4], 4.3, 0.5, 'dark');
-    for (let k = 0; k < 14; k++) {
-      const a = (k / 14) * Math.PI * 2;
-      kit.box([-15.6 + Math.cos(a) * 4.02, 0, -4 + Math.sin(a) * 4.02], [0.14, 9, 0.14], 'white');
-    }
-    kit.dome([-15.6, 9.5, -4], 3.6, 'gloss');
+    // The house for the large experiments, on the other side.
+    panels(kit, [19.4, 0, 6], [9, 8.4, 11], 'gloss');
+    kit.windows(15.6, 23.2, 1.2, 11.55, 2.2).windows(15.6, 23.2, 4.9, 11.55, 2.2);
+    kit.box([19.4, 7.2, 11.6], [9.1, 0.7, 0.14], 'green');
+    kit.dish([19.4, 11.2, 5], 3.4, 0.8).tube([19.4, 8.9, 5.2], 0.5, 1.9, 'steel');
   }
 };
 
@@ -169,7 +171,7 @@ export function bicycle(
 
 /** The hall with the shaker, open to the front, and the vessel that all air is pumped out of. */
 const tests: Maker = (kit, level) => {
-  kit.slab(42, 27);
+  kit.slab(level === 1 ? 42 : 50, 27);
   const [x, z, w, d, h] = [-9.5, -4, 17, 14, 8.4];
   const left = x - w / 2;
   const right = x + w / 2;
@@ -226,13 +228,18 @@ const tests: Maker = (kit, level) => {
   kit.box([beside - 1.1, 0.06, front - 2.2], [1.7, 0.95, 0.8], 'white', room);
   kit.box([beside - 1.1, 1.05, front - 2.4], [1.4, 0.8, 0.08], 'screen');
   // The control room beside it, low, with a view of both machines.
-  kit.box([8.4, 0, -6.6], [18, 0.5, 9], 'dark').box([8.4, 0.5, -6.6], [18, 3.6, 9], 'white');
-  kit.windows(0.4, 11.4, 1.3, -2.05, 2).door([14.4, 0.06, -2.05], 'blue');
+  const [room0, room1] = [-0.6, level === 1 ? 17.4 : 8.6];
+  const [roomX, roomW] = [(room0 + room1) / 2, room1 - room0];
   kit
-    .box([8.4, 4.1, -6.6], [18.6, 0.42, 9.6], 'dark')
-    .box([8.4, 4.5, -6.6], [17.6, 0.08, 8.6], 'roof');
-  kit.cooler([4.4, 4.5, -7.4], 2.6, 2).cooler([8.4, 4.5, -7.4], 2.6, 2).cooler([12.6, 4.5, -7.4]);
-  kit.rail([0.4, 4.5, -2.4], [17, 4.5, -2.4]);
+    .box([roomX, 0, -6.6], [roomW, 0.5, 9], 'dark')
+    .box([roomX, 0.5, -6.6], [roomW, 3.6, 9], 'white');
+  kit.windows(0.4, level === 1 ? 11.4 : 5, 1.3, -2.05, 2).door([room1 - 2.6, 0.06, -2.05], 'blue');
+  kit
+    .box([roomX, 4.1, -6.6], [roomW + 0.6, 0.42, 9.6], 'dark')
+    .box([roomX, 4.5, -6.6], [roomW - 0.4, 0.08, 8.6], 'roof');
+  kit.cooler([4.4, 4.5, -7.4], 2.6, 2);
+  if (level === 1) kit.cooler([8.4, 4.5, -7.4], 2.6, 2).cooler([12.6, 4.5, -7.4]);
+  kit.rail([0.4, 4.5, -2.4], [room1 - 0.4, 4.5, -2.4]);
   // The vessel: a steel drum with rings, a round door at its end, feet and thick pipes.
   const [vx, vy, vz, r] = [9.6, 3.2, 3.8, 2.5];
   kit.tube([vx, vy, vz], r, 9.4, 'gloss', { lying: 'x', sides: 32 });
@@ -280,29 +287,92 @@ const tests: Maker = (kit, level) => {
   kit.crate([-19.2, 0.06, 6.4], [1.6, 1.2, 1.3]).crate([-19.1, 1.28, 6.4], [1.1, 0.8, 1]);
   for (const a of [17.6, 18.4, 19.2]) kit.barrel([a, 0.06, 7.6], a > 18 ? 'blue' : 'red');
   if (level > 1) {
-    // The stand for engines: a thick wall, a pit that the flame has blackened, tanks above it.
-    kit
-      .box([-9.5, h + 0.6, -6.6], [12, 3.2, 6], 'white')
-      .box([-9.5, h + 3.8, -6.6], [12.6, 0.4, 6.6], 'dark');
-    kit.windows(-15, -4, h + 1.2, -3.55, 1.8).cooler([-11, h + 4.2, -6.6], 2.6, 2);
-    kit.lathe(
-      [-1.8, h + 0.6, -1.4],
-      [
-        [0.4, 0],
-        [0.4, 0.5],
-        [0.7, 1.4],
-        [1.5, 2.2],
-      ],
-      'steel',
+    // The great chamber: whole spacecraft are cooked and frozen in it without any air.
+    const [cx, cz, cr, high] = [13.6, -7.4, 5.7, 14.5];
+    kit.tube([cx, 0, cz], cr + 0.7, 0.9, 'concrete', { sides: 32 });
+    kit.tube([cx, 0.9, cz], cr, high, 'gloss', { sides: 40 });
+    kit.add(
+      new SphereGeometry(cr, 40, 10, 0, Math.PI * 2, 0, Math.PI / 2)
+        .scale(1, 0.55, 1)
+        .translate(cx, high + 0.9, cz),
+      'gloss',
     );
-    kit.tube([13.6, 4.5, -7.6], 2.3, 2, 'steel').ball([13.6, 8, -7.6], 3, 'gloss', { sides: 28 });
-    kit.tube([13.6, 7.9, -7.6], 3.08, 0.2, 'blue', { sides: 30 }).ladder([13.6, 4.5, -4.5], 4.4);
+    for (const up of [2.6, 5.4, 11, 13.4])
+      kit.tube([cx, up, cz], cr + 0.14, 0.26, 'steel', { sides: 40 });
+    kit.tube([cx, 7.9, cz], cr + 0.05, 1.3, 'blue', { sides: 40 });
+    for (let k = 0; k < 24; k++) {
+      const a = (k / 24) * Math.PI * 2;
+      kit.box(
+        [cx + Math.cos(a) * (cr + 0.05), 0.9, cz + Math.sin(a) * (cr + 0.05)],
+        [0.2, high, 0.2],
+        'white',
+      );
+    }
+    kit.tube([cx, high + 3.6, cz], 1.1, 0.9, 'steel').tube([cx, high + 4.5, cz], 1.4, 0.24, 'dark');
+    // A walkway around its head, and stairs that wind up to it.
+    const [out, floor] = [cr + 1.3, 12.2];
+    const round = (a: number, y: number): Spot => [
+      cx + Math.cos(a) * out,
+      y,
+      cz + Math.sin(a) * out,
+    ];
+    for (let k = 0; k < 28; k++) {
+      const [a, b] = [(k / 28) * Math.PI * 2, ((k + 1) / 28) * Math.PI * 2];
+      for (const up of [0, 0.55, 1.1])
+        kit.beam(round(a, floor + up), round(b, floor + up), up ? 0.07 : 0.2, 'yellow', 5);
+      kit.beam(round(a, floor), round(a, floor + 1.1), 0.07, 'yellow', 5);
+      kit.beam(
+        round(a, floor),
+        [cx + Math.cos(a) * cr, floor - 1, cz + Math.sin(a) * cr],
+        0.1,
+        'steel',
+        5,
+      );
+    }
+    kit.tube([cx, floor - 0.06, cz], out, 0.08, 'steel', { sides: 28 });
+    for (let k = 0; k < 44; k++) {
+      const a = 0.35 + (k / 44) * 2.5;
+      const step = 0.4 + (k / 44) * (floor - 0.4);
+      kit.add(
+        new BoxGeometry(1.2, 0.08, 0.36)
+          .translate(cr + 0.7, 0, 0)
+          .rotateY(-a)
+          .translate(cx, step, cz),
+        'steel',
+      );
+      if (k % 2 === 0) kit.beam(round(a, step), round(a, step + 1), 0.06, 'yellow', 5);
+      if (k < 43)
+        kit.beam(
+          round(a, step + 1),
+          round(a + 2.5 / 44, step + 1 + (floor - 0.4) / 44),
+          0.07,
+          'yellow',
+          5,
+        );
+    }
+    // Another storey on the hall for the noise test, with the mark of the agency.
+    const top = h + 0.6;
+    kit.box([x, top, z - 1.4], [w - 0.6, 5.6, d - 3.4], 'navy');
+    kit.ribs(left + 0.6, right - 0.6, top + 0.2, front - 3.04, 5.2, 'blue', 0.7);
+    kit.sideRibs(back + 0.4, front - 3.4, top + 0.2, left + 0.24, 5.2, 'blue', 0.7);
+    kit.box([x, top + 5.6, z - 1.4], [w + 0.2, 0.45, d - 2.6], 'dark');
+    kit.windows(left + 1.2, right - 6.4, top + 1.5, front - 2.92, 2.3);
+    mark(kit, [right - 3.3, top + 2.9, front - 2.9], 1.15);
+    roofThings(kit, top + 6.05, w - 0.4, d - 3.6, x, z - 1.4);
+    for (const a of [-14.6, -12.8])
+      kit.tube([a, top + 6, -8.4], 0.5, 3.4, 'steel').tube([a, top + 9.4, -8.4], 0.7, 0.24, 'dark');
   }
   if (level > 2) {
+    // A tower where parachutes and landing legs are dropped.
+    const [tx, tz, up] = [-21.4, -6, 21];
     kit
-      .box([-9.5, h + 4.2, -6.6], [7, 3, 5], 'blue')
-      .box([-9.5, h + 7.2, -6.6], [7.5, 0.35, 5.5], 'dark');
-    kit.tube([4, 4.5, -7.6], 1.6, 6.5, 'gloss').dome([4, 11, -7.6], 1.6, 'gloss');
+      .box([tx, 0, tz], [6, up, 8], 'white')
+      .ribs(tx - 2.9, tx + 2.9, 0.5, tz + 4.04, up - 1, 'white', 0.6);
+    kit.sideRibs(tz - 4, tz + 4, 0.5, tx - 3.02, up - 1, 'white', 0.6);
+    kit.box([tx, up - 4, tz], [6.2, 2.6, 8.2], 'orange').box([tx, up, tz], [6.6, 0.4, 8.6], 'dark');
+    kit
+      .gate([tx, 0.06, tz + 4.1], 3.6, 6.4, 'orange')
+      .windows(tx - 2.2, tx + 2.2, 12, tz + 4.1, 3.4, 1.1);
   }
 };
 
@@ -322,10 +392,44 @@ function shaken(): Kit {
   return kit.dish([0, 2.75, 0], 0.55, 0.3);
 }
 
+/** A high store without windows. Its wall is made of plates that fade from orange below to white. */
+function store(kit: Kit, [x, y, z]: Spot, [w, h, d]: Spot): void {
+  const fade = ['orange', 'yellow', 'sand', 'cream', 'gloss'] as const;
+  const [columns, rows] = [Math.round(w / 1.4), Math.round(h / 1.35)];
+  const plate = (i: number, j: number) => {
+    // The same every time, but without a pattern that the eye could follow.
+    const chance = Math.abs(Math.sin(i * 12.99 + j * 78.23) * 43758.5) % 1;
+    const share = (j / (rows - 1)) * 5.4 - 0.9 + (chance - 0.5) * 2;
+    return fade[Math.min(4, Math.max(0, Math.round(share)))] ?? 'gloss';
+  };
+  kit.box([x, y, z], [w, h, d], 'gloss');
+  for (let j = 0; j < rows; j++) {
+    const [up, tall] = [y + (j * h) / rows, h / rows - 0.07];
+    // What the low roof in front hides is left out.
+    for (let i = 0; i < columns; i++) {
+      const wide = w / columns;
+      kit.box(
+        [x - w / 2 + (i + 0.5) * wide, up, z + d / 2],
+        [wide - 0.07, tall, 0.12],
+        plate(i, j),
+      );
+    }
+    for (let i = 0; i < 7; i++)
+      for (const side of [-1, 1])
+        kit.box(
+          [x + (side * w) / 2, up, z - d / 2 + ((i + 0.5) * d) / 7],
+          [0.12, tall, d / 7 - 0.07],
+          plate(i + side * 9, j),
+        );
+  }
+  kit.box([x, y + h, z], [w + 0.5, 0.45, d + 0.5], 'dark');
+  roofThings(kit, y + h + 0.45, w - 0.2, d - 0.2, x, z);
+}
+
 /** Long and low, with trucks backing up to its doors. */
 const DOCKS = [-10, 0, 10] as const;
 const warehouse: Maker = (kit, level) => {
-  kit.slab(40, 29);
+  kit.slab(level === 1 ? 40 : 44, 29);
   const [z, d] = [-4, 18];
   const h = level === 1 ? 6.4 : 8.6;
   const front = z + d / 2;
@@ -386,22 +490,29 @@ const warehouse: Maker = (kit, level) => {
   forklift(kit, 6.4, 9, 2.4);
   if (level > 1) {
     kit.at(0, 0);
-    // A crane that walks over the yard, and higher shelves behind.
-    for (const x of [-19, 19]) {
-      for (const end of [5.6, 13])
-        kit.beam([x, 0, end], [x, 7.6, 9.3 + (end - 9.3) * 0.4], 0.4, 'yellow', 4);
-      kit.box([x, 0, 9.3], [0.7, 0.5, 8.6], 'dark');
+    // The high store behind: robots fetch every part from it. Its wall fades from orange to white.
+    store(kit, [0, 0, -9.4], [33.6, level === 2 ? 17 : 19, 9.4]);
+    // A crane that walks over the yard.
+    for (const x of [-20, 20]) {
+      for (const end of [5.8, 13])
+        kit.beam([x, 0.5, end], [x, 7.8, 9.4 + (end - 9.4) * 0.35], 0.45, 'yellow', 4);
+      kit.box([x, 0, 9.4], [0.8, 0.6, 9], 'dark').box([x, 3.8, 9.4], [0.3, 0.3, 4.8], 'yellow');
     }
-    kit.box([0, 7.5, 9.3], [40, 1, 1], 'yellow').box([7, 6.6, 9.3], [2.4, 0.9, 2], 'orange');
+    for (const side of [-0.7, 0.7]) kit.box([0, 7.6, 9.4 + side], [42, 1.1, 0.35], 'yellow');
+    for (let x = -20; x <= 20; x += 2.5) kit.box([x, 7.8, 9.4], [0.16, 0.5, 1.2], 'yellow');
     kit
-      .beam([7, 3.6, 9.3], [7, 6.6, 9.3], 0.08, 'black')
-      .box([7, 3.1, 9.3], [1, 0.5, 0.4], 'yellow');
+      .box([9, 8.7, 9.4], [2.6, 0.9, 2.2], 'orange')
+      .box([-17.4, 5.5, 9.4], [2, 2.1, 1.9], 'white');
+    kit.box([-17.4, 6.1, 10.38], [1.7, 1.1, 0.06], 'glass');
+    for (const side of [-0.6, 0.6])
+      kit.beam([9 + side, 5.6, 9.4], [9 + side, 8.7, 9.4], 0.07, 'black');
+    kit.box([9, 5.3, 9.4], [2.6, 0.35, 1], 'yellow');
+    kit.container([17.2, 5.14, 11.4], 'green', 5.4).container([-18, 0.06, 1.2], 'sky', 5);
   }
   if (level > 2) {
-    kit.box([-9, h, -8], [12, 7.5, 9], 'gloss').box([-9, h + 7.5, -8], [12.6, 0.4, 9.6], 'dark');
-    kit
-      .ribs(-14.8, -3.2, h + 0.4, -3.44, 7, 'white')
-      .box([-9, h + 5, -3.36], [12.1, 1, 0.12], 'orange');
+    // A second, higher one with the lift for the largest parts.
+    store(kit, [11.6, 0, -8.8], [10.4, 25, 10.6]);
+    mark(kit, [11.6, 21.6, -3.2], 1.6);
   }
   kit.at(0, 0);
 };
@@ -436,7 +547,7 @@ function roller(): Kit {
 }
 
 const control: Maker = (kit, level) => {
-  kit.slab(36, 26);
+  kit.slab(level === 1 ? 36 : 48, 26);
   kit.box([0, 0, -3], [25, 4.4, 14], 'concrete');
   for (let x = -12.4; x <= 12.5; x += 1.55)
     kit.box([x, 0, 4.05], [0.16, 4.4, 0.14], 'stone', { open: 0.8 });
@@ -481,32 +592,123 @@ const control: Maker = (kit, level) => {
   }
   kit.ball([mx, 9.9 + high, mz], 0.2, 'red', { sides: 8 });
   for (let x = -11; x <= 4; x += 1.3) kit.bush([x, 0, 5.6], 0.7, x % 2 > 0 ? 'leaf' : 'hedge');
-  kit.cooler([-15, 0.06, -4], 2.4, 2, 1.6).cooler([-15, 0.06, -7], 2.4, 2, 1.6);
+  if (level === 1) kit.cooler([-15, 0.06, -4], 2.4, 2, 1.6).cooler([-15, 0.06, -7], 2.4, 2, 1.6);
   if (level > 1) {
-    kit.tube([3.4, 9.86, -6], 2.4, 1.4, 'white').ball([3.4, 13.4, -6], 3.1, 'gloss', { sides: 26 });
-    kit.box([-14.6, 0, 1], [6, 3.4, 5], 'white').box([-14.6, 3.4, 1], [6.4, 0.3, 5.4], 'dark');
+    // The tower: from up there they watch every launch with their own eyes.
+    const [tx, tz, high] = [-17.6, -3.4, 18.5];
+    kit
+      .tube([tx, 0, tz], 4, 4.4, 'white', { sides: 24 })
+      .tube([tx, 4.4, tz], 4.3, 0.4, 'dark', { sides: 24 });
+    kit.tube([tx, 0, tz], 2.7, high, 'concrete', { top: 2.2, sides: 24 });
+    for (const a of [0.35, 1.2, 2.05]) {
+      const [c, s] = [Math.cos(a), Math.sin(a)];
+      kit.beam(
+        [tx + c * 2.62, 4.8, tz + s * 2.62],
+        [tx + c * 2.24, high, tz + s * 2.24],
+        0.34,
+        'blue',
+        4,
+      );
+    }
+    for (let k = 0; k < 4; k++)
+      kit.box([tx + 0.05, 6.4 + k * 3, tz + 2.42 - k * 0.07], [0.8, 1.7, 0.3], 'room', {
+        open: 0.03,
+        lamp: 0.26,
+      });
+    kit.lathe(
+      [tx, high, tz],
+      [
+        [2.2, -1.6],
+        [4.6, 0],
+        [4.6, 0.7],
+        [0, 0.7],
+      ],
+      'white',
+      24,
+    );
+    const cab = high + 0.7;
+    for (let k = 0; k < 16; k++) {
+      const a = ((k + 0.5) / 16) * Math.PI * 2;
+      const pane = (r: number, out: number, wide: number, tall: number, up: number, deep: number) =>
+        new BoxGeometry(wide, tall, deep)
+          .rotateX(0.2)
+          .translate(0, up, r + out)
+          .rotateY(a)
+          .translate(tx, cab, tz);
+      kit.add(pane(4.2, 0, 1.75, 3.1, 1.5, 0.12), 'glass');
+      if (k % 3) kit.add(pane(4.2, 0.03, 1.5, 1.7, 0.95, 0.1), 'room', { open: 0.03, lamp: 0.3 });
+      kit.add(pane(4.2, 0.05, 0.13, 3.1, 1.5, 0.2).translate(0, 0, 0), 'white');
+    }
+    kit
+      .tube([tx, cab + 2.95, tz], 5.2, 0.5, 'white', { sides: 24 })
+      .tube([tx, cab + 3.45, tz], 4.9, 0.2, 'dark', { sides: 24 });
+    kit.tube([tx, cab + 2.9, tz], 4.9, 0.06, 'lamp', { sides: 24 });
+    for (let k = 0; k < 20; k++) {
+      const [a, b] = [(k / 20) * Math.PI * 2, ((k + 1) / 20) * Math.PI * 2];
+      const at = (angle: number, up: number): Spot => [
+        tx + Math.cos(angle) * 4.7,
+        cab + 3.65 + up,
+        tz + Math.sin(angle) * 4.7,
+      ];
+      kit
+        .beam(at(a, 0), at(a, 0.9), 0.06, 'steel', 5)
+        .beam(at(a, 0.9), at(b, 0.9), 0.06, 'steel', 5);
+    }
+    kit.tube([tx, cab + 3.6, tz], 0.4, 1.5, 'steel').dish([tx, cab + 5.6, tz], 1.7, 0.9);
+    kit
+      .beam([tx - 2.6, cab + 3.6, tz], [tx - 2.6, cab + 9, tz], 0.12, 'white')
+      .ball([tx - 2.6, cab + 9, tz], 0.2, 'red', { sides: 8 });
+    // The bridge to the big room, and a radar under a white ball.
+    kit
+      .box([-13.4, 5.1, tz], [4.6, 2.9, 3], 'glass')
+      .box([-13.4, 8, tz], [4.6, 0.3, 3.3], 'white')
+      .box([-13.4, 4.8, tz], [4.6, 0.3, 3.3], 'white');
+    for (const side of [-1.5, 0])
+      kit.box([-13.9 + side, 5.2, tz + 1.5], [1.2, 2.6, 0.08], 'room', { open: 0.03, lamp: 0.24 });
+    kit
+      .tube([4.4, 9.86, -5.6], 2.6, 1.7, 'white')
+      .ball([4.4, 13.8, -5.6], 3.6, 'gloss', { sides: 28 });
+    for (const up of [-1.4, 0, 1.4])
+      kit.tube([4.4, 13.8 + up, -5.6], Math.sqrt(3.6 ** 2 - up ** 2) + 0.03, 0.05, 'sheet', {
+        sides: 28,
+      });
   }
   if (level > 2) {
+    // The room for the long flights, on the roof in front.
     kit
-      .box([1.4, 9.86, 1.6], [16, 3.4, 5], 'white')
-      .box([1.4, 13.2, 1.6], [16.6, 0.4, 5.6], 'dark');
-    kit.windows(-6, 8.6, 10.5, 4.15, 2.2);
+      .box([1.4, 9.86, 1.6], [22, 3.8, 6], 'white')
+      .box([1.4, 13.6, 1.6], [22.8, 0.45, 6.8], 'dark');
+    kit.windows(-8.6, 11.4, 10.7, 4.65, 2.4, 2);
+    kit.box([1.4, 10.1, 4.66], [22, 0.3, 0.1], 'blue');
+    solar(kit, [1.4, 14.05, 1.6], 20, 5);
+    kit
+      .tube([19.4, 0, -4], 1.7, 5.4, 'concrete')
+      .tube([19.4, 5.4, -4], 1, 2, 'white')
+      .dish([19.4, 9.2, -4.4], 5.4);
   }
 };
 
 const station: Maker = (kit, level) => {
-  kit.slab(34, 26);
+  kit.slab(level === 1 ? 34 : 42, 26);
   kit.tube([4, 0, -2], 3, 3.6, 'concrete').tube([4, 3.6, -2], 1.7, 4.8, 'white', { top: 1.3 });
   kit.door([4, 0.06, 1], 'blue').rail([1.8, 3.6, 0.6], [6.2, 3.6, 0.6], 'yellow');
   kit.dish([4, 9.4, -2.6], 8.4).box([4, 7.6, -3.6], [2.6, 2.2, 2], 'sheet');
   kit.box([-10, 0, 3], [8, 3.4, 6], 'white').box([-10, 3.4, 3], [8.5, 0.4, 6.5], 'dark');
   kit.windows(-13, -8.4, 1.1, 6.05, 1.3).door([-7.2, 0.06, 6.02]).cooler([-11, 3.8, 2]);
   if (level > 1) {
-    kit.tube([-9, 0, -8], 1.5, 3, 'concrete').tube([-9, 3, -8], 0.8, 2.2, 'white');
-    kit.dish([-9, 6, -8.4], 4.2);
+    kit
+      .tube([-13, 0, -7], 2.2, 4.4, 'concrete')
+      .tube([-13, 4.4, -7], 1.3, 3.4, 'white', { top: 1 });
+    kit.dish([-13, 8.8, -7.5], 6.2).box([-13, 7.4, -8.2], [2, 1.8, 1.6], 'sheet');
+    kit
+      .tube([15.6, 0, 7.6], 2.4, 1.6, 'concrete')
+      .ball([15.6, 4.2, 7.6], 3.2, 'gloss', { sides: 26 });
   }
   if (level > 2) {
-    kit.tube([13, 0, 8], 2.2, 1.6, 'concrete').ball([13, 4, 8], 3.2, 'white');
+    kit
+      .tube([14.4, 0, -8], 1.6, 3, 'concrete')
+      .tube([14.4, 3, -8], 0.9, 2, 'white')
+      .dish([14.4, 6, -8.4], 4);
     kit.box([-10, 3.8, 3], [5, 2.6, 4], 'white').box([-10, 6.4, 3], [5.5, 0.4, 4.5], 'dark');
   }
 };
@@ -517,57 +719,6 @@ const MODELS: Readonly<Partial<Record<BuildingKind, Maker>>> = {
   warehouse,
   control,
   station,
-};
-
-/** What the hall gets on its plot when it grows, around the middle of the plot. */
-const hallMore: Maker = (kit, level) => {
-  // A tower for tall spacecraft on the left, in the colours of the hall.
-  const [x, z, w, d, h] = [-19.4, -10.4, 9.6, 18, 13];
-  kit.box([x, 0, z], [w + 0.6, 0.12, d + 0.6], 'concrete', { open: 1.6 });
-  kit
-    .box([x, 0.1, z], [w, h, d], 'sheet')
-    .ribs(x - 4.6, x + 4.7, 0.4, z + d / 2 + 0.04, h - 0.6, 'sheet');
-  kit.sideRibs(z - d / 2, z + d / 2, 0.4, x - w / 2 - 0.02, h - 0.6, 'sheet');
-  for (const [a, b] of [
-    [-1, -1],
-    [1, -1],
-    [-1, 1],
-    [1, 1],
-  ] as const)
-    kit.box([x + (a * w) / 2, 0, z + (b * d) / 2], [0.5, h + 0.2, 0.5], 'blue');
-  kit
-    .box([x, h, z], [w + 0.9, 0.5, d + 0.9], 'blue')
-    .box([x, h + 0.5, z], [w - 0.4, 0.08, d - 0.4], 'roof');
-  kit.gate([x, 0.1, z + d / 2 + 0.08], 6, 9, 'blue');
-  kit
-    .box([x, 9.8, z + d / 2 + 0.14], [7, 1.7, 0.12], 'glass')
-    .cooler([x - 1.6, h + 0.55, z], 2.6, 2.2);
-  kit.cooler([x + 1.8, h + 0.55, z - 3], 2.4, 2).ladder([x + 3.9, 0.1, z + d / 2 + 0.3], h);
-  if (level < 3) return;
-  kit
-    .box([x, h + 0.5, z - 3.6], [w, 6, 10.6], 'blue')
-    .box([x, h + 6.5, z - 3.6], [w + 0.8, 0.4, 11.4], 'dark');
-  kit
-    .box([x, h + 2, z + 1.8], [w - 1, 2.6, 0.14], 'glass')
-    .tube([x, h + 6.9, z - 3.6], 0.12, 5, 'steel');
-};
-/** A second house for the office, with a bridge to the first. */
-const officeMore: Maker = (kit, level) => {
-  const floors = level === 2 ? 3 : 5;
-  const [x, z, w, d, h] = [20.6, -4.6, 12.4, 16, floors * 3.4 + 0.4];
-  kit.box([x, 0, z], [w + 2, 0.1, d + 2], 'concrete', { open: 1.6 });
-  panels(kit, [x, 0, z], [w, h, d], 'gloss');
-  for (let floor = 0; floor < floors; floor++) {
-    kit.windows(x - w / 2 + 0.6, x + w / 2 - 0.6, 0.9 + floor * 3.4, z + d / 2 + 0.05, 2.1, 1.5);
-    if (floor > 0)
-      for (let k = -w / 2 + 0.8; k < w / 2; k += 1.4)
-        if ((k * 5 + floor) % 3 > 0.8)
-          kit.box([x + k, 0.7 + floor * 3.4, z + d / 2 + 0.2], [0.5, 2.5, 0.12], 'wood');
-  }
-  roofThings(kit, h + 0.5, w, d, x, z);
-  for (let k = -1; k < 2; k++)
-    kit.tilted([x + k * 3.4, h + 1.2, z + 4.6], [3, 0.1, 2.6], 'cell', 0.45);
-  for (let k = -5; k <= 5; k += 1.4) kit.bush([x + k, 0, z + d / 2 + 1], 0.55, 'leaf');
 };
 
 /** How many pictures of growth a building site has. */
@@ -593,22 +744,6 @@ function site(stage: number): Kit {
   // Walls follow once the frame stands.
   if (stage > 3) kit.box([0, 0.2, -2], [w - 0.2, floor * 1.9, d - 0.2], 'concrete', { open: 0.7 });
   if (stage > 4) kit.windows(-10, 10, 1, 5.05, 1.6).windows(-10, 10, 4, 5.05, 1.6);
-  // The crane.
-  const [cx, cz, high] = [15, -6, 21];
-  for (const [x, z] of [
-    [-0.6, -0.6],
-    [0.6, -0.6],
-    [-0.6, 0.6],
-    [0.6, 0.6],
-  ] as const)
-    kit.box([cx + x, 0, cz + z], [0.16, high, 0.16], 'yellow');
-  for (let y = 1; y < high; y += 1.6) kit.box([cx, y, cz], [1.3, 0.1, 1.3], 'yellow');
-  kit
-    .box([cx - 8, high, cz], [28, 0.5, 0.6], 'yellow')
-    .box([cx + 6, high - 1.2, cz], [2.4, 1.6, 1.3], 'concrete');
-  kit
-    .box([cx, high - 2, cz + 1], [1.3, 1.8, 1.3], 'white')
-    .box([cx - 12, 9, cz], [0.05, high - 9, 0.05], 'dark');
   // What lies around.
   for (const [x, z] of [
     [-14, 8],
@@ -666,8 +801,8 @@ export function movingPart(kind: BuildingKind): MovingPart | null {
 }
 
 /** Where a building breathes out steam while people work in it, around the middle of its plot. */
-export const CHIMNEYS: Readonly<Partial<Record<BuildingKind, Spot>>> = {
-  lab: [-11.2, 11.4, -7],
-  tests: [18.4, 6.6, 1.4],
-  hall: [6, 11.5, -6],
-};
+export function chimneyOf(kind: BuildingKind, level: number): Spot | null {
+  if (kind === 'lab') return [-11.2, level === 1 ? 11.4 : 15.3, -7];
+  if (kind === 'tests') return level === 1 ? [18.4, 6.6, 1.4] : [-13.7, 18.8, -8.4];
+  return kind === 'hall' ? [6, 11.5, -6] : null;
+}

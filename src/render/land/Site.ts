@@ -15,7 +15,7 @@ import { detail } from './far.ts';
 import type { Life } from '../../game/company/life.ts';
 import {
   buildingSite,
-  CHIMNEYS,
+  chimneyOf,
   extension,
   type MovingPart,
   movingPart,
@@ -103,7 +103,7 @@ export class Site {
       const place = PLOTS[plot];
       if (!kind || !place) continue;
       const y = this.height(plot);
-      const chimney = level > 0 ? CHIMNEYS[kind] : undefined;
+      const chimney = level > 0 ? chimneyOf(kind, level) : null;
       if (chimney) {
         const [cx, cy, cz] = chimney;
         this.chimneys.push({ kind, at: new Vector3(place[0] + cx, y + cy, place[1] + cz) });
