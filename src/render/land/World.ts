@@ -280,6 +280,7 @@ export class World {
     this.sale?.prepareFirst();
     this.#ahead.run(time);
     upload.all();
+    if (this.life) this.life.ahead = this.#ahead;
   }
   /** Goes on with them for about so long, ms. */
   prepare(quiet: number): void {
@@ -354,7 +355,6 @@ export class World {
       this.#movers?.update(time, eye, seconds, this.#living?.work.hall ?? false);
       this.bay.update(time);
       if (this.#living) this.#site?.update(time, seconds, this.#living.work);
-      this.prepare(3);
       upload.update();
       this.#leave(time);
       this.life?.update(time, seconds, this.against);

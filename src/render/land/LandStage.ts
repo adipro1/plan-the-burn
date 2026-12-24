@@ -718,6 +718,7 @@ export class LandStage {
     if (land) this.#drawLand(seconds);
     else this.#drawLaunch(mode === 'launch' && !dark ? seconds : 0);
     this.#chip.end();
+    this.#world.prepare(land ? 3 : 2);
     this.#report(now, land);
   };
 
