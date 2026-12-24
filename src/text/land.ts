@@ -69,7 +69,7 @@ export const landText = {
     note: 'Automatic keeps the game smooth and lowers the sharpness if it has to.',
   },
   /** On the board at the gate of a neighbour. */
-  sign: { waits: 'Private', ready: 'For sale' },
+  sign: { waits: 'Private', ready: 'For sale', sold: 'Sold' },
   /** Over the land that the next neighbour could sell. */
   neighbours: {
     shepherd: "The shepherd's meadow",

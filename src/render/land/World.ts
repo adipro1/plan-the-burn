@@ -195,6 +195,7 @@ export class World {
 
   /** Another game comes: what it shows is not news. */
   forget(): void {
+    if (this.sale?.end()) this.#saleChanged();
     this.#site?.forget();
     this.life?.settleDust();
   }
@@ -202,6 +203,10 @@ export class World {
   /** Puts the player's buildings on their plots. */
   showPlots(plots: readonly PlotView[]): void {
     const site = this.#site;
+    // Whoever wants to build at once does not have to wait for the sheep.
+    const { leaving } = this;
+    if (leaving && plots.some(({ plot, kind }) => plot === leaving && kind) && this.sale?.end())
+      this.#saleChanged();
     if (!site?.show(plots)) return;
     this.#plots = plots;
     this.life?.setChimneys(site.chimneys);
@@ -235,10 +240,43 @@ export class World {
 
   /** The land of the next neighbour, with its fence and its sign. */
   sale: Sale | null = null;
-  showSale(view: SaleView | null): void {
-    if (!this.sale?.show(view)) return;
-    this.life?.setNeighbour(this.sale.owner);
+  showSale(view: SaleView | null, now = false): void {
+    if (this.sale?.show(view, now)) this.#saleChanged();
+  }
+  #saleChanged(): void {
+    this.life?.setNeighbour(this.sale?.owner ?? null);
     this.#fineOld = this.#wideOld = true;
+  }
+
+  /** The plot that a neighbour is leaving, as long as that takes. */
+  leaving: number | null = null;
+  /** The neighbour at the gate has sold, and leaves with everything. */
+  sell(plot: number): void {
+    const owner = this.sale?.owner;
+    if (!owner || !this.sale?.sell()) return;
+    this.leaving = plot;
+    this.life?.setNeighbour({ ...owner, act: 'walk' });
+  }
+
+  #leave(time: number, quiet: number): void {
+    const { sale } = this;
+    if (!sale) return;
+    if (sale.update(time, quiet)) this.#saleChanged();
+    const { leaving: plot } = this;
+    if (plot === null) return;
+    const farewell = sale.leaving;
+    if (!farewell) {
+      this.leaving = null;
+      this.#site?.claim(plot, 1, 1);
+      return;
+    }
+    this.#site?.claim(plot, farewell.mown, farewell.flag);
+    const { x, y, z, turn, size } = farewell.walker;
+    const at = sale.group.position;
+    this.life?.walkNeighbour(at.x + x, at.y + y, at.z + z, turn, size);
+    if (farewell.dust) this.life?.land([at.x, at.y, at.z], [27, 18.5]);
+    // Everything moves, and so do the shadows around it.
+    this.#fineOld = true;
   }
 
   readonly bay = new Bay();
@@ -281,7 +319,7 @@ export class World {
       this.#movers?.update(time, eye);
       this.bay.update(time);
       if (this.#living) this.#site?.update(time, seconds, this.#living.work);
-      this.sale?.update(time);
+      this.#leave(time, Math.max(2.5, seconds * 150));
       this.life?.update(time, seconds, this.against);
       if (this.#site?.settled) {
         this.#site.settled = false;

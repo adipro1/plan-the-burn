@@ -2,8 +2,11 @@ import {
   BufferAttribute,
   BufferGeometry,
   Group,
+  InstancedMesh,
+  Matrix4,
   Mesh,
   type Object3D,
+  PlaneGeometry,
   Raycaster,
   Vector2,
   Vector3,
@@ -11,6 +14,8 @@ import {
 } from 'three';
 import { HOME, LAND, PLOTS, PLOT_SIZE } from '../../data/land.ts';
 import type { BuildingKind } from '../../game/company/state.ts';
+import { cloth } from './Buildings.ts';
+import { Kit, kitMaterial } from './Kit.ts';
 import { detail } from './far.ts';
 import type { Life } from '../../game/company/life.ts';
 import {
@@ -88,7 +93,51 @@ export class Site {
       this.#homes[kind].add(this.#more[kind]);
       this.group.add(this.#homes[kind]);
     }
-    this.group.add(buildings.yard, this.#plain);
+    for (const mesh of [this.#stakes, this.#flags]) {
+      mesh.count = 0;
+      mesh.visible = false;
+      // They stand all over the land.
+      mesh.frustumCulled = false;
+    }
+    this.#stakes.castShadow = this.#stakes.receiveShadow = this.#flags.receiveShadow = true;
+    this.group.add(buildings.yard, this.#plain, this.#stakes, this.#flags);
+  }
+
+  /** Stakes at the corners and a flag at the gate tell which empty land is the player's. */
+  readonly #stakes = new InstancedMesh(claimStakes().shape(), kitMaterial(), PLOTS.length);
+  readonly #flags = new InstancedMesh(claimFlag(), cloth(), PLOTS.length);
+  #marked: readonly number[] = [];
+
+  #mark(plots: readonly number[]): void {
+    this.#marked = plots;
+    this.#stakes.count = this.#flags.count = plots.length;
+    this.#stakes.visible = this.#flags.visible = plots.length > 0;
+    for (const plot of plots) this.#raise(plot, 1);
+  }
+
+  /** How far the pole and its flag are up, from 0 to 1. */
+  #raise(plot: number, share: number): void {
+    const i = this.#marked.indexOf(plot);
+    if (i < 0) return;
+    const [x, z] = PLOTS[plot] ?? [0, 0];
+    const y = this.height(plot);
+    const pole = Math.min(1, share * 2);
+    // It shoots up a little too far and comes back.
+    const up = pole + 0.5 * Math.sin(pole * Math.PI) * pole;
+    const flag = Math.max(0, share * 2 - 1);
+    SIZE.set(1, Math.max(0.001, up), 1);
+    this.#stakes.setMatrixAt(i, AT.makeScale(SIZE.x, SIZE.y, SIZE.z).setPosition(x, y, z));
+    AT.makeScale(1, 1, 1).setPosition(x, y - (1 - flag) * (FLAG_HIGH - 2.6), z);
+    if (flag === 0) AT.makeScale(0.001, 0.001, 0.001).setPosition(x, y - 5, z);
+    this.#flags.setMatrixAt(i, AT);
+    this.#stakes.instanceMatrix.needsUpdate = this.#flags.instanceMatrix.needsUpdate = true;
+  }
+
+  /** A neighbour's meadow becomes a plot of the player: how far it is mown and its flag is up. */
+  claim(plot: number, mown: number, flag: number): void {
+    if (!this.#marked.includes(plot)) return;
+    if (plot < 4) floors.freePlots.value.setComponent(plot, 2 - mown);
+    this.#raise(plot, flag);
   }
 
   /** What comes next belongs to another game: nothing in it has just been finished. */
@@ -135,6 +184,7 @@ export class Site {
         return own ? (own.kind ? 0 : 1) : 2;
       }),
     );
+    this.#mark(plots.filter(({ kind }) => kind === null).map(({ plot }) => plot));
     for (const { plot, kind, level, stage, larger } of plots) {
       const place = PLOTS[plot];
       if (!kind || !place) continue;
@@ -253,6 +303,47 @@ export class Site {
     this.#heights.set(plot, y);
     return y;
   }
+}
+
+const SIZE = new Vector3();
+const AT = new Matrix4();
+const FLAG_HIGH = 7.4;
+/** The foot of the flag pole, around the middle of a plot, m. Before that the board stood there. */
+const POLE = [6, PLOT_SIZE[1] / 2 - 2.4] as const;
+
+/** A pole at the gate, and four stakes with a ribbon where the corners of the plot are. */
+function claimStakes(): Kit {
+  const kit = new Kit();
+  const [px, pz] = POLE;
+  kit
+    .tube([px, 0, pz], 0.1, FLAG_HIGH, 'white', { top: 0.06, sides: 8 })
+    .ball([px, FLAG_HIGH + 0.08, pz], 0.16, 'foil', { sides: 8 })
+    .tube([px, 0, pz], 0.42, 0.22, 'stone', { sides: 10 });
+  for (const [a, b] of [
+    [-1, -1],
+    [1, -1],
+    [-1, 1],
+    [1, 1],
+  ] as const) {
+    const [x, z] = [a * (PLOT_SIZE[0] / 2 - 3.4), b * (PLOT_SIZE[1] / 2 - 3.4)];
+    kit
+      .box([x, -0.4, z], [0.2, 1.8, 0.2], 'wood')
+      .box([x, 1.12, z], [0.24, 0.3, 0.24], 'yellow')
+      .beam([x, 0.95, z], [x - a * 1.5, 0.02, z], 0.05, 'yellow', 4)
+      .beam([x, 0.95, z], [x, 0.02, z - b * 1.5], 0.05, 'yellow', 4);
+  }
+  return kit;
+}
+
+function claimFlag(): PlaneGeometry {
+  const shape = new PlaneGeometry(3.3, 2, 14, 6).translate(
+    POLE[0] + 1.74,
+    FLAG_HIGH - 1.15,
+    POLE[1],
+  );
+  const uv = shape.getAttribute('uv');
+  for (let i = 0; i < uv.count; i++) uv.setY(i, uv.getY(i) * 0.48);
+  return shape;
 }
 
 /** Takes everything that stands on a plot out of the merged yard, and returns it as a group. */

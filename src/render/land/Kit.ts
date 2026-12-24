@@ -452,9 +452,11 @@ export class Kit {
     return this.#parts.length === 0;
   }
 
+  /** Everything so far as one shape. The kit is empty afterwards. */
   shape(): BufferGeometry {
-    const shape = mergeGeometries(this.#parts);
-    for (const part of this.#parts) part.dispose();
+    const parts = this.#parts.splice(0);
+    const shape = mergeGeometries(parts);
+    for (const part of parts) part.dispose();
     return shape;
   }
 

@@ -243,9 +243,14 @@ export class LandStage {
     // Every kind of building is drawn once before the first look, so none stutters when it is built.
     const kinds = ['lab', 'hall', 'office', 'tests'] as const;
     this.#world.showPlots(
-      kinds.map((kind, plot) => ({ plot, kind, level: plot === 3 ? 0 : 1, stage: 5 })),
+      [...kinds, null].map((kind, plot) => ({
+        plot,
+        kind,
+        level: kind === null || plot === 3 ? 0 : 1,
+        stage: 5,
+      })),
     );
-    this.#world.showSale({ plot: 0, ready: true });
+    this.#world.showSale({ plot: 0, ready: true }, true);
     this.#world.placing?.warm();
     const { hallCraft } = this.#world;
     hallCraft.warming = true;
@@ -362,6 +367,18 @@ export class LandStage {
     this.#admired = this.#clock + ADMIRE;
   }
 
+  /** The camera glides to the land that has just been bought. Any touch of the view ends it. */
+  #watchFarewell(plot: number): void {
+    const { mode, place, dark } = useLand.getState();
+    if (mode !== 'land' || dark || this.workshop.on || this.inWorkshop) return;
+    if (this.#party || this.#morning) return;
+    const { look, ...rest } = this.#viewOf(plot);
+    this.#ramp = 0;
+    this.#aim.look.copy(look).add(TOWARDS_GATE);
+    Object.assign(this.#aim, rest, { far: 72, level: 0.36 });
+    if (place === null) this.#admired = this.#clock + ADMIRE;
+  }
+
   /** Shows what the player has built. */
   showPlots(plots: readonly PlotView[]): void {
     const ready = this.#another
@@ -370,8 +387,18 @@ export class LandStage {
           ({ plot, level }) =>
             level > 0 && level > (this.#plots.find((one) => one.plot === plot)?.level ?? 99),
         );
+    const sale = this.#sale;
+    const bought =
+      !this.#another &&
+      sale?.ready &&
+      !calmer() &&
+      plots.some(({ plot, kind }) => plot === sale.plot && kind === null);
     this.#plots = plots;
     this.#clearBoxes();
+    if (bought) {
+      this.#world.sell(sale.plot);
+      this.#watchFarewell(sale.plot);
+    }
     this.#world.showPlots(plots);
     for (const { plot, kind, level } of plots) {
       const high =
@@ -1073,6 +1100,10 @@ const clamp = (x: number, low: number, high: number) => Math.min(high, Math.max(
 export const dotOf = (camera: PerspectiveCamera, height: number) =>
   (2 * Math.tan((camera.fov * Math.PI) / 360)) / Math.max(height, 1);
 const SPOT = new Vector3();
+/** From the middle of a plot to where everybody leaves it. */
+const TOWARDS_GATE = new Vector3(0, -3, 6);
+/** Whether the player has asked the computer for less movement. */
+const calmer = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const UNDER = new Vector3();
 /** The middle of the land as a view from above sees it. */
 const WHOLE = new Vector3(-2, 20, -34);

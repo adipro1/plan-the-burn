@@ -30,6 +30,7 @@ export const ACTS = {
   despair: 10,
   mourn: 11,
   scope: 12,
+  walk: 13,
 } as const;
 export type Act = keyof typeof ACTS;
 
@@ -269,6 +270,10 @@ const HEAD = /* glsl */ `
       p.arm = vec2(1.9, 1.85); p.elbow = vec2(2.45); p.side = vec2(0.3); p.lean = 0.12 + 0.03 * sin(t); p.nod = -0.3;
     } else if (act < 11.5) {
       p.arm = vec2(0.22, 0.24); p.elbow = vec2(0.55); p.side = vec2(-0.2); p.lean = 0.06; p.nod = -0.55;
+    } else if (act > 12.5) {
+      float beat = lifeTime * 9.5 + who.x * 9.0;
+      p.hip = 0.5 * vec2(sin(beat), -sin(beat)); p.knee = 0.4 + 0.4 * vec2(cos(beat), -cos(beat));
+      p.arm = 0.5 * vec2(-sin(beat), sin(beat)); p.elbow = vec2(0.9); p.lean = 0.1; p.up = 0.04 * abs(cos(beat)) - 0.03;
     } else {
       p.hip = vec2(0.05); p.lean = 0.5; p.arm = vec2(0.6); p.elbow = vec2(1.2); p.nod = 0.35;
     }
@@ -520,6 +525,20 @@ export class LifePeople {
     this.group.visible = count > 0;
   }
 
+  /** Puts the first of them somewhere else, for a walk. */
+  moveFirst(x: number, y: number, z: number, turn: number, size: number): void {
+    if (this.count === 0) return;
+    TURN.setFromAxisAngle(UP, turn);
+    MATRIX.compose(AT.set(x, y, z), TURN, SIZE.setScalar(size));
+    const [fine] = this.#meshes;
+    const shadows = this.#meshes.at(-1);
+    for (const mesh of [fine, shadows]) {
+      if (!mesh) continue;
+      mesh.setMatrixAt(0, MATRIX);
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+  }
+
   get count(): number {
     return this.#meshes.at(-1)?.count ?? 0;
   }
@@ -542,5 +561,6 @@ export function lightPeople(against: number): void {
 const UP = new Vector3(0, 1, 0);
 const ONE = new Vector3(1, 1, 1);
 const AT = new Vector3();
+const SIZE = new Vector3();
 const TURN = new Quaternion();
 const MATRIX = new Matrix4();

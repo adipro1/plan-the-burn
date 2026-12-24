@@ -480,6 +480,10 @@ export class LifeView {
     this.#build();
   }
   #neighbour: Somebody | null = null;
+  /** The neighbour walks away. Nobody else is first in the list of people. */
+  walkNeighbour(x: number, y: number, z: number, turn: number, size: number): void {
+    if (this.#neighbour) this.#crew.moveFirst(x, y, z, turn, size);
+  }
 
   /** Dust flies up where a building has just grown. */
   land(at: readonly [x: number, y: number, z: number], half: readonly [number, number]): void {
