@@ -62,12 +62,12 @@ describe('what is celebrated', () => {
 
   it('is what two good flights open', () => {
     const { unlocks } = fresh(begun(), begun({ reports: flights(2) }));
-    expect(unlocks).toEqual(['larger', 'extras']);
+    expect(unlocks).toEqual(['larger', 'land', 'extras']);
   });
 
   it('is a neighbour who has seen enough, and each one only once', () => {
-    const young = start({ plots: 2 });
-    expect(fresh(young, begun()).unlocks).toEqual(['land']);
+    expect(fresh(start({ plots: 2 }), begun()).unlocks).toEqual([]);
+    expect(fresh(begun(), begun({ reports: flights(2) })).unlocks).toContain('land');
     const three = begun({ reports: flights(3) });
     // The next neighbour has seen enough already when the first one is gone.
     expect(fresh(three, { ...three, plots: 3 }).unlocks).toEqual(['land']);

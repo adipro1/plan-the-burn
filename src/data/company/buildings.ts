@@ -26,7 +26,7 @@ export const BUILDINGS: Readonly<Record<BuildingKind, Readonly<Record<Level, Bui
     3: { cost: 35, upkeep: 0.5, days: 180, room: 30_000 },
   },
   lab: {
-    1: { cost: 0.6, upkeep: 0.02, days: 30, room: 1 },
+    1: { cost: 0.6, upkeep: 0.02, days: 20, room: 1 },
     2: { cost: 2, upkeep: 0.05, days: 40, room: 2 },
     3: { cost: 25, upkeep: 0.5, days: 180, room: 3 },
   },
@@ -131,7 +131,7 @@ export const PLOT_ORDER: readonly number[] = [1, 2, 0, 3, 4, 5, 6, 7, 8, 9, 10, 
 /** Who owns the third to the twelfth plot. Each asks for more than the one before. */
 export const NEIGHBOURS: readonly Neighbour[] = [
   { key: 'shepherd', price: 1.2, needs: { kind: 'wins', count: 2 } },
-  { key: 'beekeeper', price: 1.2, needs: { kind: 'wins', count: 3 } },
+  { key: 'beekeeper', price: 1.8, needs: { kind: 'wins', count: 3 } },
   { key: 'teacher', price: 3, needs: { kind: 'technologies', count: 3 } },
   { key: 'builder', price: 5.5, needs: { kind: 'upgrades', count: 4 } },
   { key: 'gardener', price: 6, needs: { kind: 'chapter', count: 2 } },
