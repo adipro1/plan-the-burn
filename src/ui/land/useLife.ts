@@ -36,6 +36,7 @@ function craftInHall(company: Company): HallShown | null {
   return {
     body,
     parts,
+    pink: craft?.pink ?? false,
     cargo: contract !== undefined && findMission(contract.mission).cargo !== undefined,
   };
 }

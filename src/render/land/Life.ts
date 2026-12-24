@@ -29,6 +29,7 @@ import {
   bulbs,
   fair,
   fairSize,
+  flagPoles,
   flagsOf,
   lifeProps,
 } from './LifeProps.ts';
@@ -100,6 +101,7 @@ export class LifeView {
   readonly #fairs = new Map<number, Mesh>();
   #props: Mesh | null = null;
   #flags: Mesh | null = null;
+  #poles: Mesh | null = null;
   #lamps: Mesh | null = null;
   #cars: Mesh | null = null;
   #life: Life | null = null;
@@ -179,6 +181,9 @@ export class LifeView {
       if (this.#flags) letGo(this.#flags);
       this.#flags = flagMesh(life);
       if (this.#flags) this.group.add(this.#flags);
+      if (this.#poles) letGo(this.#poles);
+      this.#poles = meshOf(flagPoles(life), 'flag poles');
+      if (this.#poles) this.group.add(this.#poles);
       this.#board.visible = has('wall');
       this.#dish.visible = has('dish');
       this.#blimp.visible = has('blimp');

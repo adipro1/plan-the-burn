@@ -565,6 +565,7 @@ export class LandStage {
     this.#meter.add(ms, 'workshop');
     this.#detail.workshop.add(ms, 1, 4, this.#chip.ms);
     this.#resize();
+    this.workshop.setHour(useLand.getState().hour);
     this.#chip.begin();
     this.workshop.draw(this.#gl, this.#screen, seconds, this.#width, this.#height);
     this.#chip.end();

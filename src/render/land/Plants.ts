@@ -18,6 +18,7 @@ import {
   ZeroFactor,
 } from 'three';
 import { createRandom } from '../../sim/rng.ts';
+import { PATHS } from './LifeProps.ts';
 import { makeOutdoor, outdoor } from './outdoor.ts';
 
 /** Numbers of `land/trees.py`: how the pictures of the plants lie on their sheet. */
@@ -396,7 +397,10 @@ export function createPlants(
   const grass: number[] = [];
   for (let i = 0; i < data.length; i += 6) {
     if (data[i + 5] === GRASS) {
-      grass.push(i);
+      const [x, z] = [data[i] ?? 0, data[i + 2] ?? 0];
+      // Nothing grows through a way of gravel.
+      if (!PATHS.some(([px, pz, w, d]) => Math.abs(x - px) < w / 2 && Math.abs(z - pz) < d / 2))
+        grass.push(i);
       continue;
     }
     const name = [data[i] ?? 0, data[i + 2] ?? 0].map((v) => Math.round(v / FIELD)).join(' ');

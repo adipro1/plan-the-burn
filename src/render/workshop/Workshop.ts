@@ -38,6 +38,7 @@ export interface Shown {
   readonly body: string;
   readonly parts: Readonly<Record<string, string>>;
   readonly cargo: boolean;
+  readonly pink?: boolean;
 }
 
 const FIELD_OF_VIEW = 32;
@@ -116,6 +117,10 @@ export class Workshop {
 
   readonly #room = new Room();
   readonly #bits = new Bits();
+  /** The hour that its window shows. */
+  setHour(hour: number): void {
+    this.#room.setHour(hour);
+  }
   readonly #craft = new Group();
   readonly #inside = new Group();
   readonly #placed = new Map<string, Placed>();
@@ -205,11 +210,11 @@ export class Workshop {
   }
 
   /** Brings the satellite up to date. With `still`, everything is in its place at once. */
-  show({ body, parts, cargo }: Shown, still = false): void {
+  show({ body, parts, cargo, pink = false }: Shown, still = false): void {
     const kit = this.#kit;
     if (!kit) return;
     this.#moving = 1;
-    const bodyKey = `${body} ${String(parts['cover'])} ${String(cargo)}`;
+    const bodyKey = `${body} ${String(parts['cover'])} ${String(cargo)} ${String(pink)}`;
     if (bodyKey !== this.#bodyKey) {
       if (this.#bodyKey && !still) {
         this.#bodyScale = 1.07;
@@ -219,7 +224,7 @@ export class Workshop {
       this.#bodyKey = bodyKey;
       this.#body?.removeFromParent();
       this.#cargo?.removeFromParent();
-      const made = kit.body(body, parts['cover'] !== undefined);
+      const made = kit.body(body, parts['cover'] !== undefined, pink);
       this.#body = made.object;
       this.#door = made.door;
       this.#cargo = cargo ? kit.cargo() : null;

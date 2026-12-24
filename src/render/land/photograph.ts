@@ -1,5 +1,6 @@
 import { ACESFilmicToneMapping, PerspectiveCamera, WebGLRenderer } from 'three';
-import { PLOTS } from '../../data/land.ts';
+import { PAD, PLOTS } from '../../data/land.ts';
+import { LaunchView } from './LaunchView.ts';
 import { Screen } from './Screen.ts';
 import type { PlotView } from './Site.ts';
 import { NOTHING } from './Life.ts';
@@ -63,6 +64,23 @@ export class LandPhotos {
     gl.render(world.scene, camera);
     this.#screen.end(gl);
     return this.canvas.toDataURL('image/webp', 0.86);
+  }
+
+  /** The launch pad with its rocket. */
+  async pad(size: readonly [number, number]): Promise<string> {
+    const launch = new LaunchView(this.world);
+    await launch.load(this.gl);
+    const [x, z] = PAD.at;
+    launch.rest(this.camera);
+    const shoot = (time: number) =>
+      this.take([x - 118, PAD.level + 26, z + 172], [x + 4, PAD.level + 25, z], {
+        size,
+        fov: 23,
+        hour: 8.6,
+        time,
+      });
+    shoot(900);
+    return shoot(905);
   }
 
   /** A building alone on one of the first plots. */

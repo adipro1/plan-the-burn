@@ -131,10 +131,14 @@ const RED = 0xd8432f;
 /** The open bay for the battery, in the lower half of the front. */
 const BAY = { x: 0.56, y: 0.33, z: 0.29, wide: 0.44, high: 0.44, deep: 0.12 } as const;
 
+/** What pink paint covers when a sweet company pays for it. */
+const PAINTED = ['craft paint', 'calm silver foil', 'calm gold foil'] as const;
+
 type Look =
   | 'gold foil'
   | 'silver foil'
   | 'calm silver foil'
+  | 'calm pink'
   | 'calm gold foil'
   | 'craft paint'
   | 'carbon'
@@ -492,13 +496,17 @@ export class SatelliteKit {
   }
 
   /** The empty body. Insulating foil makes it gold, and the light frame shows its black bones. */
-  body(key: string, foil: boolean): BodyModel {
+  body(key: string, foil: boolean, pink = false): BodyModel {
     const object = new Group();
     const meshes = this.#meshes('body', () => this.#cuts.get('body') ?? {});
     if (foil)
       for (const mesh of meshes)
         if (mesh.material === this.material('calm silver foil'))
           mesh.material = this.material('calm gold foil');
+    if (pink)
+      for (const mesh of meshes)
+        if (PAINTED.some((look) => mesh.material === this.material(look)))
+          mesh.material = this.material('calm pink');
     const x = bx + deep / 2;
     const bay = this.#meshes('bay', () => ({
       carbon: [box([0.01, high, wide], [bx + 0.006, by, bz], 0x9fb4d0)],

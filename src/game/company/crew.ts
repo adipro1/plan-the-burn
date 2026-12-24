@@ -139,6 +139,9 @@ export function choose(choice: 0 | 1): Change {
     crew.moment = null;
     crew.next = company.day + REST + Math.floor(roll(company) * MORE_REST);
     if (chosen.now) apply(company, chosen.now);
+    if (moment.key === 'pink' && choice === 0)
+      for (const craft of company.crafts)
+        if (craft.stage === 'parts' || craft.stage === 'assembly') craft.pink = true;
     const end: MomentEnd = { ...moment, choice, end: draw(company, chosen.ends) };
     if (chosen.after) {
       crew.open.push(end);

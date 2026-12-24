@@ -17,6 +17,7 @@ const LOOKS: Record<
   // The player's satellite is seen from close by, where deep creases would only flicker.
   'calm gold foil': [0xffb84a, 0.21, 0.88, 0, 1],
   'calm silver foil': [0xfbf8f2, 0.2, 0.8, 0, 1],
+  'calm pink': [0xf0609c, 0.36, 0.3, 0, 1],
   'craft paint': [0xf0efea, 0.45, 0, 0.006, 1],
   carbon: [0x17171a, 0.5, 0, 0.03, 5],
   steel: [0xa5a39e, 0.34, 1, 0.04, 3],
@@ -112,7 +113,7 @@ export function craftMaterial(name: string, folds: Texture | null): MeshStandard
     vertexColors: true,
   });
   // Thin foil throws back almost all light, more than the soft picture of the room holds.
-  if (name.startsWith('calm')) material.envMapIntensity = 1.75;
+  if (name.startsWith('calm')) material.envMapIntensity = name === 'calm pink' ? 1 : 1.75;
   if (name === 'bell inside') material.side = BackSide;
   // Creases in the foil and small unevenness in the paint, from the noise picture.
   material.onBeforeCompile = (shader) => {
@@ -152,6 +153,6 @@ export function craftMaterial(name: string, folds: Texture | null): MeshStandard
           ${name === 'bell' ? BELL_TUBES : name === 'solar cells' ? CELLS : name.startsWith('calm') ? CRINKLED : name.endsWith('foil') ? FOIL_CREASES : ''}`,
       );
   };
-  material.customProgramCacheKey = () => name;
+  material.customProgramCacheKey = () => (name.startsWith('calm') ? 'calm' : name);
   return material;
 }

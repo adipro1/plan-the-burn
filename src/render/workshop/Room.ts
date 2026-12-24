@@ -11,6 +11,7 @@ import {
   Group,
   HemisphereLight,
   LatheGeometry,
+  MathUtils,
   Matrix4,
   Mesh,
   MeshBasicMaterial,
@@ -29,6 +30,7 @@ import {
 } from 'three';
 import { craftMaterial } from '../craftMaterials.ts';
 import { loadPicture } from '../land/load.ts';
+import { sunAt } from '../land/light.ts';
 import { addGlow } from '../land/outdoor.ts';
 
 /** The room and the place of its camera, m, as in land/workshop.py. */
@@ -62,6 +64,8 @@ export class Room {
         picture: { value: null },
         from: { value: new Matrix4() },
         light: { value: new Color(1, 1, 1) },
+        outside: { value: new Color(1, 1, 1) },
+        dark: { value: 0 },
       },
       vertexShader: /* glsl */ `
         uniform mat4 from;
@@ -73,9 +77,23 @@ export class Room {
       fragmentShader: /* glsl */ `
         uniform sampler2D picture;
         uniform vec3 light;
+        uniform vec3 outside;
+        uniform float dark;
         varying vec4 at;
         void main() {
-          gl_FragColor = vec4(texture2D(picture, at.xy / at.w * 0.5 + 0.5).rgb * light, 1.0);
+          vec2 uv = at.xy / at.w * 0.5 + 0.5;
+          vec3 seen = texture2D(picture, uv).rgb;
+          // The window shows the hour of the day, the room itself is always lit.
+          vec2 pane = min(uv - vec2(0.5414, 0.429), vec2(0.8039, 0.683) - uv);
+          vec2 bars = vec2(abs(uv.x - 0.62815) - 0.0024, abs(uv.x - 0.71795) - 0.0024);
+          float glass = step(0.0, min(min(pane.x, pane.y), min(bars.x, bars.y)));
+          if (glass > 0.5 && at.w > 0.0) {
+            seen *= outside;
+            // The rocket on the pad stands in floodlight.
+            vec2 pad = (uv - vec2(0.682, 0.51)) * vec2(1.78, 1.0);
+            seen += dark * vec3(0.30, 0.23, 0.14) * exp(-dot(pad, pad) * 420.0);
+          }
+          gl_FragColor = vec4(seen * light, 1.0);
           #include <colorspace_fragment>
         }`,
       side: DoubleSide,
@@ -105,6 +123,19 @@ export class Room {
     this.#light();
     this.#stand();
     this.#makeLamps();
+  }
+
+  /** What the window shows: the hour of the day on the land. */
+  setHour(hour: number): void {
+    const height = sunAt(hour).y;
+    const day = MathUtils.smoothstep(height, -0.1, 0.3);
+    const low = Math.max(0, 1 - Math.abs(height - 0.06) / 0.2);
+    const { outside, dark } = this.#walls.uniforms;
+    (outside?.value as Color)
+      .setRGB(0.035, 0.05, 0.1)
+      .lerp(new Color(1, 1, 1), day)
+      .lerp(new Color(0.95, 0.56, 0.38), low * 0.75);
+    if (dark) dark.value = 1 - MathUtils.smoothstep(height, -0.12, 0.08);
   }
 
   /** What shiny parts mirror. The lamps get back the light that a picture cannot hold. */

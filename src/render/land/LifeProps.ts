@@ -79,6 +79,17 @@ function flowers(kit: Kit, x: number, z: number, w: number, d: number, seed: num
     }
 }
 
+/** Where grass must not grow through a way: middle and size, m on the land. */
+export const PATHS: readonly (readonly [x: number, z: number, w: number, d: number])[] = [
+  [-28, 55.2, 17, 4.6],
+  [-16.4, 50.6, 24.8, 1.9],
+  [-20.6, 52.2, 1.8, 2.4],
+  [39.5, 58.4, 13, 7],
+  [27, 51.2, 47, 3.4],
+  [57, 55.2, 15, 9.8],
+  [8.9, 10.6, 11, 2.4],
+];
+
 /** A way of pale gravel with a soft edge. */
 const path = (kit: Kit, x: number, z: number, w: number, d: number) =>
   kit.box([x, -0.2, z], [w, 0.225, d], 'gravel', { open: 1.75 });
@@ -132,6 +143,10 @@ const GROWN: Readonly<Record<Growth, (kit: Kit, life: Life) => void>> = {
   },
   /** The board for the patches. The picture on it is a mesh of its own. */
   wall(kit) {
+    put(kit, [0, 0]);
+    // From the lane to the wall, so that nobody has to cross the wet grass.
+    path(kit, -16.4, 50.6, 24.8, 1.9);
+    path(kit, -20.6, 52.2, 1.8, 2.4);
     put(kit, LIFE_SPOTS.wall);
     path(kit, 0, 2.6, 17, 4.6);
     for (const x of [-7.1, -2.4, 2.4, 7.1]) {
@@ -150,11 +165,6 @@ const GROWN: Readonly<Record<Growth, (kit: Kit, life: Life) => void>> = {
         .tilted([x, 6.1, 0.95], [1.3, 0.1, 0.24], 'dark', 0.5);
     for (let x = -7.2; x <= 7.3; x += 0.9)
       kit.bush([x, 0, 0.72], 0.42, x % 1.8 > 0 ? 'leaf' : 'hedge');
-    // Poles for three more flags behind it.
-    for (const x of FLAGS) {
-      kit.tube([x, 0, -2.6], 0.07, 9.6, 'white', { top: 0.035, sides: 10 });
-      kit.ball([x, 9.66, -2.6], 0.1, 'foil', { sides: 8 });
-    }
   },
   coffee(kit) {
     put(kit, LIFE_SPOTS.coffee, -0.08);
@@ -232,7 +242,6 @@ const GROWN: Readonly<Record<Growth, (kit: Kit, life: Life) => void>> = {
     }
     flowers(kit, -18.6, 57, 1.4, 6, 21);
     // The way to the lawns in the front.
-    path(kit, -17.5, 50.6, 27, 1.9);
     path(kit, 27, 50.6, 46, 1.9);
   },
   /** The foot of the great dish. What turns is a mesh of its own. */
@@ -492,6 +501,17 @@ export const flagsOf = (life: Life): readonly (readonly [x: number, z: number, k
   return FLAGS.map((dx, i) => [x + dx, z - 2.6, i % 2] as const);
 };
 
+/** Poles for the added flags. They are always drawn: without them the flags would float far off. */
+export function flagPoles(life: Life): Kit {
+  const kit = new Kit();
+  for (const [x, z] of flagsOf(life)) {
+    put(kit, [x, z]);
+    kit.tube([0, 0, 0], 0.07, 9.6, 'white', { top: 0.035, sides: 8 });
+    kit.ball([0, 9.66, 0], 0.1, 'foil', { sides: 6 });
+  }
+  return kit;
+}
+
 /** What was left of the first loss, on show, with a small sign. Nobody hides it here. */
 function wreck(kit: Kit): void {
   put(kit, LIFE_SPOTS.wreck, 0.3);
@@ -583,7 +603,7 @@ export function lifeProps(life: Life): Kit {
   }
   if (life.bicycles > 0) {
     put(kit, [0, 0]);
-    path(kit, 11.6, 10.6, 5.6, 2.4);
+    path(kit, 8.9, 10.6, 11, 2.4);
     const looks = ['red', 'sky', 'yellow', 'green'] as const;
     for (let i = 0; i < life.bicycles; i++) {
       const x = 9.3 + i * 0.66;

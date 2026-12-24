@@ -207,7 +207,7 @@ export class Launcher {
     this.#wings = parts.flatMap(({ wings }) => wings);
     this.#satellite.clear();
     this.#satellite.add(
-      kit.body(body, design.includes('insulating-foil')).object,
+      kit.body(body, design.includes('insulating-foil'), design.includes('pink')).object,
       ...parts.map(({ object }) => object),
       ...(cargo ? [kit.cargo()] : []),
     );

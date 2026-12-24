@@ -9,6 +9,7 @@ export interface HallShown {
   readonly body: string;
   readonly parts: Readonly<Record<string, string>>;
   readonly cargo: boolean;
+  readonly pink?: boolean;
 }
 
 /** The top of the stand in the clean tent, m from the middle of the hall. */
@@ -48,7 +49,7 @@ export class HallCraft {
     this.group.clear();
     if (!craft) return;
     const body = craft.body in BODIES ? craft.body : 'small-satellite';
-    const made = this.#kit.body(body, craft.parts['cover'] !== undefined);
+    const made = this.#kit.body(body, craft.parts['cover'] !== undefined, craft.pink);
     made.door.visible = craft.parts['battery'] === undefined;
     this.group.add(made.object);
     if (craft.cargo) this.group.add(this.#kit.cargo());
