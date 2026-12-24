@@ -56,7 +56,7 @@ const width = (company: Company) => {
   const [low, high] = successRange(company, craftOf(company));
   return high - low;
 };
-const centre = { id: 902, kind: 'tests', plot: 1, level: 3, works: null } as const;
+const centre = { id: 902, kind: 'tests', plot: 1, level: 1, works: null } as const;
 
 const stages = (company: Company) => company.crafts.map((craft) => craft.stage).toSorted();
 

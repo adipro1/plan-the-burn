@@ -17,22 +17,22 @@ export interface BuildingLevel {
 export const BUILDINGS: Readonly<Record<BuildingKind, Readonly<Record<Level, BuildingLevel>>>> = {
   office: {
     1: { cost: 0.5, upkeep: 0.01, days: 20, room: 12 },
-    2: { cost: 2.4, upkeep: 0.04, days: 45, room: 40 },
+    2: { cost: 2, upkeep: 0.035, days: 40, room: 40 },
     3: { cost: 10, upkeep: 0.15, days: 150, room: 150 },
   },
   hall: {
     1: { cost: 1.5, upkeep: 0.03, days: 15, room: 500 },
-    2: { cost: 5, upkeep: 0.1, days: 60, room: 5000 },
+    2: { cost: 6, upkeep: 0.1, days: 60, room: 5000 },
     3: { cost: 35, upkeep: 0.5, days: 180, room: 30_000 },
   },
   lab: {
     1: { cost: 0.8, upkeep: 0.025, days: 30, room: 1 },
-    2: { cost: 2, upkeep: 0.06, days: 45, room: 2 },
+    2: { cost: 2, upkeep: 0.05, days: 40, room: 2 },
     3: { cost: 25, upkeep: 0.5, days: 180, room: 3 },
   },
   tests: {
     1: { cost: 0.9, upkeep: 0.025, days: 25, room: 1 },
-    2: { cost: 2.5, upkeep: 0.06, days: 45, room: 2 },
+    2: { cost: 1.8, upkeep: 0.045, days: 40, room: 2 },
     3: { cost: 15, upkeep: 0.3, days: 150, room: 3 },
   },
   warehouse: {
@@ -84,7 +84,7 @@ export interface Perks {
 }
 export const PERKS: { readonly [K in keyof Perks]: Readonly<Record<Level, Perks[K]>> } = {
   /** Assembly. */
-  hall: { 1: { crafts: 1, pace: 1 }, 2: { crafts: 2, pace: 1.3 }, 3: { crafts: 3, pace: 1.6 } },
+  hall: { 1: { crafts: 1, pace: 1 }, 2: { crafts: 2, pace: 1.15 }, 3: { crafts: 3, pace: 1.4 } },
   /** How fast people get tired, and the pay of new jobs: clients like a good address. */
   office: {
     1: { strain: 1, pay: 1 },
@@ -92,9 +92,9 @@ export const PERKS: { readonly [K in keyof Perks]: Readonly<Record<Level, Perks[
     3: { strain: 0.5, pay: 1.12 },
   },
   /** Research. */
-  lab: { 1: { pace: 1 }, 2: { pace: 1.35 }, 3: { pace: 1.7 } },
+  lab: { 1: { pace: 1 }, 2: { pace: 1.4 }, 3: { pace: 1.8 } },
   /** Price of a test, and its days. */
-  tests: { 1: { price: 1, days: 1 }, 2: { price: 0.6, days: 0.7 }, 3: { price: 0.4, days: 0.5 } },
+  tests: { 1: { price: 1, days: 1 }, 2: { price: 0.5, days: 0.5 }, 3: { price: 0.3, days: 0.35 } },
   /** Price of parts bought in bulk, and days until they are here. */
   warehouse: {
     1: { parts: 0.94, days: 1 },
@@ -133,7 +133,7 @@ export const NEIGHBOURS: readonly Neighbour[] = [
   { key: 'shepherd', price: 0.7, needs: { kind: 'wins', count: 1 } },
   { key: 'beekeeper', price: 1.6, needs: { kind: 'wins', count: 3 } },
   { key: 'teacher', price: 2.8, needs: { kind: 'technologies', count: 3 } },
-  { key: 'builder', price: 4.2, needs: { kind: 'upgrades', count: 2 } },
+  { key: 'builder', price: 5.5, needs: { kind: 'upgrades', count: 4 } },
   { key: 'gardener', price: 6, needs: { kind: 'chapter', count: 2 } },
   { key: 'fisherman', price: 8, needs: { kind: 'chapter', count: 2 } },
   { key: 'painter', price: 11, needs: { kind: 'chapter', count: 2 } },

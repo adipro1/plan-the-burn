@@ -502,7 +502,7 @@ function build(now: Now, style: Style, attempt: Attempt): void {
     if (
       free() === undefined &&
       offer?.ready &&
-      spare(now(), style) > offer.price + BUILDINGS[kind][1].cost + 0.5
+      spare(now(), style) > offer.price + BUILDINGS[kind][1].cost + 1.5
     )
       attempt(buyPlot());
     const plot = free();
@@ -522,7 +522,7 @@ function build(now: Now, style: Style, attempt: Attempt): void {
     large &&
     !levelLocked(now(), 2) &&
     now().buildings.every(({ works }) => works === null) &&
-    spare(now(), style) > BUILDINGS[large.kind][2].cost + 1.5
+    spare(now(), style) > BUILDINGS[large.kind][2].cost + 2.5
   )
     attempt(upgrade(large.id));
   const next = style.extras.find((kind) => !has(kind));

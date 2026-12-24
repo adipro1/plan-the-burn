@@ -29,6 +29,8 @@ export function readSave(text: string | null): Save | null {
     if (company.crew !== undefined && !isCrew(company.crew)) delete company.crew;
     if (company.aunt !== undefined && !(isNumber(company.aunt) && company.aunt >= 0))
       delete company.aunt;
+    if (company.skips !== undefined && !(isNumber(company.skips) && company.skips >= 0))
+      delete company.skips;
     return { company, seen };
   } catch {
     return null;

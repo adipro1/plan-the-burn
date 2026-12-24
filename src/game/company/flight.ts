@@ -40,7 +40,7 @@ const LOST_DATA = 0.4;
 export const SILENCE_FAME = -0.05;
 
 /** Everybody also heard when nobody had tested what was lost. */
-export const UNTESTED_FAME = -0.04;
+export const UNTESTED_FAME = -0.1;
 
 /** Day of the next shared rocket that a craft can still catch. */
 export function nextRocket(company: Pick<Company, 'day' | 'extras'>): number {
