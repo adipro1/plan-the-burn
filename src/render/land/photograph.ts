@@ -59,7 +59,7 @@ export class LandPhotos {
     gl.toneMappingExposure = (0.5 + 1.8 * (1 - day) ** 2) * dim;
     world.setHour(hour);
     world.setShadowPlace(camera.position.clone().set(...look), reach);
-    world.update(gl, time, eye[1]);
+    world.update(gl, time, camera.position);
     this.#screen.begin(gl, false);
     gl.render(world.scene, camera);
     this.#screen.end(gl);

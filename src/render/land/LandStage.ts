@@ -142,7 +142,7 @@ export class LandStage {
     await this.#world.load(gl);
     step(0.45);
     this.#world.setHour(LAUNCH_HOUR);
-    this.#world.update(gl, 0, 100);
+    this.#world.update(gl, 0, this.#camera.position);
     await this.#launch.load(gl);
     step(0.68);
     await this.workshop.load(gl, this.#screen);
@@ -572,7 +572,12 @@ export class LandStage {
     this.#world.setHour(this.#hour);
     this.#aimShadows();
     this.#launch.rest(camera);
-    this.#world.update(gl, this.#clock, camera.position.y);
+    this.#world.update(
+      gl,
+      this.#clock,
+      camera.position,
+      dotOf(camera, this.#screen.drawn(false)[1]),
+    );
     this.#screen.begin(gl, false);
     gl.render(this.#world.scene, camera);
     this.#screen.end(gl);
@@ -771,5 +776,8 @@ const slowText = (meter: FrameMeter) =>
     );
 const step = (progress: number) => useLand.setState({ progress });
 const clamp = (x: number, low: number, high: number) => Math.min(high, Math.max(low, x));
+/** How wide one dot of the picture is one metre away from the camera, m. */
+export const dotOf = (camera: PerspectiveCamera, height: number) =>
+  (2 * Math.tan((camera.fov * Math.PI) / 360)) / Math.max(height, 1);
 const SPOT = new Vector3();
 const SUN = new Vector3();

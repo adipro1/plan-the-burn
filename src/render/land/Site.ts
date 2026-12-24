@@ -10,6 +10,7 @@ import {
 } from 'three';
 import { HOME, LAND, PLOTS, PLOT_SIZE } from '../../data/land.ts';
 import type { BuildingKind } from '../../game/company/state.ts';
+import { detail } from './far.ts';
 import type { Life } from '../../game/company/life.ts';
 import {
   buildingSite,
@@ -77,6 +78,7 @@ export class Site {
     const wanted = JSON.stringify(plots);
     if (wanted === this.#shown) return false;
     this.#shown = wanted;
+    for (const old of this.#plain.children) if (old instanceof Mesh) detail.remove(old);
     this.#plain.clear();
     this.#moving = [];
     this.chimneys = [];
@@ -119,6 +121,7 @@ export class Site {
         this.#moving.push({ part, share: 0 });
       }
       this.#plain.add(model);
+      detail.add(model);
     }
     return true;
   }

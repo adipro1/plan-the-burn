@@ -244,7 +244,9 @@ export class Launcher {
     rocket.rotation.set(0, 0, -s.lean);
     this.#upper.position.set(0, UPPER_AT, 0);
     this.#upper.visible = true;
-    if (this.#stage) this.#stage.visible = true;
+    // What is still inside the rocket need not be drawn.
+    if (this.#stage) this.#stage.visible = t > events.boosterCutoff - 2;
+    this.#satellite.visible = t > events.fairing - 0.5;
     // Irregular, as an engine that gets too little fuel.
     const [roughFrom, roughTo] = mishap.rough;
     const cough =

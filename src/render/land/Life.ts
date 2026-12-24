@@ -32,6 +32,7 @@ import {
   flagsOf,
   lifeProps,
 } from './LifeProps.ts';
+import { detail } from './far.ts';
 import { LifeShow } from './LifeShow.ts';
 import { makeOutdoor, outdoor } from './outdoor.ts';
 import { createRandom } from '../../sim/rng.ts';
@@ -166,9 +167,15 @@ export class LifeView {
     const shown = [life.grown.length, life.wreck, life.cars, life.bicycles].join(' ');
     if (shown !== this.#shown) {
       this.#shown = shown;
-      if (this.#props) letGo(this.#props);
+      if (this.#props) {
+        detail.remove(this.#props);
+        letGo(this.#props);
+      }
       this.#props = meshOf(lifeProps(life), 'life');
-      if (this.#props) this.group.add(this.#props);
+      if (this.#props) {
+        this.group.add(this.#props);
+        detail.add(this.#props);
+      }
       if (this.#flags) letGo(this.#flags);
       this.#flags = flagMesh(life);
       if (this.#flags) this.group.add(this.#flags);
@@ -188,9 +195,15 @@ export class LifeView {
     const parked = String(life.cars);
     if (parked !== this.#carsFor) {
       this.#carsFor = parked;
-      if (this.#cars) letGo(this.#cars);
+      if (this.#cars) {
+        detail.remove(this.#cars);
+        letGo(this.#cars);
+      }
       this.#cars = this.#parkCars(life.cars);
-      if (this.#cars) this.group.add(this.#cars);
+      if (this.#cars) {
+        this.group.add(this.#cars);
+        detail.add(this.#cars);
+      }
       this.changed = true;
     }
     const working = JSON.stringify([

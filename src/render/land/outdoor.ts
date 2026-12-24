@@ -79,14 +79,22 @@ const SHADOW = /* glsl */ `
     s += w2.x * w2.y * texture(map, vec3(base + o2, at.z));
     return s / 144.0;
   }
+  // One read that mixes four spots. Enough for leaves, and for everything far away.
+  float plainShadow(sampler2DShadow map, vec3 at) { return texture(map, at); }
   float landShadow() {
+    #ifdef PLAIN_SHADOW
+      bool plain = true;
+    #else
+      vec3 fromEye = onLand - cameraPosition;
+      bool plain = dot(fromEye, fromEye) > 40000.0;
+    #endif
     vec3 near = vDirectionalShadowCoord[0].xyz;
     vec2 rim = abs(near.xy - 0.5) * 2.0;
     float out_ = smoothstep(0.86, 0.98, max(rim.x, rim.y));
     float shadow = 1.0;
     if (out_ < 1.0 && near.z < 1.0) {
       near.z += directionalLightShadows[0].shadowBias;
-      shadow = softShadow(directionalShadowMap[0], directionalLightShadows[0].shadowMapSize.x, near);
+      shadow = plain ? plainShadow(directionalShadowMap[0], near) : softShadow(directionalShadowMap[0], directionalLightShadows[0].shadowMapSize.x, near);
     }
     if (out_ > 0.0) {
       vec3 far = vDirectionalShadowCoord[1].xyz;
@@ -94,7 +102,7 @@ const SHADOW = /* glsl */ `
       float wide = 1.0;
       if (max(edge.x, edge.y) < 0.5 && far.z < 1.0) {
         far.z += directionalLightShadows[1].shadowBias;
-        wide = softShadow(directionalShadowMap[1], directionalLightShadows[1].shadowMapSize.x, far);
+        wide = plain ? plainShadow(directionalShadowMap[1], far) : softShadow(directionalShadowMap[1], directionalLightShadows[1].shadowMapSize.x, far);
       }
       shadow = mix(shadow, wide, out_);
     }
@@ -122,6 +130,7 @@ const LIGHTS = ShaderChunk.lights_fragment_begin.replace(
 const HEAD = /* glsl */ `
   ${SKY_LOOKUP}
   ${GLOW}
+  varying vec3 onLand;
   ${SHADOW}
   uniform sampler2D detailMap;
   uniform float hazeAmount;
@@ -132,7 +141,6 @@ const HEAD = /* glsl */ `
   uniform sampler2D groundLight;
   uniform vec3 fireAt;
   uniform vec3 fireColor;
-  varying vec3 onLand;
   // Light of the engines, on the sides that face them.
   vec3 fireLight(vec3 side) {
     if (fireColor.r <= 0.0) return vec3(0.0);

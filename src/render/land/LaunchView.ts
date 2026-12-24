@@ -9,6 +9,7 @@ import {
   Scene,
   ShaderMaterial,
   SphereGeometry,
+  type Object3D,
   type Texture,
   Vector3,
   type WebGLRenderer,
@@ -22,6 +23,7 @@ import { Blast, MOST_CLOUDS } from './Blast.ts';
 import { type Mishap, Launcher, NO_MISHAP, PAD_FOOT } from './Launcher.ts';
 import { type Fate, QUIET, TENSE, isBlast, lossAt, troubleAt } from './fate.ts';
 import { Planet } from './Planet.ts';
+import { farCopy } from './far.ts';
 import { Puffs } from './Puffs.ts';
 import { Smoke } from './Smoke.ts';
 import { MOVING_LAYER, type World } from './World.ts';
@@ -88,6 +90,8 @@ export class LaunchView {
   #resting = false;
   /** The booster and the shells are far away. */
   #alone = false;
+  #farPad: Object3D | null = null;
+  #farRocket: Object3D | null = null;
   readonly #at = new Vector3();
   readonly #nose = new Vector3();
   readonly #latitude = LOOK_TEST_FLIGHT.latitude;
@@ -229,6 +233,12 @@ export class LaunchView {
     this.#clouds = new Clouds({ a: cloudsA, b: cloudsB }, light);
     this.#world.scene.add(this.#clouds.mesh, this.#smokePuffs.mesh);
     this.#world.land.add(this.launcher.pad);
+    // How the pad looks from the player's land, with and without the rocket.
+    this.launcher.pose(-60, this.state(0), this.ascent, 0, 0);
+    this.launcher.rocket.position.copy(PAD_FOOT);
+    this.#farPad = farCopy([this.launcher.pad], 0.7);
+    this.#farRocket = farCopy([this.launcher.rocket], 0.6);
+    this.#world.land.add(this.#farPad, this.#farRocket);
     // Their shadows are drawn anew while the arms swing and the rocket rises.
     for (const things of [this.launcher.pad, this.launcher.rocket])
       things.traverse((part) => part.layers.enable(MOVING_LAYER));
@@ -285,6 +295,9 @@ export class LaunchView {
   /** The rocket stands on its pad, far away, while the player looks at the land. */
   rest(camera: PerspectiveCamera): void {
     this.#clouds?.sort(camera.position);
+    const far = this.#showFar(camera.position);
+    this.launcher.rocket.visible = !far;
+    if (this.#farRocket) this.#farRocket.visible = far;
     if (this.#resting) return;
     this.#resting = true;
     const state = this.state(0);
@@ -298,9 +311,19 @@ export class LaunchView {
     this.#smokeTime = Number.NaN;
   }
 
+  /** From more than a kilometre away one light copy stands for the whole pad. */
+  #showFar(eye: Vector3): boolean {
+    const far = Math.hypot(eye.x - PAD.at[0], eye.z - PAD.at[1]) > 1300;
+    this.launcher.pad.visible = !far;
+    if (this.#farPad) this.#farPad.visible = far;
+    return far;
+  }
+
   /** Draws one moment of the launch. `time` is a clock for everything that only flickers. */
   draw(gl: WebGLRenderer, now: number, time: number, aspect: number): void {
     this.#resting = false;
+    this.launcher.rocket.visible = true;
+    if (this.#farRocket) this.#farRocket.visible = false;
     const { shot, share } = this.shot(now);
     const t = this.moment(now);
     const state = this.state(t);
@@ -428,8 +451,9 @@ export class LaunchView {
     else if (shot.crowd) world.setShadowPlace(GUESTS, 50);
     else world.setShadowPlace(world.landMiddle, 100);
     world.against = shot.crowd ? 1 : 0;
+    this.#showFar(camera.position);
     if (close && height < 200) world.redrawShadows();
-    world.update(gl, time, camera.position.y);
+    world.update(gl, time, camera.position);
     gl.render(world.scene, camera);
   }
 
