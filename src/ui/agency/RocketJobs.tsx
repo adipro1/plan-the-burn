@@ -19,7 +19,6 @@ export function RocketJobs() {
   const step = nextStep(company);
   return (
     <>
-      <JourneyCloth />
       <Heading>{text.job.heading}</Heading>
       <ul className="mb-6">
         {jobs.map((key) => {
@@ -35,7 +34,9 @@ export function RocketJobs() {
                 <div className="min-w-0 flex-1">
                   <p className="flex justify-between gap-3 text-lg leading-tight font-medium">
                     <span>{words.name}</span>
-                    <span className="text-xl text-foil">{million(taskOf(company, key).pay)}</span>
+                    <span className="text-xl whitespace-nowrap text-foil">
+                      {million(taskOf(company, key).pay)}
+                    </span>
                   </p>
                   <p className="text-sm text-muted">{words.client}</p>
                   <p className="mt-1">{words.text}</p>
@@ -55,6 +56,7 @@ export function RocketJobs() {
           );
         })}
       </ul>
+      <JourneyCloth />
     </>
   );
 }

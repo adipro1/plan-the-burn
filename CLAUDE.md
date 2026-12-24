@@ -14,6 +14,7 @@ Now: step 2, the rough game, reworked in the night of 24 December 2026: chapter 
 - `npm run balance` checks the jobs of the older game
 - Without Playwright's own browser: `CHROMIUM_PATH=/path/to/chromium npm run test:browser`. Set `PORT` when 4173 is taken. Build first, because these tests run the built game
 - `npm run chapter-one` plays chapter 1 of the new game automatically and prints the balance
+- `npm run chapter-two` goes on from there: launch pad, first own rockets, first job above 100 km
 - `npm run format` fixes formatting
 - Remaking the land files: see [README](README.md)
 

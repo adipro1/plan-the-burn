@@ -213,6 +213,9 @@ function duty(company: Company): Step {
   const flown = company.reports.length > 0;
   const rocket = finishedRocket(company);
   if (rocket) return rocket;
+  // It only takes a few days, and everybody walks along. Nothing else is worth missing it.
+  const { rocket: made } = hangarOf(company);
+  if (made?.stage === 'rolling') return { kind: 'wait', why: 'rolling' };
   const savings = savingsForPad(company);
   if (savings && savings.have >= savings.needed) return { kind: 'pad' };
   // Right after the first flight only the next job matters. Everything else can wait until then.
@@ -228,10 +231,13 @@ function duty(company: Company): Step {
   const ready = craftAt(company, 'ready');
   if (ready) return { kind: 'finish', craft: ready.id };
   if (levelOf(company, 'hall') === 0) return { kind: 'wait', why: 'works' };
+  // The first own rocket and a new try after a loss come before the next satellite: they are built
+  // beside it, so nobody waits longer. A rocket for a job can wait until the satellite is drawn.
+  const fly = nextRocketStep(company);
+  if (fly?.kind === 'rocket' && fly.why !== 'job') return fly;
   const job = openJobs(company)[0];
   if (job && !craftAt(company, 'parts', 'assembly', 'testing'))
     return { kind: 'design', contract: job.id };
-  const fly = nextRocketStep(company);
   if (fly) return fly;
   if (poor && !signed && openOffers(company).length > 0) return { kind: 'sign' };
   const wanted = has(company, 'office')
@@ -257,9 +263,7 @@ function duty(company: Company): Step {
     } else if (runningProjects(company).length === 0) return { kind: 'research' };
   }
   if (flown && !signed && openOffers(company).length > 0) return { kind: 'sign' };
-  const { rocket: made } = hangarOf(company);
   if (made?.stage === 'building') return { kind: 'wait', why: 'own-rocket' };
-  if (made?.stage === 'rolling') return { kind: 'wait', why: 'rolling' };
   if (craftAt(company, 'parts')) return { kind: 'wait', why: 'parts' };
   if (craftAt(company, 'assembly')) return { kind: 'wait', why: 'assembly' };
   if (craftAt(company, 'testing')) return { kind: 'wait', why: 'test' };

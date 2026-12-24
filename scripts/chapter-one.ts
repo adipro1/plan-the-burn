@@ -293,7 +293,7 @@ type Attempt = (change: Change) => boolean;
 type Now = () => Company;
 
 /** Everything a player does on one day. Every step looks at the company as it is by then. */
-function decide(now: Now, style: Style, attempt: Attempt): number {
+export function decide(now: Now, style: Style, attempt: Attempt): number {
   talk(now, style, attempt);
   if (style.curious && now().reports.length > 0 && whim(now(), 1) > 0.2) return 0;
   signJobs(now, style, attempt);
@@ -321,7 +321,7 @@ function whim(company: Pick<Company, 'day' | 'nextId'>, about: number): number {
 }
 
 /** Watches the coming launch and presses a button without knowing whether it is the right one. */
-function guess(now: Now, attempt: Attempt): void {
+export function guess(now: Now, attempt: Attempt): void {
   const flight = nextFlight(now());
   if (!flight || flight.day > now().day + 5 || !attempt(prepareFlight(flight.craft))) return;
   const plan = now().crafts.find(({ id }) => id === flight.craft)?.flight;

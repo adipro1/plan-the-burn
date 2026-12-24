@@ -93,10 +93,10 @@ export function WrenDrawing() {
         <text x="34" y="388">
           {text.courage[1]}
         </text>
-        <text x="596" y="548" textAnchor="end" className="opening-wren">
+        <text x="34" y="224" className="opening-wren">
           {text.name}
         </text>
-        <text x="596" y="506" textAnchor="end">
+        <text x="38" y="254">
           {text.mass(mass)}
         </text>
       </g>

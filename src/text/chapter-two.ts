@@ -48,10 +48,8 @@ export const chapterTwoText = {
     about: 'Flat, windy, and only gulls for neighbours. Your launch pad belongs there.',
     button: (price: string) => `Build the pad for ${price}`,
     place: 'On the headland by the sea. It takes no plot.',
-    saving: 'For your launch pad',
+    saving: (keep: string) => `Launch pad, and ${keep} to live on`,
     amount: (have: string, needed: string) => `${have} of ${needed}`,
-    why: (price: string, keep: string) =>
-      `${price} for the pad, ${keep} to live on. Jobs bring the rest.`,
   },
   rocket: {
     first: {
@@ -84,7 +82,7 @@ export const chapterTwoText = {
     button: 'Bring it to the pad',
   },
   launch: {
-    text: (name: string) => `${name} stands on the pad`,
+    text: (name: string) => `${name} is on the pad`,
     about: (price: string) => `Your rocket, your countdown. The crew at the pad costs ${price}.`,
     button: 'Launch',
   },

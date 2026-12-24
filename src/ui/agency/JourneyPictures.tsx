@@ -68,35 +68,95 @@ const earth = (
 const PICTURES: Readonly<Record<PictureName, Picture>> = {
   // The goals of chapter 2.
   'launch-pad': {
-    cloth: '#1d5f7a',
+    cloth: '#2a7f98',
     art: (
       <>
-        <path d="M0 74h100v26H0z" fill="#4fae6a" />
-        <path d="M22 74h56l6 10H16z" fill="#8d97a8" />
-        <path d="M64 24h7v50h-7zM50 30h15v4H50z" fill={RED} />
-        {rocket('translate(44 74) scale(.75)')}
+        <circle cx="26" cy="52" r="13" fill="#ffd98a" />
+        <path d="M0 58h100v12H0z" fill="#1c5b78" />
+        <path d="M14 62h9M30 65h8M12 67h6" stroke="#ffd98a" strokeWidth="1.300" />
+        <path d="M0 69c20-4 70-4 100 0v31H0z" fill="#4fae6a" />
+        <path d="M20 73h62l8 9H12z" fill="#aab3c0" />
+        <path d="M12 82h78v5H12z" fill="#77818f" />
+        {/* The tower holds the rocket until it may go. */}
+        <path d="M68 16v58M79 16v58" stroke={RED} strokeWidth="2.800" />
+        <path
+          d="M68 18l11 11-11 11 11 11-11 11 11 11M68 16h11"
+          stroke={RED}
+          strokeWidth="1.800"
+          fill="none"
+        />
+        <path d="M73.500 16V8" stroke={PALE} strokeWidth="1.400" />
+        <path d="M54 33h14v3.500H54zM54 53h14v3.500H54z" fill={RED} />
+        {rocket('translate(48 73) scale(.95)')}
+        <path
+          d="M24 82c0-7 8-9 12-5 3-4 9-4 11-1 4-3 10-2 11 2 5-2 10 0 10 4z"
+          fill="#fff"
+          opacity=".92"
+        />
       </>
     ),
   },
   'edge-of-space': {
-    cloth: '#123a6b',
+    cloth: '#142a5c',
     art: (
       <>
-        {stars([20, 26], [78, 20, 2], [84, 44], [28, 44])}
-        {earth}
-        {rocket('translate(50 60) scale(.7)')}
-        {flame('translate(50 61) scale(.7)')}
+        {stars([24, 22, 2], [80, 26, 1.4], [15, 44], [36, 12, 1.2], [86, 47, 1.2])}
+        {/* The air gets thinner and bluer, and then it ends. */}
+        <circle cx="50" cy="126" r="75" fill="#1f4f94" />
+        <circle cx="50" cy="126" r="67" fill="#3f8fd0" />
+        <circle cx="50" cy="126" r="59" fill="#8fcdf0" />
+        <circle cx="50" cy="126" r="52" fill="#4fae6a" />
+        <path
+          d="M0 78c12-14 30-25 50-25s38 11 50 25"
+          fill="none"
+          stroke={GOLD}
+          strokeWidth="2"
+          strokeDasharray="5 4"
+        />
+        <path
+          d="M34 90c1-14 5-25 12-34"
+          fill="none"
+          stroke="#fff"
+          strokeWidth="4"
+          opacity=".55"
+          strokeLinecap="round"
+        />
+        <g transform="rotate(16 52 48)">
+          {rocket('translate(52 52) scale(.72)')}
+          {flame('translate(52 54) scale(.62)')}
+        </g>
       </>
     ),
   },
   'own-orbit': {
-    cloth: '#24306b',
+    cloth: '#2b2f6e',
     art: (
       <>
-        {stars([20, 26], [82, 24, 2], [70, 14])}
-        <circle cx="50" cy="56" r="22" fill="#2f86c9" />
-        <path d="M16 66a38 14 -18 0 0 70-22" fill="none" stroke={GOLD} strokeWidth="2.500" />
-        {rocket('translate(84 52) rotate(48) scale(.45)')}
+        {stars([22, 24, 1.8], [40, 14, 1.2], [80, 76, 1.5], [16, 40, 1.1])}
+        <path
+          d="M22 72C8 58 60 14 84 28"
+          fill="none"
+          stroke={GOLD}
+          strokeWidth="2.200"
+          opacity=".55"
+        />
+        <circle cx="48" cy="56" r="24" fill="#2f86c9" />
+        <path
+          d="M31 47c5-7 14-6 17-2s9 1 10 7-7 5-11 10-12 4-15 0-6-9-1-15zM56 66c5-3 10-1 11 2s-6 7-9 6-6-6-2-8z"
+          fill="#4fae6a"
+        />
+        <path d="M48 32a24 24 0 010 48 34 34 0 000-48z" fill={INK} opacity=".28" />
+        <path
+          d="M22 72c12 12 52-8 60-30"
+          fill="none"
+          stroke={GOLD}
+          strokeWidth="2.800"
+          strokeLinecap="round"
+        />
+        <g transform="rotate(32 83 40)">
+          {rocket('translate(83 46) scale(.5)')}
+          {flame('translate(83 48) scale(.45)')}
+        </g>
       </>
     ),
   },
@@ -360,6 +420,10 @@ const PICTURES: Readonly<Record<PictureName, Picture>> = {
           />
           <circle cx="41" cy="49" r="3" fill="#24508c" />
           <circle cx="61" cy="49" r="3" fill="#24508c" />
+          {/* Somebody is just arriving. */}
+          <path d="M47 26h8l3 11H44z" fill={PALE} />
+          <path d="M51 26h4l3 11h-7z" fill="#000" opacity=".14" />
+          <path d="M44 37h14v4H44z" fill={RED} />
         </g>
       </>
     ),

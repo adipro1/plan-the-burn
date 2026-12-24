@@ -45,14 +45,14 @@ export function Savings() {
   const savings = savingsForPad(company);
   if (!savings || savings.have >= savings.needed) return null;
   const { have, needed } = savings;
-  const { cost } = BUILDINGS.pad[1];
+  const saving = text.saving(million(needed - BUILDINGS.pad[1].cost));
   return (
-    <div className="mt-3" title={text.why(million(cost), million(needed - cost))}>
+    <div className="mt-3">
       <p className="flex justify-between gap-3 text-sm font-semibold">
-        <span>{text.saving}</span>
+        <span>{saving}</span>
         <span className="text-foil">{text.amount(million(have), million(needed))}</span>
       </p>
-      <Bar value={have} most={needed} bad={false} label={text.saving} />
+      <Bar value={have} most={needed} bad={false} label={saving} />
     </div>
   );
 }

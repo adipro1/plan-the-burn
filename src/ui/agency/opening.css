@@ -65,7 +65,8 @@
   font-size: 17px;
 }
 .opening .opening-lines .opening-price {
-  font-size: 32px;
+  font-size: 30px;
+  text-wrap: balance;
   font-weight: 800;
 }
 .opening .opening-stamp text {
@@ -78,9 +79,14 @@
   font-style: italic;
 }
 .opening .opening-notes .opening-wren {
-  font-size: 62px;
+  font-size: 54px;
   font-weight: 800;
   font-stretch: 118%;
+}
+/* The table is the picture here, so Toni speaks a little more quietly than usual. */
+.agency .opening .guide h1,
+.agency .opening .guide h2 {
+  font-size: 32px;
 }
 .opening-skip {
   position: absolute;
