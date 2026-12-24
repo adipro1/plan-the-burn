@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { type ChapterState, chaptersOf, type GoalState } from '../../game/company/chapters.ts';
-import { nextStep } from '../../game/company/guide.ts';
+import { nextStep, rocketStep } from '../../game/company/guide.ts';
 import { chapterNow, nextGoal, placeOfGoal } from '../../game/company/journey.ts';
+import { chapterOf } from '../../game/company/rocket/hangar.ts';
+import type { Company } from '../../game/company/state.ts';
 import type { LandStage } from '../../render/land/LandStage.ts';
 import { canTurnPage } from '../../state/chapter.ts';
 import { open, runTime } from '../../state/agencyStore.ts';
@@ -13,7 +15,11 @@ import { Sign } from '../workshop/pieces.tsx';
 import { useRest } from './carry.ts';
 import { JourneyMap, leftOf, stateOf } from './JourneyMap.tsx';
 import { JourneyPatch } from './JourneyPictures.tsx';
-import { actionOf, SCREENS, useCompany } from './parts.tsx';
+import { actionOf, SCREENS, useCompany, wordsOf } from './parts.tsx';
+
+/** From chapter 2 on, the page speaks of what the chapter is about before any usual work. */
+const stepOfChapter = (company: Company) =>
+  (chapterOf(company) > 1 ? rocketStep(company) : null) ?? nextStep(company);
 
 /** The way from the field to Europa, with a ticket for the chapter that is chosen on it. */
 export function JourneyScreen({ stage }: { stage: LandStage }) {
@@ -35,7 +41,7 @@ export function JourneyScreen({ stage }: { stage: LandStage }) {
   }, []);
   const chapter = chapters.find(({ number }) => number === chosen);
   // The next goal stands out only if the golden button leads to it.
-  const to = SCREENS[nextStep(company).kind];
+  const to = SCREENS[stepOfChapter(company).kind];
   const left = chapter?.number === now ? leftOf(chapters, chapter) : null;
   return (
     <dialog
@@ -112,9 +118,17 @@ export const Treats = ({ chapter }: { chapter: ChapterState }) => (
 /** Leads to the same next step that Toni speaks of on the land, or to what comes after the chapter. */
 function Go({ chapter, onAhead }: { chapter: ChapterState; onAhead: () => void }) {
   const company = useCompany();
-  const action = actionOf(nextStep(company), company);
+  const step = stepOfChapter(company);
+  const action = actionOf(step, company);
+  // A satellite is not what this chapter is about, so the page says what the button means.
+  const usual = chapterOf(company) > 1 && rocketStep(company) === null;
   return (
     <div className="mt-4">
+      {chapter.state === 'now' && action && usual && (
+        <p className="mb-2 text-sm text-muted">
+          {chapterTwoText.meanwhile(wordsOf(step, company).text)}
+        </p>
+      )}
       {chapter.state === 'now' ? (
         action ? (
           <MainButton onClick={action.go}>{action.name}</MainButton>

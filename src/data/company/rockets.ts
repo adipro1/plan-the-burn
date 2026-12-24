@@ -583,6 +583,8 @@ export const ROCKET_JOBS: Readonly<Record<string, RocketJobInfo>> = {
 export const TEST_PAYLOAD = 60;
 /** Where space begins, km. */
 export const SPACE = 100;
+/** Higher than space stations fly, km. A bonus for whoever has done the first job. */
+export const ABOVE_STATIONS = 400;
 
 /** How long a rocket takes. */
 export const ROCKET_WORK = {

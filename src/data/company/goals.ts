@@ -1,3 +1,5 @@
+import { ABOVE_STATIONS } from './rockets.ts';
+
 /** Goals of the agency's good name. Each is reached once, and none of them has a deadline. */
 export interface Goal {
   /** What is counted. The rules know how. */
@@ -6,6 +8,8 @@ export interface Goal {
   /** M from admirers, and what people say about it for a year. */
   readonly money: number;
   readonly fame: number;
+  /** Nobody hears of it before this chapter. */
+  readonly chapter?: number;
 }
 export type Count =
   | 'wins'
@@ -19,7 +23,8 @@ export type Count =
   | 'heavy'
   | 'cases'
   | 'photos'
-  | 'milestone';
+  | 'milestone'
+  | 'height';
 
 export const GOALS: Readonly<Record<string, Goal>> = {
   'three-up': { counts: 'wins', needed: 3, money: 0, fame: 0.03 },
@@ -36,5 +41,6 @@ export const GOALS: Readonly<Record<string, Goal>> = {
   'mad-clients': { counts: 'bets', needed: 4, money: 0.8, fame: 0.05 },
   sewing: { counts: 'patches', needed: 15, money: 0.6, fame: 0.04 },
   'twenty-five': { counts: 'wins', needed: 25, money: 1, fame: 0.05 },
+  'above-stations': { counts: 'height', needed: ABOVE_STATIONS, money: 1, fame: 0.04, chapter: 2 },
   'full-wall': { counts: 'patches', needed: 28, money: 2, fame: 0.06 },
 };

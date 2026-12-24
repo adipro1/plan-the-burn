@@ -1,7 +1,17 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { HEADLAND } from '../../data/company/buildings.ts';
 import { HOME } from '../../data/land.ts';
-import { areasOf, lessonOf, nextStep } from '../../game/company/guide.ts';
+import {
+  areasOf,
+  DUE_SOON,
+  lessonOf,
+  nextStep,
+  rocketsDone,
+  satelliteBeside,
+  type Step,
+} from '../../game/company/guide.ts';
+import { hangarOf } from '../../game/company/rocket/hangar.ts';
+import { chapterTwoText } from '../../text/chapter-two.ts';
 import { restOf } from '../../game/company/contracts.ts';
 import { fixedCosts, moneyLasts, rescueOptions } from '../../game/company/money.ts';
 import { landForSale, ownPlots, placeBuilding } from '../../game/company/land.ts';
@@ -72,7 +82,7 @@ import { MomentScene, MomentTold } from '../crew/MomentScene.tsx';
 import { useSound } from '../audio/useSound.ts';
 import { answerClicks, play } from './effects.ts';
 import { Face } from './Face.tsx';
-import { Savings } from './Headland.tsx';
+import { Dream, Savings } from './Headland.tsx';
 import { Icon } from './Icon.tsx';
 import { NextChapter } from './NextChapter.tsx';
 import { Talk } from './Talk.tsx';
@@ -81,7 +91,7 @@ import { waitWords } from './waits.ts';
 import { workshopNow } from '../workshop/place.ts';
 import { enlarged } from '../land/scale.ts';
 import { WorkshopScreen } from '../workshop/WorkshopScreen.tsx';
-import { FollowButton, SCREENS, WorkBar, wordsOf } from './parts.tsx';
+import { actionOf, FollowButton, SCREENS, useCompany, WorkBar, wordsOf } from './parts.tsx';
 import { Sewing, Title } from '../title/Title.tsx';
 import { Elsewhere, Unsaved, useLandPicture } from '../title/Unsaved.tsx';
 
@@ -625,8 +635,6 @@ function SpeedButton({
   );
 }
 
-/** From so many days before a deadline on, the player is reminded of it. */
-const DUE_SOON = 30;
 /** The last thing worth knowing that did not stop the clock. */
 const NEWS: readonly string[] = [
   'new-offer',
@@ -651,7 +659,10 @@ function Next({ company, stage }: { company: Company; stage: LandStage }) {
   const waits = wait && waitWords(wait, company);
   const waiting = step.kind === 'wait' || step.kind === 'free';
   const { text: line, about } = waits && waiting ? waits : wordsOf(step, company);
-  const idle = useAgency((s) => s.idle);
+  // A finished rocket is work for everybody as soon as the player says so.
+  const idle = useAgency((s) => s.idle) && step.kind !== 'roll-out' && step.kind !== 'launch';
+  const beside = satelliteBeside(company, step);
+  const lastRocket = hangarOf(company).reports.at(-1)?.day ?? -Infinity;
   const lasts = moneyLasts(company);
   if (placing) return <Placing kind={placing} />;
   if (offer) return <NextChapter />;
@@ -698,6 +709,11 @@ function Next({ company, stage }: { company: Company; stage: LandStage }) {
         </>
       )}
       <Savings />
+      {beside && <Beside step={beside} />}
+      <Dream />
+      {rocketsDone(company) && lastRocket > company.day - 40 && (
+        <p className="mt-3 text-muted">{chapterTwoText.done}</p>
+      )}
       {idle && <p className="mt-3 text-danger">{shortText.idle(million(fixedCosts(company)))}</p>}
       {!idle && lasts !== null && <Short company={company} days={lasts} />}
       {late && (
@@ -713,6 +729,21 @@ function Next({ company, stage }: { company: Company; stage: LandStage }) {
         step.kind !== 'sign' && <p className="mt-3 text-muted">{noticeText(news).title}</p>}
       {!late && !idle && lasts === null && stepText(step).button === null && <SaleNews />}
     </section>
+  );
+}
+
+/** A satellite that waits as well, while Toni speaks of the rocket. */
+function Beside({ step }: { step: Step }) {
+  const company = useCompany();
+  const action = actionOf(step, company);
+  if (!action) return null;
+  return (
+    <p className="mt-3 border-t border-line pt-3 text-sm">
+      <span className="text-muted">{wordsOf(step, company).text}. </span>
+      <button type="button" className="text-sky underline" onClick={action.go}>
+        {action.name}
+      </button>
+    </p>
   );
 }
 

@@ -151,6 +151,12 @@
 .idea[data-state='open'] .idea-window img {
   opacity: 0.85;
 }
+.idea-window .idea-engine {
+  inset: 16px;
+  rotate: none;
+  fill: var(--mist);
+  opacity: 0.6;
+}
 .idea-known {
   position: absolute;
   right: -2px;

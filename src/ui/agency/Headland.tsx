@@ -1,5 +1,10 @@
 import { BUILDINGS } from '../../data/company/buildings.ts';
-import { nextStep, savingsForPad } from '../../game/company/guide.ts';
+import {
+  hallForHigher,
+  nextStep,
+  savingsForHall,
+  savingsForPad,
+} from '../../game/company/guide.ts';
 import { open } from '../../state/agencyStore.ts';
 import { agencyText, buildingText } from '../../text/agency.ts';
 import { chapterTwoText } from '../../text/chapter-two.ts';
@@ -44,15 +49,47 @@ export function Savings() {
   const company = useCompany();
   const savings = savingsForPad(company);
   if (!savings || savings.have >= savings.needed) return null;
-  const { have, needed } = savings;
-  const saving = text.saving(million(needed - BUILDINGS.pad[1].cost));
+  const saving = text.saving(million(savings.needed - BUILDINGS.pad[1].cost));
   return (
     <div className="mt-3">
+      <SavingsBar {...savings} saving={saving} />
+    </div>
+  );
+}
+
+/** The bonus after the first job, as long as the money for its larger hall is not there. */
+export function Dream() {
+  const company = useCompany();
+  const savings = savingsForHall(company);
+  const hall = hallForHigher(company);
+  if (!savings || !hall || savings.have >= savings.needed) return null;
+  const { title, text: about, saving, button } = chapterTwoText.dream;
+  return (
+    <div className="mt-4 border-t border-line pt-3">
+      <p className="font-bold">{title}</p>
+      <p className="mb-2 text-sm text-muted">
+        {about}{' '}
+        <button
+          type="button"
+          className="text-sky underline"
+          onClick={() => open('build', { plot: hall.plot })}
+        >
+          {button}
+        </button>
+      </p>
+      <SavingsBar {...savings} saving={saving(million(savings.needed - BUILDINGS.hall[2].cost))} />
+    </div>
+  );
+}
+
+function SavingsBar({ have, needed, saving }: { have: number; needed: number; saving: string }) {
+  return (
+    <>
       <p className="flex justify-between gap-3 text-sm font-semibold">
         <span>{saving}</span>
         <span className="text-foil">{text.amount(million(have), million(needed))}</span>
       </p>
       <Bar value={have} most={needed} bad={false} label={saving} />
-    </div>
+    </>
   );
 }

@@ -15,6 +15,7 @@ import type { Change, Handlers } from '../engine.ts';
 import { hallLimit, levelOf } from '../land.ts';
 import { relieve } from '../money.ts';
 import { careful, strength } from '../people.ts';
+import { checkGoals, famousRockets } from '../records.ts';
 import { knows } from '../research.ts';
 import type { Company } from '../state.ts';
 import { bodyOf, checkRocket, goalOf, priceOfRocket } from './design.ts';
@@ -222,7 +223,7 @@ export const launchRocket = (): Change => (company) => {
     cost: rocket.cost + crew,
   };
   hangar.rocket = null;
-  hangar.reports = [...hangar.reports, report].slice(-KEPT_REPORTS);
+  hangar.reports = [...hangar.reports, report];
   hangar.highest = Math.max(hangar.highest, flight.highest);
   if (flight.end === 'orbit') hangar.orbits += 1;
   for (const engine of new Set(plan.stages.map((one) => one.engine))) {
@@ -236,6 +237,12 @@ export const launchRocket = (): Change => (company) => {
   book(company, 'rockets', -crew);
   book(company, 'contract', pay);
   relieve(company);
+  checkGoals(company);
+  const famous = famousRockets(company);
+  const { length } = hangar.reports;
+  hangar.reports = hangar.reports.filter(
+    (one, i) => i >= length - KEPT_REPORTS || famous.includes(one),
+  );
   return null;
 };
 

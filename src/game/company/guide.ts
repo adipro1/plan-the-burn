@@ -1,5 +1,5 @@
 import { BUILDINGS } from '../../data/company/buildings.ts';
-import { PADS } from '../../data/company/rockets.ts';
+import { ABOVE_STATIONS, PADS } from '../../data/company/rockets.ts';
 import { LEADERS } from '../../data/company/leaders.ts';
 import { FIRST_MISSION, findMission } from '../../data/company/missions.ts';
 import { openOffers, progress } from './contracts.ts';
@@ -18,7 +18,7 @@ import { canStart, knows, runningProjects } from './research.ts';
 import { chapterOf, hangarOf, savesForPad } from './rocket/hangar.ts';
 import { TECHNOLOGIES } from '../../data/company/technologies.ts';
 import type { Change } from './engine.ts';
-import type { BuildingKind, Company, Contract, Craft, TeamName } from './state.ts';
+import type { Building, BuildingKind, Company, Contract, Craft, TeamName } from './state.ts';
 
 /** The one thing that the game suggests next. The interface has a sentence for each. */
 export type Step =
@@ -30,14 +30,20 @@ export type Step =
   /** The headland waits for the launch pad, and there is enough money for it. */
   | { readonly kind: 'pad' }
   /** Time for a rocket of their own: the first one, one more after a loss, or one for a job. */
-  | { readonly kind: 'rocket'; readonly why: 'first' | 'again' | 'job' }
+  | { readonly kind: 'rocket'; readonly why: 'first' | 'again' | 'job' | 'higher' }
   /** The finished rocket can go to the pad, or stands on it. */
   | { readonly kind: 'roll-out' | 'launch' }
   | { readonly kind: 'sign' | 'hire-builders' | 'hire-scientists' | 'research' | 'free' }
   /** There is no room for the building, but a neighbour would sell now. */
   | { readonly kind: 'land'; readonly building: BuildingKind }
   /** A larger building would help now. It can wait, so time goes on. */
-  | { readonly kind: 'enlarge'; readonly building: BuildingKind; readonly id: number }
+  | {
+      readonly kind: 'enlarge';
+      readonly building: BuildingKind;
+      readonly id: number;
+      /** For a rocket that is too heavy for the small hall. */
+      readonly why?: 'higher';
+    }
   | { readonly kind: 'design'; readonly contract: number }
   | { readonly kind: 'finish'; readonly craft: number };
 
@@ -68,6 +74,41 @@ export function finishedRocket(company: Company): Step | null {
   return rocket.stage === 'pad' && company.money >= PADS[level].crew ? { kind: 'launch' } : null;
 }
 
+/** Whether the first job is done and only the bonus is left: higher than space stations fly. */
+export function dreamsHigher(company: Company): boolean {
+  const { jobs, highest } = hangarOf(company);
+  return Boolean(jobs[FIRST_ROCKET_JOB]) && highest < ABOVE_STATIONS;
+}
+
+/** Whether everything has been done that the game has for own rockets so far. */
+export function rocketsDone(company: Company): boolean {
+  const { jobs, highest } = hangarOf(company);
+  return Boolean(jobs[FIRST_ROCKET_JOB]) && highest >= ABOVE_STATIONS;
+}
+
+/** The hall that is too small for a rocket that gets so high, or null. */
+export function hallForHigher(company: Company): Building | null {
+  if (!dreamsHigher(company) || levelOf(company, 'hall') > 1) return null;
+  return company.buildings.find(({ kind, works }) => kind === 'hall' && !works) ?? null;
+}
+
+/** How far the money for that hall is, or null if nobody needs it. */
+export function savingsForHall(
+  company: Company,
+): { readonly have: number; readonly needed: number } | null {
+  if (!hallForHigher(company)) return null;
+  const needed = BUILDINGS.hall[2].cost + LEFT;
+  return { have: Math.max(0, Math.min(needed, company.money)), needed };
+}
+
+/** The larger hall for the bonus, as soon as it can be paid. */
+function largerHall(company: Company): Step | null {
+  const building = hallForHigher(company);
+  return building && canEnlarge(company, 'hall')
+    ? { kind: 'enlarge', building: 'hall', id: building.id, why: 'higher' }
+    : null;
+}
+
 /** A reason for another rocket, as long as a satellite could still be paid besides. */
 export function nextRocketStep(company: Company): Step | null {
   const { rocket, reports, jobs } = hangarOf(company);
@@ -75,8 +116,54 @@ export function nextRocketStep(company: Company): Step | null {
   if (company.money < SMALL_ROCKET + KEEP) return null;
   const last = reports.at(-1);
   if (!last) return { kind: 'rocket', why: 'first' };
+  if (rocketsDone(company)) return null;
   if (!last.success) return { kind: 'rocket', why: 'again' };
-  return jobs[FIRST_ROCKET_JOB] ? null : { kind: 'rocket', why: 'job' };
+  if (!jobs[FIRST_ROCKET_JOB]) return { kind: 'rocket', why: 'job' };
+  return levelOf(company, 'hall') > 1 ? { kind: 'rocket', why: 'higher' } : null;
+}
+
+/** From so many days before a deadline on, the player is reminded of it. */
+export const DUE_SOON = 30;
+/** So long after the flight of an own rocket everybody still talks about it, days. */
+const TALK = 10;
+const justFlown = (company: Company) =>
+  (hangarOf(company).reports.at(-1)?.day ?? -Infinity) >= company.day - TALK;
+
+type SatelliteStep = Extract<Step, { kind: 'finish' | 'design' }>;
+
+/** The satellite that waits for the player: a finished one, or one that has to be drawn. */
+export function satelliteStep(company: Company): SatelliteStep | null {
+  const ready = craftAt(company, 'ready');
+  if (ready) return { kind: 'finish', craft: ready.id };
+  const [job] = openJobs(company);
+  return job && !craftAt(company, 'parts', 'assembly', 'testing')
+    ? { kind: 'design', contract: job.id }
+    : null;
+}
+
+/** Whether the client of that satellite wants it so soon that no rocket may come first. */
+function isUrgent(company: Company, step: SatelliteStep): boolean {
+  const id =
+    step.kind === 'design'
+      ? step.contract
+      : company.crafts.find((craft) => craft.id === step.craft)?.contract;
+  const deadline = company.contracts.find((one) => one.id === id)?.deadline ?? null;
+  return deadline !== null && deadline >= company.day && deadline - company.day <= DUE_SOON;
+}
+
+const ABOUT_ROCKETS: readonly Step['kind'][] = ['pad', 'rocket', 'roll-out', 'launch'];
+
+/** The satellite that waits beside the own rocket that Toni speaks of, so nobody forgets it. */
+export function satelliteBeside(company: Company, step: Step): SatelliteStep | null {
+  const rocket = ABOUT_ROCKETS.includes(step.kind) || (step.kind === 'enlarge' && step.why);
+  return rocket ? satelliteStep(company) : null;
+}
+
+/** What the player can do for the chapter of own rockets now, whatever else there is to do. */
+export function rocketStep(company: Company): Step | null {
+  const savings = savingsForPad(company);
+  if (savings && savings.have >= savings.needed) return { kind: 'pad' };
+  return finishedRocket(company) ?? nextRocketStep(company) ?? largerHall(company);
 }
 
 /** Signed contracts that still need a spacecraft. */
@@ -156,7 +243,12 @@ const craftAt = (company: Company, ...stages: Craft['stage'][]) =>
 
 export function nextStep(company: Company): Step {
   const step = duty(company);
-  return step.kind === 'wait' || step.kind === 'free' ? (enlargement(company) ?? step) : step;
+  if (step.kind === 'wait' || step.kind === 'free')
+    return largerHall(company) ?? enlargement(company) ?? step;
+  // Right after a flight the next dream comes before the usual work.
+  const usual = step.kind === 'sign' || step.kind === 'finish' || step.kind === 'design';
+  const urgent = (step.kind === 'finish' || step.kind === 'design') && isUrgent(company, step);
+  return (usual && !urgent && justFlown(company) ? largerHall(company) : null) ?? step;
 }
 
 /** So long after a flight there is a hint about a larger building, days, and never a second one. */
@@ -228,16 +320,16 @@ function duty(company: Company): Step {
     !poor && people(company, 'assembly') < 2 && headcount(company) < officeRoom(company);
   if (people(company, 'engineering') === 0 || people(company, 'assembly') === 0 || alone)
     return { kind: 'hire-builders' };
-  const ready = craftAt(company, 'ready');
-  if (ready) return { kind: 'finish', craft: ready.id };
-  if (levelOf(company, 'hall') === 0) return { kind: 'wait', why: 'works' };
-  // The first own rocket and a new try after a loss come before the next satellite: they are built
-  // beside it, so nobody waits longer. A rocket for a job can wait until the satellite is drawn.
-  const fly = nextRocketStep(company);
-  if (fly?.kind === 'rocket' && fly.why !== 'job') return fly;
-  const job = openJobs(company)[0];
-  if (job && !craftAt(company, 'parts', 'assembly', 'testing'))
-    return { kind: 'design', contract: job.id };
+  // An own rocket comes before the next satellite, because it is built beside it and nobody waits
+  // longer. Only a client who is in a hurry comes first, and the bonus can wait for everybody.
+  const satellite = satelliteStep(company);
+  const works = levelOf(company, 'hall') === 0;
+  const fly = works ? null : nextRocketStep(company);
+  const bonus = fly?.kind === 'rocket' && fly.why === 'higher' && !justFlown(company);
+  if (fly && !bonus && !(satellite && isUrgent(company, satellite))) return fly;
+  if (satellite?.kind === 'finish') return satellite;
+  if (works) return { kind: 'wait', why: 'works' };
+  if (satellite) return satellite;
   if (fly) return fly;
   if (poor && !signed && openOffers(company).length > 0) return { kind: 'sign' };
   const wanted = has(company, 'office')

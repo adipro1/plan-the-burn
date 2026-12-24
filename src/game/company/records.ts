@@ -5,6 +5,9 @@ import { massOf } from './design.ts';
 import { book, tell } from './engine.ts';
 import { addFame } from './fame.ts';
 import { relieve } from './money.ts';
+import { ABOVE_STATIONS, ROCKET_JOBS, SPACE } from '../../data/company/rockets.ts';
+import { chapterOf, hangarOf } from './rocket/hangar.ts';
+import type { RocketReport } from './rocket/hangar.ts';
 import type { Company, FlightReport } from './state.ts';
 
 /** The job of a flight, also after its contract has been forgotten. */
@@ -24,16 +27,43 @@ export function run(company: Company): number {
 export const patchOf = (mission: string): string =>
   mission.startsWith('small-') ? mission.split('-').slice(0, 2).join('-') : mission;
 
-/** Every patch that can be sewn in this chapter, and those that the agency has. */
+/** Every patch that satellites can earn, and those that the agency has. */
 export const ALL_PATCHES: readonly string[] = [
   ...new Set(MISSIONS.filter(({ type }) => type !== 'rescue').map(({ key }) => patchOf(key))),
 ];
+/** Patches for own rockets: one for each of their jobs, and one for each height. */
+const HEIGHTS: readonly (readonly [string, number])[] = [
+  ['edge-of-space', SPACE],
+  ['above-stations', ABOVE_STATIONS],
+];
+export const ROCKET_PATCHES: readonly string[] = [
+  ...HEIGHTS.map(([key]) => key),
+  ...Object.keys(ROCKET_JOBS),
+];
+/** Everything that has a place on the wall in the chapter that is played. */
+export const allPatches = (company: Company): readonly string[] =>
+  chapterOf(company) < 2 ? ALL_PATCHES : [...ALL_PATCHES, ...ROCKET_PATCHES];
+
+/** Own rockets that are remembered with a picture: the first in space, and the one that went highest. */
+export function famousRockets(company: Company): RocketReport[] {
+  const { reports } = hangarOf(company);
+  const first = reports.find(({ highest }) => highest >= SPACE);
+  const best = reports.reduce<RocketReport | undefined>(
+    (top, one) => (one.highest > (top?.highest ?? 0) ? one : top),
+    first,
+  );
+  return first && best ? [...new Set([first, best])] : [];
+}
+
 export function patches(company: Company): string[] {
   const won = company.reports
     .filter(({ outcome }) => outcome === 'success')
     .map((report) => patchOf(missionOfReport(company, report)));
   const has = new Set([...won, ...company.achieved.map(patchOf)]);
-  return ALL_PATCHES.filter((key) => has.has(key));
+  const { highest, jobs } = hangarOf(company);
+  for (const [key, height] of HEIGHTS) if (highest >= height) has.add(key);
+  for (const key of Object.keys(jobs)) has.add(key);
+  return allPatches(company).filter((key) => has.has(key));
 }
 
 export interface Records {
@@ -107,18 +137,22 @@ export function countOf(company: Company, what: Count): number {
       ).length;
     case 'milestone':
       return company.achieved.includes('earth-photos') ? 1 : 0;
+    case 'height':
+      return Math.floor(hangarOf(company).highest);
   }
 }
 
 /** The goals that are still open, the nearest one first. */
 export function openGoals(company: Company): { key: string; done: number; needed: number }[] {
   return Object.entries(GOALS)
-    .filter(([key]) => !company.goals?.includes(key))
+    .filter(
+      ([key, { chapter = 1 }]) => !company.goals?.includes(key) && chapter <= chapterOf(company),
+    )
     .map(([key, { counts, needed }]) => ({ key, needed, done: countOf(company, counts) }))
     .toSorted((a, b) => b.done / b.needed - a.done / a.needed);
 }
 
-/** Looks after every flight and every solved case whether something has been reached. */
+/** Looks after every flight, own rockets too, and every solved case whether something has been reached. */
 export function checkGoals(company: Company): void {
   for (const { key, done, needed } of openGoals(company)) {
     const goal = GOALS[key];

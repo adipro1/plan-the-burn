@@ -416,6 +416,10 @@ export const goalText: Readonly<Record<string, { name: string; text: string }>> 
   'mad-clients': { name: 'Friend of the mad', text: 'Four crazy clients, all of them happy.' },
   sewing: { name: 'Sewing club', text: 'Fifteen different patches.' },
   'twenty-five': { name: 'Twenty-five', text: 'Twenty-five satellites that worked.' },
+  'above-stations': {
+    name: 'Higher than the station',
+    text: 'One of your own rockets, 400 km up.',
+  },
   'full-wall': { name: 'No room on the wall', text: 'Twenty-eight different patches.' },
 };
 

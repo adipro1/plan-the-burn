@@ -17,7 +17,7 @@ const factor = (value: number, more: (x: string) => string, less: (x: string) =>
   Math.abs(value - 1) < 0.001 ? text.usual : (value > 1 ? more : less)(share(value - 1));
 
 /** What a level of a building does, straight from the numbers that the rules use. */
-export function gains(kind: BuildingKind, level: Level): readonly Gain[] {
+export function gains(kind: BuildingKind, level: Level, chapter = 1): readonly Gain[] {
   const { room, upkeep } = BUILDINGS[kind][level];
   const { names, faster, slower, more, cheaper, shorter, sooner } = text;
   const list = (() => {
@@ -25,7 +25,7 @@ export function gains(kind: BuildingKind, level: Level): readonly Gain[] {
       case 'hall': {
         const { crafts, pace } = PERKS.hall[level];
         return [
-          [names.weight, kg(room)],
+          [chapter > 1 ? names.rockets : names.weight, kg(room)],
           [names.crafts, text.crafts(crafts)],
           [names.building, factor(pace, faster, slower)],
         ];
@@ -82,7 +82,7 @@ export function gains(kind: BuildingKind, level: Level): readonly Gain[] {
 const change = (now: number, then: number) => share(now / then - 1);
 
 /** What a level brings that the one before did not have, the main thing first. */
-export function winsOfLevel(kind: BuildingKind, level: 2 | 3): readonly string[] {
+export function winsOfLevel(kind: BuildingKind, level: 2 | 3, chapter = 1): readonly string[] {
   const before = (level - 1) as Level;
   const { room } = BUILDINGS[kind][level];
   const { better: wins } = text;
@@ -93,6 +93,7 @@ export function winsOfLevel(kind: BuildingKind, level: 2 | 3): readonly string[]
         wins.crafts(now.crafts),
         wins.building(change(now.pace, then.pace)),
         wins.weight(kg(room)),
+        ...(chapter > 1 ? [wins.rockets] : []),
       ];
     }
     case 'office': {
