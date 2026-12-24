@@ -30,6 +30,8 @@ export const outdoor = {
   lampsInside: { value: 1 },
   lampsOutside: { value: 0 },
   time: { value: 0 },
+  /** The colour of the meadows in this month, as a factor. */
+  season: { value: new Color(1, 1, 1) },
   /** Whether the shadows of clouds fall on things. Not in space. */
   clouds: { value: 1 },
   /** The fire of a launch lights everything around it. */
@@ -147,6 +149,7 @@ const HEAD = /* glsl */ `
   uniform float lampsInside;
   uniform float lampsOutside;
   uniform float windTime;
+  uniform vec3 season;
   uniform float cloudAmount;
   uniform sampler2D groundLight;
   uniform vec3 fireAt;
@@ -229,6 +232,7 @@ export function makeOutdoor<T extends Material>(material: T, options: OutdoorOpt
       lampsInside: outdoor.lampsInside,
       lampsOutside: outdoor.lampsOutside,
       windTime: outdoor.time,
+      season: outdoor.season,
       cloudAmount: outdoor.clouds,
       groundLight: outdoor.stain,
       fireAt: outdoor.fireAt,

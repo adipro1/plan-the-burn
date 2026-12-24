@@ -328,6 +328,7 @@ function meadow(): MeshLambertMaterial {
         transformed.xz += vec2(gusts, gusts * 0.4) * max(transformed.y, 0.0) * 0.11;
         transformed *= 1.0 - smoothstep(75.0, 135.0, far);
       }`,
+    color: 'diffuseColor.rgb *= season;',
     // Blades stand close together: all are lit like the ground they grow on.
     shade: 'reflectedLight.directDiffuse *= 0.95;',
   });

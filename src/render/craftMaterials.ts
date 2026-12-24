@@ -113,7 +113,8 @@ export function craftMaterial(name: string, folds: Texture | null): MeshStandard
     vertexColors: true,
   });
   // Thin foil throws back almost all light, more than the soft picture of the room holds.
-  if (name.startsWith('calm')) material.envMapIntensity = name === 'calm pink' ? 1 : name === 'calm silver foil' ? 2.3 : 1.75;
+  if (name.startsWith('calm'))
+    material.envMapIntensity = name === 'calm pink' ? 1 : name === 'calm silver foil' ? 2.3 : 1.75;
   if (name === 'bell inside') material.side = BackSide;
   // Creases in the foil and small unevenness in the paint, from the noise picture.
   material.onBeforeCompile = (shader) => {

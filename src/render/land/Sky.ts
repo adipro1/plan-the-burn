@@ -93,10 +93,10 @@ const DOME_FRAGMENT = /* glsl */ `
       vec2 p = ray.xz / (ray.y + 0.12);
       vec2 drift = vec2(windTime * 0.00025, 0.0);
       float bend = texture2D(detailMap, p * 0.05 + drift).r - 0.5;
-      float a = texture2D(detailMap, vec2(p.x * 0.10 + p.y * 0.05, p.y * 0.42 - p.x * 0.12) + bend * 0.05 + drift).r;
-      float b = texture2D(detailMap, vec2(p.x * 0.31 + p.y * 0.1, p.y * 1.25 - p.x * 0.3) + bend * 0.09 + drift * 2.0).g;
+      float a = texture2D(detailMap, vec2(p.x * 0.10 + p.y * 0.05, p.y * 0.42 - p.x * 0.12) + bend * 0.02 + drift).r;
+      float b = texture2D(detailMap, vec2(p.x * 0.31 + p.y * 0.1, p.y * 1.25 - p.x * 0.3) + bend * 0.02 + drift * 2.0).g;
       float where_ = smoothstep(0.42, 0.68, texture2D(detailMap, p * 0.035 + 0.3).r);
-      float thin = smoothstep(0.40, 0.85, a * 0.72 + b * 0.28) * where_ * smoothstep(0.015, 0.16, ray.y) * veil;
+      float thin = smoothstep(0.36, 0.92, a * 0.86 + b * 0.14) * where_ * smoothstep(0.015, 0.16, ray.y) * veil;
       color += (sunColor * (0.018 + 0.10 * pow(near, 8.0)) + color * 0.22) * thin;
     }
     if (night > 0.0 && ray.y > -0.01) {

@@ -15,6 +15,8 @@ import { loadLandBuildings } from './Buildings.ts';
 import { createGround, groundHeights } from './Ground.ts';
 import type { Life } from '../../game/company/life.ts';
 import { LifeView, cutCars } from './Life.ts';
+import { Bay } from './Bay.ts';
+import { seasonOf } from './season.ts';
 import { Movers } from './Movers.ts';
 import { type Meadow, createPlants } from './Plants.ts';
 import { detail } from './far.ts';
@@ -120,6 +122,7 @@ export class World {
       this.#site.group,
       this.#movers.group,
       this.life.group,
+      this.bay.group,
     );
     // What hides the most is drawn first. The ground, the sea and the sky then only fill the
     // pixels that are left, so nothing is worked out twice.
@@ -205,6 +208,13 @@ export class World {
     );
   }
 
+  readonly bay = new Bay();
+
+  /** The meadows by the day of the game, which begins on the first of March. */
+  setSeason(day: number): void {
+    seasonOf(day, outdoor.season.value);
+  }
+
   /** The satellite in the hall. */
   readonly hallCraft = new HallCraft();
   showCraft(craft: HallShown | null): void {
@@ -236,6 +246,7 @@ export class World {
     this.#last = time;
     if (this.land.visible) {
       this.#movers?.update(time, eye);
+      this.bay.update(time);
       if (this.#living) this.#site?.update(time, seconds, this.#living.work);
       this.life?.update(time, seconds, this.against);
       this.#meadow?.update(eye, this.landMiddle.y);

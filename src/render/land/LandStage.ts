@@ -325,6 +325,9 @@ export class LandStage {
     this.#world.showLife(life);
   }
   /** Puts the satellite that the player works on into the hall. */
+  setSeason(day: number): void {
+    this.#world.setSeason(day);
+  }
   showCraft(craft: HallShown | null): void {
     this.#world.showCraft(craft);
   }

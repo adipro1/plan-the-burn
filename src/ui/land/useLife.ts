@@ -50,6 +50,11 @@ export function useLife(stage: LandStage | null, company: Company | null, loaded
   useEffect(() => {
     if (loaded) stage?.showCraft(JSON.parse(craft) as HallShown | null);
   }, [stage, loaded, craft]);
+  // The meadows change so slowly that every tenth day is enough.
+  const day = Math.floor((company?.day ?? 0) / 10) * 10;
+  useEffect(() => {
+    stage?.setSeason(day);
+  }, [stage, day]);
   const name = company?.name ?? '';
   const patches = life?.patches.join(' ') ?? '';
   useEffect(() => {
