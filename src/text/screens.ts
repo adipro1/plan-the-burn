@@ -75,7 +75,7 @@ export const researchText = {
     `${String(scientists)} scientists, ${String(days)} days, ${monthly} a month`,
   few: (n: number) => `Needs ${String(n)} scientists`,
   /** The data of a flight has done a part of the work. */
-  begun: (share: string) => `${share} done, thanks to data from your flights`,
+  begun: (share: string) => `Flight data: ${share} done already`,
   opens: 'Opens',
   others: 'More ideas',
   known: 'Your team knows this',

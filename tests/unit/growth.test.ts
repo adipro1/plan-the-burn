@@ -3,7 +3,7 @@ import { BUILDINGS, NEIGHBOURS } from '../../src/data/company/buildings.ts';
 import { startCompany } from '../../src/game/company/company.ts';
 import type { Building, BuildingKind } from '../../src/game/company/state.ts';
 import { dealText, neighbourText } from '../../src/text/land-deals.ts';
-import { gains, growthOf } from '../../src/ui/agency/growth.ts';
+import { gains, growthOf, winsOfLevel } from '../../src/ui/agency/growth.ts';
 import { NEIGHBOUR_LOOKS } from '../../src/ui/crew/neighbours.tsx';
 
 describe('what the levels of buildings say', () => {
@@ -19,6 +19,16 @@ describe('what the levels of buildings say', () => {
   it('takes the numbers from the rules', () => {
     const [people] = gains('office', 2);
     expect(people?.value).toBe(String(BUILDINGS.office[2].room));
+  });
+
+  it('has something good to tell when a building has become larger', () => {
+    for (const kind of ['hall', 'office', 'lab', 'tests', 'warehouse', 'control'] as const)
+      for (const level of [2, 3] as const) {
+        const wins = winsOfLevel(kind, level);
+        expect(wins.length).toBeGreaterThan(1);
+        expect(wins.every((win) => win !== '' && !win.includes('undefined'))).toBe(true);
+      }
+    expect(winsOfLevel('lab', 2)).toEqual(['Two projects at once', 'Research 40 % faster']);
   });
 
   it('says what is in the way of a larger building', () => {
