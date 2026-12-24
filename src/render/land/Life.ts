@@ -35,6 +35,7 @@ import {
   lifeProps,
 } from './LifeProps.ts';
 import { detail } from './far.ts';
+import { upload } from './Upload.ts';
 import { LifeShow } from './LifeShow.ts';
 import { makeOutdoor, outdoor } from './outdoor.ts';
 import { createRandom } from '../../sim/rng.ts';
@@ -221,6 +222,11 @@ export class LifeView {
     const kit = lifeProps(life);
     const shape = kit.empty ? null : yield* kit.steps();
     if (shape && detail.worth(shape)) yield* detail.prepare(shape);
+    if (shape && this.ahead) {
+      // One list of its corners goes to the chip with every picture.
+      upload.add(shape);
+      for (let k = 0; k <= Object.keys(shape.attributes).length; k++) yield 'wait';
+    }
     // The next change has come in the meantime.
     if (shown !== this.#shown) return;
     this.#clearProps();
