@@ -1,4 +1,5 @@
 import { findMission } from '../../data/company/missions.ts';
+import { needsOf } from '../../game/company/design.ts';
 import { missionOfReport } from '../../game/company/records.ts';
 import type { Company, FlightReport } from '../../game/company/state.ts';
 import type { LandStage } from '../../render/land/LandStage.ts';
@@ -39,7 +40,9 @@ const LEGS: readonly View[] = [
 export function photoOf(company: Company, report: FlightReport): PhotoOrder | null {
   const mission = missionOfReport(company, report);
   if (mission === '' || report.outcome === 'lost') return null;
-  const { altitude, equipment, type } = findMission(mission);
+  const leg = company.crafts.find(({ id }) => id === report.craft)?.leg;
+  const { equipment, type } = findMission(mission);
+  const { altitude } = needsOf(mission, [], leg);
   const thing = type === 'bet' ? mission.slice(4) : THINGS[mission];
   // The first picture has the best light. All of them look the same again after loading.
   if (thing !== undefined)
@@ -57,7 +60,6 @@ export function photoOf(company: Company, report: FlightReport): PhotoOrder | nu
   const earlier = company.reports
     .slice(0, at)
     .filter((one) => findMission(missionOfReport(company, one)).equipment.includes('camera'));
-  const leg = company.crafts.find(({ id }) => id === report.craft)?.leg;
   const view =
     PLACES[mission] ??
     (leg === undefined ? undefined : LEGS[leg]) ??
