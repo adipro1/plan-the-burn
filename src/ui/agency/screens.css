@@ -97,6 +97,7 @@
   align-items: center;
   gap: 14px;
   min-height: 96px;
+  padding-block: 5px;
 }
 /* The piece of thread from one window to the next. */
 .thread .idea::before {

@@ -340,9 +340,10 @@ export class LaunchView {
     return far;
   }
 
-  /** Draws one moment of the launch. `time` is a clock for everything that only flickers. */
   /** Share of the picture on the right that is covered by a card. */
   aside = 0;
+
+  /** Draws one moment of the launch. `time` is a clock for everything that only flickers. */
   draw(gl: WebGLRenderer, now: number, time: number, aspect: number): void {
     this.#resting = false;
     this.launcher.rocket.visible = true;

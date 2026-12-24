@@ -53,6 +53,9 @@
 /* Something in there is out of focus. */
 .photo-page figure[data-half] img {
   filter: blur(5px) saturate(0.7);
+  /* The blurred edge is cut off, so the border of the print stays sharp. */
+  scale: 1.04;
+  clip-path: inset(1.92%);
 }
 @keyframes photo-in {
   from {
