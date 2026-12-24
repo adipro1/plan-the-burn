@@ -356,19 +356,20 @@ function hook(): Group {
   return things;
 }
 
+const limb = (r0: number, r1: number, from: readonly number[], to: readonly number[]) => {
+  const [a, b] = [new Vector3(...from), new Vector3(...to)];
+  const way = b.clone().sub(a);
+  return new CylinderGeometry(r1, r0, way.length(), 14, 1)
+    .applyQuaternion(new Quaternion().setFromUnitVectors(UP, way.normalize()))
+    .translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
+};
+const ball = (r: number, at: readonly number[], flat = 1) =>
+  new SphereGeometry(r, 18, 12).scale(1, flat, 1).translate(at[0] ?? 0, at[1] ?? 0, at[2] ?? 0);
+
 /** A woman of the assembly team, 1.75 m tall with her helmet, who looks up at the rocket. */
 function somebody(): Group {
   const skin = 0xc98d68;
   const blue = 0x2f6fb4;
-  const limb = (r0: number, r1: number, from: readonly number[], to: readonly number[]) => {
-    const [a, b] = [new Vector3(...from), new Vector3(...to)];
-    const way = b.clone().sub(a);
-    return new CylinderGeometry(r1, r0, way.length(), 14, 1)
-      .applyQuaternion(new Quaternion().setFromUnitVectors(UP, way.normalize()))
-      .translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
-  };
-  const ball = (r: number, at: readonly number[], flat = 1) =>
-    new SphereGeometry(r, 18, 12).scale(1, flat, 1).translate(at[0] ?? 0, at[1] ?? 0, at[2] ?? 0);
   // She looks along +x. The outlines are round, as wide as a person is from the side.
   const body = turned([
     [0, 0.8],

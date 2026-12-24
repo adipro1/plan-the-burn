@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import type { ComponentType } from 'react';
 import { ROCKET_GOALS } from '../../data/company/rockets.ts';
 import { bodyOf, goalOf } from '../../game/company/rocket/design.ts';
@@ -21,6 +21,8 @@ export type SeatsSlot = ComponentType<{ readonly free: number }>;
 function Running({ value, say }: { value: number; say: (value: number) => string }) {
   const box = useRef<HTMLSpanElement>(null);
   const shown = useRef(value);
+  // What React knows stays the first value, so that it never writes over a running number.
+  const [first] = useState(() => say(value));
   useEffect(() => {
     const from = shown.current;
     const start = performance.now();
@@ -33,7 +35,7 @@ function Running({ value, say }: { value: number; say: (value: number) => string
     });
     return () => cancelAnimationFrame(frame);
   }, [value, say]);
-  return <span ref={box}>{say(shown.current)}</span>;
+  return <span ref={box}>{first}</span>;
 }
 
 /**
@@ -59,11 +61,19 @@ export function Orbit({
 }) {
   const { flight, lean, carries } = look;
   const { payload, goal } = task;
+  // The line needs one more flight, with every point of it. It may come a picture later than the click.
+  const wanted = useDeferredValue(
+    useMemo(
+      () => (!flight || lean === undefined ? null : { plan, payload, goal, flight, lean }),
+      [plan, payload, goal, flight, lean],
+    ),
+  );
   const picture = useMemo(() => {
-    if (!flight || lean === undefined) return null;
-    const flown = flyRocket(bodyOf(plan, payload), goalOf(goal), lean, { record: true });
-    return orbitLine(flown, ROCKET_GOALS[goal]);
-  }, [plan, payload, goal, flight, lean]);
+    if (!wanted) return null;
+    const body = bodyOf(wanted.plan, wanted.payload);
+    const flown = flyRocket(body, goalOf(wanted.goal), wanted.lean, { record: true });
+    return orbitLine(flown, ROCKET_GOALS[wanted.goal]);
+  }, [wanted]);
   const good = flight?.delivered ?? false;
   const early = flight !== null && ['no-liftoff', 'tipped-over', 'broke-up'].includes(flight.end);
   const most = flight && !early ? Math.max(0, Math.floor(carries)) : 0;
@@ -113,7 +123,11 @@ export function Orbit({
             <ellipse key={x} cx={x} cy={y * 1.6} rx={r * 0.62} ry={r * 0.36} />
           ))}
         </svg>
-        {picture ? <Way picture={picture} good={good} /> : <Way picture={EMPTY} good={false} />}
+        {picture ? (
+          <Way picture={picture} good={wanted?.flight.delivered ?? false} />
+        ) : (
+          <Way picture={EMPTY} good={false} />
+        )}
         <div className="rk-speed" data-state={good ? 'good' : 'bad'} hidden={waits}>
           <span>{words.speed}</span>
           <div className="ws-bar">

@@ -66,12 +66,12 @@ export const enginesFor = (at: number, width: Width, now: string, knows: Knows):
 
 export const widthsFor = (knows: Knows): Width[] =>
   (Object.keys(WIDTHS) as Width[]).filter((width) => open(knows, WIDTHS[width]));
+const acrossOf = (one: StagePlan | undefined, none: number): number =>
+  one ? WIDTHS[one.width].across : none;
 /** A rocket never gets wider on its way up. */
 export function widthFits({ stages }: RocketPlan, at: number, width: Width): boolean {
-  const size = (one: StagePlan | undefined, none: number) =>
-    one ? WIDTHS[one.width].across : none;
   const { across } = WIDTHS[width];
-  return across <= size(stages[at - 1], Infinity) && across >= size(stages[at + 1], 0);
+  return across <= acrossOf(stages[at - 1], Infinity) && across >= acrossOf(stages[at + 1], 0);
 }
 
 /** Noses that fit on the last stage. A flight to orbit needs one that opens. */

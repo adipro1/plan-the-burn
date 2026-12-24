@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { designChance, taskOf } from '../../game/company/rocket/agency.ts';
 import type { RocketTask } from '../../game/company/rocket/agency.ts';
 import type { RocketPlan } from '../../game/company/rocket/design.ts';
@@ -47,14 +47,7 @@ export function useRocketLook(
   job: string | null,
 ): { readonly look: RocketLook; readonly sure: boolean; readonly task: RocketTask } {
   const task = useMemo(() => taskOf(company, job), [company, job]);
-  const near = useRef<number | undefined>(undefined);
-  const glance = useMemo(
-    () => glanceAtRocket(company, plan, task, near.current),
-    [company, plan, task],
-  );
-  useEffect(() => {
-    if (glance.flight?.delivered) near.current = glance.lean;
-  }, [glance]);
+  const glance = useMemo(() => glanceAtRocket(company, plan, task), [company, plan, task]);
   const [found, setFound] = useState<{
     readonly of: typeof glance;
     readonly repair: Repair;

@@ -122,7 +122,7 @@ function Stage({
   const Page = page === 'engine' ? Engines : Tanks;
   return (
     <>
-      <div className="rk-pages" role="group">
+      <div className="rk-pages">
         {(['engine', 'tank'] as const).map((key) => (
           <button key={key} type="button" aria-pressed={page === key} onClick={() => setPage(key)}>
             {text.parts[key]}
@@ -198,7 +198,6 @@ function Engines({
         </div>
       )}
       <p className="rk-each">
-        <b>{text.engines[engine]}</b>
         <span className="rk-known" title={text.knownAbout}>
           <span className="pips" aria-hidden="true">
             {[1, 2, 3].map((mark) => (

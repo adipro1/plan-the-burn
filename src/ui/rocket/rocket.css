@@ -1098,3 +1098,10 @@
 .rk-what i {
   color: var(--mist);
 }
+
+/* Four engines side by side: a name of two words takes two lines. */
+.rk-kinds .rk-card {
+  align-content: start;
+  text-align: center;
+  white-space: normal;
+}

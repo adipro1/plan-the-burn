@@ -100,14 +100,17 @@ function find(company: Company, plan: RocketPlan, task: RocketTask, near?: numbe
   };
 }
 
-/** The rocket without the search for a better one. Quick enough for every click. */
+/**
+ * The rocket without the search for a better one. Quick enough for every click. It looks through all
+ * climbs, as the flight itself does. A search near the climb of the rocket before could miss more
+ * than half of what this one carries.
+ */
 export const glanceAtRocket = (
   company: Company,
   plan: RocketPlan,
   task: RocketTask,
-  near?: number,
 ): Omit<RocketLook, 'fix' | 'look' | 'at'> => ({
-  ...find(company, plan, task, near),
+  ...find(company, plan, task),
   numbers: measureRocket(plan, task.payload),
 });
 
