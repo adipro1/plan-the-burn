@@ -1,5 +1,7 @@
 import { BODIES } from '../../data/company/bodies.ts';
 import { PARTS } from '../../data/company/parts.ts';
+import { usable } from '../../game/company/design.ts';
+import { playText } from '../../text/play.ts';
 import { priceOf, supplierOf, SUPPLIERS } from '../../game/company/shop.ts';
 import type { Draft, Supplier } from '../../game/company/state.ts';
 import { partText, supplierText } from '../../text/agency.ts';
@@ -7,7 +9,7 @@ import { adviceText } from '../../text/jobs.ts';
 import { originText } from '../../text/crew.ts';
 import { workshopExtra } from '../../text/screens.ts';
 import { workshopText } from '../../text/workshop.ts';
-import { kg, million, watts } from '../format.ts';
+import { kg, price, watts } from '../format.ts';
 import { SideButton } from '../MainButton.tsx';
 import { useCompany } from '../agency/parts.tsx';
 import { Scrolls, Sign } from './pieces.tsx';
@@ -19,6 +21,7 @@ const text = workshopText.part;
 export function PartPanel({
   draft,
   spot,
+  altitude,
   pictures,
   onSupplier,
   onAll,
@@ -27,6 +30,8 @@ export function PartPanel({
 }: {
   draft: Draft;
   spot: string;
+  /** km. How much of the Sun a panel sees depends on it. */
+  altitude: number;
   pictures: ReadonlyMap<string, string>;
   onSupplier: (supplier: Supplier) => void;
   onAll: () => void;
@@ -43,8 +48,6 @@ export function PartPanel({
   const stored = company.stock.some((item) => item.part === key && item.craft === null);
   const facts: [string, string][] = [[text.weight, kg(weightOf(key))]];
   if (part && part.uses > 0) facts.push([text.uses, watts(part.uses)]);
-  if (part?.makes) facts.push([text.makes, watts(part.makes)]);
-  if (part?.stores) facts.push([text.stores, `${String(part.stores)} Wh`]);
   if (body) facts.push([text.carries, kg(body.limit)]);
   const picture = pictures.get(key);
   return (
@@ -85,7 +88,7 @@ export function PartPanel({
                     </small>
                   </span>
                   <span>{workshopText.days(days)}</span>
-                  <b>{million(priceOf(key, supplier))}</b>
+                  <b>{price(priceOf(key, supplier))}</b>
                 </label>
               );
             })}
@@ -95,6 +98,10 @@ export function PartPanel({
         <p className="mt-3 text-sm">
           {[
             ...facts.map(([fact, value]) => `${fact} ${value}`),
+            ...(part?.makes ? [playText.makes(watts(usable(part, altitude).makes))] : []),
+            ...(part?.stores
+              ? [playText.stores(`${String(Math.round(usable(part, altitude).stores))} Wh`)]
+              : []),
             ...(part ? [adviceText.room(part.room)] : []),
           ].join(', ')}
         </p>

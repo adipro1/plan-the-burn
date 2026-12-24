@@ -173,7 +173,11 @@
 }
 .idea-jobs {
   display: flex;
-  gap: 4px;
+  align-items: center;
+  gap: 5px;
+  margin-top: 7px;
+  color: var(--mist);
+  font-size: 13px;
 }
 .thread-end {
   grid-template-columns: 92px minmax(0, 1fr);

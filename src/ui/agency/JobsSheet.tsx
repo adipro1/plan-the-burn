@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { findMission } from '../../data/company/missions.ts';
 import {
-  ADVANCE,
   cannotHandBack,
   damages,
   handBack,
@@ -9,17 +8,19 @@ import {
   openOffers,
   ordinaryContracts,
   payBack,
+  payOf,
   progress,
   sign,
   stakeOf,
 } from '../../game/company/contracts.ts';
-import { MILESTONE, openJobs } from '../../game/company/guide.ts';
+import { areasOf, MILESTONE, openJobs } from '../../game/company/guide.ts';
 import { knows } from '../../game/company/research.ts';
 import type { Contract } from '../../game/company/state.ts';
 import { doIt, open } from '../../state/agencyStore.ts';
 import { agencyText, clientName, missionText, technologyText } from '../../text/agency.ts';
 import { betCatch, jobsText, lateText } from '../../text/crew.ts';
 import { million, pay } from '../format.ts';
+import { playText } from '../../text/play.ts';
 import { wallText } from '../../text/jobs.ts';
 import { wishesOf } from '../workshop/Wishes.tsx';
 import { MainButton } from '../MainButton.tsx';
@@ -28,6 +29,7 @@ import { Patch } from './Patch.tsx';
 import { Heading, Row, Sheet, Small, useCompany } from './parts.tsx';
 
 const text = agencyText.jobs;
+const words = playText.goal;
 
 export function JobsSheet() {
   const company = useCompany();
@@ -37,11 +39,13 @@ export function JobsSheet() {
     findMission(contract.mission).technologies.filter((one) => !knows(company, one));
   const bets = offers.filter(({ mission }) => findMission(mission).type === 'bet');
   const possible = offers.filter(
-    (contract) => missing(contract).length === 0 && !bets.includes(contract),
+    (contract) =>
+      missing(contract).length === 0 && !bets.includes(contract) && contract.mission !== MILESTONE,
   );
   const busy = ordinaryContracts(company);
   const full = busy >= MOST_CONTRACTS;
-  const later = offers.filter((contract) => missing(contract).length > 0);
+  const goal = offers.find(({ mission }) => mission === MILESTONE);
+  const later = offers.filter((one) => missing(one).length > 0 && one !== goal);
   const waiting = openJobs(company);
   // Only the most urgent one is made of gold.
   const urgent = waiting.toSorted((x, y) => (x.deadline ?? Infinity) - (y.deadline ?? Infinity))[0];
@@ -50,6 +54,7 @@ export function JobsSheet() {
   const stake = stakeOf(company);
   return (
     <Sheet icon="jobs" title={agencyText.screens.jobs}>
+      {goal && <Goal contract={goal} missing={missing(goal).length} />}
       {signed.length > 0 && (
         <>
           <Heading>{jobsText.signed(busy, MOST_CONTRACTS)}</Heading>
@@ -117,7 +122,6 @@ export function JobsSheet() {
                       <span>{missionText(contract.mission).name}</span>
                       <span className="text-foil">{million(contract.pay)}</span>
                     </p>
-                    {contract.mission === MILESTONE && <p>{text.goalText}</p>}
                     <p className="text-sm text-muted">
                       {text.missing(
                         missing(contract)
@@ -133,6 +137,38 @@ export function JobsSheet() {
         </>
       )}
     </Sheet>
+  );
+}
+
+/** What the whole chapter is about lies on top of everything, in one line. */
+function Goal({ contract, missing }: { contract: Contract; missing: number }) {
+  const { technologies } = findMission(contract.mission);
+  const known = technologies.length - missing;
+  const lab = areasOf(useCompany()).includes('research');
+  return (
+    <section className="goal" aria-label={words.name}>
+      <Patch mission={contract.mission} size={58} />
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-semibold text-sky">{words.name}</p>
+        <h2 className="flex justify-between gap-3 text-base font-semibold">
+          {missionText(contract.mission).name}
+          <span className="text-foil">{million(contract.pay)}</span>
+        </h2>
+        <p className="goal-steps">
+          {technologies.map((one, i) => (
+            <i key={one} data-done={i < known || undefined} />
+          ))}
+          <span>{words.ideas(known, technologies.length)}</span>
+        </p>
+      </div>
+      {missing === 0 ? (
+        <Small onClick={() => doIt(sign(contract.id))}>{text.sign}</Small>
+      ) : lab ? (
+        <Small onClick={() => open('research')} label={words.lab}>
+          {agencyText.screens.research}
+        </Small>
+      ) : null}
+    </section>
   );
 }
 
@@ -230,8 +266,8 @@ function Offer({ contract, full }: { contract: Contract; full: boolean }) {
       <div className="mt-3 flex items-end justify-between gap-4">
         <p className="text-sm text-muted">
           {(mission.flights > 1 ? text.each : text.pay)(
-            million(contract.pay * ADVANCE),
-            million((contract.pay * (1 - ADVANCE)) / mission.flights),
+            million(payOf(contract).now),
+            million(payOf(contract).later),
           )}
           <span className="block">{text.days(contract.days)}</span>
           {contract.penalty !== undefined && (

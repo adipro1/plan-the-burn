@@ -94,8 +94,30 @@ const FRAGMENT = GROUND_FRAGMENT.replace(
     north = cross(g, eastwards) * toGlobe;`,
   );
 
+/**
+ * At night every town is a handful of single lamps. The map only says how many there are, and each
+ * cell of a fine grid decides whether it has one. Far away they flow together to the same light.
+ */
+const NIGHT_FRAGMENT = FRAGMENT.replace(
+  'void main() {',
+  /* glsl */ `float lampsAt(vec2 q, float town) {
+    vec2 cell = floor(q);
+    vec3 dice = fract(sin(vec3(dot(cell, vec2(127.1, 311.7)), dot(cell, vec2(269.5, 183.3)), dot(cell, vec2(419.2, 371.9)))) * 43758.5453);
+    float blur = length(fwidth(q));
+    float size = max(0.2, blur);
+    float lamp = smoothstep(size, 0.0, length(q - cell - 0.25 - 0.5 * dice.xy)) * 0.075 / (size * size);
+    return mix(lamp * step(dice.z, town) * (0.4 + 1.2 * fract(dice.z * 57.0)), town * 0.35, smoothstep(0.35, 1.1, blur));
+  }
+  void main() {`,
+).replace(
+  'color += vec3(1.0, 0.62, 0.30) * min(lamps, 0.8)',
+  /* glsl */ `float town = min(cities * 1.25, 1.0);
+      lamps = 0.10 * cities * cities + 0.95 * lampsAt(mapPlace * vec2(6200.0, 3600.0), town * town) + 0.75 * lampsAt(mapPlace * vec2(13000.0, 7600.0) + 0.37, town * town * town);
+      color += vec3(1.0, 0.66, 0.34) * min(lamps, 1.6)`,
+);
+
 /** The rim of the planet ends softly within one pixel, instead of in steps. */
-const SOFT_FRAGMENT = FRAGMENT.replace(
+const SOFT_FRAGMENT = NIGHT_FRAGMENT.replace(
   '#include <tonemapping_fragment>',
   /* glsl */ `{
       float ahead = dot(-cameraPosition, ray);
@@ -105,7 +127,7 @@ const SOFT_FRAGMENT = FRAGMENT.replace(
     #include <tonemapping_fragment>`,
 );
 
-const AIR = AIR_FRAGMENT.replace(
+const AIR = `uniform float starlight;\n${AIR_FRAGMENT}`.replace(
   'gl_FragColor = vec4(added * soft, 1.0);',
   /* glsl */ `
     // The Sun, with the glare that a lens makes of it.
@@ -118,7 +140,7 @@ const AIR = AIR_FRAGMENT.replace(
     vec3 dice = fract(sin(vec3(dot(cell, vec2(127.1, 311.7)), dot(cell, vec2(269.5, 183.3)), dot(cell, vec2(419.2, 371.9)))) * 43758.5453);
     float size = max(length(fwidth(ray)) * 46.0, 0.02);
     float star = smoothstep(size, 0.0, length(fract(grid) - 0.25 - 0.5 * dice.xy)) * (pow(dice.z, 7.0) * 0.55 + 0.05 * step(0.6, dice.z));
-    disc += mix(vec3(1.0, 0.88, 0.76), vec3(0.78, 0.88, 1.0), dice.x) * star * smoothstep(0.06, 0.16, low);
+    disc += mix(vec3(1.0, 0.88, 0.76), vec3(0.78, 0.88, 1.0), dice.x) * star * starlight * smoothstep(0.06, 0.16, low);
     gl_FragColor = vec4(added * soft + (floor_ > 0.0 ? vec3(0.0) : disc), 1.0);`,
 );
 
@@ -159,6 +181,9 @@ export class Planet {
   readonly #ground: ShaderMaterial;
   readonly #padToGlobe: Matrix4;
   /** The size it is drawn at, in pixels. */
+  /** How bright the stars are. A camera that looks at the Earth hardly sees them. */
+  stars = 1;
+  readonly #starlight = { value: 1 };
   width = 960;
   height = 540;
 
@@ -193,7 +218,7 @@ export class Planet {
         depthTest: false,
         depthWrite: false,
         blending: AdditiveBlending,
-        uniforms: { sun: { value: this.#sun } },
+        uniforms: { sun: { value: this.#sun }, starlight: this.#starlight },
         vertexShader: AIR_VERTEX,
         fragmentShader: AIR,
       }),
@@ -297,6 +322,8 @@ export class Planet {
     view.quaternion.copy(camera.quaternion);
     view.fov = camera.fov;
     view.aspect = camera.aspect;
+    view.view = camera.view;
+    this.#starlight.value = this.stars;
     view.updateProjectionMatrix();
     this.#air.position.copy(view.position);
     const before = gl.getRenderTarget();

@@ -74,7 +74,7 @@ export const researchText = {
   asks: (scientists: number, days: number, monthly: string) =>
     `${String(scientists)} scientists, ${String(days)} days, ${monthly} a month`,
   few: (n: number) => `Needs ${String(n)} scientists`,
-  opens: 'Opens jobs',
+  opens: 'Opens',
   others: 'More ideas',
   known: 'Your team knows this',
   hire: 'Find scientists',

@@ -96,39 +96,66 @@ const wishes: Readonly<Record<string, string>> = {
   'message-glovebox': 'It flies in the glove box. That is what the ticket says.',
   'message-winter': 'It is for the far north. Pack it something warm.',
   'message-treasurer': 'Our treasurer has set a limit. He was not in a good mood.',
-  'message-cloudy': 'It has to work through a very long night. Some of our members do too.',
+  'message-cloudy': 'It has to work through a very long night. So do we.',
   'message-forever': 'We will never have money for a second one. It has to last.',
   'message-calm': 'It carries a bowl of water, right to the brim. Do not ask. Nothing may move.',
   'experiment-dozing': 'It is about sleep. Nothing on board may click, swing or puff.',
   'experiment-stove': 'It is an oven in a very cold kitchen. Keep it warm.',
-  'experiment-slim': 'The professor bought the cheap seat. It has a weight limit.',
+  'experiment-slim': 'Somebody here bought the cheap seat. It has a weight limit.',
   'experiment-chatty': 'It sends a number every second. All of them are important.',
   'experiment-drawer': 'It has to fit into the drawer under somebody else’s satellite.',
-  'experiment-grant': 'This is the whole grant. The biscuits are already gone.',
-  'experiment-thesis': 'My thesis takes four years. It has to last as long as I do.',
+  'experiment-grant': 'This is all the money there is. The biscuits are already gone.',
+  'experiment-thesis': 'It takes four years to be sure. It has to last as long as we do.',
   'load-shivers': 'Whatever is in the box must not get cold. We cannot say why.',
   'load-shout': 'The box would like to be found again. Give it a loud voice.',
   'load-customs': 'New parts only, says customs. And cheap, says everybody else.',
   'load-shade': 'It flies in the long shadow. The box does not like the Sun.',
   'load-wedge': 'The box is very big. What is left for you is a gap.',
-  'photo-sheep': 'I want to count my sheep. From up there. All of them.',
+  'photo-sheep': 'We want to count the sheep. From up there. All of them.',
   'photo-luggage': 'It counts as hand luggage. They weigh hand luggage.',
   'photo-suitcase': 'It has to fit into a suitcase. The suitcase stays with it.',
   'photo-frost': 'We want to see the frost before the frost sees us.',
   'photo-postcard': 'We need a hundred pictures a day. Our postman is retired.',
-  'photo-pocket': 'I am paying for this out of my own pocket. Here is my pocket.',
+  'photo-pocket': 'Somebody is paying for this out of their own pocket. It is a small pocket.',
   'photo-evening': 'Pictures at dusk, please. The light is kinder to all of us.',
   'photo-album': 'One picture a year, for ten years. No junk, no surprises.',
   'signal-whisper': 'The buoy whispers. It is that kind of buoy.',
   'signal-canoe': 'It shares a rocket with a canoe. The canoe has the bigger half.',
   'signal-lunchbox': 'There is one space left, about the size of a lunch box.',
   'signal-snow': 'The tags sit on reindeer. It should feel at home up there.',
-  'signal-club': 'The club has voted on a budget. It was a long evening.',
+  'signal-club': 'We have voted on a budget. It was a long evening.',
   'signal-fog': 'It has to listen all through the night. That is when they talk.',
   'signal-nerves': 'It listens for earthquakes. If it wobbles, half the coast runs.',
 };
+/** What only one kind of client would say. */
+const own: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  school: {
+    'experiment-grant': 'This is the whole prize from the science fair. The biscuits are gone.',
+    'experiment-thesis': 'Class one has built it. It has to last until they leave school.',
+    'message-treasurer': 'The parents have collected. Not for long, it seems.',
+  },
+  'radio-club': {
+    'message-cloudy': 'It has to work through a very long night. Some of our members do too.',
+    'signal-club': 'The club has voted on a budget. It was a long evening.',
+  },
+  'farm-union': {
+    'photo-sheep': 'I want to count my sheep. From up there. All of them.',
+    'message-cloudy': 'It has to work through a very long night. So do cows.',
+    'experiment-grant': 'This is what the pumpkins brought in. All of it.',
+  },
+  'shipping-line': {
+    'message-cloudy': 'It has to work through a very long night. Our captains do too.',
+    'photo-sheep': 'We have lost some containers. We would like to read the numbers on them.',
+    'signal-snow': 'The buoys sit in the ice. It should feel at home up there.',
+  },
+  'mountain-rescue': {
+    'message-cloudy': 'People get lost at night. So it has to work all night.',
+    'photo-sheep': 'We look for people in red jackets. We want to see the jackets.',
+  },
+};
 /** `key` is a twist, or a job that has a wish of its own. */
-export const wishText = (key: string): string => wishes[key] ?? '';
+export const wishText = (key: string, client = ''): string =>
+  own[client]?.[key] ?? wishes[key] ?? '';
 
 /** The three places of the great finale. */
 export const legText: Readonly<Record<string, { name: string; text: string }>> = {
@@ -302,7 +329,7 @@ export const extrasText = {
   later: 'More after the next launches.',
   items: {
     coffee: {
-      name: 'A proper coffee cart',
+      name: 'A real espresso machine',
       text: 'Teams get tired much more slowly. The barista has a degree in physics.',
     },
     scrapyard: {

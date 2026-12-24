@@ -1,5 +1,7 @@
 import type { Step } from '../game/company/guide.ts';
 import type { Notice } from '../game/company/state.ts';
+import { TAX } from '../game/company/tax.ts';
+import { playText } from './play.ts';
 import { goalText, newMoneyKinds } from './jobs.ts';
 import { companyTextA as a } from './company-a.ts';
 import { companyTextB as b } from './company-b.ts';
@@ -54,6 +56,12 @@ export const changeText = (key: string) => from(c.changes, key);
 const refusals: Readonly<Record<string, string>> = { ...c.refusals, ...b.refusals, ...a.refusals };
 export const refusalText = (key: string) => refusals[key] ?? 'This is not possible right now.';
 
+/** Panels are several things, and an antenna is one. */
+const lateText = (part: string, days: number) =>
+  `${part} ${/[^s]s$/.test(part) ? 'come' : 'comes'} ${String(days)} ${days === 1 ? 'day' : 'days'} late`;
+const nearDays = new Intl.DateTimeFormat('en', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+const dayText = (day: number) => nearDays.format(Date.UTC(2027, 2, 1 + day));
+
 /** One sentence for everything that the agency reports. */
 export function noticeText({ kind, values }: Notice): { title: string; text: string } {
   switch (kind) {
@@ -95,7 +103,7 @@ export function noticeText({ kind, values }: Notice): { title: string; text: str
       return { title: 'Your team is building the satellite', text: '' };
     case 'delivery-late':
       return {
-        title: `${partText(String(values['part'])).name} comes ${String(values['days'])} days late`,
+        title: lateText(partText(String(values['part'])).name, Number(values['days'])),
         text: '',
       };
     case 'part-delivered':
@@ -111,6 +119,14 @@ export function noticeText({ kind, values }: Notice): { title: string; text: str
       };
     case 'satellite-retired':
       return { title: a.notices['satellite-retired'], text: '' };
+    case 'tax-letter':
+      return playText.tax.letter(dayText(Number(values['on'])), `${String(TAX.free)} M`);
+    case 'tax-paid':
+      return playText.tax.paid(`${String(values['due'])} M`);
+    case 'tax-gift':
+      return playText.tax.gift(`${String(values['due'])} M`);
+    case 'tax-none':
+      return { title: playText.tax.none, text: '' };
     case 'goal-reached':
       return {
         title: `Reached: ${goalText[String(values['goal'])]?.name ?? ''}`,
@@ -246,7 +262,7 @@ export const agencyText = {
     store: 'Parts',
     money: 'Money',
     settings: 'Settings',
-    build: 'Build',
+    build: 'Buildings',
     extras: 'Extras',
     wall: 'The wall',
   },
@@ -386,6 +402,7 @@ export const agencyText = {
     last: 'Last 90 days',
     kinds: {
       ...newMoneyKinds,
+      tax: playText.tax.kind,
       crew: 'Ideas of the crew',
       contract: 'Jobs',
       satellite: 'Your satellites',

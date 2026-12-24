@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { LandStage } from '../../render/land/LandStage.ts';
 import { isBlast } from '../../render/land/fate.ts';
+import { useAgency } from '../../state/agencyStore.ts';
 import { flightNow, useLand } from '../../state/landStore.ts';
 import { agencyText } from '../../text/agency.ts';
 import { landText as text } from '../../text/land.ts';
@@ -20,6 +21,7 @@ export function FlightNumbers({ stage }: { stage: LandStage }) {
   const replay = useRef<HTMLParagraphElement>(null);
   const caption = useLand((s) => s.caption);
   const asking = useLand((s) => s.asking);
+  const flight = useAgency((s) => (s.company?.reports.length ?? 1) - 1);
   const mood = useLand((s) => s.flightMood);
   /** The engine is off and it goes round the Earth, so there is no orbit left to skip to. */
   const [upThere, setUpThere] = useState(false);
@@ -95,9 +97,11 @@ export function FlightNumbers({ stage }: { stage: LandStage }) {
       </section>
       <output
         key={caption}
+        // On the beach the guests stand below, so it is said above their heads.
+        data-high={caption === 'land' || undefined}
         className="land-caption absolute bottom-16 left-1/2 max-w-2xl -translate-x-1/2 text-center text-xl"
       >
-        {!asking && captionLine(caption)}
+        {!asking && captionLine(caption, flight)}
       </output>
       {asking && stage.launch.fate.trouble === 'blackout' && <div className="no-picture" />}
       <p ref={replay} hidden className="replay-mark">

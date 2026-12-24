@@ -15,7 +15,9 @@ import { open } from '../../state/agencyStore.ts';
 import { agencyText } from '../../text/agency.ts';
 import { jobsText } from '../../text/crew.ts';
 import { flightText } from '../../text/flight.ts';
+import { playText } from '../../text/play.ts';
 import { MainButton, SideButton } from '../MainButton.tsx';
+import { enlarged } from '../land/scale.ts';
 import { Patch } from '../agency/Patch.tsx';
 import { play } from '../agency/effects.ts';
 import { useCompany } from '../agency/parts.tsx';
@@ -85,6 +87,12 @@ export function Outcome({
   const cure = lost ? cureOf(company, stage, cause) : null;
   const { done, needed } = progress(company, mission);
   const again = lost && contract !== undefined && openJobs(company).includes(contract);
+  // The satellite moves out from under the card.
+  useEffect(() => {
+    if (!flown) return undefined;
+    stage.cover(400 * enlarged(), 0);
+    return () => stage.cover(0, 0);
+  }, [stage, flown]);
   useEffect(() => {
     if (lost) return undefined;
     const timer = setTimeout(() => play('stamp'), 780);
@@ -108,6 +116,7 @@ export function Outcome({
       {lost ? (
         <p className="mt-2">
           {text.learned[solved ?? 'skipped']} {again && text.again}
+          {report.untested && <span className="mt-2 block text-danger">{playText.untested}</span>}
         </p>
       ) : (
         flown && !saved && !silent && <Orbit stage={stage} />

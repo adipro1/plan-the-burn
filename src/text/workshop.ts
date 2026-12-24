@@ -65,8 +65,6 @@ export const workshopText = {
     all: 'All parts from them',
     weight: 'Weighs',
     uses: 'uses',
-    makes: 'makes',
-    stores: 'stores',
     carries: 'carries up to',
   },
   /** From careful to careless, by how many more faults slip through than usual. */
@@ -83,7 +81,6 @@ export const workshopText = {
     antenna: 'Drag the antenna onto the satellite.',
     battery: 'The battery goes behind the little door.',
     panels: 'They go on both sides, facing the Sun.',
-    done: 'Your crew takes over from here.',
   } as Readonly<Record<string, string>>,
   bench: {
     title: 'Test bench',
@@ -98,7 +95,6 @@ export const workshopText = {
     } as Readonly<Record<TestKind, string>>,
     lever: 'Lever',
     zones: { normal: 'Like in flight', hard: 'Harder', cold: 'Cold', hot: 'Hot' },
-    hard: 'Harder finds more, but may break a good part.',
     price: (price: string, days: string) => `${price} and ${days}`,
     rented: 'The table is rented, so it costs more time and money.',
     finds: {
@@ -121,17 +117,12 @@ export const workshopText = {
       const list = faults.length > 1 ? `${faults.slice(0, -1).join(', ')} and ${last}` : last;
       return `The test found ${list}. The crew puts ${faults.length > 1 ? 'them' : 'it'} right.`;
     },
-    broke: (part: string) =>
-      `You shook a good part to pieces: ${part.toLowerCase()}. A new one is on its way.`,
-    brokeHeat: (part: string) =>
-      `That was too much for a good part: ${part.toLowerCase()}. A new one is on its way.`,
     repairs: (days: string) => `The crew needs ${days} to set up and repair.`,
     wait: 'Let them work',
     insure: (price: string) => `Insure it for ${price}`,
     payout: (price: string) => `You get ${price} back if it is lost.`,
     launch: (price: string) => `Put it on the rocket for ${price}`,
     tooDear: (price: string) => `The test costs ${price}. That is more than you have.`,
-    ready: 'Ready. Test it first, or trust it as it is.',
     allDone: 'Every test is done. It is as good as you can make it.',
   },
   list: {

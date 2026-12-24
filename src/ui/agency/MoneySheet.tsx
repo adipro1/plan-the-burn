@@ -3,7 +3,9 @@ import type { MoneyKind } from '../../game/company/state.ts';
 import { agencyText, missionText } from '../../text/agency.ts';
 import { shortText } from '../../text/money.ts';
 import { moneyText as words } from '../../text/screens.ts';
-import { million, pay } from '../format.ts';
+import { taxDay, taxDue } from '../../game/company/tax.ts';
+import { playText } from '../../text/play.ts';
+import { million, monthDay, pay } from '../format.ts';
 import { MoneyCurve } from './MoneyCurve.tsx';
 import { Patch } from './Patch.tsx';
 import { RescueList } from './RescueList.tsx';
@@ -19,6 +21,7 @@ export function MoneySheet() {
   for (const { day, kind, amount } of company.bookings)
     if (day >= company.day - DAYS) sums.set(kind, (sums.get(kind) ?? 0) + amount);
   const lines = [...sums].filter(([, sum]) => sum !== 0).toSorted(([, x], [, y]) => y - x);
+  const visit = taxDay(company);
   const month: Line[] = [
     { name: words.comes, amount: income },
     { name: words.goes, amount: -costs },
@@ -32,6 +35,13 @@ export function MoneySheet() {
       {company.aunt ? (
         <p className="text-muted">{shortText.aunt.owed(million(company.aunt))}</p>
       ) : null}
+      {visit !== null && (
+        <p className="mt-1 text-muted">
+          {taxDue(company) > 0
+            ? playText.tax.soon(monthDay(visit), million(taxDue(company)))
+            : playText.tax.poor(monthDay(visit))}
+        </p>
+      )}
       {!company.rescue && rescueOptions(company).length > 0 && (
         <>
           <p className="mt-4 mb-3">{text.help}</p>

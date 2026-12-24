@@ -1,7 +1,7 @@
 import { BUILDINGS } from '../../data/company/buildings.ts';
 import { FIRST_MISSION, findMission } from '../../data/company/missions.ts';
 import { HOME } from '../../data/land.ts';
-import { ADVANCE, openOffers, sign } from '../../game/company/contracts.ts';
+import { payOf, openOffers, sign } from '../../game/company/contracts.ts';
 import { launch, launchOffer } from '../../game/company/flight.ts';
 import {
   applicantsFor,
@@ -83,12 +83,10 @@ function Task({ step, company }: { step: LessonStep; company: Company }) {
     }
     case 'job': {
       const offer = openOffers(company).find((one) => one.mission === FIRST_MISSION);
-      const pay = offer?.pay ?? findMission(FIRST_MISSION).pay;
+      const { pay } = findMission(FIRST_MISSION);
+      const { now, later } = payOf(offer ?? { mission: FIRST_MISSION, pay });
       return (
-        <Ask
-          title={text.job.title}
-          about={text.job.text(million(pay * ADVANCE), million(pay * (1 - ADVANCE)))}
-        >
+        <Ask title={text.job.title} about={text.job.text(million(now), million(later))}>
           <MainButton onClick={() => offer && doIt(sign(offer.id))}>{text.job.button}</MainButton>
         </Ask>
       );

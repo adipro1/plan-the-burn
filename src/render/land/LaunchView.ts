@@ -287,7 +287,15 @@ export class LaunchView {
   /** Draws what a satellite sees from its own camera. */
   photograph(gl: WebGLRenderer, order: PhotoOrder, aspect: number): void {
     this.#resting = false;
-    this.#postcard.draw(gl, this.#photoCamera, this.planet, this.#mirror, order, aspect);
+    // A photo is looked at for a long time, so its planet is drawn as sharp as it can be.
+    const { planet } = this;
+    const { width, height } = planet;
+    planet.height = 1080;
+    planet.width = Math.round(1080 * aspect);
+    planet.stars = 0.3;
+    this.#postcard.draw(gl, this.#photoCamera, planet, this.#mirror, order, aspect);
+    planet.stars = 1;
+    [planet.width, planet.height] = [width, height];
   }
   readonly #photoCamera = new PerspectiveCamera();
 
@@ -333,6 +341,8 @@ export class LaunchView {
   }
 
   /** Draws one moment of the launch. `time` is a clock for everything that only flickers. */
+  /** Share of the picture on the right that is covered by a card. */
+  aside = 0;
   draw(gl: WebGLRenderer, now: number, time: number, aspect: number): void {
     this.#resting = false;
     this.launcher.rocket.visible = true;
@@ -370,6 +380,10 @@ export class LaunchView {
       camera.rotateZ(shaken * Math.sin(time * 37));
     }
     camera.aspect = aspect;
+    // Beside a card that covers the right side, the satellite moves into what is left.
+    if (space && this.aside > 0.002)
+      camera.setViewOffset(aspect * 1000, 1000, this.aside * aspect * 500, 0, aspect * 1000, 1000);
+    else if (camera.view) camera.clearViewOffset();
     camera.near = shot.along ? 0.4 : 1.5;
     camera.far = 600;
     // The cameras open up on a dark morning, though never so far that it looks like day.
