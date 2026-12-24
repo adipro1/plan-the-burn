@@ -485,7 +485,7 @@ export function transporterKit(long: number): Kit {
     for (const side of [-0.78, 0.78])
       kit.tube([side, 0.4, -bed / 2 + 0.6 + (k * (bed - 1.2)) / (axles - 1)], 0.4, 0.34, 'black', {
         lying: 'x',
-        sides: 14,
+        sides: 22,
       });
   for (const share of [-0.3, 0.12, 0.34]) {
     kit.box([0, 1, share * bed], [1.5, 0.32, 0.3], 'orange');
@@ -501,7 +501,10 @@ export function transporterKit(long: number): Kit {
   kit.ball([0, 2.52, front - 0.4], 0.13, 'orange', { sides: 8 });
   for (const side of [-0.82, 0.82])
     for (const off of [-0.8, 0.85])
-      kit.tube([side, 0.52, front + off], 0.52, 0.4, 'black', { lying: 'x', sides: 16 });
+      kit.tube([side, 0.52, front + off], 0.52, 0.4, 'black', { lying: 'x', sides: 24 });
+  for (const side of [-0.96, 0.96])
+    for (const off of [-0.8, 0.85])
+      kit.tube([side * 1.07, 0.52, front + off], 0.25, 0.06, 'yellow', { lying: 'x', sides: 16 });
   for (const side of [-0.55, 0.55]) kit.box([side, 0.85, front + 1.31], [0.3, 0.2, 0.04], 'lamp');
   return kit;
 }

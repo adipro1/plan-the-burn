@@ -96,7 +96,7 @@ export function aimAt(key: BeatKey, camera: PerspectiveCamera, seen: Seen): void
       return;
     case 'cough':
       // Close to the engines, because this is where it goes wrong.
-      fly(seen, 1.35, 0.7, -0.12);
+      fly(seen, mix(1.25, 1.05, s), 0.7, -0.2);
       LOOK.copy(at).addScaledVector(seen.nose, long * 0.08);
       put(camera, 42, 0.003 * power, time);
       return;

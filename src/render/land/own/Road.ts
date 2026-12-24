@@ -11,7 +11,7 @@ import { STAND } from './Pad.ts';
 /** The way of an own rocket to its pad, in four views. The names are those of the captions. */
 export const ROAD_VIEWS = [
   { key: 'walk', lasts: 3.4, from: 0.42 },
-  { key: 'gate', lasts: 2.4, from: 0.875 },
+  { key: 'near', lasts: 2.6, from: 0.79 },
   { key: 'raise', lasts: 3.2, from: 1 },
   { key: 'stands', lasts: 1.4, from: 1 },
 ] as const;
@@ -33,12 +33,12 @@ const WALKERS: readonly (readonly [side: number, ahead: number])[] = [
 ];
 /** Who watches how it is raised: m from the middle of the slab, and what they do then. */
 const WATCHERS: readonly (readonly [x: number, z: number, before: Act, after: Act])[] = [
-  [-6.6, 7.6, 'film', 'jump'],
-  [-5.5, 8.4, 'stand', 'wave'],
-  [-4.3, 7.4, 'point', 'jump'],
-  [9.6, 6.4, 'work', 'wave'],
-  [10.7, 5.2, 'stand', 'jump'],
-  [-8, 6.2, 'talk', 'dance'],
+  [-6.4, 4.9, 'film', 'jump'],
+  [-5, 5.7, 'stand', 'wave'],
+  [-3.6, 5, 'point', 'jump'],
+  [8.4, 3.4, 'stand', 'wave'],
+  [9.5, 2.3, 'film', 'jump'],
+  [-7.9, 4.2, 'talk', 'dance'],
 ];
 
 const EYE = new Vector3();
@@ -112,7 +112,7 @@ export class Road {
     const fresh = index !== this.#view;
     this.#view = index;
     let fov = 40;
-    if (view.key === 'walk' || view.key === 'gate') {
+    if (view.key === 'walk' || view.key === 'near') {
       if (fresh) this.#people.show(WALKERS.map((): Somebody => WALKING));
       pad.drive(view.from + (since * PACE) / pad.roadLong, PLACE, WAY);
       for (const [i, [side, ahead]] of WALKERS.entries()) {
@@ -123,20 +123,24 @@ export class Road {
       }
       if (view.key === 'walk') {
         // Low beside the front, and it comes past.
-        const ahead = mix(7.4, 4.6, share) * big;
-        const side = mix(5.4, 5, share) * Math.sqrt(big);
+        const ahead = mix(4.6, 0.6, ease(share)) * big;
+        const side = mix(5.2, 5.7, share) * Math.sqrt(big);
         EYE.copy(PLACE).addScaledVector(WAY, ahead);
         EYE.x += WAY.z * side;
         EYE.z -= WAY.x * side;
         EYE.y = pad.ground(EYE.x, EYE.z) + 1.15;
-        LOOK.copy(PLACE).addScaledVector(WAY, 0.6);
-        LOOK.y += 1.55;
+        LOOK.copy(PLACE).addScaledVector(WAY, mix(0.4, -0.6, share) * big);
+        LOOK.y += 1.45;
         fov = 46;
       } else {
-        const { middle } = pad;
-        EYE.set(middle.x - 8.6, middle.y + 1.3, middle.z + mix(11.6, 10.4, share));
-        LOOK.set(PLACE.x + 1, middle.y + 2.2, PLACE.z + 1.5);
-        fov = 44;
+        // From behind, with the pad and the sea in front of everybody.
+        const back = mix(10.4, 11.6, share) * big;
+        EYE.copy(PLACE).addScaledVector(WAY, -back);
+        EYE.x += WAY.z * 3.4;
+        EYE.z -= WAY.x * 3.4;
+        EYE.y = pad.ground(EYE.x, EYE.z) + mix(2.1, 3.3, share);
+        LOOK.set(mix(PLACE.x, pad.foot.x, 0.45), PLACE.y + 3, mix(PLACE.z, pad.foot.z, 0.45));
+        fov = 42;
       }
     } else {
       const up = view.key === 'raise' ? ease(Math.min(1, share * 1.04)) : 1;
@@ -154,14 +158,14 @@ export class Road {
           })),
         );
       if (after) {
-        EYE.set(foot.x - mix(12.4, 11.6, share) * big, foot.y - 1.6, foot.z + 14.6 * big);
+        EYE.set(foot.x - mix(10.4, 9.6, share) * big, foot.y - 1.4, foot.z + 12.6 * big);
         LOOK.set(foot.x - 0.8, foot.y + long * 0.42, foot.z);
         fov = 44;
       } else {
         EYE.set(
-          foot.x + mix(12.6, 11.4, share) * big,
+          foot.x + mix(10.6, 9.4, share) * big,
           foot.y - 1.1,
-          foot.z + mix(9.8, 11, share) * big,
+          foot.z + mix(8.6, 9.6, share) * big,
         );
         LOOK.set(foot.x - 0.4, foot.y + mix(0.4, long * 0.38, up), foot.z + mix(2.6, 0.6, up));
         fov = 46;

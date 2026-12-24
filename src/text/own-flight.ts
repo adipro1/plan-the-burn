@@ -49,7 +49,7 @@ const lost: Readonly<Partial<Record<RocketEnd, string>>> = {
 /** What is said while the rocket goes to its pad. */
 const road: Readonly<Record<string, string>> = {
   walk: 'Walking pace. Nobody wants to stay in the hall.',
-  gate: 'Careful at the gate.',
+  near: 'There is the pad.',
   raise: 'And up.',
   stands: 'It stands.',
 };

@@ -199,9 +199,17 @@ export function ownFilm(flight: RocketFlight): OwnFilm {
   const high = heightAt(flight, cutoff) > 14;
   // Every view begins where the one before has ended.
   const before = Math.max(flown - 1.5, drafts.at(-1)?.to ?? 0);
-  if (!sinks) add('cutoff', 2.8, before, Math.max(before, flown) + 1.6, high);
+  // An only engine that fails is seen to fail. It is not the planned end of its work.
+  const dies = !sinks && flight.events.some(({ kind, t }) => kind === 'failure' && t === cutoff);
+  const rests = dies ? 2.7 : 1.6;
+  if (dies) {
+    const begins = Math.max(before, flown - 0.9);
+    const last = drafts.at(-1);
+    if (last) drafts[drafts.length - 1] = { ...last, to: Math.max(last.to, begins) };
+    add('cough', flown + rests - begins, begins, flown + rests, high);
+  } else if (!sinks) add('cutoff', 2.8, before, Math.max(before, flown) + rests, high);
   const top = at(flight, 'highest');
-  let now = sinks ? before : Math.max(before, flown) + 1.6;
+  let now = sinks ? before : Math.max(before, flown) + rests;
 
   const spaceAt = highest > EDGE ? when(flight, 0, (altitude) => altitude >= EDGE) : Infinity;
   const round = flight.orbit !== null;
