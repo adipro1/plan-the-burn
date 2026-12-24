@@ -1,0 +1,230 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { HEADLAND } from '../../src/data/company/buildings.ts';
+import type { RocketPlan } from '../../src/game/company/rocket/design.ts';
+import { goalOf } from '../../src/game/company/rocket/design.ts';
+import { flightOfReport } from '../../src/game/company/rocket/agency.ts';
+import { bodyOf } from '../../src/game/company/rocket/design.ts';
+import type { BuiltRocket } from '../../src/game/company/rocket/hangar.ts';
+import { hangarOf } from '../../src/game/company/rocket/hangar.ts';
+import { SAMPLES } from '../../src/game/company/rocket/samples.ts';
+import type { Company } from '../../src/game/company/state.ts';
+import { EDGE, momentAt, ownFilm, skipTo } from '../../src/render/land/own/schedule.ts';
+import type { RocketFailure } from '../../src/sim/rocketAscent.ts';
+import { flyRocket } from '../../src/sim/rocketAscent.ts';
+import { firstFlight, start } from './company-c-help.ts';
+
+const box = () => {
+  const kept = new Map<string, string>();
+  return {
+    getItem: (key: string) => kept.get(key) ?? null,
+    setItem: (key: string, value: string) => void kept.set(key, value),
+    removeItem: (key: string) => void kept.delete(key),
+  };
+};
+vi.stubGlobal('window', { addEventListener: () => undefined });
+vi.stubGlobal('document', { hidden: false });
+vi.stubGlobal('localStorage', box());
+vi.stubGlobal('sessionStorage', box());
+const { isRunning, open, useAgency } = await import('../../src/state/agencyStore.ts');
+const { closeOwnResult, endOwnFilm, launchOwn } = await import('../../src/state/ownFlight.ts');
+const { useLand } = await import('../../src/state/landStore.ts');
+
+const planOf = (key: string): RocketPlan => {
+  const plan = SAMPLES.find((one) => one.key === key)?.plan;
+  if (!plan) throw new Error(key);
+  return plan;
+};
+const jump = planOf('first-jump');
+const space = planOf('edge-of-space');
+
+const onPad = (plan: RocketPlan, more: Partial<BuiltRocket> = {}): Company => {
+  const company = start({
+    chapter: 2,
+    money: 10,
+    reports: [firstFlight],
+    contracts: [],
+    calendar: [],
+  });
+  return {
+    ...company,
+    buildings: [
+      ...company.buildings,
+      { id: 950, kind: 'pad', plot: HEADLAND, level: 1, works: null },
+    ],
+    hangar: {
+      ...hangarOf(company),
+      rocket: {
+        id: 7,
+        name: 'Skylark',
+        plan,
+        goal: 'height',
+        payload: 60,
+        job: null,
+        stage: 'pad',
+        until: null,
+        risks: [],
+        faults: [],
+        cost: 0.4,
+        ...more,
+      },
+    },
+  };
+};
+const play = (company: Company) =>
+  useAgency.setState({ ...useAgency.getInitialState(), company, title: null, running: true });
+const now = () => useAgency.getState();
+
+describe('the launch of an own rocket', () => {
+  beforeEach(() => {
+    useLand.setState({ mode: 'land' });
+    play(onPad(jump));
+  });
+
+  it('shows the film first and lets the flight count afterwards', () => {
+    expect(isRunning(now())).toBe(true);
+    const before = now().company;
+    expect(launchOwn()).toBe(true);
+    expect(now().company).toBe(before);
+    expect(now().own?.step).toBe('film');
+    expect(isRunning(now())).toBe(false);
+    endOwnFilm();
+    expect(now().own?.step).toBe('result');
+    expect(now().company?.hangar?.rocket).toBeNull();
+    expect(now().company?.hangar?.highest).toBeCloseTo(26, 0);
+    expect(isRunning(now())).toBe(false);
+    closeOwnResult();
+    expect(now().own).toBeNull();
+    expect(now().company?.hangar?.reports).toHaveLength(1);
+  });
+
+  it('gives the same result when the page is loaded again during the film', () => {
+    const risky = onPad(space, {
+      faults: Array.from({ length: 8 }, (_, i) => ({
+        id: i,
+        kind: 'x',
+        place: 'engine',
+        stage: 0,
+        chance: 0.5,
+        effect: 'engine-stop',
+        after: 10 + i,
+        found: false,
+      })) as unknown as BuiltRocket['faults'],
+    });
+    const fly = () => {
+      play(structuredClone(risky));
+      launchOwn();
+      return now().own?.report;
+    };
+    expect(fly()).toEqual(fly());
+  });
+
+  it('allows one launch at a time', () => {
+    expect(launchOwn()).toBe(true);
+    expect(launchOwn()).toBe(false);
+    open('jobs');
+    expect(now().screen).toBeNull();
+    play(onPad(jump));
+    useAgency.setState({ launchDay: 3 });
+    expect(launchOwn()).toBe(false);
+    play(onPad(jump, { stage: 'ready' }));
+    expect(launchOwn()).toBe(false);
+    expect(now().why).toBe('rocket-not-on-pad');
+    expect(now().own).toBeNull();
+  });
+});
+
+const goal = goalOf('height');
+const fly = (plan: RocketPlan, failures: readonly RocketFailure[] = []) =>
+  flyRocket(bodyOf(plan, 60), goal, 0.03, { failures, record: true });
+const keys = (flight: ReturnType<typeof fly>) => ownFilm(flight).beats.map(({ key }) => key);
+
+describe('the film of an own rocket', () => {
+  const cases = {
+    jump: fly(jump),
+    space: fly(space),
+    'no fins': fly({ ...jump, fins: false }),
+    burst: fly(space, [{ kind: 'explosion', stage: 0, after: 31 }]),
+    'one engine stops': fly(space, [{ kind: 'engine-stop', stage: 0, after: 30 }]),
+    'the only engine stops': fly(jump, [{ kind: 'engine-stop', stage: 0, after: 12 }]),
+    'stops at once': fly(jump, [{ kind: 'engine-stop', stage: 0, after: 1 }]),
+    'weak engine': fly(space, [{ kind: 'weak-engine', stage: 0, after: 8 }]),
+    'too heavy': fly({
+      ...jump,
+      stages: [{ engine: 'wren', count: 1, width: 'slim', tank: 3 }],
+    }),
+    'nine small ones': flyRocket(bodyOf(planOf('nine-small'), 200), goalOf('low'), 0.2, {
+      record: true,
+    }),
+  };
+
+  it('takes 35 to 50 seconds for a good flight', () => {
+    for (const flight of [cases.jump, cases.space]) {
+      const { lasts } = ownFilm(flight);
+      expect(lasts).toBeGreaterThan(35);
+      expect(lasts).toBeLessThan(50.5);
+    }
+  });
+
+  it('shows the edge of space only to a rocket that gets there', () => {
+    expect(keys(cases.jump)).not.toContain('line');
+    const film = ownFilm(cases.space);
+    expect(film.beats.map(({ key }) => key)).toContain('line');
+    const line = film.beats.find(({ key }) => key === 'line');
+    expect(line?.from).toBeLessThan(film.spaceAt);
+    expect(line?.to).toBeGreaterThan(film.spaceAt);
+  });
+
+  it('tells every end in its own way', () => {
+    expect(keys(cases['no fins'])).toEqual([
+      'count',
+      'ignite',
+      'wobble',
+      'tumble',
+      'loss',
+      'again',
+    ]);
+    expect(keys(cases.burst).slice(-2)).toEqual(['loss', 'again']);
+    expect(ownFilm(cases.burst).lossAt).toBeCloseTo(31, 0);
+    expect(keys(cases['one engine stops'])).toContain('cough');
+    expect(keys(cases['too heavy'])).toEqual(['count', 'ignite', 'stuck', 'still']);
+    for (const flight of [cases.jump, cases.space, cases['one engine stops']])
+      expect(keys(flight).slice(-2)).toEqual(['chute', 'splash']);
+  });
+
+  for (const [name, flight] of Object.entries(cases))
+    it(`runs without a gap in the film: ${name}`, () => {
+      const film = ownFilm(flight);
+      let start = 0;
+      for (const beat of film.beats) {
+        expect(beat.start).toBeCloseTo(start, 6);
+        expect(beat.lasts).toBeGreaterThan(0.5);
+        expect(beat.to).toBeGreaterThanOrEqual(beat.from);
+        start += beat.lasts;
+      }
+      expect(film.lasts).toBeCloseTo(start, 6);
+      expect(film.lasts).toBeLessThan(60);
+      let [last, key] = [-Infinity, ''];
+      for (let s = 0; s <= film.lasts; s += 0.05) {
+        const { t, beat, altitude, speed } = momentAt(film, flight, goal, s);
+        expect(Number.isFinite(altitude + speed + t)).toBe(true);
+        // Only a replay goes back in time.
+        if (beat.key !== 'again' || key === beat.key) expect(t).toBeGreaterThanOrEqual(last - 1e-9);
+        // The numbers never show more than the calculation has.
+        expect(altitude).toBeLessThanOrEqual(flight.highest + 1e-3);
+        [last, key] = [t, beat.key];
+      }
+      expect(momentAt(film, flight, goal, 0).altitude).toBe(0);
+      expect(skipTo(film, 1)).toBeGreaterThan(1);
+      expect(skipTo(film, skipTo(film, 1))).toBe(film.lasts);
+    });
+
+  it('shows the highest point that was calculated', () => {
+    for (const flight of [cases.jump, cases.space]) {
+      const film = ownFilm(flight);
+      const beat = film.beats.find(({ key }) => key === 'highest');
+      const seen = momentAt(film, flight, goal, (beat?.start ?? 0) + (beat?.lasts ?? 0) / 2);
+      expect(seen.altitude).toBeCloseTo(flight.highest, 1);
+    }
+    expect(cases.space.highest).toBeGreaterThan(EDGE);
+  });
+});
