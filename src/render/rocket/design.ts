@@ -1,0 +1,48 @@
+import { ENGINES, type EngineKey } from './engines.ts';
+import type { Livery } from './looks.ts';
+
+/** The three widths of tank that the workshop can roll, m. */
+export const WIDTHS = [1.2, 1.8, 2.6] as const;
+
+export interface StageDesign {
+  /** m, one of WIDTHS. */
+  readonly diameter: number;
+  /** From its thrust plate to its upper rim, m. The engines hang below that. */
+  readonly length: number;
+  readonly engine: EngineKey;
+  /** 1 to 9. */
+  readonly count: number;
+}
+
+export interface RocketDesign {
+  /** The first one stands on the pad. */
+  readonly stages: readonly StageDesign[];
+  readonly boosters?: { readonly count: number; readonly length?: number } | null;
+  readonly nose: {
+    readonly kind: 'cone' | 'round' | 'fairing' | 'capsule';
+    /** Only a fairing can be wider than the stage below, m. */
+    readonly diameter?: number;
+    readonly length?: number;
+    /** Shows a stand-in satellite inside. The game leaves it out and puts in the real one. */
+    readonly load?: boolean;
+  };
+  readonly fins: 'none' | 'fixed' | 'steering' | 'both';
+  readonly livery: Livery;
+  /** Ice on the oxygen tanks, 0 to 1. Only a fuelled rocket on the pad has it. */
+  readonly frost?: number;
+  /** Soot of earlier flights, 0 to 1. */
+  readonly soot?: number;
+}
+
+/** How many of these engines fit below a stage at their full size. */
+export function mostEngines(diameter: number, engine: EngineKey): number {
+  const room = diameter / 2;
+  const { exit } = ENGINES[engine];
+  if (exit > room) return 0;
+  for (let count = 9; count > 1; count--) {
+    const middle = count >= 7 ? 1 : 0;
+    const gap = Math.sin(Math.PI / (count - middle));
+    if (exit <= Math.min((room * gap) / (1 + gap), middle ? room / 3 : Infinity)) return count;
+  }
+  return 1;
+}

@@ -1,0 +1,355 @@
+import {
+  type BufferGeometry,
+  Group,
+  type Material,
+  Mesh,
+  type MeshStandardMaterial,
+  Vector3,
+} from 'three';
+import { type DecalSheet, DecalShape, drawDecals } from './decals.ts';
+import type { RocketDesign } from './design.ts';
+import { addEngine, addThrustPlate, ENGINES, type EngineKey, placesOf } from './engines.ts';
+import { addInterstage, addTank } from './hull.ts';
+import { type Livery, looksOf } from './looks.ts';
+import { shadeOf } from './shade.ts';
+import { Shape } from './Shape.ts';
+import { addBooster, addFin, addSteeringFin } from './sides.ts';
+import { decalSurface, loadSheets, rocketSurface } from './surface.ts';
+import {
+  addCapsule,
+  addFairingHalf,
+  addLoadStand,
+  addNose,
+  capsuleHeight,
+  fairingShape,
+  noseLength,
+} from './tops.ts';
+
+/** `workshop` has every bolt; `flight` is for a rocket seen from far away. */
+export type Detail = 'workshop' | 'flight';
+
+/** One piece that moves on its own: a stage, a booster, half of the fairing. */
+export interface Piece {
+  readonly key: string;
+  readonly group: Group;
+  /** Where it belongs when the rocket is whole. */
+  readonly home: Vector3;
+  /** Where it goes in the exploded view, from its home. */
+  readonly away: Vector3;
+}
+
+/** A finished rocket. Height 0 is the lowest nozzle, its axis is upright, its name looks at +z. */
+export class RocketModel extends Group {
+  readonly pieces = new Map<string, Piece>();
+  /** From the lowest nozzle to the tip, m. */
+  height = 0;
+  /** Middle of every nozzle's mouth, with its radius, for flames. The piece says who carries it. */
+  readonly nozzles: { readonly piece: string; readonly at: Vector3; readonly r: number }[] = [];
+  /** Where the load stands. */
+  readonly load = new Vector3();
+  readonly #owned: { dispose(): void }[] = [];
+
+  own(thing: { dispose(): void }): void {
+    this.#owned.push(thing);
+  }
+
+  /** 0 is a whole rocket; at 1 all parts hang apart so that everything between them shows. */
+  explode(amount: number): void {
+    for (const { group, home, away } of this.pieces.values())
+      group.position.copy(home).addScaledVector(away, amount);
+  }
+
+  /** Frees the memory of this rocket's own meshes. The shared engines and pictures stay. */
+  dispose(): void {
+    for (const thing of this.#owned) thing.dispose();
+  }
+}
+
+/** Shares the material and finished engines between all rockets. */
+export class RocketKit {
+  readonly surface: MeshStandardMaterial;
+  readonly #engines = new Map<string, BufferGeometry>();
+
+  constructor(surface: MeshStandardMaterial) {
+    this.surface = surface;
+  }
+
+  static async load(): Promise<RocketKit> {
+    return new RocketKit(rocketSurface(await loadSheets()));
+  }
+
+  /** One engine alone, for a card in the tray or for a cluster. */
+  engine(key: EngineKey, livery: Livery, detail: Detail = 'workshop'): BufferGeometry {
+    const name = `${key} ${livery.hull} ${detail}`;
+    const known = this.#engines.get(name);
+    if (known) return known;
+    const shape = new Shape(looksOf(livery), QUALITY[detail]);
+    addEngine(shape, key);
+    const size = ENGINES[key].height;
+    const made = shape.finish((p, n, i) => shadeOf(p, n, i, size * 0.0085, size * 0.3));
+    this.#engines.set(name, made);
+    return made;
+  }
+
+  build(design: RocketDesign, detail: Detail = 'workshop'): RocketModel {
+    return build(this, design, detail);
+  }
+}
+
+const QUALITY = { workshop: 1, flight: 0.34 } as const;
+
+interface Work {
+  readonly shape: Shape;
+  readonly decals: DecalShape;
+  readonly home: Vector3;
+  readonly away: Vector3;
+}
+
+function build(kit: RocketKit, design: RocketDesign, detail: Detail): RocketModel {
+  const { livery, stages, boosters, nose } = design;
+  const looks = looksOf(livery);
+  const quality = QUALITY[detail];
+  const far = detail === 'flight';
+  const sheet: DecalSheet = drawDecals(livery);
+  const lettering = decalSurface(sheet.picture);
+  const model = new RocketModel();
+  model.own(sheet.picture);
+  model.own(lettering);
+  const works = new Map<string, Work>();
+  /** The halves of the fairing are made looking at +z and turned afterwards. */
+  const turns = new Map<string, number>();
+  let lift = 0;
+
+  /** Adds to a piece. Seen from far away, everything that flies together is one mesh. */
+  const add = (
+    key: string,
+    together: string,
+    y: number,
+    make: (s: Shape, d: DecalShape) => void,
+  ) => {
+    const name = far ? together : key;
+    let work = works.get(name);
+    if (!work) {
+      const home = new Vector3(0, y, 0);
+      const away = new Vector3(0, lift, 0);
+      work = { shape: new Shape(looks, quality), decals: new DecalShape(), home, away };
+      works.set(name, work);
+    }
+    const { shape, decals, home } = work;
+    decals.lift = y - home.y;
+    shape.at(0, y - home.y, 0, () => {
+      make(shape, decals);
+    });
+  };
+
+  const clusters = stages.map(({ diameter, engine, count }) => {
+    const { height, exit } = ENGINES[engine];
+    const { places, scale } = placesOf(count, diameter / 2 - 0.03, exit);
+    return { places, scale, height: height * scale, exit: exit * scale };
+  });
+  let y = clusters[0]?.height ?? 0;
+  const firstY = y;
+  stages.forEach((stage, i) => {
+    const r = stage.diameter / 2;
+    const cluster = clusters[i];
+    if (!cluster) return;
+    const together = `stage-${String(i + 1)}`;
+    const { places, scale, height, exit } = cluster;
+    const engines = `${together}-engines`;
+    add(engines, together, y, (s) => {
+      addThrustPlate(s, r - 0.05, places, exit * 0.62);
+      const one = kit.engine(stage.engine, livery, detail);
+      const roof = height * (places.length > 1 ? 0.75 : 0.5);
+      for (const [n, [x, z]] of places.entries())
+        s.at(x, -0.05, z, () => {
+          // The pipes and pumps of a ring look inwards, where neighbours leave them room.
+          s.scaled(scale, () => {
+            s.turned(n === 0 && places.length !== 1 ? 0 : Math.atan2(x, z), () => {
+              s.add(one, (h) => 0.45 + 0.55 * Math.min(1, Math.max(0, -h / roof)));
+            });
+          });
+        });
+    });
+    for (const [x, z] of places)
+      model.nozzles.push({
+        piece: far ? together : engines,
+        at: new Vector3(x, -0.05 - height, z),
+        r: exit,
+      });
+    const skirt = i === 0 ? height * 0.4 : 0;
+    lift += skirt + 0.55;
+    add(`${together}-tank`, together, y, (s, d) => {
+      addTank(s, d, {
+        r,
+        length: stage.length,
+        level: i,
+        stripes: livery.stripes,
+        frost: design.frost ?? 0,
+        soot: i === 0 ? (design.soot ?? 0) : 0,
+        skirt,
+        sheet,
+      });
+    });
+    if (i === 0) addFins(design, r, stage.length, y, add);
+    y += stage.length;
+    const next = stages[i + 1];
+    const above = clusters[i + 1];
+    if (!next || !above) return;
+    const wide = next.diameter / 2;
+    const room = Math.max(above.height + r * 0.38 + 0.12, Math.abs(wide - r) * 3.2);
+    lift += r * 0.38 + 0.45;
+    const at = y;
+    add(`${together}-ring`, together, at, (s, d) => {
+      addInterstage(s, d, r, wide, room);
+    });
+    y += room;
+    lift += above.height + 0.45;
+  });
+
+  const last = stages.at(-1);
+  const r = (last?.diameter ?? 1.2) / 2;
+  const dome = r * 0.38;
+  lift += dome + 0.45;
+  model.load.set(0, y + 0.4, 0);
+  if (nose.kind === 'cone' || nose.kind === 'round') {
+    const { kind } = nose;
+    // The tank's round top reaches into the nose.
+    add('nose', 'nose', y, (s, d) => {
+      addNose(s, d, r, kind, livery);
+    });
+    y += noseLength(r, kind);
+  } else if (nose.kind === 'capsule') {
+    add('capsule', 'nose', y, (s, d) => {
+      addCapsule(s, d, r);
+    });
+    y += capsuleHeight(r);
+  } else {
+    const wide = Math.max(r, (nose.diameter ?? r * 2) / 2);
+    const length = nose.length ?? wide * 4.6;
+    const line = fairingShape(r + 0.004, wide + 0.004, length);
+    add('load', 'load', y + dome * 0.9, (s) => {
+      addLoadStand(s, r * 0.9, nose.load ?? false);
+    });
+    for (const [name, side] of [
+      ['fairing-a', 1],
+      ['fairing-b', -1],
+    ] as const) {
+      add(name, name, y, (s, d) => {
+        addFairingHalf(s, d, line, livery);
+      });
+      const work = works.get(name);
+      const turn = 1.05 + (side < 0 ? Math.PI : 0);
+      work?.away.set(Math.sin(turn) * wide * 1.35, lift + 0.3, Math.cos(turn) * wide * 1.35);
+      turns.set(name, turn);
+    }
+    y += length;
+  }
+  model.height = y;
+
+  if (boosters && boosters.count > 0 && stages[0]) {
+    const core = stages[0].diameter / 2;
+    const rb = Math.min(0.62, core * 0.56);
+    const length = boosters.length ?? Math.max(rb * 6, stages[0].length * 0.86);
+    const gap = 0.12;
+    const { shape, decals } = { shape: new Shape(looks, quality), decals: new DecalShape() };
+    addBooster(shape, decals, { r: rb, length, gap, livery, sheet, soot: design.soot ?? 0 });
+    const hull = shape.finish((p, n, i) => shadeOf(p, n, i, 0.02, 0.45));
+    const letters = decals.finish();
+    model.own(hull);
+    model.own(letters);
+    const foot = Math.max(rb * 1.45 + 0.05, firstY * 0.75);
+    const start = boosters.count === 2 ? Math.PI / 2 : Math.PI / 4;
+    for (let i = 0; i < boosters.count; i++) {
+      const turn = start + (i / boosters.count) * Math.PI * 2;
+      const way = new Vector3(Math.sin(turn), 0, Math.cos(turn));
+      const key = `booster-${String(i + 1)}`;
+      const home = way
+        .clone()
+        .multiplyScalar(core + rb + gap)
+        .setY(foot);
+      const away = way
+        .clone()
+        .multiplyScalar(core * 0.8 + 0.5)
+        .setY(0.55);
+      place(model, key, home, away, [mesh(hull, kit.surface), mesh(letters, lettering)], turn);
+      model.nozzles.push({ piece: key, at: new Vector3(0, -rb * 1.45, 0), r: rb * 0.68 });
+    }
+  }
+
+  for (const [key, work] of works) {
+    const turn = finTurn(design, key);
+    if (turn !== null)
+      work.away.add(new Vector3(Math.sin(turn), 0, Math.cos(turn)).multiplyScalar(0.7));
+  }
+  for (const [key, { shape, decals, home, away }] of works) {
+    const hull = shape.finish((p, n, i) => shadeOf(p, n, i, far ? 0.05 : 0.016, 0.5));
+    model.own(hull);
+    const meshes = [mesh(hull, kit.surface)];
+    if (!decals.empty) {
+      const letters = decals.finish();
+      model.own(letters);
+      meshes.push(mesh(letters, lettering));
+    }
+    place(model, key, home, away, meshes, turns.get(key) ?? 0);
+  }
+  return model;
+}
+
+type Add = (
+  key: string,
+  together: string,
+  y: number,
+  make: (s: Shape, d: DecalShape) => void,
+) => void;
+
+/** The direction of a fin by the name of its piece, or null for anything else. */
+function finTurn({ boosters }: RocketDesign, key: string): number | null {
+  const number = /^(?:fin|steering)-(\d)$/.exec(key)?.[1];
+  // Two boosters stand left and right, four stand between the fins.
+  const from = boosters && boosters.count > 2 ? 0 : Math.PI / 4;
+  return number ? from + ((Number(number) - 1) * Math.PI) / 2 : null;
+}
+
+function addFins(design: RocketDesign, r: number, length: number, y: number, add: Add): void {
+  const { fins, livery } = design;
+  if (fins === 'none') return;
+  for (let i = 0; i < 4; i++) {
+    const turn = finTurn(design, `fin-${String(i + 1)}`) ?? 0;
+    if (fins !== 'steering')
+      add(`fin-${String(i + 1)}`, 'stage-1', y - 0.12, (s) => {
+        s.turned(turn, () => {
+          addFin(s, r + 0.02, Math.min(1.25, r * 1.05), livery);
+        });
+      });
+    if (fins !== 'fixed')
+      add(`steering-${String(i + 1)}`, 'stage-1', y + length - 0.62, (s) => {
+        s.turned(turn, () => {
+          addSteeringFin(s, r, 0.7 + r * 0.4);
+        });
+      });
+  }
+}
+
+function mesh(geometry: BufferGeometry, material: Material): Mesh {
+  const one = new Mesh(geometry, material);
+  one.castShadow = one.receiveShadow = !material.transparent;
+  if (material.transparent) one.receiveShadow = true;
+  return one;
+}
+
+function place(
+  model: RocketModel,
+  key: string,
+  home: Vector3,
+  away: Vector3,
+  meshes: readonly Mesh[],
+  turn: number,
+): void {
+  const group = new Group();
+  group.name = key;
+  group.position.copy(home);
+  group.rotation.y = turn;
+  group.add(...meshes);
+  model.add(group);
+  model.pieces.set(key, { key, group, home, away });
+}
