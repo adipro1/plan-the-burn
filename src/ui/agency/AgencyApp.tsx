@@ -298,7 +298,8 @@ function Land({ stage, company }: { stage: LandStage; company: Company }) {
   const party = useParty();
   const alert = party ? null : alertOf(state);
   const lateJob = useLateJob(alert);
-  const { moment, told } = (party ? null : company.crew) ?? {};
+  const { moment, told: ending } = (party ? null : company.crew) ?? {};
+  const told = state.skipTo === null ? ending : null;
   const busy = launchDay !== null || result !== null || after !== null;
   const lesson = lessonOf(company);
   // The first launch is what everything led to, so nobody asks whether to watch it.

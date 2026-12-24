@@ -12,6 +12,7 @@ import {
 import { LAST_CHAPTER } from '../../data/company/technologies.ts';
 import { book, cancel, newId, schedule, tell } from './engine.ts';
 import type { Change, Handlers } from './engine.ts';
+import { findDesign, massOf, needsFor } from './design.ts';
 import { relieve } from './money.ts';
 import { runningProjects } from './research.ts';
 import type { Building, BuildingKind, Company, Craft, Level } from './state.ts';
@@ -138,6 +139,7 @@ export function sellBuilding(id: number): Change {
     if (inUse(company, building)) return `${building.kind}-in-use`;
     company.buildings = company.buildings.filter((b) => b.id !== id);
     cancel(company, 'works', id);
+    if (building.kind === 'lab' && building.level > 0) company.hadLab = true;
     book(company, 'sale', saleValue(building));
     relieve(company);
     return null;
@@ -162,8 +164,16 @@ export function inUse(company: Company, building: Building): boolean {
   switch (building.kind) {
     case 'office':
       return staff(company) > officeRoom(without);
-    case 'hall':
-      return homeless(crafts('parts', 'assembly', 'ready', 'testing'));
+    case 'hall': {
+      const inside = company.crafts.filter(({ stage }) =>
+        ['parts', 'assembly', 'ready', 'testing'].includes(stage),
+      );
+      // Whatever waits for its parts or its test can stand aside, but it still has to fit.
+      return (
+        crafts('assembly') > benches(without) ||
+        inside.some((craft) => massOfCraft(company, craft) > hallLimit(without))
+      );
+    }
     case 'tests':
       return homeless(crafts('testing'));
     case 'lab':
@@ -177,6 +187,14 @@ export function inUse(company: Company, building: Building): boolean {
     case 'pad':
       return false;
   }
+}
+
+/** kg, with whatever the client puts on board. */
+function massOfCraft(company: Company, { design, contract, leg }: Craft): number {
+  const plan = findDesign(company, design);
+  if (!plan) return 0;
+  const job = company.contracts.find(({ id }) => id === contract);
+  return massOf(plan, job && needsFor(job, leg).cargo);
 }
 
 const staff = (company: Company) =>

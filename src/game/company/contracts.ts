@@ -493,7 +493,6 @@ export const trust = (company: Company): number =>
   Math.max(
     LEAST_TRUST,
     fame(company) *
-      (perk(company, 'office')?.pay ?? 1) *
       LOST_TRUST **
         Math.max(
           0,
@@ -551,6 +550,9 @@ function offerSmall(company: Company): void {
   });
 }
 
+/** Clients like a good address. The jobs that everybody gets once are worth the same everywhere. */
+const goodAddress = (company: Company): number => perk(company, 'office')?.pay ?? 1;
+
 export function offer(
   company: Company,
   mission: Mission,
@@ -566,7 +568,7 @@ export function offer(
     id: newId(company),
     mission: mission.key,
     client,
-    pay: tenth(pay),
+    pay: tenth(until < NEVER ? pay * goodAddress(company) : pay),
     days: Math.round(days * DEADLINES[company.difficulty]),
     deadline: null,
     offeredUntil: until,

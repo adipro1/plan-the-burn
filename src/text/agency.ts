@@ -145,6 +145,15 @@ const waits = {
   rocket: 'The satellite is on its way to the rocket',
 } as const;
 
+/** What a larger building would change now, and why. */
+const larger: Readonly<Record<string, readonly [string, string]>> = {
+  tests: ['Enlarge the test centre', 'A vacuum chamber can find what broke on the last flight.'],
+  control: ['Enlarge mission control', 'More time to think, the next time something goes wrong.'],
+  office: ['Enlarge the office', 'Every desk is taken.'],
+  hall: ['Enlarge the hall', 'You have two jobs and one bench. Make it two.'],
+  lab: ['Enlarge the lab', 'The lab does one project at a time. Make it two.'],
+};
+
 /** The one line that says what to do next, and the button beside it. */
 export function stepText(step: Step): { text: string; about?: string; button: string | null } {
   switch (step.kind) {
@@ -166,6 +175,10 @@ export function stepText(step: Step): { text: string; about?: string; button: st
         about: 'A neighbour would sell you theirs now.',
         button: 'See the offer',
       };
+    case 'enlarge': {
+      const [text, about] = larger[step.building] ?? ['', ''];
+      return { text, about, button: 'See the building' };
+    }
     case 'wait':
       return { text: waits[step.why], button: null };
     case 'sign':

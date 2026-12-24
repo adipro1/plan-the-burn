@@ -6,7 +6,7 @@ import { act } from '../game/company/engine.ts';
 import type { Change } from '../game/company/engine.ts';
 import { answerTrouble, openCase, prepareFlight } from '../game/company/flightPlan.ts';
 import { writeSave } from '../game/company/save.ts';
-import { giveSkips, takeSkip } from '../game/company/skips.ts';
+import { adWorth, canWait, giveSkips, notWorthTelling, takeSkip } from '../game/company/skips.ts';
 import { isIdle, isWaiting, lessonOf } from '../game/company/guide.ts';
 import type {
   BuildingKind,
@@ -43,7 +43,7 @@ export type Screen =
   | 'extras'
   | 'wall';
 export type Speed = 2 | 5;
-/** Days a second on the way to the next thing that happens. */
+/** Days a second while the player skips a wait. */
 const SKIP_SPEED = 45;
 /**
  * Days that pass while nobody works and the player has something to do. Then the clock stops, so
@@ -80,8 +80,10 @@ interface AgencyState {
   running: boolean;
   /** The player has stopped the clock. Then only the player starts it again. */
   held: boolean;
-  /** Time rushes to the next event, at the latest until this day. */
+  /** Time rushes to the end of the wait, at the latest until this day. */
   skipTo: number | null;
+  /** News from a skip that is not worth a card. */
+  passed: readonly number[];
   /** The last skip is used up, and the player can watch an advertisement for more. */
   advert: boolean;
   /** The clock has stopped, because nobody had anything to do. */
@@ -115,6 +117,7 @@ export const useAgency = create<AgencyState>()(() => ({
   running: false,
   held: false,
   skipTo: null,
+  passed: [],
   advert: false,
   idle: false,
   screen: null,
@@ -346,39 +349,51 @@ useAgency.subscribe(({ company, held }, { company: before }) => {
 
 export { isWaiting };
 
-/** The player starts or stops the clock. */
-export const runTime = (running: boolean, more: Partial<AgencyState> = {}): void =>
-  useAgency.setState({ running, held: !running, skipTo: null, idle: false, ...more });
+/** The player starts or stops the clock. That also ends a skip, which is then used up. */
+export const runTime = (running: boolean, more: Partial<AgencyState> = {}): void => {
+  endSkip(false);
+  useAgency.setState({ running, held: !running, idle: false, ...more });
+};
 
-let skippedFrom: number | null = null;
+let skippedFrom = 0;
 
-/** Lets time rush until something happens. Without a skip left, an advertisement is offered. */
+/**
+ * Lets time rush to the end of the wait. Without a skip left, an advertisement is offered, but only
+ * if the wait is long enough to be worth one.
+ */
 export function skipAhead(): void {
   const { company, skipTo } = useAgency.getState();
-  if (!company || skipTo !== null) return;
+  if (!company || skipTo !== null || !isWaiting(company)) return;
   const taken = act(company, takeSkip());
   if (!taken.ok) {
-    useAgency.setState({ advert: true, screen: null });
+    if (adWorth(company)) useAgency.setState({ advert: true, screen: null });
     return;
   }
   skippedFrom = company.day;
   useAgency.setState({ company: taken.company });
   runTime(true, { skipTo: company.day + SKIPS.days, screen: null });
+  save();
 }
 
-/** A skip that was over at once comes back. */
-useAgency.subscribe(({ skipTo, company }, before) => {
-  if (skipTo !== null || before.skipTo === null || skippedFrom === null) return;
-  const days = (company?.day ?? 0) - skippedFrom;
-  skippedFrom = null;
-  if (company && company.name === before.company?.name && days <= SKIPS.tooShort)
-    changeQuietly(giveSkips(1));
-});
+/** The rush is over. If something else than the player ended it at once, the skip comes back. */
+function endSkip(interrupted: boolean): void {
+  const { company, skipTo, seen, held } = useAgency.getState();
+  if (!company || skipTo === null) return;
+  const alerts = company.notices.filter((notice) => notice.id > seen && isAlert(notice));
+  useAgency.setState({
+    skipTo: null,
+    passed: notWorthTelling(alerts),
+    running: isWaiting(company) && !held,
+  });
+  if (interrupted && company.day - skippedFrom <= SKIPS.tooShort) changeQuietly(giveSkips(1));
+}
 
-/** The advertisement is over. Only one that ran to its end is worth something. */
+/** The advertisement is over. One that ran to its end brings skips, and the first is used at once. */
 export function endAdvert(watched: boolean): void {
   useAgency.setState({ advert: false });
-  if (watched) changeQuietly(giveSkips(SKIPS.perAd));
+  if (!watched) return;
+  changeQuietly(giveSkips(SKIPS.perAd));
+  skipAhead();
 }
 
 /** A change that nobody has asked for with a click, so nothing has to answer. */
@@ -391,15 +406,26 @@ function changeQuietly(change: Change): void {
 }
 
 /** The next thing that stopped the clock and that the player has not closed yet. */
-export const alertOf = ({ company, seen }: AgencyState): Notice | null =>
-  company?.notices.find((notice) => notice.id > seen && isAlert(notice)) ?? null;
+export const alertOf = ({ company, seen, skipTo, launchDay, passed }: AgencyState): Notice | null =>
+  company?.notices.find(
+    (notice) =>
+      notice.id > seen &&
+      isAlert(notice) &&
+      !passed.includes(notice.id) &&
+      // During a skip and before a launch only what needs an answer counts. The rest is told later.
+      ((skipTo === null && launchDay === null) || !canWait(notice)),
+  ) ?? null;
 
 export function closeAlert(notice: Notice): void {
   useAgency.setState({ seen: notice.id });
   save();
 }
 
+/** Opens a screen or closes it. A launch, its result and an empty bank come before all screens. */
 export function open(screen: Screen | null, more: Partial<AgencyState> = {}): void {
+  const { launchDay, after, result, company } = useAgency.getState();
+  const busy = launchDay !== null || after !== null || result !== null || company?.rescue === true;
+  if (busy && (screen !== null || more.placing)) return;
   useAgency.setState({
     screen,
     why: null,
@@ -423,7 +449,8 @@ export function isRunning(state: AgencyState): boolean {
     state.placing === null &&
     !state.advert &&
     !state.company.crew?.moment &&
-    !state.company.crew?.told &&
+    // How a quarrel ended can be told after a skip.
+    (!state.company.crew?.told || state.skipTo !== null) &&
     state.launchDay === null &&
     state.after === null &&
     state.result === null &&
@@ -441,7 +468,7 @@ function watchIdleness(company: Company): void {
   if (idleDays < patience) return;
   idleDays = 0;
   patience *= 2;
-  useAgency.setState({ running: false, skipTo: null, idle: true });
+  useAgency.setState({ running: false, idle: true });
 }
 
 /** One day passes. */
@@ -517,20 +544,27 @@ export function runClock(): () => void {
     const seconds = Math.min(0.5, (now - last) / 1000);
     last = now;
     const state = useAgency.getState();
+    const skipping = state.skipTo !== null;
     if (!isRunning(state) || document.hidden) {
       flush();
       part = 0;
-      if (state.skipTo !== null) useAgency.setState({ skipTo: null });
+      // Whoever opens a screen ends the skip. Behind another tab it only waits.
+      if (skipping && !isRunning(state)) endSkip(state.screen === null && state.placing === null);
       return;
     }
     const lesson = state.company !== null && lessonOf(state.company) !== null;
-    if (state.skipTo !== null && (state.company?.day ?? 0) >= state.skipTo) return runTime(false);
-    const speed = state.skipTo === null ? state.speed : SKIP_SPEED;
-    part += seconds * (lesson ? LESSON_SPEED : speed);
+    part += seconds * (lesson ? LESSON_SPEED : skipping ? SKIP_SPEED : state.speed);
     while (part >= 1 && isRunning(useAgency.getState())) {
       part -= 1;
       passDay();
+      const { skipTo, company } = useAgency.getState();
+      // After the last day of a skip, time goes on at its usual speed.
+      if (skipTo !== null && (company?.day ?? 0) >= skipTo) {
+        endSkip(false);
+        part = 0;
+      }
     }
+    if (skipping && !isRunning(useAgency.getState())) endSkip(true);
   }, 50);
   return () => clearInterval(timer);
 }
