@@ -7,7 +7,8 @@ import { handlers } from './company.ts';
 import { homeChoices } from './rocket/home.ts';
 import { meetChoices } from './rocket/meet.ts';
 import { ENGINES, NOSES, WIDTHS } from '../../data/company/rockets.ts';
-import type { Company } from './state.ts';
+import type { Company, ResearchProject } from './state.ts';
+import { TECHNOLOGIES } from '../../data/company/technologies.ts';
 
 /** Changes whenever an older save could no longer be read as it is. */
 export const SAVE_VERSION = 1;
@@ -42,10 +43,18 @@ export function readSave(text: string | null): Save | null {
       company.calendar = company.calendar.filter(({ type }) => !type.startsWith('rocket-'));
     }
     dropBrokenPhase(company);
+    company.research = company.research.map(asToday);
     return { company, seen };
   } catch {
     return null;
   }
+}
+
+/** Work that was begun when an idea took longer keeps its share of the whole. */
+function asToday(project: ResearchProject): ResearchProject {
+  const work = TECHNOLOGIES[project.technology]?.work;
+  if (work === undefined || project.needed === work || !(project.needed > 0)) return project;
+  return { ...project, done: (project.done / project.needed) * work, needed: work };
 }
 
 /** A way home or a meeting that nobody can go on with ends as if there had been none. */

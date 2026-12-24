@@ -9,6 +9,11 @@ export interface StrangerText {
 
 export const seatsText = {
   title: 'Seats on your rocket',
+  /** The flight that is only for strangers, in the list of jobs and in the workshop. */
+  ride: {
+    name: 'A flight for strangers',
+    text: 'No client, only seats. Whoever pays for one comes along.',
+  },
   /** Above the list, with the kg that still fit. */
   left: (places: number, kg: string) =>
     places === 0

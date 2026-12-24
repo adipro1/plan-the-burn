@@ -441,6 +441,32 @@ describe('saves of chapter 2', () => {
       expect(readSave(writeSave({ company: one, seen: 0 }))?.company).toEqual(one);
   });
 
+  it('from before the first orbit go on where they were', () => {
+    const old = agency();
+    old.hangar!.orbits = 0;
+    old.research = [{ technology: 'rocket-engine', done: 380, needed: 760 }];
+    old.technologies = [];
+    old.hangar!.rocket = {
+      id: 40,
+      name: 'Skylark',
+      plan: planOf('edge-of-space'),
+      goal: 'height',
+      payload: 60,
+      job: 'weather-balloon',
+      stage: 'pad',
+      until: null,
+      risks: [],
+      faults: [],
+      cost: 0.5,
+    };
+    const read = readSave(writeSave({ company: old, seen: 3 }))!.company;
+    const { work } = TECHNOLOGIES['rocket-engine']!;
+    expect(read.research[0]).toMatchObject({ needed: work, done: work / 2 });
+    const flew = must(read, launchRocket());
+    expect(last(flew)).toMatchObject({ success: true, pay: 2.5 });
+    expect(rocketJobBoard(flew).map(({ key }) => key)).toContain('first-orbit');
+  });
+
   it('drop a way home that nobody can go on with, and keep the rockets', () => {
     const company = agency({ 'first-orbit': 1 });
     const up = must(without(onPad(company, small, 'there-and-back')), launchRocket());
