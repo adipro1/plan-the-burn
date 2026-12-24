@@ -105,12 +105,14 @@ export type RocketPhase =
   | {
       readonly kind: 'home';
       readonly plan: HomePlan;
-      readonly choices: readonly HomeChoice[];
+      /** What the player has said so far. */
+      readonly choice: HomeChoice;
       readonly end: HomeEnd | null;
     }
   | {
       readonly kind: 'meet';
       readonly plan: MeetPlan;
+      /** What the player has said so far, one call after the other. */
       readonly choices: readonly MeetChoice[];
       readonly end: MeetEnd | null;
     };

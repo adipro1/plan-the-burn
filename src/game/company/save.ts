@@ -54,9 +54,9 @@ function dropBrokenPhase({ hangar }: Company): void {
   if (!hangar || !last?.phase) return;
   try {
     const { phase } = last;
-    const next =
-      phase.kind === 'home' ? homeChoices(phase.plan) : meetChoices(phase.plan, phase.choices);
-    if (phase.end !== null || next.length > 0) return;
+    if (phase.end !== null) return;
+    if (phase.kind === 'home' && homeChoices(phase.plan, phase.choice)) return;
+    if (phase.kind === 'meet' && meetChoices(phase.plan, phase.choices).length > 0) return;
   } catch {
     // It comes from another version of the game.
   }

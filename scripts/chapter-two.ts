@@ -18,6 +18,8 @@ import {
   beginRockets,
   billOf,
   buildRocket,
+  chanceOfRocket,
+  chanceWithSeat,
   craftJob,
   craftsToCarry,
   designChance,
@@ -35,7 +37,9 @@ import {
 } from '../src/game/company/rocket/agency.ts';
 import { priceOfRocket } from '../src/game/company/rocket/design.ts';
 import { homeChoices } from '../src/game/company/rocket/home.ts';
-import { meetChoices } from '../src/game/company/rocket/meet.ts';
+import type { HomeChoice } from '../src/game/company/rocket/home.ts';
+import type { MeetChoice } from '../src/game/company/rocket/meet.ts';
+import { flyMeet, meetChoices } from '../src/game/company/rocket/meet.ts';
 import { takeSeat } from '../src/game/company/rocket/seats.ts';
 import { canStart, knows, startResearch } from '../src/game/company/research.ts';
 import type { RocketPlan } from '../src/game/company/rocket/design.ts';
@@ -167,8 +171,28 @@ function playSlice(name: string, difficulty: Difficulty, seed: number): Slice | 
   const before = playGame(player.style, difficulty, seed, (now) => (company = now));
   if (before.milestone === null || !company) return null;
   let now: Company = company;
+  const start = now.day;
   let acted = now.day;
   let [waits, longest] = [0, 0];
+  /** With STORY=1 in front: what happens in one game, for looking at a slow one. */
+  let line = '';
+  const told = () => {
+    const { rocket, reports } = hangarOf(now);
+    const last = reports.at(-1);
+    const next = [
+      rocket
+        ? `${rocket.job ?? 'test'} ${rocket.stage} until ${String(rocket.until)}`
+        : 'no rocket',
+      last ? `last ${last.job ?? 'test'} ${last.end} ${String(last.success)}` : '',
+      now.research.map(({ technology }) => technology).join('+'),
+      now.buildings
+        .flatMap(({ kind, works }) => (works ? [kind + String(works.level)] : []))
+        .join('+'),
+    ].join(' | ');
+    if (next !== line)
+      console.log(String(now.day - start).padStart(5), now.money.toFixed(1).padStart(6), next);
+    line = next;
+  };
   const attempt = (change: Change): boolean => {
     const result = act(now, change);
     if (!result.ok) return false;
@@ -176,10 +200,10 @@ function playSlice(name: string, difficulty: Difficulty, seed: number): Slice | 
     if (now.day - acted > 25) waits += 1;
     longest = Math.max(longest, now.day - acted);
     acted = now.day;
+    if (process.env['STORY']) told();
     return true;
   };
   attempt(beginRockets());
-  const start = now.day;
   const flights = now.reports.length;
   const begin = now.money;
   const done: Record<string, number> = {};
@@ -197,21 +221,26 @@ function playSlice(name: string, difficulty: Difficulty, seed: number): Slice | 
     if (!building || building.level !== level - 1) return;
     if (now.money >= BUILDINGS[kind][level].cost + left) attempt(upgrade(building.id));
   };
-  /** The next rocket: the way first, then whatever can be flown and paid. */
-  const nextJob = (): string | null => {
+  /** What the next rocket could be for, the best first: the way, then whatever brings money for it. */
+  const nextJobs = (): string[] => {
     const board = rocketJobBoard(now);
     const open = (key: string) => board.some((one) => one.key === key && one.state === 'open');
     const fresh = (keys: readonly string[]) =>
       keys.filter((key) => open(key) && !jobDone(now, key));
-    const list =
-      name === 'curious' ? [...fresh(BESIDE), ...fresh(WAY)] : [...fresh(WAY), ...fresh(BESIDE)];
-    const [first] = list;
-    if (first !== undefined) return first;
-    const again = [...BESIDE, 'there-and-back', 'lost-satellite'].filter(open);
-    const craft = craftsToCarry(now).find(({ stage }) => stage !== 'parts');
-    // Between the jobs an own satellite flies on the own rocket, with strangers beside it.
-    if (craft && hangarOf(now).orbits > 0) return craftJob(craft.id);
-    return again[rockets % Math.max(1, again.length)] ?? (open(SHARED_RIDE) ? SHARED_RIDE : null);
+    // Again and again the same is the last choice.
+    const again = [...BESIDE, 'there-and-back', 'lost-satellite']
+      .filter((key) => open(key) && jobDone(now, key))
+      .toSorted((a, b) => taskOf(now, b).pay - taskOf(now, a).pay);
+    const crafts = hangarOf(now).orbits > 0 ? craftsToCarry(now) : [];
+    const rides = crafts.filter(({ stage }) => stage !== 'parts').map(({ id }) => craftJob(id));
+    return [
+      ...(name === 'curious'
+        ? [...fresh(BESIDE), ...fresh(WAY)]
+        : [...fresh(WAY), ...fresh(BESIDE)]),
+      // Between the jobs an own satellite flies on the own rocket, with strangers beside it.
+      ...(rockets % 2 === 0 ? [...rides, ...again] : [...again, ...rides]),
+      ...(open(SHARED_RIDE) ? [SHARED_RIDE] : []),
+    ];
   };
   const buildNext = (): void => {
     if (hangarOf(now).rocket || savesForPad(now)) return;
@@ -222,12 +251,13 @@ function playSlice(name: string, difficulty: Difficulty, seed: number): Slice | 
         attempt(buildRocket('Skylark', plan, job ? FIRST_ROCKET_JOB : null));
       return;
     }
-    const job = nextJob();
-    if (job === null) return;
-    const plan = rocketFor(now, job, reckless);
-    if (!plan) return;
-    const { total, advance } = billOf(now, plan, job);
-    if (now.money + advance >= total + keep) attempt(buildRocket('Skylark', plan, job));
+    for (const job of nextJobs()) {
+      const plan = rocketFor(now, job, reckless);
+      if (!plan) continue;
+      const { total, advance } = billOf(now, plan, job);
+      if (now.money + advance < total + keep) continue;
+      if (attempt(buildRocket('Skylark', plan, job))) return;
+    }
   };
 
   while (!jobDone(now, 'docking') && now.day < start + LONGEST) {
@@ -242,7 +272,13 @@ function playSlice(name: string, difficulty: Difficulty, seed: number): Slice | 
     const building = !now.buildings.every(({ works }) => works === null);
     const large = knows(now, 'radiators') && !jobDone(now, 'the-eye');
     const reserve =
-      saving && name === 'careful' ? saving.needed : large && !reckless ? 18 : player.style.reserve;
+      saving && name === 'careful'
+        ? saving.needed
+        : saving && !reckless
+          ? 4
+          : large && !reckless
+            ? 18
+            : player.style.reserve;
     const desks = levelOf(now, 'office') > 1;
     const style: Style = { ...player.style, reserve, teams: team(desks ? 7 : 4) };
     decide(() => now, style, attempt);
@@ -251,7 +287,8 @@ function playSlice(name: string, difficulty: Difficulty, seed: number): Slice | 
       attempt(placeBuilding('pad', HEADLAND));
     if (!savesForPad(now)) {
       for (const idea of IDEAS)
-        if (now.money > 1 && canStart(now, idea) === null) attempt(startResearch(idea));
+        if (now.money > (saving ? 4 : 1) && canStart(now, idea) === null)
+          attempt(startResearch(idea));
       if (!building) {
         if (jobDone(now, FIRST_ROCKET_JOB)) larger('hall', 2);
         larger('office', 2);
@@ -264,13 +301,16 @@ function playSlice(name: string, difficulty: Difficulty, seed: number): Slice | 
       buildNext();
     }
     const { rocket } = hangarOf(now);
-    for (const { key } of rocket?.offers ?? [])
-      // A careful one leaves room for a tired engine.
-      if (
-        (name !== 'careful' || (rocket?.seats?.length ?? 0) < 2) &&
-        attempt(takeSeat(key, 'Grandma'))
-      )
-        seats += 1;
+    // The day before it leaves the hall, everybody looks at the list once. Every kg costs chance.
+    if (rocket?.stage === 'ready')
+      for (const { key } of rocket.offers ?? []) {
+        const loses = { careful: 0.02, curious: 0.06, reckless: 1 }[name] ?? 0;
+        const { rocket: open } = hangarOf(now);
+        const chance = open && !reckless && chanceWithSeat(now, key);
+        if (!open || chance === null) continue;
+        if (chance && chanceOfRocket(open)[0] - chance[0] > loses) continue;
+        if (attempt(takeSeat(key, 'Grandma'))) seats += 1;
+      }
     if (wantsFiring(now, player.fires) && attempt(fireEngines('normal'))) fired += 1;
     attempt(rollOut());
     if (attempt(launchRocket())) {
@@ -307,16 +347,40 @@ function playSlice(name: string, difficulty: Difficulty, seed: number): Slice | 
   };
 }
 
-/** What a player does on the way home and beside another craft. */
-function answerOf(company: Company, name: string) {
+/**
+ * What a player does on the way home and beside another craft. A careful one listens to the signs and
+ * to the crew, a curious one tries things, and a reckless one takes the quick way.
+ */
+function answerOf(company: Company, name: string): HomeChoice | MeetChoice {
   const phase = openPhase(company)?.phase;
   if (!phase) throw new Error('Nothing to answer.');
-  const choices =
-    phase.kind === 'home' ? homeChoices(phase.plan) : meetChoices(phase.plan, phase.choices);
-  const at = (company.day * 7 + phase.choices.length * 3) % choices.length;
-  const choice = choices[name === 'careful' ? 0 : at] ?? choices[0];
-  if (choice === undefined) throw new Error('No choice.');
-  return choice;
+  const any = <T>(list: readonly T[], about: number): T => {
+    const one = list[(company.day * 7 + about * 3) % list.length];
+    if (one === undefined) throw new Error('No choice.');
+    return one;
+  };
+  if (phase.kind === 'home') {
+    const question = homeChoices(phase.plan, phase.choice);
+    if (!question) throw new Error('Nothing to answer.');
+    if (question.ask === 'way') {
+      const { sign } = phase.plan;
+      const wise = { green: 'middle', pressure: 'steep', tile: 'middle' } as const;
+      if (name === 'careful') return { way: wise[sign] };
+      return { way: name === 'reckless' ? 'steep' : any(['steep', 'middle', 'flat'] as const, 1) };
+    }
+    if (name === 'careful') return { line: phase.plan.looks === 'across' ? 'cut' : 'wait' };
+    return { line: name === 'reckless' ? 'wait' : any(['cut', 'wait'] as const, 2) };
+  }
+  const list = meetChoices(phase.plan, phase.choices);
+  const call = flyMeet(phase.plan, phase.choices).next;
+  if (name === 'reckless') return list[0] ?? any(list, 0);
+  if (name === 'careful' && call) {
+    const [best] = call.options
+      .filter(({ possible }) => possible)
+      .toSorted((a, b) => (b.chance ?? 0) - (a.chance ?? 0));
+    return best?.chance ? best.key : call.crew;
+  }
+  return any(list, phase.choices.length);
 }
 
 function range(numbers: number[], digits = 0): string {

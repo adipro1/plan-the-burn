@@ -278,23 +278,25 @@ describe('the land and the lab in chapter 2', () => {
     expect(refusal(built, placeBuilding('pad', HEADLAND))).not.toBeNull();
   });
 
-  it('take no money for ideas that nothing in the game uses yet', () => {
+  it('let the lab work on everything that the rockets of the chapter need', () => {
     const company = begun({ money: 90 });
     for (const [key, { chapter }] of Object.entries(TECHNOLOGIES)) {
-      if (chapter !== 2) continue;
-      expect(canStart(company, key), key).toBe('chapter-not-open');
-      expect(technologiesOf(company)).not.toContain(key);
+      if (chapter === 2) expect(technologiesOf(company), key).toContain(key);
+      if (chapter > 2) expect(canStart(company, key), key).toBe('chapter-not-open');
     }
   });
 });
 
 describe('the goals of chapter 2', () => {
-  it('shows two more to come, and never points at them', () => {
+  it('leads from the pad to the station, one after the other', () => {
     const steps = chaptersOf(begun())[1]?.steps ?? [];
-    expect(steps.filter(({ later }) => later).map(({ key }) => key)).toEqual([
+    expect(steps.map(({ key }) => key)).toEqual([
+      'launch-pad',
+      'edge-of-space',
       'own-orbit',
       'station',
     ]);
+    expect(steps.some(({ later }) => later)).toBe(false);
     expect(nextGoal(chapterNow(begun()))?.key).toBe('launch-pad');
     expect(nextGoal(chapterNow(withPad()))?.key).toBe('edge-of-space');
   });

@@ -1,5 +1,6 @@
 import {
   FIRST_ORBIT,
+  GEAR_AGAIN,
   HIGHEST_OWN_SATELLITE,
   PADS,
   ROCKET_ADVANCE,
@@ -44,7 +45,7 @@ import { endHome, homeChoices, planHome } from './home.ts';
 import type { HomeChoice } from './home.ts';
 import { endMeet, meetChoices, planMeet } from './meet.ts';
 import type { MeetChoice } from './meet.ts';
-import { askStrangers, isFull } from './seats.ts';
+import { askStrangers, isFull, seatClosed } from './seats.ts';
 import { fire, learnFrom, standOffer } from './stand.ts';
 import type { StandOffer } from './stand.ts';
 
@@ -222,7 +223,15 @@ export function designChance(
 }
 
 /** Share of the shaking and vacuum faults that the agency finds while it builds. */
-const checkOf = (company: Company): number => (levelOf(company, 'tests') >= 3 ? ROCKET_CHECK : 0);
+const checkOf = (company: Company): number => ROCKET_CHECK[levelOf(company, 'tests')];
+
+/** What the crew builds besides the rocket. The second time the drawings are there already. */
+function gearFor(company: Company, job: string | null): { price: number; days: number } {
+  const gear = job === null ? null : ROCKET_JOBS[job]?.gear;
+  if (job === null || !gear) return { price: 0, days: 0 };
+  const share = hangarOf(company).paid?.[job] === undefined ? 1 : GEAR_AGAIN;
+  return { price: tenth(gear.price * share), days: Math.round(gear.days * share) };
+}
 
 /** What the building of a rocket for a job costs, M. */
 export interface RocketBill {
@@ -235,7 +244,7 @@ export interface RocketBill {
 }
 export function billOf(company: Company, plan: RocketPlan, job: string | null): RocketBill {
   const rocket = priceOfRocket(plan).total;
-  const gear = (job !== null && ROCKET_JOBS[job]?.gear?.price) || 0;
+  const { price: gear } = gearFor(company, job);
   const paid = job !== null && hangarOf(company).paid?.[job] !== undefined;
   const advance = gear > 0 && !paid ? tenth(taskOf(company, job).pay * ROCKET_ADVANCE) : 0;
   return { rocket, gear, total: cents(rocket + gear), advance };
@@ -247,8 +256,7 @@ export function buildingDays(
   plan: RocketPlan,
   job: string | null = null,
 ): number {
-  const gear = (job !== null && ROCKET_JOBS[job]?.gear?.days) || 0;
-  return Math.max(gear, daysOfRocket(company, plan));
+  return Math.max(gearFor(company, job).days, daysOfRocket(company, plan));
 }
 function daysOfRocket(company: Company, plan: RocketPlan): number {
   const engines = plan.stages.reduce((sum, { count }) => sum + count, 0);
@@ -417,6 +425,14 @@ export function chanceOfRocket(
   );
 }
 
+/** The same chance with one more stranger on board, or null if that one cannot ride along now. */
+export function chanceWithSeat(company: Company, key: string): readonly [number, number] | null {
+  const { rocket } = hangarOf(company);
+  const offer = rocket?.offers?.find((one) => one.key === key);
+  if (!rocket || !offer || seatClosed(company, key) !== null) return null;
+  return chanceOfRocket({ ...rocket, payload: rocket.payload + offer.mass });
+}
+
 /** What the people at the pad cost for one launch, M. */
 export const crewPrice = (company: Company): number => {
   const level = levelOf(company, 'pad');
@@ -469,7 +485,8 @@ export const launchRocket = (): Change => (company) => {
     ...(seats.length > 0 && { seats }),
     ...(refund > 0 && { refund }),
     ...(full && { full }),
-    ...(success && info?.then && { phase: planPhase(company, info) }),
+    ...(success &&
+      info?.then && { phase: planPhase(company, info, doneOf(company, job ?? '') + 1) }),
   };
   hangar.rocket = null;
   hangar.reports = [...hangar.reports, report];
@@ -519,16 +536,16 @@ function payJob(company: Company, share: number): void {
 }
 
 /** All dice for what comes after the climb. The player's answers are added one by one. */
-function planPhase(company: Company, { then, meeting }: RocketJobInfo): RocketPhase {
+function planPhase(company: Company, { then, meeting }: RocketJobInfo, leg: number): RocketPhase {
   const dice = () => roll(company);
   if (then === 'home' || !meeting)
-    return { kind: 'home', plan: planHome(dice), choices: [], end: null };
+    return { kind: 'home', plan: planHome(dice), choice: {}, end: null };
   // Everybody gets better at finding another craft with each time.
   const met = Object.entries(hangarOf(company).jobs).reduce(
     (sum, [key, times]) => sum + (ROCKET_JOBS[key]?.then === 'meet' ? times : 0),
     0,
   );
-  return { kind: 'meet', plan: planMeet(meeting, dice, met), choices: [], end: null };
+  return { kind: 'meet', plan: planMeet(meeting, dice, met, leg), choices: [], end: null };
 }
 
 /** The flight that waits for the player's next answer, or null. */
@@ -559,15 +576,19 @@ export const answerPhase =
 
 /** The phase after an answer, or null if nobody has offered that one. */
 function answered(phase: RocketPhase, choice: HomeChoice | MeetChoice): RocketPhase | null {
-  const same = (one: unknown) => JSON.stringify(one) === JSON.stringify(choice);
   if (phase.kind === 'home') {
-    const taken = homeChoices(phase.plan).find(same);
-    if (taken === undefined) return null;
-    return { ...phase, choices: [taken], end: endHome(phase.plan, taken) };
+    if (typeof choice === 'string') return null;
+    const question = homeChoices(phase.plan, phase.choice);
+    const said = question && choice[question.ask];
+    if (!question || !question.options.some(({ key }) => key === said)) return null;
+    // What has been said before stays as it was.
+    const now = { ...phase.choice, [question.ask]: said };
+    const over = homeChoices(phase.plan, now) === null;
+    return { ...phase, choice: now, end: over ? endHome(phase.plan, now) : null };
   }
-  const taken = meetChoices(phase.plan, phase.choices).find(same);
-  if (taken === undefined) return null;
-  const choices = [...phase.choices, taken];
+  if (typeof choice !== 'string' || !meetChoices(phase.plan, phase.choices).includes(choice))
+    return null;
+  const choices = [...phase.choices, choice];
   const over = meetChoices(phase.plan, choices).length === 0;
   return { ...phase, choices, end: over ? endMeet(phase.plan, choices) : null };
 }
