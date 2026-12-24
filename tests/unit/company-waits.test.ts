@@ -41,6 +41,16 @@ const ordered = (company: Company): Company => {
   return must(now, startCraft(now.designs[0]!.id, 500));
 };
 
+const news = (id: number, kind: string) => ({ id, day: 1, kind, values: {}, stop: true });
+const busyLab = () => must(agency({ contracts: [], money: 40 }), startResearch('insulating-foil'));
+const quiet = (one: Company) => expect(nextStep(one).kind).toBe('free');
+const hinted = (company: Company) => {
+  const step = nextStep(company);
+  return step.kind === 'enlarge' ? step.building : step.kind;
+};
+const labGoal = (company: Company) =>
+  chaptersOf(company)[0]!.steps.find(({ key }) => key === 'lab')!.done;
+
 describe('the wait that a skip can jump over', () => {
   it('covers the whole way to the finished satellite, and follows it to the rocket', () => {
     let company = ordered(agency());
@@ -89,7 +99,6 @@ describe('the wait that a skip can jump over', () => {
   });
 
   it('tells only the news that count when it is over', () => {
-    const news = (id: number, kind: string) => ({ id, day: 1, kind, values: {}, stop: true });
     const [lab, idea, office] = [
       news(1, 'building-ready'),
       news(2, 'research-done'),
@@ -104,9 +113,6 @@ describe('the wait that a skip can jump over', () => {
 });
 
 describe('the hint about a larger building', () => {
-  const busyLab = () =>
-    must(agency({ contracts: [], money: 40 }), startResearch('insulating-foil'));
-
   it('comes when a second project could run, with a reason, and time goes on', () => {
     const company = busyLab();
     const step = nextStep(company);
@@ -119,17 +125,12 @@ describe('the hint about a larger building', () => {
 
   it('stays away from the poor, from beginners, and some weeks after a flight', () => {
     const company = busyLab();
-    const quiet = (one: Company) => expect(nextStep(one).kind).toBe('free');
     quiet({ ...company, money: BUILDINGS.lab[2].cost + 2 });
     quiet({ ...company, reports: flights(2, { outcome: 'lost' }).concat(flights(1)) });
     quiet({ ...company, day: 60 });
   });
 
   it('knows a reason for the hall, the office, the tests and mission control', () => {
-    const hinted = (company: Company) => {
-      const step = nextStep(company);
-      return step.kind === 'enlarge' ? step.building : step.kind;
-    };
     const rich = { money: 40 };
     const two = [signed(500, 'small-message-low'), signed(501, 'small-load-low')];
     const waiting = ordered(agency({ ...rich, contracts: two }));
@@ -178,9 +179,6 @@ describe('the hint about a larger building', () => {
 });
 
 describe('the goal of a first lab', () => {
-  const labGoal = (company: Company) =>
-    chaptersOf(company)[0]!.steps.find(({ key }) => key === 'lab')!.done;
-
   it('stays reached when the lab is sold, also in a saved game', () => {
     const company = agency({ technologies: [] });
     expect(labGoal(company)).toBe(true);

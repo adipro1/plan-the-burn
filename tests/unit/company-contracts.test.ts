@@ -256,7 +256,7 @@ describe('the pay after a flight', () => {
 describe('the milestone', () => {
   const mission = findMission('earth-photos');
 
-  it('pays 15 M in stages for three working satellites', () => {
+  it('pays 17 M in stages for three working satellites', () => {
     const state = known(7, ALL);
     const before = state.money;
     const contract = signed(state, 'earth-photos');
@@ -267,13 +267,13 @@ describe('the milestone', () => {
       expect(contract.stage).toBe(flight < 3 ? 'signed' : 'done');
     }
     for (const payment of payments) expect(payment).toBeGreaterThan(2);
-    expect(state.money - before).toBeCloseTo(15);
+    expect(state.money - before).toBeCloseTo(17);
     expect(state.achieved).toContain('earth-photos');
     expect(state.notices.some((n) => n.kind === 'milestone-reached' && n.stop)).toBe(true);
     expect(openOffers(state).map((c) => c.mission)).not.toContain('earth-photos');
   });
 
-  it('goes on after losses and half successes, without paying more than 15 M', () => {
+  it('goes on after losses and half successes, without paying more than 17 M', () => {
     const state = known(7, ALL);
     const contract = signed(state, 'earth-photos');
     expect(settle(state, contract.id, 'lost')).toBe(0);
@@ -282,7 +282,7 @@ describe('the milestone', () => {
     for (let flight = 0; flight < 3; flight++)
       expect(settle(state, contract.id, 'success')).toBeGreaterThan(1);
     expect(contract.stage).toBe('done');
-    expect(contract.paid).toBeCloseTo(15);
+    expect(contract.paid).toBeCloseTo(17);
   });
 });
 

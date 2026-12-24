@@ -41,6 +41,10 @@ This first flight never fails and has no trouble on the way. After it, every fli
 
 Two prepared plots at the start: one for the hall, one more to choose for. The other ten belong to neighbours, who sell one after the other. Each asks for more money than the one before and wants to see something first: good flights, technologies, larger buildings, a later chapter. In chapter 1 four or five plots are usual, so nobody can build everything. Each building has three levels, and each level looks clearly bigger and does something for the whole agency, such as two satellites at once or cheaper tests. Level 2 needs two good flights, level 3 belongs to chapter 2.
 
+The first neighbour, the shepherd, wants two good flights and 1.2 M, so the office comes before the lab. Toni points out a larger building when it would help right now and leaves enough money, at most one at a time and only for some weeks after a flight.
+
+**Time skips:** three at the start, one more after every flight. A skip goes to the end of the wait, 60 days at the most. News waits until it is over. Only something that needs the player ends it earlier, and within four days of its start the skip then comes back. Without a skip left, and only before a wait of 15 days or more, an advertisement brings three and uses the first at once. For now the advertisement is a stand-in.
+
 Costs are in millions of credits (M). All numbers in this spec are starting values that testing will change.
 
 | Building        | What it does                     | Level 1                | Level 2              | Level 3                  |
@@ -66,7 +70,7 @@ Example: a small satellite contract pays 5 M. Parts cost 1.3 M, the rented launc
 
 | Chapter               | Typical contract pays | It costs you | Fixed costs a month | Milestone costs | Milestone pays |
 | --------------------- | --------------------- | ------------ | ------------------- | --------------- | -------------- |
-| 1 Earth orbit         | 5 M                   | 2.5 M        | 0.3 M               | 5 M             | 15 M           |
+| 1 Earth orbit         | 5 M                   | 2.5 M        | 0.3 M               | 5 M             | 17 M           |
 | 2 Higher orbits       | 15 M                  | 7.5 M        | 1.0 M               | 22 M            | 52 M           |
 | 3 Moon                | 36 M                  | 18 M         | 2.6 M               | 70 M            | 140 M          |
 | 4 Mars and neighbours | 80 M                  | 42 M         | 5.2 M               | 180 M           | 320 M          |

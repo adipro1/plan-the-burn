@@ -25,7 +25,8 @@ describe('chapter 1', () => {
 
   it('carries somebody who plays it for the first time', () => {
     const curious = games(STYLES.curious);
-    const late = curious.filter(({ milestone }) => (milestone ?? Infinity) > 1000);
+    // The lab waits for the shepherd's land, so whoever strays from the way takes longer than before.
+    const late = curious.filter(({ milestone }) => (milestone ?? Infinity) > 1200);
     expect(days(curious)).toBeLessThan(900);
     expect(late.length).toBeLessThanOrEqual(GAMES * 0.15);
     // Land and larger buildings are worth saving for, so the money gets tight once or twice, on
