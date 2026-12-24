@@ -74,6 +74,9 @@ export function finishedRocket(company: Company): Step | null {
   const { rocket } = hangarOf(company);
   const level = levelOf(company, 'pad');
   if (!rocket || level === 0) return null;
+  // It waits for the satellite that it was built for.
+  const waits = company.crafts.some(({ id, stage }) => id === rocket.craft && stage !== 'ready');
+  if (rocket.stage === 'ready' && waits) return null;
   if (rocket.stage === 'ready')
     return { kind: firingChoice(company)?.advised ? 'fire' : 'roll-out' };
   return rocket.stage === 'pad' && company.money >= PADS[level].crew ? { kind: 'launch' } : null;

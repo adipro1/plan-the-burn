@@ -486,7 +486,7 @@ export const launchRocket = (): Change => (company) => {
     ...(refund > 0 && { refund }),
     ...(full && { full }),
     ...(success &&
-      info?.then && { phase: planPhase(company, info, doneOf(company, job ?? '') + 1) }),
+      info?.phase && { phase: planPhase(company, info, doneOf(company, job ?? '') + 1) }),
   };
   hangar.rocket = null;
   hangar.reports = [...hangar.reports, report];
@@ -501,10 +501,20 @@ export const launchRocket = (): Change => (company) => {
   book(company, 'rockets', -crew);
   book(company, 'contract', -refund);
   if (!success) for (const _ of seats) addFame(company, SEATS.lost);
+  else
+    hangar.rode = {
+      ...hangar.rode,
+      ...Object.fromEntries(seats.map(({ key }) => [key, company.day])),
+    };
   if (full) addFame(company, SEATS.full);
   // With a capsule or another craft to meet, the job is not over yet.
   if (success && !report.phase) payJob(company, 1);
-  if (craft) landOwn(company, craft.id, success);
+  if (craft) {
+    // Its share of the rocket is what a seat would have been.
+    const share = massOfCraft(company, craft) / Math.max(1, payload);
+    craft.cost = cents(craft.cost + report.cost * Math.min(1, share));
+    landOwn(company, craft.id, success);
+  }
   checkGoals(company);
   const famous = famousRockets(company);
   const { length } = hangar.reports;
@@ -536,13 +546,13 @@ function payJob(company: Company, share: number): void {
 }
 
 /** All dice for what comes after the climb. The player's answers are added one by one. */
-function planPhase(company: Company, { then, meeting }: RocketJobInfo, leg: number): RocketPhase {
+function planPhase(company: Company, { phase, meeting }: RocketJobInfo, leg: number): RocketPhase {
   const dice = () => roll(company);
-  if (then === 'home' || !meeting)
+  if (phase === 'home' || !meeting)
     return { kind: 'home', plan: planHome(dice), choice: {}, end: null };
   // Everybody gets better at finding another craft with each time.
   const met = Object.entries(hangarOf(company).jobs).reduce(
-    (sum, [key, times]) => sum + (ROCKET_JOBS[key]?.then === 'meet' ? times : 0),
+    (sum, [key, times]) => sum + (ROCKET_JOBS[key]?.phase === 'meet' ? times : 0),
     0,
   );
   return { kind: 'meet', plan: planMeet(meeting, dice, met, leg), choices: [], end: null };

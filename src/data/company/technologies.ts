@@ -55,14 +55,14 @@ interface Step {
 const BRANCHES: Readonly<Record<Branch, readonly Step[]>> = {
   propulsion: [
     step('small-thrusters', 360, 0.05, 3, ['small-thruster', 'space-junk']),
-    step('rocket-engine', 420, 0.2, 5, ['rocket-engine'], { also: ['light-frame'] }),
+    step('rocket-engine', 320, 0.2, 5, ['rocket-engine'], { also: ['light-frame'] }),
     step('landing-engine', 1200, 0.5, 9, ['landing-engine'], { also: ['precise-burns'] }),
     step('reusable-boosters', 1700, 0.9, 15, ['reusable-booster'], { also: ['landing-radar'] }),
     step('ion-engine', 2100, 1.4, 20, ['ion-engine'], { also: ['high-efficiency-panels'] }),
   ],
   structures: [
     step('light-frame', 280, 0.03, 2, ['small-satellite-light'], { helpedBy: ['space-junk'] }),
-    step('rocket-stages', 340, 0.18, 4, ['rocket-stage']),
+    step('rocket-stages', 260, 0.18, 4, ['rocket-stage']),
     step('landing-legs', 900, 0.35, 8, ['landing-legs']),
     step('folding-rover-bay', 1400, 0.7, 13, ['rover-bay']),
     step('light-tanks', 1800, 1.2, 18, ['light-tank']),
@@ -71,7 +71,7 @@ const BRANCHES: Readonly<Record<Branch, readonly Step[]>> = {
     step('star-tracker', 320, 0.04, 3, ['star-tracker', 'space-junk'], {
       helpedBy: ['ship-tracking'],
     }),
-    step('precise-burns', 400, 0.12, 4, ['precise-burns'], {
+    step('precise-burns', 320, 0.12, 4, ['precise-burns'], {
       also: ['small-thrusters'],
       helpedBy: ['space-junk'],
     }),
@@ -131,7 +131,7 @@ const BRANCHES: Readonly<Record<Branch, readonly Step[]>> = {
   ],
   heat: [
     step('insulating-foil', 240, 0.03, 2, ['insulating-foil'], { helpedBy: ['weather-camera'] }),
-    step('radiators', 420, 0.12, 4, ['radiator']),
+    step('radiators', 360, 0.12, 4, ['radiator']),
     step('lunar-night-heaters', 850, 0.3, 8, ['night-heater'], {
       also: ['lunar-night-batteries'],
     }),

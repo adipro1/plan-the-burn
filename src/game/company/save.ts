@@ -93,11 +93,12 @@ const isPlan = (value: unknown): boolean =>
       isNumber(one['tank']),
   );
 
+const isListOrNothing = (value: unknown) => value === undefined || Array.isArray(value);
+
 function isHangar(value: unknown): boolean {
   if (!isRecord(value)) return false;
   const { draft, rocket, reports, engines, flown, highest, orbits, jobs, unread } = value;
   const { paid, rode } = value;
-  const list = (one: unknown) => one === undefined || Array.isArray(one);
   const holds = (one: unknown) => isRecord(one) && isPlan(one['plan']);
   return (
     (draft === null || holds(draft)) &&
@@ -106,7 +107,7 @@ function isHangar(value: unknown): boolean {
         isRecord(rocket) &&
         Array.isArray(rocket['faults']) &&
         Array.isArray(rocket['risks']) &&
-        [rocket['firings'], rocket['offers'], rocket['seats']].every(list))) &&
+        [rocket['firings'], rocket['offers'], rocket['seats']].every(isListOrNothing))) &&
     Array.isArray(reports) &&
     reports.every(holds) &&
     [engines, flown, jobs, paid ?? {}, rode ?? {}].every(isRecord) &&

@@ -29,8 +29,18 @@ const { answerOwn, closeOwnResult, endOwnFilm, endOwnPhase, launchOwn } =
 const onPad = (more: Partial<BuiltRocket>, extra: Partial<Company> = {}): Company => {
   const plan = SAMPLES.find(({ key }) => key === 'nine-small')!.plan;
   const rocket: BuiltRocket = {
-    ...{ id: 40, name: 'Gull', plan, goal: 'low', payload: 180, job: 'there-and-back' },
-    ...{ stage: 'pad', until: null, risks: [], faults: [], cost: 6, ...more },
+    id: 40,
+    name: 'Gull',
+    plan,
+    goal: 'low',
+    payload: 180,
+    job: 'there-and-back',
+    stage: 'pad',
+    until: null,
+    risks: [],
+    faults: [],
+    cost: 6,
+    ...more,
   };
   return start({
     chapter: 2,
@@ -43,7 +53,10 @@ const onPad = (more: Partial<BuiltRocket>, extra: Partial<Company> = {}): Compan
     ],
     hangar: {
       ...hangarOf(start()),
-      ...{ rocket, highest: 300, orbits: 1, jobs: { 'weather-balloon': 1 } },
+      rocket,
+      highest: 300,
+      orbits: 1,
+      jobs: { 'weather-balloon': 1 },
       paid: { 'there-and-back': 4.2 },
     },
     ...extra,

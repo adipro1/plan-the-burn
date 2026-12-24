@@ -6,6 +6,7 @@ import { TECHNOLOGIES } from '../../src/data/company/technologies.ts';
 import { chaptersOf } from '../../src/game/company/chapters.ts';
 import { play } from '../../src/game/company/company.ts';
 import { act } from '../../src/game/company/engine.ts';
+import { nextStep } from '../../src/game/company/guide.ts';
 import { launch, launchPrice } from '../../src/game/company/flight.ts';
 import {
   answerPhase,
@@ -51,15 +52,16 @@ const small = planOf('nine-small');
 const strong = planOf('one-big');
 const large = planOf('large');
 
+const building = (kind: 'hall' | 'office' | 'lab', plot: number, level: 1 | 2 | 3) => ({
+  id: 901 + plot,
+  kind,
+  plot,
+  level,
+  works: null,
+});
+
 /** Chapter 2 with everything built and known. `jobs` have been done, and the engines are trusted. */
 function agency(jobs: Record<string, number> = {}, more: Partial<Company> = {}): Company {
-  const building = (kind: 'hall' | 'office' | 'lab', plot: number, level: 1 | 2 | 3) => ({
-    id: 901 + plot,
-    kind,
-    plot,
-    level,
-    works: null,
-  });
   const known = { fired: 9, exploded: 0, flown: 30 };
   const old: RocketReport = {
     id: 1,
@@ -124,6 +126,7 @@ function flown(company: Company, wanted: (after: Company) => boolean): Company {
   }
   throw new Error('It never ends like that.');
 }
+const second = (company: Company) => chaptersOf(company)[1]!;
 const last = (company: Company) => hangarOf(company).reports.at(-1)!;
 const without = (company: Company): Company => {
   const { rocket } = hangarOf(company);
@@ -135,8 +138,12 @@ const without = (company: Company): Company => {
 const broken = (company: Company): Company => {
   const { rocket } = hangarOf(company);
   const fault = {
-    ...{ kind: 'cracked-chamber', part: 'swift', chance: 1 },
-    ...{ found: false, stage: 0, unit: 0 },
+    kind: 'cracked-chamber',
+    part: 'swift',
+    chance: 1,
+    found: false,
+    stage: 0,
+    unit: 0,
   };
   return {
     ...company,
@@ -156,13 +163,15 @@ function answerAll(company: Company): Company {
   return now;
 }
 
+const payAfter = (times: number) => taskOf(agency({ 'polar-weather': times }), 'polar-weather').pay;
+
 describe('the list of jobs for own rockets', () => {
   it('has a rocket among the drawings for every job', () => {
     for (const [key, job] of Object.entries(ROCKET_JOBS)) {
       expect(job.flights, key).toBeGreaterThan(0);
       for (const before of job.after) expect(ROCKET_JOBS[before], before).toBeTruthy();
       for (const one of job.needs) expect(TECHNOLOGIES[one]?.chapter, one).toBeLessThanOrEqual(2);
-      expect(job.then === 'meet').toBe(job.meeting !== undefined);
+      expect(job.phase === 'meet').toBe(job.meeting !== undefined);
       if (job.goal === 'height') continue;
       const fits = SAMPLES.some(
         ({ plan }) =>
@@ -175,24 +184,23 @@ describe('the list of jobs for own rockets', () => {
 
   it('opens one after the other, up to the docking', () => {
     const fresh = agency();
-    const names = (company: Company) => rocketJobs(company);
-    expect(names(fresh)).toEqual(['weather-balloon']);
-    expect(names(agency({ 'weather-balloon': 1 }, {}))).not.toContain('there-and-back-again');
+    expect(rocketJobs(fresh)).toEqual(['weather-balloon']);
+    expect(rocketJobs(agency({ 'weather-balloon': 1 }, {}))).not.toContain('there-and-back-again');
     const before = agency({ 'weather-balloon': 1 });
     before.hangar!.orbits = 0;
-    expect(names(before)).toEqual(['weather-balloon', 'first-orbit']);
+    expect(rocketJobs(before)).toEqual(['weather-balloon', 'first-orbit']);
     const reached = agency({ 'weather-balloon': 1, 'first-orbit': 1 });
-    expect(names(reached)).not.toContain('first-orbit');
-    expect(names(reached)).toEqual(
+    expect(rocketJobs(reached)).not.toContain('first-orbit');
+    expect(rocketJobs(reached)).toEqual(
       expect.arrayContaining(['there-and-back', 'polar-weather', 'shared-ride']),
     );
     const eye = agency({ 'there-and-back': 1, 'lost-satellite': 1, 'the-eye': 2 });
-    expect(names(eye)).toContain('the-eye');
-    expect(names(eye)).not.toContain('station');
+    expect(rocketJobs(eye)).toContain('the-eye');
+    expect(rocketJobs(eye)).not.toContain('station');
     const ready = agency({ 'there-and-back': 1, 'lost-satellite': 1, 'the-eye': 3 });
-    expect(names(ready)).toContain('station');
-    expect(names(ready)).not.toContain('the-eye');
-    expect(names(ready)).not.toContain('docking');
+    expect(rocketJobs(ready)).toContain('station');
+    expect(rocketJobs(ready)).not.toContain('the-eye');
+    expect(rocketJobs(ready)).not.toContain('docking');
   });
 
   it('shows what the lab still has to find out', () => {
@@ -203,11 +211,10 @@ describe('the list of jobs for own rockets', () => {
   });
 
   it('pays less for the same again, and never nothing', () => {
-    const pay = (times: number) => taskOf(agency({ 'polar-weather': times }), 'polar-weather').pay;
-    expect(pay(0)).toBe(13);
-    expect(pay(1)).toBe(7);
-    expect(pay(2)).toBeLessThan(7);
-    expect(pay(30)).toBe(3.5);
+    expect(payAfter(0)).toBe(13);
+    expect(payAfter(1)).toBe(7);
+    expect(payAfter(2)).toBeLessThan(7);
+    expect(payAfter(30)).toBe(3.5);
   });
 });
 
@@ -258,8 +265,7 @@ describe('a job with a capsule or another craft', () => {
   it('ends the chapter with the station and the craft that docks with it', () => {
     let now = agency({ 'there-and-back': 1, 'lost-satellite': 1, 'the-eye': 3 });
     now.hangar!.highest = 700;
-    const goals = (company: Company) => chaptersOf(company)[1]!;
-    expect(goals(now).state).toBe('now');
+    expect(second(now).state).toBe('now');
     for (const [job, plan] of [
       ['station', large],
       ['docking', strong],
@@ -270,8 +276,8 @@ describe('a job with a capsule or another craft', () => {
           readReport(),
         );
     expect(jobDone(now, 'docking')).toBe(true);
-    expect(goals(now).steps.find(({ key }) => key === 'station')).toMatchObject({ have: 2 });
-    expect(goals(now).state).toBe('done');
+    expect(second(now).steps.find(({ key }) => key === 'station')).toMatchObject({ have: 2 });
+    expect(second(now).state).toBe('done');
     expect(rocketJobs(now)).not.toContain('station');
     expect(rocketJobs(now)).not.toContain('docking');
   });
@@ -347,6 +353,8 @@ describe('strangers on board', () => {
     const good = must(without(pad), launchRocket());
     expect(last(good)).toMatchObject({ success: true, full: true });
     expect(last(good).seats).toHaveLength(3);
+    expect(hangarOf(good).rode).toHaveProperty('beekeepers');
+    expect(askStrangers(good).map(({ key }) => key)).not.toContain('beekeepers');
     expect(good.crew!.fame.at(-1)!.by).toBeGreaterThan(0);
     const bad = must(broken(pad), launchRocket());
     expect(last(bad)).toMatchObject({ success: false, refund: 3.6 });
@@ -364,29 +372,30 @@ describe('strangers on board', () => {
   });
 });
 
-describe('an own satellite on the own rocket', () => {
-  const withCraft = (): Company => {
-    const company = agency({ 'first-orbit': 1 });
-    return {
-      ...company,
-      designs: [{ id: 5, name: 'Finch', body: 'small-satellite', parts: {}, flown: 3 }],
-      contracts: [signed(1, 'university-radio')],
-      crafts: [
-        {
-          id: 7,
-          design: 5,
-          contract: 1,
-          stage: 'ready',
-          until: null,
-          risks: [],
-          faults: [],
-          tests: [],
-          insured: false,
-          cost: 1,
-        },
-      ],
-    };
+const withCraft = (): Company => {
+  const company = agency({ 'first-orbit': 1 });
+  return {
+    ...company,
+    designs: [{ id: 5, name: 'Finch', body: 'small-satellite', parts: {}, flown: 3 }],
+    contracts: [signed(1, 'university-radio')],
+    crafts: [
+      {
+        id: 7,
+        design: 5,
+        contract: 1,
+        stage: 'ready',
+        until: null,
+        risks: [],
+        faults: [],
+        tests: [],
+        insured: false,
+        cost: 1,
+      },
+    ],
   };
+};
+
+describe('an own satellite on the own rocket', () => {
   const job = craftJob(7);
 
   it('weighs what it weighs and ends its job like on a rented seat', () => {
@@ -426,6 +435,7 @@ describe('an own satellite on the own rocket', () => {
     company.crafts[0]!.stage = 'testing';
     const ready = inHall(company, small, job);
     expect(refusal(ready, rollOut())).toBe('rocket-waits-for-satellite');
+    expect(nextStep(ready).kind).not.toBe('roll-out');
   });
 });
 

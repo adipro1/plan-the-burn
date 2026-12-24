@@ -593,7 +593,7 @@ export interface RocketJobInfo {
   /** Good flights until it is done. */
   readonly flights: number;
   /** What the player does after the climb: bring a capsule home, or meet another craft. */
-  readonly then?: 'home' | 'meet';
+  readonly phase?: 'home' | 'meet';
   readonly meeting?: MeetKind;
 }
 
@@ -632,7 +632,7 @@ export const ROCKET_JOBS: Readonly<Record<string, RocketJobInfo>> = {
     pay: 14,
     again: 7,
     gear: { price: 3.4, days: 30 },
-    then: 'home',
+    phase: 'home',
     after: [FIRST_ORBIT],
     needs: ['rocket-engine', 'rocket-stages'],
   }),
@@ -651,7 +651,7 @@ export const ROCKET_JOBS: Readonly<Record<string, RocketJobInfo>> = {
     pay: 16,
     again: 8,
     gear: { price: 4.2, days: 32 },
-    then: 'meet',
+    phase: 'meet',
     meeting: 'rescue',
     after: ['there-and-back'],
     needs: ['rocket-engine', 'rocket-stages', 'precise-burns'],
@@ -662,7 +662,7 @@ export const ROCKET_JOBS: Readonly<Record<string, RocketJobInfo>> = {
     pay: 15,
     again: 7.5,
     gear: { price: 3.8, days: 30 },
-    then: 'meet',
+    phase: 'meet',
     meeting: 'junk',
     after: ['there-and-back'],
     needs: ['rocket-engine', 'rocket-stages', 'precise-burns'],
@@ -674,7 +674,7 @@ export const ROCKET_JOBS: Readonly<Record<string, RocketJobInfo>> = {
     pay: 12.5,
     flights: 3,
     gear: { price: 3.6, days: 25 },
-    then: 'meet',
+    phase: 'meet',
     meeting: 'telescope',
     after: ['lost-satellite'],
     needs: ['rocket-engine', 'rocket-stages', 'precise-burns'],
@@ -694,7 +694,7 @@ export const ROCKET_JOBS: Readonly<Record<string, RocketJobInfo>> = {
     payload: 3000,
     pay: 22,
     gear: { price: 6, days: 50 },
-    then: 'meet',
+    phase: 'meet',
     meeting: 'station',
     after: ['the-eye'],
     needs: ['rocket-engine', 'rocket-stages', 'precise-burns', 'radiators'],
@@ -704,7 +704,7 @@ export const ROCKET_JOBS: Readonly<Record<string, RocketJobInfo>> = {
     payload: 400,
     pay: 30,
     gear: { price: 3.8, days: 30 },
-    then: 'meet',
+    phase: 'meet',
     meeting: 'dock',
     after: ['station'],
     needs: ['rocket-engine', 'rocket-stages', 'precise-burns'],

@@ -151,8 +151,8 @@ function rocketFor(company: Company, job: string, reckless: boolean): RocketPlan
     ]);
     let chance = thought.get(question);
     if (chance === undefined) {
-      const [low, high] = designChance(company, plan, job);
-      thought.set(question, (chance = (low + high) / 2));
+      const [least, atBest] = designChance(company, plan, job);
+      thought.set(question, (chance = (least + atBest) / 2));
     }
     if (chance <= 0) continue;
     // Whoever is in a hurry only looks at the price.
