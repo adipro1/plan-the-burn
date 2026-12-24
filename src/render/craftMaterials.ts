@@ -16,7 +16,7 @@ const LOOKS: Record<
   'silver foil': [0xe0e1e4, 0.31, 1, 0.9, 3.1],
   // The player's satellite is seen from close by, where deep creases would only flicker.
   'calm gold foil': [0xffb63f, 0.2, 0.68, 0, 1],
-  'calm silver foil': [0xfff1d8, 0.19, 0.6, 0, 1],
+  'calm silver foil': [0xfff6e6, 0.17, 0.5, 0, 1],
   'calm pink': [0xf0609c, 0.36, 0.3, 0, 1],
   'craft paint': [0xf0efea, 0.45, 0, 0.006, 1],
   carbon: [0x17171a, 0.5, 0, 0.03, 5],
@@ -64,7 +64,7 @@ const CRINKLED = /* glsl */ `
   float under = (1.0 - smoothstep(0.017, 0.028, edge_)) * (1.0 - tape) * fine_;
   vec2 own = floor((sheet + vec2(0.0, 0.17)) / vec2(0.62, 0.52) + vec2(0.5, 0.0));
   vec3 folded = texture2D(crinkleMap, sheet * 0.7 + own * 0.37).rgb;
-  vec2 tilted = (folded.rg - 0.5) * mix(0.8, 0.1, tape);
+  vec2 tilted = (folded.rg - 0.5) * mix(0.5, 0.08, tape);
   // Between two seams the sheet bulges out.
   tilted += (fract((sheet + vec2(0.0, 0.17)) / vec2(0.62, 0.52) + vec2(0.5, 0.0)) - 0.5) * 0.2 * (1.0 - tape);
   vec3 tilt3 = share.x > 0.5 ? vec3(0.0, tilted.y, tilted.x) : share.y > 0.5 ? vec3(tilted.x, 0.0, tilted.y) : vec3(tilted, 0.0);
