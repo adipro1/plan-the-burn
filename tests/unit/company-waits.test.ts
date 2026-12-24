@@ -10,7 +10,13 @@ import { isWaiting, nextStep } from '../../src/game/company/guide.ts';
 import { sellBuilding, upgrade } from '../../src/game/company/land.ts';
 import { startResearch, stopResearch } from '../../src/game/company/research.ts';
 import { readSave, writeSave } from '../../src/game/company/save.ts';
-import { adWorth, canWait, notWorthTelling, waitLeft } from '../../src/game/company/skips.ts';
+import {
+  adWorth,
+  canWait,
+  notWorthTelling,
+  waitLeft,
+  waitNow,
+} from '../../src/game/company/skips.ts';
 import type { Building, BuildingKind, Company, Level } from '../../src/game/company/state.ts';
 import { assemblyDays, runTest, startCraft } from '../../src/game/company/workshop.ts';
 import { stepText } from '../../src/text/agency.ts';
@@ -85,6 +91,43 @@ describe('the wait that a skip can jump over', () => {
     const both = must(works, startResearch('insulating-foil'));
     expect(waitLeft(both)).toBeLessThanOrEqual(BUILDINGS.hall[2].days);
     expect(waitLeft(must(free, startResearch('insulating-foil')))).toBeGreaterThan(0);
+  });
+
+  it('says what it is about, and names an idea only if the player has to do something then', () => {
+    const lab = building('lab', 0);
+    const works = { level: 2, ready: 12 } as const;
+    const buildings = [{ ...building('hall', 1), works }, building('office', 2, 2), lab];
+    // The last ideas for the milestone. Afterwards the scientists need something new.
+    const early = agency({ technologies: ['earth-camera'], money: 40, buildings });
+    const studying = ordered(must(early, startResearch('better-antenna')));
+    studying.teams.research.size = 5;
+    studying.research[0]!.done = studying.research[0]!.needed - 65;
+    const idea = waitNow(studying)!;
+    expect(idea).toMatchObject({ kind: 'research', technology: 'better-antenna' });
+    // The builders finish before that, but nobody has to do anything about it.
+    expect(idea.days).toBeGreaterThan(12);
+    // An idea that nothing hangs on does not end the wait for the satellite.
+    const free = ordered(must(agency({ money: 40 }), startResearch('insulating-foil')));
+    expect(waitNow(free)).toMatchObject({ kind: 'making', craft: free.crafts[0]!.id });
+    const builders = must(agency({ contracts: [], money: 40 }), upgrade(901));
+    expect(waitNow(builders)).toMatchObject({ kind: 'works', building: 901 });
+  });
+
+  it('knows the month that empties the bank, a late job, and the visit of the mayor', () => {
+    const month = { id: 1, day: 30, type: 'month', about: 0 };
+    const poor = must(agency({ contracts: [], money: 6.1, calendar: [month] }), upgrade(901));
+    expect(waitNow({ ...poor, money: 0.01 })).toMatchObject({ kind: 'money', until: 30 });
+    const late = { id: 2, day: 5, type: 'deadline', about: 500 };
+    const busy = ordered(agency());
+    const calendar = [late, ...busy.calendar];
+    expect(waitNow({ ...busy, calendar })).toMatchObject({ kind: 'deadline', days: 5 });
+    // His letter can be told after a skip, as long as there is time left before he comes.
+    const letter = { id: 3, day: 2, type: 'tax-letter', about: 0 };
+    const long = must(agency({ contracts: [], money: 40 }), upgrade(901));
+    expect(waitNow({ ...long, calendar: [letter, ...long.calendar] })).toMatchObject({
+      kind: 'mayor',
+      until: 32,
+    });
   });
 
   it('is worth an advertisement only if it is long, and only without a skip left', () => {

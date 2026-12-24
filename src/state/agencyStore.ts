@@ -6,7 +6,16 @@ import { act } from '../game/company/engine.ts';
 import type { Change } from '../game/company/engine.ts';
 import { answerTrouble, openCase, prepareFlight } from '../game/company/flightPlan.ts';
 import { writeSave } from '../game/company/save.ts';
-import { adWorth, canWait, giveSkips, notWorthTelling, takeSkip } from '../game/company/skips.ts';
+import {
+  adWorth,
+  canWait,
+  giveSkips,
+  notWorthTelling,
+  stillComing,
+  takeSkip,
+  type Wait,
+  waitNow,
+} from '../game/company/skips.ts';
 import { isIdle, isWaiting, lessonOf } from '../game/company/guide.ts';
 import type {
   BuildingKind,
@@ -82,6 +91,10 @@ interface AgencyState {
   held: boolean;
   /** Time rushes to the end of the wait, at the latest until this day. */
   skipTo: number | null;
+  /** What the running skip is for. The button and the card can go on naming it. */
+  skipFor: Wait | null;
+  /** The last skip was over much too soon, so it was given back. True until the player does something. */
+  skipKept: boolean;
   /** News from a skip that is not worth a card. */
   passed: readonly number[];
   /** The last skip is used up, and the player can watch an advertisement for more. */
@@ -117,6 +130,8 @@ export const useAgency = create<AgencyState>()(() => ({
   running: false,
   held: false,
   skipTo: null,
+  skipFor: null,
+  skipKept: false,
   passed: [],
   advert: false,
   idle: false,
@@ -310,7 +325,7 @@ export function doIt(change: Change): boolean {
     useAgency.setState({ why: result.why });
     return false;
   }
-  useAgency.setState({ company: result.company, why: null, idle: false });
+  useAgency.setState({ company: result.company, why: null, idle: false, skipKept: false });
   idleDays = 0;
   patience = PATIENCE;
   save();
@@ -352,10 +367,12 @@ export { isWaiting };
 /** The player starts or stops the clock. That also ends a skip, which is then used up. */
 export const runTime = (running: boolean, more: Partial<AgencyState> = {}): void => {
   endSkip(false);
-  useAgency.setState({ running, held: !running, idle: false, ...more });
+  useAgency.setState({ running, held: !running, idle: false, skipKept: false, ...more });
 };
 
 let skippedFrom = 0;
+/** Whether the open advertisement has already brought its skips. */
+let rewarded = false;
 
 /**
  * Lets time rush to the end of the wait. Without a skip left, an advertisement is offered, but only
@@ -364,36 +381,83 @@ let skippedFrom = 0;
 export function skipAhead(): void {
   const { company, skipTo } = useAgency.getState();
   if (!company || skipTo !== null || !isWaiting(company)) return;
+  const wait = waitNow(company);
+  if (!wait) return;
   const taken = act(company, takeSkip());
   if (!taken.ok) {
-    if (adWorth(company)) useAgency.setState({ advert: true, screen: null });
+    if (!adWorth(company)) return;
+    rewarded = false;
+    useAgency.setState({ advert: true, screen: null });
     return;
   }
   skippedFrom = company.day;
   useAgency.setState({ company: taken.company });
-  runTime(true, { skipTo: company.day + SKIPS.days, screen: null });
+  // Whatever comes a little later than planned still belongs to this skip.
+  const days = Math.min(wait.days + SKIPS.late, SKIPS.days);
+  runTime(true, { skipTo: company.day + days, skipFor: wait, screen: null });
   save();
 }
 
-/** The rush is over. If something else than the player ended it at once, the skip comes back. */
+/** Days that a skip has promised. The last day before a launch belongs to the launch. */
+const promised = ({ days, kind }: Wait) => Math.min(days - (kind === 'rocket' ? 1 : 0), SKIPS.days);
+
+/**
+ * The rush is over. If something that nobody could know ended it long before the promised day, the
+ * skip comes back.
+ */
 function endSkip(interrupted: boolean): void {
-  const { company, skipTo, seen, held } = useAgency.getState();
+  const { company, skipTo, skipFor, seen, held, passed } = useAgency.getState();
   if (!company || skipTo === null) return;
-  const alerts = company.notices.filter((notice) => notice.id > seen && isAlert(notice));
+  const alerts = company.notices.filter(
+    (notice) => notice.id > seen && !passed.includes(notice.id) && isAlert(notice),
+  );
+  const days = company.day - skippedFrom;
+  const whole = skipFor ? promised(skipFor) : 0;
+  const skipKept =
+    interrupted &&
+    skipFor !== null &&
+    stillComing(company, skipFor) &&
+    days < whole &&
+    (days <= SKIPS.tooShort || days < whole * SKIPS.fair);
+  const next = [...passed, ...notWorthTelling(alerts)];
   useAgency.setState({
     skipTo: null,
-    passed: notWorthTelling(alerts),
+    skipFor: null,
+    skipKept,
+    passed: next,
+    seen: seenBeyond(company, seen, next),
     running: isWaiting(company) && !held,
   });
-  if (interrupted && company.day - skippedFrom <= SKIPS.tooShort) changeQuietly(giveSkips(1));
+  if (skipKept) changeQuietly(giveSkips(1));
+  else save();
 }
 
-/** The advertisement is over. One that ran to its end brings skips, and the first is used at once. */
-export function endAdvert(watched: boolean): void {
-  useAgency.setState({ advert: false });
-  if (!watched) return;
+/**
+ * The last notice that is seen or not worth telling, without leaving out one that still has to be
+ * told. Only this number is saved, so nothing comes back after loading the page again.
+ */
+function seenBeyond(company: Company, seen: number, passed: readonly number[]): number {
+  let last = seen;
+  for (const notice of company.notices) {
+    if (notice.id <= last) continue;
+    if (passed.includes(notice.id)) last = notice.id;
+    else if (isAlert(notice)) break;
+  }
+  return last;
+}
+
+/** An advertisement ran to its end. The skips are saved at once, whatever happens to the page now. */
+export function rewardAdvert(): void {
+  if (rewarded || !useAgency.getState().advert) return;
+  rewarded = true;
   changeQuietly(giveSkips(SKIPS.perAd));
-  skipAhead();
+}
+
+/** The dialog of the advertisement closes. After a whole one the first skip is used at once. */
+export function endAdvert(watched: boolean): void {
+  if (watched) rewardAdvert();
+  useAgency.setState({ advert: false });
+  if (watched) skipAhead();
 }
 
 /** A change that nobody has asked for with a click, so nothing has to answer. */
@@ -417,7 +481,9 @@ export const alertOf = ({ company, seen, skipTo, launchDay, passed }: AgencyStat
   ) ?? null;
 
 export function closeAlert(notice: Notice): void {
-  useAgency.setState({ seen: notice.id });
+  const { company, passed } = useAgency.getState();
+  const seen = company ? seenBeyond(company, notice.id, passed) : notice.id;
+  useAgency.setState({ seen, skipKept: false });
   save();
 }
 
@@ -557,9 +623,14 @@ export function runClock(): () => void {
     while (part >= 1 && isRunning(useAgency.getState())) {
       part -= 1;
       passDay();
-      const { skipTo, company } = useAgency.getState();
+      const { skipTo, skipFor, company } = useAgency.getState();
       // After the last day of a skip, time goes on at its usual speed.
-      if (skipTo !== null && (company?.day ?? 0) >= skipTo) {
+      const over =
+        company !== null &&
+        skipTo !== null &&
+        (company.day >= skipTo ||
+          (skipFor !== null && !stillComing(company, skipFor) && isWaiting(company)));
+      if (over) {
         endSkip(false);
         part = 0;
       }

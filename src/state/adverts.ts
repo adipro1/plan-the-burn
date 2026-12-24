@@ -1,4 +1,5 @@
 import { SKIPS } from '../data/company/skips.ts';
+import { rewardAdvert } from './agencyStore.ts';
 
 /** What a player of advertisements gets to work with. */
 export interface AdvertPlace {
@@ -32,4 +33,11 @@ const standIn: AdvertPlayer = ({ onLeft, signal }) =>
   });
 
 /** The one place to change when the game gets real advertisements. */
-export const playAdvert: AdvertPlayer = standIn;
+const player: AdvertPlayer = standIn;
+
+/** The skips come in the moment the advertisement ends, not only when its dialog is closed. */
+export const playAdvert: AdvertPlayer = async (place) => {
+  const watched = await player(place);
+  if (watched && !place.signal.aborted) rewardAdvert();
+  return watched;
+};

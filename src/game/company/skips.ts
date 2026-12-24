@@ -64,7 +64,7 @@ const WARNING = 10;
 
 /** Everything that is in the calendar for sure and can end a wait, the next one first. */
 function planned(company: Company): Planned[] {
-  const { day, crafts, buildings, calendar, contracts } = company;
+  const { crafts, buildings, calendar, contracts } = company;
   const list: Planned[] = [];
   const hall = hallPlan(company);
   for (const { id, stage, until } of crafts) {
@@ -98,7 +98,7 @@ function planned(company: Company): Planned[] {
       });
   // The first time that a job is late, the client asks what should happen now.
   for (const { type, about, day: until } of calendar)
-    if (type === 'deadline' && until > day) {
+    if (type === 'deadline') {
       const job = contracts.find(({ id }) => id === about);
       if (job?.stage === 'signed' && !job.extended)
         list.push({ kind: 'deadline', contract: about, until, after: nothing, stops: true });
