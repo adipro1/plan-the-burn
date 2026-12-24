@@ -18,7 +18,7 @@ import {
   rocketParts,
 } from '../../game/company/rocket/workshop.ts';
 import type { RocketLook } from '../../game/company/rocket/workshop.ts';
-import type { LandStage } from '../../render/land/LandStage.ts';
+import { LandStage } from '../../render/land/LandStage.ts';
 import { designOf } from '../../render/rocket/fromPlan.ts';
 import { PART_NAMES, type PartName, type RocketHall } from '../../render/rocket/hall/RocketHall.ts';
 import { liveryOf } from '../../render/rocket/livery.ts';
@@ -66,6 +66,13 @@ function Door({ onRetry }: { onRetry: () => void }) {
       wanted = false;
     };
   }, [first]);
+  // Nobody sees the land behind this page, so all work goes into the hall.
+  const waiting = state === null && !failed;
+  useEffect(() => {
+    if (!waiting) return undefined;
+    LandStage.now?.rest(true);
+    return () => LandStage.now?.rest(false);
+  }, [waiting]);
   if (state) return <Table {...state} />;
   return (
     <div className="rk-opening">
@@ -173,6 +180,7 @@ function Table({ stage, hall }: { stage: LandStage; hall: RocketHall }) {
 
   const room = useRef<HTMLDivElement>(null);
   useRoom(room, hall);
+  useBeside(room, part, plan);
 
   const cost = look.numbers.price;
   const poor = company.money < cost;
@@ -261,7 +269,7 @@ function Table({ stage, hall }: { stage: LandStage; hall: RocketHall }) {
             <span>{text.test.about}</span>
           </p>
         )}
-        <Lift value={look.numbers.lift} />
+        <Lift value={look.numbers.lift} bad={flight?.end === 'broke-up'} />
         <div className="rk-facts">
           <p>
             <span>{text.gauges.chance}</span>
@@ -277,6 +285,7 @@ function Table({ stage, hall }: { stage: LandStage; hall: RocketHall }) {
       <Climb
         peak={flight ? flight.highest : null}
         fallen={flight?.end === 'tipped-over' || flight?.end === 'no-liftoff'}
+        broken={flight?.end === 'broke-up'}
         wanted={height}
         best={hangar.highest}
         plan={plan}
@@ -375,11 +384,14 @@ function Purpose({
   );
 }
 
-/** Thrust against weight. The mark is where it begins to leave the ground. */
-function Lift({ value }: { value: number }) {
+/**
+ * Thrust against weight. The mark is where it begins to leave the ground. Too much of it is as bad
+ * as too little.
+ */
+function Lift({ value, bad }: { value: number; bad: boolean }) {
   const most = 5;
   return (
-    <div className="ws-gauge rk-lift" data-state={value < 1.05 ? 'bad' : 'good'}>
+    <div className="ws-gauge rk-lift" data-state={bad || value < 1.05 ? 'bad' : 'good'}>
       <svg viewBox="0 0 24 24" className="ws-sign size-5" aria-hidden="true">
         <path d="M12 20V5M6 11l6-6 6 6" />
       </svg>
@@ -392,6 +404,9 @@ function Lift({ value }: { value: number }) {
     </div>
   );
 }
+
+/** px from one name to the next. */
+const ROOM_FOR_NAME = 43;
 
 /** The names of the parts stand beside the rocket and follow it. */
 function Tags({
@@ -412,11 +427,15 @@ function Tags({
       const big = enlarged();
       const places = PART_NAMES.map((key) => hall.screenOf(key));
       const line = Math.max(...places.map(({ x }) => x)) / big + 22;
+      // Names that would cover each other make room, from the top down.
+      const heights: number[] = [];
+      for (const { y } of places)
+        heights.push(Math.max(y / big, (heights.at(-1) ?? -99) + ROOM_FOR_NAME));
       PART_NAMES.forEach((key, i) => {
         const element = box.current?.querySelector<HTMLElement>(`[data-part="${key}"]`);
         const place = places[i];
         if (!element || !place) return;
-        const y = place.y / big;
+        const y = heights[i] ?? 0;
         const next = `translate(${line.toFixed(1)}px, ${y.toFixed(1)}px)`;
         if (said.get(key) === next) return;
         said.set(key, next);
@@ -474,6 +493,39 @@ function useRoom(room: React.RefObject<HTMLDivElement | null>, hall: RocketHall)
     measure();
     return () => watcher.disconnect();
   }, [room, hall]);
+}
+
+/** The cards stand as high as the part that they are for, as far as the panels allow. */
+function useBeside(
+  room: React.RefObject<HTMLDivElement | null>,
+  part: PartName | null,
+  plan: RocketPlan,
+): void {
+  useLayoutEffect(() => {
+    if (part === null) return undefined;
+    const place = () => {
+      const big = enlarged();
+      const cards = room.current?.querySelector<HTMLElement>('.rk-choices');
+      const name = room.current?.querySelector(`[data-part="${part}"] button`);
+      const bar = room.current?.querySelector('.rk-bottom');
+      if (!cards || !name || !bar) return;
+      const at = name.getBoundingClientRect();
+      const lowest = bar.getBoundingClientRect().top / big - 12 - cards.offsetHeight;
+      const wish = (at.top + at.height / 2) / big - cards.offsetHeight * 0.4;
+      cards.style.setProperty(
+        '--top',
+        `${String(Math.round(Math.max(84, Math.min(lowest, wish))))}px`,
+      );
+    };
+    place();
+    // Once more when the rocket has found its new size.
+    const timer = setTimeout(place, 700);
+    window.addEventListener('resize', place);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('resize', place);
+    };
+  }, [room, part, plan]);
 }
 
 export default RocketWorkshop;

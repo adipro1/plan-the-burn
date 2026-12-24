@@ -316,12 +316,19 @@
   filter: drop-shadow(0 1px 3px rgb(5 14 30 / 0.6));
 }
 .rk-flyer[data-fallen] {
-  rotate: 82deg;
-  translate: -20px -8px;
+  rotate: 84deg;
+  translate: -34px 9px;
 }
 .rk-flyer svg {
   width: 100%;
   height: 100%;
+}
+
+.rk-burst path {
+  fill: var(--foil);
+}
+.rk-burst path + path {
+  fill: #fff2c9;
 }
 
 /* Drawings of rockets. */
@@ -367,7 +374,7 @@
   content: '';
   position: absolute;
   top: 0;
-  right: 0;
+  right: 100%;
   width: var(--lead);
   height: 2px;
   margin-top: -1px;
@@ -377,7 +384,7 @@
   content: '';
   position: absolute;
   top: -4px;
-  right: calc(var(--lead) - 4px);
+  right: calc(100% + var(--lead) - 4px);
   width: 8px;
   height: 8px;
   border-radius: 50%;
@@ -415,11 +422,14 @@
 /* The choices for one part. */
 .rk-choices {
   position: absolute;
-  top: 84px;
-  right: 240px;
+  top: var(--top, 84px);
+  left: var(--left, 720px);
   width: 262px;
   padding: 13px 14px 14px;
   animation: rk-in 0.24s var(--land);
+  transition:
+    top 0.4s var(--land),
+    left 0.4s var(--land);
 }
 @keyframes rk-in {
   from {
@@ -462,6 +472,7 @@
   font-size: 14px;
   font-weight: 650;
   line-height: 1.2;
+  white-space: nowrap;
   transition:
     translate 0.2s var(--bounce),
     background-color 0.12s;
@@ -479,6 +490,10 @@
 .rk-counts svg {
   width: 40px;
   height: 40px;
+}
+.rk-tanks .rk-card {
+  padding-inline: 0;
+  font-size: 13px;
 }
 .rk-tanks svg {
   width: 100%;

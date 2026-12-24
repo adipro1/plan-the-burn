@@ -142,7 +142,7 @@ export const rocketText = {
   fins: { on: '4 fins', off: 'No fins' },
   /** Said on the tag at the part. */
   tag: {
-    engine: (count: number, name: string) => `${String(count)} ${name}`,
+    engine: (count: number, name: string) => `${String(count)} ${name}${count === 1 ? '' : 's'}`,
     tank: (length: number) => `${metres(length)} tank`,
     noFins: 'No fins',
   },

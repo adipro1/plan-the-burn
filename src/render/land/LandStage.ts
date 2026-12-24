@@ -115,6 +115,9 @@ export class LandStage {
    * nothing is measured. A flight that is being watched never rests.
    */
   resting = false;
+  rest(on: boolean): void {
+    this.resting = on;
+  }
   /** The neighbour's land that is, or will be, for sale. Null when nothing is shown. */
   showSale(sale: SaleView | null): void {
     this.#sale = sale;

@@ -101,7 +101,7 @@ export class Bay {
     const sheet = new Mesh(new PlaneGeometry(2, 2), this.#back);
     sheet.frustumCulled = false;
     sheet.renderOrder = -10;
-    const floor = new Mesh(new PlaneGeometry(26, 14), new ShadowMaterial({ opacity: 0.5 }));
+    const floor = new Mesh(new PlaneGeometry(26, 14), new ShadowMaterial({ opacity: 0.42 }));
     floor.rotation.x = -Math.PI / 2;
     floor.position.y = 0.004;
     floor.receiveShadow = true;
@@ -209,7 +209,7 @@ export class Bay {
     key.target.position.set(0, 4, 0);
     key.castShadow = true;
     key.shadow.mapSize.set(2048, 2048);
-    key.shadow.radius = 4;
+    key.shadow.radius = 6;
     key.shadow.bias = -0.0005;
     key.shadow.normalBias = 0.025;
     key.shadow.autoUpdate = false;

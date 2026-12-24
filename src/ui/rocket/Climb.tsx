@@ -15,11 +15,16 @@ const MARKS = [
   { height: 400, name: text.up.station },
 ] as const;
 
-/** A place in the picture, always the same for the same star. */
-const STARS = Array.from({ length: 46 }, (_, i) => {
-  const [a, b] = [(i * 0.618034) % 1, (i * 0.754878 + 0.31) % 1];
-  return { x: a * 100, y: b * 62, r: 0.5 + ((i * 7) % 5) * 0.16 };
-});
+/** A number from 0 to 1 that looks like chance and is always the same. */
+const scatter = (seed: number) => {
+  const value = Math.sin(seed * 127.1 + 311.7) * 43758.5453;
+  return value - Math.floor(value);
+};
+const STARS = Array.from({ length: 54 }, (_, i) => ({
+  x: scatter(i) * 100,
+  y: scatter(i + 99) ** 1.3 * 60,
+  r: 0.45 + 0.75 * scatter(i + 222) ** 3,
+}));
 
 /**
  * The way up, from the pad past the clouds into space. The rocket in the picture moves on a spring
@@ -28,6 +33,7 @@ const STARS = Array.from({ length: 46 }, (_, i) => {
 export function Climb({
   peak,
   fallen,
+  broken,
   wanted,
   best,
   plan,
@@ -36,6 +42,8 @@ export function Climb({
   peak: number | null;
   /** It falls over beside the pad. */
   fallen: boolean;
+  /** The air tears it apart on the way. */
+  broken: boolean;
   /** km that the job asks for, or 0. */
   wanted: number;
   /** km, the highest own rocket so far. */
@@ -77,7 +85,7 @@ export function Climb({
         <h2>{text.up.title}</h2>
         <p
           className="rk-peak"
-          data-state={peak === null || fallen ? 'bad' : reached ? 'space' : undefined}
+          data-state={peak === null || fallen || broken ? 'bad' : reached ? 'space' : undefined}
           aria-live="polite"
         >
           {peak === null ? text.up.none : <span ref={number}>{km(aim)}</span>}
@@ -129,14 +137,26 @@ export function Climb({
         )}
         <div className="rk-trail" data-off={aim < 1 ? '' : undefined} />
         <div className="rk-flyer" data-fallen={fallen ? '' : undefined}>
-          <svg viewBox="-130 -640 260 660" aria-hidden="true">
-            <RocketDrawing
-              plan={{
-                ...plan,
-                stages: plan.stages.map((one) => ({ ...one, tank: Math.min(one.tank, 3) })),
-              }}
-            />
-          </svg>
+          {broken ? (
+            <svg
+              viewBox="-50 -100 100 100"
+              className="rk-burst"
+              preserveAspectRatio="xMidYMax"
+              aria-hidden="true"
+            >
+              <path d="M0-98L12-68 40-84 28-56 50-44 26-34 36-8 10-22 0 0-10-22-36-8-26-34-50-44-28-56-40-84-12-68z" />
+              <path d="M0-74L7-57 22-62 15-48 26-40 13-36 14-22 4-30-4-20-8-32-22-30-14-42-24-52-9-54z" />
+            </svg>
+          ) : (
+            <svg viewBox="-130 -640 260 660" aria-hidden="true">
+              <RocketDrawing
+                plan={{
+                  ...plan,
+                  stages: plan.stages.map((one) => ({ ...one, tank: Math.min(one.tank, 3) })),
+                }}
+              />
+            </svg>
+          )}
         </div>
       </div>
     </section>
