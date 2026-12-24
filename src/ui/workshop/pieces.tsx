@@ -111,11 +111,13 @@ const arc = (from: number, to: number, radius: number) =>
 
 /** Below this the dial is red, and Toni would test before the launch. */
 export const POOR_CHANCE = 0.6;
+/** From here on it is green. */
+export const GOOD_CHANCE = 0.8;
 
 /** The chance of success as a dial. The band is what nobody can know for sure. */
 export function Dial({ low, high, label }: { low: number; high: number; label: string }) {
   const middle = (low + high) / 2;
-  const state = middle < POOR_CHANCE ? 'bad' : middle < 0.8 ? 'open' : 'good';
+  const state = middle < POOR_CHANCE ? 'bad' : middle < GOOD_CHANCE ? 'open' : 'good';
   return (
     <div className="ws-dial" data-state={state}>
       <svg viewBox="0 0 120 68" aria-hidden="true">

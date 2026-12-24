@@ -18,7 +18,7 @@ import { play } from '../agency/effects.ts';
 import { craftName } from '../agency/names.ts';
 import { useCompany } from '../agency/parts.tsx';
 import { Lever } from './Lever.tsx';
-import { Dial, POOR_CHANCE, Says, Sign } from './pieces.tsx';
+import { Dial, GOOD_CHANCE, POOR_CHANCE, Says, Sign } from './pieces.tsx';
 import { Corner, Label, usePatchOnCrate } from './WorkshopScreen.tsx';
 
 const text = workshopText.bench;
@@ -115,7 +115,13 @@ export function Bench({ stage, craft }: { stage: LandStage; craft: Craft }) {
     const terms = isOpen(one) ? testOffer(company, craft, one) : 'done';
     return typeof terms !== 'string' && terms.price <= company.money;
   });
-  const advised = (low + high) / 2 < POOR_CHANCE && canTest.length > 0;
+  const chance = (low + high) / 2;
+  const deadline = company.contracts.find((one) => one.id === craft.contract)?.deadline ?? null;
+  const first = canTest[0] && testOffer(company, craft, canTest[0]);
+  // A fair chance is only worth a test if the client does not have to wait for it.
+  const inTime =
+    typeof first === 'object' && (deadline === null || costs.day + first.days <= deadline);
+  const advised = canTest.length > 0 && (chance < POOR_CHANCE || (chance < GOOD_CHANCE && inTime));
   const surprise = troubleChance(company, craft);
   const send = useMemo(() => launch(craft.id, { insured }), [craft.id, insured]);
   const answer = act(company, send);
@@ -153,7 +159,16 @@ export function Bench({ stage, craft }: { stage: LandStage; craft: Craft }) {
       </Label>
       <Corner />
       <div className="ws-bottom">
-        <Says mood={bad ? 'worried' : craft.lastTest?.broke ? 'worried' : 'happy'} bad={bad}>
+        <Says
+          mood={
+            bad || (advised && craft.tests.length === 0)
+              ? 'worried'
+              : craft.lastTest?.broke
+                ? 'worried'
+                : 'happy'
+          }
+          bad={bad}
+        >
           {says}
         </Says>
         <div className="ws-row ws-console land-sheet">

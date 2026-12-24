@@ -115,7 +115,7 @@ function Sell({ building }: { building: Building }) {
       </button>
     );
   return (
-    <div className="well mt-8">
+    <div className="well mt-8" ref={(element) => element?.scrollIntoView({ block: 'end' })}>
       <p>{sure(million(saleValue(building)))}</p>
       <div className="mt-3 flex gap-3">
         <Small onClick={() => doIt(sellBuilding(building.id)) && open(null)}>{yes}</Small>

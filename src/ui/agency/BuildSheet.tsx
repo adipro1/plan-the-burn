@@ -101,7 +101,7 @@ function Overview({ visit }: { visit: (plot: number) => void }) {
         </>
       ) : (
         <>
-          {offer && <OfferCard offer={offer} calls />}
+          {offer && <OfferCard offer={offer} calls={best === null} />}
           {mine}
           {missing.length > 0 && (
             <>
@@ -200,11 +200,16 @@ function Mine({ building, best }: { building: Building; best: boolean }) {
     >
       <BuildingPicture kind={kind} level={level} />
       <span className="grid min-w-0 flex-1 gap-1">
-        <span className="font-bold">{buildingText(kind).name}</span>
-        <span className="flex items-center gap-2 text-muted">
+        <span className="flex items-center gap-2.5 font-bold">
+          {buildingText(kind).name}
           <Pips level={level} working={works !== null} />
-          {works ? levelText.opens(works.ready - company.day) : levelText.tag(level)}
+          <span className="sr-only">{levelText.tag(level)}</span>
         </span>
+        {!grows && (
+          <span className="text-muted">
+            {works ? levelText.opens(works.ready - company.day) : levelText.tag(level)}
+          </span>
+        )}
         {grows && (
           <span className="own-building-grow" data-ready={grows.ready || undefined}>
             {levelText.grow(win ?? levelText.enlarge, million(grows.cost))}

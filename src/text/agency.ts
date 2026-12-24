@@ -300,7 +300,7 @@ export const agencyText = {
   building: (days: number) => `${String(days)} days to go`,
   level: (n: number) => `Level ${String(n)}`,
   build: {
-    here: 'What should stand here?',
+    here: 'What goes here?',
     cost: (cost: string, days: number) => `${cost}, ${String(days)} days`,
     place: 'Build',
     where: (building: string) => `Where should the ${building.toLowerCase()} stand?`,
@@ -322,7 +322,10 @@ export const agencyText = {
     days: (days: number) => `${String(days)} days`,
     for: (name: string, client: string) =>
       `${name} for ${client.charAt(0).toLowerCase()}${client.slice(1)}`,
-    due: (name: string, days: number) => `${name}: ${String(days)} days until the deadline`,
+    due: (name: string, days: number) =>
+      days < 1
+        ? `${name}: the deadline is today`
+        : `${name}: ${String(days)} ${days === 1 ? 'day' : 'days'} until the deadline`,
     keeps: (amount: string) => `The satellite stays yours and earns ${amount} a month.`,
     missing: (names: string) => `Research first: ${names}`,
     sign: 'Take it',

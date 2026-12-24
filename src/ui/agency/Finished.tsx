@@ -29,7 +29,8 @@ export function Finished({
   const company = useCompany();
   const kind = String(notice.values['building']) as BuildingKind;
   const level = Math.min(3, Math.max(1, Number(notice.values['level'] ?? 1))) as Level;
-  const { name, text: about } = buildingText(kind);
+  const { name: full, text: about } = buildingText(kind);
+  const name = text.short[kind] ?? full;
   const title = level > 1 ? text.larger(name) : text.opened(name);
   const use = useOf(company, kind);
   useEffect(() => {
