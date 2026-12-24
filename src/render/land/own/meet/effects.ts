@@ -242,6 +242,12 @@ const RINGS = 9;
 const RAYS = 18;
 type Fold = (rho: number, turn: number) => readonly [x: number, y: number, z: number];
 
+const packed: Fold = (rho, turn) => [
+  0.12 * Math.sin(turn * 5 + rho * 9),
+  Math.cos(turn) * rho * 0.2,
+  Math.sin(turn) * rho * 0.2,
+];
+
 /** The net: packed in its tube, flying open, and wrapped around what it has caught. */
 export class Net {
   readonly mesh: Mesh<BufferGeometry, MeshStandardMaterial>;
@@ -253,11 +259,6 @@ export class Net {
       0.5 * rho * rho - 0.2 + 0.05 * Math.cos(turn * 4) * rho,
       Math.cos(turn) * rho * wide * (1 + 0.12 * Math.cos(turn * 4)),
       Math.sin(turn) * rho * wide * (1 + 0.12 * Math.cos(turn * 4)),
-    ];
-    const packed: Fold = (rho, turn) => [
-      0.12 * Math.sin(turn * 5 + rho * 9),
-      Math.cos(turn) * rho * 0.2,
-      Math.sin(turn) * rho * 0.2,
     ];
     const wrapped: Fold = (rho, turn) => {
       // The middle lies on the side that we see, and the rim closes behind the thing.

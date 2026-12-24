@@ -4,6 +4,7 @@ import {
   Group,
   HemisphereLight,
   Mesh,
+  NormalBlending,
   PerspectiveCamera,
   PointLight,
   Scene,
@@ -49,6 +50,15 @@ import { type Eye, type Stand, look, secondsOf } from './shots.ts';
 export interface Space {
   readonly planet: Planet;
   readonly noise: Texture;
+}
+interface Listener {
+  /** The film has reached a part. */
+  onSection: (key: string) => void;
+  /** It stands still at a call until the flight goes on. */
+  onAsk: () => void;
+  onEnd: () => void;
+  /** Something can be heard: a puff, a latch, a lamp. */
+  onSound: (what: 'puff' | 'touch' | 'latch' | 'light' | 'lamps' | 'bump' | 'net') => void;
 }
 /** Read by the page for every picture, never through React. */
 export interface MeetNow {
@@ -110,17 +120,9 @@ export class MeetRoom implements Room {
     joined: false,
     alone: false,
   };
-  /** The film has reached a part. */
-  onSection: (key: string) => void = () => undefined;
-  /** It stands still at a call until the flight goes on. */
-  onAsk: () => void = () => undefined;
-  /** Pixels at the lower edge that a card covers. The picture moves up. */
-  covered = 0;
+  #tells: Partial<Listener> = {};
+  #covered = 0;
   #lifted = 0;
-  onEnd: () => void = () => undefined;
-  /** Something can be heard: a puff, a latch, a lamp. */
-  onSound: (what: 'puff' | 'touch' | 'latch' | 'light' | 'lamps' | 'bump' | 'net') => void = () =>
-    undefined;
 
   readonly #space: Space;
   readonly #plan: MeetPlan;
@@ -143,6 +145,8 @@ export class MeetRoom implements Room {
   readonly #chip: Mesh;
   readonly #blobs = new Group();
   readonly #flare: Sprite;
+  /** The Sun itself inside its glare. */
+  readonly #core: Sprite;
   readonly #glint: Sprite;
   readonly #streak: readonly Sprite[];
   #flight: MeetFlight;
@@ -221,6 +225,9 @@ export class MeetRoom implements Room {
       );
     this.#flare = shine(0xfff3dc, true);
     this.#flare.renderOrder = 20;
+    this.#core = shine(0xffffff, true);
+    this.#core.material.blending = NormalBlending;
+    this.#core.renderOrder = 21;
     this.#glint = shine(0xffffff);
     this.#streak = Array.from({ length: 26 }, (_, i) => shine(i < 4 ? 0xfff2d8 : 0xff9a4a));
     for (const one of this.#streak) one.visible = false;
@@ -229,6 +236,7 @@ export class MeetRoom implements Room {
       this.#blobs,
       this.#puffs.points,
       this.#flare,
+      this.#core,
       this.#glint,
       ...this.#streak,
     );
@@ -298,7 +306,14 @@ export class MeetRoom implements Room {
     this.camera.updateMatrixWorld();
     for (const craft of [this.#chaser, this.#target])
       for (const lamp of Object.values(craft.lamps)) lamp.set(1);
-    for (const one of [this.#cord, this.#chip, this.#blobs, this.#flare, ...this.#streak])
+    for (const one of [
+      this.#cord,
+      this.#chip,
+      this.#blobs,
+      this.#flare,
+      this.#core,
+      ...this.#streak,
+    ])
       one.visible = true;
     this.#net?.fold(1.5);
     this.#flame.set(1, 0);
@@ -310,10 +325,25 @@ export class MeetRoom implements Room {
   #rest(): void {
     this.#flame.set(0, 0);
     this.#puffs.clear();
-    for (const one of [this.#cord, this.#chip, this.#blobs, this.#flare, ...this.#streak])
+    for (const one of [
+      this.#cord,
+      this.#chip,
+      this.#blobs,
+      this.#flare,
+      this.#core,
+      ...this.#streak,
+    ])
       one.visible = false;
   }
 
+  /** Who wants to know what happens. Nobody again without anything. */
+  listen(tells: Partial<Listener> = {}): void {
+    this.#tells = tells;
+  }
+  /** So many pixels at the lower edge lie under a card. The picture moves up. */
+  cover(pixels: number): void {
+    this.#covered = pixels;
+  }
   setHour(): void {
     // Up here the Sun follows from the flight.
   }
@@ -377,7 +407,7 @@ export class MeetRoom implements Room {
     this.#t = section.from;
     this.now.section = section.key;
     this.#sounded.clear();
-    if (section.key !== 'ask') this.onSection(section.key);
+    if (section.key !== 'ask') this.#tells.onSection?.(section.key);
   }
 
   /** Whether the way, seen from here, still waits for the player. */
@@ -408,7 +438,7 @@ export class MeetRoom implements Room {
         this.#t = section.from + THINK * (1 - Math.exp(-this.#film / 6));
         if (this.#asked !== this.#index) {
           this.#asked = this.#index;
-          this.onAsk();
+          this.#tells.onAsk?.();
         }
       } else {
         this.#t = Math.min(section.to, this.#t + seconds * 2.4);
@@ -422,7 +452,7 @@ export class MeetRoom implements Room {
         if (this.#index < sections.length - 1) this.#enter(this.#index + 1);
         else if (!this.#ended) {
           this.#ended = true;
-          this.onEnd();
+          this.#tells.onEnd?.();
         }
       }
     }
@@ -451,7 +481,7 @@ export class MeetRoom implements Room {
         SPOT.set(...jet).applyMatrix4(object.matrixWorld);
         this.#puffs.jet(SPOT, WAY, Math.min(1, 0.25 + strong * 3));
       }
-      if (sound) this.onSound('puff');
+      if (sound) this.#tells.onSound?.('puff');
     }
   }
 
@@ -465,7 +495,7 @@ export class MeetRoom implements Room {
         : Math.min(1, this.#film / this.#secondsOf(section));
     const stand = this.#place(section, share, seconds);
     this.#light();
-    const lift = ((this.covered / Math.max(1, height)) * 1000) / 2;
+    const lift = ((this.#covered / Math.max(1, height)) * 1000) / 2;
     this.#lifted += (lift - this.#lifted) * (1 - Math.exp(-seconds * 4));
     this.#aim(section, share, stand, width / Math.max(1, height));
     this.#dress(section, share, stand);
@@ -735,7 +765,7 @@ export class MeetRoom implements Room {
         net.fold(share < 0.3 ? 0 : 0.06 + between(0.3, 0.6, share) + between(0.86, 1, share) * 0.9);
         mesh.position.set(mouth + (0 - mouth) * fly, 0, 0);
         if (share > 0.3 && this.#once('net')) {
-          this.onSound('net');
+          this.#tells.onSound?.('net');
           this.#puffs.jet(SPOT.set(mouth, 0, 0), X, 1);
         }
       } else if (key === 'missed') {
@@ -774,7 +804,7 @@ export class MeetRoom implements Room {
       thing.position.x = hitAt - past * 0.3;
       thing.position.y += past * 0.8;
       if (key === 'hit' && this.#once('hit')) {
-        this.onSound('bump');
+        this.#tells.onSound?.('bump');
         this.#puffs.sparks(thing.position, 26, 2.2);
       }
     }
@@ -815,7 +845,11 @@ export class MeetRoom implements Room {
       target.position.set(eye.x < stand.port - 9 ? stand.x : stand.there, 0, 0);
     target.updateMatrixWorld();
     this.#sun.position.copy(target.position).addScaledVector(SUN, 30);
-    Object.assign(shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far: 60 });
+    const box = shadow.camera;
+    box.left = box.bottom = -r;
+    box.right = box.top = r;
+    box.near = 1;
+    box.far = 60;
     shadow.camera.updateProjectionMatrix();
     shadow.normalBias = r * 0.0022;
     shadow.bias = -0.0003;
@@ -825,11 +859,14 @@ export class MeetRoom implements Room {
     // The Sun in the lens.
     camera.getWorldDirection(WAY);
     const into = Math.max(0, WAY.dot(SUN)) ** 6 * this.#day;
-    this.#flare.visible = into > 0.02;
+    this.#flare.visible = this.#core.visible = into > 0.02;
     if (this.#flare.visible) {
       this.#flare.position.copy(camera.position).addScaledVector(SUN, 20);
-      this.#flare.scale.setScalar(eye.aims ? 34 : 16);
-      this.#flare.material.opacity = into * (eye.aims ? 0.95 : 0.5);
+      this.#flare.scale.setScalar(eye.aims ? 95 : 16);
+      this.#flare.material.opacity = into * (eye.aims ? 1 : 0.5);
+      this.#core.position.copy(this.#flare.position);
+      this.#core.scale.setScalar(5);
+      this.#core.material.opacity = Math.min(1, into * 14);
     }
     // Far away it is a point of light, as every craft is in the sky.
     const far = camera.position.distanceTo(ORIGIN);
@@ -851,7 +888,6 @@ export class MeetRoom implements Room {
   #dress({ key }: Section, share: number, stand: Stand): void {
     const { lamps } = this.#chaser;
     const other = this.#target.lamps;
-    const set = (lamp: Lamp | undefined, power: number) => lamp?.set(power);
     const night = 1 - this.#day;
     set(lamps['lamp'], 0.25 + 0.75 * night);
     set(other['blink'], Math.sin(this.#clock * 3.3) > 0.82 ? 1 : 0);
@@ -860,24 +896,24 @@ export class MeetRoom implements Room {
     // They touch, the hooks close, and then one lamp after the other turns green.
     if ((key === 'held' || key === 'crooked') && !this.now.joined) {
       this.now.joined = true;
-      this.onSound('touch');
+      this.#tells.onSound?.('touch');
       this.#puffs.sparks(SPOT.set(stand.port, 0.2, 0.4), 6, 0.5);
     }
     const lit = this.#lit;
     if (key === 'held' || key === 'crooked') {
       const s = this.#film;
       const calm = this.#plan.kind === 'dock' ? 1.35 : 1;
-      if (s > 1.1 * calm && this.#once('latch')) this.onSound('latch');
+      if (s > 1.1 * calm && this.#once('latch')) this.#tells.onSound?.('latch');
       if (s > 2.1 * calm && this.#once('one')) {
-        this.onSound('light');
+        this.#tells.onSound?.('light');
         lit.left = 1;
       }
       if (s > 3.2 * calm && this.#once('two')) {
         if (key === 'held') {
-          this.onSound('light');
+          this.#tells.onSound?.('light');
           lit.right = 1;
         } else {
-          this.onSound('bump');
+          this.#tells.onSound?.('bump');
           lit.red = 1;
         }
       }
@@ -901,8 +937,8 @@ export class MeetRoom implements Room {
       this.#plan.kind === 'station' && ended ? 0.7 * soft(share * 1.6 - 0.8) : flicker(1);
     set(other['panes'], panes);
     set(other['flood'], flicker(2.2));
-    if (wakes > 1 && this.#once('panes')) this.onSound('lamps');
-    if (wakes > 2.2 && this.#once('flood')) this.onSound('lamps');
+    if (wakes > 1 && this.#once('panes')) this.#tells.onSound?.('lamps');
+    if (wakes > 2.2 && this.#once('flood')) this.#tells.onSound?.('lamps');
     this.#near.position.set(-this.#reach - 0.35, 1.7, 1.5);
     const helps = this.now.joined ? 0 : night * 2.2 * between(14, 5, stand.port - stand.nose);
     this.#near.intensity = flicker(2.2) * 26 + helps;
@@ -954,7 +990,12 @@ export class MeetRoom implements Room {
     const wings = sections.findIndex(({ key }) => key === 'unfold');
     now.alone = this.#releases && wings >= 0 && this.#index >= wings;
     const far = stand.port - stand.nose;
-    now.marked = far > 45 && !this.#releases && !this.#eye.aims && this.#eye.lookX > stand.x + 20;
+    now.marked =
+      far > 45 &&
+      this.#eye.x < stand.x + 15 &&
+      !this.#releases &&
+      !this.#eye.aims &&
+      this.#eye.lookX > stand.x + 20;
     if (now.marked || now.aims) {
       const gap = Math.max(0.05, -this.#reach - camera.position.x);
       SPOT.set(now.aims ? -this.#reach : 0, 0, 0).project(camera);
@@ -971,7 +1012,13 @@ export class MeetRoom implements Room {
     });
     this.#kit.dispose();
     this.#puffs.points.geometry.dispose();
-    for (const { material } of [this.#puffs.points, this.#flame.mesh, this.#flare, this.#glint])
+    for (const { material } of [
+      this.#puffs.points,
+      this.#flame.mesh,
+      this.#flare,
+      this.#core,
+      this.#glint,
+    ])
       material.dispose();
     for (const { material } of this.#streak) material.dispose();
     this.#net?.mesh.material.dispose();
@@ -1016,5 +1063,7 @@ function paintWhite(mesh: Mesh): void {
   const white = new Float32Array(count * 3).fill(0.95);
   geometry.setAttribute('color', geometry.getAttribute('position').clone().copyArray(white));
 }
+
+const set = (lamp: Lamp | undefined, power: number) => lamp?.set(power);
 
 const pause = () => new Promise((resolve) => setTimeout(resolve, 0));

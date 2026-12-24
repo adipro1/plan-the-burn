@@ -11,6 +11,7 @@ import {
 } from '../../src/game/company/rocket/meet.ts';
 import { lengthOf } from '../../src/sim/meeting.ts';
 import { createRandom } from '../../src/sim/rng.ts';
+import { callText, captionOf, endText } from '../../src/text/meet.ts';
 
 const KINDS: readonly (readonly [MeetKind, number])[] = [
   ['rescue', 1],
@@ -54,6 +55,13 @@ const share = (kind: MeetKind, leg: number, player: Player, outcome: string) => 
   const all = plans(kind, leg, 200);
   return all.filter((plan, i) => playAll(plan, player, i)[0].end?.outcome === outcome).length / 200;
 };
+
+/** What the crew says to the first way to dock. */
+const withSkill = (skill: number) =>
+  flyMeet(planMeet('dock', createRandom(4), skill), ['steady', 'wait']).next?.options[0]?.chance ??
+  0;
+const heights = (kind: MeetKind) =>
+  plans(kind, 1, 150).map((plan, i) => playAll(plan, hasty, i)[0].end);
 
 describe('a meeting', () => {
   it.each(KINDS)('of the kind %s, flight %i, always comes to an end', (kind, leg) => {
@@ -196,15 +204,10 @@ describe('what comes of it', () => {
   });
 
   it('gets better with experience', () => {
-    const chance = (skill: number) =>
-      flyMeet(planMeet('dock', createRandom(4), skill), ['steady', 'wait']).next?.options[0]
-        ?.chance ?? 0;
-    expect(chance(3)).toBeGreaterThan(chance(0) + 0.05);
+    expect(withSkill(3)).toBeGreaterThan(withSkill(0) + 0.05);
   });
 
   it('is a height that follows from the propellant', () => {
-    const heights = (kind: MeetKind) =>
-      plans(kind, 1, 150).map((plan, i) => playAll(plan, hasty, i)[0].end);
     for (const end of heights('rescue')) {
       if (end?.outcome === 'success') expect(end.height).toBeCloseTo(750, 1);
       if (end?.outcome === 'partial') {
@@ -217,5 +220,26 @@ describe('what comes of it', () => {
       if (end?.outcome === 'success') expect(end.height).toBeLessThan(80);
       if (end?.outcome === 'partial') expect(end.height).toBeGreaterThan(150);
     }
+  });
+});
+
+describe('the words', () => {
+  it('are there for every call, every way out and every ending, and stay short', () => {
+    for (const [kind, leg] of KINDS)
+      for (const [i, plan] of plans(kind, leg, 60).entries()) {
+        const [flight, said] = playAll(plan, anything, i);
+        for (let n = 0; n < said.length; n++) {
+          const { next, tool } = flyMeet(plan, said.slice(0, n));
+          if (!next) throw new Error('No call.');
+          const words = callText(kind, next.key, plan.junk);
+          expect(words.says.split(' ').length).toBeLessThan(10);
+          for (const option of next.options)
+            for (const part of words.choice(option, tool)) expect(part).toMatch(/^[A-Z]/);
+        }
+        for (const { key } of flight.sections) {
+          expect(typeof captionOf(kind, key, plan.junk, leg)).toBe('string');
+        }
+        if (flight.end) expect(endText(kind, flight.end)).toMatch(/^[A-Z].*\.$/);
+      }
   });
 });

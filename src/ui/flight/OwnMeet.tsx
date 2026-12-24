@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import {
   type MeetCall,
   type MeetChoice,
@@ -13,7 +13,7 @@ import { SideButton } from '../MainButton.tsx';
 import { Face } from '../agency/Face.tsx';
 import { play } from '../agency/effects.ts';
 import { useCompany } from '../agency/parts.tsx';
-import { shot } from '../audio/engine.ts';
+import { duck, shot } from '../audio/engine.ts';
 import { percent } from '../format.ts';
 import { FirstPicture } from './FirstPicture.tsx';
 import { speaker } from './film.ts';
@@ -142,30 +142,33 @@ export function Meeting({
   });
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
-    room.onSection = (key) => {
-      setSection(key);
-      setAsks(false);
-      if (key === 'stuck' || key === 'breaks' || key === 'spins') play('alarm');
-    };
-    room.onAsk = () => {
-      setAsks(true);
-      room.covered = 250;
-    };
-    room.onSound = (what) => SOUNDS[what]();
-    room.onEnd = () => {
-      timer = setTimeout(over, 700);
-    };
+    room.listen({
+      onSection: (key) => {
+        setSection(key);
+        setAsks(false);
+        // The last metres to the station are flown in silence, until its lamps come on.
+        if (kind === 'dock' && key === 'last') duck('sting', 34);
+        if (key === 'stuck' || key === 'breaks' || key === 'spins') play('alarm');
+      },
+      onAsk: () => {
+        setAsks(true);
+        room.cover(250);
+      },
+      onSound: (what) => SOUNDS[what](),
+      onEnd: () => {
+        timer = setTimeout(over, 700);
+      },
+    });
     return () => {
       clearTimeout(timer);
-      room.onSection = room.onAsk = room.onEnd = () => undefined;
-      room.onSound = () => undefined;
+      room.listen();
     };
-  }, [room]);
+  }, [room, kind]);
 
   const answer = (choice: MeetChoice) => {
     if (!asks) return;
     setAsks(false);
-    room.covered = 0;
+    room.cover(0);
     said.current.push(choice);
     // It is saved before anybody sees what comes of it.
     onAnswer(choice);
@@ -182,7 +185,7 @@ export function Meeting({
       <Marks room={room} />
       {call ? (
         <Question
-          key={said.current.length}
+          key={flight.sections.length}
           call={call}
           plan={plan}
           tool={flight.tool}
@@ -206,7 +209,7 @@ export function Meeting({
         </>
       )}
       {picture && flight.end && (
-        <FirstPicture sharp={flight.end.outcome === 'success'} onDone={finish} />
+        <FirstPicture sharp={flight.end.outcome === 'success'} onDone={onDone} />
       )}
     </div>
   );
@@ -339,14 +342,12 @@ function Question({
   const time = calm ? CALM : TIME;
   const ring = useRef<SVGCircleElement>(null);
   const seconds = useRef<HTMLSpanElement>(null);
+  const choose = (at: number) => {
+    const option = options[at];
+    if (option?.possible) onAnswer(option.key);
+  };
   const send = useEffectEvent(onAnswer);
-  const choose = useCallback(
-    (at: number) => {
-      const option = options[at];
-      if (option?.possible) send(option.key);
-    },
-    [options],
-  );
+  const typed = useEffectEvent(choose);
   useEffect(() => {
     let left = time;
     let last = performance.now();
@@ -375,13 +376,13 @@ function Question({
       return undefined;
     };
     frame = requestAnimationFrame(tick);
-    const press = (event: KeyboardEvent) => choose(Number(event.key) - 1);
+    const press = (event: KeyboardEvent) => typed(Number(event.key) - 1);
     window.addEventListener('keydown', press);
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener('keydown', press);
     };
-  }, [choose, crew, time]);
+  }, [crew, time]);
   const [had] = useState(() => ({ gas: now.now.gas, battery: now.now.battery }));
 
   return (

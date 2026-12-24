@@ -238,10 +238,12 @@ export function liftedBy(altitude: number, change: number): number {
   return low;
 }
 
+/** The speed of a round orbit, km/s. */
+const round = (r: number) => Math.sqrt(EARTH.mu / r);
+
 /** The two burns from one round orbit to another, m/s together. Heights in km. */
 export function liftCost(from: number, to: number): number {
   const [a, b] = [EARTH.radius + from, EARTH.radius + to];
   const at = (r: number) => Math.sqrt(EARTH.mu * (2 / r - 2 / (a + b)));
-  const round = (r: number) => Math.sqrt(EARTH.mu / r);
   return (Math.abs(at(a) - round(a)) + Math.abs(round(b) - at(b))) * 1000;
 }

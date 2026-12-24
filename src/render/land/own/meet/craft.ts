@@ -1227,12 +1227,7 @@ export function buildStation(kit: MeetKit): Craft {
               .rotateX(Math.PI / 2)
               .translate(0, 0, side * 0.01),
           );
-          b.add(
-            'steel',
-            new CylinderGeometry(0.235, 0.235, 0.05, 32)
-              .rotateX(Math.PI / 2)
-              .translate(0, 0, side * 0.0),
-          );
+          b.add('steel', new CylinderGeometry(0.235, 0.235, 0.05, 32).rotateX(Math.PI / 2));
         },
       );
       const pane = new CircleGeometry(0.155, 28);

@@ -33,7 +33,9 @@ const at = (place: Partial<Motion['place']>, speed: Partial<Motion['speed']> = {
 function inSteps(start: Motion, seconds: number, steps = 3000): Motion {
   type State = readonly number[];
   const forces = ([x = 0, , z = 0, u = 0, v = 0, w = 0]: State): State => [
-    ...[u, v, w],
+    u,
+    v,
+    w,
     3 * n * n * x + 2 * n * v,
     -2 * n * u,
     -n * n * z,
@@ -113,13 +115,13 @@ describe('drifting beside another craft', () => {
   });
 });
 
-describe('a way in short puffs', () => {
-  const way = (speed: number) => {
-    const track = new Track(n, { ...STILL, y: -240 });
-    const used = track.go({ ...STILL, y: -10 }, speed, 40);
-    return { track, used };
-  };
+const way = (speed: number) => {
+  const track = new Track(n, { ...STILL, y: -240 });
+  const used = track.go({ ...STILL, y: -10 }, speed, 40);
+  return { track, used };
+};
 
+describe('a way in short puffs', () => {
   it('stops where it should and stays there', () => {
     const { track } = way(0.5);
     const end = track.at(track.end);
