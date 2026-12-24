@@ -1,5 +1,5 @@
 /**
- * npm run chapter-one: three automatic players go from empty land to the three satellites that
+ * npm run chapter-one: automatic players go from empty land to the three satellites that
  * photograph Earth, many times, with the same actions that a real player has. It shows whether
  * the money and the time of chapter 1 work out.
  */
@@ -12,7 +12,7 @@ import { PARTS } from '../src/data/company/parts.ts';
 import { TECHNOLOGIES } from '../src/data/company/technologies.ts';
 import { answers } from '../src/game/company/answers.ts';
 import { buyExtra, extrasOnOffer, owns } from '../src/game/company/extras.ts';
-import { play, startCompany } from '../src/game/company/company.ts';
+import { nextFlight, play, startCompany } from '../src/game/company/company.ts';
 import {
   canExtend,
   extend,
@@ -35,9 +35,10 @@ import type { Needs, Plan } from '../src/game/company/design.ts';
 import { act } from '../src/game/company/engine.ts';
 import type { Change } from '../src/game/company/engine.ts';
 import { launch } from '../src/game/company/flight.ts';
-import { levelOf, officeRoom, placeBuilding } from '../src/game/company/land.ts';
-import { fixedCosts, monthlyIncome, rescueOptions, takeRescue } from '../src/game/company/money.ts';
-import type { RescueOption } from '../src/game/company/money.ts';
+import { answerTrouble, prepareFlight } from '../src/game/company/flightPlan.ts';
+import { levelOf, officeRoom, placeBuilding, upgrade } from '../src/game/company/land.ts';
+import { fixedCosts, monthlyIncome, takeRescue } from '../src/game/company/money.ts';
+import { rankedRescues } from '../src/game/company/rescue.ts';
 import { headcount, hireLeader, setTeamSize, TEAMS } from '../src/game/company/people.ts';
 import { canStart, startResearch } from '../src/game/company/research.ts';
 import { SUPPLIERS, itemInfo } from '../src/game/company/shop.ts';
@@ -58,7 +59,8 @@ export interface Style {
   /** M that stay in the bank when something can wait. */
   readonly reserve: number;
   readonly supplier: Supplier;
-  readonly tests: 'all' | 'new designs' | 'none';
+  /** `some`: one test at the most, and none for every third satellite. */
+  readonly tests: 'all' | 'new designs' | 'none' | 'some';
   readonly insures: 'always' | 'new designs' | 'never';
   /** Spacecraft at work at the same time. */
   readonly crafts: number;
@@ -77,6 +79,11 @@ export interface Style {
   /** What they buy as soon as they can, in this order. */
   readonly wishes: readonly ExtraKey[];
   readonly shakes?: TestStrength;
+  /**
+   * Plays like a person who sees the game for the first time: looks around for days before every
+   * step, takes the job with the nicest picture, builds whatever fits and guesses in flight.
+   */
+  readonly curious?: true;
 }
 
 export const STYLES = {
@@ -138,6 +145,21 @@ export const STYLES = {
     wishes: ['scrapyard', 'lookout'],
     shakes: 'hard',
   },
+  curious: {
+    reserve: 0.5,
+    supplier: 'standard',
+    tests: 'some',
+    insures: 'new designs',
+    crafts: 2,
+    teams: { engineering: 3, assembly: 3, research: 3, operations: 1 },
+    engineer: 'careful',
+    extras: ['tests'],
+    listens: 'to both in turn',
+    bets: true,
+    safety: 0.3,
+    wishes: ['coffee', 'lookout'],
+    curious: true,
+  },
 } as const satisfies Record<string, Style>;
 
 const RESEARCH = [
@@ -160,6 +182,8 @@ export interface Game {
   readonly milestone: number | null;
   readonly lowestMoney: number;
   readonly rescues: number;
+  /** How often somebody was asked for help before the money was gone. */
+  readonly helped: number;
   readonly flights: number;
   readonly successes: number;
   readonly lost: number;
@@ -168,6 +192,8 @@ export interface Game {
   readonly contracts: number;
   readonly technologies: number;
   readonly money: number;
+  /** M that came and went for each kind of booking, over the whole game. */
+  readonly flows: Readonly<Record<string, number>>;
   /** Money at the end of every quarter. */
   readonly curve: readonly number[];
 }
@@ -183,6 +209,15 @@ export function playGame(
   let firstLaunch = LAST_DAY;
   let lowestMoney = company.money;
   let rescues = 0;
+  let helped = 0;
+  const flows: Record<string, number> = {};
+  let counted = -1;
+  /** Bookings are forgotten after two years, so they are counted on the way. */
+  const count = () => {
+    for (const { day, kind, amount } of company.bookings)
+      if (day > counted && day < company.day) flows[kind] = (flows[kind] ?? 0) + amount;
+    counted = company.day - 1;
+  };
   const curve: number[] = [];
 
   /** Does something if the rules allow it. */
@@ -195,17 +230,18 @@ export function playGame(
   while (company.day < LAST_DAY && !company.achieved.includes(MILESTONE)) {
     if (company.rescue) {
       rescues += 1;
-      const options = rescueOptions(company);
-      const option = options.find(({ kind }) => kind === 'contract') ?? options[0];
+      const option = rankedRescues(company).best[0];
       if (!option || !attempt(takeRescue(option))) throw new Error('No rescue is possible.');
       continue;
     }
-    decide(() => company, style, attempt);
+    helped += decide(() => company, style, attempt);
     lowestMoney = Math.min(lowestMoney, company.money);
+    if (style.curious) guess(() => company, attempt);
     company = play(company, company.day + 5);
     lowestMoney = Math.min(lowestMoney, company.money);
     if (company.reports.length === 1) firstLaunch = Math.min(firstLaunch, company.day);
     see?.(company);
+    count();
     while (company.day >= (curve.length + 1) * 90) curve.push(company.money);
   }
 
@@ -214,6 +250,8 @@ export function playGame(
     milestone: company.achieved.includes(MILESTONE) ? company.day : null,
     lowestMoney,
     rescues,
+    helped,
+    flows,
     flights: company.reports.length,
     successes: company.reports.filter(({ outcome }) => outcome === 'success').length,
     lost: company.reports.filter(({ outcome }) => outcome === 'lost').length,
@@ -232,11 +270,12 @@ type Attempt = (change: Change) => boolean;
 type Now = () => Company;
 
 /** Everything a player does on one day. Every step looks at the company as it is by then. */
-function decide(now: Now, style: Style, attempt: Attempt): void {
+function decide(now: Now, style: Style, attempt: Attempt): number {
   talk(now, style, attempt);
+  if (style.curious && now().reports.length > 0 && whim(now(), 1) > 0.2) return 0;
   signJobs(now, style, attempt);
   finishCrafts(now, style, attempt);
-  askForHelp(now, attempt);
+  const helped = askForHelp(now, style, attempt);
   startCrafts(now, style, attempt);
   build(now, style, attempt);
   hire(now, style, attempt);
@@ -244,10 +283,28 @@ function decide(now: Now, style: Style, attempt: Attempt): void {
     if (canStart(now(), technology) === null && spare(now(), style) > 0.5)
       attempt(startResearch(technology));
   // Everybody has a favourite, and in the end everybody wants everything.
-  const wish = [...style.wishes, ...extrasOnOffer(now())].find(
+  const wish = [...style.wishes, ...(style.curious ? [] : extrasOnOffer(now()))].find(
     (key) => !owns(now(), key) && extrasOnOffer(now()).includes(key),
   );
-  if (wish && spare(now(), style) > EXTRAS_FOR_SALE[wish].price + 3) attempt(buyExtra(wish));
+  const enough = style.curious ? 1.5 : 3;
+  if (wish && spare(now(), style) > EXTRAS_FOR_SALE[wish].price + enough) attempt(buyExtra(wish));
+  return helped;
+}
+
+/** A number from 0 to 1 that nobody can explain. It does not touch the dice of the game. */
+function whim(company: Pick<Company, 'day' | 'nextId'>, about: number): number {
+  const x = Math.sin(company.day * 12.9898 + about * 78.233 + company.nextId * 37.719) * 43758.5453;
+  return x - Math.floor(x);
+}
+
+/** Watches the coming launch and presses a button without knowing whether it is the right one. */
+function guess(now: Now, attempt: Attempt): void {
+  const flight = nextFlight(now());
+  if (!flight || flight.day > now().day + 5 || !attempt(prepareFlight(flight.craft))) return;
+  const plan = now().crafts.find(({ id }) => id === flight.craft)?.flight;
+  if (!plan || plan.trouble === null) return;
+  const answer = plan.options[Math.floor(whim(now(), 2) * plan.options.length)];
+  if (answer) attempt(answerTrouble(flight.craft, answer.key));
 }
 
 /** Answers whatever the crew and the clients ask. */
@@ -285,7 +342,7 @@ function signJobs(now: Now, style: Style, attempt: Attempt): void {
   if (milestone) attempt(sign(milestone.id));
   const offers = openOffers(now())
     .filter(({ mission }) => mission !== MILESTONE)
-    .toSorted((a, b) => b.pay - a.pay);
+    .toSorted((a, b) => (style.curious ? whim(now(), a.id) - whim(now(), b.id) : b.pay - a.pay));
   for (const offer of offers) {
     // A real player does not sign more than can be built soon.
     if (ordinaryContracts(now()) >= style.crafts) return;
@@ -300,16 +357,12 @@ function signJobs(now: Now, style: Style, attempt: Attempt): void {
  * Without a spacecraft at work and without the money for the next step, a badly paid job is the
  * way out, and then a building that nobody needs.
  */
-function askForHelp(now: Now, attempt: Attempt): void {
-  if (working(now()).some(({ stage }) => stage !== 'ready')) return;
-  const options = rescueOptions(now());
-  // Without the hall nothing could ever be built again.
-  const isHall = (one: RescueOption) =>
-    one.kind === 'sell' && now().buildings.find(({ id }) => id === one.building)?.kind === 'hall';
-  const help = ['contract', 'sell'].flatMap(
-    (way) => options.find((one) => one.kind === way && !isHall(one)) ?? [],
-  )[0];
-  if (help) attempt(takeRescue(help));
+function askForHelp(now: Now, style: Style, attempt: Attempt): number {
+  if (working(now()).some(({ stage }) => stage !== 'ready')) return 0;
+  // Whoever is new here goes on until nothing goes any more.
+  if (style.curious && now().money > 1.3) return 0;
+  const [help] = rankedRescues(now()).best;
+  return help && help.kind !== 'let-go' && attempt(takeRescue(help)) ? 1 : 0;
 }
 
 const monthsLeft = (company: Company) =>
@@ -329,6 +382,7 @@ function finishCrafts(now: Now, style: Style, attempt: Attempt): void {
 function nextTest(company: Company, craft: Craft, style: Style, attempt: Attempt): boolean {
   const proven = (findDesign(company, craft.design)?.flown ?? 0) > 0;
   if (style.tests === 'none' || (style.tests === 'new designs' && proven)) return false;
+  if (style.tests === 'some' && (craft.id % 3 === 0 || craft.tests.length > 0)) return false;
   return (['shaking', 'vacuum', 'firing'] as TestKind[]).some(
     (test) =>
       typeof testOffer(company, craft, test) !== 'string' &&
@@ -384,7 +438,13 @@ function planFor(company: Company, mission: string, needs: Needs, style: Style):
       works({ ...design, suppliers: supplierFor(company, needs, design, style) }, needs, company),
   );
   if (proven) return { body: proven.body, parts: proven.parts };
-  const question = JSON.stringify([needs, company.technologies, style.supplier, style.safety]);
+  const question = JSON.stringify([
+    needs,
+    company.technologies,
+    style.supplier,
+    style.safety,
+    style.curious && company.designs.length,
+  ]);
   const thought = favourites.get(question);
   if (thought !== undefined) return thought;
   let best: Plan | null = null;
@@ -398,7 +458,10 @@ function planFor(company: Company, mission: string, needs: Needs, style: Style):
       sum((key) => itemInfo(key)?.price ?? 0) * SUPPLIERS[style.supplier].price +
       sum((key) => itemInfo(key)?.faults ?? 0) * covered * style.safety -
       (lasting ? sum((key) => ((PARTS[key]?.earns ?? 1) - 1) * 2) : 0);
-    if (cost < least) [best, least] = [{ body, parts }, cost];
+    const felt = style.curious
+      ? cost * (0.7 + 0.6 * whim({ day: 0, nextId: company.designs.length }, looked))
+      : cost;
+    if (felt < least) [best, least] = [{ body, parts }, felt];
     if (++looked > 1500) break;
   }
   favourites.set(question, best);
@@ -417,6 +480,10 @@ function build(now: Now, style: Style, attempt: Attempt): void {
   if (now().reports.length > 0 && spare(now(), style) > 1.5 && now().money > 3) place('lab');
   const next = style.extras.find((kind) => !has(kind));
   if (next && now().reports.length > 0 && spare(now(), style) > 2) place(next);
+  // The bigger machines look good, and there is always a reason.
+  const centre = now().buildings.find((one) => one.kind === 'tests' && one.level === 1);
+  if (style.curious && centre && now().technologies.length >= 2 && spare(now(), style) > 4)
+    attempt(upgrade(centre.id));
 }
 
 function hire(now: Now, style: Style, attempt: Attempt): void {
@@ -425,7 +492,7 @@ function hire(now: Now, style: Style, attempt: Attempt): void {
     if (team === 'research' && !lab) continue;
     if (team === 'operations' && now().reports.length === 0) continue;
     // Nobody hires more people while the money runs out.
-    if (monthsLeft(now()) < 6 && now().reports.length > 0) return;
+    if (monthsLeft(now()) < (style.curious ? 3 : 6) && now().reports.length > 0) return;
     if (!now().teams[team].leader) {
       const applying = now().applicants.filter((key) => LEADERS[key]?.team === team);
       const best = applying.find((key) => LEADERS[key]?.strength === style.engineer) ?? applying[0];
@@ -448,14 +515,30 @@ export function level(numbers: readonly number[], share: number): number {
 export const average = (numbers: readonly number[]): number =>
   numbers.reduce((sum, one) => sum + one, 0) / Math.max(1, numbers.length);
 
-function report(games: number): void {
+/** Where the money of the middle game came from and went to, M. */
+function flowsOf(all: readonly Game[]): string {
+  const kinds = new Set(all.flatMap(({ flows }) => Object.keys(flows)));
+  return [...kinds]
+    .map((kind) => [kind, average(all.map(({ flows }) => flows[kind] ?? 0))] as const)
+    .toSorted(([, a], [, b]) => b - a)
+    .map(([kind, sum]) => `${kind} ${sum.toFixed(1)}`)
+    .join(', ');
+}
+
+/** `only` and `at` pick one kind of player and one difficulty. */
+function report(games: number, only?: string, at?: string): void {
+  console.log(
+    'In need: rescues after the money was gone, and help that was asked for before that.',
+  );
   console.log(`${games} games each. Days and money are the middle game, with 10 and 90 percent.\n`);
   console.log(
-    'style    level   first launch   milestone          lowest money       rescues  success  jobs  known  money left        stuck  lost  bought  same trouble',
+    'style    level   first launch   milestone          lowest money       in need  success  jobs  known  money left        stuck  lost  bought  same trouble',
   );
   const curves: string[] = [];
+  const flows: string[] = [];
   for (const [name, style] of Object.entries(STYLES))
     for (const difficulty of ['easy', 'normal', 'hard'] as const) {
+      if ((only && only !== name) || (at && at !== difficulty)) continue;
       const all = Array.from({ length: games }, (_, i) =>
         playGame(style, difficulty, (i + 1) * 7919),
       );
@@ -474,7 +557,7 @@ function report(games: number): void {
         range((game) => game.firstLaunch).padEnd(14),
         range((game) => game.milestone ?? LAST_DAY).padEnd(18),
         range((game) => game.lowestMoney, 1).padEnd(18),
-        mean((game) => game.rescues, 2).padEnd(8),
+        `${mean((game) => game.rescues)}+${mean((game) => game.helped)}`.padEnd(8),
         `${Math.round((100 * successes) / flights)}%`.padEnd(8),
         mean((game) => game.contracts).padEnd(5),
         mean((game) => game.technologies).padEnd(6),
@@ -484,7 +567,8 @@ function report(games: number): void {
         mean((game) => game.bought).padEnd(7),
         mean((game) => game.repeats),
       );
-      const quarters = Array.from({ length: 8 }, (_, quarter) =>
+      flows.push(`${name.padEnd(8)} ${difficulty.padEnd(7)} ${flowsOf(all)}`);
+      const quarters = Array.from({ length: 12 }, (_, quarter) =>
         middle(all.flatMap(({ curve }) => curve[quarter] ?? []))
           .toFixed(1)
           .padStart(6),
@@ -492,10 +576,11 @@ function report(games: number): void {
       curves.push(`${name.padEnd(8)} ${difficulty.padEnd(7)}${quarters.join('')}`);
     }
   console.log(`\nMoney at the end of each quarter, middle game\n${curves.join('\n')}`);
+  console.log(`\nWhere the money came from and went to, average game\n${flows.join('\n')}`);
   console.log(
     `\nTechnologies of chapter 1: ${Object.values(TECHNOLOGIES).filter((t) => t.chapter === 1).length}`,
   );
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
-  report(Number(process.argv[2] ?? 100));
+  report(Number(process.argv[2] ?? 100), process.argv[3], process.argv[4]);

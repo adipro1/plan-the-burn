@@ -5,7 +5,7 @@ import { act } from '../game/company/engine.ts';
 import type { Change } from '../game/company/engine.ts';
 import { answerTrouble, openCase, prepareFlight } from '../game/company/flightPlan.ts';
 import { writeSave } from '../game/company/save.ts';
-import { lessonOf, nextStep } from '../game/company/guide.ts';
+import { isIdle, isWaiting, lessonOf } from '../game/company/guide.ts';
 import type {
   BuildingKind,
   Company,
@@ -40,6 +40,14 @@ export type Screen =
   | 'extras'
   | 'wall';
 export type Speed = 4 | 12;
+/** Days a second on the way to the next thing that happens, and the most that are skipped. */
+const SKIP_SPEED = 45;
+const SKIP_MOST = 120;
+/**
+ * Days that pass while nobody works and the player has something to do. Then the clock stops, so
+ * that no agency gets poor without noticing. Whoever really wants to wait gets twice as long.
+ */
+const PATIENCE = 20;
 /** Days a second while the first satellite is made, so that nobody has to wait long for it. */
 const LESSON_SPEED = 7;
 /** The game is saved at most this often while time runs, ms. Writing takes a moment each time. */
@@ -70,6 +78,10 @@ interface AgencyState {
   running: boolean;
   /** The player has stopped the clock. Then only the player starts it again. */
   held: boolean;
+  /** Time rushes to the next event, at the latest until this day. */
+  skipTo: number | null;
+  /** The clock has stopped, because nobody had anything to do. */
+  idle: boolean;
   screen: Screen | null;
   /** The plot that the build screen is about. */
   plot: number | null;
@@ -98,6 +110,8 @@ export const useAgency = create<AgencyState>()(() => ({
   speed: 4,
   running: false,
   held: false,
+  skipTo: null,
+  idle: false,
   screen: null,
   plot: null,
   placing: null,
@@ -288,7 +302,9 @@ export function doIt(change: Change): boolean {
     useAgency.setState({ why: result.why });
     return false;
   }
-  useAgency.setState({ company: result.company, why: null });
+  useAgency.setState({ company: result.company, why: null, idle: false });
+  idleDays = 0;
+  patience = PATIENCE;
   save();
   return true;
 }
@@ -309,14 +325,6 @@ const QUIET = ['money-gone', 'craft-ready', 'test-done', 'moment', 'moment-end']
 const isAlert = ({ stop, kind, values }: Notice) =>
   stop && !kind.startsWith('flight-') && !QUIET.includes(kind) && values['building'] !== 'hall';
 
-/** Whether there is nothing for the player to do but wait. */
-export const isWaiting = (company: Company): boolean => {
-  const lesson = lessonOf(company);
-  if (lesson) return lesson === 'works' || lesson === 'making' || lesson === 'rocket';
-  const { kind } = nextStep(company);
-  return kind === 'wait' || kind === 'free';
-};
-
 /**
  * Time runs while there is only waiting to do, and stops when something needs the player. Only
  * the change counts, so whoever starts the clock by hand keeps it running, and whoever stops it
@@ -328,9 +336,17 @@ useAgency.subscribe(({ company, held }, { company: before }) => {
   if (waiting !== isWaiting(before)) useAgency.setState({ running: waiting && !held });
 });
 
+export { isWaiting };
+
 /** The player starts or stops the clock. */
 export const runTime = (running: boolean, more: Partial<AgencyState> = {}): void =>
-  useAgency.setState({ running, held: !running, ...more });
+  useAgency.setState({ running, held: !running, skipTo: null, idle: false, ...more });
+
+/** Lets time rush until something happens. */
+export function skipAhead(): void {
+  const { company } = useAgency.getState();
+  if (company) runTime(true, { skipTo: company.day + SKIP_MOST, screen: null });
+}
 
 /** The next thing that stopped the clock and that the player has not closed yet. */
 export const alertOf = ({ company, seen }: AgencyState): Notice | null =>
@@ -373,6 +389,18 @@ export function isRunning(state: AgencyState): boolean {
   );
 }
 
+let idleDays = 0;
+let patience = PATIENCE;
+
+/** Stops the clock after some days in which nobody had anything to do. */
+function watchIdleness(company: Company): void {
+  idleDays = isIdle(company) ? idleDays + 1 : 0;
+  if (idleDays < patience) return;
+  idleDays = 0;
+  patience *= 2;
+  useAgency.setState({ running: false, skipTo: null, idle: true });
+}
+
 /** One day passes. */
 export function passDay(): void {
   const { company } = useAgency.getState();
@@ -383,7 +411,9 @@ export function passDay(): void {
     useAgency.setState({ launchDay: flight.craft });
     return;
   }
-  useAgency.setState({ company: play(company, company.day + 1) });
+  const next = play(company, company.day + 1);
+  useAgency.setState({ company: next });
+  watchIdleness(next);
   saveSoon();
 }
 
@@ -447,10 +477,13 @@ export function runClock(): () => void {
     if (!isRunning(state) || document.hidden) {
       flush();
       part = 0;
+      if (state.skipTo !== null) useAgency.setState({ skipTo: null });
       return;
     }
     const lesson = state.company !== null && lessonOf(state.company) !== null;
-    part += seconds * (lesson ? LESSON_SPEED : state.speed);
+    if (state.skipTo !== null && (state.company?.day ?? 0) >= state.skipTo) return runTime(false);
+    const speed = state.skipTo === null ? state.speed : SKIP_SPEED;
+    part += seconds * (lesson ? LESSON_SPEED : speed);
     while (part >= 1 && isRunning(useAgency.getState())) {
       part -= 1;
       passDay();

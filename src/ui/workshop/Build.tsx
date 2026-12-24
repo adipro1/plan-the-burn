@@ -3,7 +3,7 @@ import type { RefObject } from 'react';
 import { BODIES } from '../../data/company/bodies.ts';
 import { findMission } from '../../data/company/missions.ts';
 import { idea } from '../../game/company/answers.ts';
-import { legOf, progress } from '../../game/company/contracts.ts';
+import { clientLends, legOf, progress } from '../../game/company/contracts.ts';
 import { check, needsFor, type Check, type Needs } from '../../game/company/design.ts';
 import {
   choicesFor,
@@ -21,6 +21,7 @@ import { allOf, doIt, open, useAgency } from '../../state/agencyStore.ts';
 import { changeText, lessonText, partText, refusalText } from '../../text/agency.ts';
 import { adviceText } from '../../text/jobs.ts';
 import { workshopText as text } from '../../text/workshop.ts';
+import { shortText } from '../../text/money.ts';
 import { kg, metresPerSecond, million, watts } from '../format.ts';
 import { MainButton } from '../MainButton.tsx';
 import { Steps } from '../agency/Lesson.tsx';
@@ -154,7 +155,8 @@ export function Build({ stage, contract }: { stage: LandStage; contract: Contrac
   usePatchOnCrate(stage, contract.mission);
 
   const bill = priceOfPlan(company, draft, draft.suppliers);
-  const poor = bill.total > company.money;
+  const lent = clientLends(company, contract.id, bill.total, 'parts');
+  const poor = lent === null;
   const order = () => {
     const made = buildDesign(draft, freshName(company, contract), contract.id, draft.suppliers);
     if (doIt(allOf(made, keepDraft(contract.id, null)))) open(null);
@@ -270,7 +272,9 @@ export function Build({ stage, contract }: { stage: LandStage; contract: Contrac
             {text.short(million(bill.total), million(company.money))}
           </Says>
         ) : (
-          <Says mood="happy">{again ? text.again : text.fits(bill.days)}</Says>
+          <Says mood="happy">
+            {lent ? shortText.lentParts(million(lent)) : again ? text.again : text.fits(bill.days)}
+          </Says>
         )}
         <div className="ws-row land-sheet">
           {tray}

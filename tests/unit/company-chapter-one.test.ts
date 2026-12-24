@@ -23,6 +23,15 @@ describe('chapter 1', () => {
     expect(hasty.filter(({ milestone }) => milestone === null).length).toBeLessThanOrEqual(1);
   });
 
+  it('carries somebody who plays it for the first time', () => {
+    const curious = games(STYLES.curious);
+    const late = curious.filter(({ milestone }) => (milestone ?? Infinity) > 1000);
+    expect(days(curious)).toBeLessThan(900);
+    expect(late.length).toBeLessThanOrEqual(GAMES * 0.15);
+    expect(middle(curious.map(({ lowestMoney }) => lowestMoney))).toBeGreaterThan(1.4);
+    expect(curious.filter(({ rescues }) => rescues > 0).length).toBeLessThan(GAMES * 0.13);
+  });
+
   it('has the first launch after about three months', () => {
     const first = middle(normal.map(({ firstLaunch }) => firstLaunch));
     expect(first).toBeGreaterThanOrEqual(80);

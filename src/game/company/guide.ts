@@ -2,6 +2,7 @@ import { LEADERS } from '../../data/company/leaders.ts';
 import { FIRST_MISSION, findMission } from '../../data/company/missions.ts';
 import { openOffers, progress } from './contracts.ts';
 import { levelOf, officeRoom } from './land.ts';
+import { POOR } from './money.ts';
 import { headcount, hireLeader, people, setTeamSize } from './people.ts';
 import { knows, runningProjects } from './research.ts';
 import type { Change } from './engine.ts';
@@ -97,7 +98,10 @@ export function nextStep(company: Company): Step {
   const second = company.reports.length === 1 && openOffers(company).length > 0;
   if (!signed && (!flown || second)) return { kind: 'sign' };
   // A leader who assembles alone is slow and soon tired, and overlooks more.
-  const alone = people(company, 'assembly') < 2 && headcount(company) < officeRoom(company);
+  // Without money nobody hires, builds or looks for ideas. Only a job helps.
+  const poor = flown && company.money < POOR;
+  const alone =
+    !poor && people(company, 'assembly') < 2 && headcount(company) < officeRoom(company);
   if (people(company, 'engineering') === 0 || people(company, 'assembly') === 0 || alone)
     return { kind: 'hire-builders' };
   const ready = craftAt(company, 'ready');
@@ -106,9 +110,11 @@ export function nextStep(company: Company): Step {
   const job = openJobs(company)[0];
   if (job && !craftAt(company, 'parts', 'assembly', 'testing'))
     return { kind: 'design', contract: job.id };
-  if (!has(company, 'office')) return { kind: 'build', building: 'office' };
-  if (company.reports.length > 1 && !has(company, 'lab')) return { kind: 'build', building: 'lab' };
-  if (levelOf(company, 'lab') > 0 && wantsResearch(company)) {
+  if (poor && !signed && openOffers(company).length > 0) return { kind: 'sign' };
+  if (!poor && !has(company, 'office')) return { kind: 'build', building: 'office' };
+  if (!poor && company.reports.length > 1 && !has(company, 'lab'))
+    return { kind: 'build', building: 'lab' };
+  if (!poor && levelOf(company, 'lab') > 0 && wantsResearch(company)) {
     if (people(company, 'research') < 3) return { kind: 'hire-scientists' };
     if (runningProjects(company).length === 0) return { kind: 'research' };
   }
@@ -119,6 +125,22 @@ export function nextStep(company: Company): Step {
   if (craftAt(company, 'waiting')) return { kind: 'wait', why: 'rocket' };
   return { kind: 'free' };
 }
+
+/** Whether there is nothing for the player to do but wait. */
+export const isWaiting = (company: Company): boolean => {
+  const lesson = lessonOf(company);
+  if (lesson) return lesson === 'works' || lesson === 'making' || lesson === 'rocket';
+  const { kind } = nextStep(company);
+  return kind === 'wait' || kind === 'free';
+};
+
+/** Whether the agency only costs money, although the player could do something about it. */
+export const isIdle = (company: Company): boolean =>
+  lessonOf(company) === null &&
+  !isWaiting(company) &&
+  !company.crafts.some(({ stage }) =>
+    ['parts', 'assembly', 'testing', 'waiting', 'flying'].includes(stage),
+  );
 
 /** Whether the milestone of the chapter still needs a technology. */
 const wantsResearch = (company: Company) =>

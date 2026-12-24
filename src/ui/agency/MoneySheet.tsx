@@ -1,6 +1,7 @@
 import { fixedCosts, monthlyIncome, rescueOptions } from '../../game/company/money.ts';
 import type { MoneyKind } from '../../game/company/state.ts';
 import { agencyText, missionText } from '../../text/agency.ts';
+import { shortText } from '../../text/money.ts';
 import { moneyText as words } from '../../text/screens.ts';
 import { million, pay } from '../format.ts';
 import { MoneyCurve } from './MoneyCurve.tsx';
@@ -28,6 +29,9 @@ export function MoneySheet() {
         <span className="text-muted">{text.now}</span>
         <strong className="title text-3xl">{million(company.money)}</strong>
       </p>
+      {company.aunt ? (
+        <p className="text-muted">{shortText.aunt.owed(million(company.aunt))}</p>
+      ) : null}
       {!company.rescue && rescueOptions(company).length > 0 && (
         <>
           <p className="mt-4 mb-3">{text.help}</p>

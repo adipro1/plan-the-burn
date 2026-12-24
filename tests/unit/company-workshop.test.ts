@@ -116,7 +116,11 @@ describe('starting a spacecraft', () => {
     expect(refusal(company, startCraft(12345, 500))).toBe('unknown-design');
     expect(refusal({ ...company, buildings: [] }, startCraft(id, 500))).toBe('no-hall');
     expect(refusal(company, startCraft(id, 501))).toBe('contract-not-signed');
-    expect(refusal({ ...company, money: 0.5 }, startCraft(id, 500))).toBe('not-enough-money');
+    // A client who still owes enough lends what is missing, but nobody lends twice.
+    const poor = { ...company, money: 0.5 };
+    const broke = { ...poor, contracts: poor.contracts.map((c) => ({ ...c, paid: c.pay })) };
+    expect(refusal(broke, startCraft(id, 500))).toBe('not-enough-money');
+    expect(refusal(poor, startCraft(id, 500))).toBeNull();
     expect(refusal(must(company, startCraft(id, 500)), startCraft(id, 500))).toBe(
       'contract-has-craft',
     );

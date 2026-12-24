@@ -16,7 +16,7 @@ export interface BuildingLevel {
 
 export const BUILDINGS: Readonly<Record<BuildingKind, Readonly<Record<Level, BuildingLevel>>>> = {
   office: {
-    1: { cost: 0.5, upkeep: 0.01, days: 20, room: 10 },
+    1: { cost: 0.5, upkeep: 0.01, days: 20, room: 12 },
     2: { cost: 3, upkeep: 0.04, days: 60, room: 40 },
     3: { cost: 10, upkeep: 0.15, days: 150, room: 150 },
   },

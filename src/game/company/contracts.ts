@@ -35,7 +35,7 @@ const LONG_PATIENCE = 120;
 const NEVER = 1_000_000;
 /** What a client pays less for each month of delay that has begun, and the most that is lost. */
 const LATE_STEP = 0.1;
-const MOST_LOST = 0.5;
+const MOST_LOST = 0.4;
 const LATE_DAYS = 30;
 /** With a strict deadline the steps follow faster. */
 const STRICT_LATE_DAYS = 10;
@@ -44,12 +44,14 @@ const REPEATED = 0.8;
 const LEAST_DEMAND = 0.5;
 const DEMAND_DAYS = 360;
 /** What new jobs still pay after each lost satellite, and at the least. */
-const LOST_TRUST = 0.88;
+const LOST_TRUST = 0.82;
+/** A loss for which the cause was found hardly counts. It takes more than one to lose clients. */
+const FORGIVEN = 0.35;
 const LEAST_TRUST = 0.6;
 /** What a job that was given back does to the good name. */
 const HANDED_BACK = 0.05;
 /** What a rescue job pays on top of its advance, M. */
-const RESCUE_REST = 0.6;
+const RESCUE_REST = 1.1;
 
 /** Puts the first job on the table and starts the calendar of offers. Called once at the start. */
 export function startContracts(company: Company): void {
@@ -117,6 +119,25 @@ export function takeRescueContract(company: Company, advance: number): void {
   begin(company, contract, advance);
 }
 
+/** Somebody with too much money pays a part at once, if the agency dares. */
+export function takeBet(company: Company, mission: string, advance: number): void {
+  const { client, pay, days } = findMission(mission);
+  const contract: Contract = {
+    id: newId(company),
+    mission,
+    client,
+    pay,
+    // Nobody who is in trouble has a crew that is ready to go.
+    days: Math.round(days * DEADLINES[company.difficulty] * 1.5),
+    deadline: null,
+    offeredUntil: company.day,
+    stage: 'offered',
+    paid: 0,
+  };
+  company.contracts.push(contract);
+  begin(company, contract, advance);
+}
+
 /** Share of the pay that is left. It falls in steps after the deadline, but never to nothing. */
 export function lateFactor(company: Company, contract: Contract): number {
   const late = contract.deadline === null ? 0 : company.day - contract.deadline;
@@ -150,6 +171,42 @@ export function legOf(company: Company, { id, mission }: Contract): number {
     0,
     legs.findIndex((_, leg) => !taken(leg)),
   );
+}
+
+/** Share of the pay for one satellite that a client lends for its parts. The launch may take it all. */
+const FOR_PARTS = 0.6;
+
+/** M that a client still owes for the next satellite. */
+export function restOf(company: Company, contract: Contract): number {
+  const { done, needed } = progress(company, findMission(contract.mission));
+  return Math.max(0, contract.pay - contract.paid) / Math.max(1, needed - done);
+}
+
+/**
+ * M that the client pays earlier, because the money in the bank is not enough for a satellite
+ * that is wanted: 0 if nothing is missing, and null if it is too much to ask. Without this, the
+ * poorest would wait in front of a finished satellite until the wages have eaten everything.
+ */
+export function clientLends(
+  company: Company,
+  id: number | null,
+  price: number,
+  what: 'parts' | 'launch',
+): number | null {
+  const missing = Math.ceil((price - Math.max(0, company.money)) * 100) / 100;
+  if (missing <= 0) return 0;
+  const contract = company.contracts.find((c) => c.id === id && c.stage === 'signed');
+  if (!contract) return null;
+  const most = restOf(company, contract) * (what === 'parts' ? FOR_PARTS : 1);
+  return missing <= most ? missing : null;
+}
+
+/** Takes money from the client that would have come after the flight. */
+export function borrow(company: Company, id: number | null, amount: number): void {
+  const contract = company.contracts.find((c) => c.id === id);
+  if (!contract || amount <= 0) return;
+  contract.paid += amount;
+  book(company, 'contract', amount);
 }
 
 /** What a later date costs, as a share of the pay, and how many days it brings. */
@@ -221,6 +278,7 @@ export function settle(company: Company, id: number, outcome: Outcome, leg?: num
       : settleWhole(company, contract, mission, outcome);
   contract.paid += due;
   book(company, 'contract', due);
+  payAunt(company, due);
   relieve(company);
   if (contract.stage !== 'signed') cancel(company, 'deadline', id);
   // A job that has to be done again comes back at once, and new clients have heard of the flight.
@@ -240,8 +298,17 @@ function settleWhole(
   if (outcome === 'lost') return punish(company, mission, contract.penalty);
   if (outcome === 'success') achieve(company, mission.key);
   const share = outcome === 'success' ? 1 : partialShare(company);
-  // The advance is never taken back, even if a late and partial result is worth less.
-  return Math.max(0, contract.pay * lateFactor(company, contract) * share - contract.paid);
+  // The advance is never taken back. Only what is left gets less if it is late or half.
+  return Math.max(0, contract.pay - contract.paid) * lateFactor(company, contract) * share;
+}
+
+/** Share of every pay that Toni's aunt gets until she has her money back. */
+const FOR_AUNT = 0.25;
+function payAunt(company: Company, income: number): void {
+  const back = Math.min(company.aunt ?? 0, Math.round(income * FOR_AUNT * 100) / 100);
+  if (back <= 0) return;
+  company.aunt = Math.round(((company.aunt ?? 0) - back) * 100) / 100;
+  book(company, 'rescue', -back);
 }
 
 /** What a lost job costs, after a good lawyer has had a look at it, M. */
@@ -287,9 +354,9 @@ function settleFlight(
   return stage;
 }
 
-/** A partly successful mission is worth a quarter to two thirds. */
+/** A partly successful mission brings a third to two thirds of what is left to pay. */
 function partialShare(company: Company): number {
-  const share = 0.25 + 0.4 * roll(company);
+  const share = 0.35 + 0.3 * roll(company);
   return owns(company, 'lawyer') ? Math.max(EFFECTS.lawyer.partial, share) : share;
 }
 
@@ -387,7 +454,9 @@ function offerMilestones(company: Company): void {
 }
 
 function offerHandmade(company: Company, mission: Mission, until: number): void {
-  offer(company, mission, mission.client, mission.pay, mission.days, until);
+  // Whoever writes a job by hand has also read the newspaper. Only the milestone is above that.
+  const trusted = mission.type === 'handmade' && until < NEVER ? Math.min(1, trust(company)) : 1;
+  offer(company, mission, mission.client, mission.pay * trusted, mission.days, until);
 }
 
 /**
@@ -407,15 +476,23 @@ export function demand(company: Company, mission: Mission): number {
 }
 /** How much a loss still counts once the player has found out why it happened. */
 const EXPLAINED = { right: 0.5, wrong: 0.75, skipped: 1 } as const;
-/** Clients pay less to an agency that has lost satellites in the last year, as a factor. */
+/** A satellite that half works is talked about half as much as a loss. */
+const HALF = 0.5;
+/** Clients pay less to an agency that loses one satellite after the other, as a factor. */
 export const trust = (company: Company): number =>
   Math.max(
     LEAST_TRUST,
     fame(company) *
       LOST_TRUST **
-        company.reports
-          .filter((r) => r.outcome === 'lost' && r.day > company.day - DEMAND_DAYS)
-          .reduce((sum, r) => sum + EXPLAINED[r.solved ?? 'skipped'], 0),
+        Math.max(
+          0,
+          company.reports
+            .filter((r) => r.outcome !== 'success' && r.day > company.day - DEMAND_DAYS)
+            .reduce(
+              (sum, r) => sum + (r.outcome === 'lost' ? EXPLAINED[r.solved ?? 'skipped'] : HALF),
+              0,
+            ) - FORGIVEN,
+        ),
   );
 /** The same job in another orbit is still the same job. */
 const jobOf = (key: string) => key.split('-').slice(0, 2).join('-');

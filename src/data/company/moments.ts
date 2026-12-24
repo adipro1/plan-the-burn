@@ -139,7 +139,10 @@ export const MOMENTS: Readonly<Record<string, MomentInfo>> = {
       {
         now: { money: 0.6 },
         after: 60,
-        ends: [{ odds: 5 }, { odds: 5, money: -1.2 }],
+        ends: [
+          { odds: 6, fame: 0.02 },
+          { odds: 4, money: -0.9 },
+        ],
       },
       { ends: [{ fame: 0.04 }] },
     ],
@@ -209,7 +212,10 @@ export const MOMENTS: Readonly<Record<string, MomentInfo>> = {
     choices: [
       { ends: [{ money: -0.12, learns: ['engineering', 0.08] }] },
       {
-        ends: [{ odds: 6 }, { odds: 4, tired: ['engineering', 0.35] }],
+        ends: [
+          { odds: 6, tired: ['engineering', -0.15] },
+          { odds: 4, tired: ['engineering', 0.35] },
+        ],
       },
     ],
   },
@@ -287,7 +293,10 @@ export const MOMENTS: Readonly<Record<string, MomentInfo>> = {
     choices: [
       { ends: [{ days: 5, fame: 0.05 }] },
       {
-        ends: [{ odds: 6 }, { odds: 4, tired: ['assembly', 0.2] }],
+        ends: [
+          { odds: 6, tired: ['all', -0.1] },
+          { odds: 4, tired: ['assembly', 0.2] },
+        ],
       },
     ],
   },
@@ -323,7 +332,10 @@ export const MOMENTS: Readonly<Record<string, MomentInfo>> = {
       {
         now: { money: -0.12 },
         after: 7,
-        ends: [{ odds: 4, research: 0.35, fame: 0.03 }, { odds: 6 }],
+        ends: [
+          { odds: 4, research: 0.35, fame: 0.03 },
+          { odds: 6, learns: ['research', 0.08] },
+        ],
       },
       { ends: [{ research: 0.08 }] },
     ],

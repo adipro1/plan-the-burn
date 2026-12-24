@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { needsOf } from '../../game/company/design.ts';
 import { act } from '../../game/company/engine.ts';
+import { clientLends } from '../../game/company/contracts.ts';
 import { launch, launchOffer } from '../../game/company/flight.ts';
 import type { Craft, TestKind, TestResult, TestStrength } from '../../game/company/state.ts';
 import { runTest, successRange, testOffer, TESTS } from '../../game/company/workshop.ts';
@@ -8,6 +9,7 @@ import type { LandStage } from '../../render/land/LandStage.ts';
 import { doIt, open, useAgency, runTime } from '../../state/agencyStore.ts';
 import { partText, refusalText } from '../../text/agency.ts';
 import { workshopText } from '../../text/workshop.ts';
+import { shortText } from '../../text/money.ts';
 import { million, percent } from '../format.ts';
 import { MainButton, SideButton } from '../MainButton.tsx';
 import { play } from '../agency/effects.ts';
@@ -120,6 +122,9 @@ export function Bench({ stage, craft }: { stage: LandStage; craft: Craft }) {
         ? workshopText.short(million(price), million(company.money))
         : refusalText(answer.why);
   }
+  const lent = clientLends(company, craft.contract, price, 'launch') ?? 0;
+  if (!why && !repairing && answer.ok && lent > 0 && !craft.lastTest)
+    says = shortText.lentLaunch(million(lent));
   const bad = why !== null || (!repairing && !answer.ok);
 
   return (
