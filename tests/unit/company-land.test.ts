@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { BUILDINGS } from '../../src/data/company/buildings.ts';
+import { BUILDINGS, LEVEL_NEEDS, NEIGHBOURS } from '../../src/data/company/buildings.ts';
 import { act, advance } from '../../src/game/company/engine.ts';
 import type { Change } from '../../src/game/company/engine.ts';
 import {
@@ -7,15 +7,24 @@ import {
   controlRoom,
   hallLimit,
   labRoom,
+  landForSale,
   landHandlers,
   levelOf,
+  MOST_PLOTS,
   officeRoom,
+  ownPlots,
   placeBuilding,
   sellBuilding,
   upgrade,
   warehouseRoom,
 } from '../../src/game/company/land.ts';
-import type { BuildingKind, Company, Craft, Level } from '../../src/game/company/state.ts';
+import type {
+  BuildingKind,
+  Company,
+  Craft,
+  FlightReport,
+  Level,
+} from '../../src/game/company/state.ts';
 import { companyTextA } from '../../src/text/company-a.ts';
 
 vi.mock('../../src/game/company/people.ts', () => ({ salaries: () => 0 }));
@@ -85,6 +94,22 @@ function withBuildings(...built: [BuildingKind, 0 | Level][]): Company {
   );
   return state;
 }
+/** So many good flights, and as many that did not work. */
+function flown(state: Company, wins: number): Company {
+  const report = (outcome: FlightReport['outcome'], craft: number): FlightReport => ({
+    craft,
+    day: 0,
+    outcome,
+    fault: null,
+    test: null,
+    pay: 0,
+  });
+  state.reports = Array.from({ length: wins }, (_, i) => [
+    report('success', 2 * i),
+    report(i % 2 ? 'partial' : 'lost', 2 * i + 1),
+  ]).flat();
+  return state;
+}
 function craft(stage: Craft['stage'], id = 900): Craft {
   return {
     id,
@@ -133,11 +158,22 @@ describe('building', () => {
   });
 
   it('keeps the old level open during an extension', () => {
-    const started = done(withBuildings(['hall', 1]), upgrade(1));
-    expect(started.money).toBe(94);
+    const started = done(flown(withBuildings(['hall', 1]), 2), upgrade(1));
+    expect(started.money).toBe(100 - BUILDINGS.hall[2].cost);
     expect(hallLimit(started)).toBe(500);
     expect(refused(started, upgrade(1))).toBe('builders-at-work');
     expect(hallLimit(later(started, 400))).toBe(5000);
+  });
+
+  it('gets larger only after two good flights, and to the last level in chapter 2', () => {
+    const one = withBuildings(['office', 1], ['lab', 2]);
+    expect(refused(flown(one, 0), upgrade(1))).toBe('more-wins');
+    // What was lost or only half worked does not impress the builders.
+    expect(refused(flown(one, LEVEL_NEEDS[2].wins - 1), upgrade(1))).toBe('more-wins');
+    expect(act(flown(one, LEVEL_NEEDS[2].wins), upgrade(1)).ok).toBe(true);
+    expect(refused(flown(one, 20), upgrade(2))).toBe('chapter-not-open');
+    one.money = BUILDINGS.office[2].cost - 0.1;
+    expect(refused(one, upgrade(1))).toBe('not-enough-money');
   });
 
   it('ends at level 3', () => {
@@ -163,14 +199,14 @@ describe('building', () => {
 describe('selling a building', () => {
   it('pays half of everything it cost', () => {
     const sold = done(withBuildings(['hall', 2]), sellBuilding(1));
-    expect(sold.money).toBe(103.75);
+    expect(sold.money).toBe(100 + (BUILDINGS.hall[1].cost + BUILDINGS.hall[2].cost) / 2);
     expect(sold.buildings).toEqual([]);
   });
 
   it('also stops the builders', () => {
     const started = done(company(), placeBuilding('lab', 0));
     const sold = done(started, sellBuilding(idOf(started, 'lab')));
-    expect(sold.money).toBeCloseTo(11.6);
+    expect(sold.money).toBeCloseTo(12 - BUILDINGS.lab[1].cost / 2);
     expect(sold.calendar).toEqual([]);
     expect(later(sold, 100).notices).toEqual([]);
   });
@@ -220,19 +256,71 @@ describe('selling a building', () => {
 });
 
 describe('land', () => {
-  it('grows from four plots to twelve, and every plot costs more', () => {
-    let state = company(1000);
-    let last = 0;
-    while (state.plots < 12) {
-      const next = done(state, buyPlot());
-      const price = state.money - next.money;
-      expect(price).toBeGreaterThan(last);
-      last = price;
-      state = next;
-    }
-    expect(refused(state, buyPlot())).toBe('no-more-land');
-    expect(act(state, placeBuilding('lab', 11)).ok).toBe(true);
-    expect(refused(company(0.1), buyPlot())).toBe('not-enough-money');
+  const own = (plots: number, money = 100): Company => ({ ...company(money), plots });
+
+  it('is bought from one neighbour after the other, and every plot costs more', () => {
+    const prices = NEIGHBOURS.map(({ price }) => price);
+    expect(prices).toEqual(prices.toSorted((a, b) => a - b));
+    expect(new Set(prices).size).toBe(prices.length);
+    expect(landForSale(own(2)).map(({ key }) => key)).toEqual(NEIGHBOURS.map(({ key }) => key));
+    let state = flown(own(2), 1);
+    const [first] = landForSale(state);
+    state = done(state, buyPlot());
+    expect(state.money).toBeCloseTo(100 - first!.price);
+    expect(state.plots).toBe(3);
+    expect(ownPlots(state)).toContain(first!.plot);
+    // Only the next one talks about selling.
+    expect(landForSale(state)[0]).toMatchObject({ key: NEIGHBOURS[1]!.key, have: 1 });
+    expect(landForSale(flown(own(2), 50)).filter(({ ready }) => ready)).toHaveLength(1);
+  });
+
+  it('has a wish for each neighbour, and says how far it is', () => {
+    const next = (state: Company) => landForSale(state)[0]!;
+    // Good flights. Lost and half successful ones do not count.
+    expect(next(flown(own(2), 0))).toMatchObject({ have: 0, ready: false });
+    expect(next(flown(own(2), 1))).toMatchObject({ have: 1, ready: true });
+    expect(next(flown(own(3), 2))).toMatchObject({ have: 2, ready: false });
+    expect(next(flown(own(3), 9))).toMatchObject({ have: 3, ready: true });
+    // Technologies.
+    const curious = own(4);
+    curious.technologies = ['earth-camera', 'light-frame'];
+    expect(next(curious)).toMatchObject({ needs: { kind: 'technologies' }, have: 2, ready: false });
+    curious.technologies.push('star-tracker');
+    expect(next(curious)).toMatchObject({ have: 3, ready: true });
+    // Larger buildings. One that is only being enlarged does not count yet.
+    const grown = { ...withBuildings(['hall', 2], ['lab', 2], ['office', 2], ['tests', 1]) };
+    grown.plots = 5;
+    expect(next(grown)).toMatchObject({ needs: { kind: 'upgrades' }, have: 3, ready: false });
+    grown.buildings[3]!.level = 2;
+    expect(next(grown)).toMatchObject({ have: 4, ready: true });
+  });
+
+  it('is not sold early, not without money, and the last of it not in chapter 1', () => {
+    expect(refused(own(2), buyPlot())).toBe('neighbour-waits');
+    const poor = flown(own(2, 0.1), 3);
+    expect(refused(poor, buyPlot())).toBe('not-enough-money');
+    const rich = flown(withBuildings(['hall', 2], ['lab', 2], ['office', 2], ['tests', 2]), 30);
+    rich.technologies = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+    rich.plots = 6;
+    expect(landForSale(rich)[0]?.needs).toEqual({ kind: 'chapter', count: 2 });
+    expect(refused(rich, buyPlot())).toBe('neighbour-waits');
+    expect(refused(own(MOST_PLOTS), buyPlot())).toBe('no-more-land');
+    expect(landForSale(own(MOST_PLOTS))).toEqual([]);
+    expect(act(own(MOST_PLOTS), placeBuilding('lab', 11)).ok).toBe(true);
+  });
+
+  it('keeps everything that belongs to an agency from before there were neighbours', () => {
+    // All of them began with the plots 0 to 3, and bought 4, 5 and so on.
+    for (let plots = 4; plots <= 12; plots++)
+      expect([...ownPlots(own(plots))].toSorted((a, b) => a - b)).toEqual(
+        Array.from({ length: plots }, (_, plot) => plot),
+      );
+    expect(landForSale(own(4))[0]).toMatchObject({ key: NEIGHBOURS[2]!.key, plot: 4 });
+  });
+
+  it('starts with two places', () => {
+    expect(ownPlots(own(2))).toEqual([1, 2]);
+    expect(refused(own(2), placeBuilding('lab', 0))).toBe('plot-not-yours');
   });
 });
 

@@ -124,7 +124,7 @@ export const STYLES = {
     teams: { engineering: 2, assembly: 2, research: 2, operations: 0 },
     engineer: 'tireless',
     extras: ['control', 'tests', 'warehouse'],
-    larger: ['lab', 'hall', 'control', 'office', 'tests'],
+    larger: ['control', 'lab', 'hall', 'office', 'tests'],
     listens: 'to both in turn',
     bets: true,
     safety: 0.4,

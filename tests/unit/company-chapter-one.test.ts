@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { average, middle, playGame, STYLES } from '../../scripts/chapter-one.ts';
+import { average, largerOf, middle, playGame, STYLES } from '../../scripts/chapter-one.ts';
 import type { Style } from '../../scripts/chapter-one.ts';
 
-const GAMES = 24;
+const GAMES = 48;
 const games = (style: Style, difficulty: 'easy' | 'normal' | 'hard' = 'normal') =>
   Array.from({ length: GAMES }, (_, i) => playGame(style, difficulty, (i + 1) * 7919));
 const successRate = (list: ReturnType<typeof games>) =>
@@ -28,8 +28,9 @@ describe('chapter 1', () => {
     const late = curious.filter(({ milestone }) => (milestone ?? Infinity) > 1000);
     expect(days(curious)).toBeLessThan(900);
     expect(late.length).toBeLessThanOrEqual(GAMES * 0.15);
-    // Once or twice the money gets tight, on purpose, but nobody sits in front of nothing.
-    expect(middle(curious.map(({ lowestMoney }) => lowestMoney))).toBeGreaterThan(0.8);
+    // Land and larger buildings are worth saving for, so the money gets tight once or twice, on
+    // purpose, but nobody sits in front of nothing.
+    expect(middle(curious.map(({ lowestMoney }) => lowestMoney))).toBeGreaterThan(0.5);
     expect(curious.filter(({ rescues }) => rescues > 0).length).toBeLessThan(GAMES * 0.13);
   });
 
@@ -61,11 +62,38 @@ describe('chapter 1', () => {
     );
   });
 
-  it('pays those who dare: more jobs and more money, for whoever can live with the losses', () => {
-    expect(money(hasty)).toBeGreaterThan(money(careful));
-    // Comfortable for the careful ones, but never so much that nothing matters.
-    expect(money(careful)).toBeGreaterThan(3);
-    expect(money(hasty)).toBeLessThan(25);
+  it('does not make haste the way to get rich, and leaves nobody with a pile of money', () => {
+    // The losses of the hasty ones eat what their many jobs bring.
+    expect(money(careful)).toBeGreaterThan(money(hasty) * 0.85);
+    for (const list of [careful, normal, hasty]) {
+      expect(money(list)).toBeGreaterThan(3);
+      expect(money(list)).toBeLessThan(9);
+    }
+  });
+
+  it('makes everybody choose: land for some of the buildings, and money for some larger ones', () => {
+    for (const list of [careful, normal, hasty]) {
+      const plots = average(list.map((game) => game.plots));
+      expect(plots).toBeGreaterThanOrEqual(4);
+      expect(plots).toBeLessThanOrEqual(5.4);
+      expect(average(list.map(largerOf))).toBeGreaterThan(1);
+      for (const { buildings } of list) {
+        // Nobody goes without people and research, and nobody has it all.
+        expect(buildings).toMatchObject({ hall: expect.any(Number), office: expect.any(Number) });
+        expect(buildings.lab).toBeGreaterThan(0);
+        expect(Object.values(buildings).filter((level) => level > 1).length).toBeLessThan(6);
+      }
+      const kinds = list.map(({ buildings }) => Object.keys(buildings).length);
+      expect(kinds.filter((count) => count >= 6).length).toBeLessThan(GAMES * 0.2);
+    }
+  });
+
+  it('pays off to make buildings larger', () => {
+    for (const [style, list] of [
+      [STYLES.normal, normal],
+      [STYLES.hasty, hasty],
+    ] as const)
+      expect(days(list)).toBeLessThan(days(games({ ...style, larger: [] })));
   });
 
   it('does not make junk and a hard shake the best way for everybody', () => {
@@ -93,4 +121,4 @@ describe('chapter 1', () => {
   it('is the same again with the same seed', () => {
     expect(playGame(STYLES.normal, 'normal', 7919)).toEqual(normal[0]);
   });
-}, 60_000);
+}, 180_000);

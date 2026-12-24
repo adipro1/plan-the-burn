@@ -26,23 +26,23 @@ export const BUILDINGS: Readonly<Record<BuildingKind, Readonly<Record<Level, Bui
     3: { cost: 35, upkeep: 0.5, days: 180, room: 30_000 },
   },
   lab: {
-    1: { cost: 0.8, upkeep: 0.025, days: 30, room: 1 },
+    1: { cost: 0.6, upkeep: 0.02, days: 30, room: 1 },
     2: { cost: 2, upkeep: 0.05, days: 40, room: 2 },
     3: { cost: 25, upkeep: 0.5, days: 180, room: 3 },
   },
   tests: {
-    1: { cost: 0.9, upkeep: 0.025, days: 25, room: 1 },
+    1: { cost: 0.7, upkeep: 0.02, days: 25, room: 1 },
     2: { cost: 1.8, upkeep: 0.045, days: 40, room: 2 },
     3: { cost: 15, upkeep: 0.3, days: 150, room: 3 },
   },
   warehouse: {
-    1: { cost: 0.5, upkeep: 0.005, days: 10, room: 10 },
+    1: { cost: 0.4, upkeep: 0.005, days: 10, room: 10 },
     2: { cost: 1.8, upkeep: 0.02, days: 30, room: 30 },
     3: { cost: 5, upkeep: 0.05, days: 60, room: 80 },
   },
   control: {
-    1: { cost: 0.8, upkeep: 0.025, days: 20, room: 3 },
-    2: { cost: 3.5, upkeep: 0.1, days: 45, room: 8 },
+    1: { cost: 0.7, upkeep: 0.02, days: 20, room: 3 },
+    2: { cost: 2.8, upkeep: 0.07, days: 45, room: 8 },
     3: { cost: 20, upkeep: 0.4, days: 150, room: 15 },
   },
   station: {
@@ -88,8 +88,8 @@ export const PERKS: { readonly [K in keyof Perks]: Readonly<Record<Level, Perks[
   /** How fast people get tired, and the pay of new jobs: clients like a good address. */
   office: {
     1: { strain: 1, pay: 1 },
-    2: { strain: 0.7, pay: 1.06 },
-    3: { strain: 0.5, pay: 1.12 },
+    2: { strain: 0.7, pay: 1.08 },
+    3: { strain: 0.5, pay: 1.15 },
   },
   /** Research. */
   lab: { 1: { pace: 1 }, 2: { pace: 1.4 }, 3: { pace: 1.8 } },
@@ -104,8 +104,8 @@ export const PERKS: { readonly [K in keyof Perks]: Readonly<Record<Level, Perks[
   /** More time to answer in flight, and better odds. */
   control: {
     1: { seconds: 0, chance: 0 },
-    2: { seconds: 3, chance: 0.04 },
-    3: { seconds: 5, chance: 0.07 },
+    2: { seconds: 3, chance: 0.06 },
+    3: { seconds: 5, chance: 0.1 },
   },
 };
 
@@ -130,9 +130,9 @@ export const FIRST_PLOTS = 2;
 export const PLOT_ORDER: readonly number[] = [1, 2, 0, 3, 4, 5, 6, 7, 8, 9, 10, 11];
 /** Who owns the third to the twelfth plot. Each asks for more than the one before. */
 export const NEIGHBOURS: readonly Neighbour[] = [
-  { key: 'shepherd', price: 0.7, needs: { kind: 'wins', count: 1 } },
-  { key: 'beekeeper', price: 1.6, needs: { kind: 'wins', count: 3 } },
-  { key: 'teacher', price: 2.8, needs: { kind: 'technologies', count: 3 } },
+  { key: 'shepherd', price: 0.5, needs: { kind: 'wins', count: 1 } },
+  { key: 'beekeeper', price: 1.2, needs: { kind: 'wins', count: 3 } },
+  { key: 'teacher', price: 3, needs: { kind: 'technologies', count: 3 } },
   { key: 'builder', price: 5.5, needs: { kind: 'upgrades', count: 4 } },
   { key: 'gardener', price: 6, needs: { kind: 'chapter', count: 2 } },
   { key: 'fisherman', price: 8, needs: { kind: 'chapter', count: 2 } },

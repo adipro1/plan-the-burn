@@ -56,7 +56,8 @@ const width = (company: Company) => {
   const [low, high] = successRange(company, craftOf(company));
   return high - low;
 };
-const centre = { id: 902, kind: 'tests', plot: 1, level: 1, works: null } as const;
+const centre = { id: 902, kind: 'tests', plot: 1, level: 3, works: null } as const;
+const small = { ...centre, level: 1 } as const;
 
 const stages = (company: Company) => company.crafts.map((craft) => craft.stage).toSorted();
 
@@ -166,7 +167,7 @@ describe('tests', () => {
   it('can be rented for two weeks before there is a test centre, at a higher price', () => {
     const built = build(ready());
     const rented = testOffer(built, craftOf(built), 'shaking');
-    const own = testOffer({ ...built, buildings: [centre] }, craftOf(built), 'shaking');
+    const own = testOffer({ ...built, buildings: [small] }, craftOf(built), 'shaking');
     expect(rented).toMatchObject({ days: 14, rented: true });
     expect(own).toMatchObject({ days: 7, rented: false });
     // About 5 percent of the craft in your own test centre.
@@ -358,11 +359,12 @@ describe('the test bench', () => {
     const built = build(ready({ buildings: [...ready().buildings, centre] }));
     const { id } = craftOf(built);
     const both = must(must(built, runTest(id, 'shaking')), runTest(id, 'vacuum'));
-    expect(craftOf(both).until).toBe(built.day + 7 + 14);
-    const half = advance(both, built.day + 10, handlers);
+    // The largest centre needs about a third of the usual 7 and 14 days.
+    expect(craftOf(both).until).toBe(built.day + 3 + 5);
+    const half = advance(both, built.day + 4, handlers);
     expect(craftOf(half).stage).toBe('testing');
     const done = advance(both, 400, handlers);
-    expect(done.day).toBe(built.day + 21);
+    expect(done.day).toBe(built.day + 8);
     expect(craftOf(done)).toMatchObject({ stage: 'ready', tests: ['shaking', 'vacuum'] });
   });
 
