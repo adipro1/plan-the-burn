@@ -47,6 +47,12 @@ function split(mesh: Mesh, partOf: (middle: Vector3) => Cut): Map<Cut, BufferGeo
   const shape = (
     mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone()
   ).applyMatrix4(mesh.matrixWorld);
+  // The model packs its colours in bytes. What is made here has them in full.
+  const packed = shape.getAttribute('color');
+  const colors = new Float32Array(packed.count * 3);
+  for (let i = 0; i < packed.count; i++)
+    colors.set([packed.getX(i), packed.getY(i), packed.getZ(i)], i * 3);
+  shape.setAttribute('color', new BufferAttribute(colors, 3));
   const at = shape.getAttribute('position');
   const lists = new Map<Cut, number[]>();
   const [corner, middle] = [new Vector3(), new Vector3()];
@@ -172,6 +178,45 @@ const join = (...lists: Shapes[]): Shapes => {
       (all[look] ??= []).push(...shapes);
   return all;
 };
+
+/** A white plate that gives off heat, screwed to the foil on the front or the back. */
+const cooler = (front: 1 | -1, z: number, y: number, width: number, height: number): Shapes => ({
+  'craft paint': [
+    box([0.022, height, width], [front * 0.568, y, z], 0xf4f6f8),
+    ...Array.from({ length: Math.round(height / 0.055) - 1 }, (_, i) =>
+      box(
+        [0.004, 0.006, width - 0.07],
+        [front * 0.58, y - height / 2 + (i + 1) * 0.055, z],
+        0x9aa6b5,
+      ),
+    ),
+  ],
+  steel: [
+    ...[-1, 1].map((side) =>
+      box([0.028, 0.012, width + 0.024], [front * 0.566, y + (side * (height + 0.012)) / 2, z]),
+    ),
+    ...[-1, 1].map((side) =>
+      box([0.028, height, 0.012], [front * 0.566, y, z + (side * (width + 0.012)) / 2]),
+    ),
+    ...[-1, 1].flatMap((a) =>
+      [-1, 1].map((b) => {
+        const at = [y + a * (height / 2 - 0.022), z + b * (width / 2 - 0.022)] as const;
+        return bar([front * 0.57, ...at], [front * 0.586, ...at], 0.009, 0.009, undefined, 8);
+      }),
+    ),
+  ],
+});
+/** What is screwed to the foil of every body: cooling plates, and plates that hold the wings. */
+const FITTINGS: Shapes = join(cooler(1, -0.23, 0.85, 0.42, 0.33), cooler(-1, 0, 0.86, 0.84, 0.33), {
+  steel: [-1, 1].flatMap((side) => [
+    box([0.2, 0.24, 0.016], [0, 0.58, side * 0.566]),
+    ...[-0.08, 0.08].flatMap((x) =>
+      [-0.09, 0.09].map((y) =>
+        bar([x, 0.58 + y, side * 0.57], [x, 0.58 + y, side * 0.584], 0.012, 0.012, undefined, 8),
+      ),
+    ),
+  ]),
+});
 
 /** A point on the wire of the spring antenna, twelve for every turn. */
 const coil = (i: number): [number, number, number] => {
@@ -567,11 +612,14 @@ export class SatelliteKit {
     return { object, wings: [] };
   }
 
-  /** The empty body. Insulating foil makes it gold, and the light frame shows its black bones. */
+  /**
+   * The empty body: gold foil with a white cooling plate on the front and on the back. Insulating
+   * foil makes it silver, and the light frame shows its black bones.
+   */
   body(key: string, foil: boolean, pink = false): BodyModel {
     const object = new Group();
-    const meshes = this.#meshes('body', () => this.#cuts.get('body') ?? {});
-    if (foil)
+    const meshes = this.#meshes('body', () => join(this.#cuts.get('body') ?? {}, FITTINGS));
+    if (!foil)
       for (const mesh of meshes)
         if (mesh.material === this.material('calm silver foil'))
           mesh.material = this.material('calm gold foil');

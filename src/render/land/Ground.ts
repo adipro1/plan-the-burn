@@ -17,7 +17,7 @@ import {
   Vector3,
   Vector4,
 } from 'three';
-import { LAND, POLES } from '../../data/land.ts';
+import { LAND, PLOT_SIZE, POLES } from '../../data/land.ts';
 import { loadPicture } from './load.ts';
 import { floors } from './Site.ts';
 import { SKY_LOOKUP, STAIN_WIDTH, makeOutdoor, outdoor } from './outdoor.ts';
@@ -48,7 +48,7 @@ function groundLight(): DataTexture {
         const far2 = (x - px) ** 2 + (z - pz) ** 2 + high * high;
         lamps += (power * high ** 2) / far2 ** 2;
       };
-      for (const [px, pz, side] of POLES) shine(px + side * 1.5, pz, 7, 46);
+      for (const [px, pz, side] of POLES) shine(px + side * 1.5, pz, 9, 74);
       for (const dx of [-8.5, 0, 8.5]) shine(LAND.hall[0] + dx, LAND.hall[1] + 16.2, 8, 40);
       shine(LAND.office[0] - 4.4, LAND.office[1] + 5.8, 3.5, 10);
       shine(LAND.office[0] + 4, LAND.office[1] + 5.8, 3.5, 10);
@@ -153,6 +153,7 @@ const GROUND_HEAD = /* glsl */ `
   uniform vec4 maps;
   uniform vec2 hallShift;
   uniform vec2 officeShift;
+  uniform vec4 freePlots;
   // How far a place is from a box, below 0 inside.
   float boxed(vec2 p, vec2 middle, vec2 size) {
     vec2 q = abs(p - middle) - size * 0.5;
@@ -193,6 +194,28 @@ const GROUND_COLOR = /* glsl */ `
     earth = mix(earth, near.rgb, close);
     grassy = mix(grassy, near.a, close);
     clean = near.a;
+  }
+
+  // The first four plots: a mown field with a chalk line while they are empty, then a gravel yard.
+  float chalk = 0.0;
+  vec2 plotSpot = vec2(abs(spot.x) - 44.0, spot.y > -1.0 ? spot.y - 28.0 : spot.y + 30.0);
+  float plotEdge = boxed(plotSpot, vec2(0.0), vec2(${m(PLOT_SIZE[0] - 5)}, ${m(PLOT_SIZE[1] - 5)})) - 1.5;
+  if (plotEdge < 4.0) {
+    float free = spot.y > -1.0 ? (spot.x < 0.0 ? freePlots.z : freePlots.w) : (spot.x < 0.0 ? freePlots.x : freePlots.y);
+    float mown = smoothstep(-0.12, 0.12, sin(spot.x * 0.6283));
+    // Outside the line the turf runs out softly into the meadow.
+    float turf = free * (1.0 - smoothstep(0.0, 4.0, plotEdge));
+    vec3 lawn = mix(vec3(0.104, 0.134, 0.030), vec3(0.124, 0.154, 0.038), plotEdge < 0.0 ? mown : 0.5);
+    earth = mix(earth, lawn, turf);
+    grassy = mix(grassy, 1.0, turf);
+    clean = mix(clean, 1.0, turf);
+    float yard = (1.0 - free) * (1.0 - smoothstep(-0.4, 0.4, plotEdge)) * 0.75;
+    earth = mix(earth, vec3(0.330, 0.300, 0.235), yard);
+    grassy *= 1.0 - yard;
+    // Only the corners are marked, and a dash here and there, as surveyors do it.
+    vec2 corner = vec2(${m(PLOT_SIZE[0] / 2 - 1)}, ${m(PLOT_SIZE[1] / 2 - 1)}) - abs(plotSpot);
+    float along = max(corner.x, corner.y);
+    chalk = free * (along < 6.0 || abs(fract(along / 6.0) - 0.5) < 0.12 ? 1.0 : 0.0) * line(abs(plotEdge + 0.35), 0.17, max(dotSize, 0.03)) * min(1.0, 0.34 / dotSize);
   }
 
   // Roads, yards and floors have exact edges, so their distance is worked out here.
@@ -297,6 +320,7 @@ const GROUND_COLOR = /* glsl */ `
     float edge = hard + max(creep, -0.05) * (1.0 - smoothstep(4.0, 9.0, abs(road)) * 0.75);
     earth = mix(earth, paved, 1.0 - smoothstep(-soft, soft, edge));
   }
+  earth = mix(earth, vec3(0.62, 0.61, 0.56), chalk * 0.85);
   // Real meadows are less bright green than they are remembered.
   earth = mix(vec3(dot(earth, vec3(0.30, 0.59, 0.11))), earth, 0.88);
   // Wet sand and rock at the water line.

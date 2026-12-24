@@ -1,0 +1,54 @@
+/*
+ * Large windows get larger panels and letters. `--big` is the factor. Inside `.agency` everything
+ * counts in enlarged pixels, so sizes of the window are divided by it.
+ */
+:root {
+  --big: 1;
+}
+@media (min-width: 1580px) and (min-height: 860px) {
+  :root {
+    --big: 1.1;
+  }
+}
+@media (min-width: 1800px) and (min-height: 920px) {
+  :root {
+    --big: 1.2;
+  }
+}
+@media (min-width: 2300px) and (min-height: 1180px) {
+  :root {
+    --big: 1.5;
+  }
+}
+@media (min-width: 3000px) and (min-height: 1560px) {
+  :root {
+    --big: 2;
+  }
+}
+.agency {
+  width: calc(100vw / var(--big));
+  height: calc(100dvh / var(--big));
+  zoom: var(--big);
+}
+/* The land, and what follows places in it, counts in real pixels. */
+.agency > canvas,
+.on-land,
+.ws > .ws-makers,
+.ws-ghost,
+.ws > .ws-hand {
+  zoom: calc(1 / var(--big));
+}
+.on-land > * > *,
+.ws-makers > span > span,
+.ws-hand svg {
+  zoom: var(--big);
+}
+/* Photographs that are still to be taken. */
+.wall-photos li[data-open] {
+  background: none;
+  outline: 2px dashed var(--night-3);
+  outline-offset: -2px;
+}
+.wall-photos li[data-open] .wall-blank {
+  background: none;
+}

@@ -15,8 +15,8 @@ const LOOKS: Record<
   'gold foil': [0xf3b85c, 0.33, 1, 0.8, 3.1],
   'silver foil': [0xe0e1e4, 0.31, 1, 0.9, 3.1],
   // The player's satellite is seen from close by, where deep creases would only flicker.
-  'calm gold foil': [0xffb63f, 0.2, 0.68, 0, 1],
-  'calm silver foil': [0xfff6e6, 0.17, 0.5, 0, 1],
+  'calm gold foil': [0xffb236, 0.22, 0.9, 0, 1],
+  'calm silver foil': [0xf6f5f2, 0.19, 0.95, 0, 1],
   'calm pink': [0xf0609c, 0.36, 0.3, 0, 1],
   'craft paint': [0xf0efea, 0.45, 0, 0.006, 1],
   carbon: [0x17171a, 0.5, 0, 0.03, 5],
@@ -51,25 +51,33 @@ const FOIL_CREASES = /* glsl */ `
 `;
 
 /**
- * Insulating foil from near by: flat facets with sharp edges, each of which mirrors another part
- * of the room, sewn together in sheets with strips of smooth tape.
+ * Insulating foil from near by: one loose blanket on each side of the body, with long creases that
+ * mirror the room in soft bands, held at the rim and across the middle by smooth tape and buttons.
  */
 const CRINKLED = /* glsl */ `
-  vec3 far_ = fwidth(onCraft);
+  float flat_ = smoothstep(0.97, 0.995, max(max(abs(craftNormal.x), abs(craftNormal.y)), abs(craftNormal.z)));
   vec2 sheet = share.x > 0.5 ? onCraft.zy : share.y > 0.5 ? onCraft.xz : onCraft.xy;
-  vec2 seamAt = abs(fract((sheet + vec2(0.0, 0.17)) / vec2(0.62, 0.52) + vec2(0.5, 0.0)) - 0.5) * vec2(0.62, 0.52);
-  float fine_ = clamp(1.4 - length(far_) * 60.0, 0.0, 1.0);
-  float edge_ = min(seamAt.x, seamAt.y);
-  float tape = (1.0 - smoothstep(0.014, 0.017, edge_)) * fine_;
-  float under = (1.0 - smoothstep(0.017, 0.028, edge_)) * (1.0 - tape) * fine_;
-  vec2 own = floor((sheet + vec2(0.0, 0.17)) / vec2(0.62, 0.52) + vec2(0.5, 0.0));
-  vec3 folded = texture2D(crinkleMap, sheet * 0.7 + own * 0.37).rgb;
-  vec2 tilted = (folded.rg - 0.5) * mix(0.5, 0.08, tape);
-  // Between two seams the sheet bulges out.
-  tilted += (fract((sheet + vec2(0.0, 0.17)) / vec2(0.62, 0.52) + vec2(0.5, 0.0)) - 0.5) * 0.2 * (1.0 - tape);
+  float side_ = share.x > 0.5 ? sign(craftNormal.x) * 0.31 : share.y > 0.5 ? 0.17 : sign(craftNormal.z) * 0.43;
+  vec3 folded = texture2D(crinkleMap, sheet * 0.62 + side_).rgb;
+  float pixel_ = max(length(fwidth(onCraft)), 1e-5);
+  // A strip of tape runs across the middle of the upright sides, with buttons above and below.
+  float seam = share.y > 0.5 ? abs(sheet.x) : abs(sheet.y - 0.6);
+  float tape = (1.0 - smoothstep(0.016, 0.016 + pixel_, seam)) * flat_;
+  float under = exp(-max(seam - 0.016, 0.0) * 55.0) * (1.0 - tape) * flat_;
+  vec2 tilted = (folded.rg - 0.5) * mix(CREASED, 0.12, tape);
+  // The foil is pulled in towards the tape.
+  tilted -= (share.y > 0.5 ? vec2(sign(sheet.x), 0.0) : vec2(0.0, sign(sheet.y - 0.6))) * under * 0.32;
+  vec2 at_ = vec2(fract(sheet.x / 0.26 + 0.5) - 0.5, (abs(sheet.y - (share.y > 0.5 ? 0.0 : 0.6)) - 0.27) / 0.26) * 0.26;
+  float far_ = length(at_);
+  float button = BUTTONS * (1.0 - smoothstep(0.013, 0.013 + pixel_, far_)) * flat_;
+  // Small folds run together at each button.
+  float star = exp(-far_ * 24.0) * (1.0 - button) * flat_;
+  tilted -= at_ / max(far_, 0.004) * star * 0.55;
+  tilted += vec2(-at_.y, at_.x) / max(far_, 0.004) * sin(atan(at_.y, at_.x) * 7.0) * star * 0.3;
   vec3 tilt3 = share.x > 0.5 ? vec3(0.0, tilted.y, tilted.x) : share.y > 0.5 ? vec3(tilted.x, 0.0, tilted.y) : vec3(tilted, 0.0);
-  normal = normalize(normal + normalMatrix * tilt3);
-  diffuseColor.rgb *= (1.0 - 0.12 * folded.b) * (1.0 - 0.5 * under) * mix(1.0, 0.92, tape);
+  normal = normalize(normal - normalMatrix * tilt3 * (1.0 - button));
+  diffuseColor.rgb *= (1.0 - 0.4 * under) * (1.0 - 0.45 * star);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.9), button);
 `;
 
 /** Dark blue cells with fine silver lines between them. */
@@ -113,8 +121,7 @@ export function craftMaterial(name: string, folds: Texture | null): MeshStandard
     vertexColors: true,
   });
   // Thin foil throws back almost all light, more than the soft picture of the room holds.
-  if (name.startsWith('calm'))
-    material.envMapIntensity = name === 'calm pink' ? 1 : name === 'calm silver foil' ? 2.3 : 1.75;
+  if (name.startsWith('calm')) material.envMapIntensity = name === 'calm pink' ? 1 : 2.3;
   if (name === 'bell inside') material.side = BackSide;
   // Creases in the foil and small unevenness in the paint, from the noise picture.
   material.onBeforeCompile = (shader) => {
@@ -151,9 +158,23 @@ export function craftMaterial(name: string, folds: Texture | null): MeshStandard
           vec3 cx = crease(on.zy), cy = crease(on.xz), cz = crease(on.xy);
           vec3 push = vec3(0.0, cx.y, cx.x) * share.x + vec3(cy.x, 0.0, cy.y) * share.y + vec3(cz.x, cz.y, 0.0) * share.z;
           normal = normalize(normal - normalize(normalMatrix * push + 1e-6) * length(push) * ${crumple.toFixed(3)} * 1.5);
-          ${name === 'bell' ? BELL_TUBES : name === 'solar cells' ? CELLS : name.startsWith('calm') ? CRINKLED : name.endsWith('foil') ? FOIL_CREASES : ''}`,
+          ${
+            name === 'bell'
+              ? BELL_TUBES
+              : name === 'solar cells'
+                ? CELLS
+                : name.startsWith('calm')
+                  ? CRINKLED.replace('CREASED', name === 'calm pink' ? '0.5' : '1.1').replace(
+                      'BUTTONS',
+                      name === 'calm pink' ? '0.0' : '1.0',
+                    )
+                  : name.endsWith('foil')
+                    ? FOIL_CREASES
+                    : ''
+          }`,
       );
   };
-  material.customProgramCacheKey = () => (name.startsWith('calm') ? 'calm' : name);
+  material.customProgramCacheKey = () =>
+    name.startsWith('calm') && name !== 'calm pink' ? 'calm' : name;
   return material;
 }

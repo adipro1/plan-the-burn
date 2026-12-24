@@ -135,7 +135,7 @@
   display: flex;
   flex-direction: column;
   width: 320px;
-  max-height: calc(100dvh - 96px - var(--low, 236px));
+  max-height: calc(100dvh / var(--big) - 96px - var(--low, 236px) / var(--big));
 }
 .ws-part header {
   display: flex;
@@ -501,7 +501,7 @@
   left: 50%;
   display: block;
   justify-items: normal;
-  width: min(780px, calc(100vw - 32px));
+  width: min(780px, calc(100vw / var(--big) - 32px));
   pointer-events: auto;
 }
 .ws-lesson .ws-row {

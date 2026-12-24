@@ -9,7 +9,10 @@ export function LifeNews({ stage }: { stage: LandStage }) {
   if (!news) return null;
   const next = GROWTH[GROWTH.indexOf(news) + 1];
   return (
-    <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-live="polite">
+    <div
+      className="on-land pointer-events-none absolute inset-0 overflow-hidden"
+      aria-live="polite"
+    >
       <div
         ref={(element) => stage.tagNews(news, element)}
         className="absolute top-0 left-0"

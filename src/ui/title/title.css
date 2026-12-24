@@ -65,7 +65,7 @@
     visibility 0s 1s;
 }
 .sewing > div {
-  width: min(330px, 46vh);
+  width: min(330px, 46vh / var(--big));
   transition: transform 0.8s var(--land);
 }
 .sewing output {
@@ -83,7 +83,7 @@
 .pennant {
   position: absolute;
   top: -20px;
-  left: max(24px, 3.4vw);
+  left: max(24px, 3.4vw / var(--big));
   width: var(--pennant);
   padding: 50px 28px 0;
   background: var(--night);
@@ -190,16 +190,16 @@
 
 /* What opens beside the pennant. */
 .agency .beside {
-  --from: calc(max(24px, 3.4vw) + var(--pennant) + 24px);
+  --from: calc(max(24px, 3.4vw / var(--big)) + var(--pennant) + 24px);
   position: absolute;
   top: 24px;
   left: var(--from);
-  width: min(700px, calc(100vw - var(--from) - 24px));
-  max-height: calc(100dvh - 48px);
+  width: min(700px, calc(100vw / var(--big) - var(--from) - 24px));
+  max-height: calc(100dvh / var(--big) - 48px);
 }
 .agency .beside.guide {
   left: var(--from);
-  width: min(700px, calc(100vw - var(--from) - 24px));
+  width: min(700px, calc(100vw / var(--big) - var(--from) - 24px));
   top: auto;
   translate: none;
 }
@@ -397,7 +397,7 @@
 /* When the game itself breaks. */
 .mishap {
   display: grid;
-  height: 100dvh;
+  height: calc(100dvh / var(--big));
   place-items: center;
   background: #2a4a68;
 }
@@ -405,7 +405,7 @@
   display: flex;
   align-items: flex-end;
   gap: 20px;
-  width: min(560px, calc(100vw - 32px));
+  width: min(560px, calc(100vw / var(--big) - 32px));
   padding: 24px 28px 0 20px;
   overflow: hidden;
 }
@@ -421,7 +421,7 @@
 
 .sorry {
   display: grid;
-  min-height: 100dvh;
+  min-height: calc(100dvh / var(--big));
   place-items: center;
   padding: 32px;
   text-align: center;

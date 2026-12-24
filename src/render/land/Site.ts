@@ -7,6 +7,7 @@ import {
   Raycaster,
   Vector2,
   Vector3,
+  Vector4,
 } from 'three';
 import { HOME, LAND, PLOTS, PLOT_SIZE } from '../../data/land.ts';
 import type { BuildingKind } from '../../game/company/state.ts';
@@ -36,6 +37,8 @@ const AWAY = 100000;
 export const floors = {
   hallShift: { value: new Vector2(AWAY, 0) },
   officeShift: { value: new Vector2(AWAY, 0) },
+  /** Which of the first four plots are empty: 1 for a field, 0 for a yard. */
+  freePlots: { value: new Vector4(1, 1, 1, 1) },
 };
 
 const shiftTo = (kind: keyof typeof HOME, plot: number): readonly [number, number] => {
@@ -85,6 +88,9 @@ export class Site {
     this.#homes.hall.visible = this.#homes.office.visible = false;
     floors.hallShift.value.set(AWAY, 0);
     floors.officeShift.value.set(AWAY, 0);
+    floors.freePlots.value.fromArray(
+      [0, 1, 2, 3].map((k) => (plots.some(({ plot, kind }) => plot === k && kind) ? 0 : 1)),
+    );
     for (const { plot, kind, level, stage } of plots) {
       const place = PLOTS[plot];
       if (!kind || !place) continue;
