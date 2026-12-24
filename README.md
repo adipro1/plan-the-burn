@@ -8,7 +8,7 @@ It is at its second step, the **rough game**: the first chapter can be played fr
 
 ## Try it
 
-Open https://adipro1.github.io/plan-the-burn/ on a computer. The first load is close to 20 MB.
+Open https://adipro1.github.io/plan-the-burn/ on a computer. The first load is about 25 MB.
 
 - Drag to look around, scroll to go closer, click a building to visit it.
 - Follow Toni: the first satellite takes a few minutes. Turn the sound on.
