@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { HEADLAND } from '../../data/company/buildings.ts';
 import { HOME } from '../../data/land.ts';
 import { areasOf, lessonOf, nextStep } from '../../game/company/guide.ts';
 import { restOf } from '../../game/company/contracts.ts';
@@ -41,6 +42,9 @@ import { MainButton, SideButton } from '../MainButton.tsx';
 import { date, million, monthDay } from '../format.ts';
 import { tell, watch } from '../flight/film.ts';
 import { Aftermath } from '../flight/Aftermath.tsx';
+import { OwnNumbers } from '../flight/OwnNumbers.tsx';
+import { OwnOutcome } from '../flight/OwnResult.tsx';
+import { seesHeadland, useOwn } from '../flight/useOwn.ts';
 import { FlightNumbers } from '../land/FlightNumbers.tsx';
 import { LifeNews } from '../land/LifeNews.tsx';
 import { useLife } from '../land/useLife.ts';
@@ -120,6 +124,8 @@ export function AgencyApp() {
   useSound(stage);
   useKeys(stage);
   useLife(stage, company, loaded);
+  useOwn(stage, company, loaded);
+  const own = useAgency((s) => s.own !== null);
   useLandPicture(stage);
   const plots = usePlots(company);
   const lesson = company ? lessonOf(company) : null;
@@ -135,7 +141,9 @@ export function AgencyApp() {
   const placing = useAgency((s) => s.placing);
   useEffect(() => {
     if (!loaded || !stage) return;
-    const free = plots.filter(({ kind }) => kind === null).map(({ plot }) => plot);
+    const free = plots
+      .filter(({ kind, plot }) => kind === null && plot !== HEADLAND)
+      .map(({ plot }) => plot);
     if (lesson === 'hall') stage.choose('hall', [HOME.hall], false);
     else stage.choose(placing, free);
   }, [stage, loaded, placing, lesson, plots]);
@@ -181,7 +189,9 @@ export function AgencyApp() {
           {mode === 'land' && <Land stage={stage} company={company} party={party} />}
           <JourneyMoments />
           {mode === 'ready' && !dark && <Ready stage={stage} />}
-          {mode === 'launch' && <FlightNumbers stage={stage} />}
+          {mode === 'launch' &&
+            (own ? <OwnNumbers stage={stage} /> : <FlightNumbers stage={stage} />)}
+          {mode === 'done' && !dark && <OwnOutcome stage={stage} />}
           {mode === 'done' && !dark && <Result stage={stage} flown />}
         </>
       )}
@@ -200,8 +210,8 @@ export function AgencyApp() {
 
 /** A click on a plot opens what belongs to it. */
 function goTo(stage: LandStage, place: Place): void {
-  const { company, title, launchDay, result, after } = useAgency.getState();
-  if (!company || title !== null || launchDay !== null || result || after) return;
+  const { company, title, launchDay, result, after, own: film } = useAgency.getState();
+  if (!company || title !== null || launchDay !== null || result || after || film) return;
   const lesson = lessonOf(company);
   if (lesson) {
     if (lesson === 'hall' && place === HOME.hall) buildHall();
@@ -235,18 +245,20 @@ function goTo(stage: LandStage, place: Place): void {
 function usePlots(company: Company | null): readonly PlotView[] {
   // The picture changes only when a building does, not every day.
   const now = JSON.stringify(
-    (company ? ownPlots(company) : []).map((plot): PlotView => {
-      const building = company?.buildings.find((one) => one.plot === plot);
-      return {
-        plot,
-        kind: building?.kind ?? null,
-        level: building?.level ?? 0,
-        stage: company ? siteStage(company, plot) : 0,
-        ...(company &&
-          building?.works &&
-          building.level > 0 && { larger: true, step: worksStep(company, plot) }),
-      };
-    }),
+    (company ? [...ownPlots(company), ...(seesHeadland(company) ? [HEADLAND] : [])] : []).map(
+      (plot): PlotView => {
+        const building = company?.buildings.find((one) => one.plot === plot);
+        return {
+          plot,
+          kind: building?.kind ?? null,
+          level: building?.level ?? 0,
+          stage: company ? siteStage(company, plot) : 0,
+          ...(company &&
+            building?.works &&
+            building.level > 0 && { larger: true, step: worksStep(company, plot) }),
+        };
+      },
+    ),
   );
   return useMemo(() => JSON.parse(now) as PlotView[], [now]);
 }
@@ -274,13 +286,15 @@ function Tags({
   const lesson = company ? lessonOf(company) : null;
   const placing = useAgency((s) => s.placing);
   const free = (key: Place) =>
-    typeof key === 'number' && !company?.buildings.some((one) => one.plot === key);
+    typeof key === 'number' &&
+    (key !== HEADLAND || placing === 'pad') &&
+    !company?.buildings.some((one) => one.plot === key);
   const asked = (key: Place) => (placing ? free(key) : lesson === 'hall' && key === HOME.hall);
   const working = (key: Place) =>
     !lesson && company?.buildings.some((one) => one.plot === key && one.works);
   const nameOf = ({ plot, kind }: PlotView) => {
     if (asked(plot)) return placing ? agencyText.build.spot : lessonText.hall.tag;
-    if (kind === null) return agencyText.empty;
+    if (kind === null) return plot === HEADLAND ? agencyText.headland : agencyText.empty;
     const works = company?.buildings.find((one) => one.plot === plot)?.works;
     const { name } = buildingText(kind);
     return works && company ? `${name}, ${agencyText.building(works.ready - company.day)}` : name;

@@ -69,7 +69,7 @@ export class LaunchView {
   readonly camera = new PerspectiveCamera(40, 1, 1, 700000);
   readonly launcher: Launcher;
   readonly planet: Planet;
-  readonly #noise = createNoise();
+  readonly noise = createNoise();
   readonly #world: World;
   /** The rocket alone, drawn over the picture behind it. */
   readonly #front = new Scene();
@@ -83,7 +83,10 @@ export class LaunchView {
   #shots: readonly Shot[] = [];
   /** All views of a flight that goes well. */
   #whole: readonly Shot[] = [];
-  #mirror: Texture | null = null;
+  /** What shiny parts mirror in space. */
+  mirror: Texture | null = null;
+  /** The pictures of smoke and of the light on it, for other things that steam. */
+  smokePictures: { readonly a: Texture; readonly b: Texture } | null = null;
   #smokeTime = Number.NaN;
   /** The rocket already stands on its pad for the view of the land. */
   #resting = false;
@@ -97,8 +100,8 @@ export class LaunchView {
 
   constructor(world: World) {
     this.#world = world;
-    this.launcher = new Launcher(this.#noise);
-    this.planet = new Planet(this.#noise, LOOK_TEST_FLIGHT);
+    this.launcher = new Launcher(this.noise);
+    this.planet = new Planet(this.noise, LOOK_TEST_FLIGHT);
     this.#sun.castShadow = true;
     this.#sun.shadow.mapSize.set(2048, 2048);
     this.#sun.shadow.radius = 1.4;
@@ -220,6 +223,7 @@ export class LaunchView {
       this.#postcard.load(),
     ]);
     const light = { sun: this.#world.sunColor, sky: this.#world.skyColor };
+    this.smokePictures = { a, b };
     this.#smokePuffs = new Puffs(620 + MOST_CLOUDS, { a, b }, light);
     this.#smokePuffs.setFloor(PAD.level, 3);
     this.#smoke = new Smoke(this.#smokePuffs);
@@ -293,7 +297,7 @@ export class LaunchView {
     planet.height = 1080;
     planet.width = Math.round(1080 * aspect);
     planet.stars = 0.3;
-    this.#postcard.draw(gl, this.#photoCamera, planet, this.#mirror, order, aspect);
+    this.#postcard.draw(gl, this.#photoCamera, planet, this.mirror, order, aspect);
     planet.stars = 1;
     [planet.width, planet.height] = [width, height];
   }
@@ -507,7 +511,7 @@ export class LaunchView {
       // The planet sends light up from below.
       this.#sky.color.setRGB(0.05, 0.07, 0.1);
       this.#sky.groundColor.setRGB(0.55, 0.8, 1.15).multiplyScalar(2.4 * Math.max(sun.y, 0.08));
-      this.#front.environment = this.#mirror;
+      this.#front.environment = this.mirror;
     } else {
       daylight(sun.y, this.#sun.color, this.#sky.color);
       // High up the Sun rises earlier than on the ground.
@@ -562,7 +566,7 @@ export class LaunchView {
           uniforms: {
             sun: { value: sun.lengthSq() ? sun : new Vector3(0.8, 0.5, 0.2).normalize() },
             dip: { value: 0.3 },
-            noiseMap: { value: this.#noise },
+            noiseMap: { value: this.noise },
           },
           vertexShader:
             'varying vec3 direction; void main() { direction = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
@@ -572,7 +576,7 @@ export class LaunchView {
       ),
     );
     const maker = new PMREMGenerator(gl);
-    this.#mirror = maker.fromScene(scene, 0, 0.1, 100, { size: 256 }).texture;
+    this.mirror = maker.fromScene(scene, 0, 0.1, 100, { size: 256 }).texture;
     maker.dispose();
   }
 }

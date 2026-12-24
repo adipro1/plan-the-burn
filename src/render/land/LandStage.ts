@@ -8,12 +8,17 @@ import {
   WebGLRenderer,
 } from 'three';
 import { PARTS } from '../../data/company/parts.ts';
-import { HOME, LAND, PAD, PLOTS } from '../../data/land.ts';
-import { type Place, flightNow, snapshots, useLand } from '../../state/landStore.ts';
+import { HEADLAND } from '../../data/company/buildings.ts';
+import { HOME, LAND, OWN_PAD, PAD, PLOTS, placeOf } from '../../data/land.ts';
+import type { RocketReport } from '../../game/company/rocket/hangar.ts';
+import { type Place, flightNow, ownNow, snapshots, useLand } from '../../state/landStore.ts';
 import { ChipClock, FrameMeter, Governor, STEPS } from './FrameMeter.ts';
 import { type Fate, QUIET } from './fate.ts';
 import type { HallShown } from './HallCraft.ts';
 import { Labels } from './Labels.ts';
+import type { Livery } from '../rocket/looks.ts';
+import type { Own } from './own/Own.ts';
+import type { PadView, RocketOnLand } from './own/OwnPad.ts';
 import { LaunchView } from './LaunchView.ts';
 import type { PhotoOrder } from './Postcard.ts';
 import { CALM_MORNING } from './weather.ts';
@@ -138,8 +143,12 @@ export class LandStage {
   }
   /** The part of a plot that the pointer can hit. */
   #box(plot: number, wide: number, high: number, deep: number): void {
-    const [x, z] = PLOTS[plot] ?? [0, 0];
-    this.#boxes.set(plot, box(x, this.#world.plotHeight(plot), z, wide, high, deep));
+    const [x, z] = placeOf(plot);
+    this.#boxes.set(plot, box(x, this.#heightOf(plot), z, wide, high, deep));
+  }
+
+  #heightOf(plot: number): number {
+    return plot === HEADLAND ? this.#world.heightAt(...OWN_PAD.at) : this.#world.plotHeight(plot);
   }
 
   goToWorkshop(on: boolean, room: Room = this.workshop): void {
@@ -431,13 +440,136 @@ export class LandStage {
       this.#world.sell(sale.plot);
       this.#watchFarewell(sale.plot);
     }
-    this.#world.showPlots(plots);
+    // The headland is no plot. What stands on it is loaded only when it is needed.
+    this.#world.showPlots(plots.filter(({ plot }) => plot !== HEADLAND));
+    const pad = plots.find(({ plot, kind }) => plot === HEADLAND && kind === 'pad');
+    this.#showPad(pad ? { level: pad.level, stage: pad.stage, larger: pad.larger ?? false } : null);
     for (const { plot, kind, level } of plots) {
+      if (plot === HEADLAND) {
+        this.#box(plot, OWN_PAD.size[0] / 2, kind ? 14 : 1.5, OWN_PAD.size[1] / 2);
+        continue;
+      }
       const high =
         kind === null ? 1.5 : level === 0 || level > 1 ? 14 : kind === 'station' ? 18 : 11;
       this.#box(plot, kind === null ? 28 : level > 1 ? 22 : 15, high, kind ? 11 : 19);
     }
     if (ready) this.#admire(ready.plot);
+  }
+
+  #own: Own | null = null;
+  #ownLoads: Promise<Own | null> | null = null;
+  #padView: PadView | null = null;
+  #ownRocket: RocketOnLand | null = null;
+
+  /** Fetches the pad and the film of own rockets. Later calls get the same ones. */
+  #loadOwn(): Promise<Own | null> {
+    this.#ownLoads ??= import('./own/Own.ts')
+      .then(async ({ loadOwn }) => {
+        this.#own = await loadOwn(this.#world, this.#launch);
+        this.#dressPad();
+        return this.#own;
+      })
+      .catch((error: unknown) => {
+        // Without it the game goes on, and the next try can work.
+        console.error(error);
+        this.#ownLoads = null;
+        return null;
+      });
+    return this.#ownLoads;
+  }
+
+  #showPad(pad: PadView | null): void {
+    this.#padView = pad;
+    if (pad && !this.#own) void this.#loadOwn();
+    else this.#dressPad();
+  }
+
+  /** The player's own rocket on its way to the pad, or on it. Null when there is none. */
+  showOwnRocket(rocket: RocketOnLand | null): void {
+    this.#ownRocket = rocket;
+    this.#dressPad();
+  }
+
+  #dressPad(): void {
+    const own = this.#own;
+    if (!own || this.#playing) return;
+    own.pad.show(this.#padView);
+    this.#world.makeRoom(this.#padView ? own.needsRoom : null);
+    own.pad.showRocket(this.#padView?.level ? this.#ownRocket : null);
+  }
+
+  /** The film of an own rocket is running, or its last picture stands behind the result. */
+  #playing = false;
+  /** Views that are still drawn once behind the dark, so that nothing stutters later. */
+  #unseen: number[] = [];
+
+  /** Goes to the pad and shows the flight that this report tells about. */
+  async playOwn(report: RocketReport, livery: Livery): Promise<void> {
+    if (this.#playing || useLand.getState().mode !== 'land') return;
+    useLand.setState({ dark: true });
+    const [own] = await Promise.all([
+      this.#loadOwn(),
+      new Promise((resolve) => setTimeout(resolve, FADE * 1000)),
+    ]);
+    if (this.#ended) return;
+    if (!own) {
+      // Nobody has to miss the result because a file did not arrive.
+      useLand.setState({ dark: false, mode: 'done' });
+      return;
+    }
+    const { beats, lasts, lossAt, cutoff, opens } = own.film.prepare(report, livery);
+    this.#playing = true;
+    this.inWorkshop = this.workshop.on = false;
+    this.#unseen = beats.flatMap(({ start, lasts: long }) => [start + long * 0.75, start + 0.02]);
+    Object.assign(ownNow, { on: true, seconds: 0, t: -5, altitude: 0, speed: 0, beat: 'count' });
+    Object.assign(ownNow, { power: 0, lasts, lossAt, cutoff, opens, touches: own.film.touches });
+    useLand.setState({ mode: 'launch', place: null, caption: null });
+  }
+
+  /** To the moment that decides, or to the end. */
+  skipOwn(): void {
+    const film = this.#own?.film;
+    if (!film || !this.#playing) return;
+    this.#cut(() => {
+      ownNow.seconds = film.skipTo(ownNow.seconds);
+    });
+  }
+
+  #drawOwn(own: Own, seconds: number): void {
+    const { film } = own;
+    const { dark, mode } = useLand.getState();
+    const gl = this.#gl;
+    this.#world.setHour(this.#hour);
+    const warm = this.#unseen.pop();
+    const now =
+      warm ?? Math.min(ownNow.lasts, ownNow.seconds + (dark || mode !== 'launch' ? 0 : seconds));
+    const { beat, t, altitude, speed } = film.moment(now);
+    this.#screen.begin(gl, beat.space);
+    film.draw(
+      gl,
+      this.#camera,
+      now,
+      this.#clock,
+      this.#width / Math.max(this.#height, 1) || 16 / 9,
+    );
+    this.#screen.end(gl);
+    if (warm !== undefined) {
+      if (this.#unseen.length === 0) {
+        this.#clearAt = performance.now() + 300;
+        useLand.setState({ dark: false });
+      }
+      return;
+    }
+    Object.assign(ownNow, { seconds: now, t, altitude, speed, beat: beat.key });
+    ownNow.power = film.power;
+    if (now >= ownNow.lasts && mode === 'launch') {
+      useLand.setState({
+        mode: 'done',
+        launch: this.#meter.result(),
+        launchSlow: slowText(this.#meter),
+      });
+      this.#meter.clear();
+    }
   }
 
   /** Shows how the agency is doing: what has grown, who works and who comes to a launch. */
@@ -461,6 +593,8 @@ export class LandStage {
   /** Another agency comes: nothing of the last one stays, neither its things nor its party. */
   reset(): void {
     this.#another = true;
+    if (this.#playing) this.#own?.film.end();
+    this.#playing = ownNow.on = false;
     this.#admired = Number.NaN;
     this.#world.forget();
     this.#party = null;
@@ -569,8 +703,20 @@ export class LandStage {
   #viewOf(place: Place): View {
     if (place === 'pad') return PAD_VIEW;
     const { kind, level } = this.#plotAt(place);
-    const [x, z] = PLOTS[place] ?? [0, 0];
-    const y = this.#world.plotHeight(place);
+    const [x, z] = placeOf(place);
+    const y = this.#heightOf(place);
+    if (place === HEADLAND) {
+      // With the sea behind it. A rocket that stands there is worth a closer look.
+      const own = this.#own?.pad;
+      const near = this.#ownRocket !== null;
+      return view(
+        [x + 1, y + (own && near ? own.heart : 4), z - 2],
+        near ? 31 : 70,
+        -0.42,
+        0.17,
+        38,
+      );
+    }
     if (level > 0 && (kind === 'hall' || kind === 'office')) {
       const own = kind === 'hall' ? HALL : OFFICE;
       const [homeX, homeZ] = PLOTS[HOME[kind]] ?? [0, 0];
@@ -672,6 +818,12 @@ export class LandStage {
   /** Back to the land. `then` runs while the picture is still dark. */
   home(then?: () => void): void {
     this.#cut(() => {
+      if (this.#playing) {
+        this.#own?.film.end();
+        this.#playing = ownNow.on = false;
+        this.#dressPad();
+        this.#world.shadowsNow();
+      }
       this.#fresh = true;
       this.#morning = false;
       this.#clearAt = performance.now() + 1000;
@@ -705,6 +857,7 @@ export class LandStage {
     const seconds = Math.min(Math.max(ms, 0) / 1000, 0.1);
     const { mode, dark, look } = useLand.getState();
     const land = mode === 'land';
+    const own = this.#playing ? this.#own : null;
     // Whoever has asked for a photo or a copy of the land still gets it.
     const asked = this.#wanted !== null || this.#orders.length > 0;
     const rests = this.resting && mode !== 'launch' && !asked;
@@ -737,16 +890,24 @@ export class LandStage {
       this.#meter.clear();
     }
     if (!this.resting)
-      this.#meter.add(ms, land ? this.#landView() : `launch ${String(this.#shot + 1)}`);
+      this.#meter.add(
+        ms,
+        land ? this.#landView() : own ? `own ${ownNow.beat}` : `launch ${String(this.#shot + 1)}`,
+      );
     const [least, most] = look === 'smooth' ? [0, 2] : look === 'beautiful' ? [3, 4] : [0, 4];
     this.#detail[land ? 'land' : 'launch'].add(ms, least, most, this.#chip.ms);
     // During the launch the detail changes only where the view changes, so nobody sees it happen.
-    const shot = land ? -1 : this.#launch.shots.indexOf(this.#launch.shot(flightNow.t).shot);
+    const shot = own
+      ? own.film.beatAt(ownNow.seconds)
+      : land
+        ? -1
+        : this.#launch.shots.indexOf(this.#launch.shot(flightNow.t).shot);
     if (land || shot !== this.#shot) this.#resize();
     this.#shot = shot;
-    if (this.#orders.length > 0 && !this.#room.on) this.#takePhoto();
+    if (this.#orders.length > 0 && !this.#room.on && !own) this.#takePhoto();
     this.#chip.begin();
-    if (land) this.#drawLand(seconds);
+    if (own) this.#drawOwn(own, seconds);
+    else if (land) this.#drawLand(seconds);
     else this.#drawLaunch(mode === 'launch' && !dark ? seconds : 0);
     this.#chip.end();
     this.#world.prepare(land ? 3 : 2);
@@ -871,6 +1032,14 @@ export class LandStage {
     this.#world.setHour(this.#hour);
     this.#aimShadows();
     this.#launch.rest(camera);
+    const pad = this.#own?.pad;
+    if (pad) {
+      pad.update(this.#clock, seconds, camera);
+      if (pad.changed) {
+        pad.changed = false;
+        this.#world.shadowsNow();
+      }
+    }
     this.#point(seconds);
     this.#world.update(
       gl,

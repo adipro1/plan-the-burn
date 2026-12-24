@@ -1,3 +1,5 @@
+import { HEADLAND } from './company/buildings.ts';
+
 /**
  * Where things stand on the player's land, m. x points east, z points south, y up from the sea.
  * The ground is drawn by `land/ground.py`, which uses the same numbers.
@@ -133,6 +135,31 @@ export const PLOTS: readonly (readonly [x: number, z: number])[] = [
   [44, -146],
   [-46, -146],
 ];
+/**
+ * The player's own launch pad, on the headland east of the guests' meadow: the middle of its slab.
+ * It is no plot, because nothing else can stand there.
+ */
+export const OWN_PAD = { at: [140, -186], size: [52, 40] } as const;
+/** The road from the hall to the pad, m. It begins on the road of the first plots. */
+export const OWN_ROAD: readonly (readonly [x: number, z: number])[] = [
+  [0.5, -36],
+  [2, -46],
+  [10, -56],
+  [26, -62],
+  [60, -64],
+  [90, -66],
+  [106, -76],
+  [112, -108],
+  [118, -140],
+  [130, -156],
+  [138, -167],
+  [139, -176],
+];
+
+/** The middle of a plot, also of the headland, which has a number of its own. */
+export const placeOf = (plot: number): readonly [x: number, z: number] =>
+  PLOTS[plot] ?? (plot === HEADLAND ? OWN_PAD.at : [0, 0]);
+
 /** The hall and the office were made for these plots, with paths and a car park around them. */
 export const HOME = { hall: 1, office: 2 } as const;
 

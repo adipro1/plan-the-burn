@@ -714,3 +714,88 @@
     animation: none;
   }
 }
+
+/* An own rocket passes the edge of space: the one line that everybody will tell others about. */
+.own-edge {
+  position: absolute;
+  top: 17%;
+  left: 50%;
+  display: grid;
+  justify-items: center;
+  translate: -50% 0;
+  color: #fff;
+  text-shadow: 0 2px 22px rgb(4 10 22 / 0.85);
+  animation: own-edge 0.7s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+.own-edge strong {
+  color: var(--foil);
+  font-size: 92px;
+  font-stretch: 120%;
+  font-weight: 850;
+  line-height: 1;
+}
+.own-edge span {
+  font-size: 26px;
+  font-weight: 700;
+}
+@keyframes own-edge {
+  from {
+    opacity: 0;
+    transform: translateY(26px) scale(0.94);
+  }
+}
+/* What came of it. There is no patch on this card, so it needs less room on top. */
+.own-result {
+  padding-top: 26px;
+}
+.own-height {
+  display: grid;
+  justify-items: center;
+  margin-top: 14px;
+  padding: 14px 14px 12px;
+  border-radius: 10px;
+  background: rgb(5 12 24 / 0.45);
+}
+.own-height span,
+.own-cause span {
+  color: var(--mist);
+  font-size: 14px;
+}
+.own-height strong {
+  font-size: 52px;
+  font-stretch: 115%;
+  font-weight: 800;
+  line-height: 1.05;
+}
+.own-height em {
+  margin-top: 4px;
+  padding: 3px 12px;
+  border-radius: 6px;
+  color: #1a1206;
+  background: var(--foil);
+  font-style: normal;
+  font-weight: 750;
+  animation: stamp 0.42s 0.35s cubic-bezier(0.5, 0, 0.9, 0.6) backwards;
+}
+.own-cause {
+  margin-top: 14px;
+}
+.own-cause > p + p {
+  display: grid;
+  gap: 1px;
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-left: 4px solid var(--foil);
+  border-radius: 4px 10px 10px 4px;
+  text-align: left;
+  background: rgb(5 12 24 / 0.45);
+}
+.own-cause b {
+  font-size: 18px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .own-edge,
+  .own-height em {
+    animation: none;
+  }
+}

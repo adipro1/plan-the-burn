@@ -2,11 +2,12 @@ import { useEffect } from 'react';
 import type { LandStage } from '../../render/land/LandStage.ts';
 import { IGNITION } from '../../render/land/Launcher.ts';
 import { useAgency } from '../../state/agencyStore.ts';
-import { flightNow, useLand } from '../../state/landStore.ts';
+import { flightNow, ownNow, useLand } from '../../state/landStore.ts';
 import { workshopNow } from '../workshop/place.ts';
 import { createAround } from './around.ts';
 import { audio, dropGroup, duck, fetchGroup, loadGroup, shot, wake } from './engine.ts';
 import { createFlightSound } from './flight.ts';
+import { createOwnSound } from './own.ts';
 import { type Moment, type Scene, sceneOf } from './mix.ts';
 import { createMusic } from './music.ts';
 import { newsOf } from './news.ts';
@@ -23,6 +24,7 @@ export function useSound(stage: LandStage | null): void {
     const music = createMusic();
     const land = createAround();
     const flight = createFlightSound(stage);
+    const own = createOwnSound();
     let partyUntil = 0;
     let flying = false;
     let quietSince = 0;
@@ -40,11 +42,11 @@ export function useSound(stage: LandStage | null): void {
         // Behind the title lies the land of the last game, but the title has its own music.
         company: agency.company !== null && agency.title === null,
         mode,
-        t: flightNow.t,
+        t: ownNow.on ? ownNow.t : flightNow.t,
         ignition: IGNITION,
-        boosterCutoff: events.boosterCutoff,
+        boosterCutoff: ownNow.on ? ownNow.cutoff : events.boosterCutoff,
         asking,
-        lost: flightNow.t > stage.launch.lossAt - 0.2,
+        lost: ownNow.on ? ownNow.t > ownNow.lossAt - 0.2 : flightNow.t > stage.launch.lossAt - 0.2,
         hour,
         workshop: workshopNow(agency) !== null || agency.screen === 'rocket',
         pages: agency.result !== null,
@@ -63,11 +65,22 @@ export function useSound(stage: LandStage | null): void {
       music.follow(scene);
       const building = agency.company?.buildings.some((one) => one.works !== null) ?? false;
       land.follow(scene, next.hour, flightMood === 'waiting', building);
-      if (mode !== 'land') flight.follow(mode);
-      else if (flying) flight.quiet(0.6);
+      if (ownNow.on) own.follow();
+      else if (mode !== 'land') flight.follow(mode);
+      else if (flying) {
+        flight.quiet(0.6);
+        own.quiet(0.6);
+      }
       flying = mode !== 'land';
       // Files come in when they are about to be needed, and their memory goes back afterwards.
-      const soon = flying || agency.launchDay !== null || agency.after !== null || next.pages;
+      const waits = agency.company?.hangar?.rocket?.stage === 'pad';
+      const soon =
+        waits ||
+        flying ||
+        agency.launchDay !== null ||
+        agency.own !== null ||
+        agency.after !== null ||
+        next.pages;
       if (soon) {
         void loadGroup('launch');
         void loadGroup('film');
@@ -125,6 +138,7 @@ export function useSound(stage: LandStage | null): void {
       clearTimeout(idle);
       music.stop();
       flight.quiet(0.1);
+      own.quiet(0.1);
       stopAgency();
       window.removeEventListener('pointerdown', wake);
       window.removeEventListener('keydown', wake);

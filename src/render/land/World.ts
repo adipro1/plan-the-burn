@@ -3,6 +3,8 @@ import {
   DirectionalLight,
   Group,
   HemisphereLight,
+  InstancedMesh,
+  Matrix4,
   Mesh,
   MeshBasicMaterial,
   type Object3D,
@@ -12,7 +14,7 @@ import {
   type WebGLRenderer,
 } from 'three';
 import { loadLandBuildings } from './Buildings.ts';
-import { PLOTS } from '../../data/land.ts';
+import { LAND, PLOTS } from '../../data/land.ts';
 import { createGround, groundHeights } from './Ground.ts';
 import type { Life } from '../../game/company/life.ts';
 import { LifeView, type Workplace, cutCars } from './Life.ts';
@@ -66,6 +68,9 @@ export class World {
   against = 0;
   #last = 0;
   #meadow: Meadow | null = null;
+  #plants: readonly InstancedMesh[] = [];
+  /** The height of the ground, m, once it is loaded. */
+  heightAt: (x: number, z: number) => number = () => LAND.level;
   #lit = '';
   /** The height of the Sun for which the reflections were made. */
   #mirrored = Number.NaN;
@@ -109,12 +114,14 @@ export class World {
     for (const vehicle of this.#movers.vehicles) detail.add(vehicle);
     const { plants, meadow } = createPlants(list, leaves, leafColors);
     this.#meadow = meadow;
+    this.#plants = plants;
     this.#site = new Site(buildings, land);
     this.#site.home('hall').add(this.hallCraft.group);
     this.#site.group.traverse((part) => {
       if (part instanceof Mesh) detail.add(part);
     });
     const height = groundHeights(grid);
+    this.heightAt = height;
     this.sale = new Sale(height, this.#ahead);
     this.life = new LifeView({
       height,
@@ -162,6 +169,39 @@ export class World {
   /** Draws only a share of the grass, for slower graphics chips. */
   setGrass(share: number): void {
     this.#meadow?.share(share);
+  }
+
+  /** Plants that had to go, with where they stood. */
+  #cut: { mesh: InstancedMesh; index: number; at: Matrix4 }[] = [];
+  /**
+   * Takes away every plant for which `inside` says so. `wide` is how far its leaves reach, m. Null
+   * brings all of them back.
+   */
+  makeRoom(inside: ((x: number, z: number, wide: number) => boolean) | null): void {
+    if (!inside === (this.#cut.length === 0)) return;
+    for (const { mesh, index, at } of this.#cut) {
+      mesh.setMatrixAt(index, at);
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+    this.#cut = [];
+    this.#fineOld = this.#wideOld = true;
+    if (!inside) return;
+    const look = (mesh: InstancedMesh, wide: number) => {
+      const list = mesh.instanceMatrix;
+      for (let index = 0; index < list.count; index++) {
+        const [x, z] = [list.array[index * 16 + 12] ?? 0, list.array[index * 16 + 14] ?? 0];
+        if (!inside(x, z, wide)) continue;
+        const at = new Matrix4();
+        mesh.getMatrixAt(index, at);
+        this.#cut.push({ mesh, index, at });
+        mesh.setMatrixAt(index, NOWHERE);
+        list.needsUpdate = true;
+      }
+    };
+    for (const mesh of this.#plants) look(mesh, 2.4);
+    this.#meadow?.group.traverse((patch) => {
+      if (patch instanceof InstancedMesh) look(patch, 0.2);
+    });
   }
 
   /** The hour of the day sets all light. */
@@ -474,4 +514,5 @@ const SITE_YARD = [1, 10.4] as const;
 /** The colour of the land as a whole. */
 const GROUND = new Color(0.17, 0.155, 0.115);
 const BOUNCE = new Color();
+const NOWHERE = new Matrix4().makeScale(0, 0, 0);
 const BEFORE = new Vector3();
