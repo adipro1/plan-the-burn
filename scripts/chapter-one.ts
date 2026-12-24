@@ -368,6 +368,7 @@ const supplierFor = (company: Company, needs: Needs, plan: Plan, style: Style): 
     works({ ...plan, suppliers }, needs, company),
   ) ?? 'standard';
 
+const favourites = new Map<string, Plan | null>();
 /** A design that works for a job: a proven one, or the one that this kind of player likes best. */
 function planFor(company: Company, mission: string, needs: Needs, style: Style): Plan | null {
   const lasting = findMission(mission).ownIncome !== null;
@@ -377,6 +378,9 @@ function planFor(company: Company, mission: string, needs: Needs, style: Style):
       works({ ...design, suppliers: supplierFor(company, needs, design, style) }, needs, company),
   );
   if (proven) return { body: proven.body, parts: proven.parts };
+  const question = JSON.stringify([needs, company.technologies, style.supplier, style.safety]);
+  const thought = favourites.get(question);
+  if (thought !== undefined) return thought;
   let best: Plan | null = null;
   let least = Infinity;
   let looked = 0;
@@ -391,6 +395,7 @@ function planFor(company: Company, mission: string, needs: Needs, style: Style):
     if (cost < least) [best, least] = [{ body, parts }, cost];
     if (++looked > 1500) break;
   }
+  favourites.set(question, best);
   return best;
 }
 
@@ -487,4 +492,4 @@ function report(games: number): void {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
-  report(Number(process.argv[2] ?? 300));
+  report(Number(process.argv[2] ?? 100));

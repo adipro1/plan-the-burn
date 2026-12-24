@@ -434,8 +434,13 @@ function withItem(plan: Plan, key: string): Plan {
   return spot === undefined ? plan : { ...plan, parts: { ...plan.parts, [spot]: key } };
 }
 
-const fitted = (plan: Plan): PartInfo[] =>
-  Object.values(plan.parts).flatMap((key) => PARTS[key] ?? []);
+const known = new WeakMap<Plan['parts'], readonly PartInfo[]>();
+/** Thousands of plans are compared at a time, and each is looked at many times. */
+function fitted({ parts }: Plan): readonly PartInfo[] {
+  const list = known.get(parts) ?? Object.values(parts).flatMap((key) => PARTS[key] ?? []);
+  known.set(parts, list);
+  return list;
+}
 
 const has = (plan: Plan, wanted: PartFunction): boolean =>
   fitted(plan).some((part) => part.function === wanted);
