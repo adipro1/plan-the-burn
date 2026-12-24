@@ -71,7 +71,7 @@
 }
 .rk-only {
   display: grid;
-  margin: 2px 2px 0;
+  margin: 7px 2px 0;
 }
 .rk-only span {
   color: var(--mist);

@@ -64,7 +64,7 @@ function outlineOf(shape: BufferGeometry): BufferGeometry {
  * meshes keep what they look like.
  */
 export function castSimply(piece: Object3D): void {
-  for (const one of [...piece.children]) {
+  for (const one of piece.children) {
     if (!(one instanceof Mesh) || !one.castShadow) continue;
     const mesh = one as Mesh<BufferGeometry, Material>;
     const { geometry } = mesh;

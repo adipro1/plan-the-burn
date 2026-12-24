@@ -7,9 +7,14 @@ import { engineRoom } from '../../src/game/company/rocket/design.ts';
 import type { RocketPlan } from '../../src/game/company/rocket/design.ts';
 import { hangarOf } from '../../src/game/company/rocket/hangar.ts';
 import type { RocketReport } from '../../src/game/company/rocket/hangar.ts';
-import { drawingOf, lookAtRocket, rocketParts } from '../../src/game/company/rocket/workshop.ts';
+import {
+  drawingOf,
+  lookAtRocket,
+  rocketParts,
+  tooHeavyForHall,
+} from '../../src/game/company/rocket/workshop.ts';
 import type { Company } from '../../src/game/company/state.ts';
-import { rocketText as text } from '../../src/text/rocket.ts';
+import { rocketRefusal, rocketText as text } from '../../src/text/rocket.ts';
 import { firstFlight, must, start } from './company-c-help.ts';
 
 const JOB = 'weather-balloon';
@@ -84,6 +89,38 @@ describe('the button that repairs a rocket', () => {
   });
 });
 
+const rocket = (count: number, tank: number): RocketPlan => ({
+  stages: [{ engine: 'wren', count, width: 'slim', tank }],
+  booster: null,
+  fins: true,
+  nose: 'test-nose',
+});
+
+describe('the first hall', () => {
+  it('is large enough for a rocket that reaches space', () => {
+    const { possible, problem, flight } = lookAtRocket(begun(), rocket(2, 1.8), JOB);
+    expect([possible, problem]).toEqual([true, null]);
+    expect(flight?.highest).toBeGreaterThan(100);
+  });
+
+  it('says why it cannot build a heavier one, shows its height, and knows a lighter one', () => {
+    const company = begun();
+    const look = lookAtRocket(company, rocket(4, 3), JOB);
+    expect(look.possible).toBe(false);
+    expect(look.blocked?.problem).toBe('hall-too-small');
+    expect(look.flight?.highest).toBeGreaterThan(500);
+    expect(look.fix).toEqual(rocket(2, 1.8));
+    expect(tooHeavyForHall(company, rocket(4, 3))).toBe(true);
+    expect(tooHeavyForHall(company, rocket(2, 1.8))).toBe(false);
+  });
+
+  it('points at the part that ends the problem, and still builds a bad rocket', () => {
+    const { look, possible } = lookAtRocket(begun(), { ...rocket(1, 0.8), fins: false }, null);
+    expect([look, possible]).toEqual(['fins', true]);
+    expect(lookAtRocket(begun(), rocket(1, 1.8), null).look).toBe('engine');
+  });
+});
+
 describe('the drawing board', () => {
   it('keeps what lies there, and starts anew with another name after a flight', () => {
     const company = begun();
@@ -123,7 +160,10 @@ describe('the words of the rocket workshop', () => {
     const keys = [...all(/problem: '([a-z-]+)'/g), ...all(/add\('([a-z-]+)'/g)];
     keys.push(...all(/^ {2}'?([a-z-]+)'?: '(?:fire|shake|test)-/gm));
     expect(keys.length).toBeGreaterThan(30);
-    for (const key of keys) expect(text.problems[key], key).toBeTruthy();
+    for (const key of keys) {
+      expect(text.problems[key], key).toBeTruthy();
+      expect(rocketRefusal(`rocket-${key}`), key).toBe(text.problems[key]);
+    }
   });
 
   it('has an order for every change', () => {

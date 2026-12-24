@@ -155,7 +155,7 @@ export class RocketKit {
 }
 
 /** Engines that stand close together hide most of each other and need fewer corners. */
-const QUALITY = { workshop: 1, pair: 0.7, cluster: 0.45, ring: 0.36, flight: 0.34 } as const;
+const QUALITY = { workshop: 1, pair: 0.7, cluster: 0.45, ring: 0.33, flight: 0.34 } as const;
 
 interface Work {
   /** Everything that decides how the piece looks. The same recipe is never cooked twice. */
