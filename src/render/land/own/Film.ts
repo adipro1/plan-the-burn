@@ -81,6 +81,9 @@ const FUMES = 96;
 export const TROUBLE_SIDE = 0.7;
 
 /** The film of an own rocket. Everything in it follows from the flight and the second that is shown. */
+/** Views in which only the payload is left. */
+const FAR: ReadonlySet<string> = new Set(['round', 'sunrise']);
+
 /** The job whose capsule comes back to the ground. */
 const HOMEWARD = 'there-and-back';
 
@@ -757,7 +760,9 @@ export class Film {
     cargo.visible = t > Math.min(apart.shell, apart.stiff) - 0.2;
     const since = Math.max(0, t - apart.release);
     cargo.position.set(0, Number(cargo.userData['foot']) + this.#floats(t), 0);
-    cargo.rotation.set(0, 0.6 + 0.03 * Math.min(since, 30), 0);
+    // A capsule turns its side to the camera, not its dark shield.
+    const side = this.#capsule && FAR.has(beat.key) ? -1.2 : 0;
+    cargo.rotation.set(0, 0.6 + 0.03 * Math.min(since, 30), side);
     const wide = beat.key === 'sunrise' ? 1 : beat.key === 'round' ? share * 1.5 - 0.1 : 0;
     openWings(this.#wings, (hinge) => wide * 2.4 - hinge * 0.55);
   }
@@ -1242,7 +1247,7 @@ export class Film {
     const { space } = moment.beat;
     const sun = this.#sunHere;
     // Over the dark side of the Earth there is nothing left to mirror.
-    const day = space ? 0.08 + 0.92 * smooth(-0.32, 0.12, sun.y) : 1;
+    const day = space ? 0.18 + 0.82 * smooth(-0.32, 0.12, sun.y) : 1;
     this.#front.environmentIntensity = day;
     if (space) {
       this.#sun.color

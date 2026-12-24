@@ -51,7 +51,7 @@ const why: Readonly<Record<string, string>> = {
   'weak-engine': 'This engine never got its full strength.',
   leak: 'A valve leaks. That fuel is missing later.',
   'stuck-joint': 'One bolt holds. The next engine cannot light.',
-  'stuck-fairing': 'One lock holds, and the nose stays shut.',
+  'stuck-fairing': 'One lock holds, and the nose opens only halfway.',
   drift: 'It lost its sense of direction.',
   air: 'Too fast, too low. The air was stronger.',
 };
@@ -62,7 +62,7 @@ const instead = {
   cutoff: 'Engine off. Now it coasts up.',
   drift: 'It believes that it is fast enough. It is not.',
   stray: 'It goes round the Earth, but not where it should.',
-  shut: 'In orbit, but the nose never opened.',
+  shut: 'In orbit, but the nose never came off.',
   end: 'It was too slow to stay up.',
   fall: 'It comes down again, very fast.',
 } as const;

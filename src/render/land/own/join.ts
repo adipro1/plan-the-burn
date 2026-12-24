@@ -1,5 +1,14 @@
-import { type BufferGeometry, type Material, Matrix4, Mesh, type Object3D } from 'three';
+import {
+  type BufferGeometry,
+  type Material,
+  Matrix4,
+  Mesh,
+  type Object3D,
+  type Sphere,
+} from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+const size = (one: Mesh) => (one.geometry.boundingSphere as Sphere | null)?.radius ?? 0;
 
 /**
  * Makes one mesh of everything that has the same material and moves together, so that a satellite
@@ -43,7 +52,6 @@ export function join(root: Object3D, hinges: readonly Object3D[]): BufferGeometr
       // Of a wing only its panel is large enough for a shadow that anybody would see.
       mesh.castShadow = parent === root;
       fresh.push(mesh);
-      const size = (one: Mesh) => (one.geometry.boundingSphere?.radius ?? 0) as number;
       shape.computeBoundingSphere();
       if (!largest || size(mesh) > size(largest)) largest = mesh;
     }

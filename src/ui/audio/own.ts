@@ -7,8 +7,25 @@ const ENGINES = ['roar', 'crackle', 'flame', 'deep'] as const;
 const WALLS: readonly string[] = ['button', 'after'];
 /** The camera flies along from here on, so less of the thunder reaches it. */
 const ALONG: readonly string[] = [
-  ...['beside', 'climb', 'cough', 'cutoff', 'thin', 'strap', 'split', 'jam', 'line', 'up', 'shell'],
-  ...['stiff', 'leak', 'proud', 'push', 'relight', 'stop', 'dry', 'rise'],
+  'beside',
+  'climb',
+  'cough',
+  'cutoff',
+  'thin',
+  'strap',
+  'split',
+  'jam',
+  'line',
+  'up',
+  'shell',
+  'stiff',
+  'leak',
+  'proud',
+  'push',
+  'relight',
+  'stop',
+  'dry',
+  'rise',
 ];
 /** Something lets go in these views, or should. */
 const PARTS: readonly string[] = ['part', 'strap', 'split', 'jam', 'shell', 'stiff', 'release'];
