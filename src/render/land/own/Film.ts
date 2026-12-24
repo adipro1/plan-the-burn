@@ -381,7 +381,7 @@ export class Film {
     this.#fires = [];
     this.film = null;
     pad.filming = false;
-    pad.arm = 0;
+    pad.arm = pad.water = 0;
     pad.showRocket(null);
     pad.changed = true;
     this.#world.openRoads(true);
@@ -500,6 +500,7 @@ export class Film {
       }
     }
     this.#trails = count;
+    const { half, trench } = this.#pad.size;
     // Out of both ends of the trench, as long as the fire reaches it.
     const [from, to] = film.cutoff < 30 && flight.end === 'no-liftoff' ? [-1.6, 4.4] : [-1.6, 3.6];
     for (let i = 0; i < STEAM; i++) {
@@ -510,9 +511,9 @@ export class Film {
       const turn = (random() - 0.5) * 0.7;
       this.#steam.set(
         [
-          side * (5.6 + random() * 2),
+          side * (half + 0.1 + random() * 2),
           0.5 + random() * 0.8,
-          (random() - 0.5) * 2.2,
+          (random() - 0.5) * trench * 1.5,
           side * speed * Math.cos(turn),
           speed * Math.sin(turn),
           from + (to - from) * ((i + wild) / STEAM),
@@ -659,6 +660,8 @@ export class Film {
     seen.power = this.#burn(moment, state, time, lost, front);
     this.#lose(gl, lost, camera, space);
     this.#pad.arm = smooth(-1.1, 0.5, t);
+    // Water in front of the fire, from just before it is lit until the rocket is gone.
+    this.#pad.water = smooth(-4.4, -2.9, t) * (1 - smooth(7, 10, t));
     this.#pad.update(time, 0.016, camera);
     this.#chute.show(down ? moment : null, film.opens, touchesAt(beat), time);
     this.#chute.group.position.copy(seen.at);

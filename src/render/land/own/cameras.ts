@@ -84,7 +84,9 @@ export function aimAt(key: BeatKey, camera: PerspectiveCamera, seen: Seen): void
       // A long rocket needs a wider lens, because the fence is close behind.
       const back = Math.min(1.75, big ** 0.6);
       EYE.set(foot.x + 6.6 * back, foot.y - 1.5, foot.z + 9.4 * back);
-      LOOK.set(foot.x - 0.5, foot.y + long * 0.34 + Math.max(0, at.y - foot.y) * 0.8, foot.z);
+      // At a long one the camera first watches the fire, and then looks up along it.
+      const up = mix(big > 2 ? 0.13 : 0.34, 0.34, ease(Math.min(1, share * 1.25)));
+      LOOK.set(foot.x - 0.5, foot.y + long * up + Math.max(0, at.y - foot.y) * 0.8, foot.z);
       put(camera, 40 * Math.min(1.6, big / back), 0.0022 * power, time);
       return;
     }

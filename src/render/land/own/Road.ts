@@ -109,6 +109,10 @@ export class Road {
     if (!view) return;
     const long = pad.rocket?.height ?? 5;
     const big = Math.max(1, long / 5.5);
+    // From a few steps further away a large rocket looks larger than from far off.
+    const back = 1 + (big - 1) * 0.42;
+    // Nobody walks inside of a booster.
+    const room = Math.max(0, pad.broad - 1.1);
     const fresh = index !== this.#view;
     this.#view = index;
     let fov = 40;
@@ -117,28 +121,33 @@ export class Road {
       pad.drive(view.from + (since * PACE) / pad.roadLong, PLACE, WAY);
       for (const [i, [side, ahead]] of WALKERS.entries()) {
         const far = ahead * big + 0.12 * Math.sin(time * 0.8 + i * 2.1);
-        const x = PLACE.x + WAY.x * far + WAY.z * side;
-        const z = PLACE.z + WAY.z * far - WAY.x * side;
+        const off = side + Math.sign(side) * (Math.abs(side) > 1 ? room : 0);
+        const x = PLACE.x + WAY.x * far + WAY.z * off;
+        const z = PLACE.z + WAY.z * far - WAY.x * off;
         this.#people.move(i, x, pad.ground(x, z), z, Math.atan2(-WAY.z, WAY.x), 1);
       }
       if (view.key === 'walk') {
         // Low beside the front, and it comes past.
         const ahead = mix(4.6, 0.6, ease(share)) * big;
-        const side = mix(5.2, 5.7, share) * Math.sqrt(big);
+        const side = mix(5.2, 5.7, share) + Math.min(2.6, (big - 1) * 0.8) + room;
         EYE.copy(PLACE).addScaledVector(WAY, ahead);
         EYE.x += WAY.z * side;
         EYE.z -= WAY.x * side;
         EYE.y = pad.ground(EYE.x, EYE.z) + 1.15;
         LOOK.copy(PLACE).addScaledVector(WAY, mix(0.4, -0.6, share) * big);
-        LOOK.y += 1.45;
+        LOOK.y += 1.45 + room * 0.5;
         fov = 46;
       } else {
         // From behind, with the pad and the sea in front of everybody.
-        const back = mix(10.4, 11.6, share) * big;
-        EYE.copy(PLACE).addScaledVector(WAY, -back);
-        EYE.x += WAY.z * 3.4;
-        EYE.z -= WAY.x * 3.4;
-        EYE.y = pad.ground(EYE.x, EYE.z) + mix(2.1, 3.3, share);
+        const behind = mix(10.4, 11.6, share) + (long - 5.5) * 0.62;
+        const [x, y, z] = [PLACE.x, PLACE.y, PLACE.z];
+        // A long rocket is longer than the bend of the road, and beside the road there are trees.
+        pad.along(-behind, EYE, WAY);
+        const side = big > 1.5 ? 2.2 : 3.4;
+        EYE.x += WAY.z * side;
+        EYE.z -= WAY.x * side;
+        EYE.y = pad.ground(EYE.x, EYE.z) + mix(2.1, 3.3, share) * Math.sqrt(back);
+        PLACE.set(x, y, z);
         LOOK.set(mix(PLACE.x, pad.foot.x, 0.45), PLACE.y + 3, mix(PLACE.z, pad.foot.z, 0.45));
         fov = 42;
       }
@@ -149,26 +158,32 @@ export class Road {
       pad.arm = view.key === 'raise' ? 1 : 1 - ease(Math.min(1, share * 1.5));
       const { middle, foot } = pad;
       const after = view.key === 'stands';
+      // A large podium reaches further to the front.
+      const clear = pad.size.half > 6 ? 1.6 : 0;
       if (fresh)
         this.#people.show(
           WATCHERS.map(([x, z, before, then]): Somebody => ({
-            at: [middle.x + x, middle.y, middle.z + z],
-            turn: Math.atan2(z - STAND.z, STAND.x - x),
+            at: [middle.x + x, middle.y, middle.z + z + clear],
+            turn: Math.atan2(z + clear - STAND.z, STAND.x - x),
             act: after ? then : before,
           })),
         );
       if (after) {
-        EYE.set(foot.x - mix(10.4, 9.6, share) * big, foot.y - 1.4, foot.z + 12.6 * big);
+        EYE.set(foot.x - mix(10.4, 9.6, share) * back, foot.y - 1.4, foot.z + 12.6 * back);
         LOOK.set(foot.x - 0.8, foot.y + long * 0.42, foot.z);
-        fov = 44;
+        fov = 44 + Math.min(8, (big - 1) * 2);
       } else {
         EYE.set(
-          foot.x + mix(10.6, 9.4, share) * big,
+          foot.x + mix(10.6, 9.4, share) * back,
           foot.y - 1.1,
-          foot.z + mix(8.6, 9.6, share) * big,
+          foot.z + mix(8.6, 9.6, share) * back,
         );
-        LOOK.set(foot.x - 0.4, foot.y + mix(0.4, long * 0.38, up), foot.z + mix(2.6, 0.6, up));
-        fov = 46;
+        LOOK.set(
+          foot.x - 0.4,
+          foot.y + mix(0.4, long * 0.38, up),
+          foot.z + mix(2.6 * back, 0.6, up),
+        );
+        fov = 46 + Math.min(12, (big - 1) * 3);
       }
     }
     pad.update(time, 0.016, camera);

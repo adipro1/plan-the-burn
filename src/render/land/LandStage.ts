@@ -447,7 +447,8 @@ export class LandStage {
     // The headland is no plot. What stands on it is loaded only when it is needed.
     this.#world.showPlots(plots.filter(({ plot }) => plot !== HEADLAND));
     const pad = plots.find(({ plot, kind }) => plot === HEADLAND && kind === 'pad');
-    this.#showPad(pad ? { level: pad.level, stage: pad.stage, larger: pad.larger ?? false } : null);
+    const stage = pad?.larger ? (pad.step ?? 1) : (pad?.stage ?? 0);
+    this.#showPad(pad ? { level: pad.level, stage, larger: pad.larger ?? false } : null);
     for (const { plot, kind, level } of plots) {
       if (plot === HEADLAND) {
         this.#box(plot, OWN_PAD.size[0] / 2, kind ? 14 : 1.5, OWN_PAD.size[1] / 2);
