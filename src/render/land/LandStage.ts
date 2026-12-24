@@ -279,13 +279,10 @@ export class LandStage {
     this.#resize();
     // So does the small copy of the land for the list of saved games.
     void this.copy(8, 8).catch(() => undefined);
+    // Behind the bar nobody minds waiting a little.
+    this.#world.prepareFirst(LOADING);
     this.#world.shadowsNow();
     this.#drawLand(0);
-    // Behind the bar nobody minds waiting a little.
-    this.#world.prepareAll();
-    const t0 = performance.now();
-    this.#world.prepare(LOADING);
-    console.log('PREP', performance.now() - t0, this.#world.busy);
     useLand.setState({ loaded: true, progress: 1 });
     this.#last = performance.now();
     this.#clearAt = this.#last + 1000;

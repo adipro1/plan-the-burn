@@ -24,6 +24,7 @@ import {
 } from './Neighbours.ts';
 import type { SaleView } from './Site.ts';
 import { detail } from './far.ts';
+import { upload } from './Upload.ts';
 import { makeOutdoor } from './outdoor.ts';
 
 /** The land of one neighbour, ready to be put on its plot. */
@@ -212,7 +213,8 @@ export class Sale {
   update(time: number): boolean {
     if (this.#farewell) return this.#farewell.update(time) ? false : this.end();
     if (this.#here) this.#here.flock?.update(time);
-    return this.#wanted !== null && this.#ready.has(this.#wanted.plot) && this.#settle();
+    if (!this.#wanted || !this.#ready.has(this.#wanted.plot) || upload.busy) return false;
+    return this.#settle();
   }
 }
 

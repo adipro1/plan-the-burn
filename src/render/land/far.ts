@@ -3,6 +3,7 @@ import {
   BufferAttribute,
   BufferGeometry,
   Color,
+  type InterleavedBufferAttribute,
   Mesh,
   MeshLambertMaterial,
   type MeshStandardMaterial,
@@ -124,6 +125,19 @@ export function farCopy(models: readonly Object3D[], cell: number): Mesh {
   return new Mesh(geometry, makeOutdoor(new MeshLambertMaterial({ vertexColors: true })));
 }
 
+/** Three numbers for each corner. Files pack them in other ways, and reading those is slow. */
+function flat(list: BufferAttribute | InterleavedBufferAttribute): ArrayLike<number> {
+  if (list instanceof BufferAttribute && list.itemSize === 3 && list.array instanceof Float32Array)
+    return list.array;
+  const out = new Float32Array(list.count * 3);
+  for (let i = 0; i < list.count; i++) {
+    out[i * 3] = list.getX(i);
+    out[i * 3 + 1] = list.getY(i);
+    out[i * 3 + 2] = list.getZ(i);
+  }
+  return out;
+}
+
 /** Sizes of the grids for models seen from further and further away, m. */
 const CELLS = [0.06, 0.15, 0.3] as const;
 
@@ -137,8 +151,9 @@ function* simpler(
   cell: number,
   apart = false,
 ): Steps<number[]> {
-  const place = geometry.getAttribute('position');
-  const paint = geometry.getAttribute('color') as BufferAttribute | undefined;
+  const place = flat(geometry.getAttribute('position'));
+  const colors = geometry.getAttribute('color') as BufferAttribute | undefined;
+  const paint = colors && flat(colors);
   // Limbs and paint of a person must not be mixed up, or the arms would stick to the body.
   const limbs = apart ? geometry.getAttribute('uv') : null;
   geometry.computeBoundingBox();
@@ -153,9 +168,9 @@ function* simpler(
     let [ux, uy, uz, vx, vy, vz] = [0, 0, 0, 0, 0, 0];
     for (let k = 0; k < 3; k++) {
       const corner = list[i + k] ?? 0;
-      const x = Math.round((place.getX(corner) - min.x) / cell);
-      const y = Math.round((place.getY(corner) - min.y) / cell);
-      const z = Math.round((place.getZ(corner) - min.z) / cell);
+      const x = Math.round(((place[corner * 3] ?? 0) - min.x) / cell);
+      const y = Math.round(((place[corner * 3 + 1] ?? 0) - min.y) / cell);
+      const z = Math.round(((place[corner * 3 + 2] ?? 0) - min.z) / cell);
       cells[k] = (x * 4096 + y) * 4096 + z;
       if (k === 0) [ux, uy, uz, vx, vy, vz] = [x, y, z, x, y, z];
       else if (k === 1) [ux, uy, uz] = [x - ux, y - uy, z - uz];
@@ -174,9 +189,9 @@ function* simpler(
       const tone = limbs
         ? Math.round(limbs.getX(corner)) * 16 + Math.round(limbs.getY(corner))
         : paint
-          ? Math.floor(paint.getX(corner) * 5.99) * 36 +
-            Math.floor(paint.getY(corner) * 5.99) * 6 +
-            Math.floor(paint.getZ(corner) * 5.99)
+          ? Math.floor((paint[corner * 3] ?? 0) * 5.99) * 36 +
+            Math.floor((paint[corner * 3 + 1] ?? 0) * 5.99) * 6 +
+            Math.floor((paint[corner * 3 + 2] ?? 0) * 5.99)
           : 0;
       const key = ((cells[k] ?? 0) * 6 + side) * 256 + Math.min(255, Math.max(0, tone));
       let id = known.get(key);
@@ -188,7 +203,7 @@ function* simpler(
     const least = Math.min(a, b, c);
     const most = Math.max(a, b, c);
     const name = (least * 262144 + (a + b + c - least - most)) * 262144 + most;
-    if (seen.has(name) && place.count < 131072) continue;
+    if (seen.has(name) && place.length < 393216) continue;
     seen.add(name);
     out.push(a, b, c);
   }

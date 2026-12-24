@@ -81,9 +81,33 @@ interface Light {
 const FOOT = 1.6;
 const UP = new Vector3(0, 1, 0);
 
+/** All that is needed of a shape, three numbers for each corner. */
+interface Corners {
+  readonly place: ArrayLike<number>;
+  readonly normal: ArrayLike<number>;
+  readonly index: ArrayLike<number> | null;
+}
+const cornersOf = (shape: BufferGeometry): Corners => ({
+  place: shape.getAttribute('position').array,
+  normal: shape.getAttribute('normal').array,
+  index: shape.index?.array ?? null,
+});
+
+/** Most blocks are plain boxes, so all of them are copies of this one. */
+const BOX = cornersOf(new BoxGeometry(1, 1, 1));
+function boxOf(x: number, y: number, z: number, w: number, h: number, d: number): Corners {
+  const place = new Float32Array(BOX.place);
+  for (let i = 0; i < place.length; i += 3) {
+    place[i] = (place[i] ?? 0) * w + x;
+    place[i + 1] = (place[i + 1] ?? 0) * h + y;
+    place[i + 2] = (place[i + 2] ?? 0) * d + z;
+  }
+  return { ...BOX, place };
+}
+
 /** One block that waits to be made: its shape, its look and where it goes. */
 interface Block {
-  readonly shape: BufferGeometry | (() => BufferGeometry);
+  readonly shape: BufferGeometry | (() => BufferGeometry | Corners);
   readonly look: Look;
   readonly open: number;
   readonly lamp: number;
@@ -127,7 +151,7 @@ export class Kit {
 
   /** Adds a shape, or a function that makes it later. */
   add(
-    shape: BufferGeometry | (() => BufferGeometry),
+    shape: BufferGeometry | (() => BufferGeometry | Corners),
     look: LookName,
     { open = 1, lamp = 0 }: Light = {},
   ): this {
@@ -145,7 +169,7 @@ export class Kit {
 
   /** A box that stands on `y`. */
   box([x, y, z]: Spot, [w, h, d]: Spot, look: LookName, light?: Light): this {
-    return this.add(() => new BoxGeometry(w, h, d).translate(x, y + h / 2, z), look, light);
+    return this.add(() => boxOf(x, y + h / 2, z, w, h, d), look, light);
   }
 
   /** A box that is turned around its own middle: `turn` around the upright, `lean` to the front. */
@@ -494,12 +518,13 @@ export class Kit {
   /** The same in small steps. `ends` learns after how many corners each block ends. */
   *steps(ends: number[] = []): Steps<BufferGeometry> {
     const chunks: { lists: Lists; corners: number }[] = [];
-    let made: { shape: BufferGeometry; block: Block; corners: number }[] = [];
+    let made: { shape: Corners; block: Block; corners: number }[] = [];
     let [waiting, all] = [0, 0];
     const blocks = this.#blocks.splice(0);
     for (const [i, block] of blocks.entries()) {
-      const shape = typeof block.shape === 'function' ? block.shape() : block.shape;
-      const corners = shape.index?.count ?? shape.getAttribute('position').count;
+      const own = typeof block.shape === 'function' ? block.shape() : block.shape;
+      const shape = own instanceof BufferGeometry ? cornersOf(own) : own;
+      const corners = shape.index?.length ?? shape.place.length / 3;
       made.push({ shape, block, corners });
       waiting += corners;
       ends.push((all += corners));
@@ -543,12 +568,9 @@ export function standing(shape: BufferGeometry, name: string): Mesh {
 }
 
 /** Writes the corners of a block, with everything that the material for small parts reads. */
-function paint(shape: BufferGeometry, block: Block, to: Lists, from: number): void {
+function paint({ place, normal, index }: Corners, block: Block, to: Lists, from: number): void {
   const { look, open, lamp, floor, size } = block;
   const m = block.at.elements;
-  const place = shape.getAttribute('position').array;
-  const normal = shape.getAttribute('normal').array;
-  const index = shape.index?.array;
   const count = index?.length ?? place.length / 3;
   PAINT.set(look.color);
   const [red, green, blue] = [PAINT.r, PAINT.g, PAINT.b].map(Math.sqrt) as [number, number, number];

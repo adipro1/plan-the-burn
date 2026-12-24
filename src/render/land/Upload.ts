@@ -5,6 +5,7 @@ import { BufferGeometry, Mesh, MeshBasicMaterial, Sphere } from 'three';
  * every picture, so that no picture has to wait for all of them.
  */
 class Upload {
+  #sent = false;
   readonly #waiting: BufferGeometry[] = [];
   /** Nothing is drawn of it, but Three.js hands its corners to the chip like those of others. */
   readonly carrier = new Mesh(new BufferGeometry(), new MeshBasicMaterial({ visible: false }));
@@ -24,8 +25,30 @@ class Upload {
     }
   }
 
+  /** Whether something is still on its way. */
+  get busy(): boolean {
+    return this.#waiting.length > 0;
+  }
+
+  /** All of it goes along with the next picture, which nobody sees. */
+  all(): void {
+    this.carrier.add(
+      ...this.#waiting.splice(0).map((part) => {
+        const mesh = new Mesh(part, this.carrier.material);
+        mesh.frustumCulled = false;
+        return mesh;
+      }),
+    );
+    this.carrier.visible = true;
+  }
+
   /** Before every picture: the next list goes along with it. */
   update(): void {
+    if (this.carrier.children.length > 0) {
+      if (this.#sent) this.carrier.clear();
+      this.#sent = !this.#sent;
+      return;
+    }
     const next = this.#waiting.shift();
     this.carrier.visible = next !== undefined;
     if (next) this.carrier.geometry = next;

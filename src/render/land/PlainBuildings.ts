@@ -847,6 +847,12 @@ const JIB: Recipe = ['jib', jib];
 const DOOR: Recipe = ['roller', roller];
 const TABLE: Recipe = ['shaken', shaken];
 
+/** The first picture of the works is seen as soon as the player asks for a larger building. */
+export function* prepareWorks(kind: BuildingKind, level: number): Steps {
+  yield* soon(JIB);
+  yield* soon(worksRecipe(kind, level, 1));
+}
+
 /** Makes the pictures of the works, and what the builders will have finished, before it is seen. */
 export function* prepareLevel(kind: BuildingKind, level: number): Steps {
   yield* soon(JIB);

@@ -24,7 +24,7 @@ import { detail } from './far.ts';
 import { HallCraft, type HallShown, clearStand } from './HallCraft.ts';
 import { Placing } from './Placing.ts';
 import { Ahead } from './Ahead.ts';
-import { prepareLevel } from './PlainBuildings.ts';
+import { prepareLevel, prepareWorks } from './PlainBuildings.ts';
 import { type PlotView, type SaleView, Site } from './Site.ts';
 import { Sale } from './Sale.ts';
 import { worksPlace } from './Works.ts';
@@ -217,6 +217,7 @@ export class World {
     this.#plots = plots;
     for (const { kind, level, stage, larger } of plots)
       if (kind && (larger || stage > 0)) this.#ahead.add(prepareLevel(kind, level + 1));
+      else if (kind && level > 0 && level < MOST_LEVELS) this.#ahead.add(prepareWorks(kind, level));
     this.life?.setChimneys(site.chimneys);
     if (this.#living) this.showLife(this.#living);
     const grown = site.finished;
@@ -273,14 +274,12 @@ export class World {
 
   /** Models that will be needed soon, made in quiet moments. */
   readonly #ahead = new Ahead();
-  /** Everything that can be built next in any game, and the land of the first neighbours. */
-  prepareAll(): void {
-    for (const level of [1, 2])
-      for (const kind of KINDS) this.#ahead.add(prepareLevel(kind, level));
+  /** Whatever any game can need soon: a first building of every kind, and the first neighbours. */
+  prepareFirst(time: number): void {
+    for (const kind of KINDS) this.#ahead.add(prepareLevel(kind, 1));
     this.sale?.prepareFirst();
-  }
-  get busy() {
-    return this.#ahead.busy;
+    this.#ahead.run(time);
+    upload.all();
   }
   /** Goes on with them for about so long, ms. */
   prepare(quiet: number): void {
@@ -467,6 +466,8 @@ function shineOfLamps(part: Object3D): void {
   if (material instanceof MeshBasicMaterial && material.color.r > 1) addGlow(material);
 }
 
+/** How large a building can become. */
+const MOST_LEVELS = 3;
 const KINDS = ['lab', 'tests', 'hall', 'office', 'warehouse', 'control', 'station'] as const;
 /** Where people work in front of a new building, around the middle of its plot, m. */
 const SITE_YARD = [1, 10.4] as const;
