@@ -73,14 +73,14 @@ describe('a skip', () => {
   });
 
   it('comes back when something interrupts it at once, but not when the player does', () => {
-    const letter: Notice = { id: 1e6, day: 2, kind: 'tax-letter', values: {}, stop: true };
+    const letter: Notice = { id: 1e6, day: 2, kind: 'deadline-missed', values: {}, stop: true };
     play(waiting(50));
     skipAhead();
     vi.advanceTimersByTime(50);
     useAgency.setState({ company: { ...now().company!, notices: [letter] } });
     vi.advanceTimersByTime(50);
     expect(now().skipTo).toBeNull();
-    expect(alertOf(now())?.kind).toBe('tax-letter');
+    expect(alertOf(now())?.kind).toBe('deadline-missed');
     expect(now().company!.skips).toBe(SKIPS.most);
 
     for (const interrupt of [() => runTime(false), () => open('jobs')]) {

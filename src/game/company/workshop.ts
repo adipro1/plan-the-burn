@@ -1,4 +1,5 @@
 import { BODIES, BUILT_IN } from '../../data/company/bodies.ts';
+import { PERKS } from '../../data/company/buildings.ts';
 import { EFFECTS } from '../../data/company/extras.ts';
 import { FAULTS } from '../../data/company/faults.ts';
 import type { FaultInfo } from '../../data/company/faults.ts';
@@ -21,6 +22,7 @@ import type {
   Company,
   Craft,
   Difficulty,
+  Level,
   Risk,
   StockItem,
   Supplier,
@@ -253,46 +255,73 @@ export function buildDays(company: Company, design: Plan): number {
   );
 }
 
+/** A satellite that wants to get onto the bench. `id` is null for one that nobody has ordered yet. */
+interface Queued {
+  readonly id: number | null;
+  /** Day on which its parts are there. */
+  readonly from: number;
+  readonly due: number;
+  /** Days on the bench. */
+  readonly days: number;
+}
+
 /**
- * Day on which a satellite that is ordered today comes out of the hall, if nothing is delayed. What
- * is in the making already keeps the hall busy, and the nearest deadline goes first.
+ * Days on which the satellites come out of the hall, if nothing is delayed. What is on the benches
+ * already keeps them busy, the nearest deadline goes first, and the benches of a larger hall count
+ * from the day on which the builders have finished it.
  */
-export function readyDay(
-  company: Company,
-  plan: Plan,
-  deliveryDays: number,
-  deadline: number | null,
-): number {
-  const { day, crafts } = company;
+export function hallPlan(company: Company, more?: Queued): Map<number | null, number> {
+  const { day, crafts, buildings } = company;
+  const out = new Map<number | null, number>();
   const halls = Array.from({ length: Math.max(1, benches(company)) }, () => day);
-  const inHall = crafts.filter(({ stage }) => stage === 'assembly');
-  inHall.forEach(({ until }, i) => (halls[i % halls.length] = Math.max(day, until ?? day)));
-  let queue = [
+  crafts
+    .filter(({ stage }) => stage === 'assembly')
+    .forEach(({ id, until }, i) => {
+      out.set(id, until ?? day);
+      halls[i % halls.length] = Math.max(day, until ?? day);
+    });
+  for (const { kind, level, works: larger } of buildings)
+    if (kind === 'hall' && larger && level > 0) {
+      const now = PERKS.hall[level as Level].crafts;
+      for (let i = now; i < PERKS.hall[larger.level].crafts; i++) halls.push(larger.ready);
+    }
+  let queue: Queued[] = [
     ...crafts
       .filter(({ stage }) => stage === 'parts')
       .map((craft) => ({
-        own: false,
+        id: craft.id,
         from: craft.until ?? day,
         due: dueOf(company, craft),
         days: assemblyDays(company, craft),
       })),
-    {
-      own: true,
-      from: day + deliveryDays,
-      due: deadline ?? Infinity,
-      days: buildDays(company, plan),
-    },
+    ...(more ? [more] : []),
   ];
   while (queue.length > 0) {
     const free = halls.indexOf(Math.min(...halls));
     const now = Math.max(halls[free] ?? day, Math.min(...queue.map(({ from }) => from)));
     const [next] = queue.filter(({ from }) => from <= now).toSorted((a, b) => sooner(a.due, b.due));
     if (!next) break;
-    if (next.own) return now + next.days;
     halls[free] = now + next.days;
+    out.set(next.id, now + next.days);
     queue = queue.filter((one) => one !== next);
   }
-  return day;
+  return out;
+}
+
+/** Day on which a satellite that is ordered today comes out of the hall, if nothing is delayed. */
+export function readyDay(
+  company: Company,
+  plan: Plan,
+  deliveryDays: number,
+  deadline: number | null,
+): number {
+  const own = {
+    id: null,
+    from: company.day + deliveryDays,
+    due: deadline ?? Infinity,
+    days: buildDays(company, plan),
+  };
+  return hallPlan(company, own).get(null) ?? company.day;
 }
 
 const pace = (company: Company, team: TeamName) =>

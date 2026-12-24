@@ -1,3 +1,4 @@
+import { PERKS } from '../../data/company/buildings.ts';
 import { LAST_CHAPTER, TECHNOLOGIES } from '../../data/company/technologies.ts';
 import type { Technology } from '../../data/company/technologies.ts';
 import { cancel, schedule, tell } from './engine.ts';
@@ -96,6 +97,32 @@ export function daysLeft(company: Company, technology: string): number | null {
   const daily = dailyWork(company, runningProjects(company).length);
   if (!project || daily <= 0) return null;
   return Math.max(1, Math.ceil((project.needed - project.done) / daily));
+}
+
+/**
+ * The last day of every running project if nothing changes, the first one first. Whoever is left
+ * gets the whole team, and a larger lab counts from the day on which it is finished.
+ */
+export function researchEnds(company: Company): { technology: string; day: number }[] {
+  const running = runningProjects(company).map(({ technology, done, needed }) => ({
+    technology,
+    left: needed - done,
+  }));
+  const larger = company.buildings.find(({ kind, works }) => kind === 'lab' && works)?.works;
+  const now = perk(company, 'lab')?.pace ?? 1;
+  const later = larger ? Math.max(now, PERKS.lab[larger.level].pace) : now;
+  const work = DAILY_WORK * strength(company, 'research');
+  const ends: { technology: string; day: number }[] = [];
+  if (work <= 0) return ends;
+  let left = running;
+  for (let day = company.day + 1; left.length > 0; day++) {
+    const pace = larger && day > larger.ready ? later : now;
+    const share = (work * pace) / left.length;
+    for (const one of left) one.left -= share;
+    for (const { technology, left: rest } of left) if (rest <= 0) ends.push({ technology, day });
+    left = left.filter((one) => one.left > 0);
+  }
+  return ends;
 }
 
 /**
