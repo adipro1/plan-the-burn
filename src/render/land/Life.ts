@@ -19,7 +19,8 @@ import { LAND, LIFE_SPOTS, MEADOW, PLOTS } from '../../data/land.ts';
 import { GROWTH, type Growth, type Life } from '../../game/company/life.ts';
 import type { FlightMood } from '../../state/landStore.ts';
 import { cloth, flagsLow, lampOutside } from './Buildings.ts';
-import { letGo, meshOf } from './Kit.ts';
+import { type Ahead, type Steps, finish } from './Ahead.ts';
+import { letGo, meshOf, standing } from './Kit.ts';
 import { LifePeople, MOODS, type Somebody, lightPeople, setCrowd } from './LifePeople.ts';
 import {
   BLIMP_HEIGHT,
@@ -34,6 +35,7 @@ import {
   lifeProps,
 } from './LifeProps.ts';
 import { detail } from './far.ts';
+import { upload } from './Upload.ts';
 import { LifeShow } from './LifeShow.ts';
 import { makeOutdoor, outdoor } from './outdoor.ts';
 import { createRandom } from '../../sim/rng.ts';
@@ -167,29 +169,14 @@ export class LifeView {
   #build(): void {
     const life = this.#life;
     if (!life) return;
-    const has = (name: Growth) => life.grown.includes(name);
     const shown = [life.grown.length, life.wreck, life.cars, life.bicycles].join(' ');
     if (shown !== this.#shown) {
+      // Things of another game must not stay until the new ones are ready.
+      if (life.grown.length < this.#stands) this.#clearProps();
       this.#shown = shown;
-      if (this.#props) {
-        detail.remove(this.#props);
-        letGo(this.#props);
-      }
-      this.#props = meshOf(lifeProps(life), 'life');
-      if (this.#props) {
-        this.group.add(this.#props);
-        detail.add(this.#props);
-      }
-      if (this.#flags) letGo(this.#flags);
-      this.#flags = flagMesh(life);
-      if (this.#flags) this.group.add(this.#flags);
-      if (this.#poles) letGo(this.#poles);
-      this.#poles = meshOf(flagPoles(life), 'flag poles');
-      if (this.#poles) this.group.add(this.#poles);
-      this.#board.visible = has('wall');
-      this.#dish.visible = has('dish');
-      this.#blimp.visible = has('blimp');
-      this.changed = true;
+      const steps = this.#grow(life, shown);
+      if (this.ahead) this.ahead.add(steps);
+      else finish(steps);
     }
     const party = this.#party === 'win';
     const lit = `${String(life.grown.length)} ${String(party)}`;
@@ -224,6 +211,46 @@ export class LifeView {
       this.#peopleFor = working;
       this.#crew.show(this.#crewPeople(life));
     }
+  }
+
+  /** Once the game runs, new things are made in small steps with this. */
+  ahead: Ahead | null = null;
+  /** How many things have come to the land that is shown. */
+  #stands = 0;
+
+  *#grow(life: Life, shown: string): Steps {
+    const kit = lifeProps(life);
+    const shape = kit.empty ? null : yield* kit.steps();
+    if (shape && detail.worth(shape)) yield* detail.prepare(shape);
+    if (shape && this.ahead) {
+      // One list of its corners goes to the chip with every picture.
+      upload.add(shape);
+      for (let k = 0; k <= Object.keys(shape.attributes).length; k++) yield 'wait';
+    }
+    // The next change has come in the meantime.
+    if (shown !== this.#shown) return;
+    this.#clearProps();
+    this.#stands = life.grown.length;
+    if (shape) {
+      this.#props = standing(shape, 'life');
+      this.group.add(this.#props);
+      detail.add(this.#props);
+    }
+    this.#flags = flagMesh(life);
+    if (this.#flags) this.group.add(this.#flags);
+    this.#poles = meshOf(flagPoles(life), 'flag poles');
+    if (this.#poles) this.group.add(this.#poles);
+    const has = (name: Growth) => life.grown.includes(name);
+    this.#board.visible = has('wall');
+    this.#dish.visible = has('dish');
+    this.#blimp.visible = has('blimp');
+    this.changed = true;
+  }
+
+  #clearProps(): void {
+    if (this.#props) detail.remove(this.#props);
+    for (const mesh of [this.#props, this.#flags, this.#poles]) if (mesh) letGo(mesh);
+    this.#props = this.#flags = this.#poles = null;
   }
 
   #parkCars(own: number): Mesh | null {
@@ -604,7 +631,10 @@ function flagMesh(life: Life): Mesh | null {
 
 function bulbMesh(life: Life, party: boolean): Mesh | null {
   const one = new IcosahedronGeometry(party ? 0.08 : 0.055, 0);
-  const parts = bulbs(life, party).map(([x, y, z]) => one.clone().translate(x, y, z));
+  // A clone of a ball would work out the whole ball again. This only copies its corners.
+  const parts = bulbs(life, party).map(([x, y, z]) =>
+    new BufferGeometry().copy(one).translate(x, y, z),
+  );
   return parts.length > 0 ? new Mesh(mergeGeometries(parts), lampOutside()) : null;
 }
 

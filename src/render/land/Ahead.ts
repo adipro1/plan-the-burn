@@ -1,5 +1,8 @@
-/** Work in small steps: it stops wherever it yields, and goes on in a later picture. */
-export type Steps<Result = void> = Generator<void, Result, void>;
+/**
+ * Work in small steps: it may stop wherever it yields and go on in a later picture. Where it yields
+ * 'wait' it always does.
+ */
+export type Steps<Result = void> = Generator<'wait' | undefined, Result, void>;
 
 /** Does all of it at once. */
 export function finish<Result>(steps: Steps<Result>): Result {
@@ -25,7 +28,8 @@ export class Ahead {
   run(time: number): void {
     const until = performance.now() + time;
     for (let steps = this.#work[0]; steps; steps = this.#work[0]) {
-      while (!steps.next().done) if (performance.now() >= until) return;
+      for (let next = steps.next(); !next.done; next = steps.next())
+        if (next.value === 'wait' || performance.now() >= until) return;
       this.#work.shift();
     }
   }

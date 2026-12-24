@@ -38,6 +38,9 @@ export const FAREWELL = {
   sheep: 5.8,
 } as const;
 
+/** The shadows of the leaving things are drawn again at most this often, s. */
+const SHADOWS_EVERY = 0.3;
+
 const share = (time: number, [from, to]: readonly [number, number]) =>
   Math.min(1, Math.max(0, (time - from) / (to - from)));
 const soft = (x: number) => x * x * (3 - 2 * x);
@@ -61,6 +64,11 @@ export class Farewell {
   #dusted = false;
   /** True for one picture: dust rises along the fence. */
   dust = false;
+  /** True for one picture: shadows have to be drawn again, because something has left them. */
+  shadows = false;
+  /** Shadows of things that are gone still lie there, since when they were drawn, s. */
+  #stale = false;
+  #drawn = Number.NEGATIVE_INFINITY;
   /** How far the meadow has become a plot, and how far the flag is up, from 0 to 1. */
   mown = 0;
   flag = 0;
@@ -102,6 +110,7 @@ export class Farewell {
     for (const [i, { mesh, piece, at }] of this.#pieces.entries()) {
       if (i < 2) {
         const down = soft(share(t, FAREWELL.fence));
+        this.#shade(mesh, down < 0.3);
         mesh.position.y = -2.4 * down;
         mesh.visible = down < 1;
         if (i === 1) {
@@ -116,6 +125,8 @@ export class Farewell {
         continue;
       }
       const s = share(t, [at, at + FAREWELL.jump]);
+      // Whatever has left the ground throws no shadow any more.
+      this.#shade(mesh, s < 0.3);
       // It crouches, jumps, and is gone at the top.
       const crouch = s < 0.3 ? Math.sin((s / 0.3) * Math.PI) * 0.14 : 0;
       const up = Math.max(0, (s - 0.3) / 0.7);
@@ -142,7 +153,16 @@ export class Farewell {
     this.flag = share(t, FAREWELL.flag);
     this.dust = !this.#dusted && t >= FAREWELL.fence[0];
     if (this.dust) this.#dusted = true;
+    // All shadows are drawn again each time, so this happens only now and then.
+    this.shadows = this.#stale && t - this.#drawn >= SHADOWS_EVERY;
+    if (this.shadows) [this.#stale, this.#drawn] = [false, t];
     return t < end;
+  }
+
+  #shade(mesh: Mesh, on: boolean): void {
+    if (mesh.castShadow === on) return;
+    mesh.castShadow = on;
+    this.#stale = true;
   }
 
   /** Everything is put back as it was before, because the same things are used again. */

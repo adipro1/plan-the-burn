@@ -24,10 +24,11 @@ import { detail } from './far.ts';
 import { HallCraft, type HallShown, clearStand } from './HallCraft.ts';
 import { Placing } from './Placing.ts';
 import { Ahead } from './Ahead.ts';
-import { prepareLevel } from './PlainBuildings.ts';
+import { prepareLevel, prepareWorks } from './PlainBuildings.ts';
 import { type PlotView, type SaleView, Site } from './Site.ts';
 import { Sale } from './Sale.ts';
 import { worksPlace } from './Works.ts';
+import { upload } from './Upload.ts';
 import { Sky } from './Sky.ts';
 import { daylight, lightFrom, sunAt } from './light.ts';
 import { loadData, loadModel, loadPicture } from './load.ts';
@@ -143,7 +144,7 @@ export class World {
       (plot) => site.height(plot),
       (kind) => site.home(kind),
     );
-    this.land.add(this.placing.group);
+    this.land.add(this.placing.group, upload.carrier);
     this.land.traverse(shineOfLamps);
     for (const [light, pixels] of [
       [this.#sun, FINE_PIXELS],
@@ -216,6 +217,7 @@ export class World {
     this.#plots = plots;
     for (const { kind, level, stage, larger } of plots)
       if (kind && (larger || stage > 0)) this.#ahead.add(prepareLevel(kind, level + 1));
+      else if (kind && level > 0 && level < MOST_LEVELS) this.#ahead.add(prepareWorks(kind, level));
     this.life?.setChimneys(site.chimneys);
     if (this.#living) this.showLife(this.#living);
     const grown = site.finished;
@@ -272,6 +274,14 @@ export class World {
 
   /** Models that will be needed soon, made in quiet moments. */
   readonly #ahead = new Ahead();
+  /** Whatever any game can need soon: a first building of every kind, and the first neighbours. */
+  prepareFirst(time: number): void {
+    for (const kind of KINDS) this.#ahead.add(prepareLevel(kind, 1));
+    this.sale?.prepareFirst();
+    this.#ahead.run(time);
+    upload.all();
+    if (this.life) this.life.ahead = this.#ahead;
+  }
   /** Goes on with them for about so long, ms. */
   prepare(quiet: number): void {
     // Not while everybody watches the sheep.
@@ -295,8 +305,7 @@ export class World {
     const at = sale.group.position;
     this.life?.walkNeighbour(at.x + x, at.y + y, at.z + z, turn, size);
     if (farewell.dust) this.life?.land([at.x, at.y, at.z], [27, 18.5]);
-    // Everything moves, and so do the shadows around it.
-    this.#fineOld = true;
+    if (farewell.shadows) this.#fineOld = true;
   }
 
   readonly bay = new Bay();
@@ -325,6 +334,12 @@ export class World {
     if (this.#movers) this.#movers.roadsOpen = open;
   }
 
+  /** The next picture draws all shadows, however short ago that was. */
+  shadowsNow(): void {
+    this.#fineOld = this.#wideOld = true;
+    this.#shadowsAt = -1;
+  }
+
   /** Something that throws a shadow has moved. */
   redrawShadows(): void {
     this.#fineOld = true;
@@ -340,7 +355,7 @@ export class World {
       this.#movers?.update(time, eye, seconds, this.#living?.work.hall ?? false);
       this.bay.update(time);
       if (this.#living) this.#site?.update(time, seconds, this.#living.work);
-      this.prepare(Math.max(2.5, seconds * 150));
+      upload.update();
       this.#leave(time);
       this.life?.update(time, seconds, this.against);
       if (this.#site?.settled) {
@@ -451,6 +466,9 @@ function shineOfLamps(part: Object3D): void {
   if (material instanceof MeshBasicMaterial && material.color.r > 1) addGlow(material);
 }
 
+/** How large a building can become. */
+const MOST_LEVELS = 3;
+const KINDS = ['lab', 'tests', 'hall', 'office', 'warehouse', 'control', 'station'] as const;
 /** Where people work in front of a new building, around the middle of its plot, m. */
 const SITE_YARD = [1, 10.4] as const;
 /** The colour of the land as a whole. */

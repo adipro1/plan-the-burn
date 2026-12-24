@@ -76,6 +76,8 @@ function box(x: number, y: number, z: number, w: number, h: number, d: number): 
 /** Seconds of quiet before lift-off while the player decides. */
 export const HOLD = -9;
 const FADE = 0.45;
+/** So long is spent at most on preparing models while the bar is still there, ms. */
+const LOADING = 1200;
 
 /** Has every kind of surface that a photo can show. */
 const WARM_PHOTO: PhotoOrder = {
@@ -263,6 +265,7 @@ export class LandStage {
       cargo: true,
     });
     this.#screen.begin(gl, false);
+    this.#world.shadowsNow();
     this.#drawLand(0);
     this.#world.placing?.show(null, []);
     hallCraft.warming = false;
@@ -276,6 +279,9 @@ export class LandStage {
     this.#resize();
     // So does the small copy of the land for the list of saved games.
     void this.copy(8, 8).catch(() => undefined);
+    // Behind the bar nobody minds waiting a little.
+    this.#world.prepareFirst(LOADING);
+    this.#world.shadowsNow();
     this.#drawLand(0);
     useLand.setState({ loaded: true, progress: 1 });
     this.#last = performance.now();
@@ -712,6 +718,7 @@ export class LandStage {
     if (land) this.#drawLand(seconds);
     else this.#drawLaunch(mode === 'launch' && !dark ? seconds : 0);
     this.#chip.end();
+    this.#world.prepare(land ? 3 : 2);
     this.#report(now, land);
   };
 
