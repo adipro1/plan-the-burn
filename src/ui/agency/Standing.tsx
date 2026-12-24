@@ -86,7 +86,9 @@ export function Standing({ building }: { building: Building }) {
     kind === 'hall' && company.buildings.filter((one) => one.kind === kind).length < 2;
   return (
     <Sheet back title={name}>
-      <p className="-mt-1 mb-4 text-muted">{about}</p>
+      <p className="-mt-1 mb-4 text-muted">
+        {kind === 'hall' && chapterOf(company) > 1 ? text.hallAbout : about}
+      </p>
       {level === 0 || !growth ? (
         <Alone kind={kind} level={level || 1} working={works !== null} />
       ) : (

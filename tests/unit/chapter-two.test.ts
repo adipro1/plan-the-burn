@@ -4,9 +4,18 @@ import { TECHNOLOGIES } from '../../src/data/company/technologies.ts';
 import { chaptersOf } from '../../src/game/company/chapters.ts';
 import { play } from '../../src/game/company/company.ts';
 import { launchPrice } from '../../src/game/company/flight.ts';
-import { areasOf, isIdle, isWaiting, nextStep } from '../../src/game/company/guide.ts';
+import {
+  areasOf,
+  isIdle,
+  isWaiting,
+  nextStep,
+  rocketsDone,
+  satelliteBeside,
+  savingsForHall,
+} from '../../src/game/company/guide.ts';
 import { chapterNow, goalOfNotice, nextGoal } from '../../src/game/company/journey.ts';
 import { freePlots, placeBuilding } from '../../src/game/company/land.ts';
+import { allPatches, famousRockets, openGoals, patches } from '../../src/game/company/records.ts';
 import { rankedRescues } from '../../src/game/company/rescue.ts';
 import { canStart, technologiesOf } from '../../src/game/company/research.ts';
 import {
@@ -109,9 +118,63 @@ describe('what Toni suggests in chapter 2', () => {
     expect(nextStep(building)).toEqual({ kind: 'design', contract: 1 });
   });
 
-  it('draws the satellite first when the next rocket is only for a job', () => {
+  it('goes on with the rocket after its flight, and names the satellite that waits beside it', () => {
     const flown = { ...fly(withPad()), contracts: [signed(1, 'university-radio')] };
-    expect(nextStep(flown).kind).toBe('design');
+    const step = nextStep(flown);
+    expect(step).toEqual({ kind: 'rocket', why: 'job' });
+    expect(satelliteBeside(flown, step)).toEqual({ kind: 'design', contract: 1 });
+    expect(satelliteBeside(flown, { kind: 'sign' })).toBeNull();
+  });
+
+  it('draws the satellite first for a client who is in a hurry', () => {
+    const flown = fly(withPad());
+    const due = (days: number) => ({
+      ...flown,
+      contracts: [{ ...signed(1, 'university-radio'), deadline: flown.day + days }],
+    });
+    expect(nextStep(due(5)).kind).toBe('design');
+    expect(nextStep(due(60)).kind).toBe('rocket');
+    // Late already: the rocket does not make it worse, and the card still names the satellite.
+    expect(nextStep(due(-5)).kind).toBe('rocket');
+  });
+
+  it('dreams of 400 km after the first job, needs the larger hall, and then says that it is done', () => {
+    const base = fly(withPad());
+    const { hangar } = base;
+    if (!hangar) throw new Error('no hangar');
+    const highest = 255;
+    const last = { ...hangar.reports[0]!, highest, job: 'weather-balloon' };
+    const done = {
+      ...base,
+      hangar: { ...hangar, highest, reports: [last], jobs: { 'weather-balloon': 1 } },
+    };
+    const saving = { ...done, money: 5 };
+    expect(nextStep(saving)).not.toMatchObject({ why: 'higher' });
+    expect(savingsForHall(saving)).toEqual({ have: 5, needed: 9 });
+    expect(nextStep({ ...done, money: 10 })).toMatchObject({ kind: 'enlarge', why: 'higher' });
+    const large = {
+      ...done,
+      money: 20,
+      buildings: done.buildings.map((one) =>
+        one.kind === 'hall' ? { ...one, level: 2 as const } : one,
+      ),
+    };
+    expect(nextStep(large)).toEqual({ kind: 'rocket', why: 'higher' });
+    const strong: RocketPlan = {
+      ...space,
+      stages: [{ engine: 'wren', count: 4, width: 'slim', tank: 3 }],
+    };
+    expect(refusal(done, buildRocket('Albatross', strong, null))).toBe('rocket-hall-too-small');
+    let up: Company = large;
+    for (let i = 0; i < 9 && !rocketsDone(up); i += 1) up = fly({ ...up, money: 20 }, strong);
+    expect(rocketsDone(up)).toBe(true);
+    expect(up.goals).toContain('above-stations');
+    expect(patches(up)).toEqual(expect.arrayContaining(['edge-of-space', 'above-stations']));
+    expect(nextStep(up).kind).not.toBe('rocket');
+    expect(famousRockets(up).map(({ highest: km }) => km >= 100)).not.toContain(false);
+    // Nobody hears of any of this in chapter 1.
+    expect(allPatches(finished())).not.toContain('above-stations');
+    expect(openGoals(finished()).map(({ key }) => key)).not.toContain('above-stations');
   });
 
   it('never leaves anybody without a way on after a loss without money', () => {

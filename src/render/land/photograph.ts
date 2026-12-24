@@ -1,11 +1,22 @@
 import { ACESFilmicToneMapping, PerspectiveCamera, WebGLRenderer } from 'three';
-import { PAD, PLOTS } from '../../data/land.ts';
+import { PLOTS } from '../../data/land.ts';
+import type { RocketPlan } from '../../game/company/rocket/design.ts';
+import { liveryOf } from '../rocket/livery.ts';
 import { LaunchView } from './LaunchView.ts';
+import { loadOwn } from './own/Own.ts';
 import { Screen } from './Screen.ts';
 import type { PlotView } from './Site.ts';
 import { NOTHING } from './Life.ts';
 import { World } from './World.ts';
 import { exposureAt, sunAt } from './light.ts';
+
+/** The rocket in the picture of the pad: two small engines, as most players build it. */
+const ROCKET: RocketPlan = {
+  stages: [{ engine: 'wren', count: 2, width: 'slim', tank: 1.8 }],
+  booster: null,
+  fins: true,
+  nose: 'test-nose',
+};
 
 type Point = readonly [x: number, y: number, z: number];
 
@@ -66,21 +77,28 @@ export class LandPhotos {
     return this.canvas.toDataURL('image/webp', 0.86);
   }
 
-  /** The launch pad with its rocket. */
+  /** The agency's own launch pad on the headland, with a first rocket on it. */
   async pad(size: readonly [number, number]): Promise<string> {
     const launch = new LaunchView(this.world);
     await launch.load(this.gl);
-    const [x, z] = PAD.at;
-    launch.rest(this.camera);
-    const shoot = (time: number) =>
-      this.take([x - 118, PAD.level + 26, z + 172], [x + 4, PAD.level + 25, z], {
-        size,
-        fov: 23,
-        hour: 8.6,
-        time,
-      });
+    const { pad, needsRoom } = await loadOwn(this.world, launch);
+    this.world.showPlots([]);
+    this.world.makeRoom(needsRoom);
+    pad.show({ level: 1, stage: 0 });
+    pad.showRocket({ plan: ROCKET, livery: liveryOf({ name: 'Field' }), stage: 'pad', share: 1 });
+    const { x, y, z } = pad.middle;
+    const shoot = (time: number) => {
+      const eye: Point = [x - 27, y + 13, z + 38];
+      this.camera.position.set(...eye);
+      pad.update(time, 0.02, this.camera);
+      return this.take(eye, [x + 1, y + 5.4, z - 2], { size, fov: 34, hour: 9.6, time });
+    };
     shoot(900);
-    return shoot(905);
+    const taken = shoot(905);
+    pad.show(null);
+    pad.showRocket(null);
+    this.world.makeRoom(null);
+    return taken;
   }
 
   /** A building alone on one of the first plots. */

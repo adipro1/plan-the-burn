@@ -217,7 +217,7 @@ function Table() {
   );
 }
 
-/** Coffee, seen from above. From the second page on it stands where it belongs: on the letter. */
+/** Coffee, seen from above. From the second page on it makes room, and stands on its old ring. */
 const Mug = () => (
   <>
     <circle cx="12" cy="16" r="70" fill="#0b1526" opacity=".35" />

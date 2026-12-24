@@ -55,6 +55,21 @@ export function famousRockets(company: Company): RocketReport[] {
   return first && best ? [...new Set([first, best])] : [];
 }
 
+/** Patches that the last flight of an own rocket has just earned. */
+export function freshPatches(
+  company: Company,
+  { id, highest, job, success }: RocketReport,
+): string[] {
+  const { reports, jobs } = hangarOf(company);
+  const before = reports
+    .filter((one) => one.id !== id)
+    .reduce((top, one) => Math.max(top, one.highest), 0);
+  return [
+    ...HEIGHTS.filter(([, height]) => highest >= height && before < height).map(([key]) => key),
+    ...(job !== null && success && jobs[job] === 1 ? [job] : []),
+  ];
+}
+
 export function patches(company: Company): string[] {
   const won = company.reports
     .filter(({ outcome }) => outcome === 'success')

@@ -34,7 +34,7 @@
   transform: translate(1300px, 520px) rotate(-30deg);
 }
 .opening:not([data-page='0']) .opening-mug {
-  transform: translate(330px, 560px) rotate(150deg);
+  transform: translate(1300px, 700px) rotate(-52deg);
   transition-delay: 0.35s;
 }
 @keyframes opening-falls {

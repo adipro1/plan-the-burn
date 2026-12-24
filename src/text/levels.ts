@@ -43,6 +43,9 @@ export const levelText = {
   thousands: (n: number) => `${String(n)} K`,
   machines: ['', 'Shaking', 'Shaking and heat', 'All, engines too'],
 
+  /** What the hall is for once the player builds rockets, too. */
+  hallAbout: 'Its crane lifts satellites and your own rockets. A larger hall lifts bigger rockets.',
+
   enlarge: 'Enlarge',
   /** In the list of buildings: what the next level brings first, and its price. */
   grow: (win: string, price: string) => `${win}, ${price}`,

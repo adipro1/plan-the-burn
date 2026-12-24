@@ -82,7 +82,7 @@ export const chapterTwoText = {
   /** When everything has been done that there is for own rockets. */
   done: 'We are still building the next part of this chapter. Until then, your satellites go on.',
   /** On the page of the chapter, when its next step has to wait for the usual work. */
-  meanwhile: (what: string) => `First: ${what.charAt(0).toLowerCase()}${what.slice(1)}`,
+  meanwhile: (what: string) => `Meanwhile: ${what.charAt(0).toLowerCase()}${what.slice(1)}`,
   /** What the last flight has taught, in front of the next rocket. */
   lessons: {
     'no-liftoff': 'The last one was too heavy to leave. More engine, or less tank.',
@@ -130,6 +130,11 @@ export const chapterTwoText = {
     'edge-of-space': 'The edge of space',
     'above-stations': 'Higher than the station',
   } as Readonly<Record<string, string>>,
+  /** On the card after the flight. */
+  fresh: {
+    wall: (n: number) => (n === 1 ? 'A new patch for the wall' : 'New patches for the wall'),
+    brings: (money: string) => `Admirers send ${money}`,
+  },
   photo: {
     first: 'First in space',
     highest: 'Highest so far',

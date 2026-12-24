@@ -124,6 +124,8 @@ export function nextRocketStep(company: Company): Step | null {
 
 /** From so many days before a deadline on, the player is reminded of it. */
 export const DUE_SOON = 30;
+/** From here on no rocket comes before the satellite, days. Until then it stands beside it. */
+const URGENT = 14;
 /** So long after the flight of an own rocket everybody still talks about it, days. */
 const TALK = 10;
 const justFlown = (company: Company) =>
@@ -133,7 +135,12 @@ type SatelliteStep = Extract<Step, { kind: 'finish' | 'design' }>;
 
 /** The satellite that waits for the player: a finished one, or one that has to be drawn. */
 export function satelliteStep(company: Company): SatelliteStep | null {
-  const ready = craftAt(company, 'ready');
+  // The client who waits for the nearest day comes first.
+  const dayOf = ({ contract }: Craft) =>
+    company.contracts.find(({ id }) => id === contract)?.deadline ?? Infinity;
+  const [ready] = company.crafts
+    .filter(({ stage }) => stage === 'ready')
+    .toSorted((a, b) => Math.min(dayOf(a), 1e9) - Math.min(dayOf(b), 1e9));
   if (ready) return { kind: 'finish', craft: ready.id };
   const [job] = openJobs(company);
   return job && !craftAt(company, 'parts', 'assembly', 'testing')
@@ -148,7 +155,7 @@ function isUrgent(company: Company, step: SatelliteStep): boolean {
       ? step.contract
       : company.crafts.find((craft) => craft.id === step.craft)?.contract;
   const deadline = company.contracts.find((one) => one.id === id)?.deadline ?? null;
-  return deadline !== null && deadline >= company.day && deadline - company.day <= DUE_SOON;
+  return deadline !== null && deadline >= company.day && deadline - company.day <= URGENT;
 }
 
 const ABOUT_ROCKETS: readonly Step['kind'][] = ['pad', 'rocket', 'roll-out', 'launch'];
