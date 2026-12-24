@@ -2,6 +2,7 @@ import { CatmullRomCurve3, BufferAttribute, BufferGeometry, Vector3 } from 'thre
 import { OWN_PAD, OWN_ROAD } from '../../../data/land.ts';
 import { Kit, type LookName, type Spot } from '../Kit.ts';
 import { mast } from '../Works.ts';
+import { BENCH, standKit, standSite } from './TestStand.ts';
 
 /**
  * The player's own launch pad. All places are around the middle of its slab, m: x to the east, z to
@@ -41,6 +42,7 @@ export function padKit(level = 1): Kit {
   lights(kit);
   shelter(kit);
   fence(kit);
+  standKit(kit);
   return kit;
 }
 
@@ -73,6 +75,7 @@ export function siteKit(stage: number): Kit {
   }
   if (at >= 4) for (const z of [-12, -16.6]) saddles(kit, 17, z);
   if (at === 5) tanks(kit, 1);
+  standSite(kit, at);
   if (at >= 2) mast(kit, CRANE.x, CRANE.z, CRANE.high[at] ?? 9);
   // What builders need: a cabin, boards, steel, crates.
   kit.at(-20, 13, 0.25).container([0, 0, 0], 'blue').at(0, 0);
@@ -663,6 +666,10 @@ const NEAR = Array.from({ length: 90 }, (_, i) => curve.getPointAt(i / 89));
 export function needsRoom(x: number, z: number, wide: number): boolean {
   const [px, pz] = OWN_PAD.at;
   if (Math.abs(x - px) < WIDE / 2 + 3 + wide && Math.abs(z - pz) < DEEP / 2 + 3 + wide) return true;
+  // The stand for the engines, with its bunker and the pipe to the pad.
+  const [sx, sz] = [x - px - BENCH.x, z - pz - BENCH.z];
+  if (sx > -15.7 - wide && sx < 11.3 + wide && sz > -10.5 - wide && sz < 18.5 + wide) return true;
+  if (sx > 0 && sx < 24 && Math.abs(sz + 12.6) < 1 + wide) return true;
   const far = ROAD_WIDE / 2 + 0.5 + wide;
   return NEAR.some((one) => (one.x - x) ** 2 + (one.z - z) ** 2 < far * far);
 }

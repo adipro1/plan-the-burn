@@ -104,6 +104,8 @@ export const ownNow = {
   altitude: 0,
   speed: 0,
   beat: '',
+  /** Seconds before zero at which the engines light. The stand counts to the ignition itself. */
+  lights: -1.7,
   /** How strongly the engines burn, 0 to 1. */
   power: 0,
   /** Seconds of the flight at which it is lost, stops its engines and opens its parachute. */

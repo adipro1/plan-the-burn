@@ -75,12 +75,13 @@ export function useSound(stage: LandStage | null): void {
       }
       flying = mode !== 'land';
       // Files come in when they are about to be needed, and their memory goes back afterwards.
-      const waits = agency.company?.hangar?.rocket?.stage === 'pad';
+      const waits = ['ready', 'pad'].includes(agency.company?.hangar?.rocket?.stage ?? '');
       const soon =
         waits ||
         flying ||
         agency.launchDay !== null ||
         agency.own !== null ||
+        agency.firing !== null ||
         agency.after !== null ||
         next.pages;
       if (soon) {

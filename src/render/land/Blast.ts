@@ -201,6 +201,9 @@ export class Blast {
     this.group.visible = false;
   }
 
+  /** Without an upper stage that flies on and follows with a bang of its own. */
+  single = false;
+
   /** `at` in m, `speed` in m/s. `lean` is how far the rocket leans over, rad. */
   set(kind: BlastKind, at: Vector3, speed: Vector3, lean: number): void {
     this.#kind = kind;
@@ -232,7 +235,7 @@ export class Blast {
     this.clouds.length = 0;
     this.nose.at.copy(this.at);
     this.nose.turn.copy(this.#lean);
-    this.nose.whole = !space;
+    this.nose.whole = !space && !this.single;
     this.#noseSpeed.copy(this.#speed);
     this.#noseSpeed.x += space ? 0 : 9;
     this.#noseSpeed.y += space ? 0 : 16;
@@ -363,7 +366,7 @@ export class Blast {
     nose.turn.premultiply(SPIN.setFromAxisAngle(TILT, 0.95 * STEP));
     if (nose.whole) this.#trail(nose.at, this.#noseLast, this.#noseSpeed, 5, now);
     else this.#noseLast.copy(nose.at);
-    if (!space && !this.#second && now > SECOND) {
+    if (!space && !this.single && !this.#second && now > SECOND) {
       this.#second = true;
       nose.whole = false;
       this.#fire(40, 0.5, 0, 1.05);

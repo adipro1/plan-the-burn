@@ -10,7 +10,7 @@ import {
 import { PARTS } from '../../data/company/parts.ts';
 import { HEADLAND } from '../../data/company/buildings.ts';
 import { HOME, LAND, OWN_PAD, PAD, PLOTS, placeOf } from '../../data/land.ts';
-import type { RocketReport } from '../../game/company/rocket/hangar.ts';
+import type { BuiltRocket, RocketReport } from '../../game/company/rocket/hangar.ts';
 import { type Place, flightNow, ownNow, snapshots, useLand } from '../../state/landStore.ts';
 import { ChipClock, FrameMeter, Governor, STEPS } from './FrameMeter.ts';
 import { type Fate, QUIET } from './fate.ts';
@@ -19,6 +19,7 @@ import type { HallShown } from './HallCraft.ts';
 import { Labels } from './Labels.ts';
 import type { Livery } from '../rocket/looks.ts';
 import type { Own } from './own/Own.ts';
+import { IGNITION } from './own/schedule.ts';
 import type { PadView, RocketOnLand } from './own/OwnPad.ts';
 import { LaunchView } from './LaunchView.ts';
 import type { PhotoOrder } from './Postcard.ts';
@@ -525,7 +526,15 @@ export class LandStage {
     this.inWorkshop = this.workshop.on = false;
     this.#unseen = beats.flatMap(({ start, lasts: long }) => [start + long * 0.75, start + 0.02]);
     Object.assign(ownNow, { on: true, seconds: 0, t: -5, altitude: 0, speed: 0, beat: 'count' });
-    Object.assign(ownNow, { power: 0, lasts, lossAt, cutoff, opens, touches: own.film.touches });
+    Object.assign(ownNow, {
+      power: 0,
+      lasts,
+      lossAt,
+      cutoff,
+      opens,
+      lights: IGNITION,
+      touches: own.film.touches,
+    });
     useLand.setState({ mode: 'launch', place: null, caption: null });
   }
 
@@ -558,13 +567,40 @@ export class LandStage {
     useLand.setState({ mode: 'launch', place: null, caption: null });
   }
 
+  /** The firing of the engines on the stand is what is shown. */
+  #onStand = false;
+  /** Goes to the test stand and shows the last firing of this rocket. */
+  async playFiring(rocket: BuiltRocket, livery: Livery): Promise<void> {
+    if (this.#playing || useLand.getState().mode !== 'land') return;
+    useLand.setState({ dark: true });
+    const [own] = await Promise.all([
+      this.#loadOwn(),
+      new Promise((resolve) => setTimeout(resolve, FADE * 1000)),
+    ]);
+    if (this.#ended) return;
+    own?.pad.show(this.#padView);
+    const film = own?.firing.prepare(rocket, livery);
+    if (!film) {
+      useLand.setState({ dark: false, mode: 'done' });
+      return;
+    }
+    const { beats, lasts, end, at } = film;
+    this.#playing = this.#onStand = true;
+    this.inWorkshop = this.workshop.on = false;
+    this.#unseen = beats.flatMap(({ start, lasts: long }) => [start + long * 0.75, start + 0.02]);
+    Object.assign(ownNow, { on: true, seconds: 0, t: -9, altitude: 0, speed: 0, beat: 'watch' });
+    Object.assign(ownNow, { power: 0, lasts, cutoff: Infinity, touches: Infinity, lights: 0 });
+    Object.assign(ownNow, { lossAt: end === 'exploded' ? at : Infinity, opens: Infinity });
+    useLand.setState({ mode: 'launch', place: null, caption: null });
+  }
+
   /** To the moment that decides, or to the end. */
   skipOwn(): void {
     if (this.#onRoad) {
       ownNow.seconds = ownNow.lasts;
       return;
     }
-    const film = this.#own?.film;
+    const film = this.#onStand ? this.#own?.firing : this.#own?.film;
     if (!film || !this.#playing) return;
     this.#cut(() => {
       ownNow.seconds = film.skipTo(ownNow.seconds);
@@ -585,6 +621,12 @@ export class LandStage {
       gl.toneMappingExposure = exposureAt(sunAt(ROAD_HOUR, SUN).y);
       own.road.draw(gl, this.#camera, now, this.#clock, wide);
       ownNow.beat = own.road.key(now);
+    } else if (this.#onStand) {
+      this.#screen.begin(gl, false);
+      own.firing.draw(gl, this.#camera, now, this.#clock, wide);
+      const moment = own.firing.moment(now);
+      if (warm === undefined && moment)
+        Object.assign(ownNow, { t: moment.t, beat: moment.beat.key });
     } else {
       const { beat, t, altitude, speed } = film.moment(now);
       this.#screen.begin(gl, beat.space);
@@ -600,7 +642,7 @@ export class LandStage {
       return;
     }
     ownNow.seconds = now;
-    ownNow.power = this.#onRoad ? 0 : film.power;
+    ownNow.power = this.#onRoad ? 0 : this.#onStand ? own.firing.thrust : film.power;
     if (now >= ownNow.lasts && mode === 'launch') {
       useLand.setState({
         mode: 'done',
@@ -647,8 +689,9 @@ export class LandStage {
   }
   #endOwn(): void {
     if (this.#onRoad) this.#own?.road.end();
+    else if (this.#onStand) this.#own?.firing.end();
     else if (this.#playing) this.#own?.film.end();
-    this.#playing = this.#onRoad = ownNow.on = false;
+    this.#playing = this.#onRoad = this.#onStand = ownNow.on = false;
   }
   /** What is shown before the next picture belongs to another game, so it is no news. */
   #another = false;
@@ -946,7 +989,9 @@ export class LandStage {
     this.#detail[land ? 'land' : 'launch'].add(ms, least, most, this.#chip.ms);
     // During the launch the detail changes only where the view changes, so nobody sees it happen.
     const shot = own
-      ? own.film.beatAt(ownNow.seconds)
+      ? this.#onStand
+        ? (own.firing.moment(ownNow.seconds)?.index ?? 0)
+        : own.film.beatAt(ownNow.seconds)
       : land
         ? -1
         : this.#launch.shots.indexOf(this.#launch.shot(flightNow.t).shot);

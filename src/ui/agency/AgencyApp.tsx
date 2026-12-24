@@ -54,6 +54,7 @@ import { date, million, monthDay } from '../format.ts';
 import { tell, watch } from '../flight/film.ts';
 import { Aftermath } from '../flight/Aftermath.tsx';
 import { OwnNumbers, OwnRoad } from '../flight/OwnNumbers.tsx';
+import { OwnFiringNumbers } from '../flight/OwnFiring.tsx';
 import { OwnOutcome } from '../flight/OwnResult.tsx';
 import { seesHeadland, useOwn } from '../flight/useOwn.ts';
 import { FlightNumbers } from '../land/FlightNumbers.tsx';
@@ -138,6 +139,7 @@ export function AgencyApp() {
   useOwn(stage, company, loaded);
   const own = useAgency((s) => s.own !== null);
   const road = useAgency((s) => s.arrival !== null);
+  const firing = useAgency((s) => s.firing !== null);
   useLandPicture(stage);
   const plots = usePlots(company);
   const lesson = company ? lessonOf(company) : null;
@@ -204,6 +206,8 @@ export function AgencyApp() {
           {mode === 'launch' &&
             (road ? (
               <OwnRoad stage={stage} />
+            ) : firing ? (
+              <OwnFiringNumbers stage={stage} />
             ) : own ? (
               <OwnNumbers stage={stage} />
             ) : (
@@ -228,9 +232,9 @@ export function AgencyApp() {
 
 /** A click on a plot opens what belongs to it. */
 function goTo(stage: LandStage, place: Place): void {
-  const { company, title, launchDay, result, after, own: film, arrival } = useAgency.getState();
+  const { company, title, launchDay, result, after, own: film, firing, arrival } = useAgency.getState();
   if (!company || title !== null || launchDay !== null) return;
-  if (result || after || film || arrival) return;
+  if (result || after || film || firing || arrival) return;
   const lesson = lessonOf(company);
   if (lesson) {
     if (lesson === 'hall' && place === HOME.hall) buildHall();
@@ -366,7 +370,7 @@ function Land({
   const lateJob = useLateJob(alert);
   const { moment, told: ending } = (party ? null : company.crew) ?? {};
   const told = state.skipTo === null ? ending : null;
-  const flown = state.own?.step === 'result';
+  const flown = state.own?.step === 'result' || state.firing !== null;
   const busy =
     launchDay !== null || result !== null || after !== null || flown || state.arrival !== null;
   const lesson = lessonOf(company);

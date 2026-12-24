@@ -165,6 +165,11 @@ export class OwnPad {
     return this.rocket;
   }
 
+  /** The same rocket as black as after a fire. Whoever asks for it has to throw it away. */
+  burnt(plan: RocketPlan, livery: Livery): RocketModel {
+    return this.#rockets.build({ ...designOf(plan, livery), soot: 1 }, 'flight');
+  }
+
   showRocket(view: RocketOnLand | null): void {
     if (this.filming) return;
     if (!view) {

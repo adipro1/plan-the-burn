@@ -54,9 +54,49 @@ const road: Readonly<Record<string, string>> = {
   stands: 'It stands.',
 };
 
+/** The engines on the test stand: what is said while they burn, and what came of it. */
+const stand = {
+  thrust: 'Thrust',
+  captions: {
+    watch: 'Everybody behind the glass.',
+    light: 'Ignition.',
+    near: 'Hold on.',
+    cough: 'That does not sound right.',
+    button: 'Off!',
+    calm: 'Engines off. It held.',
+    bang: 'There it goes.',
+    after: 'Everybody is fine. The engine is not.',
+  } as Readonly<Record<string, string>>,
+  hard: 'More than it will ever need.',
+  inTime: 'Off, just in time.',
+  title: {
+    clean: 'It ran clean',
+    found: 'Caught in time',
+    exploded: 'It blew up on the stand',
+  },
+  /** What was found, by the key of the fault, and that it is mended. */
+  found: {
+    'cracked-chamber': 'A crack in a combustion chamber. A new one is in.',
+    'worn-pump': 'A worn pump that was about to stop. A new one is in.',
+    'dirty-injector': 'Dirt in an injector. It is clean again.',
+    'thin-seam': 'A thin seam in the tank. It is welded again.',
+  } as Readonly<Record<string, string>>,
+  clean: 'Thirty seconds of fire, and nothing showed.',
+  broke: 'A good engine that could not take the hard firing. A new one is in.',
+  better: 'Better here than in the air. Nobody was near it.',
+  chance: 'Chance that it works',
+  before: 'Before',
+  now: 'Now',
+  between: (low: string, high: string) => `${low} to ${high} %`,
+  cost: 'Cost',
+  took: 'Time',
+  days: (days: number) => (days === 1 ? '1 day' : `${String(days)} days`),
+} as const;
+
 export const ownFlightText = {
   captions,
   road,
+  stand,
   problems: rocketText.problems,
   changes,
   height: 'Height',

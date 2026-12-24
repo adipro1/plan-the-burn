@@ -847,9 +847,132 @@
 .own-cause b {
   font-size: 18px;
 }
+/* The engines on the stand: one bar that trembles. The mark is what the flight needs. */
+.firing-bar {
+  gap: 10px;
+}
+.firing-bar > p {
+  min-width: 78px;
+}
+.firing-bar > div {
+  display: grid;
+  gap: 5px;
+}
+.firing-bar div span {
+  color: var(--mist);
+  font-size: 12.5px;
+  line-height: 1;
+}
+.firing-bar i {
+  position: relative;
+  width: 230px;
+  height: 14px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: rgb(163 181 204 / 0.22);
+}
+.firing-bar i::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--foil);
+  transform-origin: left;
+  transform: scaleX(var(--thrust, 0));
+}
+.firing-bar i[data-low='true']::before {
+  background: var(--alarm);
+}
+.firing-bar i::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 calc(var(--full) * 100%);
+  width: 2px;
+  background: var(--white);
+}
+/* What the firing has shown, and what the rocket is worth now. */
+.firing-found {
+  margin-top: 12px;
+  text-wrap: balance;
+}
+.firing-found p + p {
+  margin-top: 6px;
+  color: var(--mist);
+}
+.firing-chances {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+  padding: 14px;
+  border-radius: 10px;
+  background: rgb(5 12 24 / 0.45);
+}
+.firing-chances > p {
+  color: var(--mist);
+  font-size: 14px;
+}
+.firing-chance {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 5px 10px;
+  text-align: left;
+}
+.firing-chance dd {
+  font-weight: 700;
+  text-align: right;
+}
+/* Solid up to what is certain, pale up to what is possible. */
+.firing-chance i {
+  position: relative;
+  grid-column: 1 / -1;
+  height: 10px;
+  border-radius: 4px;
+  overflow: hidden;
+  color: var(--mist);
+  background: rgb(163 181 204 / 0.2);
+}
+.firing-chance i::before,
+.firing-chance i::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: currentcolor;
+  transform-origin: left;
+  transform: scaleX(var(--low));
+}
+.firing-chance i::after {
+  opacity: 0.4;
+  transform: scaleX(var(--high));
+}
+.firing-chance:last-child dd {
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1;
+}
+.firing-chance:last-child i {
+  color: var(--go);
+}
+.firing-chance:last-child i::before,
+.firing-chance:last-child i::after {
+  animation: own-climb 0.9s 0.35s cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
+}
+.firing-costs {
+  display: flex;
+  justify-content: space-evenly;
+  margin-top: 14px;
+}
+.firing-costs dt {
+  color: var(--mist);
+  font-size: 14px;
+}
+.firing-costs dd {
+  font-size: 20px;
+  font-weight: 750;
+}
 @media (prefers-reduced-motion: reduce) {
   .own-edge,
   .own-climb i::before,
+  .firing-chance:last-child i::before,
+  .firing-chance:last-child i::after,
   .own-height em {
     animation: none;
   }

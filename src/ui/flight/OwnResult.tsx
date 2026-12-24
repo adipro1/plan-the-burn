@@ -13,6 +13,7 @@ import { ownFlightText as text } from '../../text/own-flight.ts';
 import { play } from '../agency/effects.ts';
 import { climbed, climbedOf, million } from '../format.ts';
 import { FreshPatches } from './FreshPatches.tsx';
+import { FiringResult } from './OwnFiring.tsx';
 import { enlarged } from '../land/scale.ts';
 import { MainButton } from '../MainButton.tsx';
 
@@ -130,5 +131,9 @@ export function OwnResult({ report, stage }: { report: RocketReport; stage: Land
 /** The card as soon as the film is over, or again after loading a game that was left with it. */
 export function OwnOutcome({ stage }: { stage: LandStage }) {
   const own = useAgency((s) => s.own);
+  const fired = useAgency((s) => s.firing);
+  const firing = fired?.rocket.firings?.at(-1);
+  if (fired?.step === 'result' && firing)
+    return <FiringResult rocket={fired.rocket} firing={firing} stage={stage} />;
   return own?.step === 'result' ? <OwnResult report={own.report} stage={stage} /> : null;
 }

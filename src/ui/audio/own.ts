@@ -3,6 +3,8 @@ import { ownNow, useLand } from '../../state/landStore.ts';
 import { type Loop, duck, follow, loop, shot } from './engine.ts';
 
 const ENGINES = ['roar', 'crackle', 'flame', 'deep'] as const;
+/** In the bunker, behind thick glass. */
+const WALLS: readonly string[] = ['button', 'after'];
 /** The camera flies along from here on, so less of the thunder reaches it. */
 const ALONG: readonly string[] = ['beside', 'climb', 'cough', 'cutoff'];
 
@@ -19,7 +21,7 @@ export function createOwnSound() {
   return {
     quiet,
     follow(): void {
-      const { seconds, t, altitude, power, lossAt, touches, opens } = ownNow;
+      const { seconds, t, altitude, power, lossAt, touches, opens, lights } = ownNow;
       if (useLand.getState().mode !== 'launch') {
         quiet(0.4);
         last = 0;
@@ -32,7 +34,7 @@ export function createOwnSound() {
       const passes = (at: number) => runs && before < at && t >= at;
       const air = Math.sqrt(airDensity(Math.max(0, altitude)) / airDensity(0));
       if (passes(-4.4)) shot('valves', { gain: 0.8 });
-      if (passes(-1.7)) shot('ignite', { gain: 0.85 });
+      if (passes(lights)) shot('ignite', { gain: 0.85 });
       if (passes(lossAt)) {
         const slow = ownNow.beat === 'again';
         const loud = 0.25 + 0.75 * air;
@@ -47,10 +49,21 @@ export function createOwnSound() {
         if (beat === 'line') duck('sting', shot('cheer', { gain: 0.5 }));
         else if (beat === 'raise') shot('works', { gain: 0.9 });
         else if (beat === 'stands') shot('cheer', { gain: 0.7 });
+        else if (beat === 'watch') shot('valves', { gain: 0.9 });
+        else if (beat === 'button') shot('lever', { after: 0.75, gain: 1 });
+        else if (beat === 'after') shot('radio', { gain: 0.7 });
         else if (beat === 'part') shot('parting', { gain: 0.6 });
         else if (seconds > 1) shot('radio', { gain: 0.7 });
       }
-      const near = power * (ALONG.includes(beat) ? 0.12 + 0.5 * air : beat === 'away' ? 0.8 : 1);
+      const near =
+        power *
+        (WALLS.includes(beat)
+          ? 0.5
+          : ALONG.includes(beat) && lights < 0
+            ? 0.12 + 0.5 * air
+            : beat === 'away'
+              ? 0.8
+              : 1);
       if (power > 0.01) {
         const wanted = {
           roar: 0.75 * near,
