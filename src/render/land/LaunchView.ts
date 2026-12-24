@@ -27,7 +27,8 @@ import { farCopy } from './far.ts';
 import { Puffs } from './Puffs.ts';
 import { Smoke } from './Smoke.ts';
 import { MOVING_LAYER, type World } from './World.ts';
-import { SUN_POWER, daylight, sunlightAt } from './light.ts';
+import { SUN_POWER, daylight, exposureAt, sunAt, sunlightAt } from './light.ts';
+import { CALM_MORNING, type LaunchDay, launchDay } from './weather.ts';
 import { loadPicture } from './load.ts';
 import { outdoor } from './outdoor.ts';
 import {
@@ -42,9 +43,6 @@ import {
   replayAt,
   shotAt,
 } from './shots.ts';
-
-/** The hour of the launch: a clear morning. */
-export const LAUNCH_HOUR = 8.4;
 
 /** What shiny parts mirror in space: black sky, the bright planet below and its thin blue edge. */
 const MIRRORED = /* glsl */ `
@@ -246,16 +244,19 @@ export class LaunchView {
   }
 
   /** Works out the flight for another satellite, which weighs something else and goes elsewhere. */
-  plan(payload: number, altitude: number): void {
-    const wanted = `${String(payload)} ${String(altitude)}`;
+  plan(payload: number, altitude: number, seed: number | null = null): void {
+    const wanted = `${String(payload)} ${String(altitude)} ${String(seed)}`;
     if (wanted === this.#planned) return;
     this.#planned = wanted;
+    this.day = launchDay(seed);
     this.#ascent = planAscent(RENTED_ROCKET, { ...LOOK_TEST_FLIGHT, payload, altitude });
-    this.#shots = this.#whole = launchShots(this.#ascent);
+    this.#shots = this.#whole = launchShots(this.#ascent, this.day.places);
     this.#smokeTime = Number.NaN;
     this.#resting = false;
   }
   #planned = '';
+  /** The hour and the weather of this launch. */
+  day: LaunchDay = CALM_MORNING;
 
   /** The state of the flight, for the numbers on the screen. */
   state(t: number) {
@@ -300,6 +301,8 @@ export class LaunchView {
     if (this.#farRocket) this.#farRocket.visible = far;
     if (this.#resting) return;
     this.#resting = true;
+    this.#world.setWeather(1, 1);
+    if (this.#clouds) this.#clouds.share = 1;
     const state = this.state(0);
     this.#world.openRoads(true);
     this.#world.against = 0;
@@ -359,7 +362,13 @@ export class LaunchView {
     camera.aspect = aspect;
     camera.near = shot.along ? 0.4 : 1.5;
     camera.far = 600;
-    gl.toneMappingExposure = shot.exposure;
+    // The cameras open up on a dark morning, though never so far that it looks like day.
+    const open = space
+      ? 1
+      : exposureAt(sunAt(this.day.hour, SPOT).y) / exposureAt(sunAt(CALM_MORNING.hour, SPOT).y);
+    gl.toneMappingExposure = shot.exposure * Math.min(2.6, open);
+    this.#world.setWeather(this.day.veil, this.day.haze);
+    if (this.#clouds) this.#clouds.share = this.day.clouds;
 
     if (space) {
       this.#sunHere.copy(outdoor.trueSun.value).applyAxisAngle(SOUTH, state.downrange);
@@ -409,6 +418,13 @@ export class LaunchView {
     // The smoke is worked out in steps, so a jump to a later view first catches up.
     const smoke = this.#smoke;
     if (smoke && this.#smokePuffs) {
+      // Before sunrise the trail turns to fire where it climbs into the light.
+      const low = outdoor.sun.value.y;
+      const high = Math.max(0.2, height / 1000);
+      this.#smokePuffs.lightAbove
+        .setRGB(...sunlightAt(high / 1000, low))
+        .multiplyScalar(SUN_POWER * Math.PI);
+      this.#smokePuffs.litFrom.value = low < 0.012 ? 6371000 * 0.5 * (0.012 - low) ** 2 : -1e6;
       this.#smokePuffs.fireAt.copy(launcher.nozzle);
       this.#smokePuffs.fireAt.y -= 8;
       this.#smokePuffs.fireColor.setRGB(1, 0.5, 0.2).multiplyScalar(26 * launcher.power);
@@ -470,6 +486,11 @@ export class LaunchView {
       this.#front.environment = this.#mirror;
     } else {
       daylight(sun.y, this.#sun.color, this.#sky.color);
+      // High up the Sun rises earlier than on the ground.
+      if (sun.y < 0.2)
+        this.#sun.color
+          .setRGB(...sunlightAt(Math.max(0.0001, altitude / 1000), sun.y))
+          .multiplyScalar(SUN_POWER * Math.PI);
       this.#sky.groundColor.copy(this.#sky.color).multiplyScalar(0.35);
       this.#front.environment = this.#world.scene.environment;
     }

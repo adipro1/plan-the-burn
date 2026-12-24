@@ -105,7 +105,7 @@ const DOME_FRAGMENT = /* glsl */ `
       vec2 flat_ = a.y > a.x && a.y > a.z ? ray.xz / a.y : a.x > a.z ? ray.yz / a.x + 7.0 : ray.xy / a.z + 13.0;
       vec2 grid = flat_ * 62.0, cell = floor(grid);
       vec3 dice = fract(sin(vec3(dot(cell, vec2(127.1, 311.7)), dot(cell, vec2(269.5, 183.3)), dot(cell, vec2(419.2, 371.9)))) * 43758.5453);
-      float size = max(length(fwidth(grid)) * 0.75, 0.03);
+      float size = max(length(fwidth(ray)) * 56.0, 0.03);
       float star = smoothstep(size, 0.0, length(fract(grid) - 0.25 - 0.5 * dice.xy));
       float bright = pow(dice.z, 9.0) * 1.1 + 0.09 * step(0.45, dice.z);
       color += mix(vec3(1.0, 0.86, 0.72), vec3(0.75, 0.86, 1.0), dice.x) * star * bright * night * smoothstep(0.0, 0.22, ray.y) * starlight;

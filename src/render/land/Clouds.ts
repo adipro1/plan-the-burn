@@ -101,6 +101,8 @@ interface Cloud {
   readonly cell: number;
   readonly mirrored: number;
   far: number;
+  /** Clouds with a high number are the first to go on a clear day. */
+  readonly order: number;
 }
 
 /** Fair weather clouds in loose groups over the sea, all with their feet at one height. */
@@ -127,6 +129,7 @@ function fairWeather(): Cloud[] {
         cell: Math.floor(random() * 4),
         mirrored: random() < 0.5 ? -1 : 1,
         far: 0,
+        order: (k * 0.618) % 1,
       });
     }
   }
@@ -140,6 +143,9 @@ export class Clouds {
   readonly #spot: InstancedBufferAttribute;
   readonly #look: InstancedBufferAttribute;
   readonly #seenFrom = new Vector3(1e9, 0, 0);
+  /** How many of all clouds are there today, 0 to 1. */
+  share = 1;
+  #shared = 1;
 
   constructor(pictures: { a: Texture; b: Texture }, light: { sun: Color; sky: Color }) {
     const geometry = new InstancedBufferGeometry();
@@ -180,13 +186,14 @@ export class Clouds {
 
   /** `eye` is the place of the camera. */
   sort(eye: Vector3): void {
-    if (this.#seenFrom.distanceToSquared(eye) < 40 * 40) return;
+    if (this.#seenFrom.distanceToSquared(eye) < 40 * 40 && this.share === this.#shared) return;
+    this.#shared = this.share;
     this.#seenFrom.copy(eye);
     for (const c of this.#all) c.far = Math.hypot(c.x - eye.x, c.y - eye.y, c.z - eye.z);
     this.#all.sort(farFirst);
     this.#all.forEach((c, i) => {
       for (const lying of [0, 1]) {
-        this.#spot.setXYZW(i * 2 + lying, c.x, c.y, c.z, c.size);
+        this.#spot.setXYZW(i * 2 + lying, c.x, c.y, c.z, c.order < this.share ? c.size : 0);
         this.#look.setXYZW(i * 2 + lying, lying, c.cell, c.mirrored, 0);
       }
     });

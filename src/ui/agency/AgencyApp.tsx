@@ -611,7 +611,8 @@ function Result({ stage, flown }: { stage: LandStage; flown: boolean }) {
 }
 
 function SettingsSheet() {
-  const { hour, volume, muted } = useLand();
+  const { hour: chosen, skyHour, volume, muted } = useLand();
+  const hour = skyHour ?? chosen;
   const [credits, setCredits] = useState(false);
   const [asking, setAsking] = useState(false);
   const settings = agencyText.settings;

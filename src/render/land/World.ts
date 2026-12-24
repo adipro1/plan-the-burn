@@ -157,6 +157,14 @@ export class World {
     this.#hour = hour;
   }
 
+  /** `veil` is how many thin high clouds there are, and `haze` how thick the air is. */
+  setWeather(veil: number, haze: number): void {
+    const own = this.sky.dome.material.uniforms['veil'];
+    if (own) own.value = veil;
+    this.#hazy = haze;
+  }
+  #hazy = 1;
+
   get sunColor(): Color {
     return this.#sun.color;
   }
@@ -238,7 +246,7 @@ export class World {
         this.#fineOld = this.#wideOld = true;
       }
     }
-    const now = this.#hour.toFixed(2);
+    const now = `${this.#hour.toFixed(2)} ${String(this.#hazy)}`;
     if (now !== this.#lit) {
       this.#lit = now;
       const { trueSun, sun } = outdoor;
@@ -257,7 +265,9 @@ export class World {
         (height < -0.05 ? 0.6 * outdoor.night.value : 1);
       // Before sunrise mist lies over the fields.
       outdoor.haze.value =
-        0.000055 * (1 + (evening ? 0.4 : 3.2) * Math.max(0, 1 - Math.abs(height) / 0.2));
+        0.000055 *
+        this.#hazy *
+        (1 + (evening ? 0.4 : 3.2) * Math.max(0, 1 - Math.abs(height) / 0.2));
       daylight(height, this.#sun.color, this.#skyColor);
       this.sky.sunColor.copy(this.#sun.color);
       this.#ambient.color.copy(this.#skyColor);

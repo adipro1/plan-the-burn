@@ -14,7 +14,8 @@ import { ChipClock, FrameMeter, Governor, STEPS } from './FrameMeter.ts';
 import { type Fate, QUIET } from './fate.ts';
 import type { HallShown } from './HallCraft.ts';
 import { Labels } from './Labels.ts';
-import { LAUNCH_HOUR, LaunchView } from './LaunchView.ts';
+import { LaunchView } from './LaunchView.ts';
+import { CALM_MORNING } from './weather.ts';
 import type { Growth, Life } from '../../game/company/life.ts';
 import type { BuildingKind } from '../../game/company/state.ts';
 import { EVERYTHING, LifeView, NOTHING, PARTY } from './Life.ts';
@@ -156,7 +157,7 @@ export class LandStage {
     const gl = this.#gl;
     await this.#world.load(gl);
     step(0.45);
-    this.#world.setHour(LAUNCH_HOUR);
+    this.#world.setHour(CALM_MORNING.hour);
     this.#world.update(gl, 0, this.#camera.position);
     await this.#launch.load(gl);
     step(0.68);
@@ -454,9 +455,11 @@ export class LandStage {
     parts: readonly string[],
     cargo: boolean,
     fate: Fate = QUIET,
+    /** Decides the weather and the cameras, 0 to 1. Null is the calm morning of the lesson. */
+    seed: number | null = null,
   ): void {
     this.#cut(() => {
-      this.#launch.plan(payload, altitude);
+      this.#launch.plan(payload, altitude, seed);
       this.#launch.setFate(fate);
       this.#rush = 1;
       for (const key of ['start', 'loss', 'end'] as const) delete snapshots[key];
@@ -702,7 +705,7 @@ export class LandStage {
   #drawLaunch(seconds: number): void {
     this.#world.life?.setMood(useLand.getState().flightMood);
     const { ascent, end } = this.#launch;
-    this.#world.setHour(LAUNCH_HOUR);
+    this.#world.setHour(this.#launch.day.hour);
     if (seconds > 0) {
       const { asksAt } = this.#launch;
       const { asking } = useLand.getState();
@@ -792,6 +795,9 @@ export class LandStage {
   };
 
   #report(now: number, land: boolean): void {
+    // During the party the clock in the settings goes along with the sky.
+    const clock = this.#party || this.#morning ? Math.round((this.#hour % 24) * 10) / 10 : null;
+    if (clock !== useLand.getState().skyHour) useLand.setState({ skyHour: clock });
     if (now - this.#reported < 1000) return;
     this.#reported = now;
     const result = this.#meter.result();

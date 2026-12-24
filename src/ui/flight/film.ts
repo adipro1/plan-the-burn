@@ -46,6 +46,8 @@ export function watch(stage: LandStage): void {
     [design.body, ...Object.values(design.parts)],
     cargo !== undefined,
     fateOf(planOf(next, report), report),
+    // The first launch is the lesson. Later ones have a day of their own, by their number.
+    next.reports.length > 1 ? (next.reports.length * 0.618034) % 1 : null,
   );
 }
 
