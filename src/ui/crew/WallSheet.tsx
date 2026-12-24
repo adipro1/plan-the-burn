@@ -68,22 +68,23 @@ export function WallSheet({ stage }: { stage: LandStage }) {
                 );
               })}
           </ul>
-          {photos.length > 0 && (
-            <>
-              <Heading>{text.photos}</Heading>
-              <ul className="wall-photos">
-                {photos.map(({ report, order }) => (
-                  <Print
-                    key={report.craft}
-                    stage={stage}
-                    report={report}
-                    order={order}
-                    mission={missionOfReport(company, report)}
-                  />
-                ))}
-              </ul>
-            </>
-          )}
+          <Heading>{text.photos}</Heading>
+          <ul className="wall-photos">
+            {photos.map(({ report, order }) => (
+              <Print
+                key={report.craft}
+                stage={stage}
+                report={report}
+                order={order}
+                mission={missionOfReport(company, report)}
+              />
+            ))}
+            {Array.from({ length: ALBUM - photos.length }, (_, i) => (
+              <li key={i} data-open aria-hidden="true">
+                <span className="wall-blank" />
+              </li>
+            ))}
+          </ul>
         </section>
         <section>
           <Heading>{text.goals}</Heading>

@@ -14,7 +14,7 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
     <dialog
       open
       aria-label={title}
-      className="guide land-sheet pops m-0 max-h-[calc(100dvh-6rem)] overflow-y-auto px-6 py-5 text-text"
+      className="guide land-sheet pops m-0 max-h-[calc(100dvh/var(--big)-6rem)] overflow-y-auto px-6 py-5 text-text"
     >
       <h1 className="text-2xl">{title}</h1>
       {children}

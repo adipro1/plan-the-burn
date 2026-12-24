@@ -84,12 +84,12 @@ export function daylight(sunHeight: number, sun: Color, sky: Color): void {
   };
   const dusk = between(-0.32, 0.02) * (1 - between(0, 0.25)) * Math.PI;
   const night = (1 - between(-0.1, 0.1)) * Math.PI;
-  sky.r += 0.052 * dusk + 0.0075 * night;
-  sky.g += 0.066 * dusk + 0.0145 * night;
-  sky.b += 0.115 * dusk + 0.032 * night;
+  sky.r += 0.052 * dusk + 0.0115 * night;
+  sky.g += 0.066 * dusk + 0.022 * night;
+  sky.b += 0.115 * dusk + 0.047 * night;
   // The Moon takes over once the last sunlight is gone. It is full, and stands over the sea.
   const moon = 1 - between(-0.22, -0.07);
-  if (sunHeight < -0.05) sun.setRGB(0.42 * moon, 0.56 * moon, 0.86 * moon);
+  if (sunHeight < -0.05) sun.setRGB(0.68 * moon, 0.9 * moon, 1.32 * moon);
 }
 
 /** Where the Moon stands on every night: in the north-east, so that the sea glitters below it. */

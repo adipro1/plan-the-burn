@@ -397,7 +397,7 @@ const clothes = () =>
       }`,
       head: 'varying vec3 worn; varying float bright; uniform float against;',
       color:
-        'diffuseColor.rgb = mix(worn, vec3(dot(worn, vec3(0.3, 0.5, 0.2))), 0.18 + 0.5 * against) * mix(0.8, 0.16, against); openSky = mix(1.0, 0.5, against);',
+        'diffuseColor.rgb = mix(worn, vec3(dot(worn, vec3(0.3, 0.5, 0.2))), 0.18) * mix(0.8, 0.72, against); openSky = mix(1.0, 1.5, against);',
       glow: `outgoingLight += bright * vec3(0.16, 0.24, 0.36);
         if (against > 0.0) {
           // The bright sky and the Sun draw a thin line of light around heads and shoulders.

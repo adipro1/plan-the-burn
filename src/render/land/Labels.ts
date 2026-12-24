@@ -60,8 +60,10 @@ export class Labels<Key> {
     for (const label of this.#labels.values()) {
       const inner = label.element.firstElementChild;
       if (!(inner instanceof HTMLElement)) continue;
-      label.wide = inner.offsetWidth;
-      label.high = inner.offsetHeight;
+      // In a large window names are larger, and only this tells their size on the screen.
+      const { width, height } = inner.getBoundingClientRect();
+      label.wide = width;
+      label.high = height;
       label.shown =
         !inner.hidden &&
         (!inner.classList.contains('land-tag') || /land-tag-(on|stays|act)/.test(inner.className));

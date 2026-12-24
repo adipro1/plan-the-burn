@@ -59,6 +59,7 @@ import { Face } from './Face.tsx';
 import { Icon } from './Icon.tsx';
 import { Talk } from './Talk.tsx';
 import { workshopNow } from '../workshop/place.ts';
+import { enlarged } from '../land/scale.ts';
 import { WorkshopScreen } from '../workshop/WorkshopScreen.tsx';
 import { FollowButton, SCREENS, WorkBar } from './parts.tsx';
 import { Sewing, Title } from '../title/Title.tsx';
@@ -115,11 +116,13 @@ export function AgencyApp() {
   }, [stage, loaded, plots]);
   useEffect(() => {
     if (!loaded) return;
+    const big = enlarged();
     // The pennant of the title hangs on the left.
-    if (title !== null) stage?.cover(title === 'settings' ? 0 : -340, title === 'new' ? 200 : 0);
+    if (title !== null)
+      stage?.cover(title === 'settings' ? 0 : -340 * big, title === 'new' ? 200 : 0);
     else if (mode !== 'land') stage?.cover(0, 0);
-    else if (screen !== null && lesson === null) stage?.cover(456, 0);
-    else stage?.cover(0, lesson === null || lesson === 'hall' ? 120 : 210);
+    else if (screen !== null && lesson === null) stage?.cover(456 * big, 0);
+    else stage?.cover(0, (lesson === null || lesson === 'hall' ? 120 : 210) * big);
     // Closing the screen of a building leaves the building too. The pad has no screen.
     // The first satellite is made in the hall, so the view stays there until it flies.
     if (title !== null) return;
@@ -132,7 +135,7 @@ export function AgencyApp() {
 
   const playing = loaded && stage !== null && company !== null && title === null;
   return (
-    <main ref={page} className="agency relative h-dvh w-full overflow-hidden select-none">
+    <main ref={page} className="agency relative overflow-hidden select-none">
       <canvas ref={canvas} className="block size-full touch-none" aria-label={NEW_NAME} />
       {playing && mode === 'land' && !away && (
         <Tags stage={stage} plots={plots} hovered={hovered} place={place} />
@@ -240,7 +243,7 @@ function Tags({
     ['pad', agencyText.pad],
   ];
   return (
-    <div className="pointer-events-none absolute inset-0 overflow-hidden">
+    <div className="on-land pointer-events-none absolute inset-0 overflow-hidden">
       {tags.map(([key, name]) => (
         <div
           key={key}

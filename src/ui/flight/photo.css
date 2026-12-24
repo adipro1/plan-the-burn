@@ -51,7 +51,7 @@
   display: flex;
   align-items: center;
   gap: 24px;
-  width: min(760px, calc(100vw - 48px));
+  width: min(760px, calc(100vw / var(--big) - 48px));
   padding: 16px 20px;
   translate: -50% 0;
   color: var(--white);

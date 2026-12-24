@@ -78,7 +78,7 @@
   position: absolute;
   left: 50%;
   bottom: 20px;
-  width: min(940px, calc(100vw - 32px));
+  width: min(940px, calc(100vw / var(--big) - 32px));
   translate: -50% 0;
   overflow: hidden;
   animation: trouble 0.34s var(--bounce);
@@ -206,7 +206,7 @@
   display: flex;
   align-items: center;
   gap: 14px;
-  max-width: min(620px, calc(100vw - 32px));
+  max-width: min(620px, calc(100vw / var(--big) - 32px));
   padding: 10px 24px 10px 12px;
   translate: -50% 0;
 }
@@ -281,7 +281,7 @@
 }
 .paper {
   position: relative;
-  width: min(760px, calc(100vw - 48px));
+  width: min(760px, calc(100vw / var(--big) - 48px));
   padding: 20px 30px 24px;
   color: #1d1a16;
   font-family: 'Old Standard', Georgia, serif;
@@ -391,7 +391,7 @@
   top: 50%;
   right: 28px;
   width: 372px;
-  max-height: calc(100dvh - 104px);
+  max-height: calc(100dvh / var(--big) - 104px);
   overflow: visible;
   padding: 62px 26px 24px;
   translate: 0 -50%;
@@ -642,7 +642,7 @@
   align-items: center;
   gap: 24px;
   margin: 0;
-  padding: 24px max(40px, 6vw);
+  padding: 24px max(40px, 6vw / var(--big));
   width: 100%;
   max-width: none;
   height: 100%;
@@ -654,7 +654,7 @@
 .chapter-photo {
   position: relative;
   justify-self: center;
-  width: min(100%, calc(100dvh - 80px));
+  width: min(100%, calc(100dvh / var(--big) - 80px));
   aspect-ratio: 1;
 }
 .chapter-photo canvas {

@@ -8,6 +8,7 @@
 @import './workshop/wishes.css';
 @import './crew/extras.css';
 @import './flight/photo.css';
+@import './land/scale.css';
 
 /* Small laptop windows. */
 @custom-variant short (@media (max-height: 720px));
@@ -753,7 +754,7 @@
     left: 50%;
   }
   .sheet-wide.sheet-wide {
-    max-height: calc(100dvh - 84px - 110px);
+    max-height: calc(100dvh / var(--big) - 84px - 110px);
   }
 }
 .dock-button {
@@ -880,7 +881,7 @@
   left: 50%;
   bottom: 20px;
   translate: -50% 0;
-  width: min(660px, calc(100vw - 32px));
+  width: min(660px, calc(100vw / var(--big) - 32px));
 }
 .guide-high {
   bottom: 108px;
