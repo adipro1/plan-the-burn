@@ -821,7 +821,9 @@ export const siteJib = (stage: number): Mesh | null => jibOn(stage > 1 ? SITE_CR
 
 /** Makes the pictures of the works, and what the builders will have finished, before it is seen. */
 export function* prepareLevel(kind: BuildingKind, level: number): Steps {
-  for (let step = 1; level > 1 && step <= WORK_STEPS; step++) {
+  // A new building has a site of its own, so there are none of these.
+  const steps = level > 1 ? WORK_STEPS : 0;
+  for (let step = 1; step <= steps; step++) {
     worksOf(kind, level - 1, step);
     yield;
   }

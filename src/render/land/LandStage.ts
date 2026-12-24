@@ -375,7 +375,7 @@ export class LandStage {
     const { look, ...rest } = this.#viewOf(plot);
     this.#ramp = 0;
     this.#aim.look.copy(look).add(TOWARDS_GATE);
-    Object.assign(this.#aim, rest, { far: 72, level: 0.36 });
+    Object.assign(this.#aim, rest, { far: 72, level: rest.level + 0.04 });
     if (place === null) this.#admired = this.#clock + ADMIRE;
   }
 
@@ -555,7 +555,8 @@ export class LandStage {
       };
     }
     if (level > 1) return view([x, y + 7, z], 86, x > 0 ? -0.3 : 0.3, 0.3, 40);
-    return view([x, y + 4, z], 78, x > 0 ? -0.3 : 0.3, 0.32, 40);
+    // The first plots lie open. Trees stand in front of the others, so the view goes over them.
+    return view([x, y + 4, z], 78, x > 0 ? -0.3 : 0.3, place < 4 ? 0.32 : 0.62, 40);
   }
 
   /** Turns the view, for keys and buttons. */
@@ -976,6 +977,8 @@ export class LandStage {
   readonly #placeOf = (place: Place | 'news'): Vector3 | null => {
     if (place === 'news') return this.#news && SPOT.copy(this.#news);
     if (place === 'pad') return SPOT.set(PAD.at[0], 92, PAD.at[1]);
+    // The next neighbour comes only when the last one has left.
+    if (this.#world.leaving !== null && place === this.#sale?.plot) return null;
     const area = this.#boxes.get(place);
     return area
       ? area

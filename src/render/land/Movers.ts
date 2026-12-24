@@ -400,8 +400,8 @@ export class Movers {
     const drive = Math.hypot(dx, dz) / speed;
     const t = this.#forked % (2 * (drive + rest));
     // There, a rest, back, a rest. It drives backwards on the way out, as they do.
-    const way = t < drive ? t / drive : t < drive + rest ? 1 : 1 - (t - drive - rest) / drive;
-    const share = Math.max(0, way);
+    const along = t < drive ? t / drive : t < drive + rest ? 1 : 1 - (t - drive - rest) / drive;
+    const share = Math.max(0, along);
     const gone = share * share * (3 - 2 * share);
     const [x, z] = [from[0] + dx * gone, from[1] + dz * gone];
     // Its fork is at the end that looks along minus x.
