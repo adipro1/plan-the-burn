@@ -19,6 +19,7 @@ import { flightText } from '../../text/flight.ts';
 import { playText } from '../../text/play.ts';
 import { MainButton, SideButton } from '../MainButton.tsx';
 import { enlarged } from '../land/scale.ts';
+import { sendOff } from '../agency/carry.ts';
 import { GoalReached } from '../agency/JourneyMark.tsx';
 import { Patch } from '../agency/Patch.tsx';
 import { play } from '../agency/effects.ts';
@@ -62,7 +63,7 @@ export function Outcome({
   mission,
   stage,
   flown,
-  onClose,
+  onClose: closeCard,
 }: {
   report: FlightReport;
   mission: Mission;
@@ -70,6 +71,10 @@ export function Outcome({
   flown: boolean;
   onClose: (then: (() => void) | null) => void;
 }) {
+  const onClose = (then: (() => void) | null) => {
+    sendOff();
+    closeCard(then);
+  };
   const company = useCompany();
   const text = flightText.result;
   const { outcome, pay, cause, saved, solved, choice } = report;

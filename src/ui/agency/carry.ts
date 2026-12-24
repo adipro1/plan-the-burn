@@ -21,6 +21,14 @@ interface Carry {
 
 export const useCarry = create<Carry>()(() => ({ goal: null, from: null, told: [] }));
 
+/** A card is being closed: its patch sets off from where it lies. */
+export function sendOff(): void {
+  const patch = document.querySelector('.goal-reached .goal-patch')?.getBoundingClientRect();
+  if (useCarry.getState().goal === null) return;
+  if (!patch || patch.width === 0) return drop();
+  useCarry.setState({ from: { left: patch.left, top: patch.top, size: patch.width } });
+}
+
 /** The patch is where it belongs, or nobody waits for it any more. */
 export const drop = (): void => useCarry.setState({ goal: null, from: null });
 

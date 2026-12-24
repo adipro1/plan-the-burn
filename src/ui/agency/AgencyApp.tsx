@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { HOME } from '../../data/land.ts';
-import { areasOf, lessonOf, nextStep, type Step } from '../../game/company/guide.ts';
+import { areasOf, lessonOf, nextStep } from '../../game/company/guide.ts';
 import { restOf } from '../../game/company/contracts.ts';
 import { fixedCosts, moneyLasts, rescueOptions } from '../../game/company/money.ts';
 import { landForSale, ownPlots, placeBuilding } from '../../game/company/land.ts';
-import { waitLeft } from '../../game/company/skips.ts';
-import type { BuildingKind, Company, Craft } from '../../game/company/state.ts';
+import { waitNow } from '../../game/company/skips.ts';
+import type { BuildingKind, Company } from '../../game/company/state.ts';
 import { LandStage } from '../../render/land/LandStage.ts';
 import type { PlotView, SaleView } from '../../render/land/Site.ts';
 import {
@@ -34,6 +34,7 @@ import {
   stepText,
 } from '../../text/agency.ts';
 import { NEW_NAME, landText as text } from '../../text/land.ts';
+import { skipText } from '../../text/skips.ts';
 import { shortText } from '../../text/money.ts';
 import { MainButton, SideButton } from '../MainButton.tsx';
 import { date, million, monthDay } from '../format.ts';
@@ -69,10 +70,11 @@ import { Face } from './Face.tsx';
 import { Icon } from './Icon.tsx';
 import { Talk } from './Talk.tsx';
 import { SaleNews } from './LandDeal.tsx';
+import { waitWords } from './waits.ts';
 import { workshopNow } from '../workshop/place.ts';
 import { enlarged } from '../land/scale.ts';
 import { WorkshopScreen } from '../workshop/WorkshopScreen.tsx';
-import { FollowButton, SCREENS, WorkBar } from './parts.tsx';
+import { FollowButton, SCREENS, WorkBar, wordsOf } from './parts.tsx';
 import { Sewing, Title } from '../title/Title.tsx';
 import { Elsewhere, Unsaved, useLandPicture } from '../title/Unsaved.tsx';
 
@@ -104,6 +106,7 @@ export function AgencyApp() {
       made.dispose();
     };
   }, []);
+  const party = useParty();
   const page = useRef<HTMLElement>(null);
   useEffect(() => (page.current ? answerClicks(page.current) : undefined), []);
   useSound(stage);
@@ -161,7 +164,7 @@ export function AgencyApp() {
       {loaded && title === 'settings' && <SettingsSheet />}
       {playing && (
         <>
-          {mode === 'land' && <Land stage={stage} company={company} />}
+          {mode === 'land' && <Land stage={stage} company={company} party={party} />}
           <JourneyMoments />
           {mode === 'ready' && !dark && <Ready stage={stage} />}
           {mode === 'launch' && <FlightNumbers stage={stage} />}
@@ -300,11 +303,18 @@ function Tags({
   );
 }
 
-function Land({ stage, company }: { stage: LandStage; company: Company }) {
+function Land({
+  stage,
+  company,
+  party,
+}: {
+  stage: LandStage;
+  company: Company;
+  /** Everybody celebrates first. What else has happened can wait that long. */
+  party: boolean;
+}) {
   const state = useAgency();
   const { screen, launchDay, result, after } = state;
-  // Everybody celebrates first. What else has happened can wait that long.
-  const party = useParty();
   const alert = party ? null : alertOf(state);
   const lateJob = useLateJob(alert);
   const { moment, told: ending } = (party ? null : company.crew) ?? {};
@@ -321,6 +331,10 @@ function Land({ stage, company }: { stage: LandStage; company: Company }) {
   return (
     <>
       <Hud company={company} />
+      {/* Whatever has ended the skip may cover the land, so this stands under the clock. */}
+      {state.skipKept && screen === null && !busy && (
+        <output className="skip-kept land-sheet">{skipText.kept}</output>
+      )}
       {!busy && !company.rescue && <JourneyMark company={company} />}
       <Bubble />
       {!busy && !company.rescue && ((!moment && !told && !alert) || screen !== null) && (
@@ -360,21 +374,22 @@ function Land({ stage, company }: { stage: LandStage; company: Company }) {
 /** The fireworks have the land for themselves for so long, ms. */
 const PARTY_TIME = 8000;
 
-/** Whether a success is being celebrated right now. */
+/** Whether a success is being celebrated. After a flight it begins when the land can be seen again. */
 function useParty(): boolean {
   const [party, setParty] = useState(false);
+  const seen = useLand((s) => s.mode === 'land' && !s.dark);
+  useEffect(
+    () =>
+      useAgency.subscribe(({ result }, before) => {
+        if (before.result && !result && before.result.outcome === 'success') setParty(true);
+      }),
+    [],
+  );
   useEffect(() => {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const stop = useAgency.subscribe(({ result }, before) => {
-      if (!before.result || result || before.result.outcome !== 'success') return;
-      setParty(true);
-      timer = setTimeout(() => setParty(false), PARTY_TIME);
-    });
-    return () => {
-      stop();
-      clearTimeout(timer);
-    };
-  }, []);
+    if (!party || !seen) return undefined;
+    const timer = setTimeout(() => setParty(false), PARTY_TIME);
+    return () => clearTimeout(timer);
+  }, [party, seen]);
   return party;
 }
 
@@ -572,37 +587,20 @@ const NEWS: readonly string[] = [
   'tax-none',
 ];
 
-/**
- * What the bar of a wait is about. Parts and assembly are one wait, because only the satellite
- * that comes out of the hall is worth waiting for.
- */
-function waitFor(
-  company: Company,
-  step: Step,
-): { readonly name: string; readonly until: number; readonly flies: boolean } | null {
-  const left = waitLeft(company);
-  if (step.kind !== 'wait' || left === null) return null;
-  const at = (stage: Craft['stage']) =>
-    company.crafts
-      .filter((one) => one.stage === stage)
-      .toSorted((x, y) => (x.until ?? Infinity) - (y.until ?? Infinity))[0];
-  const flies = step.why === 'rocket';
-  const craft = flies ? at('waiting') : (at('testing') ?? at('assembly') ?? at('parts'));
-  if (!craft) return null;
-  const until = flies && craft.until !== null ? craft.until : company.day + left;
-  return { name: `wait ${String(craft.id)} ${String(flies)}`, until, flies };
-}
-
 /** The one thing to do next, or what everybody is waiting for. */
 function Next({ company, stage }: { company: Company; stage: LandStage }) {
   const placing = useAgency((s) => s.placing);
   const place = useLand((s) => s.place);
   const step = nextStep(company);
-  const { text: line, about } = stepText(step);
   // Toni is here already, so what he has to say stands on his card and not in a bubble.
   const speech = useSpeech((s) => (s.speech?.person === TONI ? s.speech : null));
   const news = company.notices.findLast((one) => NEWS.includes(one.kind));
-  const wait = waitFor(company, step);
+  // While a skip runs, the card goes on naming what it is for.
+  const skipFor = useAgency((s) => s.skipFor);
+  const wait = skipFor ?? waitNow(company);
+  const waits = wait && waitWords(wait, company);
+  const waiting = step.kind === 'wait' || step.kind === 'free';
+  const { text: line, about } = waits && waiting ? waits : wordsOf(step, company);
   const idle = useAgency((s) => s.idle);
   const lasts = moneyLasts(company);
   if (placing) return <Placing kind={placing} />;
@@ -639,10 +637,14 @@ function Next({ company, stage }: { company: Company; stage: LandStage }) {
         <FollowButton step={step} />
         {place !== null && <SideButton onClick={() => stage.visit(null)}>{text.back}</SideButton>}
       </div>
-      {wait && (
-        <WorkBar name={wait.name} until={wait.until}>
-          {agencyText.readyOn(monthDay(wait.until), wait.flies)}
-        </WorkBar>
+      {wait && waits && (
+        <>
+          {/* A hint stands above, so this line says what time goes on for. */}
+          {!waiting && <p className="mt-4 -mb-1 text-muted">{waits.text}</p>}
+          <WorkBar name={waits.name} until={wait.until}>
+            {waits.day(monthDay(wait.until))}
+          </WorkBar>
+        </>
       )}
       {idle && <p className="mt-3 text-danger">{shortText.idle(million(fixedCosts(company)))}</p>}
       {!idle && lasts !== null && <Short company={company} days={lasts} />}

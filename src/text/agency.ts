@@ -141,6 +141,8 @@ export function noticeText({ kind, values }: Notice): { title: string; text: str
   }
 }
 
+const sentence = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
+
 /** What Toni would buy before the mayor comes, inside a sentence. */
 function becameText({ advice, what }: Notice['values']): string | null {
   const key = String(what);
@@ -166,6 +168,41 @@ const waits = {
   assembly: 'Your crew is building the satellite',
   test: 'The test is running',
   rocket: 'The satellite is on its way to the rocket',
+} as const;
+
+/** What everybody waits for, when it is known which thing that is. */
+export const waitText = {
+  satellite: 'the satellite',
+  satelliteFor: (whom: string) => `the satellite for ${whom}`,
+  /** Whoever was "a radio club" on the list is "the radio club" from then on. */
+  client: (name: string) =>
+    /^(A|An|The) /.test(name)
+      ? name.replace(/^\S+/, 'the')
+      : /^\S+ [a-z]/.test(name)
+        ? `${name.charAt(0).toLowerCase()}${name.slice(1)}`
+        : name,
+  parts: (whom: string | null) =>
+    `The parts${whom === null ? '' : ` for ${whom}`} are on their way`,
+  making: (satellite: string) => `Your crew is building ${satellite}`,
+  testing: (satellite: string) => `The test of ${satellite} is running`,
+  rocket: (satellite: string) => `${sentence(satellite)} is on its way to the rocket`,
+  ready: (satellite: string) => `${sentence(satellite)} is ready`,
+  research: (idea: string) => `In the lab: ${idea.toLowerCase().replace('earth', 'Earth')}`,
+  works: (building: string) => `The builders work on the ${building.toLowerCase()}`,
+  deadline: 'All is running',
+  money: 'Waiting for the end of the month',
+  moneyAbout: 'Then bills and income are settled.',
+  mayor: 'The mayor is coming',
+  days: {
+    making: (day: string) => `Ready on ${day}`,
+    testing: (day: string) => `Done on ${day}`,
+    rocket: (day: string) => `Flies on ${day}`,
+    research: (day: string) => `Done on ${day}`,
+    works: (day: string) => `Ready on ${day}`,
+    deadline: (day: string) => `Deadline on ${day}`,
+    money: (day: string) => `On ${day}`,
+    mayor: (day: string) => `Here on ${day}`,
+  },
 } as const;
 
 /** What a larger building would change now, and why. */
@@ -311,8 +348,6 @@ export const agencyText = {
   close: 'Close',
   back: 'Back',
   goOn: 'Go on',
-  /** Beside the bar of a wait. */
-  readyOn: (day: string, flies: boolean) => `${flies ? 'Flies' : 'Ready'} on ${day}`,
   run: 'Let time run',
   look: 'Take a look',
   more: 'More',
@@ -342,7 +377,7 @@ export const agencyText = {
     none: 'Nothing right now. A new job comes every few weeks.',
     pay: (now: string, later: string) => `${now} now, ${later} when it works`,
     each: (now: string, later: string) => `${now} now, ${later} for each satellite that works`,
-    days: (days: number) => `${String(days)} days`,
+    days: (days: number) => `Due in ${String(days)} days`,
     for: (name: string, client: string) =>
       `${name} for ${client.charAt(0).toLowerCase()}${client.slice(1)}`,
     due: (name: string, days: number) =>
@@ -365,7 +400,12 @@ export const agencyText = {
   },
   people: {
     desks: (used: number, room: number) => `${String(used)} of ${String(room)} desks taken`,
-    full: 'Every desk is taken. A bigger office makes room for more.',
+    full: 'Every desk is taken',
+    /** For Toni, when somebody is needed and nobody would have a place to sit. */
+    crowded: { about: 'But every desk is taken.', button: 'Make room for them' },
+    office: 'Build an office',
+    bigger: (win: string) => `Level 2: ${win.charAt(0).toLowerCase()}${win.slice(1)}`,
+    enlarge: (price: string) => `Enlarge the office for ${price}`,
     choose: 'Who should lead?',
     nobody: 'Nobody is looking for this job today. Ask again in a few weeks.',
     does: {

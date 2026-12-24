@@ -18,7 +18,9 @@ import { million, percent } from '../format.ts';
 import { answer, planOf, speaker } from './film.ts';
 
 /** Time to decide, s. Whoever has trained in the old bus has a little more. */
-const TIME = 8;
+const TIME = 14;
+/** The clock begins when the card has come in, s. It is the time in the styles and a little more. */
+const SETTLES = 0.4;
 /** How long the answer of the crew stays, ms. */
 const HEARD = 5200;
 
@@ -86,10 +88,13 @@ function Question({ plan, onAnswer }: { plan: FlightPlan; onAnswer: (key: string
     let left = time;
     let last = performance.now();
     let whole = time;
+    let settles = SETTLES;
     let frame = 0;
     const tick = (now: number) => {
       // Nobody loses time while the page is in the background.
-      if (!document.hidden) left -= Math.min(0.5, (now - last) / 1000);
+      const passed = document.hidden ? 0 : Math.min(0.5, (now - last) / 1000);
+      if (settles > 0) settles -= passed;
+      else left -= passed;
       last = now;
       const share = Math.max(0, left / time);
       if (ring.current) {

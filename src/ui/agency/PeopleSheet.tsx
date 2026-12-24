@@ -11,17 +11,19 @@ import {
 } from '../../game/company/people.ts';
 import { applicantsFor, GOOD_SIZE, nextStep } from '../../game/company/guide.ts';
 import { workload } from '../../game/company/workshop.ts';
-import { levelOf, officeRoom } from '../../game/company/land.ts';
+import { levelOf, officeRoom, upgrade, winsOf } from '../../game/company/land.ts';
 import type { Company, TeamName } from '../../game/company/state.ts';
-import { doIt } from '../../state/agencyStore.ts';
+import { doIt, open } from '../../state/agencyStore.ts';
 import { agencyText, leaderName, teamName } from '../../text/agency.ts';
 import { hireText, natures } from '../../text/crew.ts';
+import { levelText } from '../../text/levels.ts';
 import { MainButton } from '../MainButton.tsx';
-import { pay } from '../format.ts';
+import { million, pay } from '../format.ts';
 import { LEADERS } from '../../data/company/leaders.ts';
 import { Badge } from './Badge.tsx';
 import { Face } from './Face.tsx';
-import { LevelTag } from './Standing.tsx';
+import { bestOf, growthOf, winsOfLevel } from './growth.ts';
+import { BuildingPicture, LevelTag } from './Standing.tsx';
 import { More, Row, Sheet, Small, useCompany } from './parts.tsx';
 
 const text = agencyText.people;
@@ -39,6 +41,7 @@ export function PeopleSheet() {
   const order = (team: TeamName) => (team === asked ? 0 : company.teams[team].leader ? 2 : 1);
   return (
     <Sheet icon="people" beside={<LevelTag kind="office" />} title={agencyText.screens.people}>
+      {used >= room && <Crowded />}
       <ul>
         {teams
           .toSorted((x, y) => order(x) - order(y))
@@ -48,11 +51,51 @@ export function PeopleSheet() {
             </Row>
           ))}
       </ul>
-      <p className={used >= room ? '' : 'text-muted'}>
-        {used >= room ? text.full : text.desks(used, room)}
-      </p>
+      {used < room && <p className="text-muted">{text.desks(used, room)}</p>}
       <Change />
     </Sheet>
+  );
+}
+
+/** Every desk is taken, so the one thing to do here is a larger office, or whatever leads to it. */
+function Crowded() {
+  const company = useCompany();
+  const [used, room] = [headcount(company), officeRoom(company)];
+  const office = bestOf(company, 'office');
+  const growth = office ? growthOf(company, office) : null;
+  const works = company.buildings.find(({ kind, works: now }) => kind === 'office' && now)?.works;
+  const { locked = null, short = 0, needs } = growth ?? {};
+  const [win] = growth && growth.level > 1 ? winsOfLevel('office', growth.level as 2 | 3) : [];
+  return (
+    <section className="card crowded">
+      <BuildingPicture kind="office" level={growth?.level ?? office?.level ?? 1} />
+      <div>
+        <h2 className="text-lg leading-tight font-bold">{text.full}</h2>
+        <p className="text-muted">{win && !locked ? text.bigger(win) : text.desks(used, room)}</p>
+        <div className="mt-3">
+          {works ? (
+            <p className="font-semibold">{levelText.opens(works.ready - company.day)}</p>
+          ) : !office ? (
+            <MainButton onClick={() => open('build')}>{text.office}</MainButton>
+          ) : !growth ? (
+            <p>{levelText.highest}</p>
+          ) : locked === 'chapter-not-open' ? (
+            <p>{levelText.chapterText(needs?.chapter ?? 2)}</p>
+          ) : locked ? (
+            <p>
+              {levelText.wins(needs?.wins ?? 0)}. {levelText.haveWins(winsOf(company))}.
+            </p>
+          ) : (
+            <>
+              <MainButton disabled={short > 0} onClick={() => doIt(upgrade(office.id))}>
+                {text.enlarge(million(growth.cost))}
+              </MainButton>
+              {short > 0 && <p className="mt-2 text-danger">{levelText.tooDear(million(short))}</p>}
+            </>
+          )}
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -78,7 +121,11 @@ function Team({ team, full, asked }: { team: TeamName; full: boolean; asked: boo
         <p className="mb-3 text-muted">{applicants.length > 0 ? text.does[team] : text.nobody}</p>
         <div className="grid grid-cols-2 gap-2.5">
           {applicants.map((person) => (
-            <Badge key={person} person={person} onChoose={() => doIt(hireLeader(team, person))} />
+            <Badge
+              key={person}
+              person={person}
+              {...(!full && { onChoose: () => doIt(hireLeader(team, person)) })}
+            />
           ))}
         </div>
       </>

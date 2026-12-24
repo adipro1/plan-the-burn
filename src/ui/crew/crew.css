@@ -38,15 +38,22 @@
   position: relative;
   display: grid;
   grid-template-columns: 1fr 1fr;
+  /* Both sides share the rows, so faces and buttons stand level however long a sentence is. */
+  grid-template-rows: auto 200px 1fr;
 }
 .scene-side {
   display: grid;
-  grid-template-rows: auto 200px 1fr;
+  grid-row: 1 / -1;
+  grid-template-rows: subgrid;
   justify-items: center;
   overflow: hidden;
   background: #24507f;
 }
+.scene-side[data-side='0'] {
+  grid-column: 1;
+}
 .scene-side[data-side='1'] {
+  grid-column: 2;
   background: #56407f;
 }
 .scene-words {
@@ -114,14 +121,15 @@
   }
 }
 .scene-prop {
-  position: absolute;
-  top: 186px;
-  left: 50%;
+  position: relative;
   display: grid;
+  grid-row: 2;
+  grid-column: 1 / -1;
   place-items: center;
+  place-self: end center;
   width: 132px;
   height: 132px;
-  translate: -50% 0;
+  margin-bottom: 8px;
   border: 6px solid var(--night);
   border-radius: 50%;
   background: #5b9bd0;
@@ -210,7 +218,7 @@
   .scene-title h1 {
     font-size: 22px;
   }
-  .scene-side {
+  .scene-stage {
     grid-template-rows: auto 148px 1fr;
   }
   .scene-words {
@@ -223,8 +231,6 @@
     width: 140px;
   }
   .scene-prop {
-    top: auto;
-    bottom: calc(100% - 268px);
     width: 104px;
     height: 104px;
   }
@@ -445,6 +451,14 @@
 }
 .badge:hover .badge-face svg {
   translate: 0 -5px;
+}
+/* Nobody can be hired while every desk is taken. */
+.badge[data-waits] .badge-face {
+  height: 118px;
+  filter: saturate(0.55);
+}
+.badge[data-waits] .badge-words {
+  padding-bottom: 14px;
 }
 /* In the lesson there is more width than height. */
 .guide .badge-face,

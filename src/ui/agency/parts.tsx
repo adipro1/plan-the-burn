@@ -1,13 +1,16 @@
 import type { ReactNode } from 'react';
 import { type Area, areasOf } from '../../game/company/guide.ts';
 import type { Step } from '../../game/company/guide.ts';
+import { landForSale } from '../../game/company/land.ts';
 import type { Company } from '../../game/company/state.ts';
 import { open, runTime, useAgency } from '../../state/agencyStore.ts';
-import { agencyText as text, refusalText, stepText } from '../../text/agency.ts';
+import { agencyText as text, refusalText, stepText, waitText } from '../../text/agency.ts';
 import { levelText } from '../../text/levels.ts';
-import { MainButton } from '../MainButton.tsx';
+import { MainButton, SideButton } from '../MainButton.tsx';
 import { Scrolls, Sign } from '../workshop/pieces.tsx';
+import { noDesk } from './growth.ts';
 import { Icon, type IconName } from './Icon.tsx';
+import { satelliteFor } from './waits.ts';
 import { progressOf } from './progress.ts';
 import { SkipButton } from './SkipButton.tsx';
 
@@ -30,11 +33,26 @@ export const SCREENS: Partial<Record<Step['kind'], Area>> = {
   finish: 'craft',
 };
 
+/** The words for a step. Without a free desk the office comes before the people. */
+export function wordsOf(step: Step, company: Company): ReturnType<typeof stepText> {
+  const hires = step.kind === 'hire-scientists' || step.kind === 'hire-builders';
+  // With more than one around, the player has to know which of them is meant.
+  if (step.kind === 'finish') {
+    const satellite = satelliteFor(company, step.craft);
+    if (satellite !== waitText.satellite)
+      return { ...stepText(step), text: waitText.ready(satellite) };
+  }
+  return hires && noDesk(company)
+    ? { ...text.people.crowded, text: stepText(step).text }
+    : stepText(step);
+}
+
 /** What the screen of a step is about. */
 export const screenOf = (step: Step, company: Company) => ({
   ...(step.kind === 'enlarge' && {
     plot: company.buildings.find(({ id }) => id === step.id)?.plot ?? null,
   }),
+  ...(step.kind === 'land' && { plot: landForSale(company)[0]?.plot ?? null }),
   ...(step.kind === 'design' && { designing: step.contract }),
   ...(step.kind === 'finish' && { bench: step.craft }),
 });
@@ -48,10 +66,15 @@ export function FollowButton({ step }: { step: Step }) {
     return (
       <>
         <MainButton onClick={() => open(screen, screenOf(step, company))}>
-          {stepText(step).button}
+          {wordsOf(step, company).button}
         </MainButton>
-        {/* A larger building can wait, so the wait can still be skipped. */}
-        {step.kind === 'enlarge' && <SkipButton />}
+        {/* A larger building can wait, so time can go on or be skipped all the same. */}
+        {step.kind === 'enlarge' && (
+          <>
+            {!running && <SideButton onClick={() => runTime(true)}>{text.run}</SideButton>}
+            <SkipButton />
+          </>
+        )}
       </>
     );
   return (

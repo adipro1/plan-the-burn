@@ -99,6 +99,7 @@ export const levelText = {
     lab: 'Start a second project',
     tests: 'Test your satellite',
     scientists: 'Find scientists',
+    desks: 'Make room for more people',
   },
   fresh: 'Build something new',
   second: 'Build a second one',

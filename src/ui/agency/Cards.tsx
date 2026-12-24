@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import { goalOfNotice } from '../../game/company/journey.ts';
 import type { Notice } from '../../game/company/state.ts';
 import type { LandStage } from '../../render/land/LandStage.ts';
 import { closeAlert, isWaiting, open, useAgency } from '../../state/agencyStore.ts';
@@ -8,9 +7,9 @@ import { flightText } from '../../text/flight.ts';
 import { playText } from '../../text/play.ts';
 import { MainButton, SideButton } from '../MainButton.tsx';
 import { ChapterEnd } from '../flight/ChapterEnd.tsx';
-import { GoalReached } from './JourneyMark.tsx';
 import { Finished } from './Finished.tsx';
 import { Patch } from './Patch.tsx';
+import { Researched } from './Researched.tsx';
 import { RescueList } from './RescueList.tsx';
 import { useCompany } from './parts.tsx';
 
@@ -29,8 +28,6 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
 
 /** Something has happened and time waits until the player has seen it. */
 export function AlertCard({ notice, stage }: { notice: Notice; stage: LandStage }) {
-  const agency = useCompany();
-  const goal = goalOfNotice(agency, notice);
   const { title, text } = noticeText(notice);
   const goOn = () => {
     closeAlert(notice);
@@ -47,9 +44,17 @@ export function AlertCard({ notice, stage }: { notice: Notice; stage: LandStage 
         onClose={(wait) => (wait ? goOn() : closeAlert(notice))}
       />
     );
+  if (notice.kind === 'research-done')
+    return (
+      <Researched
+        key={notice.id}
+        notice={notice}
+        pictures={stage.workshop.pictures}
+        onClose={(wait) => (wait ? goOn() : closeAlert(notice))}
+      />
+    );
   const look = {
     'test-done': 'craft',
-    'research-done': 'research',
     'deadline-missed': 'jobs',
     'tax-letter': 'money',
   } as const;
@@ -57,7 +62,6 @@ export function AlertCard({ notice, stage }: { notice: Notice; stage: LandStage 
   return (
     <Card title={title}>
       <p className="mt-2">{text}</p>
-      {goal && <GoalReached company={agency} goal={goal} />}
       <div className="mt-5 flex gap-3">
         {screen && (
           <MainButton

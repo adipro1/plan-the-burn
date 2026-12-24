@@ -1,6 +1,6 @@
 /** Everything that is said about trouble in flight, and what is heard after an answer. */
 
-/** The name of an answer, its price, and what is heard when it works and when it does not. */
+/** The name of an answer, its price in about seven words because the clock runs, and what is heard when it works and when it does not. */
 type Answer = readonly [name: string, price: string, good: string, bad: string];
 export interface TroubleText {
   readonly says: string;
@@ -18,19 +18,19 @@ export const troubles: Readonly<Record<string, TroubleText>> = {
     choices: {
       shut: [
         'Shut engine five down',
-        'The other eight have to do it. If they cannot, we lose it all.',
+        'Eight engines have to be enough.',
         'Eight engines are enough. It climbs.',
         'Too late.',
       ],
       push: [
         'Push on',
-        'Costs nothing. If it goes wrong, it blows up.',
+        'Free. If it goes wrong, it blows up.',
         'It coughs, but it holds.',
         'It does not hold.',
       ],
       throttle: [
         'Throttle all of them back',
-        'Nearly safe, but a rough ride. The satellite will be damaged.',
+        'Nearly safe, but the satellite gets damaged.',
         'It climbs slowly and shakes like an old bus.',
         'Too late.',
       ],
@@ -46,7 +46,7 @@ export const troubles: Readonly<Record<string, TroubleText>> = {
     choices: {
       climb: [
         'Steer around them',
-        'A sharp turn, low and slow. It may not like that.',
+        'A sharp turn, low and slow.',
         'Past them. Somebody is waving from a boat.',
         'The turn was too sharp.',
       ],
@@ -58,7 +58,7 @@ export const troubles: Readonly<Record<string, TroubleText>> = {
       ],
       slow: [
         'Ease off and let them pass',
-        'Nearly safe. We hang in the heat, and the satellite cooks a little.',
+        'Nearly safe. The satellite cooks a little.',
         'Gone. It smells of burnt rubber, and so does the satellite.',
         'It hung there for too long.',
       ],
@@ -74,7 +74,7 @@ export const troubles: Readonly<Record<string, TroubleText>> = {
     choices: {
       hand: [
         'Steer it by hand',
-        'I have done this once. In a simulator. I crashed.',
+        'I did it once, in a simulator. I crashed.',
         'It turns! I would like to sit down now.',
         'That was the wrong stick.',
       ],
@@ -86,7 +86,7 @@ export const troubles: Readonly<Record<string, TroubleText>> = {
       ],
       follow: [
         'Let it go straight up',
-        'Nearly safe, but the orbit will be a bad one.',
+        'Nearly safe, but a bad orbit.',
         'It got there. The scenic way.',
         'Straight up, and then straight down.',
       ],
@@ -102,19 +102,19 @@ export const troubles: Readonly<Record<string, TroubleText>> = {
     choices: {
       soften: [
         'Ease off for a moment',
-        'Eats into the spare fuel. If a strut goes first, it breaks up.',
+        'Costs spare fuel. A strut may go first.',
         'Smooth again. That was close.',
         'A strut has gone.',
       ],
       push: [
         'Push through',
-        'It is over sooner, one way or the other.',
+        'Over sooner, one way or the other.',
         'Through! It is calm on the other side.',
         'A strut has gone.',
       ],
       crawl: [
         'Creep through it',
-        'Nearly safe for the rocket. The satellite gets shaken to bits, a few of them.',
+        'Nearly safe. The satellite gets shaken to bits.',
         'The rocket is fine. Something in the satellite is not.',
         'A strut has gone.',
       ],
@@ -127,19 +127,19 @@ export const troubles: Readonly<Record<string, TroubleText>> = {
     choices: {
       roll: [
         'Roll it out of the wind',
-        'The other side then takes the wind. All of it.',
+        'The other side then takes the wind.',
         'It lies flat. As if nothing had happened.',
         'It wrapped itself around the fin.',
       ],
       blow: [
         'Speed up and tear it off',
-        'It has to fly away from us. Not into us.',
+        'It has to miss us on its way.',
         'Gone! It fell into the sea like a playing card.',
         'It flew off, and took the fin along.',
       ],
       crawl: [
         'Slow down in the thick air',
-        'Nearly safe. The satellite rattles along for a while.',
+        'Nearly safe. The satellite rattles along.',
         'It still hangs there, waving. Something in the satellite is loose.',
         'It hit the fin after all.',
       ],
@@ -155,19 +155,19 @@ export const troubles: Readonly<Record<string, TroubleText>> = {
     choices: {
       spare: [
         'Use the spare computer',
-        'It is older than me. It has never flown.',
+        'Older than me, and it never flew.',
         'The old one takes over. It even beeps politely.',
         'The spare one was plugged into the same socket.',
       ],
       trust: [
         'Trust the one that flies',
-        'It says it is fine. It also says it is Tuesday.',
+        'It also says that it is Tuesday.',
         'It shook its head, and flew on.',
         'It was not fine.',
       ],
       blind: [
         'Lock the fins, fly straight',
-        'Nearly safe, but it will not be the orbit that we wanted.',
+        'Nearly safe, but not our orbit.',
         'Up, blind and proud. The orbit is a potato.',
         'Straight was the wrong direction.',
       ],
@@ -183,13 +183,13 @@ export const troubles: Readonly<Record<string, TroubleText>> = {
     choices: {
       fire: [
         'Fire the bolts again',
-        'If only one of them works, the shell hits the satellite.',
+        'If one fails, the shell hits the satellite.',
         'Gone. Goodbye, shell.',
         'It let go on one side only. That was our satellite.',
       ],
       swing: [
         'Swing it off',
-        'Turns the whole stage. If it is too hard, the shell comes back at us.',
+        'Too hard, and it comes back at us.',
         'It slides off like snow from a roof.',
         'It came back at us.',
       ],
@@ -211,19 +211,19 @@ export const troubles: Readonly<Record<string, TroubleText>> = {
     choices: {
       restart: [
         'Stop it and start again',
-        'Clears the fuel line. A hard start can burst it.',
+        'Clears the dirt. A hard start bursts it.',
         'It purrs.',
         'A hard start. It burst.',
       ],
       push: [
         'Let it run',
-        'Three more minutes like this. If it gives up, it bursts.',
+        'Three more minutes, or it bursts.',
         'It grumbles all the way, but it gets there.',
         'It gave up.',
       ],
       gentle: [
         'Run it gently',
-        'Nearly safe. But the satellite sits next to the heat for longer.',
+        'Nearly safe, but the satellite gets hot.',
         'It holds. The satellite got warmer than it likes.',
         'It gave up.',
       ],
@@ -236,19 +236,19 @@ export const troubles: Readonly<Record<string, TroubleText>> = {
     choices: {
       lean: [
         'Give it less fuel',
-        'Burns hotter. If it burns too hot, it bursts.',
+        'Burns hotter. Too hot, and it bursts.',
         'Thin and hot, and it is enough!',
         'Too hot.',
       ],
       swap: [
         'Switch to the second pump',
-        'One second without pressure. That is a long one.',
+        'One long second without pressure.',
         'It hiccupped, and drinks like a gentleman.',
         'It coughed once, and that was all.',
       ],
       low: [
         'Stop early, lower down',
-        'Nearly safe. A low orbit brings less data and less money.',
+        'Nearly safe. Less data, less money.',
         'A bit low, but it is up there.',
         'Too low. It is coming back.',
       ],
@@ -261,7 +261,7 @@ export const troubles: Readonly<Record<string, TroubleText>> = {
     choices: {
       heat: [
         'Turn the heater up',
-        'Ice, fuel and heat, all in one small place.',
+        'Ice, fuel and heat in one place.',
         'It drips, and it moves.',
         'It got hot in the wrong place.',
       ],
@@ -273,7 +273,7 @@ export const troubles: Readonly<Record<string, TroubleText>> = {
       ],
       coast: [
         'Stop, and drift from here',
-        'Nearly safe, but not where the client wanted it.',
+        'Nearly safe, but the wrong orbit.',
         'It drifts into an orbit. Just not into ours.',
         'It drifted the wrong way.',
       ],
@@ -287,13 +287,13 @@ export const troubles: Readonly<Record<string, TroubleText>> = {
     choices: {
       trust: [
         'Do not trust the gauge',
-        'If it is right after all, the heat gets to the satellite.',
+        'If it is right, the satellite burns.',
         'It was the gauge. Eight others agree.',
         'It was not the gauge. The satellite has a sunburn.',
       ],
       shut: [
         'Shut engine seven down',
-        'A hard jolt for the satellite, and maybe for nothing.',
+        'A hard jolt, and maybe for nothing.',
         'Down it goes, softly.',
         'That jolt has hurt the satellite.',
       ],
@@ -306,7 +306,7 @@ export const troubles: Readonly<Record<string, TroubleText>> = {
     choices: {
       lean: [
         'Lean into the wind',
-        'If it stops all at once, we fall over the other way.',
+        'If it stops at once, we tip over.',
         'We lean on it like on a wall. It holds.',
         'It stopped all at once. Something bent.',
       ],
@@ -325,13 +325,13 @@ export const troubles: Readonly<Record<string, TroubleText>> = {
     choices: {
       ignore: [
         'Ignore it',
-        'It may only be a cable. Or it may be the thing with the cable.',
+        'It may only be a cable. Or not.',
         'It has stopped knocking. Nobody opened the door.',
         'It was the thing with the cable.',
       ],
       ease: [
         'Ask for a softer ride',
-        'The rocket people charge for that. Of course they do.',
+        'The rocket people charge for that.',
         'Soft as a pram. No more knocking.',
         'Softer, but it had already come off.',
       ],
@@ -344,13 +344,13 @@ export const troubles: Readonly<Record<string, TroubleText>> = {
     choices: {
       wait: [
         'Sit tight',
-        'It may only be the hot gas behind the rocket. Or not.',
+        'It may only be the hot gas.',
         'There it is again. It was only the hot gas.',
         'It never came back. The spare one had to be woken much too late.',
       ],
       switch: [
         'Switch to the spare antenna',
-        'Takes power from the satellite in the middle of the climb.',
+        'Takes power in the middle of the climb.',
         'The spare one works. I love the spare one.',
         'We are back, but the satellite did not like the jolt.',
       ],
@@ -366,13 +366,13 @@ export const troubles: Readonly<Record<string, TroubleText>> = {
     choices: {
       wash: [
         'Blow it off with cold gas',
-        'If it sticks, it melts into the glue. For ever.',
+        'If it sticks, it sticks for ever.',
         'Off it goes. It is in orbit now, too.',
         'It has moved. Into the wrong gap.',
       ],
       leave: [
         'Leave it there',
-        'It is a feather. What could a feather do?',
+        'What could a feather do?',
         'It did nothing. It is a feather.',
         'It covered exactly the hole that matters.',
       ],
@@ -391,7 +391,7 @@ export const troubles: Readonly<Record<string, TroubleText>> = {
       ],
       steer: [
         'Steer against it',
-        'If the rhythm is wrong, it rattles the satellite.',
+        'The wrong rhythm rattles the satellite.',
         'Caught it. Nicely done.',
         'Wrong rhythm. That rattled the satellite.',
       ],
@@ -410,7 +410,7 @@ export const troubles: Readonly<Record<string, TroubleText>> = {
       ],
       ride: [
         'Leave it on',
-        'It has to last until the panels see the Sun.',
+        'It has to last until the Sun.',
         'It lasted! I shall write to the maker.',
         'It lasted almost. Almost is not much.',
       ],
@@ -426,13 +426,13 @@ export const troubles: Readonly<Record<string, TroubleText>> = {
     choices: {
       wait: [
         'Give it a moment',
-        'It may only be looking for us. The battery is running, though.',
+        'It may be looking. The battery runs.',
         'There it is! It was only looking the wrong way.',
         'It called at last, half asleep and half empty.',
       ],
       restart: [
         'Restart it',
-        'Wakes up whatever sleeps. It can also forget half of what it knows.',
+        'It may forget half of what it knows.',
         'It is awake, and a little grumpy.',
         'It is awake, but it has forgotten a few things.',
       ],
@@ -448,13 +448,13 @@ export const troubles: Readonly<Record<string, TroubleText>> = {
     choices: {
       talk: [
         'Keep Kevin on the line',
-        'Maybe he gets out of the way. Maybe he gets a customer.',
+        'Maybe he moves over. Maybe he sells one.',
         'Kevin moved over. He wishes us luck. We have a new window.',
         'Kevin talked until the battery was low.',
       ],
       channel: [
         'Change the channel',
-        'The satellite has to change with us, at the same second.',
+        'Both of us, at the same second.',
         'There it is, loud and clear, and no Kevin.',
         'It changed to another one. We hear it only now and then.',
       ],
@@ -470,13 +470,13 @@ export const troubles: Readonly<Record<string, TroubleText>> = {
     choices: {
       dawn: [
         'Wait for the morning',
-        'If it is the cap and not the night, the Sun bakes it on.',
+        'If it is the cap, it gets baked on.',
         'Good morning! It was only dark.',
         'It was the cap. Now it is a baked cap.',
       ],
       cap: [
         'Fire the lens cap again',
-        'A small bang, right in front of the glass.',
+        'A small bang, right beside the glass.',
         'The cap waves goodbye. I can see an island!',
         'The cap is off, and there is a scratch in every picture.',
       ],
@@ -492,13 +492,13 @@ export const troubles: Readonly<Record<string, TroubleText>> = {
     choices: {
       believe: [
         'Believe the good lamp',
-        'If it lies, the wing swings about until it bends.',
+        'If it lies, the wing swings and bends.',
         'It is open. The other lamp needed a slap.',
         'It was not locked. Now it is bent.',
       ],
       nudge: [
         'Give it a little nudge',
-        'If it was open already, that is a nudge too many.',
+        'If it is open, that bends it.',
         'Click! Two green lamps.',
         'That was one nudge too many.',
       ],
@@ -520,7 +520,7 @@ export const troubles: Readonly<Record<string, TroubleText>> = {
       ],
       both: [
         'Restart both together',
-        'If one of them wakes up first, they will never agree again.',
+        'They may never agree again.',
         'In step! They sing together now.',
         'They argue. We hear every second word.',
       ],
@@ -534,13 +534,13 @@ export const troubles: Readonly<Record<string, TroubleText>> = {
     choices: {
       restart: [
         'The risky restart',
-        'Everything off, everything on. It may never come back on.',
+        'It may never come back on.',
         'It is back! It is really back!',
         'It went off. It did not come on.',
       ],
       orbit: [
         'Try again next time round',
-        'Its battery has to last. At best, half of it will work.',
+        'At best, half of it will work.',
         'A whisper. Half of it is alive.',
         'It comes round. It says nothing.',
       ],
@@ -553,13 +553,13 @@ export const troubles: Readonly<Record<string, TroubleText>> = {
     choices: {
       roll: [
         'Roll it over, fast',
-        'The loose end may fall back into place. Or fall out.',
+        'The loose end falls in. Or out.',
         'The lamp is on, and it stays on!',
         'It fell out.',
       ],
       sip: [
         'Use only a sip of power',
-        'Half of it will never be switched on again.',
+        'Half of it stays off for good.',
         'It lives on sips. It can still do half the work.',
         'Not even a sip.',
       ],
@@ -572,7 +572,7 @@ export const troubles: Readonly<Record<string, TroubleText>> = {
     choices: {
       wipe: [
         'Wipe its memory',
-        'It then knows nothing. Not even how to listen.',
+        'It may forget how to listen.',
         'It says hello! And it means it.',
         'It has forgotten how to listen.',
       ],
@@ -591,13 +591,13 @@ export const troubles: Readonly<Record<string, TroubleText>> = {
     choices: {
       shade: [
         'Turn it into its own shadow',
-        'It cannot talk to us while it turns. If it is too slow, the radio melts.',
+        'Too slow, and the radio melts.',
         'It is cooling down. Somebody buy this satellite a hat.',
         'It has gone quiet in the middle of a word.',
       ],
       whisper: [
         'Let it whisper',
-        'Less power, less heat. We only get a part of the data.',
+        'Less heat, but only part of the data.',
         'It whispers. That will have to do.',
         'It has gone quiet in the middle of a word.',
       ],
@@ -613,13 +613,13 @@ export const troubles: Readonly<Record<string, TroubleText>> = {
     choices: {
       short: [
         'Short words from now on',
-        'It keeps cool, but we get half of the data.',
+        'Keeps cool, but we get half the data.',
         'Yes. Good. Cold. Works.',
         'It could not finish its last one.',
       ],
       off: [
         'Radio off for an hour',
-        'It cools down completely. It may also stay off.',
+        'Cools it down. It may stay off.',
         'It is back, and it talks like an auctioneer!',
         'The hour is over. It is still quiet.',
       ],
@@ -632,13 +632,13 @@ export const troubles: Readonly<Record<string, TroubleText>> = {
     choices: {
       warm: [
         'Warm it up and try again',
-        'Uses the last of the battery. If it fails, it stays dark.',
+        'Uses the last of the battery.',
         'It burns! Up it goes!',
         'The battery is empty. The engine is not even warm.',
       ],
       drift: [
         'Work from where it is',
-        'The wrong orbit. The client pays for half, if it works there at all.',
+        'The wrong orbit, and half the pay.',
         'Too low, but it works.',
         'Too low. It hears nothing down there, and we do not hear it.',
       ],
@@ -657,7 +657,7 @@ export const troubles: Readonly<Record<string, TroubleText>> = {
       ],
       close: [
         'Close every valve',
-        'What is left has to do. Half of the job, at best.',
+        'Half of the job, at best.',
         'It has stopped. We have a thimble left.',
         'It pushed itself into a spin.',
       ],
@@ -673,13 +673,13 @@ export const troubles: Readonly<Record<string, TroubleText>> = {
     choices: {
       still: [
         'Do not move it any more',
-        'It can only do its work in one direction. That is half of it.',
+        'It can then do half of the job.',
         'It holds still, and it holds together.',
         'It did not hold together.',
       ],
       turn: [
         'Turn it like a roast',
-        'Warm on all sides, if the crack can stand the turning.',
+        'If the crack can stand the turning.',
         'Evenly done on all sides. Silence!',
         'The crack did not like the turning.',
       ],
@@ -695,13 +695,13 @@ export const troubles: Readonly<Record<string, TroubleText>> = {
     choices: {
       gentle: [
         'Catch it with one soft turn',
-        'The turn has to be exactly right. It is made of what it is made of.',
+        'It has to be exactly right.',
         'It lies soft again. Not another sound.',
         'Clink. Clink clink. Clink.',
       ],
       tell: [
         'Call the client right now',
-        'An honest call. At best you get half of the pay.',
+        'Honest. Half of the pay, at best.',
         'The client laughed! Then the client cried. Then half was paid.',
         'The client wanted to hear it. That was a mistake.',
       ],
@@ -717,7 +717,7 @@ export const troubles: Readonly<Record<string, TroubleText>> = {
     choices: {
       fix: [
         'Say “wonderful” and fix it',
-        'Overtime for everybody. If it fails, everything comes out.',
+        'If it fails, everything comes out.',
         'It is wonderful now. Nobody lied for long.',
         'It was not wonderful, and now everybody knows.',
       ],
@@ -739,13 +739,13 @@ export const troubles: Readonly<Record<string, TroubleText>> = {
     choices: {
       sun: [
         'Turn the cargo to the Sun',
-        'From ice to frying pan. It has to stand that.',
+        'From ice to frying pan.',
         'Thawed, and still itself!',
         'It did not stand that.',
       ],
       blanket: [
         'All the power to the cargo',
-        'The rest of the satellite sleeps. We only do half of the job.',
+        'The rest sleeps. Half of the job.',
         'The cargo is warm. The rest is asleep.',
         'The power went out first.',
       ],
@@ -759,13 +759,13 @@ export const troubles: Readonly<Record<string, TroubleText>> = {
     choices: {
       sun: [
         'Warm the hinge in the Sun',
-        'Harmless, but it takes a team and a night.',
+        'Harmless, but it takes a whole night.',
         'It moves! It is open!',
         'Warm, but stuck. It will have to live with one wing.',
       ],
       spin: [
         'Spin it loose',
-        'The brave one. If it spins too hard, it never stops.',
+        'Brave. Too hard, and it never stops.',
         'Off it swings! Both wings are out!',
         'The wing is out. But now nothing stops the spin.',
       ],
@@ -787,13 +787,13 @@ export const troubles: Readonly<Record<string, TroubleText>> = {
     choices: {
       again: [
         'Try the motor once more',
-        'Harmless and slow. Somebody has to press the button all night.',
+        'Harmless, but somebody presses all night.',
         'At the four hundredth try! It is open!',
         'Four hundred tries. It is still waving.',
       ],
       thump: [
         'Swing it open with a jolt',
-        'The brave one. The jolt goes through the whole satellite.',
+        'Brave. The whole satellite feels the jolt.',
         'One jolt, and it stands like a flag.',
         'The jolt went through the whole satellite.',
       ],
@@ -807,7 +807,7 @@ export const troubles: Readonly<Record<string, TroubleText>> = {
     choices: {
       bypass: [
         'Go around the dead cells',
-        'The brave one. With one wrong wire everything is dead.',
+        'Brave. One wrong wire, and all is dead.',
         'Around them, and the lamps are bright!',
         'That was the wrong wire.',
       ],
@@ -835,7 +835,7 @@ export const troubles: Readonly<Record<string, TroubleText>> = {
     choices: {
       chase: [
         'Follow the Sun all day',
-        'The brave one. A satellite that turns all day can lose its way.',
+        'Brave. It can lose its way.',
         'Like a sunflower! It is full!',
         'Like a sunflower in a storm.',
       ],
@@ -854,13 +854,13 @@ export const troubles: Readonly<Record<string, TroubleText>> = {
     choices: {
       magnets: [
         'Brake with the magnets',
-        'Harmless and slow. Somebody has to watch it for a week.',
+        'Harmless, but it takes a week.',
         'Slower. Slower. It stands still!',
         'Slower, but it still turns. We hear it half the time.',
       ],
       kick: [
         'One kick the other way',
-        'The brave one. With the wrong kick it spins twice as fast.',
+        'Brave. The wrong kick doubles the spin.',
         'It stands still. What a kick!',
         'Wrong way. It spins twice as fast.',
       ],
@@ -876,19 +876,19 @@ export const troubles: Readonly<Record<string, TroubleText>> = {
     choices: {
       show: [
         'Turn it to the real one',
-        'The brave one. On the way there it sees nothing at all.',
+        'Brave. On the way it sees nothing.',
         'That one! Yes! It has got it!',
         'It got lost on the way.',
       ],
       sun: [
         'Teach it to use the Sun',
-        'Harmless. Somebody has to write it all down, though.',
+        'Harmless. Somebody has to write it down.',
         'You cannot miss the Sun. It did not.',
         'By night it has no idea. That is half the time.',
       ],
       leave: [
         'Let it keep the lighthouse',
-        'Certain, and it looks the right way half of the time.',
+        'Certain, but it works half the time.',
         'It loves that lighthouse. Fine.',
         'It loves that lighthouse. Fine.',
       ],
@@ -901,13 +901,13 @@ export const troubles: Readonly<Record<string, TroubleText>> = {
     choices: {
       bake: [
         'Bake the lens in the Sun',
-        'Harmless, but it costs a week. Drives out fog, if it is fog.',
+        'Harmless, but it costs a week.',
         'Clear as glass. I can see the harbour!',
         'It is a warm smear now.',
       ],
       refocus: [
         'Turn the focus by feel',
-        'The brave one. Turn it too far, and it jams, and drags the power down.',
+        'Brave. Too far, and it jams.',
         'Sharp! Do not touch anything!',
         'It is stuck, and it is eating the battery.',
       ],
@@ -929,13 +929,13 @@ export const troubles: Readonly<Record<string, TroubleText>> = {
     choices: {
       tap: [
         'Knock the camera back up',
-        'The brave one. Next to the camera sits the battery cable.',
+        'Brave. The battery cable is right there.',
         'Tap! Hello, Earth!',
         'That was the battery cable.',
       ],
       tilt: [
         'Tilt the whole satellite',
-        'Harmless. Everything has to be worked out again, and that costs.',
+        'Harmless, but the sums cost money.',
         'It flies like a drunk duck, and sees everything.',
         'Now the camera sees the Earth, and the panels see the ground.',
       ],
@@ -960,19 +960,19 @@ export const troubles: Readonly<Record<string, TroubleText>> = {
     choices: {
       sun: [
         'Turn its back to the Sun',
-        'Harmless, but it needs a new timetable for everything.',
+        'Harmless, but it needs a new timetable.',
         'It is thawing. So am I.',
         'Too late. It will sleep through the nights.',
       ],
       heater: [
         'Heat it with its own power',
-        'The brave one. It uses what it wants to save.',
+        'Brave. It uses what it should save.',
         'It works. It is cosy in there.',
         'The heat ate all there was.',
       ],
       nights: [
         'Let it sleep at night',
-        'Certain. It works by day, and that is half of the time.',
+        'Certain, but it works half the time.',
         'Good night, little one.',
         'Good night, little one.',
       ],
@@ -988,13 +988,13 @@ export const troubles: Readonly<Record<string, TroubleText>> = {
     choices: {
       drain: [
         'Empty it, then fill it up',
-        'The brave one. Sometimes that wakes a battery up. Sometimes it does not.',
+        'Brave. Sometimes that wakes it up.',
         'Empty, full, and like new!',
         'Empty. And empty it stays.',
       ],
       nap: [
         'All off but the clock',
-        'Harmless, but every morning somebody has to wake it up.',
+        'Harmless, but somebody wakes it every morning.',
         'It made it through the night, and the next one too.',
         'It makes it through the night. It needs the day to recover.',
       ],
@@ -1007,7 +1007,7 @@ export const troubles: Readonly<Record<string, TroubleText>> = {
     choices: {
       shake: [
         'Give it a good shake',
-        'The brave one. It falls back into place, or something else falls out.',
+        'Brave. Something else may fall out.',
         'Click. It is back in place!',
         'Click. That was something else.',
       ],
@@ -1026,7 +1026,7 @@ export const troubles: Readonly<Record<string, TroubleText>> = {
     choices: {
       catch: [
         'Catch it with the magnet',
-        'The brave one. The magnet also pulls at everything else.',
+        'Brave. It pulls at everything else, too.',
         'Got it! I shall frame it.',
         'It flew. Straight into the switchboard.',
       ],
@@ -1048,19 +1048,19 @@ export const troubles: Readonly<Record<string, TroubleText>> = {
     choices: {
       filter: [
         'Write a filter for it',
-        'Harmless. It takes one clever person and a lot of biscuits.',
+        'Harmless. Needs time and many biscuits.',
         'Silence. And then: beep, says the ground.',
         'Better. We hear every second word.',
       ],
       loud: [
         'Turn everything else off',
-        'The brave one. Whoever is off has to come on again.',
+        'Brave. It all has to come on again.',
         'Now I can hear them! All of them!',
         'It is very quiet now. Too quiet.',
       ],
       sell: [
         'Sell it as sleeping noise',
-        'Certain. The client gets half of the data, and we get half.',
+        'Certain, but for half of the data.',
         'People love it. They sleep like stones.',
         'People love it. They sleep like stones.',
       ],
@@ -1073,19 +1073,19 @@ export const troubles: Readonly<Record<string, TroubleText>> = {
     choices: {
       force: [
         'Full power on the joint',
-        'The brave one. If it does not turn, the satellite turns instead.',
+        'Brave. The satellite may turn instead.',
         'It broke free! And it has grabbed something!',
         'The joint stayed. The satellite turned.',
       ],
       thaw: [
         'Thaw it out in the Sun',
-        'Harmless, but it takes days, and days cost money.',
+        'Harmless, but days cost money.',
         'First one finger, then the next. It moves!',
         'Two fingers move. That is half a hand.',
       ],
       hug: [
         'Just bump into it',
-        'Certain. It is not elegant, and it is half of the job.',
+        'Certain, but only half of the job.',
         'Bump. It drifts lower. Slowly.',
         'Bump. It drifts lower. Slowly.',
       ],
@@ -1101,13 +1101,13 @@ export const troubles: Readonly<Record<string, TroubleText>> = {
     choices: {
       cut: [
         'Cut the heater off',
-        'The brave one. The same cable feeds the computer.',
+        'Brave. The computer hangs on that cable.',
         'Off, and everything else is on. Phew.',
         'That was the same cable.',
       ],
       low: [
         'Turn it down and watch it',
-        'Harmless, but somebody has to look at it all the time.',
+        'Harmless, but somebody watches it all day.',
         'Warm, not brown. It holds.',
         'It works for half an hour, and rests for half an hour.',
       ],
@@ -1123,7 +1123,7 @@ export const troubles: Readonly<Record<string, TroubleText>> = {
     choices: {
       window: [
         'Warm side to the cold',
-        'The brave one. If it turns too far, the panels see no Sun.',
+        'Brave. Too far, and it gets no Sun.',
         'Ahh. That is better.',
         'It turned too far, and it could not turn back.',
       ],
@@ -1135,7 +1135,7 @@ export const troubles: Readonly<Record<string, TroubleText>> = {
       ],
       leave: [
         'Only work when it is cool',
-        'Certain. By night, that is. Half of the time.',
+        'Certain, but only half of the time.',
         'It works at night. Like a baker.',
         'It works at night. Like a baker.',
       ],

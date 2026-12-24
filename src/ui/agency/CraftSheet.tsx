@@ -8,7 +8,7 @@ import { doIt, open } from '../../state/agencyStore.ts';
 import { agencyText, missionText } from '../../text/agency.ts';
 import { workshopText } from '../../text/workshop.ts';
 import { percent } from '../format.ts';
-import { craftName, jobName } from './names.ts';
+import { craftName, nextName } from './names.ts';
 import { Patch } from './Patch.tsx';
 import { LevelTag } from './Standing.tsx';
 import { Heading, Row, Sheet, Small, useCompany, WorkBar } from './parts.tsx';
@@ -42,7 +42,7 @@ export function CraftSheet() {
               <Row key={job.id}>
                 <div className="flex items-center gap-3">
                   <Patch mission={job.mission} size={44} />
-                  <span className="min-w-0 flex-1 font-medium">{jobName(job)}</span>
+                  <span className="min-w-0 flex-1 font-medium">{nextName(company, job)}</span>
                   <Small onClick={() => open('craft', { designing: job.id })}>
                     {builtBefore(company, job) ? words.again : words.build}
                   </Small>
