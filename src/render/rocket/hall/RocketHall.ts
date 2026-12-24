@@ -1,6 +1,5 @@
 import {
   type BufferGeometry,
-  InstancedMesh,
   type Material,
   Mesh,
   MeshBasicMaterial,
@@ -12,7 +11,13 @@ import {
 import type { Room } from '../../land/LandStage.ts';
 import type { Screen } from '../../land/Screen.ts';
 import { Bits } from '../../workshop/Bits.ts';
-import { finTurn as turnOf, type Piece, RocketKit, type RocketModel } from '../buildRocket.ts';
+import {
+  type Detail,
+  finTurn as turnOf,
+  type Piece,
+  RocketKit,
+  type RocketModel,
+} from '../buildRocket.ts';
 import type { RocketDesign } from '../design.ts';
 import { castSimply } from '../shadow.ts';
 import { Bay, STAND } from './Bay.ts';
@@ -190,7 +195,7 @@ export class RocketHall implements Room {
     hall.#bay.scene.add(hall.#bits.points);
     // Each piece is cooked once. The page may draw in between.
     for (const design of all) {
-      kit.build(design).dispose();
+      kit.build(design, detailOf(design)).dispose();
       await pause();
     }
     const [first] = all;
@@ -244,7 +249,7 @@ export class RocketHall implements Room {
     this.#said = said;
     const old = this.#model;
     const step = how === 'change' && this.#design ? stageStep(this.#design, design) : null;
-    const model = this.#kit.build(design);
+    const model = this.#kit.build(design, detailOf(design));
     // Fins are flat, and only a few corners anyway.
     for (const [key, { group }] of model.pieces) if (kindOf(key) !== 'fins') castSimply(group);
     /** How high everything stood until now. */
@@ -574,7 +579,7 @@ export class RocketHall implements Room {
     this.#rests += seconds;
     if (this.#rests > 0.35 && this.#soon.length > 0) {
       const next = this.#soon.shift();
-      if (next) this.#kit.build(next).dispose();
+      if (next) this.#kit.build(next, detailOf(next)).dispose();
     }
     const exposure = gl.toneMappingExposure;
     gl.toneMappingExposure = 0.92;
@@ -773,12 +778,14 @@ export class RocketHall implements Room {
     const free = Math.max(80, height - top - below);
     const wide = Math.max(80, width - left - right);
     const tall = (this.#model?.height ?? 4) + 0.25;
-    const need = Math.max(CLOSEST, STAND + tall * 1.02 + ABOVE + BELOW);
+    // The floor in front of a tall rocket belongs to the picture, with whoever stands there.
+    const floor = BELOW * Math.max(1, tall / 12);
+    const need = Math.max(CLOSEST, STAND + tall * 1.02 + ABOVE + floor);
     const reach = this.#design?.boosters || tall > 7 ? this.#reach() * 2 + 4.2 : 3;
     const high = Math.max(need / free, reach / wide) * height;
     const scale = high / Math.max(1, height);
     const x = (width / 2 - (left + wide / 2)) * scale;
-    const y = -BELOW - below * scale + high / 2;
+    const y = -floor - below * scale + high / 2;
     const ease = this.#jump || seconds === 0 ? 1 : 1 - Math.exp(-seconds * 5);
     this.#bay.carry(this.#reach() + 0.35, tall, this.#jump ? 0 : seconds);
     this.#jump = false;
@@ -821,7 +828,7 @@ export class RocketHall implements Room {
     this.#dress();
     const design = this.#design;
     if (!design || design.fins !== 'none') return;
-    const model = this.#kit.build({ ...design, fins: 'fixed' });
+    const model = this.#kit.build({ ...design, fins: 'fixed' }, detailOf(design));
     for (const [key, { group, home }] of model.pieces) {
       if (kindOf(key) !== 'fins') continue;
       group.position.copy(home).setY(home.y + STAND);
@@ -840,6 +847,7 @@ export class RocketHall implements Room {
 }
 
 const UP = new Vector3(0, 1, 0);
+const detailOf = ({ stages }: RocketDesign): Detail => (stages.length > 1 ? 'hall' : 'workshop');
 /** From where the crane brings a stage: from the left and a little from behind. */
 const SIDE = new Vector3(-0.94, 0, -0.34);
 const SIDE_NOW = new Vector3();
@@ -858,18 +866,7 @@ function widthOf({ key, group }: Piece): string {
 const firstMesh = (group: Object3D): Mesh | undefined =>
   group.children.find((one): one is Mesh => one instanceof Mesh);
 
-/** Pieces from the same recipe share their mesh. */
-function sameShape(a: Piece, b: Piece): boolean {
-  const [one, two] = [a, b].map(({ group }) =>
-    group.children
-      .filter(({ userData }) => !userData['skin'])
-      .map((child) => {
-        const count = child instanceof InstancedMesh ? child.count : 1;
-        return `${(child as Mesh).geometry.uuid} ${String(count)}`;
-      }),
-  );
-  return one?.join() === two?.join();
-}
+const sameShape = (a: Piece, b: Piece): boolean => a.like === b.like;
 
 /** A second skin over a piece, in the same places. */
 function coat(group: Object3D): Mesh[] {

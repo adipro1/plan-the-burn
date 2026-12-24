@@ -27,12 +27,17 @@ import {
   noseLength,
 } from './tops.ts';
 
-/** `workshop` has every bolt; `flight` is for a rocket seen from far away. */
-export type Detail = 'workshop' | 'flight';
+/**
+ * `workshop` has every bolt. `hall` is for tall rockets, whose bolts are smaller than a point of the
+ * picture there, and `flight` for a rocket seen from far away.
+ */
+export type Detail = 'workshop' | 'hall' | 'flight';
 
 /** One piece that moves on its own: a stage, a booster, half of the fairing. */
 export interface Piece {
   readonly key: string;
+  /** The same for pieces that look the same, in whatever detail. */
+  readonly like: string;
   readonly group: Group;
   /** Where it belongs when the rocket is whole. */
   readonly home: Vector3;
@@ -155,7 +160,14 @@ export class RocketKit {
 }
 
 /** Engines that stand close together hide most of each other and need fewer corners. */
-const QUALITY = { workshop: 1, pair: 0.7, cluster: 0.45, ring: 0.33, flight: 0.34 } as const;
+const QUALITY = {
+  workshop: 1,
+  pair: 0.7,
+  cluster: 0.45,
+  ring: 0.33,
+  hall: 0.46,
+  flight: 0.34,
+} as const;
 
 interface Work {
   /** Everything that decides how the piece looks. The same recipe is never cooked twice. */
@@ -237,13 +249,15 @@ function build(kit: RocketKit, design: RocketDesign, detail: Detail): RocketMode
       livery,
       far
         ? 'flight'
-        : places.length > 4
-          ? 'ring'
-          : places.length > 3
-            ? 'cluster'
-            : crowd
-              ? 'pair'
-              : 'workshop',
+        : detail === 'hall' && places.length < 5
+          ? 'cluster'
+          : places.length > 4
+            ? 'ring'
+            : places.length > 3
+              ? 'cluster'
+              : crowd
+                ? 'pair'
+                : 'workshop',
       crowd ? 0.75 : 0.5,
     );
     const all = new InstancedMesh(one, kit.surface, places.length);
@@ -358,6 +372,7 @@ function build(kit: RocketKit, design: RocketDesign, detail: Detail): RocketMode
     );
     const foot = Math.max(rb * 1.45 + 0.05, firstY * 0.75);
     const start = boosters.count === 2 ? Math.PI / 2 : Math.PI / 4;
+    const like = `booster ${JSON.stringify([rb, length, boosters.count])}`;
     for (let i = 0; i < boosters.count; i++) {
       const turn = start + (i / boosters.count) * Math.PI * 2;
       const way = new Vector3(Math.sin(turn), 0, Math.cos(turn));
@@ -372,7 +387,7 @@ function build(kit: RocketKit, design: RocketDesign, detail: Detail): RocketMode
         .setY(0.55);
       const meshes = [mesh(hull, kit.surface)];
       if (letters) meshes.push(mesh(letters, lettering));
-      place(model, key, home, away, meshes, turn);
+      place(model, key, like, home, away, meshes, turn);
       model.nozzles.push({ piece: key, at: new Vector3(0, -rb * 1.45, 0), r: rb * 0.68 });
     }
   }
@@ -389,7 +404,10 @@ function build(kit: RocketKit, design: RocketDesign, detail: Detail): RocketMode
     const engines = clustersOf.get(key);
     if (engines) meshes.push(engines);
     if (letters) meshes.push(mesh(letters, lettering));
-    place(model, key, home, away, meshes, turns.get(key) ?? 0);
+    const level = Number(/^stage-(\d)-engines/.exec(key)?.[1] ?? 0);
+    const engine = level > 0 ? JSON.stringify(stages[level - 1]) : '';
+    const like = `${work.recipe.replace(detail, '')} ${engine.replace(/"length":[^,]*,/, '')}`;
+    place(model, key, like, home, away, meshes, turns.get(key) ?? 0);
   }
   return model;
 }
@@ -441,6 +459,7 @@ function mesh(geometry: BufferGeometry, material: Material): Mesh {
 function place(
   model: RocketModel,
   key: string,
+  like: string,
   home: Vector3,
   away: Vector3,
   meshes: readonly Mesh[],
@@ -452,5 +471,5 @@ function place(
   group.rotation.y = turn;
   group.add(...meshes);
   model.add(group);
-  model.pieces.set(key, { key, group, home, away });
+  model.pieces.set(key, { key, like, group, home, away });
 }

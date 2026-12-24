@@ -176,13 +176,13 @@ export function withStageOnTop(
   const top = plan.stages.at(-1);
   const at = plan.stages.length;
   if (!top || at >= MOST_STAGES) return null;
-  const known = widthsFor(knows);
-  // A slim stage on a wider one is worth more than a big one.
-  const width = known[Math.max(0, known.indexOf(top.width) - 1)] ?? top.width;
-  const all = stagesOf(at, width, knows).map((stage) =>
-    tidy({ ...plan, stages: [...plan.stages, stage] }, goal, payload, knows),
-  );
-  return best(all, at, payload);
+  const all = widthsFor(knows)
+    .filter((width) => WIDTHS[width].across <= WIDTHS[top.width].across)
+    .flatMap((width) => stagesOf(at, width, knows))
+    .map((stage) => tidy({ ...plan, stages: [...plan.stages, stage] }, goal, payload, knows));
+  // The load has to fit under the shell that belongs on it.
+  const roomy = all.filter(({ nose }) => (NOSES[nose]?.holds ?? 0) >= payload);
+  return best(roomy.length > 0 ? roomy : all, at, payload);
 }
 
 /** One more stage under everything. It has to lift all the rest. */
