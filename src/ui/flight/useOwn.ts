@@ -46,8 +46,7 @@ export function useOwn(stage: LandStage | null, company: Company | null, loaded:
   useEffect(() => {
     const { arrival } = useAgency.getState();
     const plan = arrival?.hangar?.rocket?.plan;
-    if (loaded && stage && arrives && arrival && plan)
-      void stage.playRoad(plan, liveryOf(arrival));
+    if (loaded && stage && arrives && arrival && plan) void stage.playRoad(plan, liveryOf(arrival));
   }, [stage, loaded, arrives]);
 }
 

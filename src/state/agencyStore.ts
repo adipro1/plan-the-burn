@@ -249,7 +249,14 @@ export function playSlot(slot: Slot): boolean {
       : known.game + 1;
   useAgency.setState({
     ...nothing(),
-    ...{ game, title: null, slot, company, seen, launchDay, result, own },
+    game,
+    title: null,
+    slot,
+    company,
+    seen,
+    launchDay,
+    result,
+    own,
   });
   begin(slot);
   return true;

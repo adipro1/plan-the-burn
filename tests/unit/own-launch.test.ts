@@ -10,6 +10,7 @@ import type { Company } from '../../src/game/company/state.ts';
 import { EDGE, momentAt, ownFilm, skipTo } from '../../src/render/land/own/schedule.ts';
 import type { RocketFailure } from '../../src/sim/rocketAscent.ts';
 import { flyRocket } from '../../src/sim/rocketAscent.ts';
+import { climbed, climbedOf } from '../../src/ui/format.ts';
 import { firstFlight, start } from './company-c-help.ts';
 
 const box = () => {
@@ -24,8 +25,10 @@ vi.stubGlobal('window', { addEventListener: () => undefined });
 vi.stubGlobal('document', { hidden: false });
 vi.stubGlobal('localStorage', box());
 vi.stubGlobal('sessionStorage', box());
-const { isRunning, open, useAgency } = await import('../../src/state/agencyStore.ts');
-const { closeOwnResult, endOwnFilm, launchOwn } = await import('../../src/state/ownFlight.ts');
+const { alertOf, isRunning, newAgency, open, playSlot, save, useAgency } =
+  await import('../../src/state/agencyStore.ts');
+const { closeOwnResult, endOwnFilm, endRollOut, launchOwn, rollOutOwn } =
+  await import('../../src/state/ownFlight.ts');
 const { useLand } = await import('../../src/state/landStore.ts');
 
 const planOf = (key: string): RocketPlan => {
@@ -72,6 +75,22 @@ const onPad = (plan: RocketPlan, more: Partial<BuiltRocket> = {}): Company => {
 const play = (company: Company) =>
   useAgency.setState({ ...useAgency.getInitialState(), company, title: null, running: true });
 const now = () => useAgency.getState();
+
+const ready = (more: Partial<Company> = {}): Company => ({
+  ...onPad(jump, { stage: 'ready' }),
+  ...more,
+}); /** Starts and saves a game with this agency, and returns what loading the page again does. */
+const load = (company: Company) => {
+  useAgency.setState({ ...useAgency.getInitialState() });
+  newAgency('Test', 'normal');
+  const { slot } = now();
+  useAgency.setState({ company });
+  save();
+  return () => {
+    if (slot === null) throw new Error('No slot.');
+    expect(playSlot(slot)).toBe(true);
+  };
+};
 
 describe('the launch of an own rocket', () => {
   beforeEach(() => {
@@ -129,6 +148,105 @@ describe('the launch of an own rocket', () => {
     expect(launchOwn()).toBe(false);
     expect(now().why).toBe('rocket-not-on-pad');
     expect(now().own).toBeNull();
+  });
+});
+
+describe('the way to the pad', () => {
+  beforeEach(() => {
+    useLand.setState({ mode: 'land' });
+    play(ready());
+  });
+
+  it('takes one click, and the days have passed when it stands there', () => {
+    const before = now().company;
+    expect(rollOutOwn()).toBe(true);
+    // Until the film is over nothing has changed, so a page that is loaded again begins here.
+    expect(now().company).toBe(before);
+    expect(isRunning(now())).toBe(false);
+    expect(rollOutOwn()).toBe(false);
+    expect(launchOwn()).toBe(false);
+    open('jobs');
+    expect(now().screen).toBeNull();
+    endRollOut();
+    expect(now().arrival).toBeNull();
+    expect(now().company?.hangar?.rocket?.stage).toBe('pad');
+    expect(now().company?.day).toBe((before?.day ?? 0) + 2);
+    expect(launchOwn()).toBe(true);
+  });
+
+  it('loses nothing that happens on these days', () => {
+    const company = ready();
+    const { day } = company;
+    play({
+      ...company,
+      buildings: company.buildings.map((one) =>
+        one.kind === 'pad' ? { ...one, works: { level: 2, ready: day + 1 } } : one,
+      ),
+      calendar: [{ id: 990, day: day + 1, type: 'works', about: 950 }],
+    });
+    rollOutOwn();
+    endRollOut();
+    expect(now().company?.buildings.find(({ kind }) => kind === 'pad')?.works).toBeNull();
+    expect(now().company?.hangar?.rocket?.stage).toBe('pad');
+    // The news waits for the player on the land.
+    expect(alertOf(now())).not.toBeNull();
+  });
+
+  it('lets the calendar go on day by day when a launch comes first', () => {
+    const company = ready();
+    play({ ...company, calendar: [{ id: 990, day: company.day + 2, type: 'flight', about: 3 }] });
+    expect(rollOutOwn()).toBe(true);
+    expect(now().arrival).toBeNull();
+    expect(now().company?.hangar?.rocket?.stage).toBe('rolling');
+    expect(now().company?.day).toBe(company.day);
+  });
+
+  it('says why it cannot go', () => {
+    play(onPad(jump, { stage: 'building', until: 900 }));
+    expect(rollOutOwn()).toBe(false);
+    expect(now().why).toBe('rocket-not-ready');
+  });
+});
+
+describe('a page that is loaded again', () => {
+  it('shows the card of the last flight until it was closed', () => {
+    useLand.setState({ mode: 'land' });
+    const again = load(onPad({ ...jump, fins: false }));
+    launchOwn();
+    again();
+    expect(now().own).toBeNull();
+    expect(now().company?.hangar?.rocket?.stage).toBe('pad');
+    launchOwn();
+    endOwnFilm();
+    const report = now().own?.report;
+    again();
+    expect(now().own).toMatchObject({ step: 'result', report });
+    expect(isRunning(now())).toBe(false);
+    closeOwnResult();
+    again();
+    expect(now().own).toBeNull();
+    expect(now().company?.hangar?.reports).toHaveLength(1);
+  });
+
+  it('finds the rocket in the hall when it was on its way', () => {
+    useLand.setState({ mode: 'land' });
+    const again = load(onPad(jump, { stage: 'ready' }));
+    rollOutOwn();
+    again();
+    expect(now().arrival).toBeNull();
+    expect(now().company?.hangar?.rocket?.stage).toBe('ready');
+  });
+});
+
+describe('heights on the screen', () => {
+  it('rounds to the nearest km, but never over a line that counts', () => {
+    expect(climbed(228.6)).toBe('229 km');
+    expect(climbed(99.6)).toBe('99 km');
+    expect(climbed(100)).toBe('100 km');
+    expect(climbed(26.2)).toBe('26 km');
+    expect(climbed(0.4)).toBe('400 m');
+    expect(climbedOf(26.2, 100)).toBe('26 of 100 km');
+    expect(climbedOf(0.4, 100)).toBe('400 m of 100 km');
   });
 });
 
@@ -236,6 +354,12 @@ describe('the film of an own rocket', () => {
       expect(skipTo(film, 1)).toBeGreaterThan(1);
       expect(skipTo(film, skipTo(film, 1))).toBe(film.lasts);
     });
+
+  it('shows an only engine that fails from near by, and not as its planned end', () => {
+    const film = keys(fly(jump, [{ kind: 'engine-stop', stage: 0, after: 12 }]));
+    expect(film).toContain('cough');
+    expect(film).not.toContain('cutoff');
+  });
 
   it('shows the highest point that was calculated', () => {
     for (const flight of [cases.jump, cases.space]) {

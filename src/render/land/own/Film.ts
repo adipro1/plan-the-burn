@@ -315,7 +315,7 @@ export class Film {
           at.x * Math.sin(TROUBLE_SIDE) + at.z * Math.cos(TROUBLE_SIDE);
         const order = nozzles
           .map((one, i) => ({ i, one }))
-          .sort((a, b) => near(b.one) - near(a.one));
+          .toSorted((a, b) => near(b.one) - near(a.one));
         for (const [k, fault] of faults.entries()) {
           const seen = order[k % order.length];
           if (!seen) continue;
@@ -1018,8 +1018,11 @@ const faultsOf = (flight: RocketFlight): Fault[] => {
     kind === 'engine-stop' || kind === 'weak-engine'
       ? [
           {
-            ...{ weak: kind === 'weak-engine', stage, at: times[i]?.t ?? Infinity },
-            ...{ engine: 0, nozzle: new Vector3() },
+            weak: kind === 'weak-engine',
+            stage,
+            at: times[i]?.t ?? Infinity,
+            engine: 0,
+            nozzle: new Vector3(),
           },
         ]
       : [],
