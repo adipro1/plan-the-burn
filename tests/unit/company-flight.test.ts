@@ -139,7 +139,8 @@ describe('a flight without faults', () => {
     expect(calls.useData).toHaveBeenCalledWith(expect.anything(), 'earth-photos');
     // The same design under another name is proven too.
     expect(after.designs.map((design) => design.flown)).toEqual([1, 1]);
-    expect(after.satellites).toMatchObject([{ mission: 'earth-photos', until: after.day + 900 }]);
+    // Every idea is known here, and long-life parts make 900 days half as long again.
+    expect(after.satellites).toMatchObject([{ mission: 'earth-photos', until: after.day + 1350 }]);
     expect(after.satellites[0]!.income).toBeGreaterThan(0);
     expect(after.notices.at(-1)).toMatchObject({ kind: 'flight-success', stop: true });
     expect(craftOf(after).stage).toBe('gone');
