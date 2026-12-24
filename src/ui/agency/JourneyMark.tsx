@@ -67,15 +67,12 @@ export function JourneyMark({ company }: { company: Company }) {
 
 /**
  * On the card that tells of a success: it was a goal, too. Its patch flies into the label when the
- * card is closed with `sendOff`. A screen that only covers the card for a while sends nothing off.
+ * card is closed with `sendOff`. While a screen only covers the card, the stitch goes on waiting.
  */
 export function GoalReached({ company, goal }: { company: Company; goal: ChapterGoal }) {
   useLayoutEffect(() => {
     const { told } = useCarry.getState();
     useCarry.setState({ goal, from: null, told: told.includes(goal) ? told : [...told, goal] });
-    return () => {
-      if (useCarry.getState().from === null) drop();
-    };
   }, [goal]);
   return (
     <div className="goal-reached">

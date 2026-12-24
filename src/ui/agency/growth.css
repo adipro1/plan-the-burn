@@ -346,6 +346,7 @@
   flex: none;
   place-items: center;
   width: 290px;
+  min-height: 262px;
   overflow: hidden;
   background: radial-gradient(circle at 50% 46%, #3c6ea6, #1e4271 68%);
 }
@@ -374,9 +375,10 @@
   margin-top: 16px;
 }
 .found-jobs ul {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 18px;
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  justify-content: start;
+  gap: 8px 22px;
   margin-top: 8px;
 }
 .found-jobs li {

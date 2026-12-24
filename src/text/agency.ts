@@ -158,7 +158,8 @@ export const waitText = {
       : /^\S+ [a-z]/.test(name)
         ? `${name.charAt(0).toLowerCase()}${name.slice(1)}`
         : name,
-  parts: (satellite: string) => `The parts for ${satellite} are on their way`,
+  parts: (whom: string | null) =>
+    `The parts${whom === null ? '' : ` for ${whom}`} are on their way`,
   making: (satellite: string) => `Your crew is building ${satellite}`,
   testing: (satellite: string) => `The test of ${satellite} is running`,
   rocket: (satellite: string) => `${sentence(satellite)} is on its way to the rocket`,
@@ -380,6 +381,7 @@ export const agencyText = {
     /** For Toni, when somebody is needed and nobody would have a place to sit. */
     crowded: { about: 'But every desk is taken.', button: 'Make room for them' },
     office: 'Build an office',
+    bigger: (win: string) => `Level 2: ${win.charAt(0).toLowerCase()}${win.slice(1)}`,
     enlarge: (price: string) => `Enlarge the office for ${price}`,
     choose: 'Who should lead?',
     nobody: 'Nobody is looking for this job today. Ask again in a few weeks.',

@@ -24,7 +24,8 @@ export const useCarry = create<Carry>()(() => ({ goal: null, from: null, told: [
 /** A card is being closed: its patch sets off from where it lies. */
 export function sendOff(): void {
   const patch = document.querySelector('.goal-reached .goal-patch')?.getBoundingClientRect();
-  if (!patch || patch.width === 0) return;
+  if (useCarry.getState().goal === null) return;
+  if (!patch || patch.width === 0) return drop();
   useCarry.setState({ from: { left: patch.left, top: patch.top, size: patch.width } });
 }
 

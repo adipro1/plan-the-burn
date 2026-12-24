@@ -71,7 +71,7 @@ function Crowded() {
       <BuildingPicture kind="office" level={growth?.level ?? office?.level ?? 1} />
       <div>
         <h2 className="text-lg leading-tight font-bold">{text.full}</h2>
-        <p className="text-muted">{win && !locked ? win : text.desks(used, room)}</p>
+        <p className="text-muted">{win && !locked ? text.bigger(win) : text.desks(used, room)}</p>
         <div className="mt-3">
           {works ? (
             <p className="font-semibold">{levelText.opens(works.ready - company.day)}</p>
