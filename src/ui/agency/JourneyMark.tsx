@@ -143,7 +143,7 @@ export function JourneyMoments() {
       until = now + ('goal' in next ? LASTS.goal : LASTS.unlocks);
       setMoment(next);
       play('stamp');
-      setTimeout(() => play('win'), 420);
+      setTimeout(() => play('right'), 420);
     }, 200);
     return () => {
       stop();

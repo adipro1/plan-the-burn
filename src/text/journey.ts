@@ -62,7 +62,7 @@ export const journeyText = {
     building: 'Being built',
     later: 'Still to come',
   },
-  ahead: 'Next',
+  ahead: 'What comes next',
   goals: {
     'first-signal': 'First signal',
     lab: 'A research lab',
