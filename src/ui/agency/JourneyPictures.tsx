@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useId } from 'react';
 import type { ChapterGoal, ChapterInfo } from '../../data/company/chapters.ts';
 import type { Unlock } from '../../game/company/journey.ts';
 import type { Treat } from '../../text/journey.ts';
@@ -593,7 +593,8 @@ export function JourneyPatch({
   className?: string;
 }) {
   const { cloth, art } = PICTURES[name];
-  const clip = `jp-${name}`;
+  // One of its own, because a patch that is hidden elsewhere on the page clips nothing.
+  const clip = useId();
   return (
     <svg
       viewBox="0 0 100 100"
