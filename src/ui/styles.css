@@ -744,6 +744,18 @@
 .dock[data-beside] {
   left: calc((100% - 456px) / 2);
 }
+.dock[data-beside='wide'] {
+  left: calc((100% - 956px) / 2);
+}
+/* A wide screen leaves no room beside it, so it ends above the dock. */
+@media (max-width: 1720px) {
+  .dock[data-beside='wide'] {
+    left: 50%;
+  }
+  .sheet-wide.sheet-wide {
+    max-height: calc(100dvh - 84px - 110px);
+  }
+}
 .dock-button {
   position: relative;
   display: grid;
@@ -758,6 +770,13 @@
   transition:
     color 0.12s,
     background-color 0.12s;
+}
+/* All eight areas fit beside an open screen on a small laptop. */
+@media (max-width: 1240px) {
+  .dock[data-beside] .dock-button {
+    min-width: 62px;
+    padding-inline: 4px;
+  }
 }
 .dock-button svg {
   width: 32px;

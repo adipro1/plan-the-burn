@@ -68,7 +68,12 @@ test('nothing lies on anything else in the workshop', async ({ page }) => {
   await start(page, saves().busy);
   await press(page, new RegExp(`^${titleText.goOn}`));
   await press(page, agencyText.screens.craft);
-  await press(page, new RegExp(`^${workshopText.list.build}`));
+  // The dock has a button of the same name.
+  await page
+    .getByRole('region', { name: agencyText.screens.craft })
+    .getByRole('button', { name: workshopText.list.build })
+    .first()
+    .evaluate((element: HTMLElement) => element.click(), undefined, { timeout: SLOW });
   await expect(page.locator('.ws-card').first()).toBeVisible({ timeout: SLOW });
   await look(page, 'workshop');
   // The first card is the body, which is always there.

@@ -69,7 +69,7 @@ export function Sheet({
   return (
     <section
       aria-label={title}
-      className={`land-sheet drawer flex flex-col overflow-hidden ${className} ${wide ? 'w-[940px]' : 'w-[440px]'} max-w-[calc(100vw-32px)]`}
+      className={`land-sheet drawer flex flex-col overflow-hidden ${className} ${wide ? 'sheet-wide w-[940px]' : 'w-[440px]'} max-w-[calc(100vw-32px)]`}
     >
       <header className="flex items-center gap-3 px-5 pt-4 pb-3">
         {icon && <Icon name={icon} className="size-8 text-foil" />}
