@@ -1,5 +1,6 @@
 import type { Nature } from '../../data/company/moments.ts';
 import { LOOKS, type Mood, natureOfPortrait } from '../crew/looks.tsx';
+import { NEIGHBOUR_LOOKS } from '../crew/neighbours.tsx';
 
 export type { Mood } from '../crew/looks.tsx';
 
@@ -102,10 +103,10 @@ export function Face({
   mood?: Mood;
   facing?: -1 | 0 | 1;
 }) {
-  const look = LOOKS[portrait];
+  const look = LOOKS[portrait] ?? NEIGHBOUR_LOOKS[portrait];
   if (!look) return null;
   const { skin, hair, brow, nose } = look;
-  const nature = natureOfPortrait(portrait);
+  const nature = look.nature ?? natureOfPortrait(portrait);
   const { brows, lid, look: gaze, mouth } = mood === 'calm' ? CALM[nature] : MOODS[mood];
   const turn = `translate(${String(facing * 3.5)} 0)`;
   const [x, y] = facing === 0 ? gaze : [facing * 2, gaze[1] / 2];
