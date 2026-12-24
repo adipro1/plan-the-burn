@@ -30,6 +30,7 @@ const problems: Readonly<Record<string, string>> = {
   'too-fast-in-thick-air': 'It gets so fast that the air tears it apart.',
   'burns-against-its-weight': 'It burns most of its fuel just to stay up.',
   'too-short': 'It runs out of fuel too early.',
+  'carries-too-little': 'It is not strong enough for this load.',
   'too-low': 'It does not get high enough for this job.',
   explosion: 'An engine blew up.',
   'engine-stop': 'An engine stopped too early.',

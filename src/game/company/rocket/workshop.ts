@@ -1,22 +1,52 @@
-import { BOOSTERS, ENGINES, NOSES, WIDTHS } from '../../../data/company/rockets.ts';
+import {
+  BOOSTERS,
+  ENGINES,
+  NOSES,
+  PADS,
+  ROCKET_GOALS,
+  WIDTHS,
+} from '../../../data/company/rockets.ts';
 import type { Width } from '../../../data/company/rockets.ts';
 import type { RocketFlight } from '../../../sim/rocketAscent.ts';
 import { LEAST_LIFT } from '../../../sim/rocketAscent.ts';
 import { knows } from '../research.ts';
 import type { Company } from '../state.ts';
-import { meansOf, problemsOf, rocketJobs, taskOf } from './agency.ts';
-import { engineRoom, measureRocket } from './design.ts';
-import type { RocketNumbers, RocketPlan, RocketProblem, StagePlan } from './design.ts';
+import { meansOf, rocketJobs, taskOf } from './agency.ts';
+import type { RocketTask } from './agency.ts';
+import { MOST_STAGES, checkRocket, engineRoom, measureRocket, needsOfRocket } from './design.ts';
+import type { RocketNumbers, RocketPlan, RocketProblem } from './design.ts';
 import { hangarOf } from './hangar.ts';
 import type { Hangar } from './hangar.ts';
 import { previewRocket } from './preview.ts';
 import { SAMPLES } from './samples.ts';
+import {
+  boosterFor,
+  enginesFor,
+  nosesFor,
+  tidy,
+  widthFits,
+  widthsFor,
+  withBoosters,
+  withCount,
+  withEngine,
+  withStageBelow,
+  withStageOnTop,
+  withTank,
+  withWidth,
+  withoutStage,
+} from './shaping.ts';
+
+export { withBoosters, withCount, withEngine, withTank, withWidth } from './shaping.ts';
 
 /** What the rocket workshop knows about the rocket on the stand. */
 export interface RocketLook {
   readonly numbers: RocketNumbers;
   /** The calculated flight, or null for a rocket whose parts cannot work together. */
   readonly flight: RocketFlight | null;
+  /** kg that it could carry to the orbit of its task, or 0. */
+  readonly carries: number;
+  /** The first lean of this flight. The next look finds its own one quicker from here. */
+  readonly lean: number | undefined;
   /** The one thing to talk about, the rocket itself before everything around it. */
   readonly problem: RocketProblem | null;
   /** The same rocket after one change that ends this problem, if there is such a change. */
@@ -27,85 +57,157 @@ export interface RocketLook {
   readonly blocked: RocketProblem | null;
   /** The part to look at when there is a problem that the rocket itself can end. */
   readonly look: RocketPart | null;
+  /** The stage of that part, counted from 0. */
+  readonly at: number;
 }
-export type RocketPart = 'nose' | 'tank' | 'engine' | 'fins';
+export type RocketPart = 'nose' | 'tank' | 'engine' | 'fins' | 'boosters' | 'stage';
 
 /** These are about the agency, and no change of the rocket is asked for. */
 const AROUND = new Set(['not-researched', 'hall-too-small', 'no-pad', 'pad-too-small']);
 
-type Finding = Pick<RocketLook, 'flight' | 'problem' | 'possible' | 'blocked'>;
+type Finding = Omit<RocketLook, 'fix' | 'look' | 'at' | 'numbers'>;
+const NOWHERE = { flight: null, carries: 0, lean: undefined } as const;
 
-function find(company: Company, plan: RocketPlan, job: string | null): Finding {
-  const problems = problemsOf(company, plan, job);
+function find(company: Company, plan: RocketPlan, task: RocketTask, near?: number): Finding {
+  const { payload, goal, height } = task;
+  const problems = checkRocket(plan, payload, goal, meansOf(company));
   const own = problems.find(({ problem }) => !AROUND.has(problem));
   const blocked = problems[0] ?? null;
-  const { payload, goal, height } = taskOf(company, job);
   if (own) {
     // Whoever cannot even leave the ground has no use for hearing about the engines.
     const heavy =
-      own.problem === 'burns-too-long' && measureRocket(plan, payload).lift < LEAST_LIFT;
+      own.problem === 'burns-too-long' &&
+      (own.stage ?? 0) === 0 &&
+      measureRocket(plan, payload).lift < LEAST_LIFT;
     const problem = heavy
       ? { problem: 'too-weak', change: 'more-engines-or-less-tank', stage: 0 }
       : own;
-    return { flight: null, problem, possible: false, blocked: problem };
+    return { ...NOWHERE, problem, possible: false, blocked: problem };
   }
-  const { flight, advice } = previewRocket(plan, payload, goal);
+  const { flight, advice, carries, lean } = previewRocket(plan, payload, goal, near);
   const low: RocketProblem | null =
     flight.highest < height ? { problem: 'too-low', change: 'longer-tank', stage: 0 } : null;
+  // Once it flies, all that counts for an orbit is how much it can carry there.
+  const poor = advice?.problem === 'too-short' && carries > 0;
   return {
     flight,
-    problem: advice ?? low ?? blocked,
+    carries,
+    lean,
+    problem: (poor ? { ...advice, problem: 'carries-too-little' } : advice) ?? low ?? blocked,
     possible: blocked === null,
     blocked,
   };
 }
 
-/** Looks at a rocket for a job, or for a test flight. Quick enough for every click. */
+/** The rocket without the search for a better one. Quick enough for every click. */
+export const glanceAtRocket = (
+  company: Company,
+  plan: RocketPlan,
+  task: RocketTask,
+  near?: number,
+): Omit<RocketLook, 'fix' | 'look' | 'at'> => ({
+  ...find(company, plan, task, near),
+  numbers: measureRocket(plan, task.payload),
+});
+
+type Repair = Pick<RocketLook, 'fix' | 'look' | 'at'>;
+/**
+ * Looks for the change that helps. It flies many rockets, so it stops after each one, and the screen
+ * can go on in between. The last value is the answer.
+ */
+export function* repairRocket(
+  company: Company,
+  plan: RocketPlan,
+  task: RocketTask,
+  { problem, flight, lean }: Pick<RocketLook, 'problem' | 'flight' | 'lean'>,
+): Generator<undefined, Repair> {
+  if (!problem) return { fix: null, look: null, at: 0 };
+  const fix = yield* fixOf(company, plan, task, problem, flight?.margin, lean);
+  if (!fix || AROUND.has(problem.problem)) return { fix, look: null, at: 0 };
+  return { fix, ...changedPart(plan, fix) };
+}
+
+/** Looks at a rocket for a job, or for a test flight, and at once for what would help it. */
 export function lookAtRocket(company: Company, plan: RocketPlan, job: string | null): RocketLook {
-  const found = find(company, plan, job);
-  const fix = found.problem && fixOf(company, plan, job, found.problem);
-  return {
-    ...found,
-    numbers: measureRocket(plan, taskOf(company, job).payload),
-    fix,
-    look:
-      found.problem && fix && !AROUND.has(found.problem.problem) ? changedPart(plan, fix) : null,
-  };
+  const task = taskOf(company, job);
+  const glance = glanceAtRocket(company, plan, task);
+  const steps = repairRocket(company, plan, task, glance);
+  let step = steps.next();
+  while (!step.done) step = steps.next();
+  return { ...glance, ...step.value };
 }
 
 /** What is different between a rocket and its repaired twin. */
-function changedPart(plan: RocketPlan, fix: RocketPlan): RocketPart {
-  if (plan.fins !== fix.fins) return 'fins';
-  return plan.stages.some(({ tank }, i) => tank !== fix.stages[i]?.tank) ? 'tank' : 'engine';
+export function changedPart(
+  plan: RocketPlan,
+  fix: RocketPlan,
+): { readonly look: RocketPart; readonly at: number } {
+  if (plan.stages.length !== fix.stages.length) return { look: 'stage', at: 0 };
+  const at = plan.stages.findIndex(
+    (one, i) => JSON.stringify(one) !== JSON.stringify(fix.stages[i]),
+  );
+  const [old, next] = [plan.stages[at], fix.stages[at]];
+  if (old && next)
+    return { look: old.tank !== next.tank || old.width !== next.width ? 'tank' : 'engine', at };
+  if (plan.fins !== fix.fins) return { look: 'fins', at: 0 };
+  return { look: plan.nose === fix.nose ? 'boosters' : 'nose', at: 0 };
 }
 
 /** Whether the empty rocket is more than the crane of the present hall can lift. */
 export const tooHeavyForHall = (company: Company, plan: RocketPlan): boolean =>
   measureRocket(plan, 0).dryMass > meansOf(company).hall;
 
-const withStage = (plan: RocketPlan, at: number, change: Partial<StagePlan>): RocketPlan => ({
-  ...plan,
-  stages: plan.stages.map((one, i) => (i === at ? { ...one, ...change } : one)),
-});
+/** What keeps a rocket out of the hall or off the pad, with the most that they can take, kg. */
+export function tooHeavy(
+  company: Company,
+  plan: RocketPlan,
+  payload: number,
+): { readonly by: 'hall' | 'pad'; readonly most: number } | null {
+  const { hall, pad } = meansOf(company);
+  const { mass, dryMass } = measureRocket(plan, payload);
+  if (dryMass > hall) return { by: 'hall', most: hall };
+  return pad > 0 && mass > PADS[pad as 1 | 2 | 3].holds
+    ? { by: 'pad', most: PADS[pad as 1 | 2 | 3].holds }
+    : null;
+}
 
 /** The rockets that a change can mean, the smallest change first. */
-function changed(plan: RocketPlan, { change, stage = 0 }: RocketProblem): RocketPlan[] {
+function changed(
+  company: Company,
+  plan: RocketPlan,
+  { goal, payload }: RocketTask,
+  { change, stage = 0 }: RocketProblem,
+): RocketPlan[] {
   const one = plan.stages[stage];
   if (!one) return [];
+  const known = (technology: string) => knows(company, technology);
+  const neat = (next: RocketPlan) => tidy(next, goal, payload, known);
   const { lengths } = WIDTHS[one.width];
   const counts = Array.from({ length: engineRoom(one.engine, one.width) }, (_, i) => i + 1);
   const more = () =>
-    counts.filter((n) => n > one.count).map((count) => withStage(plan, stage, { count }));
+    counts.filter((n) => n > one.count).map((count) => withCount(plan, count, stage));
   const shorter = () =>
     lengths
       .filter((tank) => tank < one.tank)
       .toReversed()
-      .map((tank) => withStage(plan, stage, { tank }));
+      .map((tank) => withTank(plan, tank, stage));
   const fewer = () =>
     counts
       .filter((n) => n < one.count)
       .toReversed()
-      .map((count) => withStage(plan, stage, { count }));
+      .map((count) => withCount(plan, count, stage));
+  const others = () =>
+    enginesFor(stage, one.width, one.engine, known)
+      .filter((engine) => engine !== one.engine)
+      .map((engine) => withEngine(plan, engine, stage));
+  const wider = (at: number) =>
+    widthsFor(known)
+      .filter((width) => WIDTHS[width].across > WIDTHS[plan.stages[at]?.width ?? 'wide'].across)
+      .map((width) => neat(withWidth(plan, width, at)));
+  const straps = (counted: readonly (0 | 2 | 4)[]) =>
+    counted
+      .map((count) => withBoosters(plan, count, known))
+      .filter((next) => next.booster?.count !== plan.booster?.count);
   switch (change) {
     case 'add-fins':
       return plan.fins ? [] : [{ ...plan, fins: true }];
@@ -116,12 +218,40 @@ function changed(plan: RocketPlan, { change, stage = 0 }: RocketProblem): Rocket
     case 'fewer-engines':
       return fewer();
     case 'longer-tank':
-      return lengths
-        .filter((tank) => tank > one.tank)
-        .map((tank) => withStage(plan, stage, { tank }));
+      return lengths.filter((tank) => tank > one.tank).map((tank) => withTank(plan, tank, stage));
     case 'shorter-tank':
     case 'shorter-rocket':
       return shorter();
+    case 'choose-engine':
+    case 'use-ground-engine':
+    case 'use-steering-engine':
+      return others();
+    case 'wider-stage':
+      return wider(stage);
+    case 'wider-stage-below':
+      return wider(stage - 1);
+    case 'choose-nose':
+    case 'use-fairing':
+    case 'larger-nose':
+      return nosesFor(plan, goal, known).map((nose) => ({ ...plan, nose }));
+    case 'choose-booster':
+    case 'other-boosters': {
+      const kind = boosterFor(plan, known);
+      return [
+        ...(kind && plan.booster ? [{ ...plan, booster: { ...plan.booster, kind } }] : []),
+        { ...plan, booster: null },
+      ];
+    }
+    case 'add-boosters':
+      return straps([2, 4]);
+    case 'fewer-boosters':
+      return plan.booster ? straps(plan.booster.count === 4 ? [2, 0] : [0]) : [];
+    case 'add-stage': {
+      const next = withStageOnTop(plan, goal, payload, known);
+      return next && known('rocket-stages') ? [next] : [];
+    }
+    case 'remove-stage':
+      return [withoutStage(plan, stage, goal, payload, known)];
     case 'upgrade-hall':
       // A larger hall is for another day. Until then a lighter rocket helps, if it still flies.
       return [
@@ -131,7 +261,7 @@ function changed(plan: RocketPlan, { change, stage = 0 }: RocketProblem): Rocket
           counts
             .filter((n) => n < one.count)
             .toReversed()
-            .map((count) => withStage(small, stage, { count })),
+            .map((count) => withCount(small, count, stage)),
         ),
       ];
     default:
@@ -139,16 +269,41 @@ function changed(plan: RocketPlan, { change, stage = 0 }: RocketProblem): Rocket
   }
 }
 
+/** Everything that one hand can change on a rocket for an orbit. */
+function neighbours(company: Company, plan: RocketPlan, task: RocketTask): RocketPlan[] {
+  const known = (technology: string) => knows(company, technology);
+  const change = (name: string, stage: number) =>
+    changed(company, plan, task, { problem: '', change: name, stage });
+  return [
+    ...plan.stages.flatMap((_, at) => [
+      ...change('longer-tank', at).slice(0, 2),
+      ...change('more-engines', at),
+      ...change('fewer-engines', at).slice(0, 1),
+      ...change('use-steering-engine', at),
+      ...change('wider-stage', at),
+    ]),
+    ...change('add-boosters', 0),
+    ...change('fewer-boosters', 0),
+    ...(plan.stages.length < MOST_STAGES && known('rocket-stages') ? change('add-stage', 0) : []),
+  ];
+}
+
 /** The smallest change after which all is well, or at least after which this problem is gone. */
-function fixOf(
+function* fixOf(
   company: Company,
   plan: RocketPlan,
-  job: string | null,
+  task: RocketTask,
   problem: RocketProblem,
-): RocketPlan | null {
+  /** m/s that the rocket has too much, or below zero too little. */
+  margin = -Infinity,
+  near?: number,
+): Generator<undefined, RocketPlan | null> {
+  if (ROCKET_GOALS[task.goal].kind === 'orbit' && !AROUND.has(problem.problem))
+    return yield* orbitFixOf(company, plan, task, problem, margin, near);
   let better: RocketPlan | null = null;
-  for (const one of changed(plan, problem)) {
-    const now = find(company, one, job).problem;
+  for (const one of changed(company, plan, task, problem)) {
+    const now = find(company, one, task, near).problem;
+    yield undefined;
     if (now === null) return one;
     if (now.problem !== problem.problem) better ??= one;
   }
@@ -156,46 +311,158 @@ function fixOf(
   return AROUND.has(problem.problem) ? null : better;
 }
 
-/** The parts that the agency can use now, and how many it cannot use yet. */
-export function rocketParts(company: Company, width: Width) {
-  const known = ({ needs }: { needs: string | null }) => needs === null || knows(company, needs);
-  const ground = Object.keys(ENGINES).filter((key) => ENGINES[key]?.made === 'ground');
-  const engines = ground.filter((key) => {
-    const info = ENGINES[key];
-    return info !== undefined && known(info) && engineRoom(key, width) > 0;
-  });
-  const noses = Object.keys(NOSES).filter((key) => {
-    const info = NOSES[key];
-    return info !== undefined && known(info) && info.fits.includes(width);
-  });
+/** m/s. A smaller gain is no reason to change anything. */
+const LEAST_GAIN = 20;
+
+/**
+ * On the way to an orbit nearly every change leads to the next problem, so here the gain counts:
+ * first the change that the problem asks for, then the cheapest one of all that is enough, and if
+ * none is enough the one that brings the rocket furthest.
+ */
+function* orbitFixOf(
+  company: Company,
+  plan: RocketPlan,
+  task: RocketTask,
+  problem: RocketProblem,
+  margin: number,
+  near: number | undefined,
+): Generator<undefined, RocketPlan | null> {
+  let better: RocketPlan | null = null;
+  let most = margin + LEAST_GAIN;
+  let freed: RocketPlan | null = null;
+  const asked = changed(company, plan, task, problem);
+  for (const one of asked) {
+    const { problem: now, flight } = find(company, one, task, near);
+    yield undefined;
+    if (now === null) return one;
+    if (flight && flight.margin > most) [better, most] = [one, flight.margin];
+    else if (!flight && (now.problem !== problem.problem || now.stage !== problem.stage))
+      freed ??= one;
+  }
+  // First the parts have to work together at all. Then it can be made better.
+  if (margin === -Infinity && (better ?? freed)) return better ?? freed;
+  let price = Infinity;
+  for (const one of neighbours(company, plan, task)) {
+    const { flight, problem: now, blocked } = find(company, one, task, near);
+    yield undefined;
+    if (!flight || (blocked && now?.problem === blocked.problem)) continue;
+    if (now === null) {
+      const cost = measureRocket(one, task.payload).price;
+      if (cost < price) [better, price] = [one, cost];
+    } else if (price === Infinity && flight.margin > most) [better, most] = [one, flight.margin];
+  }
+  return better;
+}
+
+/** The parts that the agency can use now for a stage, and how many it cannot use yet. */
+export function rocketParts(
+  company: Company,
+  width: Width,
+  { at = 0, now = '' }: { readonly at?: number; readonly now?: string } = {},
+) {
+  const known = (technology: string) => knows(company, technology);
+  const engines = enginesFor(at, width, now, known);
+  const made = at === 0 ? 'ground' : 'space';
+  const all = Object.values(ENGINES).filter((info) => info.made === made);
   return {
     engines,
-    noses,
+    noses: Object.keys(NOSES).filter((key) => {
+      const info = NOSES[key];
+      return info?.fits.includes(width) && (info.needs === null || known(info.needs));
+    }),
     lengths: WIDTHS[width].lengths,
-    more: {
-      engines: ground.length - engines.length,
-      noses: Object.keys(NOSES).length - noses.length,
-    },
+    /** The lab still has to work on these. */
+    locked: all.filter(({ needs }) => needs !== null && !known(needs)).length,
   };
 }
 
-/** Another engine under the first stage. As many as before, or as many as fit. */
-export const withEngine = (plan: RocketPlan, engine: string): RocketPlan => {
-  const one = plan.stages[0];
-  if (!one) return plan;
-  return withStage(plan, 0, {
-    engine,
-    count: Math.min(one.count, Math.max(1, engineRoom(engine, one.width))),
-  });
-};
-export const withCount = (plan: RocketPlan, count: number): RocketPlan =>
-  withStage(plan, 0, { count });
-export const withTank = (plan: RocketPlan, tank: number): RocketPlan =>
-  withStage(plan, 0, { tank });
+/** What can still be added to a rocket. Only what the agency knows and what fits is in here. */
+export function additions(
+  company: Company,
+  plan: RocketPlan,
+  { goal, payload }: RocketTask,
+): { readonly key: 'top' | 'below' | 'boosters' | 'fins'; readonly plan: RocketPlan }[] {
+  const known = (technology: string) => knows(company, technology);
+  const { hall, pad } = meansOf(company);
+  const more = known('rocket-stages');
+  const most = { empty: hall, full: pad === 0 ? Infinity : PADS[pad].holds };
+  const straps = withBoosters(plan, 2, known);
+  const all = [
+    { key: 'top', plan: more ? withStageOnTop(plan, goal, payload, known) : null },
+    { key: 'below', plan: more ? withStageBelow(plan, goal, payload, known, most) : null },
+    { key: 'boosters', plan: plan.booster || !straps.booster ? null : straps },
+    { key: 'fins', plan: plan.fins ? null : { ...plan, fins: true } },
+  ] as const;
+  return all.flatMap(({ key, plan: next }) => (next ? [{ key, plan: next }] : []));
+}
+
+export const widthChoices = (company: Company, plan: RocketPlan, at: number) =>
+  widthsFor((technology) => knows(company, technology)).map((width) => ({
+    width,
+    fits: widthFits(plan, at, width),
+  }));
+
+/** Another purpose needs another nose, and maybe a larger one. */
+export const readyFor = (
+  company: Company,
+  plan: RocketPlan,
+  { goal, payload }: Pick<RocketTask, 'goal' | 'payload'>,
+): RocketPlan => tidy(plan, goal, payload, (technology) => knows(company, technology));
+
+export const removeStage = (
+  company: Company,
+  plan: RocketPlan,
+  at: number,
+  { goal, payload }: RocketTask,
+): RocketPlan => withoutStage(plan, at, goal, payload, (technology) => knows(company, technology));
+
+/** Whether a rocket is made for an orbit at all: it steers, and its nose opens. */
+export const madeForOrbit = (plan: RocketPlan): boolean =>
+  plan.stages.length > 1 && (NOSES[plan.nose]?.opens ?? false);
+
+export interface RocketDrawingBoard {
+  readonly key: string;
+  readonly plan: RocketPlan;
+  /** kg that it carries to the goal of this flight. */
+  readonly carries: number;
+  readonly price: number;
+}
+const MOST_DRAWINGS = 4;
+/**
+ * Finished drawings to begin with, the cheapest first: what the agency can build now, and of that
+ * what is good for this flight. Each one flies once, so it stops in between like `repairRocket`.
+ */
+export function* drawingsFor(
+  company: Company,
+  task: Pick<RocketTask, 'goal' | 'payload'>,
+): Generator<undefined, RocketDrawingBoard[]> {
+  const known = (technology: string) => knows(company, technology);
+  const all: (RocketDrawingBoard & { readonly heavy: boolean })[] = [];
+  for (const { key, plan: sample } of SAMPLES) {
+    if (sample.stages.length < 2 || !needsOfRocket(sample).every(known)) continue;
+    const plan = readyFor(company, sample, task);
+    const { carries, blocked, numbers } = glanceAtRocket(company, plan, {
+      height: 0,
+      pay: 0,
+      ...task,
+    });
+    yield undefined;
+    all.push({ key, plan, carries, price: numbers.price, heavy: blocked !== null });
+  }
+  // What is too weak goes first, then what nobody can lift.
+  const rank = (one: (typeof all)[number]) =>
+    (one.carries >= task.payload ? 0 : 2) + (one.heavy ? 1 : 0);
+  return all
+    .toSorted((a, b) => rank(a) - rank(b))
+    .slice(0, MOST_DRAWINGS)
+    .toSorted((a, b) => a.price - b.price)
+    .map(({ key, plan, carries, price }) => ({ key, plan, carries, price }));
+}
 
 /** An older save may know a part that the rules do not know any more. */
 const readable = ({ stages, nose, booster }: RocketPlan): boolean =>
   stages.length > 0 &&
+  stages.length <= MOST_STAGES &&
   stages.every(
     ({ engine, width, tank }) => engine in ENGINES && !!WIDTHS[width]?.lengths.includes(tank),
   ) &&
