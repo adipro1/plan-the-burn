@@ -381,14 +381,14 @@ function suggest(
   const possible = swaps.filter(
     (key) => canUse(company, key) && !sameDesign(withItem(plan, key), plan) && replaces(plan, key),
   );
-  const works = (from: Plan, left: number, start: number): string | undefined =>
+  const swapped = (from: Plan, left: number, start: number): string | undefined =>
     possible.find((key, at) => {
       if (at < start) return false;
       const next = withItem(from, key);
-      return left === 1 ? solves(next) : works(next, left - 1, at + 1) !== undefined;
+      return left === 1 ? solves(next) : swapped(next, left - 1, at + 1) !== undefined;
     });
   for (let count = 1; count <= possible.length; count++) {
-    const found = works(plan, count, 0);
+    const found = swapped(plan, count, 0);
     if (found !== undefined) return `use-${found}`;
   }
   return otherwise;

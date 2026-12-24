@@ -3,6 +3,7 @@ import { PARTS } from '../../data/company/parts.ts';
 import { priceOf, supplierOf, SUPPLIERS } from '../../game/company/shop.ts';
 import type { Draft, Supplier } from '../../game/company/state.ts';
 import { partText, supplierText } from '../../text/agency.ts';
+import { adviceText } from '../../text/jobs.ts';
 import { originText } from '../../text/crew.ts';
 import { workshopText } from '../../text/workshop.ts';
 import { kg, million, watts } from '../format.ts';
@@ -51,7 +52,13 @@ export function PartPanel({
         </button>
       </header>
       <p className="text-muted">{about}</p>
-      <p className="mt-2">{facts.map(([fact, value]) => `${fact} ${value}`).join(', ')}</p>
+      <p className="mt-2">
+        {[
+          ...facts.map(([fact, value]) => `${fact} ${value}`),
+          ...(part ? [adviceText.room(part.room)] : []),
+        ].join(', ')}
+      </p>
+      {part?.moves && <p className="mt-1 text-sm text-muted">{adviceText.moves}</p>}
       {stored ? (
         <p className="mt-4">{text.stored}</p>
       ) : (

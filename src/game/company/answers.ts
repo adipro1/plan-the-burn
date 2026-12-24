@@ -161,6 +161,8 @@ export function freshTwists(
   return breaks.length > 0 ? breaks : possible;
 }
 
+const kindsOf = (plan: Plan) => Object.values(plan.parts).map((key) => PARTS[key]?.function);
+
 /** The last satellite that did something like this job, without what the job does not need. */
 export function startingPoint(company: Company, mission: string, needs: Needs): Plan | null {
   const wanted = [...wantedFor(needs), ...EXTRAS];
@@ -169,7 +171,6 @@ export function startingPoint(company: Company, mission: string, needs: Needs): 
     .toReversed();
   if (built.length === 0) return null;
   const special = findMission(mission).equipment.filter((one) => one !== 'radio');
-  const kindsOf = (plan: Plan) => Object.values(plan.parts).map((key) => PARTS[key]?.function);
   const best =
     built.find((plan) => special.every((one) => kindsOf(plan).includes(one))) ?? built[0];
   if (!best) return null;

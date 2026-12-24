@@ -2,6 +2,11 @@
 
 import { troubles } from './troubles.ts';
 import type { TroubleText } from './troubles.ts';
+import { newCaseParts, newCases } from './jobs.ts';
+import { betNews, jobNews, news, sideStories } from './paper.ts';
+import type { News, NewsKind } from './paper.ts';
+
+export type { NewsKind } from './paper.ts';
 
 export const troubleText = (key: string): TroubleText | undefined => troubles[key];
 
@@ -25,6 +30,23 @@ const satellites: Readonly<Record<string, string>> = {
   load: 'very heavy box',
   photo: 'photo satellite',
   signal: 'listening satellite',
+  'space-lighthouse': 'flying lighthouse',
+  'choir-radio': 'singing satellite',
+  'sourdough-start': 'flying sourdough',
+  'seed-bank': 'seed library',
+  'crystal-garden': 'crystal garden',
+  'chess-link': 'chess satellite',
+  'whale-song': 'whale listener',
+  'city-lights': 'night eye',
+  'ice-report': 'ice watcher',
+  'eclipse-hunt': 'shadow hunter',
+  'lost-glove': 'glove catcher',
+  'time-capsule': 'time capsule',
+  cuckoo: 'cuckoo clock',
+  snowman: 'snowman',
+  sock: 'sock hunter',
+  egg: 'flying egg',
+  bathtub: 'flying bathtub',
   ring: 'flying ring',
   pizza: 'space pizza',
   piano: 'grand piano',
@@ -39,136 +61,32 @@ export function satelliteName(mission: string): string {
   return satellites[mission] ?? satellites[job] ?? 'satellite';
 }
 
-export type NewsKind = 'first' | 'lost' | 'quiet' | 'saved' | 'cargo';
-type News = readonly [headline: string, line: string];
-/** `NAME` is the agency, `THING` the satellite. */
-const news: Readonly<Record<NewsKind, readonly News[]>> = {
-  first: [
-    [
-      'Field reaches space',
-      'NAME, until last week a meadow with ambitions, now has a satellite. The cows were not asked.',
-    ],
-  ],
-  lost: [
-    ['Fireworks early this year', 'NAME calls it a launch. The harbour gives it nine out of ten.'],
-    [
-      'It went up. All of it',
-      'NAME lost its THING over the bay. Nobody was near. Everybody saw it.',
-    ],
-    [
-      'Rocket comes back in pieces',
-      '“Technically it all came down again,” says NAME. Fishermen are asked to look up.',
-    ],
-    [
-      'Sky briefly renovated',
-      'The THING of NAME did not reach its orbit. It did reach the front page.',
-    ],
-    ['Loud, bright, short', 'NAME promises that the next one will be quieter and last longer.'],
-  ],
-  quiet: [
-    ['It is up there. It is not talking', 'The THING of NAME flies perfectly and says nothing.'],
-    [
-      'Satellite ghosts its owner',
-      'NAME has called it all night. Friends advise giving it some space.',
-    ],
-    [
-      'Most expensive silence in town',
-      'A new object circles the Earth. It belongs to NAME and does nothing at all.',
-    ],
-    ['Hello? Hello?', 'NAME waits for a sign from its THING. The phone line stays open.'],
-  ],
-  saved: [
-    ['Saved by eight seconds', 'NAME keeps its nerve, and its THING.'],
-    [
-      'Nothing happened, but only just',
-      'In mission control somebody has chewed through a pencil. The THING of NAME works.',
-    ],
-    ['Phew', 'NAME describes the flight as “fine”. Its hands were still shaking.'],
-    [
-      'Disaster cancelled',
-      'The THING of NAME was in trouble and then it was not. The harbour wants its money back.',
-    ],
-  ],
-  cargo: [
-    [
-      'Box flies into space',
-      'It weighs more than a piano, and NAME will not say what is in it. It is not a piano.',
-    ],
-    [
-      'Science leaves the building',
-      'An experiment now circles the Earth. NAME only did the driving.',
-    ],
-    [
-      'Heaviest parcel in history delivered',
-      'NAME has put a box in orbit. Nobody was at home, so it left a note.',
-    ],
-  ],
-};
-
-/** A crazy contract always makes the front page: once for the triumph, once for the disaster. */
-const betNews: Readonly<Record<string, readonly [won: News, lost: News]>> = {
-  ring: [
-    ['She said yes', 'She had to use a telescope. NAME was not invited to the wedding.'],
-    ['He should have used a waiter', 'The ring is gone. NAME is sure that she likes earrings too.'],
-  ],
-  pizza: [
-    [
-      'Pizza delivered in 90 minutes, again and again',
-      'NAME has put a pizza in orbit. Tipping is difficult.',
-    ],
-    ['Pizza will be late', 'NAME lost it on the way up. The customer gets his money back, hot.'],
-  ],
-  piano: [
-    ['Grand piano reaches top of the charts', 'And goes on climbing. NAME did not dent it once.'],
-    [
-      'Last chord heard for miles',
-      'The piano fell for four minutes. Critics call it his best work.',
-    ],
-  ],
-  goldfish: [
-    ['Bubbles among the stars', 'A nation weeps. NAME has carried him with great care.'],
-    ['Bubbles buried at sea after all', 'It is what a fish would have wanted, says NAME.'],
-  ],
-  disco: [
-    [
-      'Harbour dances until sunrise',
-      'A disco ball crosses the sky every night. NAME takes requests.',
-    ],
-    ['Four thousand mirrors, one accident', 'NAME reckons with 28 000 years of bad luck.'],
-  ],
-  cheese: [
-    ['The moon may be, this one is', 'Real cheese now circles the Earth. NAME has kept the rind.'],
-    ['Fondue over the bay', 'NAME apologises. The gulls do not.'],
-  ],
-  gnome: [
-    [
-      'Gnome sees everything',
-      'He sent a picture and no greeting. NAME says he is always like that.',
-    ],
-    ['Garden in mourning', 'The gnome of the gnome society is in many places now, says NAME.'],
-  ],
-  statue: [
-    [
-      'Billionaire finally above everybody',
-      'His head weighs more than his satellite, NAME confirms.',
-    ],
-    ['Billionaire loses his head', 'NAME expects a letter. It has already bought a lawyer.'],
-  ],
-};
-
 /** The front page for a flight. `turn` picks one, so that they come one after another. */
 export function newsText(kind: NewsKind, turn: number, name: string, mission: string): News {
   const list = news[kind];
   const bet = mission.startsWith('bet-') ? betNews[mission.slice(4)] : undefined;
-  const own = bet?.[kind === 'lost' || kind === 'quiet' ? 1 : 0];
+  const failed = kind === 'lost' || kind === 'quiet' || kind === 'asleep';
+  // A flight that was saved at the last second is the bigger story.
+  const job = kind === 'cargo' || kind === 'photo' ? jobNews[mission] : undefined;
+  const own = bet?.[failed ? 1 : 0] ?? job;
   const [head = '', line = ''] = own ?? list[turn % list.length] ?? [];
   const fill = (text: string) =>
     text.replaceAll('NAME', name).replaceAll('THING', satelliteName(mission));
   return [fill(head), fill(line)];
 }
 
+/** Two small stories for each issue. They go once round before one is printed again. */
+export function sideNews(issue: number): readonly News[] {
+  const at = (i: number) => sideStories[(issue * 2 + i) % sideStories.length] ?? ['', ''];
+  return [at(0), at(1)];
+}
+
 export const flightText = {
   asks: {
+    /** The part that it is about, and where a second-hand one comes from. */
+    about: (part: string, origin: string) => (origin ? `${part}. ${origin}` : part),
+    costs: (money: string) => `Costs ${money}`,
+    idle: 'Say nothing and it decides for itself. It is not good at that.',
     timer: 'Time left to decide',
     says: (name: string, share: string) => `${name} says ${share}`,
     sure: 'Certain',
@@ -191,18 +109,14 @@ export const flightText = {
     name: 'The Harbour Post',
     motto: 'All the news, and the tides',
     price: 'Free today',
-    photo: 'Photo: our reader on the beach',
+    /** Who took the picture on the front page. */
+    photo: {
+      beach: 'Photo: our reader on the beach',
+      space: (name: string) => `Photo: ${name}, from the rocket`,
+      orbit: (what: string, name: string) => `Photo: the ${what} of ${name}`,
+    },
     none: 'Our photographer overslept.',
     close: 'Read enough',
-    /** Small stories beside the big one. */
-    others: [
-      ['Gull steals sandwich', 'It was the mayor’s. The mayor is taking it well.'],
-      ['Harbour cat turns twelve', 'There will be fish. There is always fish.'],
-      ['Tide to come in again', 'And, experts say, to go out after that.'],
-      ['Lost: one umbrella', 'Blue, last seen travelling east at some speed.'],
-      ['Choir seeks tenor', 'Must be able to sing louder than a rocket.'],
-      ['Ferry on time', 'Passengers were not prepared for this. Many missed it.'],
-    ] as readonly (readonly [string, string])[],
   },
   result: {
     titles: {
@@ -214,6 +128,9 @@ export const flightText = {
     orbit: (km: string, speed: string, round: string) =>
       `It flies ${km} up at ${speed} and goes round the Earth once every ${round}.`,
     saved: 'That was close. You made the right call.',
+    lucky: 'It sorted itself out. Nobody in mission control had said a word, and people noticed.',
+    asleep:
+      'It asked for help, and nobody answered. People talk about that. New jobs pay less for a while.',
     pay: 'Paid for this flight',
     none: 'No pay this time. What you got when you signed stays yours.',
     insurance: 'The insurance pays',
@@ -264,6 +181,7 @@ export const flightText = {
       strut: 'Strut',
       bolt: 'Shell bolt',
       injector: 'Injector',
+      ...newCaseParts,
     } as Readonly<Record<string, string>>,
     /**
      * `reading` names the second line of the data. `witness` says what somebody saw, `note` is a
@@ -366,6 +284,7 @@ export const flightText = {
         truth:
           'The injector sprayed the fuel unevenly. The flame began to swing until the engine burst.',
       },
+      ...newCases,
     } as Readonly<
       Record<string, { reading: string; witness: string; note: string; truth: string }>
     >,

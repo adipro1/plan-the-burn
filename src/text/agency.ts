@@ -1,5 +1,6 @@
 import type { Step } from '../game/company/guide.ts';
 import type { Notice } from '../game/company/state.ts';
+import { goalText, newMoneyKinds } from './jobs.ts';
 import { companyTextA as a } from './company-a.ts';
 import { companyTextB as b } from './company-b.ts';
 import { companyTextC as c } from './company-c.ts';
@@ -110,6 +111,11 @@ export function noticeText({ kind, values }: Notice): { title: string; text: str
       };
     case 'satellite-retired':
       return { title: a.notices['satellite-retired'], text: '' };
+    case 'goal-reached':
+      return {
+        title: `Reached: ${goalText[String(values['goal'])]?.name ?? ''}`,
+        text: goalText[String(values['goal'])]?.text ?? '',
+      };
     default:
       return { title: from(c.notices, kind), text: '' };
   }
@@ -167,7 +173,7 @@ export function stepText(step: Step): { text: string; about?: string; button: st
 
 /** The first satellite, one thing at a time. */
 export const lessonText = {
-  steps: ['Hall', 'Job', 'Crew', 'Design', 'Build', 'Launch'],
+  steps: ['Hall', 'Job', 'Crew', 'Parts', 'Build', 'Launch'],
   hall: {
     title: 'Build your assembly hall',
     text: 'This is where your satellites are put together.',
@@ -183,7 +189,7 @@ export const lessonText = {
   },
   team: { title: 'Who should build it?', text: 'Pick one. The rest of the crew comes along.' },
   design: {
-    title: 'Design the satellite',
+    title: 'Build the satellite',
     text: 'Three parts are enough for this one.',
     button: 'Open the workshop',
     parts: {
@@ -300,7 +306,7 @@ export const agencyText = {
     left: (n: number) =>
       `${String(Math.abs(n))} ${Math.abs(n) === 1 ? 'day' : 'days'} ${n >= 0 ? 'left' : 'late'}`,
     progress: (done: number, needed: number) => `${String(done)} of ${String(needed)} working`,
-    design: 'Design',
+    design: 'Build',
     working: 'In the making',
     goal: 'Three satellites that photograph the Earth',
     goalText: 'Do this and the first chapter is won.',
@@ -374,6 +380,7 @@ export const agencyText = {
     after: (months: number) => (months === 1 ? 'in 1 month' : `in ${String(months)} months`),
     last: 'Last 90 days',
     kinds: {
+      ...newMoneyKinds,
       crew: 'Ideas of the crew',
       contract: 'Jobs',
       satellite: 'Your satellites',

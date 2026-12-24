@@ -1,9 +1,11 @@
+import { jobClients, jobMissions, newBetClients, newBets, newRefusals } from './jobs.ts';
 import { betClients, betMissions, crewRefusals } from './crew.ts';
 
 /** Texts for the land, the money and the contracts of the agency. */
 export const companyTextA = {
   refusals: {
     ...crewRefusals,
+    ...newRefusals,
     'chapter-not-open': 'This belongs to a later chapter.',
     'plot-not-yours': 'This land is not yours yet.',
     'plot-taken': 'There is already a building here.',
@@ -43,6 +45,8 @@ export const companyTextA = {
   },
   missions: {
     ...betMissions,
+    ...newBets,
+    ...jobMissions,
     'university-radio': {
       name: 'University radio',
       text: 'Students want to hear their own satellite call from space.',
@@ -61,7 +65,7 @@ export const companyTextA = {
     },
     'earth-photos': {
       name: 'The whole Earth',
-      text: 'Three working satellites that photograph the whole Earth.',
+      text: 'Three satellites for three places: the day side, the poles and the night side.',
     },
     'rescue-job': {
       name: 'Rush job',
@@ -89,6 +93,8 @@ export const companyTextA = {
   },
   clients: {
     ...betClients,
+    ...newBetClients,
+    ...jobClients,
     university: 'The university',
     'weather-service': 'The weather service',
     'harbour-office': 'The harbour office',

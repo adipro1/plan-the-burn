@@ -3,6 +3,9 @@
 @import './base.css';
 @import './crew/crew.css';
 @import './flight/flight.css';
+@import './workshop/wishes.css';
+@import './crew/extras.css';
+@import './flight/photo.css';
 
 /* Small laptop windows. */
 @custom-variant short (@media (max-height: 720px));

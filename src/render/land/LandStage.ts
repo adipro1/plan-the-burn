@@ -12,6 +12,7 @@ import { type Place, flightNow, snapshots, useLand } from '../../state/landStore
 import { ChipClock, FrameMeter, Governor, STEPS } from './FrameMeter.ts';
 import { type Fate, QUIET } from './fate.ts';
 import { LAUNCH_HOUR, LaunchView } from './LaunchView.ts';
+import type { PhotoOrder } from './Postcard.ts';
 import type { Growth, Life } from '../../game/company/life.ts';
 import { EVERYTHING, LifeView, NOTHING, PARTY } from './Life.ts';
 import { Screen } from './Screen.ts';
@@ -59,6 +60,17 @@ function box(x: number, y: number, z: number, w: number, h: number, d: number): 
 /** Seconds of quiet before lift-off while the player decides. */
 export const HOLD = -9;
 const FADE = 0.45;
+
+/** Has every kind of surface that a photo can show. */
+const WARM_PHOTO: PhotoOrder = {
+  thing: 'bathtub',
+  altitude: 500,
+  latitude: 20,
+  longitude: 0,
+  sun: 0.6,
+  down: 0,
+  fov: 40,
+};
 
 /** Draws the land and the launch, and moves the camera. React only shows what is over it. */
 export class LandStage {
@@ -170,6 +182,10 @@ export class LandStage {
       this.#launch.warm(gl, space ? 'burst' : 'fireball');
       this.#screen.end(gl);
     }
+    // The pictures that satellites send home, by day with something in front, and by night.
+    this.#screen.begin(gl, true);
+    this.#launch.photograph(gl, WARM_PHOTO, 16 / 9);
+    this.#screen.end(gl);
     // Every kind of building is drawn once before the first look, so none stutters when it is built.
     const kinds = ['lab', 'hall', 'office', 'tests'] as const;
     this.#world.showPlots(
@@ -454,6 +470,7 @@ export class LandStage {
     const shot = land ? -1 : this.#launch.shots.indexOf(this.#launch.shot(flightNow.t).shot);
     if (land || shot !== this.#shot) this.#resize();
     this.#shot = shot;
+    if (this.#orders.length > 0 && !this.workshop.on) this.#takePhoto();
     this.#chip.begin();
     if (land) this.#drawLand(seconds);
     else this.#drawLaunch(mode === 'launch' && !dark ? seconds : 0);
@@ -618,6 +635,50 @@ export class LandStage {
     }
   }
 
+  /**
+   * Takes a picture as a satellite would. It is drawn in the same moment before the usual picture,
+   * so nobody sees it on the screen, and it costs no more than one picture.
+   */
+  photograph(order: PhotoOrder): Promise<HTMLCanvasElement> {
+    return new Promise((done) => this.#orders.push({ order, done }));
+  }
+  readonly #orders: { order: PhotoOrder; done: (picture: HTMLCanvasElement) => void }[] = [];
+  #takePhoto(): void {
+    const next = this.#orders.shift();
+    if (!next) return;
+    const gl = this.#gl;
+    const { width, height } = this.#screen;
+    this.#screen.begin(gl, true);
+    this.#launch.photograph(gl, next.order, width / Math.max(height, 1));
+    this.#screen.end(gl);
+    next.done(this.#copy(1280, 800));
+  }
+
+  /** The middle of what has just been drawn. */
+  #copy(width: number, height: number): HTMLCanvasElement {
+    const { domElement } = this.#gl;
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const shape = width / height;
+    const high = Math.min(domElement.height, domElement.width / shape);
+    const wide = high * shape;
+    canvas
+      .getContext('2d')
+      ?.drawImage(
+        domElement,
+        (domElement.width - wide) / 2,
+        (domElement.height - high) / 2,
+        wide,
+        high,
+        0,
+        0,
+        width,
+        height,
+      );
+    return canvas;
+  }
+
   /** Takes a picture for the newspaper, right after it was drawn. */
   #snap(t: number): void {
     if (useLand.getState().dark || useLand.getState().mode !== 'launch') return;
@@ -630,26 +691,7 @@ export class LandStage {
     for (const key of ['start', 'loss', 'end'] as const) {
       const [from, to] = moments[key];
       if (snapshots[key] || t < from || t > to) continue;
-      const { domElement } = this.#gl;
-      const canvas = document.createElement('canvas');
-      canvas.width = 960;
-      canvas.height = 600;
-      const high = Math.min(domElement.height, domElement.width * 0.625);
-      const wide = high * 1.6;
-      canvas
-        .getContext('2d')
-        ?.drawImage(
-          domElement,
-          (domElement.width - wide) / 2,
-          (domElement.height - high) / 2,
-          wide,
-          high,
-          0,
-          0,
-          960,
-          600,
-        );
-      snapshots[key] = canvas;
+      snapshots[key] = this.#copy(960, 600);
     }
   }
 

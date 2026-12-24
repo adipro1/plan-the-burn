@@ -1,11 +1,13 @@
+import { newBets, newOrigins } from './jobs.ts';
 import type { Nature } from '../data/company/moments.ts';
 
 /** Everything the crew says, the strange clients, and the shop with the strange parts. */
 
 export const surplusText = {
-  about: 'A third of the price, here in four days. Expect surprises.',
+  about: 'Less than half the price, here in four days. Expect surprises.',
   /** Where a second-hand part comes from. One line for each part. */
   origins: {
+    ...newOrigins,
     'rod-antenna': 'From a taxi. Still knows the way to the airport.',
     'strong-antenna': 'From a pirate radio station. Slightly nostalgic.',
     'small-battery': 'From a golf cart. It has seen better holes.',
@@ -77,7 +79,7 @@ export const betMissions = {
   },
 } as const;
 export const betCatch = (mission: string): string =>
-  (betMissions as Record<string, { catch: string }>)[mission]?.catch ?? '';
+  (({ ...betMissions, ...newBets }) as Record<string, { catch: string }>)[mission]?.catch ?? '';
 
 export const betClients = {
   'bet-ring': 'A nervous millionaire',
