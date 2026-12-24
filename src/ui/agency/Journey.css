@@ -170,7 +170,7 @@
 }
 .journey-moment p {
   display: grid;
-  margin-top: -14px;
+  margin-top: -4px;
   padding: 9px 22px 11px;
   border-radius: 10px;
   text-align: center;
@@ -200,6 +200,7 @@
   border-radius: 12px;
   line-height: 1.25;
   text-align: center;
+  text-wrap: balance;
   background: var(--night);
   animation: moment-stamp 0.32s cubic-bezier(0.5, 0, 0.9, 0.6) backwards;
 }
@@ -260,7 +261,7 @@
   height: 100%;
   overflow: visible;
 }
-.journey-title.journey-title {
+.agency .journey-title.journey-title {
   position: absolute;
   top: 22px;
   left: 28px;
@@ -277,7 +278,7 @@
 }
 
 /* The thread. */
-.journey-map path[class^='jw-'] {
+:where(.journey-map path[class^='jw-']) {
   fill: none;
   stroke-linecap: round;
 }
@@ -287,26 +288,27 @@
   stroke-width: 3;
   stroke-dasharray: 2 13;
 }
-.journey-map .jw-thread {
-  stroke: var(--foil);
-  stroke-width: 8;
+.journey-map .jw-cover {
+  stroke: #fff;
+  stroke-width: 20;
   stroke-linecap: butt;
   stroke-dasharray: var(--sewn) 1;
 }
 .journey-map .jw-under {
   stroke: #050b18;
-  stroke-opacity: 0.35;
+  stroke-opacity: 0.4;
   stroke-width: 14;
+}
+.journey-map .jw-thread {
+  stroke: var(--foil);
+  stroke-width: 9;
 }
 .journey-map .jw-stitch {
   stroke: #7a4600;
   stroke-opacity: 0.5;
-  stroke-width: 8;
+  stroke-width: 9;
   stroke-linecap: butt;
-  stroke-dasharray: 1.6 5;
-}
-.jw-stitch[data-part] {
-  display: none;
+  stroke-dasharray: 2 9;
 }
 .jw-needle {
   offset-distance: calc(var(--sewn) * 100%);
@@ -459,12 +461,21 @@
   border-radius: 10px;
   line-height: 1.25;
   text-align: center;
+  text-wrap: balance;
 }
 .journey-goal .jp {
   width: 78px;
   height: 78px;
   margin-bottom: 7px;
   transition: rotate 0.25s var(--bounce);
+}
+/* What is still to come is shown large. */
+[data-treats] .journey-goal .jp {
+  width: 104px;
+  height: 104px;
+}
+[data-treats] .journey-goal b {
+  max-width: 130px;
 }
 .journey-goal > span {
   display: flex;
@@ -493,17 +504,25 @@ button.journey-goal:hover .jp {
 .journey-goal[data-next] > span {
   color: var(--white);
 }
+/* After the end of a chapter: the thread goes on to the next one. */
+.chapter.chapter-next {
+  display: block;
+  padding: 0;
+  background: #0b1a36;
+  animation: dims 0.5s ease-out;
+}
+.chapter-next .journey-ticket {
+  animation: pops 0.4s 1.5s var(--bounce) backwards;
+}
+
 @media (prefers-reduced-motion: no-preference) {
-  .journey-map .jw-thread {
+  .journey-map .jw-cover {
     animation: jw-sew calc(1.3s / var(--of)) calc(0.25s + 1.3s / var(--of) * var(--turn)) linear
       backwards;
   }
   .jw-needle {
     animation: jw-run calc(1.3s / var(--of)) calc(0.25s + 1.3s / var(--of) * var(--turn)) linear
       backwards;
-  }
-  .jw-stitch {
-    animation: dims 0.2s 1.6s backwards;
   }
 }
 @keyframes jw-sew {
@@ -519,6 +538,8 @@ button.journey-goal:hover .jp {
 @media (prefers-reduced-motion: reduce) {
   .agency .journey,
   .agency .journey *,
+  .chapter-next,
+  .chapter-next *,
   .journey-mark,
   .journey-moment,
   .journey-moment * {

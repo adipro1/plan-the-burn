@@ -20,6 +20,7 @@ export function JourneyScreen() {
     const dialog = box.current;
     const before = document.activeElement;
     dialog?.showModal();
+    dialog?.querySelector<HTMLElement>('[aria-pressed=true]')?.focus();
     return () => {
       dialog?.close();
       if (before instanceof HTMLElement && before.isConnected) before.focus();
@@ -67,20 +68,25 @@ export function JourneyScreen() {
               ))}
             </ul>
           ) : (
-            <ul>
-              {text.promises[chapter.key].map(([picture, name]) => (
-                <li key={picture} className="journey-goal">
-                  <JourneyPatch name={picture} sewn={0} />
-                  <b>{name}</b>
-                </li>
-              ))}
-            </ul>
+            <Treats chapter={chapter} />
           )}
         </section>
       )}
     </dialog>
   );
 }
+
+/** What a chapter that is still to come will bring. */
+export const Treats = ({ chapter }: { chapter: ChapterState }) => (
+  <ul data-treats>
+    {text.promises[chapter.key].map(([picture, name]) => (
+      <li key={picture} className="journey-goal">
+        <JourneyPatch name={picture} sewn={0} />
+        <b>{name}</b>
+      </li>
+    ))}
+  </ul>
+);
 
 /** Leads to the next goal, or to what comes after the chapter. */
 function Go({ chapter, onAhead }: { chapter: ChapterState; onAhead: () => void }) {
@@ -90,7 +96,7 @@ function Go({ chapter, onAhead }: { chapter: ChapterState; onAhead: () => void }
     <div className="mt-4">
       {goal ? (
         <MainButton onClick={() => open(placeOfGoal(company, goal.key))}>
-          {text.goals[goal.key].go}
+          {text.go[placeOfGoal(company, goal.key)]}
         </MainButton>
       ) : (
         <SideButton onClick={onAhead}>{text.ahead}</SideButton>
@@ -105,7 +111,7 @@ function Goal({ goal, next }: { goal: GoalState; next: boolean }) {
   const inside = (
     <>
       <JourneyPatch name={key} sewn={have / needed} />
-      <b>{text.goals[key].name}</b>
+      <b>{text.goals[key]}</b>
       <span>
         {done ? (
           <>
@@ -129,7 +135,7 @@ function Goal({ goal, next }: { goal: GoalState; next: boolean }) {
           type="button"
           className="journey-goal"
           data-next={next || undefined}
-          title={text.goals[key].go}
+          title={text.go[placeOfGoal(company, key)]}
           onClick={() => open(placeOfGoal(company, key))}
         >
           {inside}

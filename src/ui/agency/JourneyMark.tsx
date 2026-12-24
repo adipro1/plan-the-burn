@@ -25,8 +25,8 @@ export function JourneyMark({ company }: { company: Company }) {
   const chapter = chapterNow(company);
   const { number, key, steps, state } = chapter;
   const reached = steps.filter(({ done }) => done).length;
-  const ahead = goalAhead(chapter);
   const after = chaptersOf(company)[number];
+  const ahead = goalAhead(chapter) ?? (after && text.names[after.key]);
   return (
     <button
       type="button"
@@ -36,10 +36,14 @@ export function JourneyMark({ company }: { company: Company }) {
       title={ahead ? text.next(ahead) : text.open}
     >
       <span className="journey-mark-words">
-        <span>{text.chapter(number)}</span>
-        <b className="title">
-          {state === 'done' && after ? text.next(text.names[after.key]) : text.names[key]}
-        </b>
+        {state === 'done' ? (
+          <b className="title">{text.complete(number)}</b>
+        ) : (
+          <>
+            <span>{text.chapter(number)}</span>
+            <b className="title">{text.names[key]}</b>
+          </>
+        )}
       </span>
       <span className="journey-stitches" aria-hidden="true">
         {steps.map((goal) => (
@@ -148,13 +152,13 @@ export function JourneyMoments() {
   }, []);
   if (!moment) return null;
   return (
-    <div className="journey-moment" role="status">
+    <div className="journey-moment" aria-live="polite">
       <JourneyCloth />
       {'goal' in moment ? (
         <>
           <JourneyPatch name={moment.goal} className="journey-moment-patch" />
           <p>
-            <b className="title">{text.goals[moment.goal].name}</b>
+            <b className="title">{text.goals[moment.goal]}</b>
             {moment.next && <span>{text.next(moment.next)}</span>}
           </p>
         </>

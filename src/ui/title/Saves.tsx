@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { findMission } from '../../data/company/missions.ts';
 import { MILESTONE } from '../../game/company/guide.ts';
+import { chapterNow } from '../../game/company/journey.ts';
 import { writeSave } from '../../game/company/save.ts';
 import type { Company } from '../../game/company/state.ts';
 import { freeSlot, playSlot, shelf, showTitle } from '../../state/agencyStore.ts';
@@ -17,6 +18,7 @@ import {
   writeSlot,
 } from '../../state/slots.ts';
 import { agencyText } from '../../text/agency.ts';
+import { chapterName } from '../../text/journey.ts';
 import { savesText as text } from '../../text/screens.ts';
 import { MainButton, SideButton } from '../MainButton.tsx';
 import { date, million } from '../format.ts';
@@ -224,6 +226,7 @@ function Facts({ company, played }: { company: Company; played: number }) {
   const [now] = useState(() => Date.now());
   const patches = patchesOf(company);
   const done = patches.includes(MILESTONE);
+  const chapter = chapterName(chapterNow(company));
   return (
     <>
       <p>
@@ -232,9 +235,9 @@ function Facts({ company, played }: { company: Company; played: number }) {
       </p>
       <p className="text-sm text-muted">
         {done
-          ? text.chapterDone
+          ? text.chapterDone(chapter)
           : patches.length > 0
-            ? `${text.chapter}, ${text.patches(patches.length)}`
+            ? `${chapter}, ${text.patches(patches.length)}`
             : text.noPatch}
         {played > 0 && `. ${text.played(daysBetween(played, now))}.`}
       </p>

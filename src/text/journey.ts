@@ -1,4 +1,5 @@
 import type { ChapterGoal, ChapterInfo } from '../data/company/chapters.ts';
+import type { Area } from '../game/company/guide.ts';
 import type { Unlock } from '../game/company/journey.ts';
 
 type Key = ChapterInfo['key'];
@@ -45,6 +46,7 @@ export const journeyText = {
   close: 'Close',
   field: 'Your field',
   chapter: (n: number) => `Chapter ${String(n)}`,
+  complete: (n: number) => `Chapter ${String(n)} complete`,
   names,
   promises,
   lines: {
@@ -62,11 +64,22 @@ export const journeyText = {
   },
   ahead: 'Next',
   goals: {
-    'first-signal': { name: 'First signal', go: 'To the jobs' },
-    lab: { name: 'A research lab', go: 'Build the lab' },
-    eyes: { name: 'Sharp, tough eyes', go: 'To the research' },
-    'whole-earth': { name: 'The whole Earth', go: 'On with it' },
-  } satisfies Readonly<Record<ChapterGoal, { name: string; go: string }>>,
+    'first-signal': 'First signal',
+    lab: 'A research lab',
+    eyes: 'Better eyes',
+    'whole-earth': 'The whole Earth',
+  } satisfies Readonly<Record<ChapterGoal, string>>,
+  /** Leads to the screen on which a goal is reached. */
+  go: {
+    jobs: 'To the jobs',
+    craft: 'To the satellites',
+    build: 'To the buildings',
+    people: 'To the crew',
+    research: 'To the research',
+    store: 'To the parts',
+    extras: 'To the extras',
+    wall: 'To the wall',
+  } satisfies Readonly<Record<Area, string>>,
   /** How far a goal is. Only for goals with more than one step. */
   progress: {
     'first-signal': () => 'Not yet',
@@ -86,8 +99,7 @@ export const journeyText = {
     extras: 'Extras and your wall',
   } satisfies Readonly<Record<Unlock, string>>,
   tease: {
-    title: (name: string) => `Next stop: ${name.charAt(0).toLowerCase()}${name.slice(1)}`,
-    text: 'This chapter is being built. Until it opens, your agency goes on as long as you like.',
+    text: 'It is being built. Until it opens, your agency goes on as long as you like.',
     button: 'Back to your land',
   },
 } as const;

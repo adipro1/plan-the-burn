@@ -1,4 +1,4 @@
-import { type CSSProperties, useRef } from 'react';
+import { type CSSProperties, type KeyboardEvent, useRef } from 'react';
 import type { ChapterState } from '../../game/company/chapters.ts';
 import { nextGoal, shareOf } from '../../game/company/journey.ts';
 import { chapterName, journeyText as text } from '../../text/journey.ts';
@@ -43,22 +43,21 @@ export function JourneyMap({
 }) {
   const list = useRef<HTMLOListElement>(null);
   const at = chapters.findIndex(({ number }) => number === now);
+  /** The arrow keys go along the thread. */
+  const step = (event: KeyboardEvent) => {
+    const way = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+    if (!way || !onChoose) return;
+    event.preventDefault();
+    const next = Math.min(chapters.length, Math.max(1, chosen + way));
+    onChoose(next);
+    list.current?.querySelectorAll('button')[next - 1]?.focus();
+  };
   return (
     <div className="journey-map">
       <JourneyCloth />
       <Scene />
       <Way sewn={sewnOf(chapters, at)} />
-      <ol
-        ref={list}
-        onKeyDown={(event) => {
-          const way = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
-          if (!way || !onChoose) return;
-          event.preventDefault();
-          const next = Math.min(chapters.length, Math.max(1, chosen + way));
-          onChoose(next);
-          list.current?.querySelectorAll('button')[next - 1]?.focus();
-        }}
-      >
+      <ol ref={list}>
         {chapters.map((chapter, i) => {
           const [x, y] = STATIONS[i] ?? [0, 0];
           const { number, key, state, steps } = chapter;
@@ -83,8 +82,8 @@ export function JourneyMap({
                 disabled={!onChoose}
                 aria-pressed={chosen === number}
                 aria-label={`${chapterName(chapter)}. ${stateOf(chapters, chapter)}`}
-                autoFocus={onChoose !== undefined && chosen === number}
                 onClick={() => onChoose?.(number)}
+                onKeyDown={step}
               >
                 <JourneyPatch name={key} sewn={steps.length > 0 ? shareOf(chapter) : 0} />
                 <span className="journey-tape">
@@ -110,5 +109,5 @@ export function JourneyMap({
 /** One goal of the chapter in words: the next one. */
 export const goalAhead = (chapter: ChapterState): string | null => {
   const goal = nextGoal(chapter);
-  return goal && text.goals[goal.key].name;
+  return goal && text.goals[goal.key];
 };

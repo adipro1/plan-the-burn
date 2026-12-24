@@ -297,7 +297,6 @@ export const flightText = {
     flights: (n: number) => [String(n), n === 1 ? 'launch' : 'launches'] as const,
     lost: (n: number) => [String(n), 'lost'] as const,
     jobs: (n: number) => [String(n), n === 1 ? 'job done' : 'jobs done'] as const,
-    next: 'Chapter 2 is not built yet. Your agency goes on as long as you like.',
     button: 'Hang it on the wall',
   },
 } as const;

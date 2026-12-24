@@ -14,10 +14,10 @@ export const STATIONS: readonly (readonly [number, number])[] = [
 
 /** The thread: from the field to the first chapter, and from each chapter to the next. */
 const WAYS = [
-  'M196 662C120 590 130 470 286 432',
+  'M141 606C116 540 128 446 286 432',
   'M286 432C400 404 396 232 572 232',
   'M572 232C716 232 660 396 846 396',
-  'M846 396C1010 396 1070 330 1010 292S900 356 978 372 1010 218 1112 218',
+  'M846 396C960 396 1034 334 984 288S872 340 944 366 996 218 1112 218',
   'M1112 218C1262 218 1220 382 1384 382',
 ] as const;
 
@@ -41,15 +41,15 @@ const STARS = (() => {
   }));
 })();
 
-/** The Great Bear and Orion, as chalk lines between real stars. */
+/** The Great Bear, as chalk lines between real stars. */
 const BEAR = [
-  [395, 70],
-  [436, 58],
-  [466, 78],
-  [500, 92],
-  [510, 128],
-  [560, 128],
-  [566, 88],
+  [70, 176],
+  [111, 158],
+  [143, 176],
+  [178, 188],
+  [190, 226],
+  [244, 224],
+  [250, 182],
 ] as const;
 const line = (points: readonly (readonly [number, number])[]) =>
   `M${points.map(([x, y]) => `${String(x)} ${String(y)}`).join('L')}`;
@@ -117,7 +117,7 @@ export function Scene() {
         <circle key={radius} cx={x} cy={y} r={radius} fill={fill} />
       ))}
       <g stroke={PALE} strokeOpacity=".4" strokeWidth="1.400" fill="none" strokeDasharray="4 5">
-        <path d={`${line(BEAR)}L500 92`} />
+        <path d={`${line(BEAR)}L178 188`} />
       </g>
       {BEAR.map(([cx, cy]) => (
         <path
@@ -164,12 +164,20 @@ export function Scene() {
         />
         <ellipse cx="1514" cy="366" rx="44" ry="24" fill="#d8432f" />
         <ellipse cx="1514" cy="366" rx="25" ry="12" fill="#f0926d" />
-        <path d="M1700 40c-40 180-40 380 0 560h240V40z" fill="#0b1a36" opacity=".3" />
+        <path d="M1690 40c150 140 150 420 0 560h240V40z" fill="#0b1a36" opacity=".3" />
       </g>
-      <circle cx="1590" cy="318" r="262" fill="none" stroke="#fff3da" strokeWidth="5" strokeOpacity=".5" />
+      <circle
+        cx="1590"
+        cy="318"
+        r="262"
+        fill="none"
+        stroke="#fff3da"
+        strokeWidth="5"
+        strokeOpacity=".5"
+      />
 
       {/* The sun comes up behind the Earth. */}
-      <g transform={onEarth(-13.5, 4)}>
+      <g transform={onEarth(-12.4, 10)}>
         {Array.from({ length: 15 }, (_, i) => (
           <path
             key={i}
@@ -196,12 +204,14 @@ export function Scene() {
           fill="#3f9a5e"
         />
         {/* Fields in rows. */}
-        <path d="M150 655L108 742l54 2 14-88zM196 656l-8 88h46l-14-88zM240 657l28 84 46-14-46-70z" fill="#57b877" />
+        <path
+          d="M150 655L108 742l54 2 14-88zM196 656l-8 88h46l-14-88zM240 657l28 84 46-14-46-70z"
+          fill="#57b877"
+        />
         <path d="M60 662l-52 44 36 20 40-62zM300 664l44 46 34-18-46-32z" fill="#7cc98d" />
         <g stroke="#1e6b52" strokeOpacity=".5" strokeWidth="2.400" strokeDasharray="6 5">
           <path d="M163 660l-28 80M209 660l1 80M254 662l37 70M72 668l-46 46M316 666l44 32" />
         </g>
-        {/* Boats have been here longer than rockets. */}
       </g>
       <circle cx={x} cy={y} r={r} fill="none" stroke="#fff" strokeOpacity=".35" strokeWidth="3" />
 
@@ -224,12 +234,18 @@ export function Scene() {
       {/* The tower, and somebody else's rocket. */}
       <g transform={`${onEarth(7.3)} scale(1.450)`}>
         <path d="M-18 3h36l-4-6h-28z" fill="#5a6475" />
-        <path d="M8-3v-52h7v52M8-10l7-8M8-24l7-8M8-38l7-8M4-34h4M4-20h4" stroke="#d8432f" strokeWidth="2" fill="none" />
+        <path
+          d="M8-3v-52h7v52M8-10l7-8M8-24l7-8M8-38l7-8M4-34h4M4-20h4"
+          stroke="#d8432f"
+          strokeWidth="2"
+          fill="none"
+        />
         <path d="M-7-3v-38c0-7 4-12 6.500-14C2-53 6-48 6-41v38z" fill={PALE} />
         <path d="M-.5-55C2-53 6-48 6-41v38H-.5z" fill="#000" opacity=".14" />
         <path d="M-7-22H6v4H-7z" fill="#24508c" />
       </g>
-      <g transform={`${onEarth(20)} scale(1.500)`}>
+      {/* A boat has been here longer than any rocket. */}
+      <g transform={`${onEarth(17.4)} scale(1.500)`}>
         <path d="M-14-2h28l-5 8H-9z" fill={PALE} />
         <path d="M0-4v-24L13-6zM-2-4v-19L-11-6z" fill="#d8432f" />
       </g>
@@ -239,7 +255,10 @@ export function Scene() {
           opacity=".92"
           d="M372 566a14 14 0 013-27 20 20 0 0137-5 15 15 0 0124 11 11 11 0 01-2 21z"
         />
-        <path opacity=".85" d="M26 540a11 11 0 012-21 16 16 0 0129-4 12 12 0 0119 9 9 9 0 01-2 16z" />
+        <path
+          opacity=".85"
+          d="M26 540a11 11 0 012-21 16 16 0 0129-4 12 12 0 0119 9 9 9 0 01-2 16z"
+        />
       </g>
       <g fill="none" stroke={PALE} strokeWidth="2.600" strokeLinecap="round">
         <path d="M330 628q7-8 13 0 6-8 13 0M362 610q5-6 10 0 5-6 10 0" />
@@ -248,6 +267,8 @@ export function Scene() {
     </svg>
   );
 }
+
+const EVERYWHERE = { x: 0, y: 0, width: MAP.wide, height: MAP.high };
 
 /**
  * The thread from the field to Europa: gold where it is sewn, chalk where it is not. The needle
@@ -263,16 +284,19 @@ export function Way({ sewn }: { sewn: readonly number[] }) {
       {WAYS.map((d, i) => {
         const share = sewn[i] ?? 0;
         return (
-          <g
-            key={d}
-            style={{ '--sewn': share, '--turn': i, '--of': last + 1 } as CSSProperties}
-          >
+          <g key={d} style={{ '--sewn': share, '--turn': i, '--of': last + 1 } as CSSProperties}>
             <path d={d} className="jw-chalk" />
             {share > 0 && (
               <>
-                <path d={d} pathLength="1" className="jw-thread jw-under" />
-                <path d={d} pathLength="1" className="jw-thread" />
-                <path d={d} className="jw-stitch" data-part={share < 1 || undefined} />
+                {/* What is sewn so far. The thread below it is whole. */}
+                <mask id={`jw-${String(i)}`} maskUnits="userSpaceOnUse" {...EVERYWHERE}>
+                  <path d={d} pathLength="1" className="jw-cover" />
+                </mask>
+                <g mask={`url(#jw-${String(i)})`}>
+                  <path d={d} className="jw-under" />
+                  <path d={d} className="jw-thread" />
+                  <path d={d} className="jw-stitch" />
+                </g>
               </>
             )}
           </g>
@@ -289,7 +313,14 @@ export function Way({ sewn }: { sewn: readonly number[] }) {
           } as CSSProperties
         }
       >
-        <path d="M-4 0L58 0" stroke="#050b18" strokeOpacity=".35" strokeWidth="9" strokeLinecap="round" transform="translate(3 5)" />
+        <path
+          d="M-4 0L58 0"
+          stroke="#050b18"
+          strokeOpacity=".35"
+          strokeWidth="9"
+          strokeLinecap="round"
+          transform="translate(3 5)"
+        />
         <path d="M-6-3.500H8L60 0 8 3.500H-6a3.500 3.500 0 010-7z" fill={PALE} />
         <path d="M-6 0a3.500 3.500 0 003.500 3.500H8L60 0z" fill="#9fb0c6" />
         <path d="M-4 0H9" stroke="#24508c" strokeWidth="2.400" strokeLinecap="round" />
