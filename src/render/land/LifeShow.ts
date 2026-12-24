@@ -311,9 +311,26 @@ const BURSTS = (() => {
     };
   });
 })();
+/** What comes on top on the greatest evenings: wide ones from the first minute, and a golden end. */
+const MORE_BURSTS: typeof BURSTS = (() => {
+  const random = createRandom(31);
+  return Array.from({ length: 24 }, (_, i) => {
+    const end = i >= 14;
+    const side = end ? (i - 18.5) * 26 : (i % 2 ? 1 : -1) * (30 + random() * 75);
+    return {
+      when: end ? 13.1 + Math.abs(i - 18.5) * 0.16 : 1.7 + i * 0.76 + random() * 0.25,
+      at: [side - 14, (end ? 84 : 78) + random() * 44, -236 - random() * 30] as Place,
+      wide: end ? 40 + random() * 10 : 34 + random() * 14,
+      color: end ? COLORS[0] : (COLORS[(i * 2 + 1) % COLORS.length] ?? COLORS[0]),
+      planet: !end && i % 3 === 1,
+    };
+  });
+})();
+export const GRAND_TIMES: readonly number[] = MORE_BURSTS.map(({ when }) => when);
 /** The bursts of the fireworks, for their sound: seconds after the start of the party. */
 export const BURST_TIMES: readonly number[] = BURSTS.map(({ when }) => when);
 
+const ALL_BURSTS = [...BURSTS, ...MORE_BURSTS];
 const SPARKS_EACH = 200;
 
 export class LifeShow {
@@ -341,7 +358,7 @@ export class LifeShow {
     this.#uniforms.sunColor.value = light.sun;
     this.#uniforms.skyColor.value = light.sky;
     this.#sparks = new Cloud(
-      BURSTS.length * (SPARKS_EACH + 14) + 120,
+      (BURSTS.length + MORE_BURSTS.length) * (SPARKS_EACH + 14) + 120,
       new ShaderMaterial({
         uniforms: this.#uniforms,
         vertexShader: SPARK_VERTEX,
@@ -385,10 +402,16 @@ export class LifeShow {
     this.#fill();
   }
 
-  setParty(kind: 'win' | 'loss' | null): void {
-    if (kind === this.#kind) return;
+  setParty(kind: 'win' | 'loss' | null, grand = false): void {
+    if (kind === this.#kind && grand === this.#grand) return;
+    this.#grand = grand;
     this.#kind = kind;
     this.#fill();
+  }
+
+  #grand = false;
+  get #bursts(): typeof BURSTS {
+    return this.#grand ? ALL_BURSTS : BURSTS;
   }
 
   /** Writes the list of everything that can be seen until something else happens. */
@@ -410,7 +433,7 @@ export class LifeShow {
       }),
     );
     if (this.#kind === 'win') {
-      for (const { when, at, wide, color, planet } of BURSTS) {
+      for (const { when, at, wide, color, planet } of this.#bursts) {
         for (let i = 0; i < 14; i++)
           sparks.push({ from: at, kind: KIND.tail, lot: [when, i / 14, random(), 0], tint: color });
         for (let i = 0; i < SPARKS_EACH; i++) {
@@ -500,7 +523,7 @@ export class LifeShow {
   /** How bright the last burst still is over the land, and its colour. */
   flash(show: number, target: Color): number {
     let best = 0;
-    for (const { when, color } of BURSTS) {
+    for (const { when, color } of this.#bursts) {
       const t = show - when;
       const power = t < 0 ? 0 : Math.exp(-t * 3.4);
       if (power > best) {

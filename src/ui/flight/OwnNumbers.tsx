@@ -13,6 +13,11 @@ export function OwnNumbers({ stage }: { stage: LandStage }) {
   const height = useRef<HTMLElement>(null);
   const speed = useRef<HTMLElement>(null);
   const [beat, setBeat] = useState('count');
+  /** Everything is said once. A view that goes on after another one says nothing new. */
+  const [said, setSaid] = useState<{ readonly at: string; readonly before: readonly string[] }>({
+    at: 'count',
+    before: [],
+  });
   const dark = useLand((s) => s.dark);
   const highest = useAgency((s) => s.own?.report.highest ?? 0);
 
@@ -38,10 +43,11 @@ export function OwnNumbers({ stage }: { stage: LandStage }) {
     return () => clearInterval(timer);
   }, []);
 
+  if (beat !== said.at) setSaid({ at: beat, before: [...said.before, said.at] });
   if (dark) return null;
   // Low flights never leave the thick air behind.
   const words =
-    beat === 'climb' && highest < 9
+    said.before.includes(beat) || (beat === 'climb' && highest < 9)
       ? ''
       : beat === 'highest'
         ? text.peak(climbed(highest))
@@ -71,12 +77,36 @@ export function OwnNumbers({ stage }: { stage: LandStage }) {
       ) : (
         <output
           key={beat}
-          className="land-caption absolute bottom-16 left-1/2 max-w-2xl -translate-x-1/2 text-center text-xl"
+          className="own-caption land-caption absolute bottom-16 left-1/2 max-w-2xl -translate-x-1/2 text-center text-xl"
         >
           {words}
         </output>
       )}
       {beat === 'again' && <p className="replay-mark">{text.replay}</p>}
+      <div className="absolute right-4 bottom-4">
+        <SideButton onClick={() => stage.skipOwn()}>{text.skip}</SideButton>
+      </div>
+    </>
+  );
+}
+
+/** The way of an own rocket to its pad: a line to each view, and the button for the impatient. */
+export function OwnRoad({ stage }: { stage: LandStage }) {
+  const [view, setView] = useState('');
+  const dark = useLand((s) => s.dark);
+  useEffect(() => {
+    const timer = setInterval(() => setView(ownNow.beat), 80);
+    return () => clearInterval(timer);
+  }, []);
+  if (dark) return null;
+  return (
+    <>
+      <output
+        key={view}
+        className="own-caption land-caption absolute bottom-16 left-1/2 max-w-2xl -translate-x-1/2 text-center text-xl"
+      >
+        {text.road[view] ?? ''}
+      </output>
       <div className="absolute right-4 bottom-4">
         <SideButton onClick={() => stage.skipOwn()}>{text.skip}</SideButton>
       </div>

@@ -1,3 +1,5 @@
+import { ROCKET_JOBS, SPACE } from '../data/company/rockets.ts';
+
 const whole = new Intl.NumberFormat('en', { maximumFractionDigits: 0, useGrouping: true });
 const THIN_SPACE = '\u202f';
 
@@ -10,9 +12,21 @@ function number(value: number): string {
 }
 
 export const km = (value: number) => (Number.isFinite(value) ? `${number(value)} km` : '∞');
+/** Heights that somebody has to reach, km. */
+const LINES = [SPACE, ...Object.values(ROCKET_JOBS).map(({ height }) => height)];
+/** Whole km. A height just below a line that counts never reads as if it had reached it. */
+const wholeKm = (value: number) => {
+  const near = Math.round(value);
+  return LINES.some((line) => value < line && near >= line) ? Math.floor(value) : near;
+};
 /** A height that begins on the ground, km. */
 export const climbed = (value: number) =>
-  value < 1 ? metres(value * 1000) : value < 20 ? `${value.toFixed(1)} km` : km(value);
+  value < 1 ? metres(value * 1000) : value < 20 ? `${value.toFixed(1)} km` : km(wholeKm(value));
+/** How far up something came on its way to a height, as in 26 of 100 km. */
+export const climbedOf = (value: number, goal: number) =>
+  value < 1
+    ? `${climbed(value)} of ${km(goal)}`
+    : `${climbed(value).replace(' km', '')} of ${km(goal)}`;
 export const metres = (value: number) => `${number(value)} m`;
 /** The speed of time, rounded to two digits: 377 becomes 380×. */
 export const times = (value: number) => `${number(Number(value.toPrecision(2)))}×`;

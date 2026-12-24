@@ -70,6 +70,23 @@ interface Fire {
   readonly engine: number;
 }
 
+/** An engine that gets weak or stops, and where it sits. */
+interface Fault {
+  readonly weak: boolean;
+  readonly stage: number;
+  /** Seconds of the flight. */
+  readonly at: number;
+  /** Which engine of its stage it is, and the end of its nozzle in the rocket, m. */
+  engine: number;
+  readonly nozzle: Vector3;
+}
+/** Seconds that an engine needs to die, and how often its smoke is let out. */
+const DYING = 1.3;
+const FUME = 0.06;
+const FUMES = 60;
+/** Where the camera stands when an engine is in trouble, seen from the rocket. */
+export const TROUBLE_SIDE = 0.7;
+
 /** The film of an own rocket. Everything in it follows from the flight and the second that is shown. */
 export class Film {
   readonly #world: World;
@@ -80,10 +97,13 @@ export class Film {
   readonly #sky = new HemisphereLight(0xffffff, 0x000000, 1);
   readonly #sunHere = new Vector3();
   readonly #spaceSun = new Color();
-  readonly #spaceSky = new Color(0.12, 0.16, 0.24);
+  readonly #spaceSky = new Color(...SPACE_SKY);
   readonly #puffs: Puffs;
   readonly #burstPuffs: Puffs;
   readonly #pool: Puff[];
+  readonly #fumes: Puff[];
+  readonly #smoking: Puff[] = [];
+  #faults: Fault[] = [];
   readonly #list: Puff[] = [];
   readonly #blast: Blast;
   readonly #burst: Blast;
@@ -141,6 +161,7 @@ export class Film {
       soot: 0,
       first: (i * 0.618) % 1,
     }));
+    this.#fumes = this.#pool.slice(0, FUMES).map((one) => ({ ...one }));
     this.#boat = boatKit().mesh('boat');
     this.#boat.visible = false;
     this.#sun.castShadow = true;
@@ -198,6 +219,7 @@ export class Film {
     this.#seen.long = long;
     this.#chute.paint(livery.accent);
     this.#small = Math.min(1, Math.max(0.24, (long / BIG) * 2.4));
+    this.#faults = faultsOf(flight);
     this.#light(rocket);
     this.#parts = [...rocket.pieces.values()].map((piece) => ({
       piece,
@@ -286,7 +308,22 @@ export class Film {
         holder.add(flame.mesh);
         this.#fires.push({ flame, stage, booster, engine });
       };
-      if (nozzles.length <= 3)
+      const faults = booster ? [] : this.#faults.filter((one) => one.stage === stage);
+      if (faults.length > 0) {
+        // The ones that fail are the ones that the camera sees best.
+        const near = ({ at }: (typeof nozzles)[number]) =>
+          at.x * Math.sin(TROUBLE_SIDE) + at.z * Math.cos(TROUBLE_SIDE);
+        const order = nozzles
+          .map((one, i) => ({ i, one }))
+          .toSorted((a, b) => near(b.one) - near(a.one));
+        for (const [k, fault] of faults.entries()) {
+          const seen = order[k % order.length];
+          if (!seen) continue;
+          fault.engine = seen.i;
+          fault.nozzle.copy(holder.position).add(seen.one.at);
+        }
+      }
+      if (nozzles.length <= 3 || faults.length > 0)
         nozzles.forEach(({ at, r }, engine) => {
           make(r * 0.92, at.x, at.y + 0.03, at.z, engine);
         });
@@ -508,7 +545,7 @@ export class Film {
       this.#sunHere.copy(outdoor.sun.value);
       this.#drawLand(gl, camera, moment, time, along, lost);
     }
-    if (front) this.#drawFront(gl, camera, height, space, time);
+    if (front) this.#drawFront(gl, camera, moment, height, time);
     outdoor.fireColor.value.setRGB(0, 0, 0);
   }
 
@@ -621,22 +658,24 @@ export class Film {
     const thin = 1 - Math.min(1, (airDensity(Math.max(0, moment.altitude)) / 1.225) ** 0.42 * 1.02);
     const power =
       lost >= 0 || moment.beat.key === 'chute' || moment.beat.key === 'splash' ? 0 : burning;
-    const broken = flight.failures.find(
-      ({ kind }) => kind === 'engine-stop' || kind === 'weak-engine',
-    );
-    const brokenAt = broken ? timeOf(flight, 'failure') : Infinity;
     const floor = front ? -1e9 : this.#pad.middle.y + 0.25;
     for (const { flame, stage, booster, engine } of this.#fires) {
       let own = stage === state.stage || t < 0 ? power : 0;
       if (t < 0 && stage > 0) own = 0;
       if (booster) own = state.boosters || t < 0 ? power : 0;
-      if (broken && !booster && broken.stage === stage && engine <= 0) {
-        const since = t - brokenAt;
-        // It coughs before it gives up.
-        if (since > -0.9 && since <= 0)
-          own *= 0.7 + 0.3 * Math.sin(time * 47) * Math.sin(time * 19);
-        else if (since > 0 && engine === 0) own *= broken.kind === 'weak-engine' ? 0.5 : 0;
-      }
+      if (!booster && lost < 0)
+        for (const fault of this.#faults) {
+          if (fault.stage !== stage || fault.engine !== engine) continue;
+          const since = t - fault.at;
+          const wild = Math.sin(time * 47) * Math.sin(time * 19);
+          // It coughs before it gives up.
+          if (since <= -0.9) continue;
+          if (since <= 0) own *= 0.72 + 0.28 * wild;
+          else if (fault.weak) own *= Math.max(0.03, 0.13 + 0.13 * wild);
+          else if (since >= DYING) own = 0;
+          // A few last tongues of fire, each one smaller. The others may be off already.
+          else own = Math.max(0, (1 - since / DYING) * (0.42 + 0.58 * Math.sin(since * 21 + wild)));
+        }
       flame.set({ power: own, thin: stage > 0 ? Math.max(thin, 0.9) : thin, time }, floor);
     }
     const glare = this.#glare;
@@ -661,6 +700,46 @@ export class Film {
         .multiplyScalar(9 * (this.#pad.wide / 0.6) * power * (0.92 + 0.08 * Math.sin(time * 39)));
     }
     return power;
+  }
+
+  /** Dark smoke out of an engine that is in trouble, in the view that is close enough to see it. */
+  #smoulder(moment: Moment, day: boolean): void {
+    const list = this.#smoking;
+    list.length = 0;
+    if (moment.beat.key !== 'cough') return;
+    const { t } = moment;
+    const { at, nose, lean } = this.#seen;
+    const [c, s] = [Math.cos(lean), Math.sin(lean)];
+    for (const { weak, at: broke, nozzle } of this.#faults) {
+      const begins = broke - 0.5;
+      const newest = Math.floor((t - begins) / FUME);
+      for (let n = newest; n >= 0 && n > newest - FUMES && list.length < FUMES; n--) {
+        const puff = this.#fumes[list.length];
+        if (!puff) break;
+        const age = t - begins - n * FUME;
+        const after = Math.max(0, n * FUME - 0.5);
+        const own = (n * 0.618) % 1;
+        const turn = n * 2.4;
+        const wide = 0.1 + (weak ? 0.6 : 0.42) * age;
+        const back = 1.6 * age + 2.6 * age * age;
+        puff.x = at.x + nozzle.x * c + nozzle.y * s - nose.x * back + Math.sin(turn) * wide;
+        puff.y = at.y - nozzle.x * s + nozzle.y * c - nose.y * back;
+        puff.z = at.z + nozzle.z + Math.cos(turn) * wide;
+        puff.size = 0.15 + 0.12 * own + 0.7 * age;
+        puff.turn = turn + age * (own - 0.5) * 2;
+        puff.cell = n % 4;
+        // An engine that has stopped smokes on for a while.
+        const much = weak ? 0.95 : Math.max(0.3, Math.exp(-after / 1.6));
+        puff.cover = much * Math.min(1, age * 14) * Math.exp(-age * 0.75);
+        puff.heat = 0.4 * Math.exp(-age * 9) * (weak ? 1 : Math.exp(-after / 0.5));
+        puff.soot = 0.85;
+        list.push(puff);
+      }
+    }
+    if (list.length === 0) return;
+    this.#spaceSun.copy(this.#sun.color);
+    if (day) this.#spaceSky.copy(this.#sky.color);
+    else this.#spaceSky.setRGB(...SPACE_SKY);
   }
 
   #lose(gl: WebGLRenderer, lost: number, camera: PerspectiveCamera, space: boolean): void {
@@ -854,10 +933,11 @@ export class Film {
   #drawFront(
     gl: WebGLRenderer,
     camera: PerspectiveCamera,
+    moment: Moment,
     height: number,
-    space: boolean,
     time: number,
   ): void {
+    const { space } = moment.beat;
     const sun = this.#sunHere;
     if (space) {
       this.#sun.color
@@ -886,7 +966,12 @@ export class Film {
     camera.near = 0.2;
     camera.far = 6000;
     camera.updateProjectionMatrix();
-    if (this.#burstPuffs.mesh.visible) {
+    this.#smoulder(moment, !space);
+    if (this.#smoking.length > 0) {
+      this.#burstPuffs.fireColor.setRGB(0, 0, 0);
+      this.#burstPuffs.draw(this.#smoking, camera);
+    } else if (this.#burstPuffs.mesh.visible) {
+      this.#spaceSky.setRGB(...SPACE_SKY);
       this.#spaceSun.copy(this.#sun.color);
       this.#burstPuffs.fireAt.copy(this.#burst.at);
       this.#burstPuffs.fireColor.copy(this.#burst.light).multiplyScalar(0.3);
@@ -926,6 +1011,24 @@ const set = (glare: ReturnType<typeof createGlare>, name: string, value: number)
   const uniform = glare.material.uniforms[name];
   if (uniform) uniform.value = value;
 };
+/** The engines that fail in this flight without breaking the rocket. */
+const faultsOf = (flight: RocketFlight): Fault[] => {
+  const times = flight.events.filter(({ kind }) => kind === 'failure');
+  return flight.failures.flatMap(({ kind, stage }, i) =>
+    kind === 'engine-stop' || kind === 'weak-engine'
+      ? [
+          {
+            weak: kind === 'weak-engine',
+            stage,
+            at: times[i]?.t ?? Infinity,
+            engine: 0,
+            nozzle: new Vector3(),
+          },
+        ]
+      : [],
+  );
+};
+const SPACE_SKY = [0.12, 0.16, 0.24] as const;
 const SOUTH = new Vector3(0, 0, 1);
 const ZERO = new Vector3();
 const LOCAL = new Vector3();

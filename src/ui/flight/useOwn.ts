@@ -6,7 +6,7 @@ import type { LandStage } from '../../render/land/LandStage.ts';
 import type { RocketOnLand } from '../../render/land/own/OwnPad.ts';
 import { liveryOf } from '../../render/rocket/livery.ts';
 import { useAgency } from '../../state/agencyStore.ts';
-import { endOwnFilm } from '../../state/ownFlight.ts';
+import { endOwnFilm, endRollOut } from '../../state/ownFlight.ts';
 import { useLand } from '../../state/landStore.ts';
 
 /** Shows the rocket on its way to the pad and on it, and its film once the player has said go. */
@@ -37,8 +37,17 @@ export function useOwn(stage: LandStage | null, company: Company | null, loaded:
       void stage.playOwn(own.report, liveryOf(before));
   }, [stage, loaded, step]);
   useEffect(() => {
-    if (mode === 'done') endOwnFilm();
-  }, [mode]);
+    if (mode !== 'done') return;
+    // The land comes back with the rocket on its pad.
+    if (useAgency.getState().arrival) stage?.home(endRollOut, HEADLAND);
+    else endOwnFilm();
+  }, [stage, mode]);
+  const arrives = useAgency((s) => s.arrival !== null);
+  useEffect(() => {
+    const { arrival } = useAgency.getState();
+    const plan = arrival?.hangar?.rocket?.plan;
+    if (loaded && stage && arrives && arrival && plan) void stage.playRoad(plan, liveryOf(arrival));
+  }, [stage, loaded, arrives]);
 }
 
 /** Whether the headland can be clicked: from chapter 2 on, or when something stands there. */

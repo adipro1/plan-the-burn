@@ -65,7 +65,12 @@ export interface Hangar {
   orbits: number;
   /** Rocket jobs that have been done, by key. */
   jobs: Record<string, number>;
+  /** The flight whose card the player has not closed yet. Older saves know none. */
+  unread?: number;
 }
+
+/** How a rocket is lost. Every other end is a flight that went where its engines took it. */
+export const LOST: readonly RocketEnd[] = ['tipped-over', 'exploded', 'broke-up', 'no-liftoff'];
 
 export const chapterOf = (company: Company): Chapter => company.chapter ?? 1;
 

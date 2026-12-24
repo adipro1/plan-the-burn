@@ -4,6 +4,7 @@ import { HOME } from '../../data/land.ts';
 import { areasOf, lessonOf, nextStep } from '../../game/company/guide.ts';
 import { restOf } from '../../game/company/contracts.ts';
 import { fixedCosts, moneyLasts, rescueOptions } from '../../game/company/money.ts';
+import { firstInSpace } from '../../game/company/rocket/agency.ts';
 import { landForSale, ownPlots, placeBuilding } from '../../game/company/land.ts';
 import { waitNow } from '../../game/company/skips.ts';
 import type { BuildingKind, Company } from '../../game/company/state.ts';
@@ -42,7 +43,7 @@ import { MainButton, SideButton } from '../MainButton.tsx';
 import { date, million, monthDay } from '../format.ts';
 import { tell, watch } from '../flight/film.ts';
 import { Aftermath } from '../flight/Aftermath.tsx';
-import { OwnNumbers } from '../flight/OwnNumbers.tsx';
+import { OwnNumbers, OwnRoad } from '../flight/OwnNumbers.tsx';
 import { OwnOutcome } from '../flight/OwnResult.tsx';
 import { seesHeadland, useOwn } from '../flight/useOwn.ts';
 import { FlightNumbers } from '../land/FlightNumbers.tsx';
@@ -126,6 +127,7 @@ export function AgencyApp() {
   useLife(stage, company, loaded);
   useOwn(stage, company, loaded);
   const own = useAgency((s) => s.own !== null);
+  const road = useAgency((s) => s.arrival !== null);
   useLandPicture(stage);
   const plots = usePlots(company);
   const lesson = company ? lessonOf(company) : null;
@@ -190,7 +192,13 @@ export function AgencyApp() {
           <JourneyMoments />
           {mode === 'ready' && !dark && <Ready stage={stage} />}
           {mode === 'launch' &&
-            (own ? <OwnNumbers stage={stage} /> : <FlightNumbers stage={stage} />)}
+            (road ? (
+              <OwnRoad stage={stage} />
+            ) : own ? (
+              <OwnNumbers stage={stage} />
+            ) : (
+              <FlightNumbers stage={stage} />
+            ))}
           {mode === 'done' && !dark && <OwnOutcome stage={stage} />}
           {mode === 'done' && !dark && <Result stage={stage} flown />}
         </>
@@ -210,8 +218,9 @@ export function AgencyApp() {
 
 /** A click on a plot opens what belongs to it. */
 function goTo(stage: LandStage, place: Place): void {
-  const { company, title, launchDay, result, after, own: film } = useAgency.getState();
-  if (!company || title !== null || launchDay !== null || result || after || film) return;
+  const { company, title, launchDay, result, after, own: film, arrival } = useAgency.getState();
+  if (!company || title !== null || launchDay !== null) return;
+  if (result || after || film || arrival) return;
   const lesson = lessonOf(company);
   if (lesson) {
     if (lesson === 'hall' && place === HOME.hall) buildHall();
@@ -347,7 +356,9 @@ function Land({
   const lateJob = useLateJob(alert);
   const { moment, told: ending } = (party ? null : company.crew) ?? {};
   const told = state.skipTo === null ? ending : null;
-  const busy = launchDay !== null || result !== null || after !== null;
+  const flown = state.own?.step === 'result';
+  const busy =
+    launchDay !== null || result !== null || after !== null || flown || state.arrival !== null;
   const lesson = lessonOf(company);
   // The first launch is what everything led to, so nobody asks whether to watch it.
   const first = lesson !== null && launchDay !== null && after === null;
@@ -387,6 +398,8 @@ function Land({
       )}
       {result ? (
         <Result stage={stage} flown={false} />
+      ) : flown ? (
+        <OwnOutcome stage={stage} />
       ) : company.rescue ? (
         <RescueCard />
       ) : alert && screen === null ? (
@@ -404,7 +417,7 @@ function Land({
       ) : launchDay !== null && after === null ? (
         <LaunchCard craft={launchDay} onWatch={() => watch(stage)} onSkip={() => tell(stage)} />
       ) : (
-        screen === null && <Next company={company} stage={stage} />
+        screen === null && !busy && <Next company={company} stage={stage} />
       )}
       {!busy &&
         !company.rescue &&
@@ -425,8 +438,10 @@ function useParty(): boolean {
   const seen = useLand((s) => s.mode === 'land' && !s.dark);
   useEffect(
     () =>
-      useAgency.subscribe(({ result }, before) => {
+      useAgency.subscribe(({ result, own, company }, before) => {
         if (before.result && !result && before.result.outcome === 'success') setParty(true);
+        const flown = own === null && before.own?.step === 'result' ? before.own.report : null;
+        if (flown && company && firstInSpace(company, flown)) setParty(true);
       }),
     [],
   );

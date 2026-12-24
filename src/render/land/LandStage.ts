@@ -14,6 +14,7 @@ import type { RocketReport } from '../../game/company/rocket/hangar.ts';
 import { type Place, flightNow, ownNow, snapshots, useLand } from '../../state/landStore.ts';
 import { ChipClock, FrameMeter, Governor, STEPS } from './FrameMeter.ts';
 import { type Fate, QUIET } from './fate.ts';
+import type { RocketPlan } from '../../game/company/rocket/design.ts';
 import type { HallShown } from './HallCraft.ts';
 import { Labels } from './Labels.ts';
 import type { Livery } from '../rocket/looks.ts';
@@ -68,6 +69,8 @@ const lowest = (far: number) => {
 };
 /** How steep the view is while the player looks for a place for a building. */
 const CHOOSING = { level: 0.72, turn: 0.1, fov: 32 } as const;
+/** Own rockets go to their pad early in the morning. */
+const ROAD_HOUR = 7.6;
 /** How long the camera stays with a building that has just been finished, s. */
 const ADMIRE = 4.2;
 
@@ -526,8 +529,41 @@ export class LandStage {
     useLand.setState({ mode: 'launch', place: null, caption: null });
   }
 
+  /** The way of an own rocket to its pad is what is shown. */
+  #onRoad = false;
+  /** Shows how the player's rocket is brought to its pad and raised there. */
+  async playRoad(plan: RocketPlan, livery: Livery): Promise<void> {
+    if (this.#playing || useLand.getState().mode !== 'land') return;
+    useLand.setState({ dark: true });
+    const [own, { ROAD_LASTS }] = await Promise.all([
+      this.#loadOwn(),
+      import('./own/Road.ts'),
+      new Promise((resolve) => setTimeout(resolve, FADE * 1000)),
+    ]);
+    if (this.#ended) return;
+    if (!own) {
+      useLand.setState({ dark: false, mode: 'done' });
+      return;
+    }
+    own.pad.show(this.#padView);
+    own.road.prepare(plan, livery);
+    // This is how the land finds it afterwards.
+    this.#ownRocket = { plan, livery, stage: 'pad', share: 1 };
+    this.#playing = this.#onRoad = true;
+    this.inWorkshop = this.workshop.on = false;
+    this.#unseen = [ROAD_LASTS - 0.5, ROAD_LASTS * 0.75, 4.5, 0.02];
+    Object.assign(ownNow, { on: true, seconds: 0, t: -99, altitude: 0, speed: 0, beat: 'walk' });
+    Object.assign(ownNow, { power: 0, lasts: ROAD_LASTS, cutoff: Infinity, touches: Infinity });
+    Object.assign(ownNow, { lossAt: Infinity, opens: Infinity });
+    useLand.setState({ mode: 'launch', place: null, caption: null });
+  }
+
   /** To the moment that decides, or to the end. */
   skipOwn(): void {
+    if (this.#onRoad) {
+      ownNow.seconds = ownNow.lasts;
+      return;
+    }
     const film = this.#own?.film;
     if (!film || !this.#playing) return;
     this.#cut(() => {
@@ -539,19 +575,22 @@ export class LandStage {
     const { film } = own;
     const { dark, mode } = useLand.getState();
     const gl = this.#gl;
-    this.#world.setHour(this.#hour);
+    this.#world.setHour(this.#onRoad ? ROAD_HOUR : this.#hour);
     const warm = this.#unseen.pop();
     const now =
       warm ?? Math.min(ownNow.lasts, ownNow.seconds + (dark || mode !== 'launch' ? 0 : seconds));
-    const { beat, t, altitude, speed } = film.moment(now);
-    this.#screen.begin(gl, beat.space);
-    film.draw(
-      gl,
-      this.#camera,
-      now,
-      this.#clock,
-      this.#width / Math.max(this.#height, 1) || 16 / 9,
-    );
+    const wide = this.#width / Math.max(this.#height, 1) || 16 / 9;
+    if (this.#onRoad) {
+      this.#screen.begin(gl, false);
+      gl.toneMappingExposure = exposureAt(sunAt(ROAD_HOUR, SUN).y);
+      own.road.draw(gl, this.#camera, now, this.#clock, wide);
+      ownNow.beat = own.road.key(now);
+    } else {
+      const { beat, t, altitude, speed } = film.moment(now);
+      this.#screen.begin(gl, beat.space);
+      film.draw(gl, this.#camera, now, this.#clock, wide);
+      if (warm === undefined) Object.assign(ownNow, { t, altitude, speed, beat: beat.key });
+    }
     this.#screen.end(gl);
     if (warm !== undefined) {
       if (this.#unseen.length === 0) {
@@ -560,8 +599,8 @@ export class LandStage {
       }
       return;
     }
-    Object.assign(ownNow, { seconds: now, t, altitude, speed, beat: beat.key });
-    ownNow.power = film.power;
+    ownNow.seconds = now;
+    ownNow.power = this.#onRoad ? 0 : film.power;
     if (now >= ownNow.lasts && mode === 'launch') {
       useLand.setState({
         mode: 'done',
@@ -593,8 +632,7 @@ export class LandStage {
   /** Another agency comes: nothing of the last one stays, neither its things nor its party. */
   reset(): void {
     this.#another = true;
-    if (this.#playing) this.#own?.film.end();
-    this.#playing = ownNow.on = false;
+    this.#endOwn();
     this.#admired = Number.NaN;
     this.#world.forget();
     this.#party = null;
@@ -606,6 +644,11 @@ export class LandStage {
     this.showLife(NOTHING);
     this.#hour = useLand.getState().hour;
     useLand.setState({ flightMood: null, news: null });
+  }
+  #endOwn(): void {
+    if (this.#onRoad) this.#own?.road.end();
+    else if (this.#playing) this.#own?.film.end();
+    this.#playing = this.#onRoad = ownNow.on = false;
   }
   /** What is shown before the next picture belongs to another game, so it is no news. */
   #another = false;
@@ -625,10 +668,10 @@ export class LandStage {
    * Fifteen seconds of joy or sorrow, as soon as the land can be seen. It never holds the player
    * up: every button works, and whoever moves the view keeps it.
    */
-  celebrate(kind: 'win' | 'loss'): void {
-    this.#party = { kind, from: Number.NaN };
+  celebrate(kind: 'win' | 'loss', grand = false): void {
+    this.#party = { kind, grand, from: Number.NaN };
   }
-  #party: { readonly kind: 'win' | 'loss'; from: number } | null = null;
+  #party: { readonly kind: 'win' | 'loss'; readonly grand: boolean; from: number } | null = null;
   /** The next morning comes after the party, through a short night. */
   #morning = false;
 
@@ -647,7 +690,7 @@ export class LandStage {
     const { life } = this.#world;
     if (Number.isNaN(party.from)) {
       party.from = this.#clock;
-      life?.setParty(party.kind);
+      life?.setParty(party.kind, party.grand);
       if (place === null) {
         const { look, ...rest } = PARTY_VIEW;
         this.#aim.look.copy(look);
@@ -815,12 +858,11 @@ export class LandStage {
       flightNow.t = Math.min(end - 0.2, Math.max(t, wanted));
     });
   }
-  /** Back to the land. `then` runs while the picture is still dark. */
-  home(then?: () => void): void {
+  /** Back to the land, or to one place of it. `then` runs while the picture is still dark. */
+  home(then?: () => void, first?: Place): void {
     this.#cut(() => {
       if (this.#playing) {
-        this.#own?.film.end();
-        this.#playing = ownNow.on = false;
+        this.#endOwn();
         this.#dressPad();
         this.#world.shadowsNow();
       }
@@ -828,6 +870,12 @@ export class LandStage {
       this.#morning = false;
       this.#clearAt = performance.now() + 1000;
       this.visit(null);
+      if (first !== undefined) {
+        const { look, ...rest } = this.#viewOf(first);
+        this.#aim.look.copy(look);
+        Object.assign(this.#aim, rest);
+        this.#admired = this.#clock + ADMIRE * 1.5;
+      }
       this.#now.look.copy(this.#aim.look);
       Object.assign(this.#now, { ...this.#aim, look: this.#now.look });
       this.#hour = useLand.getState().hour;

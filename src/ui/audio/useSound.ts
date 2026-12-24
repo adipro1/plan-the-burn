@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { firstInSpace } from '../../game/company/rocket/agency.ts';
 import type { LandStage } from '../../render/land/LandStage.ts';
 import { IGNITION } from '../../render/land/Launcher.ts';
 import { useAgency } from '../../state/agencyStore.ts';
@@ -41,7 +42,8 @@ export function useSound(stage: LandStage | null): void {
       return {
         // Behind the title lies the land of the last game, but the title has its own music.
         company: agency.company !== null && agency.title === null,
-        mode,
+        // The way to the pad is a morning like others, only from near by.
+        mode: agency.arrival ? 'land' : mode,
         t: ownNow.on ? ownNow.t : flightNow.t,
         ignition: IGNITION,
         boosterCutoff: ownNow.on ? ownNow.cutoff : events.boosterCutoff,
@@ -116,6 +118,9 @@ export function useSound(stage: LandStage | null): void {
         void loadGroup('film').then(() => duck('sting', shot(name, { after: 0.5 })));
       }
       if (before.result && !state.result && before.result.outcome !== 'lost')
+        partyUntil = performance.now() + PARTY;
+      const flown = !state.own && before.own?.step === 'result' ? before.own.report : null;
+      if (flown && state.company && firstInSpace(state.company, flown))
         partyUntil = performance.now() + PARTY;
       if (!state.company || !before.company || state.company === before.company) return;
       if (state.game !== before.game || state.title !== null) return;

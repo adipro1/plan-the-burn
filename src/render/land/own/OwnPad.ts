@@ -9,12 +9,15 @@ import { contactMaterial } from '../Paint.ts';
 import { jib } from '../Works.ts';
 import { type Puff, Puffs } from '../Puffs.ts';
 import {
+  ROAD_LONG,
   STAND,
   TOWER,
   VENT,
   armKit,
   craneAt,
   padKit,
+  pistonKit,
+  raiserKit,
   roadAt,
   roadKit,
   siteKit,
@@ -183,22 +186,104 @@ export class OwnPad {
     }
     if (this.#on !== 'rolling') {
       this.#rolls = view.share;
-      for (const old of this.#truck.children)
-        if (old instanceof Mesh && old.name === 'transporter') old.geometry.dispose();
-      this.#truck.clear();
-      const shade = new Mesh(FLAT, this.#shade);
-      shade.scale.set(3.4, 1, rocket.height + 6);
-      shade.position.set(0, 0.03, 1.4);
-      this.#truck.add(transporterKit(rocket.height).mesh('transporter'), rocket, shade);
+      this.#mount(rocket);
       // It moves, so its shadow is the soft patch below it and no real one.
       this.#truck.traverse((part) => (part.castShadow = false));
-      rocket.rotation.set(Math.PI / 2, 0, 0);
-      rocket.position.set(0, 1.35 + Math.max(0.9, this.wide), -rocket.height / 2);
       this.changed = true;
     }
     this.#on = 'rolling';
     this.#aim = view.share;
     this.#truck.visible = true;
+  }
+
+  /** Lays the rocket on its transporter, the nose in front. */
+  #mount(rocket: RocketModel): void {
+    for (const old of this.#truck.children)
+      if (old instanceof Mesh && old.name === 'transporter') old.geometry.dispose();
+    this.#truck.clear();
+    const shade = new Mesh(FLAT, this.#shade);
+    shade.scale.set(3.4, 1, rocket.height + 6);
+    shade.position.set(0, 0.03, 1.4);
+    this.#truck.add(transporterKit(rocket.height).mesh('transporter'), rocket, shade);
+    rocket.rotation.set(Math.PI / 2, 0, 0);
+    rocket.position.set(0, 1.35 + Math.max(0.9, this.wide), -rocket.height / 2);
+  }
+
+  readonly roadLong = ROAD_LONG;
+  #filmed: 'road' | 'raise' | null = null;
+  /** The arm that raises the rocket. It comes for the film and goes with it. */
+  readonly #raiser = new Group();
+  #pistons: Mesh[] = [];
+
+  /** For the film: the transporter at a place of the road. Writes where it is and where it goes. */
+  drive(share: number, place: Vector3, way: Vector3): void {
+    const { rocket } = this;
+    if (!rocket) return;
+    if (this.#filmed !== 'road') {
+      this.#filmed = 'road';
+      this.#raiser.visible = false;
+      rocket.visible = true;
+      this.#mount(rocket);
+      this.#truck.traverse((part) => (part.castShadow = part instanceof Mesh && !isPatch(part)));
+      this.#truck.visible = true;
+    }
+    this.#put(share);
+    place.copy(this.#truck.position);
+    way.copy(WAY).setY(0).normalize();
+  }
+
+  /** For the film: the rocket on its way up, 0 for lying and 1 for standing. */
+  raise(up: number, seconds: number): void {
+    const { rocket } = this;
+    if (!rocket) return;
+    const off = this.wide + 0.24;
+    const [y, z] = [STAND.mount + 0.1, STAND.z + off];
+    if (this.#filmed !== 'raise') {
+      this.#filmed = 'raise';
+      this.stand();
+      this.#dismiss();
+      const pistons = [-0.95, 0.95].map((side) => {
+        const piston = pistonKit().mesh('own piston');
+        piston.position.set(STAND.x + side, STAND.deck, z + 2.7);
+        return piston;
+      });
+      this.#pistons = pistons;
+      this.#raiser.add(raiserKit(rocket.height, this.wide).mesh('own raiser'), ...pistons);
+      this.#slab.add(this.#raiser);
+      this.#raiser.visible = this.#truck.visible = true;
+    }
+    const [frame] = this.#raiser.children;
+    const turn = (1 - up) * (Math.PI / 2);
+    // The rocket turns with the arm, around its joint.
+    rocket.rotation.set(turn, 0, 0);
+    rocket.position.set(STAND.x, y - 0.1 * up + off * Math.sin(turn), z - off * Math.cos(turn));
+    frame?.position.set(STAND.x, y, z);
+    frame?.rotation.set(turn, 0, 0);
+    const reach = Math.max(1.9, rocket.height * 0.36);
+    for (const piston of this.#pistons) {
+      PLACE.set(piston.position.x, y + Math.cos(turn) * reach, z + Math.sin(turn) * reach);
+      WAY.copy(PLACE).sub(piston.position);
+      piston.scale.z = WAY.length();
+      piston.rotation.x = -Math.atan2(WAY.y, WAY.z);
+    }
+    // Its load is gone, so the transporter makes room.
+    const long = Math.max(4.6, rocket.height + 0.5);
+    const { x, z: middle } = this.middle;
+    this.#truck.position.set(x + STAND.x, this.middle.y, middle + 1.5 + long / 2 + seconds * 0.9);
+    this.#truck.rotation.y = 0;
+  }
+
+  /** The film of the way is over. */
+  endRoad(): void {
+    this.#filmed = this.#on = null;
+    this.#dismiss();
+    this.#raiser.removeFromParent();
+    this.#truck.visible = false;
+  }
+  #dismiss(): void {
+    for (const part of this.#raiser.children) if (part instanceof Mesh) part.geometry.dispose();
+    this.#raiser.clear();
+    this.#pistons = [];
   }
 
   /** Puts the rocket upright on its table. */
@@ -223,7 +308,7 @@ export class OwnPad {
     this.#arm.rotation.y = this.arm * 1.75;
     if (this.#jib.visible)
       this.#jib.rotation.y = 0.4 + 1.3 * Math.sin(time * 0.17 + 0.6 * Math.sin(time * 0.29));
-    if (this.#on === 'rolling') {
+    if (this.#on === 'rolling' && !this.filming) {
       // It never arrives before its time, and it never jumps.
       this.#rolls += (this.#aim - this.#rolls) * (1 - Math.exp(-seconds * 1.6));
       this.#drive();
@@ -235,15 +320,19 @@ export class OwnPad {
 
   #drive(): void {
     // From in front of the hall to the foot of the podium.
-    const share = 0.02 + 0.965 * this.#rolls;
+    this.#put(0.02 + 0.965 * this.#rolls);
+  }
+  #put(share: number): void {
     roadAt(share, PLACE, WAY);
-    const y = this.#ground(PLACE.x, PLACE.z);
+    const y = this.ground(PLACE.x, PLACE.z);
     this.#truck.position.set(PLACE.x, y, PLACE.z);
     this.#truck.rotation.y = Math.atan2(WAY.x, WAY.z);
   }
-  #ground(x: number, z: number): number {
-    const on = z < OWN_PAD.at[1] + OWN_PAD.size[1] / 2 + 1 && x > 100;
-    return on ? this.middle.y : this.#height(x, z) + 0.1;
+  /** The height of the road and of the slab. The road climbs to the edge of the slab. */
+  ground(x: number, z: number): number {
+    const edge = OWN_PAD.at[1] + OWN_PAD.size[1] / 2 + 1;
+    const on = x > 100 ? Math.min(1, Math.max(0, (edge + 7 - z) / 7)) : 0;
+    return on >= 1 ? this.middle.y : mix(this.#height(x, z) + 0.1, this.middle.y, on);
   }
 
   /** Cold oxygen steams out of the tank, and out of the rocket when it is full. */
@@ -284,6 +373,9 @@ export class OwnPad {
   }
 }
 
+const mix = (a: number, b: number, s: number) => a + (b - a) * s;
+/** The soft patch below something. */
+const isPatch = (part: Mesh) => part.geometry === FLAT;
 const FLAT = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
 const PLACE = new Vector3();
 const WAY = new Vector3();

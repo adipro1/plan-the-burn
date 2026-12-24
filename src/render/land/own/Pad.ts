@@ -485,7 +485,7 @@ export function transporterKit(long: number): Kit {
     for (const side of [-0.78, 0.78])
       kit.tube([side, 0.4, -bed / 2 + 0.6 + (k * (bed - 1.2)) / (axles - 1)], 0.4, 0.34, 'black', {
         lying: 'x',
-        sides: 14,
+        sides: 22,
       });
   for (const share of [-0.3, 0.12, 0.34]) {
     kit.box([0, 1, share * bed], [1.5, 0.32, 0.3], 'orange');
@@ -501,9 +501,55 @@ export function transporterKit(long: number): Kit {
   kit.ball([0, 2.52, front - 0.4], 0.13, 'orange', { sides: 8 });
   for (const side of [-0.82, 0.82])
     for (const off of [-0.8, 0.85])
-      kit.tube([side, 0.52, front + off], 0.52, 0.4, 'black', { lying: 'x', sides: 16 });
+      kit.tube([side, 0.52, front + off], 0.52, 0.4, 'black', { lying: 'x', sides: 24 });
+  for (const side of [-0.96, 0.96])
+    for (const off of [-0.8, 0.85])
+      kit.tube([side * 1.07, 0.52, front + off], 0.25, 0.06, 'yellow', { lying: 'x', sides: 16 });
   for (const side of [-0.55, 0.55]) kit.box([side, 0.85, front + 1.31], [0.3, 0.2, 0.04], 'lamp');
   return kit;
+}
+
+/**
+ * The arm that raises a rocket. It stands upright here, its joint is in the middle of its foot, and
+ * the rocket lies against its north side.
+ */
+export function raiserKit(long: number, wide: number): Kit {
+  const kit = new Kit();
+  const high = Math.max(3.4, long * 0.74);
+  const half = 0.5;
+  for (const side of [-half, half]) {
+    kit.beam([side, -0.15, 0.12], [side, high, 0.12], 0.16, 'orange', 4);
+    kit.beam([side, 0.1, 0.62], [side, high * 0.8, 0.2], 0.1, 'orange', 4);
+  }
+  const steps = Math.round(high / 0.8);
+  for (let k = 0; k <= steps; k++) {
+    const y = (k / steps) * (high - 0.1);
+    kit.box([0, y, 0.12], [half * 2, 0.08, 0.08], 'orange');
+    if (k < steps) {
+      const turn = k % 2 ? 1 : -1;
+      kit.beam(
+        [-half * turn, y, 0.12],
+        [half * turn, y + (high - 0.1) / steps, 0.12],
+        0.06,
+        'orange',
+        4,
+      );
+    }
+  }
+  kit.tube([0, 0, 0.1], 0.13, 1.7, 'dark', { lying: 'x', sides: 10 });
+  // Two pairs of hands that hold it, lined with rubber.
+  for (const y of [high * 0.42, high * 0.93]) {
+    kit.box([0, y, -0.06], [wide * 2 + 0.24, 0.26, 0.3], 'yellow');
+    for (const side of [-1, 1])
+      kit.box([side * (wide + 0.09), y, -0.2 - wide * 0.55], [0.12, 0.26, wide * 1.1], 'yellow');
+  }
+  return kit;
+}
+/** One of its two pistons, 1 m long, along +z. */
+export function pistonKit(): Kit {
+  const kit = new Kit();
+  kit.beam([0, 0, 0], [0, 0, 0.45], 0.24, 'dark', 10);
+  return kit.beam([0, 0, 0.4], [0, 0, 1], 0.13, 'chrome', 10);
 }
 
 /** The boat that waits where the nose comes down. */
@@ -610,6 +656,8 @@ function strip(
   return shape;
 }
 
+/** The whole way, m. */
+export const ROAD_LONG = curve.getLength();
 const NEAR = Array.from({ length: 90 }, (_, i) => curve.getPointAt(i / 89));
 /** Whether plants have to go, because the pad or its road is there. */
 export function needsRoom(x: number, z: number, wide: number): boolean {
