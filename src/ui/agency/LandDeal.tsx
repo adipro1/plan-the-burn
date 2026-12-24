@@ -42,14 +42,17 @@ export function LandDeal({
     return (
       <Sheet title={text.later.title}>
         {next && (
-          <>
-            <p>{text.later.text(neighbourText(next.key).who)}</p>
-            <div className="mt-4">
+          <div className="neighbour" data-shadow>
+            <span className="neighbour-face">
+              <Face portrait={key} />
+            </span>
+            <div className="self-center">
+              <p className="mb-4">{text.later.text(neighbourText(next.key).who)}</p>
               <SideButton onClick={() => open('build', { plot: next.plot })}>
                 {text.later.meet(neighbourText(next.key).who)}
               </SideButton>
             </div>
-          </>
+          </div>
         )}
         <Around />
       </Sheet>

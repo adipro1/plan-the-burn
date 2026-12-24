@@ -234,7 +234,7 @@ function Offer({ building, growth }: { building: Building; growth: Growth }) {
 /** How far a wish is: one mark for each thing that somebody wants to see. */
 export function Wish({ have, count }: { have: number; count: number }) {
   return (
-    <span className="wish" aria-hidden="true">
+    <span className="seen-marks" aria-hidden="true">
       {Array.from({ length: count }, (_, at) => (
         <svg key={at} viewBox="0 0 20 20" data-on={at < have || undefined}>
           <circle cx="10" cy="10" r="8.500" />

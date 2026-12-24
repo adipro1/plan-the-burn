@@ -131,29 +131,29 @@
 }
 
 /* Marks for things that somebody wants to see. */
-.wish {
+.seen-marks {
   display: inline-flex;
   flex: none;
   gap: 4px;
 }
-.wish svg {
+.seen-marks svg {
   width: 22px;
   height: 22px;
   fill: none;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.wish circle {
+.seen-marks circle {
   stroke: var(--mist);
   stroke-width: 1.6;
   stroke-dasharray: 3.4 3.3;
 }
-.wish [data-on] circle {
+.seen-marks [data-on] circle {
   fill: var(--go);
   stroke: var(--go);
   stroke-dasharray: none;
 }
-.wish path {
+.seen-marks path {
   stroke: #06281a;
   stroke-width: 2.6;
 }
@@ -296,17 +296,30 @@
 }
 /* Whoever is not next yet is only a shadow. */
 .around li[data-state='later'] svg {
+  scale: 0.8;
+  translate: 0 3px;
   filter: brightness(0);
-  opacity: 0.45;
+  opacity: 0.55;
+}
+.around li[data-state='later'] {
+  background: var(--night-3);
+}
+.neighbour[data-shadow] .neighbour-face {
+  width: 112px;
+  background: linear-gradient(#456a86 72%, #46593a 0);
+}
+.neighbour[data-shadow] .neighbour-face svg {
+  filter: brightness(0);
+  opacity: 0.6;
 }
 
 /* Skipping time. */
 .agency .skip-button {
   display: inline-flex;
   align-items: center;
-  gap: 9px;
-  min-height: 44px;
-  padding: 0 14px;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 12px;
   white-space: nowrap;
 }
 .agency .skip-button[data-running] {

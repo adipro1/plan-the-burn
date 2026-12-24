@@ -59,14 +59,14 @@ const neighbours: Readonly<Record<string, NeighbourText>> = {
   painter: {
     name: 'Wanda Lis',
     who: 'the painter',
-    waits: 'I paint your launches. Nobody believes me the colours.',
+    waits: 'I paint your launches. Nobody believes the colours.',
     sells: 'I have painted this meadow from every side. You can have it.',
     sold: 'Yours. Just leave me the light.',
   },
   widow: {
     name: 'Ida Brandt',
-    who: 'the widow on the hill',
-    waits: 'My husband wanted a quiet place. I am still waiting for the noise.',
+    who: 'the widow',
+    waits: 'My husband loved the quiet. I have had enough of it.',
     sells: 'Finally something happens here. How loud can you make it?',
     sold: 'Splendid. I have ordered a chair for the balcony.',
   },
@@ -87,6 +87,8 @@ const neighbours: Readonly<Record<string, NeighbourText>> = {
 };
 export const neighbourText = (key: string): NeighbourText =>
   neighbours[key] ?? { name: '', who: key, waits: '', sells: '', sold: '' };
+
+const big = (word: string) => `${word.charAt(0).toUpperCase()}${word.slice(1)}`;
 
 export const dealText = {
   /** What the neighbour wants to see. */
@@ -109,7 +111,7 @@ export const dealText = {
   short: (amount: string) => `You are ${amount} short.`,
   buy: 'Shake hands and buy',
   /** Whose land it is. */
-  of: (who: string) => `The field of ${who}`,
+  of: (who: string) => `${big(who)}’s field`,
   yours: 'The field is yours',
   build: 'Build something here',
   next: (who: string) => `Next door lives ${who}.`,
@@ -123,7 +125,7 @@ export const dealText = {
   },
   see: 'See the offer',
   /** One line of news. */
-  ready: (who: string) => `${who.charAt(0).toUpperCase()}${who.slice(1)} would sell the field now`,
+  ready: (who: string) => `${big(who)} would sell the field now`,
 } as const;
 
 /** The land of the agency at a glance. */

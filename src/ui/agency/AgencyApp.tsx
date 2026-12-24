@@ -595,7 +595,7 @@ function Next({ company, stage }: { company: Company; stage: LandStage }) {
         news &&
         news.day > company.day - 10 &&
         step.kind !== 'sign' && <p className="mt-3 text-muted">{noticeText(news).title}</p>}
-      {!late && !idle && lasts === null && step.kind !== 'land' && <SaleNews />}
+      {!late && !idle && lasts === null && stepText(step).button === null && <SaleNews />}
     </section>
   );
 }

@@ -39,7 +39,7 @@ export function BuildSheet({ visit }: { visit: (plot: number) => void }) {
 /** A free plot, and what could stand there. */
 function Empty({ plot }: { plot: number }) {
   return (
-    <Sheet icon="build" title={text.here}>
+    <Sheet title={text.here}>
       <Choice place={(kind) => doIt(placeBuilding(kind, plot)) && open(null)} />
     </Sheet>
   );
