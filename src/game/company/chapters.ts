@@ -65,9 +65,11 @@ function goalState(company: Company, key: ChapterGoal): GoalState {
       return step(key, Math.floor(hangarOf(company).highest), SPACE);
     case 'own-orbit':
       return step(key, hangarOf(company).orbits, 1);
-    // Its two flights are not built yet.
-    case 'station':
-      return step(key, 0, 2);
+    // The station itself, and the craft that docks with it.
+    case 'station': {
+      const { jobs } = hangarOf(company);
+      return step(key, Math.min(1, jobs['station'] ?? 0) + Math.min(1, jobs['docking'] ?? 0), 2);
+    }
   }
 }
 

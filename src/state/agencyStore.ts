@@ -17,7 +17,7 @@ import {
   waitNow,
 } from '../game/company/skips.ts';
 import { isIdle, isWaiting, lessonOf } from '../game/company/guide.ts';
-import { unreadReport } from '../game/company/rocket/agency.ts';
+import { openPhase, unreadReport } from '../game/company/rocket/agency.ts';
 import type { BuiltRocket, RocketReport } from '../game/company/rocket/hangar.ts';
 import type {
   BuildingKind,
@@ -84,7 +84,8 @@ export interface OwnLaunch {
   readonly report: RocketReport;
   /** The agency after the flight. It counts when the film is over. */
   readonly after: Company;
-  readonly step: 'film' | 'result';
+  /** After the climb the player may have to bring a capsule home, or to meet another craft. */
+  readonly step: 'film' | 'home' | 'meet' | 'result';
 }
 
 /** The engines of an own rocket on the test stand: the film first, and then what was found. */
@@ -251,7 +252,12 @@ export function playSlot(slot: Slot): boolean {
   const result = pending ? last : null;
   // And whoever left with the card of an own flight open finds the card again.
   const report = unreadReport(company);
-  const own: OwnLaunch | null = report && { report, after: company, step: 'result' };
+  const own: OwnLaunch | null = report && {
+    report,
+    after: company,
+    // In the middle of the way home the player goes on with the next answer.
+    step: openPhase(company)?.phase?.kind ?? 'result',
+  };
   // The same goes for the card of a firing.
   const fired = company.hangar?.rocket;
   const firing: OwnFiring | null = fired?.unread

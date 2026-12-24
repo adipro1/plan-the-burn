@@ -4,6 +4,8 @@ import { MISSIONS } from '../../data/company/missions.ts';
 import { MOMENTS } from '../../data/company/moments.ts';
 import { PARTS } from '../../data/company/parts.ts';
 import { handlers } from './company.ts';
+import { homeChoices } from './rocket/home.ts';
+import { meetChoices } from './rocket/meet.ts';
 import { ENGINES, NOSES, WIDTHS } from '../../data/company/rockets.ts';
 import type { Company } from './state.ts';
 
@@ -39,10 +41,27 @@ export function readSave(text: string | null): Save | null {
       delete company.hangar;
       company.calendar = company.calendar.filter(({ type }) => !type.startsWith('rocket-'));
     }
+    dropBrokenPhase(company);
     return { company, seen };
   } catch {
     return null;
   }
+}
+
+/** A way home or a meeting that nobody can go on with ends as if there had been none. */
+function dropBrokenPhase({ hangar }: Company): void {
+  const last = hangar?.reports.at(-1);
+  if (!hangar || !last?.phase) return;
+  try {
+    const { phase } = last;
+    const next =
+      phase.kind === 'home' ? homeChoices(phase.plan) : meetChoices(phase.plan, phase.choices);
+    if (phase.end !== null || next.length > 0) return;
+  } catch {
+    // It comes from another version of the game.
+  }
+  const { phase: _, ...rest } = last;
+  hangar.reports[hangar.reports.length - 1] = rest;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -68,6 +87,8 @@ const isPlan = (value: unknown): boolean =>
 function isHangar(value: unknown): boolean {
   if (!isRecord(value)) return false;
   const { draft, rocket, reports, engines, flown, highest, orbits, jobs, unread } = value;
+  const { paid, rode } = value;
+  const list = (one: unknown) => one === undefined || Array.isArray(one);
   const holds = (one: unknown) => isRecord(one) && isPlan(one['plan']);
   return (
     (draft === null || holds(draft)) &&
@@ -76,10 +97,10 @@ function isHangar(value: unknown): boolean {
         isRecord(rocket) &&
         Array.isArray(rocket['faults']) &&
         Array.isArray(rocket['risks']) &&
-        (rocket['firings'] === undefined || Array.isArray(rocket['firings'])))) &&
+        [rocket['firings'], rocket['offers'], rocket['seats']].every(list))) &&
     Array.isArray(reports) &&
     reports.every(holds) &&
-    [engines, flown, jobs].every(isRecord) &&
+    [engines, flown, jobs, paid ?? {}, rode ?? {}].every(isRecord) &&
     isNumber(highest) &&
     isNumber(orbits) &&
     (unread === undefined || isNumber(unread))

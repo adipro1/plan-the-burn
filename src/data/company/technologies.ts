@@ -16,16 +16,7 @@ export const LAST_CHAPTER: Chapter = 2;
  * Technologies of an open chapter whose parts and missions are not in the game yet. Nobody can
  * start them, so that they never take money for nothing.
  */
-export const NOT_BUILT: ReadonlySet<string> = new Set([
-  'rocket-engine',
-  'rocket-stages',
-  'precise-burns',
-  'relay-satellites',
-  'sun-tracking-panels',
-  'weather-radar',
-  'radiators',
-  'long-life-parts',
-]);
+export const NOT_BUILT: ReadonlySet<string> = new Set();
 
 export interface Technology {
   /** Branch and chapter as a number, such as 23. The calendar uses it, so it never changes. */

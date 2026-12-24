@@ -412,7 +412,7 @@ export const STRONGEST_PUSH = 6.5;
 /** The game's island, degrees. */
 export const HOME_LATITUDE = 37;
 
-export type RocketGoalKey = 'height' | 'low' | 'high' | 'polar' | 'transfer';
+export type RocketGoalKey = 'height' | 'low' | 'station' | 'high' | 'polar' | 'transfer';
 export interface RocketGoalInfo {
   readonly kind: 'height' | 'orbit';
   /** km */
@@ -423,6 +423,8 @@ export interface RocketGoalInfo {
 export const ROCKET_GOALS: Readonly<Record<RocketGoalKey, RocketGoalInfo>> = {
   height: { kind: 'height', perigee: 0, apogee: 0 },
   low: { kind: 'orbit', perigee: 200, apogee: 200 },
+  // Where the player's own station flies.
+  station: { kind: 'orbit', perigee: 400, apogee: 400 },
   high: { kind: 'orbit', perigee: 600, apogee: 600 },
   polar: { kind: 'orbit', perigee: 600, apogee: 600, polar: true },
   // From here a satellite climbs with its own engine to the orbit above one place on Earth.
@@ -567,6 +569,9 @@ export const STAND = {
   advise: { own: 0.8, client: 0.9, gain: 0.04 },
 } as const;
 
+/** What meeting another craft in orbit is about. */
+export type MeetKind = 'rescue' | 'junk' | 'telescope' | 'station' | 'dock';
+
 /** What a client pays for a flight of the player's own rocket. */
 export interface RocketJobInfo {
   readonly goal: RocketGoalKey;
@@ -574,15 +579,158 @@ export interface RocketJobInfo {
   readonly height: number;
   /** kg */
   readonly payload: number;
-  /** M, the first time and every time after that. */
+  /** M for each flight, the first time, and every time after that. 0: nobody asks again. */
   readonly pay: number;
   readonly again: number;
+  /** What the crew builds besides the rocket, such as a capsule: M, and days beside the rocket. */
+  readonly gear: { readonly price: number; readonly days: number } | null;
   /** Flights of own rockets, good or bad, before anybody asks. */
-  readonly after: number;
+  readonly flown: number;
+  /** Jobs that have to be done before. */
+  readonly after: readonly string[];
+  /** Technologies without which it cannot be done. */
+  readonly needs: readonly string[];
+  /** Good flights until it is done. */
+  readonly flights: number;
+  /** What the player does after the climb: bring a capsule home, or meet another craft. */
+  readonly then?: 'home' | 'meet';
+  readonly meeting?: MeetKind;
 }
+
+/** The first flight into orbit. After it, own satellites and strangers can ride along. */
+export const FIRST_ORBIT = 'first-orbit';
+/** A flight that is only for strangers. Its own payload is the frame that holds them. */
+export const SHARED_RIDE = 'shared-ride';
+
+/** In the order in which they lead through the chapter. */
 export const ROCKET_JOBS: Readonly<Record<string, RocketJobInfo>> = {
-  'weather-balloon': { goal: 'height', height: 100, payload: 60, pay: 2.5, again: 1.2, after: 1 },
+  'weather-balloon': job({
+    goal: 'height',
+    height: 100,
+    payload: 60,
+    pay: 2.5,
+    again: 1.2,
+    flown: 1,
+  }),
+  // A little beacon that sings from up there. Whoever flies a satellite of their own first needs no beacon.
+  [FIRST_ORBIT]: job({
+    goal: 'low',
+    payload: 60,
+    pay: 5,
+    after: ['weather-balloon'],
+    needs: ['rocket-engine', 'rocket-stages'],
+  }),
+  [SHARED_RIDE]: job({
+    goal: 'low',
+    payload: 15,
+    after: [FIRST_ORBIT],
+    needs: ['rocket-engine', 'rocket-stages'],
+  }),
+  'there-and-back': job({
+    goal: 'low',
+    payload: 180,
+    pay: 14,
+    again: 7,
+    gear: { price: 3.4, days: 45 },
+    then: 'home',
+    after: [FIRST_ORBIT],
+    needs: ['rocket-engine', 'rocket-stages'],
+  }),
+  'polar-weather': job({
+    goal: 'polar',
+    payload: 160,
+    pay: 13,
+    again: 7,
+    gear: { price: 3, days: 40 },
+    after: [FIRST_ORBIT],
+    needs: ['rocket-engine', 'rocket-stages', 'weather-radar'],
+  }),
+  'lost-satellite': job({
+    goal: 'high',
+    payload: 400,
+    pay: 16,
+    again: 8,
+    gear: { price: 4.2, days: 50 },
+    then: 'meet',
+    meeting: 'rescue',
+    after: ['there-and-back'],
+    needs: ['rocket-engine', 'rocket-stages', 'precise-burns'],
+  }),
+  sweeping: job({
+    goal: 'high',
+    payload: 350,
+    pay: 15,
+    again: 7.5,
+    gear: { price: 3.8, days: 45 },
+    then: 'meet',
+    meeting: 'junk',
+    after: ['there-and-back'],
+    needs: ['rocket-engine', 'rocket-stages', 'precise-burns'],
+  }),
+  // Three pieces, one after the other.
+  'the-eye': job({
+    goal: 'high',
+    payload: 450,
+    pay: 12.5,
+    flights: 3,
+    gear: { price: 3.6, days: 45 },
+    then: 'meet',
+    meeting: 'telescope',
+    after: ['lost-satellite'],
+    needs: ['rocket-engine', 'rocket-stages', 'precise-burns'],
+  }),
+  'far-watcher': job({
+    goal: 'transfer',
+    payload: 140,
+    pay: 18,
+    again: 9,
+    gear: { price: 4.4, days: 50 },
+    after: ['there-and-back'],
+    needs: ['rocket-engine', 'rocket-stages', 'relay-satellites'],
+  }),
+  // The finale: the largest rocket carries the station, and a small craft goes after it.
+  station: job({
+    goal: 'station',
+    payload: 3000,
+    pay: 22,
+    gear: { price: 6, days: 80 },
+    then: 'meet',
+    meeting: 'station',
+    after: ['the-eye'],
+    needs: ['rocket-engine', 'rocket-stages', 'precise-burns', 'radiators'],
+  }),
+  docking: job({
+    goal: 'station',
+    payload: 400,
+    pay: 30,
+    gear: { price: 3.8, days: 45 },
+    then: 'meet',
+    meeting: 'dock',
+    after: ['station'],
+    needs: ['rocket-engine', 'rocket-stages', 'precise-burns'],
+  }),
 };
+function job(
+  info: Pick<RocketJobInfo, 'goal' | 'payload'> & Partial<RocketJobInfo>,
+): RocketJobInfo {
+  return {
+    height: 0,
+    pay: 0,
+    again: 0,
+    gear: null,
+    flown: 0,
+    after: [],
+    needs: [],
+    flights: 1,
+    ...info,
+  };
+}
+/** Share of its first pay that a client brings when the building begins, if there is gear to build. */
+export const ROCKET_ADVANCE = 0.3;
+/** What a job that somebody else asks for again is still worth, and the least of that. */
+export const ROCKET_AGAIN = { each: 0.85, least: 0.5 } as const;
+/** Share of the pay for a flight that did its job only in part. */
+export const ROCKET_PARTIAL = 0.5;
 /** kg of instruments in a test flight without a client. */
 export const TEST_PAYLOAD = 60;
 /** Where space begins, km. */
@@ -600,3 +748,11 @@ export const ROCKET_WORK = {
   /** Days from the hall to the pad. */
   roll: 2,
 } as const;
+
+/**
+ * Share of the faults that shaking or vacuum would show, and that the large test centre finds while
+ * the rocket is built. A whole rocket fits into no smaller one.
+ */
+export const ROCKET_CHECK = 0.65;
+/** km. A satellite that wants to fly higher needs the rented rocket. */
+export const HIGHEST_OWN_SATELLITE = 700;

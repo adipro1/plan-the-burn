@@ -23,7 +23,7 @@ export const BUILDINGS: Readonly<Record<BuildingKind, Readonly<Record<Level, Bui
   hall: {
     1: { cost: 1.5, upkeep: 0.03, days: 15, room: 500 },
     2: { cost: 6, upkeep: 0.1, days: 60, room: 5000 },
-    3: { cost: 35, upkeep: 0.5, days: 180, room: 30_000 },
+    3: { cost: 14, upkeep: 0.3, days: 90, room: 30_000 },
   },
   lab: {
     1: { cost: 0.6, upkeep: 0.02, days: 20, room: 1 },
@@ -33,7 +33,7 @@ export const BUILDINGS: Readonly<Record<BuildingKind, Readonly<Record<Level, Bui
   tests: {
     1: { cost: 0.7, upkeep: 0.02, days: 25, room: 1 },
     2: { cost: 1.8, upkeep: 0.045, days: 40, room: 2 },
-    3: { cost: 15, upkeep: 0.3, days: 150, room: 3 },
+    3: { cost: 8, upkeep: 0.15, days: 75, room: 3 },
   },
   warehouse: {
     1: { cost: 0.4, upkeep: 0.005, days: 10, room: 10 },
@@ -52,7 +52,7 @@ export const BUILDINGS: Readonly<Record<BuildingKind, Readonly<Record<Level, Bui
   },
   pad: {
     1: { cost: 8, upkeep: 0.1, days: 60, room: 1 },
-    2: { cost: 40, upkeep: 0.35, days: 180, room: 2 },
+    2: { cost: 16, upkeep: 0.3, days: 90, room: 2 },
     3: { cost: 60, upkeep: 0.8, days: 270, room: 3 },
   },
 };
@@ -61,7 +61,7 @@ export const BUILDINGS: Readonly<Record<BuildingKind, Readonly<Record<Level, Bui
 export const OPENS: Readonly<Partial<Record<BuildingKind, number>>> = { pad: 2 };
 
 /** The largest level that has a use so far. Nobody pays for a pad that no rocket needs yet. */
-export const LARGEST: Readonly<Partial<Record<BuildingKind, Level>>> = { pad: 1 };
+export const LARGEST: Readonly<Partial<Record<BuildingKind, Level>>> = { pad: 2 };
 
 /** Chapter in which a level can be built, and good flights that the builders want to see first. */
 export const LEVEL_NEEDS: Readonly<

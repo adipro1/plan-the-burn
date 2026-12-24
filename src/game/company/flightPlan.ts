@@ -71,12 +71,18 @@ function onBoard(company: Company, craft: Craft): Suspect[] {
  * Throws all the dice of a flight before lift-off, so that a decision can change what happens but
  * loading the game again cannot. The first flight never has any trouble.
  */
-export function planFlight(company: Company, craft: Craft): FlightPlan {
+export function planFlight(
+  company: Company,
+  craft: Craft,
+  /** It rides on the player's own rocket, so there is no trouble with the rented one. */
+  own = false,
+): FlightPlan {
   const fault = decidingFault(company, craft);
   const quiet = { fault, trouble: null, options: [], dice: roll(company), choice: null };
   if (company.reports.length === 0) return quiet;
   const board = onBoard(company, craft);
-  const trouble = pickTrouble(company, craft, fault, board);
+  const picked = pickTrouble(company, craft, fault, board);
+  const trouble = own && picked !== null && TROUBLES[picked]?.from === 'rocket' ? null : picked;
   const info = trouble === null ? undefined : TROUBLES[trouble];
   if (trouble === null || !info) return quiet;
 
