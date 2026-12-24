@@ -351,6 +351,13 @@
     bottom: 108px;
   }
 }
+/* Beside a question there is no room for it, so it moves up under the money. */
+@media (max-width: 1290px) {
+  .agency:has(.guide) .bubble {
+    top: 84px;
+    bottom: auto;
+  }
+}
 
 /* Somebody who wants to join. */
 .agency .badge {

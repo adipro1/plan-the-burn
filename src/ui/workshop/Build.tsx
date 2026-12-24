@@ -107,6 +107,18 @@ export function Build({ stage, contract }: { stage: LandStage; contract: Contrac
       workshop.tell({ chosen: null });
     };
   }, [workshop, chosen]);
+  const partOpen = chosen !== null;
+  useEffect(() => {
+    if (!partOpen) return undefined;
+    // Escape closes the part first, and only then leaves the workshop.
+    const press = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.stopImmediatePropagation();
+      setChosen(null);
+    };
+    window.addEventListener('keydown', press, true);
+    return () => window.removeEventListener('keydown', press, true);
+  }, [partOpen]);
   const wanted = marked.filter((key) => {
     const spot = choices.find((one) => one.key === key)?.spot;
     return spot !== undefined && spot !== 'body' && draft.parts[spot] === undefined;

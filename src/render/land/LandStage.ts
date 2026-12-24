@@ -385,6 +385,10 @@ export class LandStage {
       useLand.setState({ mode: 'ready', place: null, caption: null });
     });
   }
+  /** Only works out a flight that nobody watches, for the pages that tell about it. */
+  figure(payload: number, altitude: number): void {
+    this.#launch.plan(payload, altitude);
+  }
   go(): void {
     this.#meter.clear();
     useLand.setState({ mode: 'launch' });

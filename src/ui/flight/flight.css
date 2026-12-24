@@ -404,6 +404,10 @@
     transform: translateX(60px);
   }
 }
+/* Over the land the calendar keeps its corner, and the patch needs room below it. */
+.hud ~ .outcome {
+  top: calc(50% + 48px);
+}
 .outcome-patch {
   position: absolute;
   top: -62px;

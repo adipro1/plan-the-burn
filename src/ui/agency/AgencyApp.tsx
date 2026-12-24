@@ -8,7 +8,6 @@ import { IGNITION } from '../../render/land/Launcher.ts';
 import type { PlotView } from '../../render/land/Site.ts';
 import {
   alertOf,
-  beginFlight,
   doIt,
   endFlight,
   isRunning,
@@ -33,7 +32,7 @@ import {
 import { NEW_NAME, landText as text } from '../../text/land.ts';
 import { MainButton, SideButton } from '../MainButton.tsx';
 import { date, million } from '../format.ts';
-import { watch } from '../flight/film.ts';
+import { tell, watch } from '../flight/film.ts';
 import { Aftermath } from '../flight/Aftermath.tsx';
 import { hearBangs } from '../flight/bangs.ts';
 import { FlightNumbers } from '../land/FlightNumbers.tsx';
@@ -295,11 +294,7 @@ function Land({ stage, company }: { stage: LandStage; company: Company }) {
       ) : lesson ? (
         !busy && screen !== 'settings' && screen !== 'money' && <Lesson />
       ) : launchDay !== null && after === null ? (
-        <LaunchCard
-          craft={launchDay}
-          onWatch={() => watch(stage)}
-          onSkip={() => beginFlight(false)}
-        />
+        <LaunchCard craft={launchDay} onWatch={() => watch(stage)} onSkip={() => tell(stage)} />
       ) : (
         screen === null && <Next company={company} stage={stage} />
       )}

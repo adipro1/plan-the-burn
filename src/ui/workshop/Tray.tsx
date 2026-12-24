@@ -81,18 +81,30 @@ export function Tray({
       ?.querySelector(`[data-part="${first ?? ''}"]`)
       ?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
   }, [first]);
+  /** Not all cards fit side by side, so both signs stay until they do. */
+  const turns = ends.left || ends.right;
   const go = (side: 1 | -1) =>
     list.current?.scrollBy({ left: side * list.current.clientWidth * 0.7, behavior: 'smooth' });
   const hint = (choice: Choice | null) =>
     stage.workshop.hint(choice?.key ?? null, choice?.spot ?? null);
   return (
     <div className="ws-tray">
-      {ends.left && (
-        <button type="button" aria-label={text.scroll.left} onClick={() => go(-1)}>
+      {turns && (
+        <button
+          type="button"
+          aria-label={text.scroll.left}
+          disabled={!ends.left}
+          onClick={() => go(-1)}
+        >
           <Sign name="left" />
         </button>
       )}
-      <ul ref={list} aria-label={text.parts} onScroll={look}>
+      <ul
+        ref={list}
+        aria-label={text.parts}
+        data-more={[ends.left && 'left', ends.right && 'right'].filter(Boolean).join(' ')}
+        onScroll={look}
+      >
         {choices.map((choice) => {
           const { spot, key } = choice;
           const { name } = partText(key);
@@ -150,8 +162,13 @@ export function Tray({
           );
         })}
       </ul>
-      {ends.right && (
-        <button type="button" aria-label={text.scroll.right} onClick={() => go(1)}>
+      {turns && (
+        <button
+          type="button"
+          aria-label={text.scroll.right}
+          disabled={!ends.right}
+          onClick={() => go(1)}
+        >
           <Sign name="right" />
         </button>
       )}

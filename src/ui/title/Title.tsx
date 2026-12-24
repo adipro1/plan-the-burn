@@ -82,7 +82,7 @@ export function Title({ stage }: { stage: LandStage }) {
   const [known, setKnown] = useState(company);
   if (company && company !== known) setKnown(company);
   const latest = latestSlotNow();
-  const broken = SLOTS.some((slot) => readSlot(shelf, slot).state === 'broken');
+  const broken = SLOTS.some((slot) => readSlot(shelf, slot).kind === 'broken');
   useEffect(() => {
     const press = (event: KeyboardEvent) => {
       const { title: page } = useAgency.getState();
