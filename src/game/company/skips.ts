@@ -197,7 +197,7 @@ export function stillComing(company: Company, wait: Wait): boolean {
     case 'firing':
     case 'rolling': {
       const { rocket } = hangarOf(company);
-      return rocket?.id === wait.rocket && rocket && AT_WORK[rocket.stage] === wait.kind;
+      return rocket !== null && rocket.id === wait.rocket && AT_WORK[rocket.stage] === wait.kind;
     }
     case 'research':
       return wait.technology !== undefined && isRunning(company, wait.technology);

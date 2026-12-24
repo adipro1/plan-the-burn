@@ -109,7 +109,7 @@ export const chapterTwoText = {
     harder: 'Fire them once more, harder',
     chance: 'Chance that it works',
     /** The same bar after the firing. */
-    then: (chance: string) => `${chance} after a firing`,
+    after: (chance: string) => `${chance} after a firing`,
     price: (price: string, days: number) => `${price}, ${String(days)} days`,
     more: (price: string, days: number) => `${price} and ${String(days)} days more`,
     risk: (more: string) => `If one blows up: ${more}. The rocket stays whole.`,

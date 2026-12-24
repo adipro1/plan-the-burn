@@ -14,7 +14,7 @@ export interface FiringChoice {
   readonly offer: StandOffer;
   /** Middle of the estimate as it is today, and as it would be after the firing. */
   readonly now: number;
-  readonly then: number;
+  readonly after: number;
   /** Firing first is the wiser way for this rocket. */
   readonly advised: boolean;
   /** Nobody has ever used the stand. */
@@ -24,15 +24,15 @@ export interface FiringChoice {
 const middle = ([low, high]: readonly [number, number]) => (low + high) / 2;
 
 /** The rocket whose chances were worked out last. It flies every kind of failure, so it is kept. */
-let last: { readonly key: string; readonly now: number; readonly then: number } | null = null;
-function chancesOf(rocket: BuiltRocket, how: TestStrength): { now: number; then: number } {
+let last: { readonly key: string; readonly now: number; readonly after: number } | null = null;
+function chancesOf(rocket: BuiltRocket, how: TestStrength): { now: number; after: number } {
   const { plan, payload, goal, risks, firings } = rocket;
   const key = JSON.stringify([plan, payload, goal, risks, firings?.map((one) => one.how), how]);
   if (last?.key !== key)
     last = {
       key,
       now: middle(chanceOfRocket(rocket)),
-      then: middle(chanceOfRocket(rocket, how)),
+      after: middle(chanceOfRocket(rocket, how)),
     };
   return last;
 }
@@ -50,15 +50,15 @@ export function firingChoice(company: Company): FiringChoice | null {
   const offer = firingOffer(company);
   if (!rocket || !offer || company.money < offer.price) return null;
   const how = (rocket.firings?.length ?? 0) > 0 ? 'hard' : 'normal';
-  const { now, then } = chancesOf(rocket, how);
+  const { now, after } = chancesOf(rocket, how);
   const { own, client, gain } = STAND.advise;
   const advised =
     how === 'normal' &&
     now < (rocket.job === null ? own : client) &&
-    then - now >= gain &&
+    after - now >= gain &&
     company.money >= offer.price + offer.risk + crewPrice(company);
   const first = Object.values(engines).every(({ fired }) => fired === 0);
-  return { how, offer, now, then, advised, first };
+  return { how, offer, now, after, advised, first };
 }
 
 /** How well the agency knows a type of engine, from 1, never used, to 3. */

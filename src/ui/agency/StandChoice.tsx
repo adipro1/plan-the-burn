@@ -40,7 +40,7 @@ export function StandChoice() {
           <b>{whole(now)}</b>
         </p>
         <div className="stand-bar" role="presentation">
-          {choice && !hard && <i style={width(choice.then)} />}
+          {choice && !hard && <i style={width(choice.after)} />}
           <div style={width(now)} />
         </div>
       </div>
@@ -50,7 +50,7 @@ export function StandChoice() {
           <Fire onClick={() => void fireOwn(choice.how)}>{text.button}</Fire>
           <p className="stand-terms">
             <span>{terms.costs}</span>
-            <b>{text.then(whole(choice.then))}</b>
+            <b>{text.after(whole(choice.after))}</b>
           </p>
           <p className="stand-risk">{text.risk(terms.more)}</p>
         </div>
@@ -61,7 +61,7 @@ export function StandChoice() {
           <button type="button" onClick={() => void fireOwn('hard')}>
             {text.harder}
           </button>
-          <span>{text.hardTerms(terms.costs, whole(choice.then))}</span>
+          <span>{text.hardTerms(terms.costs, whole(choice.after))}</span>
           <span>{text.hardRisk(Math.round(STAND.breaks * 100), terms.more)}</span>
         </p>
       )}

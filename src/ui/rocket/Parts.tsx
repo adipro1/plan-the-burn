@@ -87,8 +87,8 @@ export function PartChoices({
           <b>{text.engines[engine]}</b>
           <span className="rk-known" title={text.knownAbout}>
             <span className="pips" aria-hidden="true">
-              {[1, 2, 3].map((one) => (
-                <i key={one} data-on={one <= known || undefined} />
+              {[1, 2, 3].map((mark) => (
+                <i key={mark} data-on={mark <= known || undefined} />
               ))}
             </span>
             {text.known[known]}
