@@ -30,6 +30,7 @@ const LAND: Moment = {
   chapter: false,
   party: false,
 };
+const early = (t: number) => (t > 3 ? 1 : 0);
 const full = (t: number) => (t > -2.8 && t < 150 ? 1 : 0);
 
 describe('what is heard when', () => {
@@ -73,7 +74,6 @@ describe('what is heard when', () => {
 describe('the engines', () => {
   it('reach the land nine seconds late', () => {
     expect(engines(-1, 150, 1, full).roar).toBeGreaterThan(0.5);
-    const early = (t: number) => (t > 3 ? 1 : 0);
     expect(engines(10, 150, 1, early).far).toBe(0);
     expect(engines(13, 150, 1, early).far).toBeGreaterThan(0.4);
   });

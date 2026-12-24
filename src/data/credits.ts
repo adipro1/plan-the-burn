@@ -65,6 +65,33 @@ export const CREDITS: readonly Credit[] = [
     links: [{ label: 'Source', url: 'https://github.com/Omnibus-Type/Archivo' }],
   },
   {
+    what: 'Sound of the launch',
+    who: 'NASA, lift-off of Space Shuttle Atlantis on 14 May 2010. Cut and mixed for the game.',
+    links: [
+      {
+        label: 'Source',
+        url: 'https://commons.wikimedia.org/wiki/File:STS-132_Liftoff_Space_Shuttle_Atlantis.ogv',
+      },
+    ],
+  },
+  {
+    what: 'Instruments of the music',
+    who: 'Electric piano based on jRhodes3d by Jeffrey Learman, CC BY 4.0. The others by Versilian Studios and Karoryfer Samples, given to everybody (CC0).',
+    links: [
+      { label: 'jRhodes3d', url: 'https://github.com/sfzinstruments/jlearman.jRhodes3d' },
+      { label: 'Versilian', url: 'https://github.com/sgossner/VCSL' },
+      { label: 'Karoryfer', url: 'https://sfzinstruments.github.io' },
+    ],
+  },
+  {
+    what: 'All other sounds',
+    who: 'Kenney, and many recordists on Freesound and OpenGameArt who gave their work to everybody (CC0). The full list is in docs/SOUND.md.',
+    links: [
+      { label: 'List', url: 'https://github.com/adipro1/plan-the-burn/blob/main/docs/SOUND.md' },
+      { label: 'Kenney', url: 'https://kenney.nl' },
+    ],
+  },
+  {
     what: 'Tools',
     who: 'React, Three.js, React Three Fiber, Zustand and Tailwind CSS, all under the MIT License.',
     links: [],
