@@ -928,6 +928,8 @@ export class LandStage {
         this.#dressPad();
         this.#world.shadowsNow();
       }
+      if (this.#guest) this.#guest.on = false;
+      this.#guest = null;
       this.#fresh = true;
       this.#morning = false;
       this.#clearAt = performance.now() + 1000;

@@ -90,7 +90,7 @@ export class Cabin {
     chest.rotation.x = -0.12;
     this.#body.add(chest);
     const note = plate(sign.note, 0.13, 0.13);
-    note.position.set(-0.4, 0.17, -0.69);
+    note.position.set(-0.365, 0.15, -0.69);
     note.rotation.set(0, 0.45, 0.07);
     this.scene.add(note);
     this.#pane = createPane(noise, 0.112);
@@ -262,9 +262,9 @@ export class Cabin {
       0.03 - 0.05 * share,
     );
     camera.up.set(0, 1, 0);
-    camera.lookAt(LOOK.set(0.055, 0.02, -0.64));
+    camera.lookAt(LOOK.set(0.045, -0.025, -0.64));
     camera.rotateZ(0.012 * rattle(37, 55));
-    camera.fov = 46;
+    camera.fov = 50;
     camera.near = 0.02;
     camera.far = 5;
   }
@@ -285,10 +285,11 @@ const smooth = (from: number, to: number, x: number) => {
 };
 
 function plate(picture: Texture, wide: number, high: number): Mesh {
-  return new Mesh(
-    new PlaneGeometry(wide, high),
-    new MeshStandardMaterial({ map: picture, roughness: 0.8 }),
-  );
+  const paint = new MeshStandardMaterial({ map: picture, roughness: 0.8 });
+  // A little light of its own, so that it can be read before the fire comes.
+  paint.emissive.setScalar(0.16);
+  paint.emissiveMap = picture;
+  return new Mesh(new PlaneGeometry(wide, high), paint);
 }
 
 /** A head as test dummies have: smooth, the colour of sand, with yellow and black marks. */

@@ -21,7 +21,7 @@ interface Fan {
 
 const SHOULDER = 1.42;
 
-function body(coat: LookName, hat: LookName): Kit {
+function body(coat: LookName, hat: LookName, vest: boolean): Kit {
   const kit = new Kit();
   for (const side of [-0.1, 0.1]) {
     kit.tube([side, 0.06, 0], 0.085, 0.8, 'navy', { top: 0.095, sides: 10 });
@@ -29,7 +29,7 @@ function body(coat: LookName, hat: LookName): Kit {
   }
   kit.tube([0, 0.82, 0], 0.17, 0.62, coat, { top: 0.21, sides: 12 });
   kit.ball([0, 1.44, 0], 0.2, coat, { flat: 0.5, sides: 12 });
-  kit.tube([0, 0.9, 0], 0.215, 0.32, 'yellow', { top: 0.23, sides: 12 });
+  if (vest) kit.tube([0, 0.9, 0], 0.215, 0.32, 'yellow', { top: 0.23, sides: 12 });
   kit.tube([0, 1.5, 0], 0.055, 0.1, 'sand', { sides: 8 });
   kit.ball([0, 1.69, 0], 0.125, 'sand', { flat: 1.15, sides: 12 });
   kit.dome([0, 1.72, -0.01], 0.14, hat, 12);
@@ -48,11 +48,11 @@ function arms(coat: LookName): Kit {
   return kit;
 }
 
-function person(coat: LookName, hat: LookName, late: number): Fan {
+function person(coat: LookName, hat: LookName, late: number, vest = true): Fan {
   const group = new Group();
   const up = arms(coat).mesh('arms');
   up.position.y = SHOULDER;
-  group.add(body(coat, hat).mesh('person'), up);
+  group.add(body(coat, hat, vest).mesh('person'), up);
   return { group, arms: up, late };
 }
 
@@ -74,15 +74,16 @@ export class SeaPlace {
   constructor() {
     this.#boat.add(boatKit().mesh('boat'));
     const crew = [
-      ['orange', 'yellow', -0.75, -2.9, 0.1],
-      ['sky', 'navy', 0.05, -2.2, 0.45],
-      ['orange', 'gloss', 0.8, -1.5, 0.8],
-      ['red', 'navy', -0.85, -1.2, 0.3],
+      ['orange', 'yellow', 0.72, -3.25, 0.1],
+      ['sky', 'navy', 0.86, -2.4, 0.45],
+      ['orange', 'gloss', 0.9, -1.55, 0.8],
+      ['red', 'navy', 0.92, -0.72, 0.3],
     ] as const;
     for (const [coat, hat, x, z, late] of crew) {
       const fan = person(coat, hat, late);
       fan.group.position.set(x, 0.82, z);
-      fan.group.rotation.y = -1.45 + late * 0.4;
+      // Towards the capsule, when the boat lies beside it.
+      fan.group.rotation.y = 1.5 + late * 0.4;
       this.#fans.push(fan);
       this.#boat.add(fan.group);
     }
@@ -103,16 +104,17 @@ export class SeaPlace {
    * `wet` is how long the capsule has been in the water, s, and `near` how close the boat has come.
    * `rough` lets the waves roll it more.
    */
-  update(wet: number, near: number, joy: number, rough: number, time: number): void {
+  update(wet: number, near: number, joy: number, rough: number, time: number, boat: boolean): void {
+    this.#boat.visible = boat;
     const k = 1 + rough * 1.6;
     this.#boat.position.set(
-      12 - 5.6 * near,
+      12 - 6.4 * near,
       0.08 + 0.13 * k * Math.sin(time * 1.1),
-      -13 + 7.4 * near,
+      -13 + 8.2 * near,
     );
     this.#boat.rotation.set(
       0.03 * k * Math.sin(time * 0.9),
-      -1.05 + 0.25 * near,
+      -1.05 - (1.4 * Math.max(0, near - 0.35)) / 0.65,
       0.045 * k * Math.sin(time * 1.3),
     );
     for (const fan of this.#fans) wave(fan, joy, time, 0.82);
@@ -160,7 +162,7 @@ export class FieldPlace {
   constructor() {
     const ground = new Mesh(
       new CircleGeometry(9000, 72, 0).rotateX(-Math.PI / 2),
-      makeOutdoor(new MeshStandardMaterial({ color: new Color(0.42, 0.31, 0.15), roughness: 1 }), {
+      makeOutdoor(new MeshStandardMaterial({ color: new Color(0.35, 0.25, 0.11), roughness: 1 }), {
         color: ROWS,
       }),
     );
@@ -197,7 +199,7 @@ export class FieldPlace {
         .at(-190 + i * 9.5, -175 - 14 * Math.sin(i * 0.8))
         .bush([0, 0.8, 0], 3 + (i % 4) * 0.7, i % 3 ? 'hedge' : 'leaf');
     props.at(0, 0);
-    this.#farmer = person('blue', 'plank', 0.2);
+    this.#farmer = person('blue', 'plank', 0.2, false);
     this.#farmer.group.position.set(4.3, 0, -3.6);
     this.#farmer.group.rotation.y = -0.75;
     this.group.add(ground, props.mesh('field'), this.#farmer.group);

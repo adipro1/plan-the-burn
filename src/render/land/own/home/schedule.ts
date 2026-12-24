@@ -119,9 +119,9 @@ export function homeFilm(plan: HomePlan, choice: HomeChoice, land: boolean): Hom
   if (choice.line === 'cut') add('knife', 6.4, at('cut') - 0.9, at('spare') + 6.6);
   else if (plan.held === null) add('stuck', 4.6, time - 34, time - 27);
   else add('opens', 5.4, opens + plan.held - 1.2, opens + plan.held + 7.6);
-  add('under', 4.2, time - 24, time - 17);
+  add('under', 4.2, time - 17, time - 10);
   if (land) {
-    add('field', 6.4, time - 3, time + 3.4);
+    add('field', 6.4, time - 2.2, time + 4.2);
     add('visit', 5.6, time + 4, time + 9.6);
   } else {
     add('splash', 6.2, time - 2.2, time + 4);

@@ -26,14 +26,16 @@ import type { LaunchView } from '../../LaunchView.ts';
 import { type Puff, Puffs } from '../../Puffs.ts';
 import type { Screen } from '../../Screen.ts';
 import type { World } from '../../World.ts';
-import { SUN_POWER, daylight, sunAt, sunlightAt } from '../../light.ts';
+import { SUN_POWER, sunAt, sunlightAt } from '../../light.ts';
 import { outdoor } from '../../outdoor.ts';
 import { Cabin, type CabinWords } from './Cabin.ts';
 import { Canopy } from './Canopy.ts';
 import { type HomeCraftModel, LID, WIDE, buildCraft } from './Craft.ts';
 import { FIELD, FieldPlace, SeaPlace, createBags } from './Places.ts';
+import { Pieces } from './Pieces.ts';
 import { Plasma } from './Plasma.ts';
 import { type HomeBeat, type HomeFilm, beatAt, homeFilm } from './schedule.ts';
+import { Splash } from './Splash.ts';
 
 /** Open water with nothing but the horizon behind it, m. */
 const SEA = new Vector3(3500, 0, -4600);
@@ -54,6 +56,8 @@ export interface HomeNow {
   push: number;
   /** W/m² */
   heat: number;
+  /** Share of the shield that is gone. */
+  worn: number;
   /** m/s */
   speed: number;
   /** Seconds of the film. */
@@ -64,12 +68,20 @@ export interface HomeNow {
 
 /** The way home of the capsule as one film that waits for the player twice. */
 export class HomeScene implements Room {
-  on = false;
+  #on = false;
+  get on(): boolean {
+    return this.#on;
+  }
+  set on(on: boolean) {
+    if (this.#on && !on) this.#leave();
+    this.#on = on;
+  }
   readonly now: HomeNow = {
     beat: 'night',
     altitude: 0,
     push: 0,
     heat: 0,
+    worn: 0,
     speed: 0,
     seconds: 0,
     engine: 0,
@@ -97,13 +109,16 @@ export class HomeScene implements Room {
   readonly #field = new FieldPlace();
   readonly #bags: Mesh;
   readonly #puffs: Puffs;
+  readonly #splash: Splash;
+  readonly #pieces = new Pieces();
   readonly #pool: Puff[];
   readonly #list: Puff[] = [];
   #plan: HomePlan | null = null;
-  #choice: HomeChoice = {};
   #film: HomeFilm | null = null;
   #land = false;
   #sinks = false;
+  /** Nobody is there when it comes down. */
+  #alone = false;
   /** The angle on the map at the start of the burn, rad from the island. */
   #from = 0;
   #seconds = 0;
@@ -136,6 +151,7 @@ export class HomeScene implements Room {
     this.#bags = createBags();
     this.#body.add(this.#bags);
     this.#puffs = new Puffs(PUFFS, smokePictures, { sun: world.sunColor, sky: world.skyColor });
+    this.#splash = new Splash(noise, { sun: world.sunColor, sky: world.skyColor });
     this.#pool = Array.from({ length: PUFFS }, (_, i) => ({
       x: 0,
       y: 0,
@@ -151,7 +167,14 @@ export class HomeScene implements Room {
     this.#sun.castShadow = true;
     this.#sun.shadow.mapSize.set(2048, 2048);
     this.#sun.shadow.radius = 1.4;
-    this.#front.add(this.#sun, this.#sun.target, this.#sky, this.#blaze, this.#plasma.mesh);
+    this.#front.add(
+      this.#sun,
+      this.#sun.target,
+      this.#sky,
+      this.#blaze,
+      this.#plasma.mesh,
+      this.#pieces.mesh,
+    );
     for (const canopy of [this.#main, this.#spare]) canopy.group.visible = false;
   }
 
@@ -178,8 +201,10 @@ export class HomeScene implements Room {
     for (const [choice, land] of [
       [{ way: 'middle', line: 'cut' }, false],
       [{ way: 'middle', line: 'wait' }, true],
+      // Without a shield, for the view that nobody wants to see.
+      [{ way: 'steep' }, false],
     ] as const) {
-      scene.#set(plan, choice, land);
+      scene.#set(choice.way === 'steep' ? { ...plan, shield: 0.4 } : plan, choice, land);
       for (const { start, lasts } of scene.#film?.beats ?? []) {
         // The page keeps moving between two of them.
         await new Promise((resolve) => setTimeout(resolve, 0));
@@ -215,9 +240,10 @@ export class HomeScene implements Room {
 
   #set(plan: HomePlan, choice: HomeChoice, land: boolean): void {
     this.#plan = plan;
-    this.#choice = choice;
     this.#land = land;
-    this.#sinks = Boolean(choice.line) && endHome(plan, choice).story === 'sunk';
+    const { story, days } = endHome(plan, choice);
+    this.#sinks = Boolean(choice.line) && story === 'sunk';
+    this.#alone = days > 0 || story === 'far';
     this.#film = homeFilm(plan, choice, land);
     // The boat waits where the flight should end, so the burn begins that much earlier.
     const boat = ((BOAT.longitude - ISLAND) * Math.PI) / 180;
@@ -269,13 +295,11 @@ export class HomeScene implements Room {
   }
 
   /** The land gets everything back. */
-  leave(): void {
-    this.#leave();
-  }
   #leave(): void {
     for (const thing of [
       this.#body,
       this.#puffs.mesh,
+      this.#splash.mesh,
       this.#main.group,
       this.#spare.group,
       this.#seaPlace.group,
@@ -303,6 +327,7 @@ export class HomeScene implements Room {
     now.altitude = state.altitude;
     now.push = key === 'gone' ? 0 : over > 0 ? 1 : state.push;
     now.heat = key === 'gone' && over > 0 ? 0 : state.heat;
+    now.worn = state.worn;
     now.speed = state.speed * 1000;
     now.seconds = this.#seconds;
     now.engine = key === 'burn' ? smooth(0.04, 0.12, share) * (1 - smooth(0.86, 0.92, share)) : 0;
@@ -355,8 +380,15 @@ export class HomeScene implements Room {
     this.#body.rotation.z += 0.025 * rattle * Math.sin(time * 13.3);
     const lost = key === 'gone' ? Math.max(0, over) : 0;
     const glow = lost > 0 ? fire * Math.exp(-lost * 0.42) * (1 + 0.5 * Math.exp(-lost * 5)) : fire;
-    this.#plasma.set(Math.min(1.25, glow), time, Math.min(1, lost * 2.2) * Math.exp(-lost * 0.3));
+    this.#plasma.set(
+      Math.min(1.25, glow),
+      time,
+      0.7 * Math.min(1, lost * 2.2) * Math.exp(-lost * 0.5),
+      Math.exp(-lost * 3),
+    );
     this.#plasma.mesh.position.copy(this.#body.position);
+    this.#pieces.set(lost, time);
+    this.#pieces.mesh.rotation.copy(this.#body.rotation);
     this.#plasma.mesh.rotation.copy(this.#body.rotation);
 
     look(camera, key, share, time, push);
@@ -369,15 +401,19 @@ export class HomeScene implements Room {
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
     outdoor.clouds.value = 0;
-    this.#launch.planet.draw(gl, camera, altitude, angle, this.#sunHere);
-
     const sun = this.#sunHere;
+    // By night the eye gets used to the dark, and so does the camera.
+    const night = 1 - smooth(-0.32, 0.05, sun.y);
+    // Fire is so bright that everything else gets darker beside it.
+    gl.toneMappingExposure = (1 + 1.5 * night) * (1 - 0.62 * Math.min(1, glow * 1.3));
+    this.#launch.planet.draw(gl, camera, altitude, angle, sun);
+    gl.toneMappingExposure = 1;
+
     this.#sun.color
       .setRGB(...sunlightAt(altitude / 1000, sun.y))
       .multiplyScalar(SUN_POWER * Math.PI);
     // By night the Moon and the lamps of the cities have to be enough.
     const day = Math.max(0, sun.y);
-    const night = 1 - smooth(-0.32, 0.05, sun.y);
     this.#sky.color.setRGB(0.05 + 0.34 * night, 0.07 + 0.42 * night, 0.1 + 0.6 * night);
     this.#sky.groundColor
       .setRGB(0.55, 0.8, 1.15)
@@ -430,6 +466,7 @@ export class HomeScene implements Room {
       scene.add(
         this.#body,
         this.#puffs.mesh,
+        this.#splash.mesh,
         this.#main.group,
         this.#spare.group,
         this.#seaPlace.group,
@@ -488,7 +525,7 @@ export class HomeScene implements Room {
     const joy = this.#sinks ? 0 : smooth(1.6, 2.4, over);
     const near =
       key === 'cheer' ? 0.62 + 0.38 * smooth(0, 1, share) : key === 'splash' ? 0.35 * share : 0;
-    this.#seaPlace.update(over, near, joy, rough, time);
+    this.#seaPlace.update(over, near, joy, rough, time, key === 'cheer' || !this.#alone);
     this.#field.group.visible = place === FIELD_AT;
     this.#field.update(over, time);
 
@@ -549,7 +586,7 @@ export class HomeScene implements Room {
         group.position.y -=
           (group.position.y -
             SEA_AT.y -
-            (key === 'field' || key === 'visit' ? FIELD[1] - SEA_AT.y : 0.05)) *
+            (key === 'field' || key === 'visit' ? FIELD[1] - SEA_AT.y : 0.2)) *
           fallen;
       }
     }
@@ -583,6 +620,8 @@ export class HomeScene implements Room {
     hard: number,
     dry: boolean,
   ): void {
+    this.#splash.mesh.position.copy(place);
+    this.#splash.set(dry ? 0 : over, 1 + 0.75 * hard);
     const list = this.#list;
     list.length = 0;
     const long = dry ? 5 : 3.2;
@@ -591,7 +630,8 @@ export class HomeScene implements Room {
         const puff = this.#pool[i];
         if (!puff) break;
         const a = i * 2.399;
-        const own = (i * 0.618) % 1;
+        // Another step than the angle has, or they stand in a spiral.
+        const own = (i * 0.7549) % 1;
         list.push(puff);
         puff.turn = a + over * (own - 0.5);
         puff.cell = i % 4;
@@ -600,19 +640,19 @@ export class HomeScene implements Room {
           const out = (2.2 + 5 * own) * (1 - Math.exp(-over * 1.5));
           puff.x = place.x + Math.sin(a) * out - over * 0.7;
           puff.z = place.z + Math.cos(a) * out;
-          puff.y = place.y + 0.15 + 0.8 * own * over;
-          puff.size = 0.35 + 0.9 * over * (0.5 + own);
-          puff.cover = 0.5 * Math.min(1, over * 10) * Math.max(0, 1 - over / long) ** 1.4;
+          puff.y = place.y + 0.15 + 0.35 * own * over;
+          puff.size = 0.35 + 0.8 * (1 - Math.exp(-over)) * (0.5 + own);
+          puff.cover = 0.4 * Math.min(1, over * 10) * Math.max(0, 1 - over / long) ** 1.8;
           puff.soot = 0.12;
         } else {
-          const up = (3.4 + 5.6 * own) * (0.62 + 0.9 * hard);
+          const up = (2.4 + 6 * own * own) * (0.62 + 0.9 * hard);
           const out = 0.45 + (0.8 + 2.4 * (1 - own)) * over * (0.8 + 0.7 * hard);
           puff.x = place.x + Math.sin(a) * out;
           puff.z = place.z + Math.cos(a) * out;
           puff.y = place.y + up * over - 4.9 * over * over;
-          puff.size = 0.16 + 0.55 * over * (0.6 + own);
+          puff.size = 0.1 + 0.42 * over * (0.5 + own);
           puff.cover =
-            0.85 *
+            0.2 *
             Math.min(1, over * 14) *
             Math.max(0, 1 - over / (1.1 + 1.2 * own)) *
             (puff.y > place.y - 0.4 ? 1 : 0);
@@ -717,7 +757,7 @@ function look(
       put(camera, 44, 0.0009 * push, time);
       return;
     case 'gone':
-      around(mix(6.5, 30, s ** 1.4), mix(0.45, 0.62, s), mix(0.16, 0.1, s));
+      around(mix(6.5, 19, s ** 1.4), mix(0.45, 0.62, s), mix(0.16, 0.1, s));
       LOOK.set(mix(-1.2, -6, s), 0.5, 0);
       put(camera, 44, 0.006 * Math.exp(-share * 5), time);
       return;
@@ -763,8 +803,8 @@ function aim(
     case 'opens':
     case 'knife':
       // From below, so that everybody sees what is wrong up there.
-      LOOK.copy(at).add(OFF.set(0, mix(3.6, 4.6, s), 0));
-      EYE.copy(at).add(OFF.set(-7.5, mix(-2.2, -3.2, s), mix(11.5, 13, s)));
+      LOOK.copy(at).add(OFF.set(0, mix(5.2, 5.6, s), 0));
+      EYE.copy(at).add(OFF.set(-9, mix(-1.4, -2.4, s), mix(15.5, 17, s)));
       put(
         camera,
         46,
@@ -774,30 +814,30 @@ function aim(
       return;
     case 'under':
       // Over its roof down to the water, where the boat is.
-      LOOK.copy(at).add(OFF.set(1.5, 2.2, -4));
-      EYE.copy(at).add(OFF.set(mix(-9, -8, s), mix(7.4, 6.6, s), mix(15, 14, s)));
+      LOOK.copy(at).add(OFF.set(2.8, -15, -5));
+      EYE.copy(at).add(OFF.set(mix(-7.6, -7, s), mix(9.6, 9, s), mix(9.6, 9, s)));
       put(camera, 46, 0, 0);
       return;
     case 'splash':
     case 'field': {
       EYE.set(
-        place.x - mix(8.4, 6.6, s),
+        place.x - mix(9.6, 6.6, s),
         place.y + 1.75 + (dry ? 0 : swell),
-        place.z + mix(11, 8.6, s),
+        place.z + mix(13.5, 8.6, s),
       );
-      const rise = Math.max(1.5, at.y - place.y + 0.9);
+      const rise = Math.max(1.5, 0.5 * (at.y - place.y) + 1.6);
       LOOK.set(mix(at.x, place.x + 1, after), place.y + mix(rise, 1.2, after), place.z - after);
       put(camera, 42, 0, 0);
       return;
     }
     case 'cheer':
       EYE.set(place.x - mix(4.6, 3.8, s), place.y + 1.65 + swell, place.z + mix(5.4, 5, s));
-      LOOK.set(place.x + 2.1, place.y + 1.25, place.z - 2);
+      LOOK.set(place.x + 2.3, place.y + 0.85, place.z - 1.6);
       put(camera, 44, 0, 0);
       return;
     default:
       EYE.set(place.x - mix(3.1, 2.7, s), place.y + 1.5, place.z + mix(6.2, 5.6, s));
-      LOOK.set(place.x + 1, place.y + 1.05, place.z - 1.6);
+      LOOK.set(place.x + 1, place.y + 0.72, place.z - 1.6);
       put(camera, 44, 0, 0);
   }
 }
