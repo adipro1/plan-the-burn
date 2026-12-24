@@ -671,7 +671,7 @@ export class Film {
           // It coughs before it gives up.
           if (since <= -0.9) continue;
           if (since <= 0) own *= 0.72 + 0.28 * wild;
-          else if (fault.weak) own *= Math.max(0.08, 0.34 + 0.24 * wild);
+          else if (fault.weak) own *= Math.max(0.03, 0.13 + 0.13 * wild);
           else if (since >= DYING) own = 0;
           // A few last tongues of fire, each one smaller. The others may be off already.
           else own = Math.max(0, (1 - since / DYING) * (0.42 + 0.58 * Math.sin(since * 21 + wild)));
@@ -720,19 +720,19 @@ export class Film {
         const after = Math.max(0, n * FUME - 0.5);
         const own = (n * 0.618) % 1;
         const turn = n * 2.4;
-        const wide = 0.1 + 0.34 * age;
+        const wide = 0.1 + (weak ? 0.6 : 0.42) * age;
         const back = 1.6 * age + 2.6 * age * age;
         puff.x = at.x + nozzle.x * c + nozzle.y * s - nose.x * back + Math.sin(turn) * wide;
         puff.y = at.y - nozzle.x * s + nozzle.y * c - nose.y * back;
         puff.z = at.z + nozzle.z + Math.cos(turn) * wide;
-        puff.size = 0.13 + 0.1 * own + 0.55 * age;
+        puff.size = 0.15 + 0.12 * own + 0.7 * age;
         puff.turn = turn + age * (own - 0.5) * 2;
         puff.cell = n % 4;
         // An engine that has stopped smokes on for a while.
-        const much = weak ? 0.75 : Math.max(0.22, Math.exp(-after / 1.6));
+        const much = weak ? 0.95 : Math.max(0.3, Math.exp(-after / 1.6));
         puff.cover = much * Math.min(1, age * 14) * Math.exp(-age * 0.75);
         puff.heat = 0.4 * Math.exp(-age * 9) * (weak ? 1 : Math.exp(-after / 0.5));
-        puff.soot = 0.75;
+        puff.soot = 0.85;
         list.push(puff);
       }
     }

@@ -4,6 +4,7 @@ import { HOME } from '../../data/land.ts';
 import { areasOf, lessonOf, nextStep } from '../../game/company/guide.ts';
 import { restOf } from '../../game/company/contracts.ts';
 import { fixedCosts, moneyLasts, rescueOptions } from '../../game/company/money.ts';
+import { firstInSpace } from '../../game/company/rocket/agency.ts';
 import { landForSale, ownPlots, placeBuilding } from '../../game/company/land.ts';
 import { waitNow } from '../../game/company/skips.ts';
 import type { BuildingKind, Company } from '../../game/company/state.ts';
@@ -437,8 +438,10 @@ function useParty(): boolean {
   const seen = useLand((s) => s.mode === 'land' && !s.dark);
   useEffect(
     () =>
-      useAgency.subscribe(({ result }, before) => {
+      useAgency.subscribe(({ result, own, company }, before) => {
         if (before.result && !result && before.result.outcome === 'success') setParty(true);
+        const flown = own === null && before.own?.step === 'result' ? before.own.report : null;
+        if (flown && company && firstInSpace(company, flown)) setParty(true);
       }),
     [],
   );

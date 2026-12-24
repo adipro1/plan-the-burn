@@ -497,11 +497,11 @@ export class LifeView {
     this.changed = true;
   }
 
-  setParty(party: 'win' | 'loss' | null): void {
+  setParty(party: 'win' | 'loss' | null, grand = false): void {
     if (party === this.#party) return;
     this.#party = party;
     this.#partyAt = outdoor.time.value;
-    this.#show.setParty(party);
+    this.#show.setParty(party, grand);
     this.#build();
   }
 

@@ -668,10 +668,10 @@ export class LandStage {
    * Fifteen seconds of joy or sorrow, as soon as the land can be seen. It never holds the player
    * up: every button works, and whoever moves the view keeps it.
    */
-  celebrate(kind: 'win' | 'loss'): void {
-    this.#party = { kind, from: Number.NaN };
+  celebrate(kind: 'win' | 'loss', grand = false): void {
+    this.#party = { kind, grand, from: Number.NaN };
   }
-  #party: { readonly kind: 'win' | 'loss'; from: number } | null = null;
+  #party: { readonly kind: 'win' | 'loss'; readonly grand: boolean; from: number } | null = null;
   /** The next morning comes after the party, through a short night. */
   #morning = false;
 
@@ -690,7 +690,7 @@ export class LandStage {
     const { life } = this.#world;
     if (Number.isNaN(party.from)) {
       party.from = this.#clock;
-      life?.setParty(party.kind);
+      life?.setParty(party.kind, party.grand);
       if (place === null) {
         const { look, ...rest } = PARTY_VIEW;
         this.#aim.look.copy(look);

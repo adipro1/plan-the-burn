@@ -70,6 +70,7 @@ export const ownFlightText = {
     space: 'Your rocket was in space',
     record: 'Higher than ever',
     back: 'Up, and safely back',
+    hard: 'Up, and down hard',
     short: 'Not high enough',
     lost: (end: RocketEnd) => lost[end] ?? 'Not high enough',
   },

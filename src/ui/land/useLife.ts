@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { GROWTH, type Life, lifeOf } from '../../game/company/life.ts';
+import { firstInSpace } from '../../game/company/rocket/agency.ts';
+import { LOST } from '../../game/company/rocket/hangar.ts';
 import type { Company, Outcome } from '../../game/company/state.ts';
 import type { HallShown } from '../../render/land/HallCraft.ts';
 import type { LandStage } from '../../render/land/LandStage.ts';
-import { BURST_TIMES } from '../../render/land/LifeShow.ts';
+import { BURST_TIMES, GRAND_TIMES } from '../../render/land/LifeShow.ts';
 import { useAgency } from '../../state/agencyStore.ts';
 import { type FlightMood, useLand } from '../../state/landStore.ts';
 import { findMission } from '../../data/company/missions.ts';
@@ -16,9 +18,10 @@ const NEWS_TIME = 10000;
 /** How the guests feel, from what is known about the flight. */
 function moodNow(): FlightMood {
   const { mode, outcome } = useLand.getState();
-  const { launchDay, result, arrival } = useAgency.getState();
+  const { launchDay, result, arrival, own } = useAgency.getState();
   if (arrival) return null;
   if (mode === 'launch') return 'flying';
+  if (own?.step === 'result') return LOST.includes(own.report.end) ? 'shocked' : 'cheering';
   if (mode === 'done') return outcome === 'lost' ? 'shocked' : 'cheering';
   if (result) return result.outcome === 'lost' ? 'shocked' : 'cheering';
   return launchDay !== null || mode === 'ready' ? 'waiting' : null;
@@ -110,13 +113,25 @@ export function useLife(stage: LandStage | null, company: Company | null, loaded
       // Sound takes a moment to come over the water.
       for (const seconds of BURST_TIMES) later(900 + seconds * 1000, () => play('firework'));
     };
+    /** The first own rocket in space. No other evening is as bright. */
+    const grandParty = () => {
+      stage.celebrate('win', true);
+      for (const seconds of [700, 6500, 13000]) later(seconds, () => play('cheer'));
+      for (const seconds of [...BURST_TIMES, ...GRAND_TIMES])
+        later(900 + seconds * 1000, () => play('firework'));
+    };
     const stopLand = useLand.subscribe(({ mode }, before) => {
       feel();
       // Whoever flies again does not hear the end of the last party.
       if (mode !== 'land' && before.mode === 'land') timers.splice(0).forEach(clearTimeout);
     });
-    const stopAgency = useAgency.subscribe(({ result }, before) => {
+    const stopAgency = useAgency.subscribe(({ result, own, company: now }, before) => {
       if (before.result && !result) party(before.result.outcome);
+      if (before.own?.step === 'result' && !own && now && useAgency.getState().game === game) {
+        if (firstInSpace(now, before.own.report)) grandParty();
+        // After any other flight of an own rocket everybody goes back to work.
+        else useLand.setState({ flightMood: null });
+      }
       feel();
     });
     return () => {

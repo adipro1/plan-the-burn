@@ -69,6 +69,9 @@ export interface Hangar {
   unread?: number;
 }
 
+/** How a rocket is lost. Every other end is a flight that went where its engines took it. */
+export const LOST: readonly RocketEnd[] = ['tipped-over', 'exploded', 'broke-up', 'no-liftoff'];
+
 export const chapterOf = (company: Company): Chapter => company.chapter ?? 1;
 
 /** Whether the money is meant for the launch pad: chapter 2 has begun, and there is none yet. */

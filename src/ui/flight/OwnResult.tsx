@@ -1,10 +1,11 @@
-import { type CSSProperties, useEffect } from 'react';
+import { type CSSProperties, useEffect, useMemo } from 'react';
 import { ROCKET_JOBS, SPACE } from '../../data/company/rockets.ts';
 import { flightOfReport } from '../../game/company/rocket/agency.ts';
 import { learnedInFlight } from '../../game/company/rocket/faults.ts';
-import { hangarOf, type RocketReport } from '../../game/company/rocket/hangar.ts';
+import { LOST, hangarOf, type RocketReport } from '../../game/company/rocket/hangar.ts';
 import { adviceFor } from '../../game/company/rocket/preview.ts';
 import type { LandStage } from '../../render/land/LandStage.ts';
+import { ownFilm } from '../../render/land/own/schedule.ts';
 import { closeOwnResult } from '../../state/ownFlight.ts';
 import { useAgency } from '../../state/agencyStore.ts';
 import { rocketText } from '../../text/rocket.ts';
@@ -14,10 +15,11 @@ import { climbed, climbedOf, million } from '../format.ts';
 import { enlarged } from '../land/scale.ts';
 import { MainButton } from '../MainButton.tsx';
 
-const FAILED: readonly string[] = ['tipped-over', 'exploded', 'broke-up', 'no-liftoff'];
-
 /** What a flight was, in the fewest words. Higher than ever counts only if it came back whole. */
-export function verdictOf(report: RocketReport): {
+export function verdictOf(
+  report: RocketReport,
+  hard = false,
+): {
   readonly title: string;
   readonly good: boolean;
   readonly record: boolean;
@@ -25,12 +27,12 @@ export function verdictOf(report: RocketReport): {
   const { end, highest, success, record, job } = report;
   const { title } = text;
   if (end === 'orbit' && success) return { title: title.orbit, good: true, record };
-  if (FAILED.includes(end) || end === 'wrong-orbit')
+  if (LOST.includes(end) || end === 'wrong-orbit')
     return { title: title.lost(end), good: false, record: false };
   if (!success && job !== null) return { title: title.short, good: false, record };
   if (!success && highest < 1) return { title: title.short, good: false, record: false };
   if (highest >= SPACE) return { title: title.space, good: true, record };
-  return { title: record ? title.record : title.back, good: true, record };
+  return { title: record ? title.record : hard ? title.hard : title.back, good: true, record };
 }
 
 /** Why it went wrong and the one change that helps, from the same calculation. */
@@ -54,7 +56,9 @@ function goalAhead({ job, highest, end }: RocketReport, best: number) {
 
 /** What came of a flight of an own rocket. */
 export function OwnResult({ report, stage }: { report: RocketReport; stage: LandStage }) {
-  const { title, good, record } = verdictOf(report);
+  // One that comes down with its engines on has no parachute left to open.
+  const hard = useMemo(() => ownFilm(flightOfReport(report)).loss === 'impact', [report]);
+  const { title, good, record } = verdictOf(report, hard);
   const cause = good && report.failures.length === 0 ? null : causeOf(report);
   const { highest, pay, job, end } = report;
   const company = useAgency((s) => s.company);
