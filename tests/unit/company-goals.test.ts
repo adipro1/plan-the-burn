@@ -43,7 +43,11 @@ const reached = (reports: FlightReport[], more: Partial<Company> = {}): Company 
 
 describe('goals', () => {
   it('are reached once, bring what they say, and have words', () => {
-    const company = reached([flight('university-radio'), flight('weather-camera'), flight('x')]);
+    const company = reached([
+      flight('university-radio'),
+      flight('weather-camera'),
+      flight('small-load-low'),
+    ]);
     expect(company.goals).toEqual(['three-up']);
     checkGoals(company);
     expect(company.goals).toEqual(['three-up']);
@@ -88,12 +92,14 @@ describe('things that nobody needs', () => {
   });
 });
 
+/** An agency that has won the chapter. */
+const winner = (wins: number) =>
+  start({
+    achieved: ['university-radio', 'earth-photos'],
+    reports: Array.from({ length: wins }, () => firstFlight),
+  });
+
 describe('after the milestone', () => {
-  const winner = (wins: number) =>
-    start({
-      achieved: ['university-radio', 'earth-photos'],
-      reports: Array.from({ length: wins }, () => firstFlight),
-    });
   it('raises the stakes with every success in a row, and a loss ends the row', () => {
     expect(stakeOf(start({ reports: [firstFlight] }))).toBe(0);
     expect(stakeOf(winner(3))).toBe(3);

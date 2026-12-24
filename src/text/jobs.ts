@@ -256,7 +256,7 @@ export const newChanges = {
 export const adviceText = {
   ask: 'Any idea?',
   use: (parts: readonly string[]) => {
-    const names = parts.map((one) => one.toLowerCase());
+    const names = parts.map((one) => one.toLowerCase().replace('earth', 'Earth'));
     const last = names.at(-1) ?? '';
     return names.length > 1
       ? `I would try the ${names.slice(0, -1).join(', the ')} and the ${last}.`
@@ -346,9 +346,9 @@ export const wallText = {
   missing: 'Not yet',
   goals: 'What people will talk about',
   reached: 'Done',
-  brings: (money: string) => `brings ${money}`,
+  brings: (money: string) => `Brings ${money}`,
   famous: 'and better jobs for a year',
-  onlyFame: 'better jobs for a year',
+  onlyFame: 'Better jobs for a year',
   progress: (done: number, needed: number) => `${String(done)} of ${String(needed)}`,
   records: 'Records',
   photos: 'Photo album',

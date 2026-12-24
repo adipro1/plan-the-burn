@@ -45,6 +45,8 @@ const FIELD_OF_VIEW = 32;
 const FRONT = -Math.PI / 2 + 0.42;
 const BEHIND = FRONT + Math.PI;
 /** Spots that are on the back. The stand turns by itself to show them. */
+/** The only part that changes the whole body instead of sitting on it. */
+const FOIL = 'insulating-foil';
 const ON_THE_BACK = new Set(['tank', 'computer']);
 /** The way that a part comes from when a click puts it in, by its spot. */
 const COMES_FROM: Readonly<Record<string, readonly [number, number, number]>> = {
@@ -206,7 +208,7 @@ export class Workshop {
     const kit = this.#kit;
     if (!kit) return;
     this.#moving = 1;
-    const bodyKey = `${body} ${String(parts['cover'])} ${String(cargo)}`;
+    const bodyKey = `${body} ${String(parts['cover'] === FOIL)} ${String(cargo)}`;
     if (bodyKey !== this.#bodyKey) {
       if (this.#bodyKey && !still) {
         this.#bodyScale = 1.07;
@@ -216,7 +218,7 @@ export class Workshop {
       this.#bodyKey = bodyKey;
       this.#body?.removeFromParent();
       this.#cargo?.removeFromParent();
-      const made = kit.body(body, parts['cover'] !== undefined);
+      const made = kit.body(body, parts['cover'] === FOIL);
       this.#body = made.object;
       this.#door = made.door;
       this.#cargo = cargo ? kit.cargo() : null;
@@ -229,7 +231,7 @@ export class Workshop {
       }
     let wait = 0;
     for (const [spot, key] of Object.entries(parts)) {
-      if (spot === 'cover' || this.#placed.has(spot)) continue;
+      if (key === FOIL || this.#placed.has(spot)) continue;
       const placed = this.#make(spot, key);
       this.#placed.set(spot, placed);
       if (still) placed.seated = true;
@@ -247,7 +249,7 @@ export class Workshop {
   #model(key: string): PartModel {
     const kit = this.#kit;
     if (!kit) throw new Error('The workshop is not loaded yet.');
-    const foil = key === 'insulating-foil';
+    const foil = key === FOIL;
     if (foil || key in BODIES)
       return { object: kit.body(foil ? 'small-satellite' : key, foil).object, wings: [] };
     const model = kit.part(key);
@@ -261,7 +263,7 @@ export class Workshop {
     if (spot === 'instrument-2') model.object.rotation.y = Math.PI;
     const holder = new Group();
     holder.add(model.object);
-    const middle = spot === 'body' || spot === 'cover' ? MIDDLE.clone() : middleOf(model);
+    const middle = spot === 'body' || key === FOIL ? MIDDLE.clone() : middleOf(model);
     this.#inside.add(holder);
     return {
       spot,
@@ -367,7 +369,7 @@ export class Workshop {
       if (old) this.#sendAway(old);
       held.aim.set(0, 0, 0);
       held.aimScale = 1;
-      if (held.spot === 'body' || held.spot === 'cover') held.holder.removeFromParent();
+      if (held.spot === 'body' || held.key === FOIL) held.holder.removeFromParent();
       else this.#placed.set(held.spot, held);
       return true;
     }
@@ -386,7 +388,7 @@ export class Workshop {
   }
   readonly #middles = new Map<string, Vector3>();
   #middleOf(spot: string, key: string): Vector3 {
-    if (spot === 'body' || spot === 'cover' || spot === 'panels') return MIDDLE;
+    if (spot === 'body' || key === FOIL || spot === 'panels') return MIDDLE;
     let found = this.#middles.get(key);
     if (!found && this.#kit) {
       this.#middles.set(key, (found = middleOf(this.#model(key))));
@@ -675,7 +677,8 @@ export class Workshop {
     // The satellite with both wings always fits between the panels.
     const free = Math.max(1, height - top - below);
     const room = Math.max(1, width - left - right);
-    const span = this.#placed.get('panels')?.key === 'folding-panel' ? 6.7 : 4.3;
+    const panels = this.#placed.get('panels')?.key;
+    const span = panels === 'folding-panel' ? 6.7 : panels === 'long-panels' ? 5.5 : 4.3;
     const wish = Math.max(3.08 / free, span / room) * height;
     this.#need += (wish - this.#need) * (seconds === 0 ? 1 : 1 - Math.exp(-seconds * 6));
     const need = this.#need;

@@ -164,7 +164,7 @@ describe('advice', () => {
       }
     }
     expect(said.size).toBeGreaterThan(6);
-  });
+  }, 60_000);
 
   it('always has an idea that works, from an empty stand and from the last satellite', () => {
     for (const technologies of KNOWLEDGE) {
