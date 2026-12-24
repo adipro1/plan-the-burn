@@ -96,6 +96,15 @@ export function AgencyApp() {
   const plots = usePlots(company);
   const lesson = company ? lessonOf(company) : null;
   const hallPlot = company?.buildings.find((one) => one.kind === 'hall')?.plot ?? HOME.hall;
+  // The names of places belong to the land, not to the workshop or to a page after a flight.
+  const away = useAgency((s) => workshopNow(s) !== null || s.result !== null);
+  const placing = useAgency((s) => s.placing);
+  useEffect(() => {
+    if (!loaded || !stage) return;
+    const free = plots.filter(({ kind }) => kind === null).map(({ plot }) => plot);
+    if (lesson === 'hall') stage.choose('hall', [HOME.hall], false);
+    else stage.choose(placing, free);
+  }, [stage, loaded, placing, lesson, plots]);
   useEffect(() => {
     if (loaded) stage?.showPlots(plots);
   }, [stage, loaded, plots]);
@@ -117,10 +126,10 @@ export function AgencyApp() {
   return (
     <main ref={page} className="agency relative h-dvh w-full overflow-hidden select-none">
       <canvas ref={canvas} className="block size-full touch-none" aria-label={NEW_NAME} />
-      {playing && mode === 'land' && (
+      {playing && mode === 'land' && !away && (
         <Tags stage={stage} plots={plots} hovered={hovered} place={place} />
       )}
-      {playing && mode === 'land' && <LifeNews stage={stage} />}
+      {playing && mode === 'land' && !away && <LifeNews stage={stage} />}
       <div className={`land-dark ${dark ? 'opacity-100' : 'opacity-0'}`} />
       {!loaded && <Loading failed={failed} />}
       {loaded && !company && <Start />}

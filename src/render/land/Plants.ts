@@ -430,6 +430,10 @@ export function createPlants(
     const own = new Float32Array(rows.length * 3);
     const mesh = new InstancedMesh(card, material, rows.length);
     const around = new Sphere().makeEmpty();
+    // The camera mostly looks north. The southern plants are drawn first and hide the others, whose
+    // hidden leaves then cost nothing.
+    rows.sort((a, b) => (data[b + 2] ?? 0) - (data[a + 2] ?? 0));
+    mesh.renderOrder = 1 - (data[(rows[0] ?? 0) + 2] ?? 0) / 100000;
     rows.forEach((i, k) => {
       put(mesh, k, i);
       around.expandByPoint(place);

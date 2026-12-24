@@ -167,7 +167,10 @@ export class Workshop {
     this.#room.scene.add(this.#craft, this.#bits.points);
     this.#makeBolts();
     this.#makeFlame();
+    // The first picture needs a shadow picture, even an empty one.
+    this.#room.key.shadow.needsUpdate = gl.shadowMap.needsUpdate = true;
     this.#photograph(gl);
+    this.#room.key.shadow.needsUpdate = gl.shadowMap.needsUpdate = true;
     // Everything is drawn once out of sight, so that nothing stutters when a part appears.
     const all = Object.keys(PARTS);
     this.show({ body: 'small-satellite-light', parts: { cover: 'insulating-foil' }, cargo: true });

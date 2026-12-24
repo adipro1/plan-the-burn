@@ -59,7 +59,8 @@ export function farCopy(models: readonly Object3D[], cell: number): Mesh {
     const uv = geometry.getAttribute('uv');
     const read = material.map && uv ? reader(material.map) : null;
     const list = geometry.index;
-    const count = list ? list.count : place.count;
+    // Behind the full version there may be simpler ones.
+    const count = done.get(geometry)?.[0]?.count ?? (list ? list.count : place.count);
     for (let i = 0; i < count; i += 3) {
       const three = [0, 1, 2].map((k) => (list ? list.getX(i + k) : i + k));
       corners.forEach((corner, k) => {

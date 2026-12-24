@@ -18,6 +18,7 @@ import { LifeView, cutCars } from './Life.ts';
 import { Movers } from './Movers.ts';
 import { type Meadow, createPlants } from './Plants.ts';
 import { detail } from './far.ts';
+import { Placing } from './Placing.ts';
 import { type PlotView, Site } from './Site.ts';
 import { Sky } from './Sky.ts';
 import { daylight, sunAt } from './light.ts';
@@ -118,10 +119,16 @@ export class World {
     );
     // What hides the most is drawn first. The ground, the sea and the sky then only fill the
     // pixels that are left, so nothing is worked out twice.
-    plants.forEach((plant, i) => (plant.renderOrder = 1 + i * 0.01));
+    meadow.group.traverse((patch) => (patch.renderOrder = 1.5));
     for (const piece of land.children) piece.renderOrder = 1.8;
     sea.renderOrder = 1.9;
     this.sky.dome.renderOrder = 1.95;
+    const site = this.#site;
+    this.placing = new Placing(
+      (plot) => site.height(plot),
+      (kind) => site.home(kind),
+    );
+    this.land.add(this.placing.group);
     this.land.traverse(shineOfLamps);
     for (const [light, pixels] of [
       [this.#sun, FINE_PIXELS],
@@ -185,6 +192,9 @@ export class World {
       this.#plots.flatMap(({ kind, plot, level }) => (kind && level > 0 ? [{ kind, plot }] : [])),
     );
   }
+
+  /** The choice of a place for a new building. */
+  placing: Placing | null = null;
 
   /** Height of a plot above the sea, m. */
   plotHeight(plot: number): number {

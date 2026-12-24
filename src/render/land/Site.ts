@@ -145,6 +145,11 @@ export class Site {
     }
   }
 
+  /** The finished model of the hall or the office, wherever it is now. */
+  home(kind: keyof typeof HOME): Group {
+    return this.#homes[kind];
+  }
+
   /** Whether the hall or the office stands where its paths and its people are. */
   atHome(kind: keyof typeof HOME): boolean {
     const { visible, position } = this.#homes[kind];
