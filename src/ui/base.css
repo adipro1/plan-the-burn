@@ -60,6 +60,8 @@
   grid-column: 1 / -1;
 }
 .building-card-text {
+  position: relative;
+  background: var(--night-2);
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -75,6 +77,10 @@
 }
 .building-card .building-picture {
   border-radius: 0;
+  transition: scale 0.4s var(--land);
+}
+.building-card:hover .building-picture {
+  scale: 1.04;
 }
 .building-card[data-best] .building-picture {
   aspect-ratio: 2.1;

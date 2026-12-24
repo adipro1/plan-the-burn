@@ -39,6 +39,8 @@ export function JobsSheet() {
   const full = busy >= MOST_CONTRACTS;
   const later = offers.filter((contract) => missing(contract).length > 0);
   const waiting = openJobs(company);
+  // Only the most urgent one is made of gold.
+  const urgent = waiting.toSorted((x, y) => (x.deadline ?? Infinity) - (y.deadline ?? Infinity))[0];
   // A job that is taken while the list is open gets its patch sewn on.
   const [known] = useState(() => signed.map(({ id }) => id));
   return (
@@ -64,10 +66,14 @@ export function JobsSheet() {
                         <p className="text-sm text-muted">{jobsText.extra}</p>
                       )}
                     </div>
-                    {waiting.includes(contract) ? (
+                    {contract === urgent ? (
                       <MainButton onClick={() => open('craft', { designing: contract.id })}>
                         {text.design}
                       </MainButton>
+                    ) : waiting.includes(contract) ? (
+                      <Small onClick={() => open('craft', { designing: contract.id })}>
+                        {text.design}
+                      </Small>
                     ) : (
                       <p className="text-muted">{text.working}</p>
                     )}

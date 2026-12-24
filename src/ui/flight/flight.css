@@ -613,25 +613,23 @@
   box-shadow: 0 0 0 3px var(--go);
   --alarm: var(--go);
 }
-.suspect[data-fate='guilty']::after {
-  content: '';
+.suspect[data-fate]::after {
   position: absolute;
   right: 14px;
-  width: 44px;
-  height: 44px;
-  border: 5px solid var(--alarm);
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
-  background:
-    linear-gradient(var(--alarm), var(--alarm)) center / 5px 62px no-repeat,
-    linear-gradient(var(--alarm), var(--alarm)) center / 62px 5px no-repeat;
   animation: stamp 0.35s cubic-bezier(0.5, 0, 0.9, 0.6);
 }
-
-/* The right answer gets a tick, not a target. */
-.suspects[data-right='true'] .suspect[data-fate='guilty']::after {
-  border: 0;
-  background: var(--go)
+/* The part that did it gets a tick, green for whoever found it. A wrong guess is crossed out. */
+.suspect[data-fate='guilty']::after {
+  content: '';
+  background: var(--alarm)
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12.500l4 4 8-9' fill='none' stroke='%230f1c30' stroke-width='3.500' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+.suspect[data-fate='free'][data-picked]::after {
+  content: '';
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 6l12 12M18 6L6 18' fill='none' stroke='%23f4f7fb' stroke-width='3.500' stroke-linecap='round'/%3E%3C/svg%3E");
 }
 
 /* The end of the chapter: a large photo, and the wall with the patches. */

@@ -97,6 +97,7 @@ export function Hunt({
               className="suspect title"
               disabled={guess !== null}
               data-fate={guess === null ? undefined : part === guilty ? 'guilty' : 'free'}
+              data-picked={guess === part || undefined}
               onClick={() => pick(part)}
               data-silent
             >
