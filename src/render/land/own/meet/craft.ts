@@ -88,13 +88,20 @@ function addSignals(kit: MeetKit, group: Group, x: number, y: number, z: number)
   const left = kit.lamp(GREEN);
   const right = kit.lamp(GREEN);
   const red = kit.lamp(RED);
+  const holder = new Build();
   for (const [lamp, side] of [
     [left, -1],
     [right, 1],
   ] as const) {
     lamp.put(group, new SphereGeometry(0.045, 16, 12), [x, y, z * side], 0.6);
     red.put(group, new SphereGeometry(0.026, 12, 8), [x, y - 0.1, z * side], 0.3);
+    // Both sit in one small housing on a foot.
+    const [up, out] = [y - 0.05, z * side];
+    holder.box('carbon', [0.05, 0.2, 0.11], [x - 0.04, up, out]);
+    holder.box('craft paint', [0.03, 0.22, 0.13], [x - 0.075, up, out], WHITE);
+    holder.bar('steel', [x - 0.08, up, out], [x - 0.1, up * 0.68, out * 0.68], 0.018);
   }
+  group.add(holder.done(kit));
   return { left, right, red };
 }
 

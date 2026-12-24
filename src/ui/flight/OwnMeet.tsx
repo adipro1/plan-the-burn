@@ -236,7 +236,10 @@ function Numbers({ room }: { room: MeetRoom }) {
         one?.style.setProperty('--full', share.toFixed(3));
         if (one) one.dataset['low'] = String(share < 0.2);
       }
-      if (bar.current) bar.current.dataset['joined'] = String(now.joined);
+      if (bar.current) {
+        bar.current.dataset['joined'] = String(now.joined);
+        bar.current.dataset['alone'] = String(now.alone);
+      }
     };
     write();
     return () => cancelAnimationFrame(frame);

@@ -35,6 +35,9 @@
 .meet-bar[data-joined='true'] {
   opacity: 0;
 }
+.meet-bar[data-alone='true'] .meet-numbers {
+  display: none;
+}
 .meet-numbers {
   display: flex;
   gap: 22px;

@@ -68,6 +68,8 @@ export interface MeetNow {
   marked: boolean;
   /** They hang together. */
   joined: boolean;
+  /** Nobody is near any more, so distance and speed say nothing. */
+  alone: boolean;
 }
 
 /** The Sun stands a little to the side of the way, so that every craft has a light and a dark side. */
@@ -103,6 +105,7 @@ export class MeetRoom implements Room {
     markY: 0.5,
     marked: false,
     joined: false,
+    alone: false,
   };
   /** The film has reached a part. */
   onSection: (key: string) => void = () => undefined;
@@ -160,6 +163,8 @@ export class MeetRoom implements Room {
     fov: 40,
     aims: false,
   };
+  /** How far the place where they touch lies beside the way. */
+  readonly #aside = new Vector3();
   /** The first contact, for the ground below. */
   readonly #contactAt = { t: 0 };
 
@@ -465,7 +470,7 @@ export class MeetRoom implements Room {
     const { altitude, track } = this.#flight;
     const place = BELOW[this.#plan.kind] ?? BELOW['dock'];
     const stars = planet.stars;
-    planet.stars = 0.35 + 1.5 * (1 - this.#day);
+    planet.stars = 0.35 + 0.65 * (1 - this.#day);
     planet.draw(gl, camera, altitude, track.n * (this.#t - this.#contact()), SUN, place);
     planet.stars = stars;
     gl.shadowMap.needsUpdate = true;
@@ -497,10 +502,10 @@ export class MeetRoom implements Room {
     const dip = Math.sin((dipAt(altitude) * Math.PI) / 180);
     this.#day = between(-dip - 0.035, -dip + 0.03, SUN.y);
     const straight = sunlightAt(altitude / 1000, SUN.y);
-    this.#sun.color.setRGB(...straight).multiplyScalar(SUN_POWER * Math.PI * 0.8);
+    this.#sun.color.setRGB(...straight).multiplyScalar(SUN_POWER * Math.PI * 0.56);
     // The Earth sends light up from below as long as the Sun stands over it.
     const shine = between(-0.3, 0.7, SUN.y);
-    this.#sky.color.setRGB(0.05 + 0.03 * shine, 0.07 + 0.05 * shine, 0.12 + 0.08 * shine);
+    this.#sky.color.setRGB(0.11 - 0.03 * shine, 0.14 - 0.02 * shine, 0.21 - 0.01 * shine);
     this.#sky.groundColor.setRGB(0.55, 0.8, 1.15).multiplyScalar(0.035 + 2.2 * shine);
     this.#scene.environmentIntensity = 0.03 + 0.97 * between(-0.35, 0.55, SUN.y);
   }
@@ -533,9 +538,23 @@ export class MeetRoom implements Room {
       key === 'try-shake' ? Math.sin(this.#clock * 38) * 0.014 * soft(3 - share * 3) : 0;
     if (shakes) this.#turning.rotation.z += shakes;
 
-    const touches = this.#touchPoint(around);
-    const x = touches - chaser.reach + place.y;
-    object.position.set(x, place.x, place.z);
+    // Whoever grabs something crooked has to lean in the same way, and grabs the nearer end.
+    const upright = this.#flight.plan.spin > 0;
+    let lean = Math.atan2(Math.sin(around), Math.cos(around));
+    if (Math.abs(lean) > Math.PI / 2) lean -= Math.sign(lean) * Math.PI;
+    const follows =
+      this.#net !== null
+        ? 0
+        : joined
+          ? 1
+          : key === 'last'
+            ? soft(share * 1.25)
+            : key === 'missed'
+              ? 1 - soft(share * 2)
+              : 0;
+    lean *= follows;
+    const axis = upright ? FORWARD : UP;
+    object.position.set(port - chaser.reach + place.y, place.x, place.z).applyAxisAngle(axis, lean);
     object.rotation.set(0, 0, 0);
     if (this.#releases) object.position.x = port + place.y;
     // Nothing that flies free stands quite still.
@@ -564,15 +583,27 @@ export class MeetRoom implements Room {
       object.rotation.y = -0.05;
       object.position.y += 0.05;
     }
+    if (upright) object.rotation.z += lean;
+    else object.rotation.y += lean;
+    SPOT.set(port, 0, 0).applyAxisAngle(axis, lean);
+    const touches = SPOT.x;
+    this.#aside.set(0, SPOT.y, SPOT.z);
 
     // Together they turn as one.
     this.#pair.position.set(0, 0, 0);
     this.#pair.rotation.set(0, 0, 0);
+    if (key === 'lift' || key === 'pull') {
+      // First straight, then the engine.
+      const back = 1 - soft(share / 0.16);
+      this.#aside.multiplyScalar(back);
+      if (upright) this.#pair.rotation.z = -lean * (1 - back);
+      else this.#pair.rotation.y = -lean * (1 - back);
+    }
     if (key === 'pull') {
       // To slow down, the engine has to look ahead.
       const half = Math.PI * soft(share / 0.34);
       this.#pair.position.set(port, 0, 0);
-      this.#pair.rotation.y = half;
+      this.#pair.rotation.y += half;
       SPOT.set(-port, 0, 0).applyAxisAngle(UP, half);
       this.#pair.position.add(SPOT);
     }
@@ -618,12 +649,6 @@ export class MeetRoom implements Room {
     this.#chaser.object.position.z += wide * Math.sin(c * 0.34) + left * 0.6;
   }
 
-  /** Where the side that we want to hold is now: things that turn reach further or less far. */
-  #touchPoint(angle: number): number {
-    return this.#flight.plan.spin > 0 && !this.now.joined && this.#net === null
-      ? -this.#reach
-      : -this.#reach * (this.now.joined ? 1 : Math.max(0.6, Math.abs(Math.cos(angle))));
-  }
   get #releases(): boolean {
     const { kind, leg } = this.#plan;
     return kind === 'station' || (kind === 'telescope' && leg === 1);
@@ -754,10 +779,10 @@ export class MeetRoom implements Room {
     const sway = eye.aims ? 0.002 : 0.012;
     camera.position.set(
       eye.x + sway * Math.sin(c * 0.5),
-      eye.y + sway * Math.sin(c * 0.37 + 1),
-      eye.z + sway * Math.sin(c * 0.43 + 2),
+      eye.y + sway * Math.sin(c * 0.37 + 1) + this.#aside.y * 0.8,
+      eye.z + sway * Math.sin(c * 0.43 + 2) + this.#aside.z * 0.8,
     );
-    camera.lookAt(eye.lookX, eye.lookY, eye.lookZ);
+    camera.lookAt(eye.lookX, eye.lookY + this.#aside.y, eye.lookZ + this.#aside.z);
     camera.fov = eye.fov * Math.min(1.35, Math.max(1, 1.6 / aspect));
     camera.aspect = aspect;
     camera.near = 0.06;
@@ -913,8 +938,10 @@ export class MeetRoom implements Room {
     now.gas = (before?.gas ?? 1) + (section.gas - (before?.gas ?? 1)) * share;
     now.battery = (before?.battery ?? 1) + (section.battery - (before?.battery ?? 1)) * share;
     now.aims = this.#eye.aims;
+    const wings = sections.findIndex(({ key }) => key === 'unfold');
+    now.alone = this.#releases && wings >= 0 && this.#index >= wings;
     const far = stand.port - stand.nose;
-    now.marked = far > 45 && !this.#eye.aims && this.#eye.lookX > stand.x + 20;
+    now.marked = far > 45 && !this.#releases && !this.#eye.aims && this.#eye.lookX > stand.x + 20;
     if (now.marked || now.aims) {
       const gap = Math.max(0.05, -this.#reach - camera.position.x);
       SPOT.set(now.aims ? -this.#reach : 0, 0, 0).project(camera);
@@ -959,6 +986,7 @@ const HOLD_AT = 5;
 const PORT_SIZE = 0.46;
 const ORIGIN = new Vector3();
 const UP = new Vector3(0, 1, 0);
+const FORWARD = new Vector3(0, 0, 1);
 const SUN = new Vector3();
 const WAY = new Vector3();
 const SPOT = new Vector3();

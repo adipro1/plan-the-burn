@@ -440,7 +440,7 @@ export class Lamp {
 
   /** 0 is off, 1 is on. */
   set(power: number): void {
-    this.glass.color.setRGB(0.03, 0.04, 0.06).lerp(this.#color, Math.min(1, power));
+    this.glass.color.setRGB(0.006, 0.008, 0.013).lerp(this.#color, Math.min(1, power));
     this.#shine.opacity = Math.min(1, power * 0.9);
     for (const halo of this.#halos) halo.visible = power > 0.01;
   }

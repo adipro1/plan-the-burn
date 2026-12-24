@@ -4,6 +4,7 @@ import {
   type Junk,
   type MeetFlight,
   type MeetKind,
+  type MeetPlan,
   type Surprise,
   flyMeet,
   planMeet,
@@ -20,6 +21,7 @@ import { Meeting } from './OwnMeet.tsx';
  * A page for trying a meeting alone. The address says which one:
  *   ?kind=rescue | junk | telescope | station | dock  &leg=1..3  &seed=  &skill=
  *   &surprise= &junk= (take the first seed that has them)  &say=steady,wait,now (answers so far)
+ *   &end=success &has=pull,hit (looks for a whole meeting that has these)
  * For pictures, window.lab.go(section, share) stops the film at one moment.
  */
 const wish = new URLSearchParams(location.search);
@@ -29,15 +31,29 @@ const surprise = wish.get('surprise') as Surprise | null;
 const junk = wish.get('junk') as Junk | null;
 const said = (wish.get('say') ?? '').split(',').filter(Boolean);
 const outcome = wish.get('end');
+const has = wish.get('has');
 
-function findPlan() {
+/** A whole meeting with calls by chance, until one has what the address asks for. */
+function findFlight(): MeetPlan {
   for (let seed = Number(wish.get('seed') ?? 1); ; seed++) {
     const plan = planMeet(kind, createRandom(seed), Number(wish.get('skill') ?? 0), leg);
-    const fits =
-      (!surprise || plan.surprise === surprise) &&
-      (!junk || plan.junk === junk) &&
-      (!outcome || flyMeet(plan, said).end?.outcome === outcome);
-    if (fits || seed > 5000) return plan;
+    const fits = (!surprise || plan.surprise === surprise) && (!junk || plan.junk === junk);
+    if (!fits && seed < 9000) continue;
+    if (!outcome && !has) return plan;
+    const dice = createRandom(seed + 1);
+    const tries = [...said];
+    let flight = flyMeet(plan, tries);
+    while (flight.next && tries.length < 30) {
+      const able = flight.next.options.filter(({ possible }) => possible);
+      tries.push(able[Math.floor(dice() * able.length)]?.key ?? flight.next.crew);
+      flight = flyMeet(plan, tries);
+    }
+    const good =
+      (!outcome || flight.end?.outcome === outcome) &&
+      (!has || has.split(',').every((key) => flight.sections.some((one) => one.key === key)));
+    if (!good && seed < 9000) continue;
+    said.splice(0, said.length, ...tries);
+    return plan;
   }
 }
 
@@ -52,7 +68,7 @@ gl.shadowMap.enabled = true;
 gl.shadowMap.type = PCFShadowMap;
 gl.shadowMap.autoUpdate = false;
 
-const plan = findPlan();
+const plan = findFlight();
 const noise = createNoise();
 const planet = new Planet(noise, { latitude: 40, longitude: 10 });
 const screen = new Screen();
