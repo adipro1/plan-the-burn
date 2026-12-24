@@ -131,11 +131,12 @@ export class Room {
     const day = MathUtils.smoothstep(height, -0.1, 0.3);
     const low = Math.max(0, 1 - Math.abs(height - 0.06) / 0.2);
     const { outside, dark } = this.#walls.uniforms;
-    (outside?.value as Color)
+    if (!outside || !dark) return;
+    (outside.value as Color)
       .setRGB(0.035, 0.05, 0.1)
       .lerp(new Color(1, 1, 1), day)
       .lerp(new Color(0.95, 0.56, 0.38), low * 0.75);
-    if (dark) dark.value = 1 - MathUtils.smoothstep(height, -0.12, 0.08);
+    dark.value = 1 - MathUtils.smoothstep(height, -0.12, 0.08);
   }
 
   /** What shiny parts mirror. The lamps get back the light that a picture cannot hold. */

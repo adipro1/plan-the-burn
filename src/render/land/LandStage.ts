@@ -551,8 +551,8 @@ export class LandStage {
       this.#meter.clear();
     }
     this.#meter.add(ms, land ? this.#landView() : `launch ${String(this.#shot + 1)}`);
-    const [lowest, highest] = look === 'smooth' ? [0, 2] : look === 'beautiful' ? [3, 4] : [0, 4];
-    this.#detail[land ? 'land' : 'launch'].add(ms, lowest, highest, this.#chip.ms);
+    const [least, most] = look === 'smooth' ? [0, 2] : look === 'beautiful' ? [3, 4] : [0, 4];
+    this.#detail[land ? 'land' : 'launch'].add(ms, least, most, this.#chip.ms);
     // During the launch the detail changes only where the view changes, so nobody sees it happen.
     const shot = land ? -1 : this.#launch.shots.indexOf(this.#launch.shot(flightNow.t).shot);
     if (land || shot !== this.#shot) this.#resize();

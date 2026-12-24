@@ -405,7 +405,7 @@ export class LifeView {
     }
     // Those near the camera come first: they are drawn round.
     const from = ({ at: [x, , z] }: Somebody) => Math.hypot(x - ex, z - ez);
-    this.#guests.show(list.sort((a, b) => from(a) - from(b)));
+    this.#guests.show(list.toSorted((a, b) => from(a) - from(b)));
   }
 
   /** The flight decides how the guests feel. Null means that they go home. */
