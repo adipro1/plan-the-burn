@@ -97,6 +97,7 @@ export function Hunt({
               className="suspect title"
               disabled={guess !== null}
               data-fate={guess === null ? undefined : part === guilty ? 'guilty' : 'free'}
+              data-picked={guess === part || undefined}
               onClick={() => pick(part)}
               data-silent
             >
@@ -145,12 +146,10 @@ function Strip({
   cause: string;
   reading: string;
 }) {
-  const { shaking, value, end, ride } = useMemo(
+  const { shaking, value, end, ride, loud } = useMemo(
     () => draw(launch, report, cause),
     [launch, report, cause],
   );
-  const { ending } = report;
-  const loud = ending !== undefined && isBlast(ending);
   return (
     <div className="clue strip">
       <svg viewBox={`0 0 ${String(WIDE)} 178`} role="img" aria-label={text.strip}>
@@ -198,7 +197,9 @@ const noise = (i: number) => Math.sin(i * 12.9898) * Math.sin(i * 78.233 + 1.3);
 
 function draw(launch: LaunchView, { ending, trouble }: FlightReport, cause: string) {
   const { events } = launch.ascent;
-  const loud = ending !== undefined && isBlast(ending);
+  // Reports of older saves do not say what went wrong first.
+  const loud =
+    ending !== undefined && isBlast(ending) && troubleAt(trouble ?? null, events) < Infinity;
   // The strip ends with the last number that came down.
   const end = loud ? troubleAt(trouble ?? null, events) + 3.4 : events.release;
   const ride = loud ? 1 : RIDE;
@@ -251,6 +252,7 @@ function draw(launch: LaunchView, { ending, trouble }: FlightReport, cause: stri
       return `${i ? 'L' : 'M'}${(share * WIDE).toFixed(1)} ${y.toFixed(1)}`;
     }).join('');
   return {
+    loud,
     end,
     ride: ride * WIDE,
     shaking: line((share, i) => 0.5 + 0.49 * shake(share) * noise(i * 1.7), 420),

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import type { LandStage } from '../../render/land/LandStage.ts';
 import { open } from '../../state/agencyStore.ts';
+import { workshopExtra } from '../../text/screens.ts';
 import { workshopText as text } from '../../text/workshop.ts';
 import { million } from '../format.ts';
 import { useCompany } from '../agency/parts.tsx';
@@ -9,7 +10,6 @@ import { play } from '../agency/effects.ts';
 import { Bench } from './Bench.tsx';
 import { Build } from './Build.tsx';
 import type { InWorkshop } from './place.ts';
-import { Sign } from './pieces.tsx';
 
 const nothing = () => undefined;
 
@@ -32,6 +32,7 @@ export function WorkshopScreen({ stage, what }: { stage: LandStage; what: InWork
     const measure = () => {
       const below = element.querySelector('.ws-bottom');
       const low = below ? window.innerHeight - below.getBoundingClientRect().top : 0;
+      element.style.setProperty('--low', `${String(low)}px`);
       const label = element.querySelector('.ws-label')?.getBoundingClientRect().right ?? 0;
       const part = element.querySelector('.ws-part')?.getBoundingClientRect().left;
       workshop.cover(label, part === undefined ? 0 : window.innerWidth - part, 14, low);
@@ -98,11 +99,10 @@ export function Corner() {
       <button
         type="button"
         aria-label={text.close}
-        title={text.close}
         onClick={() => open(null)}
-        className="round-button"
+        className="side-button"
       >
-        <Sign name="close" />
+        {workshopExtra.leave}
       </button>
     </div>
   );

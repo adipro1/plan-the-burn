@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Face, type Mood } from '../agency/Face.tsx';
 
@@ -11,6 +12,11 @@ const SIGNS = {
   close: 'M5 5l14 14M19 5L5 19',
   left: 'M15 5l-7 7 7 7',
   right: 'M9 5l7 7-7 7',
+  // Who makes a part: a used box, a price tag, a seal.
+  surplus: 'M4 8l8-4 8 4v8.500l-8 4-8-4zM4 8l8 4 8-4M12 12v8.500',
+  budget: 'M4 4h8.500l8 8-8.500 8.500-8-8zM8.500 8.500v.01',
+  premium:
+    'M12 3l2.600 5.700 6.200.7-4.600 4.200 1.300 6.100L12 16.600l-5.500 3.100 1.300-6.100-4.600-4.200 6.200-.7z',
 } as const;
 export type SignName = keyof typeof SIGNS;
 
@@ -19,6 +25,34 @@ export const Sign = ({ name, className = 'size-5' }: { name: SignName; className
     <path d={SIGNS[name]} />
   </svg>
 );
+
+/** A list that scrolls. It fades at an edge as long as there is more behind it. */
+export function Scrolls({ className = '', children }: { className?: string; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState('');
+  useEffect(() => {
+    const element = box.current;
+    if (!element) return undefined;
+    const look = () => {
+      const { scrollTop, clientHeight, scrollHeight } = element;
+      const above = scrollTop > 4 ? 'above ' : '';
+      setMore(above + (scrollTop + clientHeight < scrollHeight - 4 ? 'below' : ''));
+    };
+    const watcher = new ResizeObserver(look);
+    watcher.observe(element);
+    for (const child of element.children) watcher.observe(child);
+    element.addEventListener('scroll', look, { passive: true });
+    return () => {
+      watcher.disconnect();
+      element.removeEventListener('scroll', look);
+    };
+  }, []);
+  return (
+    <div ref={box} className={`scrolls ${className}`} data-more={more}>
+      <div>{children}</div>
+    </div>
+  );
+}
 
 /** One value that a satellite has to keep within a limit. The bar moves when a part snaps on. */
 export function Gauge({

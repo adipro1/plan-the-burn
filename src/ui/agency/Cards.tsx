@@ -5,6 +5,7 @@ import { agencyText, noticeText } from '../../text/agency.ts';
 import { flightText } from '../../text/flight.ts';
 import { MainButton, SideButton } from '../MainButton.tsx';
 import { ChapterEnd } from '../flight/ChapterEnd.tsx';
+import { Patch } from './Patch.tsx';
 import { RescueList } from './RescueList.tsx';
 import { useCompany } from './parts.tsx';
 
@@ -85,13 +86,21 @@ export function LaunchCard({
   const text = agencyText.launch;
   const mission = company.contracts.find((one) => one.id === craft?.contract)?.mission ?? '';
   return (
-    <Card title={text.title}>
-      <p className="mt-2">{flightText.launch.text(mission)}</p>
-      <div className="mt-5 flex gap-3">
-        <MainButton onClick={onWatch}>{text.watch}</MainButton>
-        {/* The first launch is the moment that everything before was for. */}
-        {company.reports.length > 0 && <SideButton onClick={onSkip}>{text.skip}</SideButton>}
+    <dialog
+      open
+      aria-label={text.title}
+      className="guide land-sheet pops m-0 flex items-center gap-5 p-6 text-text"
+    >
+      <Patch mission={mission} size={104} />
+      <div className="min-w-0 flex-1">
+        <h1 className="text-2xl">{text.title}</h1>
+        <p className="mt-1">{flightText.launch.text(mission)}</p>
+        <div className="mt-4 flex gap-3">
+          <MainButton onClick={onWatch}>{text.watch}</MainButton>
+          {/* The first launch is the moment that everything before was for. */}
+          {company.reports.length > 0 && <SideButton onClick={onSkip}>{text.skip}</SideButton>}
+        </div>
       </div>
-    </Card>
+    </dialog>
   );
 }

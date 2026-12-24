@@ -39,6 +39,10 @@ export function JobsSheet() {
   const full = busy >= MOST_CONTRACTS;
   const later = offers.filter((contract) => missing(contract).length > 0);
   const waiting = openJobs(company);
+  // Only the most urgent one is made of gold.
+  const urgent = waiting.toSorted((x, y) => (x.deadline ?? Infinity) - (y.deadline ?? Infinity))[0];
+  // A job that is taken while the list is open gets its patch sewn on.
+  const [known] = useState(() => signed.map(({ id }) => id));
   return (
     <Sheet icon="jobs" title={agencyText.screens.jobs}>
       {signed.length > 0 && (
@@ -49,23 +53,27 @@ export function JobsSheet() {
               const { done, needed } = progress(company, findMission(contract.mission));
               const left = (contract.deadline ?? company.day) - company.day;
               return (
-                <Row key={contract.id}>
+                <Row key={contract.id} fresh={!known.includes(contract.id)}>
                   <div className="flex items-center gap-4">
                     <Patch mission={contract.mission} />
                     <div className="min-w-0 flex-1">
                       <p className="text-lg font-medium">{jobName(contract)}</p>
-                      <p className={left < 0 ? 'text-danger' : 'text-muted'}>
-                        {needed > 1 && `${text.progress(done, needed)}, `}
-                        {text.left(left)}
-                      </p>
+                      <p className={left < 0 ? 'text-danger' : 'text-muted'}>{text.left(left)}</p>
+                      {needed > 1 && (
+                        <p className="text-sm text-muted">{text.progress(done, needed)}</p>
+                      )}
                       {contract.mission === MILESTONE && (
                         <p className="text-sm text-muted">{jobsText.extra}</p>
                       )}
                     </div>
-                    {waiting.includes(contract) ? (
+                    {contract === urgent ? (
                       <MainButton onClick={() => open('craft', { designing: contract.id })}>
                         {text.design}
                       </MainButton>
+                    ) : waiting.includes(contract) ? (
+                      <Small onClick={() => open('craft', { designing: contract.id })}>
+                        {text.design}
+                      </Small>
                     ) : (
                       <p className="text-muted">{text.working}</p>
                     )}
@@ -177,7 +185,7 @@ function Offer({ contract, full }: { contract: Contract; full: boolean }) {
   return (
     <Row>
       <div className="flex gap-4">
-        <Patch mission={contract.mission} size={72} />
+        <Patch mission={contract.mission} />
         <div className="min-w-0 flex-1">
           <p className="flex justify-between gap-3 text-lg font-medium">
             <span>{name}</span>

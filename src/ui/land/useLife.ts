@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { GROWTH, type Life, lifeOf } from '../../game/company/life.ts';
 import type { Company, Outcome } from '../../game/company/state.ts';
 import type { HallShown } from '../../render/land/HallCraft.ts';
@@ -55,11 +55,17 @@ export function useLife(stage: LandStage | null, company: Company | null, loaded
   useEffect(() => {
     stage?.setSeason(day);
   }, [stage, day]);
+  // Another game begins with a land that shows nothing of the last one.
+  const game = useAgency((s) => s.game);
+  const shown = useRef(game);
+  useEffect(() => {
+    if (!loaded || !stage) return;
+    if (shown.current !== game) stage.reset();
+    shown.current = game;
+    if (life) stage.showLife(life);
+  }, [stage, loaded, life, game]);
   const name = company?.name ?? '';
   const patches = life?.patches.join(' ') ?? '';
-  useEffect(() => {
-    if (loaded && life) stage?.showLife(life);
-  }, [stage, loaded, life]);
   useEffect(() => {
     let old = false;
     if (loaded && name)
@@ -85,7 +91,9 @@ export function useLife(stage: LandStage | null, company: Company | null, loaded
     };
     feel();
     const timers: ReturnType<typeof setTimeout>[] = [];
-    const later = (ms: number, act: () => void) => timers.push(setTimeout(act, ms));
+    // Nothing of this party is left when the player goes to another game meanwhile.
+    const later = (ms: number, act: () => void) =>
+      timers.push(setTimeout(() => useAgency.getState().game === game && act(), ms));
     const party = (outcome: Outcome) => {
       const won = outcome !== 'lost';
       stage.celebrate(won ? 'win' : 'loss');
@@ -115,5 +123,5 @@ export function useLife(stage: LandStage | null, company: Company | null, loaded
       stopAgency();
       timers.forEach(clearTimeout);
     };
-  }, [stage, loaded]);
+  }, [stage, loaded, game]);
 }

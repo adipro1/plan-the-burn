@@ -4,11 +4,12 @@ import { priceOf, supplierOf, SUPPLIERS } from '../../game/company/shop.ts';
 import type { Draft, Supplier } from '../../game/company/state.ts';
 import { partText, supplierText } from '../../text/agency.ts';
 import { originText } from '../../text/crew.ts';
+import { workshopExtra } from '../../text/screens.ts';
 import { workshopText } from '../../text/workshop.ts';
 import { kg, million, watts } from '../format.ts';
 import { SideButton } from '../MainButton.tsx';
 import { useCompany } from '../agency/parts.tsx';
-import { Sign } from './pieces.tsx';
+import { Scrolls, Sign } from './pieces.tsx';
 import { weightOf } from './Tray.tsx';
 
 const text = workshopText.part;
@@ -17,6 +18,7 @@ const text = workshopText.part;
 export function PartPanel({
   draft,
   spot,
+  pictures,
   onSupplier,
   onAll,
   onOff,
@@ -24,6 +26,7 @@ export function PartPanel({
 }: {
   draft: Draft;
   spot: string;
+  pictures: ReadonlyMap<string, string>;
   onSupplier: (supplier: Supplier) => void;
   onAll: () => void;
   onOff: () => void;
@@ -42,43 +45,57 @@ export function PartPanel({
   if (part?.makes) facts.push([text.makes, watts(part.makes)]);
   if (part?.stores) facts.push([text.stores, `${String(part.stores)} Wh`]);
   if (body) facts.push([text.carries, kg(body.limit)]);
+  const picture = pictures.get(key);
   return (
     <section key={key} className="ws-part land-sheet drawer" aria-label={name}>
       <header>
+        {picture && <img src={picture} alt="" />}
         <h2 className="text-lg">{name}</h2>
-        <button type="button" aria-label={text.done} onClick={onClose} className="round-button">
+        <button
+          type="button"
+          aria-label={workshopExtra.done}
+          title={workshopExtra.done}
+          onClick={onClose}
+          className="round-button"
+        >
           <Sign name="close" className="size-4" />
         </button>
       </header>
-      <p className="text-muted">{about}</p>
-      <p className="mt-2">{facts.map(([fact, value]) => `${fact} ${value}`).join(', ')}</p>
-      {stored ? (
-        <p className="mt-4">{text.stored}</p>
-      ) : (
-        <fieldset className="ws-suppliers">
-          <legend>{text.from}</legend>
-          {(Object.keys(SUPPLIERS) as Supplier[]).map((supplier) => {
-            const { days, faults } = SUPPLIERS[supplier];
-            return (
-              <label key={supplier}>
-                <input
-                  type="radio"
-                  name="supplier"
-                  checked={now === supplier}
-                  onChange={() => onSupplier(supplier)}
-                />
-                <b>{supplierText(supplier).name}</b>
-                <b>{million(priceOf(key, supplier))}</b>
-                <span data-risk={faults > 1.1 ? 'high' : faults < 0.9 ? 'low' : undefined}>
-                  {workshopText.risk(faults)}
-                </span>
-                <span>{workshopText.days(days)}</span>
-              </label>
-            );
-          })}
-          {now === 'surplus' && <p className="mt-2 text-muted">{originText(key)}</p>}
-        </fieldset>
-      )}
+      <Scrolls>
+        {stored ? (
+          <p>{text.stored}</p>
+        ) : (
+          <fieldset className="ws-suppliers">
+            <legend>{text.from}</legend>
+            {(Object.keys(SUPPLIERS) as Supplier[]).map((supplier) => {
+              const { days, faults } = SUPPLIERS[supplier];
+              return (
+                <label key={supplier} data-supplier={supplier}>
+                  <input
+                    type="radio"
+                    name="supplier"
+                    checked={now === supplier}
+                    onChange={() => onSupplier(supplier)}
+                  />
+                  <span className="ws-maker">
+                    <b>{supplierText(supplier).name}</b>
+                    <small data-risk={faults > 1.1 ? 'high' : faults < 0.9 ? 'low' : undefined}>
+                      {workshopText.risk(faults)}
+                    </small>
+                  </span>
+                  <span>{workshopText.days(days)}</span>
+                  <b>{million(priceOf(key, supplier))}</b>
+                </label>
+              );
+            })}
+          </fieldset>
+        )}
+        {now === 'surplus' && !stored && <p className="mt-2">{originText(key)}</p>}
+        <p className="mt-3 text-sm">
+          {facts.map(([fact, value]) => `${fact} ${value}`).join(', ')}
+        </p>
+        <p className="mt-1 text-sm text-muted">{about}</p>
+      </Scrolls>
       <footer>
         {spot !== 'body' && <SideButton onClick={onOff}>{text.off}</SideButton>}
         {!stored && (

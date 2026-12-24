@@ -128,8 +128,13 @@ export interface Game {
   readonly curve: readonly number[];
 }
 
-/** One game, from the first day to the milestone. */
-export function playGame(style: Style, difficulty: Difficulty, seed: number): Game {
+/** One game, from the first day to the milestone. `see` gets the agency after every step. */
+export function playGame(
+  style: Style,
+  difficulty: Difficulty,
+  seed: number,
+  see?: (company: Company) => void,
+): Game {
   let company = startCompany('Test', difficulty, seed);
   let firstLaunch = LAST_DAY;
   let lowestMoney = company.money;
@@ -156,6 +161,7 @@ export function playGame(style: Style, difficulty: Difficulty, seed: number): Ga
     company = play(company, company.day + 5);
     lowestMoney = Math.min(lowestMoney, company.money);
     if (company.reports.length === 1) firstLaunch = Math.min(firstLaunch, company.day);
+    see?.(company);
     while (company.day >= (curve.length + 1) * 90) curve.push(company.money);
   }
 

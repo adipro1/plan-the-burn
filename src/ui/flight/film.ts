@@ -31,24 +31,44 @@ function fateOf(plan: FlightPlan | null, report: FlightReport): Fate {
 
 /** Works out the flight and brings the rocket to the pad. */
 export function watch(stage: LandStage): void {
-  const next = beginFlight(true);
-  if (!next) return;
-  const report = next.reports.at(-1);
-  const craft = next.crafts.find((one) => one.id === report?.craft);
-  const design = next.designs.find((one) => one.id === craft?.design);
-  const contract = next.contracts.find((one) => one.id === craft?.contract);
-  if (!design || !contract || !report) return endFlight();
-  const { altitude, deltaV, cargo } = findMission(contract.mission);
+  const flight = begin();
+  if (!flight) return;
+  const { next, report, craft, design, cargo, payload, height } = flight;
   useLand.setState({ outcome: report.outcome, asking: false, flightMood: 'waiting' });
   stage.prepare(
-    massOf(design, cargo),
-    deltaV === null ? Math.min(altitude, HIGHEST_DROP) : DROP_FOR_ENGINES,
-    [design.body, ...Object.values(design.parts), ...(craft?.pink ? ['pink'] : [])],
+    payload,
+    height,
+    [design.body, ...Object.values(design.parts), ...(craft.pink ? ['pink'] : [])],
     cargo !== undefined,
     fateOf(planOf(next, report), report),
     // The first launch is the lesson. Later ones have a day of their own, by their number.
     next.reports.length > 1 ? (next.reports.length * 0.618034) % 1 : null,
   );
+}
+
+/** Goes straight to the result. The climb is worked out all the same: the hunt shows its data. */
+export function tell(stage: LandStage): void {
+  const flight = begin();
+  if (!flight) return;
+  stage.figure(flight.payload, flight.height);
+  endFlight();
+}
+
+function begin() {
+  const next = beginFlight(true);
+  if (!next) return null;
+  const report = next.reports.at(-1);
+  const craft = next.crafts.find((one) => one.id === report?.craft);
+  const design = next.designs.find((one) => one.id === craft?.design);
+  const contract = next.contracts.find((one) => one.id === craft?.contract);
+  if (!craft || !design || !contract || !report) {
+    endFlight();
+    return null;
+  }
+  const { altitude, deltaV, cargo } = findMission(contract.mission);
+  const payload = massOf(design, cargo);
+  const height = deltaV === null ? Math.min(altitude, HIGHEST_DROP) : DROP_FOR_ENGINES;
+  return { next, report, craft, design, cargo, payload, height };
 }
 
 /** Saves an answer and lets the film go on with what comes of it. */

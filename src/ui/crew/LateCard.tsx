@@ -40,7 +40,7 @@ export function LateCard({ job, notice }: { job: Contract; notice: Notice }) {
       <div className="min-w-0 flex-1">
         <h1 className="text-2xl">{text.title(clientName(job.client))}</h1>
         <p className="mt-1">{text.text(jobName(job))}</p>
-        <div className="mt-5 grid grid-cols-2 items-start gap-4">
+        <div className="late-answers">
           <div>
             <MainButton onClick={() => answer(doIt(extend(job.id)))}>
               {text.later(LATER.days)}

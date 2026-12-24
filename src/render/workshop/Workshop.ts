@@ -357,7 +357,10 @@ export class Workshop {
     this.#hand.set((x / width) * 2 - 1, 1 - (y / height) * 2);
     const seat = this.screenOf(held.spot, held.key);
     const reach = height * (held.spot === 'panels' || held.spot === 'body' ? 0.27 : 0.19);
-    this.#near = Math.hypot(seat.x - x, seat.y - y) < reach;
+    // Every part has only one place, so it may be dropped anywhere on the satellite.
+    const middle = this.screenOf('body', '');
+    const on = Math.hypot((middle.x - x) / 1.35, middle.y - y) < height * 0.3;
+    this.#near = on || Math.hypot(seat.x - x, seat.y - y) < reach;
     return this.#near;
   }
 

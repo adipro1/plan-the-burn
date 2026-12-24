@@ -80,6 +80,9 @@
     width 0.5s var(--bounce),
     background-color 0.2s;
 }
+.ws-gauge[data-state='good'] .ws-bar > div {
+  background: var(--go);
+}
 .ws-gauge[data-state='bad'] .ws-value,
 .ws-gauge[data-state='bad'] .ws-sign {
   color: var(--alarm);
@@ -109,10 +112,14 @@
   right: 16px;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 16px;
   height: 56px;
   padding: 0 8px 0 18px;
   color: var(--mist);
+}
+.ws-corner .side-button {
+  min-height: 40px;
+  padding: 0 16px;
 }
 .ws-corner b {
   margin-left: 6px;
@@ -120,49 +127,91 @@
   font-size: 18px;
 }
 
-/* The chosen part. */
+/* The chosen part. Its head and its buttons stay, and what is between them can scroll. */
 .ws-part {
   position: absolute;
   top: 84px;
   right: 16px;
-  width: 300px;
-  max-height: calc(100dvh - 84px - 236px);
-  padding: 12px 16px 14px;
-  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  width: 320px;
+  max-height: calc(100dvh - 96px - var(--low, 236px));
 }
-.ws-part header,
+.ws-part header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 8px 6px 16px;
+}
+.ws-part header img {
+  width: 48px;
+  height: 36px;
+  object-fit: contain;
+  filter: brightness(1.45);
+}
+.ws-part h2 {
+  flex: 1;
+  line-height: 1.2;
+}
+.ws-part .scrolls {
+  padding: 0 16px;
+}
+.ws-part .scrolls > div {
+  padding-bottom: 10px;
+}
 .ws-part footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  min-height: 60px;
+  padding: 8px 16px 10px;
+  border-radius: 0 0 14px 14px;
+  background: var(--night-2);
 }
-.ws-part header .round-button {
-  margin: -4px -8px -4px 0;
+.scrolls {
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
 }
-.ws-part footer {
-  margin-top: 12px;
+/* Where it fades there is more. */
+.scrolls[data-more='below'] {
+  mask-image: linear-gradient(to top, transparent, #000 30px);
 }
-.ws-suppliers {
-  display: grid;
-  gap: 5px;
-  margin-top: 10px;
+.scrolls[data-more='above '] {
+  mask-image: linear-gradient(to bottom, transparent, #000 30px);
+}
+.scrolls[data-more='above below'] {
+  mask-image: linear-gradient(transparent, #000 30px calc(100% - 30px), transparent);
 }
 .ws-suppliers legend {
-  margin-bottom: 6px;
-  font-weight: 650;
+  margin-bottom: 5px;
+  color: var(--mist);
+  font-size: 13px;
+  font-weight: 600;
 }
 .ws-suppliers label {
+  position: relative;
   display: grid;
-  grid-template-columns: 1fr auto;
-  padding: 4px 12px 5px;
+  grid-template-columns: 1fr 58px 64px;
+  align-items: center;
+  min-height: 44px;
+  margin: 0 -8px;
+  padding: 3px 8px;
   border-radius: 8px;
-  line-height: 1.3;
-  background: var(--night-2);
+  line-height: 1.2;
   cursor: pointer;
   transition: background-color 0.12s;
 }
+.ws-suppliers label > span + span,
+.ws-suppliers label > b {
+  text-align: right;
+}
+.ws-suppliers label > span + span {
+  color: var(--mist);
+  font-size: 14px;
+}
 .ws-suppliers label:hover {
-  background: var(--night-3);
+  background: var(--night-2);
 }
 .ws-suppliers label:has(:checked) {
   background: var(--night-3);
@@ -176,15 +225,59 @@
   position: absolute;
   opacity: 0;
 }
-.ws-suppliers span {
+.ws-maker b,
+.ws-maker small {
+  display: block;
+}
+.ws-suppliers small {
   color: var(--mist);
-  font-size: 13px;
+  font-size: 12.5px;
+  font-weight: 500;
 }
 .ws-suppliers [data-risk='high'] {
-  color: var(--alarm);
+  color: #ff8d80;
 }
 .ws-suppliers [data-risk='low'] {
   color: var(--go);
+}
+/* Who made it, on the card and on the satellite. */
+[data-supplier='surplus'] {
+  --maker: #ff8d80;
+}
+[data-supplier='budget'] {
+  --maker: #ffcf5a;
+}
+[data-supplier='premium'] {
+  --maker: var(--go);
+}
+.ws-maker-mark {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--maker);
+  font-weight: 650;
+}
+.ws > .ws-makers {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.ws-makers > span {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+.ws-makers > span > span {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin: -14px;
+  border-radius: 50%;
+  color: var(--maker);
+  background: var(--night);
+  box-shadow: 0 0 0 2px var(--maker);
+  animation: pops 0.3s var(--bounce);
 }
 .ws-link {
   min-height: 32px;
@@ -249,36 +342,48 @@
   width: 100%;
 }
 
-/* The tray. */
+/* The tray. Its signs stand beside the cards, never on them. */
 .ws-tray {
-  position: relative;
+  display: flex;
   flex: 1;
+  align-items: center;
+  gap: 6px;
   min-width: 0;
 }
 .ws-tray > button {
-  position: absolute;
-  z-index: 1;
-  top: 50%;
   display: grid;
+  flex: none;
   place-items: center;
   width: 32px;
-  height: 56px;
-  translate: 0 -50%;
+  height: 64px;
   border-radius: 8px;
   color: var(--white);
   background: var(--night-3);
-  box-shadow: 0 0 0 6px var(--night);
+  transition:
+    opacity 0.15s,
+    background-color 0.12s;
 }
-.ws-tray > button:first-child {
-  left: 0;
-}
-.ws-tray > button:last-child {
-  right: 0;
-}
-.ws-tray > button:hover {
+.ws-tray > button:hover:not(:disabled) {
   background: #365580;
 }
+.ws-tray > button:active:not(:disabled) {
+  translate: 0 2px;
+}
+.ws-tray > button:disabled {
+  opacity: 0.35;
+}
+.ws-tray ul[data-more='right'] {
+  mask-image: linear-gradient(to left, transparent, #000 28px);
+}
+.ws-tray ul[data-more='left'] {
+  mask-image: linear-gradient(to right, transparent, #000 28px);
+}
+.ws-tray ul[data-more='left right'] {
+  mask-image: linear-gradient(to right, transparent, #000 28px calc(100% - 28px), transparent);
+}
 .ws-tray ul {
+  flex: 1;
+  min-width: 0;
   display: flex;
   gap: 8px;
   padding: 8px 4px 4px;
@@ -335,7 +440,7 @@
 }
 .ws-card:disabled {
   cursor: default;
-  opacity: 0.45;
+  opacity: 0.72;
 }
 .ws-card[data-on] {
   background: rgb(26 44 71 / 0.5);
@@ -343,7 +448,7 @@
   cursor: pointer;
 }
 .ws-card[data-on] img {
-  opacity: 0.4;
+  opacity: 0.7;
 }
 .ws-card[data-chosen] {
   box-shadow: inset 0 0 0 2px var(--sky);
@@ -665,5 +770,28 @@
   }
   .ws-label {
     width: 240px;
+  }
+}
+/* All four makers are in sight at once: name and risk stand in one line. */
+@media (max-height: 700px) {
+  .ws-part header {
+    padding-top: 6px;
+    padding-bottom: 2px;
+  }
+  .ws-suppliers legend {
+    margin-bottom: 2px;
+  }
+  .ws-suppliers label {
+    min-height: 34px;
+  }
+  .ws-maker {
+    display: flex;
+    align-items: baseline;
+    gap: 7px;
+    white-space: nowrap;
+  }
+  .ws-part footer {
+    min-height: 52px;
+    padding-block: 6px 8px;
   }
 }

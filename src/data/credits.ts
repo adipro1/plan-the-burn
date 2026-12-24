@@ -65,6 +65,14 @@ export const CREDITS: readonly Credit[] = [
     links: [{ label: 'Source', url: 'https://github.com/Omnibus-Type/Archivo' }],
   },
   {
+    what: 'Fonts of the newspaper',
+    who: 'Old Standard by Alexey Kryukov, and UnifrakturMaguntia by j. ‘mach’ wust, under the SIL Open Font License. Made smaller for the game, and the second one renamed as the licence asks.',
+    links: [
+      { label: 'Old Standard', url: 'https://github.com/akryukov/oldstand' },
+      { label: 'UnifrakturMaguntia', url: 'https://unifraktur.sourceforge.net/maguntia.html' },
+    ],
+  },
+  {
     what: 'Tools',
     who: 'React, Three.js, React Three Fiber, Zustand and Tailwind CSS, all under the MIT License.',
     links: [],

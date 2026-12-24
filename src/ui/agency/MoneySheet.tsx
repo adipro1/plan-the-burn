@@ -1,67 +1,84 @@
-import { fixedCosts, forecast, monthlyIncome, rescueOptions } from '../../game/company/money.ts';
+import { fixedCosts, monthlyIncome, rescueOptions } from '../../game/company/money.ts';
 import type { MoneyKind } from '../../game/company/state.ts';
 import { agencyText, missionText } from '../../text/agency.ts';
-import { million } from '../format.ts';
+import { moneyText as words } from '../../text/screens.ts';
+import { million, pay } from '../format.ts';
+import { MoneyCurve } from './MoneyCurve.tsx';
+import { Patch } from './Patch.tsx';
 import { RescueList } from './RescueList.tsx';
-import { Facts, Heading, Row, Sheet, useCompany } from './parts.tsx';
+import { Heading, Sheet, useCompany } from './parts.tsx';
 
 const text = agencyText.money;
 const DAYS = 90;
 
 export function MoneySheet() {
   const company = useCompany();
-  const months = forecast(company).filter((_, i) => i === 0 || i === 2 || i === 5);
+  const [income, costs] = [monthlyIncome(company), fixedCosts(company)];
   const sums = new Map<MoneyKind, number>();
   for (const { day, kind, amount } of company.bookings)
     if (day >= company.day - DAYS) sums.set(kind, (sums.get(kind) ?? 0) + amount);
-  const lines = [...sums].toSorted(([, x], [, y]) => y - x);
+  const lines = [...sums].filter(([, sum]) => sum !== 0).toSorted(([, x], [, y]) => y - x);
+  const month: Line[] = [
+    { name: words.comes, amount: income },
+    { name: words.goes, amount: -costs },
+  ];
   return (
     <Sheet icon="money" title={agencyText.screens.money}>
-      <Facts
-        list={[
-          [
-            text.now,
-            <span key="now" className="text-2xl">
-              {million(company.money)}
-            </span>,
-          ],
-          [text.income, million(monthlyIncome(company))],
-          [text.fixed, million(-fixedCosts(company))],
-        ]}
-      />
+      <p className="flex items-baseline justify-between">
+        <span className="text-muted">{text.now}</span>
+        <strong className="title text-3xl">{million(company.money)}</strong>
+      </p>
       {!company.rescue && rescueOptions(company).length > 0 && (
         <>
-          <p className="mt-6 mb-3">{text.help}</p>
+          <p className="mt-4 mb-3">{text.help}</p>
           <RescueList />
         </>
       )}
-      <Heading>{text.forecast}</Heading>
-      <Facts
-        list={months.map(({ day, money }) => [
-          text.after(Math.max(1, Math.round((day - company.day) / 30))),
-          <span key={day} className={money < 0 ? 'text-danger' : ''}>
-            {million(money)}
-          </span>,
-        ])}
-      />
-      {lines.length > 0 && (
-        <>
-          <Heading>{text.last}</Heading>
-          <Facts list={lines.map(([kind, sum]) => [text.kinds[kind] ?? kind, million(sum)])} />
-        </>
+      <Heading>{words.curve}</Heading>
+      <MoneyCurve company={company} />
+      <Heading>{words.month}</Heading>
+      <Flow lines={month} />
+      <Heading>{words.last}</Heading>
+      {lines.length === 0 ? (
+        <p className="text-muted">{words.quiet}</p>
+      ) : (
+        <Flow lines={lines.map(([kind, amount]) => ({ name: text.kinds[kind] ?? kind, amount }))} />
       )}
       <Heading>{text.satellites}</Heading>
       {company.satellites.length === 0 && <p className="text-muted">{text.noSatellites}</p>}
-      <ul>
+      <ul className="grid gap-2">
         {company.satellites.map((one) => (
-          <Row key={one.id}>
-            <p className="flex justify-between gap-4">
-              <span>{missionText(one.mission).name}</span>
-              <span>{agencyText.bar.month(million(one.income))}</span>
-            </p>
-          </Row>
+          <li key={one.id} className="flex items-center gap-3">
+            <Patch mission={one.mission} size={34} />
+            <span className="flex-1">{missionText(one.mission).name}</span>
+            <span className="font-semibold">{agencyText.bar.month(pay(one.income))}</span>
+          </li>
         ))}
       </ul>
     </Sheet>
+  );
+}
+
+interface Line {
+  readonly name: string;
+  /** M. Costs are negative. */
+  readonly amount: number;
+}
+
+/** What comes in and what goes out, all bars in the same measure. */
+function Flow({ lines }: { lines: readonly Line[] }) {
+  const most = Math.max(...lines.map(({ amount }) => Math.abs(amount)), 0.01);
+  return (
+    <ul className="flow">
+      {lines.map(({ name, amount }) => (
+        <li key={name} data-in={amount > 0 || undefined}>
+          <span>{name}</span>
+          <span className="flow-bar" aria-hidden="true">
+            <span style={{ width: `${String((Math.abs(amount) / most) * 100)}%` }} />
+          </span>
+          <b>{pay(amount)}</b>
+        </li>
+      ))}
+    </ul>
   );
 }

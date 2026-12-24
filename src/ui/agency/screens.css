@@ -1,0 +1,269 @@
+/* The screens of the agency: what is not already in styles.css. */
+
+/* One of a few: the pieces lie side by side in a groove. */
+.choices {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 10px;
+  background: rgb(5 12 24 / 0.45);
+}
+.choices label {
+  position: relative;
+  flex: 1;
+  padding: 9px 8px;
+  border-radius: 7px;
+  color: var(--mist);
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+  transition:
+    color 0.12s,
+    background-color 0.12s;
+}
+.choices label:hover {
+  color: var(--white);
+}
+.choices label:has(:checked) {
+  color: var(--white);
+  background: var(--night-3);
+}
+.choices input,
+.option input {
+  position: absolute;
+  opacity: 0;
+}
+.choices label:has(:focus-visible),
+.option:has(:focus-visible) {
+  outline: 3px solid var(--sky);
+  outline-offset: 2px;
+}
+.option {
+  position: relative;
+  display: block;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--night-2);
+  cursor: pointer;
+}
+.option:hover {
+  background: var(--night-3);
+}
+.option:has(:checked) {
+  box-shadow: inset 0 0 0 2px var(--foil);
+}
+.option span {
+  display: block;
+  color: var(--mist);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+/* Patches are cloth: they move a little when a hand comes near. */
+.card .patch {
+  transition: rotate 0.25s var(--bounce);
+}
+.card:hover .patch {
+  rotate: -5deg;
+}
+/* A new job: the card lands, and the needle goes once around its patch. */
+@property --seam {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 360deg;
+}
+.card[data-fresh] {
+  animation: pops 0.36s var(--bounce);
+}
+.card[data-fresh] .patch {
+  mask-image: conic-gradient(#000 var(--seam), rgb(0 0 0 / 0.16) 0);
+  animation: seam 0.9s 0.2s ease-in-out backwards;
+}
+@keyframes seam {
+  from {
+    --seam: 0deg;
+  }
+}
+
+/* Research: windows on a thread that leads to the patch of the great job. */
+.thread {
+  position: relative;
+}
+.idea,
+.thread-end {
+  position: relative;
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  min-height: 96px;
+}
+/* The piece of thread from one window to the next. */
+.thread .idea::before {
+  content: '';
+  position: absolute;
+  top: calc(50% + 40px);
+  left: 36px;
+  height: calc(100% - 76px);
+  border-left: 4px dashed var(--night-3);
+}
+.thread .idea[data-state='known']::before {
+  border-left-color: var(--foil);
+}
+.thread-loose .idea::before {
+  content: none;
+}
+.thread-loose .idea {
+  min-height: 88px;
+}
+.idea-window {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 76px;
+  height: 76px;
+}
+.idea-window > svg {
+  position: absolute;
+  inset: 0;
+  rotate: -90deg;
+}
+.idea-window circle {
+  fill: var(--night-2);
+  stroke: var(--night-3);
+  stroke-width: 6;
+}
+.idea-window circle + circle {
+  fill: none;
+  stroke: var(--sky);
+}
+.idea[data-state='known'] circle + circle {
+  stroke: var(--foil);
+}
+.idea-window img {
+  position: relative;
+  width: 58px;
+  height: 50px;
+  object-fit: contain;
+  filter: brightness(1.45);
+}
+.idea[data-state='open'] .idea-window img {
+  opacity: 0.85;
+}
+.idea-known {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  color: #241500;
+  background: var(--foil);
+  box-shadow: 0 0 0 3px var(--night);
+}
+.idea-known .ws-sign {
+  stroke-width: 3.5;
+}
+.idea-side {
+  display: grid;
+  justify-items: end;
+  gap: 8px;
+}
+.idea-jobs {
+  display: flex;
+  gap: 4px;
+}
+.thread-end {
+  grid-template-columns: 92px minmax(0, 1fr);
+  margin-left: -8px;
+  padding-top: 6px;
+}
+.thread-end[data-state='open'] > svg {
+  opacity: 0.55;
+}
+
+/* Money. */
+.curve svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+  cursor: crosshair;
+}
+.curve path {
+  fill: none;
+  stroke-linejoin: round;
+}
+.curve-zero {
+  stroke: var(--night-3);
+  stroke-width: 1.5;
+}
+.curve .curve-area {
+  fill: rgb(92 192 255 / 0.12);
+}
+.curve-past {
+  stroke: var(--sky);
+  stroke-width: 2.5;
+}
+.curve-coming {
+  stroke: var(--sky);
+  stroke-width: 2.5;
+  stroke-dasharray: 6 5;
+}
+.curve-gone {
+  stroke: var(--alarm);
+}
+.curve-line {
+  stroke: var(--mist);
+  stroke-width: 1;
+}
+.curve-today {
+  fill: var(--foil);
+  stroke: var(--night);
+  stroke-width: 2.5;
+}
+.curve text {
+  fill: var(--mist);
+  font-size: 12.5px;
+}
+.curve .curve-now {
+  fill: var(--foil);
+  font-weight: 650;
+}
+.curve .curve-value {
+  fill: var(--white);
+  font-size: 13.5px;
+  font-weight: 650;
+}
+.curve figcaption {
+  margin-top: 4px;
+  font-size: 14px;
+}
+.flow {
+  display: grid;
+  gap: 7px;
+}
+.flow li {
+  display: grid;
+  grid-template-columns: 138px 1fr 62px;
+  align-items: center;
+  gap: 12px;
+}
+.flow b {
+  text-align: right;
+  font-weight: 650;
+}
+.flow-bar {
+  height: 12px;
+}
+.flow-bar > span {
+  display: block;
+  min-width: 3px;
+  height: 100%;
+  border-radius: 0 4px 4px 0;
+  background: #ff8d80;
+}
+.flow li[data-in] .flow-bar > span {
+  background: var(--go);
+}

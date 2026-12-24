@@ -4,7 +4,7 @@ import { flyNext, nextFlight, play, startCompany } from '../game/company/company
 import { act } from '../game/company/engine.ts';
 import type { Change } from '../game/company/engine.ts';
 import { answerTrouble, prepareFlight } from '../game/company/flightPlan.ts';
-import { readSave, writeSave } from '../game/company/save.ts';
+import { writeSave } from '../game/company/save.ts';
 import { lessonOf, nextStep } from '../game/company/guide.ts';
 import type {
   BuildingKind,
@@ -14,6 +14,19 @@ import type {
   Notice,
 } from '../game/company/state.ts';
 import { useLand } from './landStore.ts';
+import {
+  claim,
+  isOurs,
+  keyOf,
+  latestSlot,
+  readSlot,
+  type Slot,
+  SLOTS,
+  takeOverOldGame,
+  writeAbout,
+  writeSlot,
+  type Written,
+} from './slots.ts';
 
 export type Screen =
   'jobs' | 'craft' | 'people' | 'research' | 'store' | 'money' | 'settings' | 'build';
@@ -22,13 +35,26 @@ export type Speed = 4 | 12;
 const LESSON_SPEED = 7;
 /** The game is saved at most this often while time runs, ms. Writing takes a moment each time. */
 const SAVE_REST = 2000;
-const KEY = 'field-to-orbit';
+/** How often it is written down when a game was last played, ms. */
+const TOUCH_REST = 60_000;
+/** Remembers in this tab what is being played, so that loading the page again goes on with it. */
+const PLAYING = 'field-to-orbit/playing';
+/** This page, among others that may have the same game open. */
+const TAB = crypto.randomUUID?.() ?? String(Math.random());
+
+/** The pages of the title screen. While one is open, no game runs. */
+export type TitlePage = 'home' | 'new' | 'saves' | 'settings';
 
 interface AgencyState {
-  /** Null until the player has started a game. */
+  /** The agency on the land. Behind the title it is the one that was played last. */
   company: Company | null;
-  /** A save was there but could not be read. */
-  broken: boolean;
+  title: TitlePage | null;
+  /** Where the game is saved, or where a new one will be. */
+  slot: Slot | null;
+  /** Goes up whenever another game comes onto the land. */
+  game: number;
+  /** Whether saving works. `elsewhere`: the same game was opened in another tab. */
+  saving: Written | 'elsewhere';
   /** The last notice that the player has seen. */
   seen: number;
   speed: Speed;
@@ -53,7 +79,10 @@ interface AgencyState {
 
 export const useAgency = create<AgencyState>()(() => ({
   company: null,
-  broken: false,
+  title: 'home',
+  slot: null,
+  game: 0,
+  saving: 'ok',
   seen: 0,
   speed: 4,
   running: false,
@@ -68,40 +97,123 @@ export const useAgency = create<AgencyState>()(() => ({
   result: null,
 }));
 
-const read = () => {
-  try {
-    return localStorage.getItem(KEY);
-  } catch {
-    // Some browsers forbid storage. The game then works without saving.
-    return null;
-  }
+const session = {
+  read: () => {
+    try {
+      return SLOTS.find((slot) => String(slot) === sessionStorage.getItem(PLAYING)) ?? null;
+    } catch {
+      return null;
+    }
+  },
+  write: (slot: Slot | null) => {
+    try {
+      if (slot === null) sessionStorage.removeItem(PLAYING);
+      else sessionStorage.setItem(PLAYING, String(slot));
+    } catch {
+      // Then the page starts with its title again.
+    }
+  },
 };
-const write = (text: string | null) => {
-  try {
-    if (text === null) localStorage.removeItem(KEY);
-    else localStorage.setItem(KEY, text);
-  } catch {
-    // As above.
-  }
+/** Some browsers throw as soon as storage is mentioned. The slots deal with one that does. */
+const refuse = (): never => {
+  throw new Error('No storage.');
 };
+export const shelf = (() => {
+  try {
+    return localStorage;
+  } catch {
+    return { getItem: refuse, setItem: refuse, removeItem: refuse };
+  }
+})();
 
+/** Whoever loads the page again in the middle of a game goes on with it. Everybody else gets the title. */
 export function loadAgency(): void {
-  const text = read();
-  const stored = readSave(text);
-  if (stored) {
-    const { company, seen } = stored;
-    const flight = nextFlight(company);
-    // Whoever left on the evening before a launch comes back to it.
-    const launchDay = flight && company.day + 1 >= flight.day ? flight.craft : null;
-    useAgency.setState({ company, seen, launchDay });
-  } else useAgency.setState({ broken: text !== null });
+  takeOverOldGame(shelf);
+  const slot = session.read();
+  if (slot === null || !playSlot(slot)) showTitle('home');
 }
 
+const nothing = () => {
+  const { speed, game } = useAgency.getState();
+  return { ...useAgency.getInitialState(), speed, game: game + 1 };
+};
+
+/** Shows the title over the land of the agency that was played last. */
+export function showTitle(title: TitlePage, into: Slot | null = null): void {
+  const { title: before, slot } = useAgency.getState();
+  if (before === null) {
+    flush();
+    if (slot !== null && mayWrite()) touch(slot);
+  }
+  playing = null;
+  session.write(null);
+  // A new agency begins in an empty field.
+  const latest = title === 'new' ? null : latestSlot(shelf);
+  const state = latest === null ? null : readSlot(shelf, latest);
+  const company = state?.kind === 'game' ? state.save.company : null;
+  const known = useAgency.getState();
+  // The land behind the title is not built anew when only the page changes.
+  if (known.title !== null && JSON.stringify(known.company) === JSON.stringify(company))
+    useAgency.setState({ title, slot: into ?? latest });
+  else useAgency.setState({ ...nothing(), title, company, slot: into ?? latest });
+}
+
+/** Goes on with a saved game. False if there is none that can be read. */
+export function playSlot(slot: Slot): boolean {
+  const state = readSlot(shelf, slot);
+  if (state.kind !== 'game') return false;
+  const { company, seen } = state.save;
+  const flight = nextFlight(company);
+  // Whoever left on the evening before a launch comes back to it.
+  const launchDay = flight && company.day + 1 >= flight.day ? flight.craft : null;
+  const known = useAgency.getState();
+  // The land that already stands behind the title just goes on.
+  const game =
+    known.title !== null && JSON.stringify(known.company) === JSON.stringify(company)
+      ? known.game
+      : known.game + 1;
+  useAgency.setState({ ...nothing(), game, title: null, slot, company, seen, launchDay });
+  begin(slot);
+  return true;
+}
+
+/** The slot that this page has open, and whether the browser could write that down. */
+let playing: { readonly slot: Slot; readonly claimed: boolean } | null = null;
+
+function begin(slot: Slot): void {
+  const claimed = claim(shelf, slot, TAB);
+  playing = { slot, claimed: claimed === 'ok' };
+  useAgency.setState({ saving: claimed });
+  session.write(slot);
+  touch(slot);
+}
+
+/** Whether the game still belongs to this page. The one that opened it last has it. */
+function mayWrite(): boolean {
+  if (!playing) return false;
+  if (!playing.claimed || isOurs(shelf, playing.slot, TAB)) return true;
+  if (useAgency.getState().saving !== 'elsewhere')
+    useAgency.setState({ saving: 'elsewhere', running: false });
+  return false;
+}
+window.addEventListener('storage', ({ key }) => {
+  if (playing && (key === null || key === keyOf(playing.slot, 'tab'))) mayWrite();
+});
+
 function save(): void {
-  const { company, seen } = useAgency.getState();
-  if (company) write(writeSave({ company, seen }));
+  const { company, seen, saving } = useAgency.getState();
   saved = performance.now();
   unsaved = false;
+  if (!company || !playing || !mayWrite()) return;
+  const written = writeSlot(shelf, playing.slot, writeSave({ company, seen }), company.day);
+  if (written !== saving) useAgency.setState({ saving: written });
+  if (saved - touched > TOUCH_REST) touch(playing.slot);
+}
+
+let touched = 0;
+function touch(slot: Slot): void {
+  touched = performance.now();
+  writeAbout(shelf, slot, { played: Date.now() });
 }
 
 let saved = 0;
@@ -116,20 +228,40 @@ function flush(): void {
 }
 window.addEventListener('pagehide', flush);
 
-export function newAgency(name: string, difficulty: Difficulty): void {
-  const seed = crypto.getRandomValues(new Uint32Array(1))[0] ?? 1;
-  const company = startCompany(name, difficulty, seed);
-  useAgency.setState({ company, seen: company.nextId, broken: false, screen: null });
-  save();
+/** A small picture of the land, for the list of saved games. */
+export function keepPicture(picture: string): void {
+  if (playing && mayWrite()) writeAbout(shelf, playing.slot, { picture });
 }
 
-export function forgetAgency(): void {
-  write(null);
-  useAgency.setState({
-    ...useAgency.getInitialState(),
-    speed: useAgency.getState().speed,
-  });
+/** The game as it is now, for a file. It also works when the browser cannot save. */
+export function gameAsText(): string | null {
+  const { company, seen } = useAgency.getState();
+  return company && writeSave({ company, seen });
 }
+
+/** Starts a game in an empty slot. */
+export function newAgency(name: string, difficulty: Difficulty): void {
+  const { slot } = useAgency.getState();
+  const free = slot !== null && readSlot(shelf, slot).kind === 'empty' ? slot : freeSlot();
+  if (free === null) return showTitle('saves');
+  const seed = crypto.getRandomValues(new Uint32Array(1))[0] ?? 1;
+  const company = startCompany(name, difficulty, seed);
+  useAgency.setState({
+    ...nothing(),
+    title: null,
+    slot: free,
+    company,
+    seen: company.nextId,
+  });
+  begin(free);
+  save();
+  return undefined;
+}
+
+export const latestSlotNow = (): Slot | null => latestSlot(shelf);
+
+export const freeSlot = (): Slot | null =>
+  SLOTS.find((slot) => readSlot(shelf, slot).kind === 'empty') ?? null;
 
 /** Does something if the rules allow it. Otherwise the reason is shown. */
 export function doIt(change: Change): boolean {
@@ -204,6 +336,8 @@ export function open(screen: Screen | null, more: Partial<AgencyState> = {}): vo
 export function isRunning(state: AgencyState): boolean {
   return (
     state.company !== null &&
+    state.title === null &&
+    state.saving !== 'elsewhere' &&
     (lessonOf(state.company) ? isWaiting(state.company) : state.running) &&
     !state.company.rescue &&
     state.screen === null &&

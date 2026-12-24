@@ -5,6 +5,7 @@ import type { Step } from '../../game/company/guide.ts';
 import { open, useAgency } from '../../state/agencyStore.ts';
 import { agencyText as text, refusalText, stepText } from '../../text/agency.ts';
 import { MainButton } from '../MainButton.tsx';
+import { Scrolls } from '../workshop/pieces.tsx';
 import { Icon, type IconName } from './Icon.tsx';
 
 /** The company, for screens that are only there while a game runs. */
@@ -53,19 +54,24 @@ export function Sheet({
   icon,
   wide = false,
   foot,
+  onClose = () => open(null),
+  className = 'absolute top-[84px] right-4 max-h-[calc(100dvh-100px)]',
   children,
 }: {
   title: string;
   icon?: IconName;
   wide?: boolean;
   foot?: ReactNode;
+  onClose?: () => void;
+  /** Where it lies. It is only as high as what it shows. */
+  className?: string;
   children: ReactNode;
 }) {
   const why = useAgency((s) => s.why);
   return (
     <section
       aria-label={title}
-      className={`land-sheet drawer absolute top-[84px] right-4 bottom-4 flex flex-col overflow-hidden ${wide ? 'w-[940px]' : 'w-[440px]'} max-w-[calc(100vw-32px)]`}
+      className={`land-sheet drawer flex flex-col overflow-hidden ${className} ${wide ? 'w-[940px]' : 'w-[440px]'} max-w-[calc(100vw-32px)]`}
     >
       <header className="flex items-center gap-3 px-5 pt-4 pb-3">
         {icon && <Icon name={icon} className="size-8 text-foil" />}
@@ -74,7 +80,7 @@ export function Sheet({
           type="button"
           aria-label={text.close}
           title={text.close}
-          onClick={() => open(null)}
+          onClick={onClose}
           className="round-button -mr-2"
         >
           <svg
@@ -86,7 +92,9 @@ export function Sheet({
           </svg>
         </button>
       </header>
-      <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5">{children}</div>
+      <Scrolls className="flex-auto px-5">
+        <div className="pb-5">{children}</div>
+      </Scrolls>
       {why && (
         <p role="alert" className="bg-danger px-5 py-3 font-medium text-panel">
           {refusalText(why)}
@@ -106,8 +114,12 @@ export function Heading({ children }: { children: ReactNode }) {
 }
 
 /** One entry of a list lies on the panel as a card. */
-export function Row({ children }: { children: ReactNode }) {
-  return <li className="card mb-2">{children}</li>;
+export function Row({ fresh = false, children }: { fresh?: boolean; children: ReactNode }) {
+  return (
+    <li className="card mb-2" data-fresh={fresh || undefined}>
+      {children}
+    </li>
+  );
 }
 
 /** What is needed seldom stays folded away. */

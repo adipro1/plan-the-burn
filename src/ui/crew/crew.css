@@ -1,14 +1,27 @@
 /* The people of the agency: what they say, how they disagree, and who wants to join. */
 
-/* Two people, one thing between them. */
-.agency .scene {
+/* The land gets dark while two people wait for an answer. The money above stays readable. */
+.scene-dim {
   position: absolute;
   inset: 0;
   z-index: 5;
-  width: min(880px, calc(100vw - 32px));
-  height: fit-content;
-  max-height: calc(100dvh - 24px);
-  margin: auto;
+  display: grid;
+  place-items: center;
+  padding: 84px 16px 16px;
+  background: rgb(6 13 24 / 0.6);
+  animation: dims 0.3s ease-out;
+}
+@keyframes dims {
+  from {
+    opacity: 0;
+  }
+}
+/* Two people, one thing between them. */
+.agency .scene {
+  position: relative;
+  width: min(880px, 100%);
+  max-height: calc(100dvh - 100px);
+  margin: 0;
   padding: 0;
   overflow: hidden auto;
   color: var(--white);
@@ -190,6 +203,56 @@
   color: #ff8d80;
 }
 
+@media (max-height: 740px) {
+  .scene-title {
+    padding-block: 12px 10px;
+  }
+  .scene-title h1 {
+    font-size: 22px;
+  }
+  .scene-side {
+    grid-template-rows: auto 148px 1fr;
+  }
+  .scene-words {
+    min-height: 0;
+    margin-top: 14px;
+    padding-block: 9px 10px;
+    font-size: 16px;
+  }
+  .scene-face {
+    width: 140px;
+  }
+  .scene-prop {
+    top: auto;
+    bottom: calc(100% - 268px);
+    width: 104px;
+    height: 104px;
+  }
+  .scene-prop svg {
+    width: 70px;
+  }
+  .scene-choice {
+    padding-block: 12px 14px;
+  }
+  .choice-button {
+    min-height: 46px;
+  }
+  .outlook {
+    margin-top: 10px;
+  }
+}
+/* Two answers to a client, side by side and equally large. */
+.late-answers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-top: 20px;
+}
+.agency .late-answers button {
+  width: 100%;
+  min-height: 48px;
+}
+
 /* How it turned out. */
 .agency .told {
   position: absolute;
@@ -280,6 +343,20 @@
   left: -14px;
   border: 8px solid transparent;
   border-right-color: #fff;
+}
+
+/* In a narrow window the menu reaches under it. */
+@media (max-width: 1200px) {
+  .bubble {
+    bottom: 108px;
+  }
+}
+/* Beside a question there is no room for it, so it moves up under the money. */
+@media (max-width: 1290px) {
+  .agency:has(.guide) .bubble {
+    top: 84px;
+    bottom: auto;
+  }
 }
 
 /* Somebody who wants to join. */

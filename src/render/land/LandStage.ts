@@ -337,6 +337,21 @@ export class LandStage {
   }
   #life: Life = NOTHING;
 
+  /** Another agency comes: nothing of the last one stays, neither its things nor its party. */
+  reset(): void {
+    this.#party = null;
+    this.#morning = false;
+    this.#dim = 0;
+    const { life } = this.#world;
+    life?.setParty(null);
+    life?.clearGuests();
+    this.showLife(NOTHING);
+    this.#hour = useLand.getState().hour;
+    useLand.setState({ flightMood: null, news: null });
+  }
+  /** Called once, right after the land was drawn, while the canvas still holds the picture. */
+  photo: ((canvas: HTMLCanvasElement) => void) | null = null;
+
   /**
    * Fifteen seconds of joy or sorrow, as soon as the land can be seen. It never holds the player
    * up: every button works, and whoever moves the view keeps it.
@@ -471,6 +486,10 @@ export class LandStage {
       flightNow.t = HOLD;
       useLand.setState({ mode: 'ready', place: null, caption: null });
     });
+  }
+  /** Only works out a flight that nobody watches, for the pages that tell about it. */
+  figure(payload: number, altitude: number): void {
+    this.#launch.plan(payload, altitude);
   }
   go(): void {
     this.#meter.clear();
@@ -656,7 +675,7 @@ export class LandStage {
     const shift = 1 - Math.exp(-seconds * 6);
     shifted.right += (this.#covered.right - shifted.right) * shift;
     shifted.below += (this.#covered.below - shifted.below) * shift;
-    if (shifted.right > 0.5 || shifted.below > 0.5)
+    if (Math.abs(shifted.right) > 0.5 || shifted.below > 0.5)
       camera.setViewOffset(
         this.#width,
         this.#height,
@@ -687,6 +706,9 @@ export class LandStage {
     this.#screen.begin(gl, false);
     gl.render(this.#world.scene, camera);
     this.#screen.end(gl);
+    const { photo } = this;
+    this.photo = null;
+    photo?.(gl.domElement);
     this.#follow();
   }
 
