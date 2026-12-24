@@ -9,7 +9,7 @@ import {
 import { NEIGHBOURS, PLOT_ORDER } from '../../data/company/buildings.ts';
 import { LAND, PLOTS } from '../../data/land.ts';
 import { landText } from '../../text/land.ts';
-import { Ahead, type Steps, finish } from './Ahead.ts';
+import { type Ahead, type Steps, finish } from './Ahead.ts';
 import { Farewell } from './Farewell.ts';
 import { letGo } from './Kit.ts';
 import type { Somebody } from './LifePeople.ts';
@@ -50,7 +50,7 @@ export class Sale {
   };
   /** The board with its posts, which turns when the land is sold. */
   readonly #sign = new Group();
-  readonly #ahead = new Ahead();
+  readonly #ahead: Ahead;
   readonly #ready = new Map<number, Prepared>();
   #here: Prepared | null = null;
   #view: SaleView | null = null;
@@ -59,8 +59,9 @@ export class Sale {
   /** Whoever stands at the gate. */
   owner: Somebody | null = null;
 
-  constructor(height: (x: number, z: number) => number) {
+  constructor(height: (x: number, z: number) => number, ahead: Ahead) {
     this.#height = height;
+    this.#ahead = ahead;
     this.#words = {
       waits: words(landText.sign.waits, false),
       ready: words(landText.sign.ready, true),
@@ -201,12 +202,10 @@ export class Sale {
     return true;
   }
 
-  /** `quiet` is how long the preparation may take in this picture, ms. Returns whether anything has changed. */
-  update(time: number, quiet: number): boolean {
+  /** Returns whether anything has changed. */
+  update(time: number): boolean {
     if (this.#farewell) return this.#farewell.update(time) ? false : this.end();
     if (this.#here) this.#here.flock?.update(time);
-    if (!this.#ahead.busy) return false;
-    this.#ahead.run(quiet);
     return this.#wanted !== null && this.#ready.has(this.#wanted.plot) && this.#settle();
   }
 }

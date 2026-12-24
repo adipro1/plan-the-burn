@@ -40,6 +40,8 @@ export interface Life {
   readonly wreck: boolean;
   /** Where people are at work right now. */
   readonly work: {
+    /** Parts for a satellite are on their way. */
+    readonly parts: boolean;
     readonly hall: boolean;
     readonly tests: boolean;
     readonly lab: boolean;
@@ -89,6 +91,7 @@ export function lifeOf(company: Company): Life {
     ),
     wreck: losses > 0,
     work: {
+      parts: crafts.some(({ stage }) => stage === 'parts'),
       hall: crafts.some(({ stage }) => stage === 'assembly'),
       tests: crafts.some(({ stage }) => stage === 'testing'),
       lab: company.research.length > 0,

@@ -84,7 +84,7 @@ class Field {
   }
 }
 
-function fence(field: Field): void {
+function* fence(field: Field): Steps {
   const { kit, ground } = field;
   const run = (from: readonly [number, number], to: readonly [number, number]) => {
     const long = Math.hypot(to[0] - from[0], to[1] - from[1]);
@@ -108,8 +108,14 @@ function fence(field: Field): void {
   kit.at(0, 0);
   run([-RIGHT, FRONT], [-GATE, FRONT]);
   run([GATE, FRONT], [RIGHT, FRONT]);
+  field.gather();
+  yield;
   run([-RIGHT, FRONT], [-RIGHT, -FRONT]);
+  field.gather();
+  yield;
   run([RIGHT, FRONT], [RIGHT, -FRONT]);
+  field.gather();
+  yield;
   run([-RIGHT, -FRONT], [RIGHT, -FRONT]);
   field.piece();
   // The gate stands open a little.
@@ -560,7 +566,7 @@ export interface NeighbourLand {
 /** The fenced land of the neighbour who owns this plot, in steps of a thousandth of a second or so. */
 export function* neighbourLand(plot: number, ground: Ground): Steps<NeighbourLand> {
   const field = new Field(ground);
-  fence(field);
+  yield* fence(field);
   yield;
   field.piece();
   yield;

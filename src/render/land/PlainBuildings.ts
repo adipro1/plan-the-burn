@@ -2,7 +2,9 @@ import { BoxGeometry, type Mesh, PlaneGeometry, SphereGeometry } from 'three';
 import type { BuildingKind } from '../../game/company/state.ts';
 import { Kit, type Spot } from './Kit.ts';
 import { hallMore, officeMore } from './Extensions.ts';
-import { jib, jibAt, works } from './Works.ts';
+import { type Steps } from './Ahead.ts';
+import { WORK_STEPS, jib, jibAt, mast, works } from './Works.ts';
+import { detail } from './far.ts';
 import { mark, observatory, panels, roofThings, roundGlass, solar } from './Walls.ts';
 
 /**
@@ -727,6 +729,8 @@ const MODELS: Readonly<Partial<Record<BuildingKind, Maker>>> = {
   station,
 };
 
+/** The head of the crane beside a new building, around the middle of its plot, m. */
+const SITE_CRANE = [19.5, 21, 3] as const;
 /** How many pictures of growth a building site has. */
 export const STAGES = 5;
 
@@ -750,6 +754,7 @@ function site(stage: number): Kit {
   // Walls follow once the frame stands.
   if (stage > 3) kit.box([0, 0.2, -2], [w - 0.2, floor * 1.9, d - 0.2], 'concrete', { open: 0.7 });
   if (stage > 4) kit.windows(-10, 10, 1, 5.05, 1.6).windows(-10, 10, 4, 5.05, 1.6);
+  if (stage > 1) mast(kit, SITE_CRANE[0], SITE_CRANE[2], SITE_CRANE[1]);
   // What lies around.
   for (const [x, z] of [
     [-14, 8],
@@ -792,13 +797,38 @@ export function extension(kind: 'hall' | 'office', level: number): Mesh | null {
 }
 
 /** The builders' things around a finished building that grows, and the turning part of the crane. */
-export function worksOf(kind: BuildingKind, level: number): { site: Mesh; jib: Mesh } {
-  const yard = once(`works ${kind} ${String(level)}`, () => works(kind, level));
+export function worksOf(
+  kind: BuildingKind,
+  level: number,
+  step: number = WORK_STEPS,
+): { site: Mesh; jib: Mesh | null } {
+  const yard = once(`works ${kind} ${String(level)} ${String(step)}`, () =>
+    works(kind, level, step),
+  );
+  return { site: yard, jib: jibOn(jibAt(kind, level, step)) };
+}
+
+function jibOn(at: Spot | null): Mesh | null {
+  if (!at) return null;
   const turning = once('jib', jib);
   // It turns all the time, and shadows are drawn only when something has changed.
   turning.castShadow = false;
-  turning.position.set(...jibAt(kind, level));
-  return { site: yard, jib: turning };
+  turning.position.set(...at);
+  return turning;
+}
+/** The crane beside a new building, as soon as there is one. */
+export const siteJib = (stage: number): Mesh | null => jibOn(stage > 1 ? SITE_CRANE : null);
+
+/** Makes the pictures of the works, and what the builders will have finished, before it is seen. */
+export function* prepareLevel(kind: BuildingKind, level: number): Steps {
+  for (let step = 1; level > 1 && step <= WORK_STEPS; step++) {
+    worksOf(kind, level - 1, step);
+    yield;
+  }
+  const own = kind === 'hall' || kind === 'office';
+  const model = own ? extension(kind, level) : plainBuilding(kind, level);
+  yield;
+  if (model) yield* detail.prepare(model.geometry);
 }
 
 /** A piece of a building that moves, placed around the middle of its plot. */

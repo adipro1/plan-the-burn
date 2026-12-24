@@ -112,7 +112,7 @@ const SPARK_VERTEX = /* glsl */ `
       if (lot.x < 0.02) {
         cover = flicker * weld.w;
         color = vec3(1.4, 2.0, 3.2);
-        gl_Position = facing(weld.xyz, vec2(1.5));
+        gl_Position = facing(weld.xyz, vec2(max(1.5, 0.009 * distance(weld.xyz, cameraPosition))));
       } else {
         float s = fract(lifeTime * 2.2 + lot.y);
         float a = lot.z * 6.2831853;

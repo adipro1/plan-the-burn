@@ -532,6 +532,15 @@ export function runClock(): () => void {
   return () => clearInterval(timer);
 }
 
+/** Which picture of the works at a finished building the land shows, from 1 to 4. */
+export function worksStep(company: Company, plot: number): number {
+  const building = company.buildings.find((one) => one.plot === plot);
+  if (!building?.works) return 1;
+  const { days } = BUILDINGS[building.kind][building.works.level];
+  const left = Math.max(0, building.works.ready - company.day);
+  return Math.min(4, 1 + Math.floor((1 - left / days) * 4));
+}
+
 /** Pictures of a building site, from 1 to 5, as the works go on. */
 export function siteStage(company: Company, plot: number): number {
   const building = company.buildings.find((one) => one.plot === plot);

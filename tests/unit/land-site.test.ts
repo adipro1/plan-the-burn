@@ -3,7 +3,13 @@ import { describe, expect, it } from 'vitest';
 import type { Life } from '../../src/game/company/life.ts';
 import { type PlotView, Site } from '../../src/render/land/Site.ts';
 
-const WORK: Life['work'] = { hall: false, tests: false, lab: false, warehouse: false };
+const WORK: Life['work'] = {
+  parts: false,
+  hall: false,
+  tests: false,
+  lab: false,
+  warehouse: false,
+};
 const thing = () => new Mesh(new BoxGeometry(), new MeshBasicMaterial());
 const makeSite = () => new Site({ hall: thing(), office: thing(), yard: new Group() }, thing());
 

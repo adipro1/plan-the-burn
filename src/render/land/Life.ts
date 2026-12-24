@@ -74,7 +74,7 @@ export const EVERYTHING: Life = {
   bicycles: 2,
   guests: 40,
   wreck: true,
-  work: { hall: true, tests: true, lab: true, warehouse: true },
+  work: { hall: true, tests: true, lab: true, warehouse: true, parts: true },
   mood: 1,
 };
 /** Before anybody has come. */
@@ -88,7 +88,7 @@ export const NOTHING: Life = {
   bicycles: 0,
   guests: 0,
   wreck: false,
-  work: { hall: false, tests: false, lab: false, warehouse: false },
+  work: { hall: false, tests: false, lab: false, warehouse: false, parts: false },
 };
 
 export class LifeView {
@@ -327,6 +327,11 @@ export class LifeView {
       const [px, pz] = PLOTS[plot] ?? [0, 0];
       if (kind === 'hall' && life.work.hall && !this.#party) {
         add(px + 7.4, pz + 17.8, 0.2, 'work');
+        // The others hold things, look at plans and give directions to the forklift.
+        add(px - 5.6, pz + 17.4, 0.5, 'point');
+        add(px - 4.4, pz + 18.1, 2.9, 'work');
+        add(px - 1.6, pz + 13.2, 1.8, 'work');
+        add(px + 2.3, pz + 12.6, 2.6, 'work');
         this.#weld.splice(0, 4, px + 8.35, FLOOR + 1.02, pz + 17.9, 1);
       }
       if (kind === 'tests') {

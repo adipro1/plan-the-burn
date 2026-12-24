@@ -685,6 +685,8 @@ export class LandStage {
     if (rests) {
       // The first pictures afterwards say nothing about the land itself.
       this.#clearAt = now + 1000;
+      // The best moment to prepare what comes next.
+      this.#world.prepare(6);
       return;
     }
     if (this.workshop.on) {

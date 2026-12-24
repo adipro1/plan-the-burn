@@ -25,6 +25,7 @@ import {
   type MovingPart,
   movingPart,
   plainBuilding,
+  siteJib,
   worksOf,
 } from './PlainBuildings.ts';
 
@@ -36,6 +37,8 @@ export interface PlotView {
   readonly stage: number;
   /** The builders make a finished building larger. */
   readonly larger?: boolean;
+  /** How far they are with it: the number of a picture, from 1 to `WORK_STEPS`. */
+  readonly step?: number;
 }
 
 /** The plot that the next neighbour could sell. `ready` once they would. */
@@ -70,7 +73,7 @@ export class Site {
   readonly #more: Record<keyof typeof HOME, Group>;
   /** Doors and machines, with how far each has come, from 0 to 1. */
   #moving: { part: MovingPart; plot: number; share: number }[] = [];
-  #cranes: Mesh[] = [];
+  #cranes: { jib: Mesh; plot: number }[] = [];
   /** By plot: the new part of a building that has just been finished, and since when, s. */
   #fresh = new Map<number, { part: Object3D; since: number }>();
   /** The plot whose building has grown with the last change, or null. */
@@ -185,15 +188,15 @@ export class Site {
       }),
     );
     this.#mark(plots.filter(({ kind }) => kind === null).map(({ plot }) => plot));
-    for (const { plot, kind, level, stage, larger } of plots) {
+    for (const { plot, kind, level, stage, larger, step } of plots) {
       const place = PLOTS[plot];
       if (!kind || !place) continue;
       const y = this.height(plot);
       if (larger && level > 0) {
-        const { site, jib } = worksOf(kind, level);
+        const { site, jib } = worksOf(kind, level, step);
         site.position.set(place[0], y, place[1]);
-        site.add(jib);
-        this.#cranes.push(jib);
+        if (jib) site.add(jib);
+        if (jib) this.#cranes.push({ jib, plot });
         this.#plain.add(site);
         detail.add(site);
       }
@@ -224,6 +227,11 @@ export class Site {
             plainBuilding(kind === 'hall' ? 'warehouse' : 'lab', level));
       if (!model) continue;
       model.position.set(place[0], y, place[1]);
+      const crane = level > 0 ? null : siteJib(stage);
+      if (crane) {
+        model.add(crane);
+        this.#cranes.push({ jib: crane, plot });
+      }
       const part = level > 0 ? movingPart(kind) : null;
       if (part) {
         model.add(part.mesh);
@@ -240,9 +248,9 @@ export class Site {
   /** Doors open and machines run while somebody works.  */
   update(time: number, seconds: number, work: Life['work']): void {
     // Cranes swing to and fro with long rests, each at its own time.
-    this.#cranes.forEach((jib, i) => {
-      jib.rotation.y = -0.5 + i + 1.5 * Math.sin(time * 0.11 + i * 2 + 0.6 * Math.sin(time * 0.23));
-    });
+    for (const { jib, plot: i } of this.#cranes)
+      jib.rotation.y =
+        -0.5 + (i % 3) + 1.5 * Math.sin(time * 0.19 + i * 2 + 0.6 * Math.sin(time * 0.31));
     this.#settle(time);
     for (const one of this.#moving) {
       const { mesh, rest, kind } = one.part;

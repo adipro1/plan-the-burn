@@ -15,7 +15,7 @@ import { loadLandBuildings } from './Buildings.ts';
 import { PLOTS } from '../../data/land.ts';
 import { createGround, groundHeights } from './Ground.ts';
 import type { Life } from '../../game/company/life.ts';
-import { LifeView, cutCars } from './Life.ts';
+import { LifeView, type Workplace, cutCars } from './Life.ts';
 import { Bay } from './Bay.ts';
 import { seasonOf } from './season.ts';
 import { Movers } from './Movers.ts';
@@ -23,6 +23,8 @@ import { type Meadow, createPlants } from './Plants.ts';
 import { detail } from './far.ts';
 import { HallCraft, type HallShown, clearStand } from './HallCraft.ts';
 import { Placing } from './Placing.ts';
+import { Ahead } from './Ahead.ts';
+import { prepareLevel } from './PlainBuildings.ts';
 import { type PlotView, type SaleView, Site } from './Site.ts';
 import { Sale } from './Sale.ts';
 import { worksPlace } from './Works.ts';
@@ -112,7 +114,7 @@ export class World {
       if (part instanceof Mesh) detail.add(part);
     });
     const height = groundHeights(grid);
-    this.sale = new Sale(height);
+    this.sale = new Sale(height, this.#ahead);
     this.life = new LifeView({
       height,
       cars: shapes,
@@ -196,9 +198,12 @@ export class World {
   /** Another game comes: what it shows is not news. */
   forget(): void {
     if (this.sale?.end()) this.#saleChanged();
+    this.#another = true;
     this.#site?.forget();
     this.life?.settleDust();
   }
+
+  #another = true;
 
   /** Puts the player's buildings on their plots. */
   showPlots(plots: readonly PlotView[]): void {
@@ -209,6 +214,8 @@ export class World {
       this.#saleChanged();
     if (!site?.show(plots)) return;
     this.#plots = plots;
+    for (const { kind, level, stage, larger } of plots)
+      if (kind && (larger || stage > 0)) this.#ahead.add(prepareLevel(kind, level + 1));
     this.life?.setChimneys(site.chimneys);
     if (this.#living) this.showLife(this.#living);
     const grown = site.finished;
@@ -227,13 +234,18 @@ export class World {
 
   /** Shows how the agency is doing: what has come to the land, and who works where. */
   showLife(life: Life): void {
+    // Parts have been ordered, so somebody brings them. In a game that was just opened nobody does.
+    if (life.work.parts && this.#living?.work.parts === false && !this.#another)
+      this.#movers?.deliver();
     this.#living = life;
     this.life?.show(
       life,
-      this.#plots.flatMap(({ kind, plot, level, larger }) =>
-        kind && level > 0
-          ? [{ kind, plot, ...(larger && { works: worksPlace(kind, level).yard }) }]
-          : [],
+      this.#plots.flatMap(({ kind, plot, level, larger }): Workplace[] =>
+        !kind
+          ? []
+          : level > 0
+            ? [{ kind, plot, ...(larger && { works: worksPlace(kind, level).yard }) }]
+            : [{ kind: 'site', plot, works: SITE_YARD }],
       ),
     );
   }
@@ -258,10 +270,18 @@ export class World {
     this.life?.setNeighbour({ ...owner, act: 'walk' });
   }
 
-  #leave(time: number, quiet: number): void {
+  /** Models that will be needed soon, made in quiet moments. */
+  readonly #ahead = new Ahead();
+  /** Goes on with them for about so long, ms. */
+  prepare(quiet: number): void {
+    // Not while everybody watches the sheep.
+    if (this.leaving === null) this.#ahead.run(quiet);
+  }
+
+  #leave(time: number): void {
     const { sale } = this;
     if (!sale) return;
-    if (sale.update(time, quiet)) this.#saleChanged();
+    if (sale.update(time)) this.#saleChanged();
     const { leaving: plot } = this;
     if (plot === null) return;
     const farewell = sale.leaving;
@@ -316,10 +336,12 @@ export class World {
     const seconds = Math.min(0.1, Math.max(0, time - this.#last));
     this.#last = time;
     if (this.land.visible) {
-      this.#movers?.update(time, eye);
+      this.#another = false;
+      this.#movers?.update(time, eye, seconds, this.#living?.work.hall ?? false);
       this.bay.update(time);
       if (this.#living) this.#site?.update(time, seconds, this.#living.work);
-      this.#leave(time, Math.max(2.5, seconds * 150));
+      this.prepare(Math.max(2.5, seconds * 150));
+      this.#leave(time);
       this.life?.update(time, seconds, this.against);
       if (this.#site?.settled) {
         this.#site.settled = false;
@@ -429,6 +451,8 @@ function shineOfLamps(part: Object3D): void {
   if (material instanceof MeshBasicMaterial && material.color.r > 1) addGlow(material);
 }
 
+/** Where people work in front of a new building, around the middle of its plot, m. */
+const SITE_YARD = [1, 10.4] as const;
 /** The colour of the land as a whole. */
 const GROUND = new Color(0.17, 0.155, 0.115);
 const BOUNCE = new Color();
