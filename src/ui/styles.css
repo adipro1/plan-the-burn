@@ -745,17 +745,12 @@
 .dock[data-beside] {
   left: calc((100% - 456px) / 2);
 }
+/* A wide screen leaves too little room beside it, so it ends above the dock. */
 .dock[data-beside='wide'] {
-  left: calc((100% - 956px) / 2);
+  left: 50%;
 }
-/* A wide screen leaves no room beside it, so it ends above the dock. */
-@media (max-width: 1720px) {
-  .dock[data-beside='wide'] {
-    left: 50%;
-  }
-  .sheet-wide.sheet-wide {
-    max-height: calc(100dvh / var(--big) - 84px - 110px);
-  }
+.sheet-wide.sheet-wide {
+  max-height: calc(100dvh / var(--big) - 84px - 110px);
 }
 .dock-button {
   position: relative;

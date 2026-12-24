@@ -79,7 +79,7 @@ export function WallSheet({ stage }: { stage: LandStage }) {
                 mission={missionOfReport(company, report)}
               />
             ))}
-            {Array.from({ length: ALBUM - photos.length }, (_, i) => (
+            {Array.from({ length: Math.max(0, 3 - photos.length) }, (_, i) => (
               <li key={i} data-open aria-hidden="true">
                 <span className="wall-blank" />
               </li>

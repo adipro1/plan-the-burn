@@ -5,22 +5,22 @@
 :root {
   --big: 1;
 }
-@media (min-width: 1580px) and (min-height: 780px) {
+@media (min-width: 1580px) and (min-height: 860px) {
   :root {
     --big: 1.1;
   }
 }
-@media (min-width: 1800px) and (min-height: 880px) {
+@media (min-width: 1800px) and (min-height: 920px) {
   :root {
-    --big: 1.25;
+    --big: 1.2;
   }
 }
-@media (min-width: 2300px) and (min-height: 1150px) {
+@media (min-width: 2300px) and (min-height: 1180px) {
   :root {
     --big: 1.5;
   }
 }
-@media (min-width: 3000px) and (min-height: 1500px) {
+@media (min-width: 3000px) and (min-height: 1560px) {
   :root {
     --big: 2;
   }
