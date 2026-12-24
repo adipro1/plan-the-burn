@@ -99,7 +99,7 @@ export function GoalReached({ company, goal }: { company: Company; goal: Chapter
 const FLIGHT = 950;
 
 /** The patch on its way from the card to the label. It waits until the land can be seen again. */
-function Flying({ company }: { company: Company }) {
+function Flying() {
   const { goal, from } = useCarry();
   const ready = useLand((s) => s.mode === 'land' && !s.dark);
   const box = useRef<HTMLDivElement>(null);
@@ -134,7 +134,7 @@ function Flying({ company }: { company: Company }) {
       drop();
     };
     return () => flight.cancel();
-  }, [away, ready, from, company.name]);
+  }, [away, ready, from]);
   if (away) return null;
   const { left, top, size } = from;
   return createPortal(
@@ -189,7 +189,7 @@ function isFree(): boolean {
  * never waits for the player and nothing has to be closed. What to show follows from the game
  * before and after, so nothing about it is saved.
  */
-export function JourneyMoments({ company: shown }: { company: Company }) {
+export function JourneyMoments() {
   const [moment, setMoment] = useState<Moment | null>(null);
   useEffect(() => {
     const { company, game } = useAgency.getState();
@@ -266,7 +266,7 @@ export function JourneyMoments({ company: shown }: { company: Company }) {
   }, []);
   return (
     <>
-      <Flying company={shown} />
+      <Flying />
       {moment && (
         <div className="journey-moment" aria-live="polite">
           <JourneyCloth />

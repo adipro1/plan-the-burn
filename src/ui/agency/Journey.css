@@ -216,7 +216,10 @@
 .goal-reached p span {
   color: var(--mist);
 }
+/* It lies outside the page, whose panels are enlarged, so it brings its own thread. */
 .journey-flying {
+  --foil: #ffb71b;
+  --white: #f4f7fb;
   position: fixed;
   z-index: 6;
   pointer-events: none;

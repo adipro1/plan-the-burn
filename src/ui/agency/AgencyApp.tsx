@@ -158,7 +158,7 @@ export function AgencyApp() {
       {playing && (
         <>
           {mode === 'land' && <Land stage={stage} company={company} />}
-          <JourneyMoments company={company} />
+          <JourneyMoments />
           {mode === 'ready' && !dark && <Ready stage={stage} />}
           {mode === 'launch' && <FlightNumbers stage={stage} />}
           {mode === 'done' && !dark && <Result stage={stage} flown />}
