@@ -290,6 +290,7 @@ function Marks({ room }: { room: MeetRoom }) {
       b.hidden = !now.aims;
       if (now.marked) Object.assign(a.style, { left, top });
       if (now.aims) {
+        b.style.setProperty('--middle', `${(now.middle * 100).toFixed(2)}%`);
         Object.assign(c.style, { left, top });
         c.style.setProperty('--ring', `${Math.min(80, now.ring * 200).toFixed(2)}cqh`);
       }
@@ -422,7 +423,7 @@ function Question({
                   <span className="trouble-gauge" aria-hidden="true">
                     <span style={{ width: `${String(chance * 100)}%` }} data-low={chance < 0.5} />
                   </span>
-                  {text.chance(who.short, percent(chance))}
+                  {text.chance(who.short, percent(Math.round(chance * 100) / 100))}
                 </span>
               )}
             </button>

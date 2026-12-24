@@ -64,6 +64,8 @@ export interface MeetNow {
   ring: number;
   /** Where the other craft is on the page, 0 to 1, and if it is so far away that it needs a mark. */
   markX: number;
+  /** The middle of what the camera sees, from the upper edge. It moves up while a card is open. */
+  middle: number;
   markY: number;
   marked: boolean;
   /** They hang together. */
@@ -102,6 +104,7 @@ export class MeetRoom implements Room {
     aims: false,
     ring: 0,
     markX: 0.5,
+    middle: 0.5,
     markY: 0.5,
     marked: false,
     joined: false,
@@ -127,6 +130,7 @@ export class MeetRoom implements Room {
   readonly #near = new PointLight(0xffe0b0, 0, 14, 1.6);
   /** Both craft once they hang together, turning around the place where they touch. */
   readonly #pair = new Group();
+  readonly #kit: MeetKit;
   readonly #chaser: Craft;
   readonly #target: Craft;
   /** The pieces that were there before, with the target. */
@@ -172,6 +176,7 @@ export class MeetRoom implements Room {
     this.#space = space;
     this.#plan = plan;
     this.#flight = flight;
+    this.#kit = kit;
     this.#chaser = craft.chaser;
     this.#target = craft.target;
     this.#reach = craft.reach;
@@ -187,7 +192,8 @@ export class MeetRoom implements Room {
     this.#cord = new Mesh(new BoxGeometry(1, 0.012, 0.012), kit.material('craft paint'));
     paintWhite(this.#cord);
     this.#cord.visible = false;
-    if (this.#net) scene.add(this.#net.mesh);
+    if (this.#net) this.#pair.add(this.#net.mesh);
+    this.#pair.add(this.#cord);
     // What breaks off: a bent plate, or paint in round drops.
     this.#chip = new Mesh(new BoxGeometry(0.62, 0.025, 0.4), kit.material('silver foil'));
     paintWhite(this.#chip);
@@ -219,7 +225,6 @@ export class MeetRoom implements Room {
     this.#streak = Array.from({ length: 26 }, (_, i) => shine(i < 4 ? 0xfff2d8 : 0xff9a4a));
     for (const one of this.#streak) one.visible = false;
     scene.add(
-      this.#cord,
       this.#chip,
       this.#blobs,
       this.#puffs.points,
@@ -303,6 +308,7 @@ export class MeetRoom implements Room {
     gl.shadowMap.needsUpdate = true;
   }
   #rest(): void {
+    this.#flame.set(0, 0);
     this.#puffs.clear();
     for (const one of [this.#cord, this.#chip, this.#blobs, this.#flare, ...this.#streak])
       one.visible = false;
@@ -328,7 +334,7 @@ export class MeetRoom implements Room {
   }
 
   /** For pictures: stands still in a part, at a share of it. */
-  showAt(key: string, share: number, which = 0): boolean {
+  showAt(key: string, share: number, which: number, step: (seconds: number) => void): boolean {
     const { sections } = this.#flight;
     const found = sections.map((one, i) => [one, i] as const).filter(([one]) => one.key === key);
     const [section, index] = found[which] ?? [];
@@ -337,9 +343,15 @@ export class MeetRoom implements Room {
     this.now.joined = sections
       .slice(0, index)
       .some((one) => one.key === 'held' || one.key === 'crooked');
+    Object.assign(this.#lit, { left: 0, right: 0, red: 0 });
+    this.#puffs.clear();
     this.#enter(index);
-    this.#film = share * this.#secondsOf(section);
-    if (key === 'ask') this.#t = section.from + share * THINK;
+    // It runs up to that moment, so that everything that moves is where it would be.
+    const long = key === 'ask' ? 8 : this.#secondsOf(section);
+    const last = Math.min(1.5, share * long);
+    this.#film = share * long - last;
+    this.#t = section.from + (this.#film / long) * (section.to - section.from);
+    for (let left = last; left > 0.05; left -= 0.1) step(0.1);
     return true;
   }
 
@@ -545,7 +557,7 @@ export class MeetRoom implements Room {
     const follows =
       this.#net !== null
         ? 0
-        : joined
+        : joined || key === 'held' || key === 'crooked'
           ? 1
           : key === 'last'
             ? soft(share * 1.25)
@@ -603,8 +615,8 @@ export class MeetRoom implements Room {
       // To slow down, the engine has to look ahead.
       const half = Math.PI * soft(share / 0.34);
       this.#pair.position.set(port, 0, 0);
-      this.#pair.rotation.y += half;
-      SPOT.set(-port, 0, 0).applyAxisAngle(UP, half);
+      this.#pair.rotation.y -= half;
+      SPOT.set(-port, 0, 0).applyAxisAngle(UP, -half);
       this.#pair.position.add(SPOT);
     }
     if (chaser.engine !== undefined) {
@@ -618,20 +630,20 @@ export class MeetRoom implements Room {
       this.#flame.mesh.scale.set(3.2, 0.62, 0.62);
       this.#flame.set(burn * flicker, this.#clock);
     }
-    this.#pair.updateMatrixWorld(true);
     this.#throw(section, share, touches, seconds);
+    this.#pair.updateMatrixWorld(true);
 
     // The cover and the arm.
-    this.#moveParts(section, share, place.y);
+    this.#moveParts(section, share, place.y, seconds);
     const nose = object.position.x + chaser.reach;
     return {
       x: object.position.x,
       y: object.position.y,
       z: object.position.z,
-      there: this.#plan.kind === 'telescope' && this.#plan.leg === 3 ? 0.4 : 0,
+      there: this.#plan.leg === 3 ? 1.1 : 0,
       port: touches,
       here: chaser.size,
-      other: this.#target.size,
+      other: this.#plan.leg === 3 ? 2.5 : this.#target.size,
       nose,
       kind,
       net: this.#net !== null,
@@ -658,7 +670,7 @@ export class MeetRoom implements Room {
     return this.#flight.sections.some(({ key }, i) => key === 'crooked' && i <= this.#index);
   }
 
-  #moveParts({ key }: Section, share: number, y: number): void {
+  #moveParts({ key }: Section, share: number, y: number, seconds: number): void {
     const { grip, open } = this.#chaser;
     const { tool, sections } = this.#flight;
     const { joined } = this.now;
@@ -676,7 +688,7 @@ export class MeetRoom implements Room {
       const begun = said.includes('joined') || said.some((one) => one.startsWith('try-'));
       const asks = joined && (key === 'ask' || begun);
       const aim = freed ? between(0.12, 0.6, share) : key === 'half-eye' ? 0.24 : asks ? 0.13 : 0;
-      this.#open += (aim - this.#open) * 0.12;
+      this.#open += (aim - this.#open) * (1 - Math.exp(-seconds * 6));
       const shakes = key === 'try-shake' ? 0.02 * Math.sin(this.#clock * 30) : 0;
       open(this.#open + shakes);
     }
@@ -921,7 +933,7 @@ export class MeetRoom implements Room {
       one.position.copy(SPOT);
       const crumbs = i % 5 === 4 ? Math.sin(i * 9.1) * 1.1 : 0;
       one.position.y += crumbs * s;
-      const size = i < 4 ? 5.5 - i * 0.9 : 2.3 * (1 - back) + 0.3;
+      const size = i < 4 ? 7.5 - i * 1.2 : 3.4 * (1 - back) + 0.3;
       one.scale.setScalar(size * (0.9 + 0.1 * Math.sin(this.#clock * 40 + i)));
       one.material.opacity = power * (i < 4 ? 1 : 0.75 * (1 - back) ** 1.4);
     }
@@ -938,6 +950,7 @@ export class MeetRoom implements Room {
     now.gas = (before?.gas ?? 1) + (section.gas - (before?.gas ?? 1)) * share;
     now.battery = (before?.battery ?? 1) + (section.battery - (before?.battery ?? 1)) * share;
     now.aims = this.#eye.aims;
+    now.middle = 0.5 - this.#lifted / 1000;
     const wings = sections.findIndex(({ key }) => key === 'unfold');
     now.alone = this.#releases && wings >= 0 && this.#index >= wings;
     const far = stand.port - stand.nose;
@@ -956,6 +969,12 @@ export class MeetRoom implements Room {
     this.#scene.traverse((one) => {
       if (one instanceof Mesh) (one as Mesh).geometry.dispose();
     });
+    this.#kit.dispose();
+    this.#puffs.points.geometry.dispose();
+    for (const { material } of [this.#puffs.points, this.#flame.mesh, this.#flare, this.#glint])
+      material.dispose();
+    for (const { material } of this.#streak) material.dispose();
+    this.#net?.mesh.material.dispose();
     this.#sun.dispose();
   }
 }

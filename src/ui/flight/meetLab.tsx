@@ -92,11 +92,13 @@ const lab = {
   /** Stops at a part of the film. Returns false when this flight does not have it. */
   go(section: string, share: number, which = 0): boolean {
     still = true;
-    return room.showAt(section, share, which) && (room.draw(gl, screen, 0.0001, wide, high), true);
+    return room.showAt(section, share, which, (seconds) => {
+      room.draw(gl, screen, seconds, wide, high);
+    });
   },
-  run(seconds: number) {
+  run(seconds: number, step = 0.1) {
     still = true;
-    for (let left = seconds; left > 0; left -= 0.1) room.draw(gl, screen, 0.1, wide, high);
+    for (let left = seconds; left > 0; left -= step) room.draw(gl, screen, step, wide, high);
   },
   play() {
     still = false;

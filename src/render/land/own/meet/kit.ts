@@ -9,6 +9,7 @@ import {
   CylinderGeometry,
   Group,
   LatheGeometry,
+  type Material,
   Matrix4,
   Mesh,
   MeshBasicMaterial,
@@ -410,12 +411,12 @@ export class Lamp {
   readonly glass: MeshBasicMaterial;
   readonly #halos: Sprite[] = [];
   readonly #color: Color;
-  readonly #shine: SpriteMaterial;
+  readonly shine: SpriteMaterial;
 
   constructor(color: number, halo: Texture) {
     this.#color = new Color(color);
     this.glass = new MeshBasicMaterial({ color: 0x0c1017, toneMapped: false });
-    this.#shine = new SpriteMaterial({
+    this.shine = new SpriteMaterial({
       map: halo,
       color,
       blending: AdditiveBlending,
@@ -430,7 +431,7 @@ export class Lamp {
   put(group: Group, shape: BufferGeometry, at: Spot, shine: number): void {
     const mesh = new Mesh(shape, this.glass);
     mesh.position.set(...at);
-    const halo = new Sprite(this.#shine);
+    const halo = new Sprite(this.shine);
     halo.position.set(...at);
     halo.scale.setScalar(shine);
     halo.renderOrder = 6;
@@ -441,7 +442,7 @@ export class Lamp {
   /** 0 is off, 1 is on. */
   set(power: number): void {
     this.glass.color.setRGB(0.006, 0.008, 0.013).lerp(this.#color, Math.min(1, power));
-    this.#shine.opacity = Math.min(1, power * 0.9);
+    this.shine.opacity = Math.min(1, power * 0.9);
     for (const halo of this.#halos) halo.visible = power > 0.01;
   }
 }
@@ -451,6 +452,7 @@ export class MeetKit {
   readonly folds: Texture;
   readonly halo = drawHalo();
   readonly #signs: MeshStandardMaterial;
+  readonly #own: Material[] = [];
   readonly #materials = new Map<Look, MeshStandardMaterial>();
 
   constructor(folds: Texture, words: SignWords) {
@@ -458,13 +460,21 @@ export class MeetKit {
     this.#signs = new MeshStandardMaterial({ map: drawSigns(words), roughness: 0.5 });
   }
 
+  dispose(): void {
+    for (const material of [...this.#materials.values(), this.#signs, ...this.#own])
+      material.dispose();
+    this.#signs.map?.dispose();
+    this.halo.dispose();
+  }
   material(look: Look): MeshStandardMaterial {
     let found = this.#materials.get(look);
     if (!found) this.#materials.set(look, (found = craftMaterial(look, this.folds)));
     return found;
   }
   lamp(color: number): Lamp {
-    return new Lamp(color, this.halo);
+    const lamp = new Lamp(color, this.halo);
+    this.#own.push(lamp.glass, lamp.shine);
+    return lamp;
   }
 
   #uv(shape: BufferGeometry, key: Sign): BufferGeometry {

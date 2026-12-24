@@ -204,7 +204,7 @@ export function look(eye: Eye, key: string, asks: string | null, share: number, 
     case 'pace':
       if (s.kind === 'station' || (s.nose >= s.port - 0.1 && s.kind === 'telescope'))
         beside(eye, s, share, 1.12);
-      else behind(eye, s, share);
+      else behind(eye, s, share, s.kind === 'telescope' ? 1.35 : 1);
       return;
     case 'glide':
     case 'restart':
@@ -302,7 +302,14 @@ export function look(eye: Eye, key: string, asks: string | null, share: number, 
       return;
     }
     case 'pull': {
-      const d = (s.here + s.other) * 1.15;
+      const d = (s.here + s.other) * 1.15 + (s.net ? 3 : 0);
+      if (s.net) {
+        // The net hangs on a long cord. By now the craft is on the other side.
+        const swings = soft(Math.min(1, share / 0.34));
+        const middle = s.port - 3.2 + 6.4 * swings;
+        put(eye, middle - d * 0.2, d * (0.42 + 0.1 * share), d * 1.05, middle, -d * 0.05, 0, 42);
+        return;
+      }
       put(eye, s.port - d * 0.5, d * (0.62 + 0.2 * share), d * 1.35, s.port, -d * 0.05, 0, 42);
       return;
     }
