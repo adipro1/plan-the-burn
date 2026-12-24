@@ -1,36 +1,52 @@
 /**
  * npm run chapter-two: automatic players go on from the end of chapter 1. They turn the page, save
- * for the launch pad, build rockets beside their satellites, fly the first job above 100 km and then
- * go for the bonus: above 400 km, with a larger hall.
+ * for the launch pad, build rockets beside their satellites, reach orbit, and go on to the station
+ * and the craft that docks with it.
  * It shows whether anybody gets stuck, how long each part takes, and what the test stand is worth.
  */
-import { HEADLAND } from '../src/data/company/buildings.ts';
-import { nextFlight, play } from '../src/game/company/company.ts';
+import { BUILDINGS, HEADLAND } from '../src/data/company/buildings.ts';
+import { FIRST_ORBIT, SHARED_RIDE } from '../src/data/company/rockets.ts';
+import { play } from '../src/game/company/company.ts';
 import { act } from '../src/game/company/engine.ts';
 import type { Change } from '../src/game/company/engine.ts';
-import {
-  FIRST_ROCKET_JOB,
-  isWaiting,
-  nextStep,
-  rocketsDone,
-  savingsForPad,
-} from '../src/game/company/guide.ts';
-import { placeBuilding, upgrade } from '../src/game/company/land.ts';
+import { FIRST_ROCKET_JOB, savingsForPad } from '../src/game/company/guide.ts';
+import { levelOf, placeBuilding, upgrade } from '../src/game/company/land.ts';
 import { rankedRescues } from '../src/game/company/rescue.ts';
 import { takeRescue } from '../src/game/company/money.ts';
 import {
+  answerPhase,
   beginRockets,
+  billOf,
   buildRocket,
+  chanceOfRocket,
+  chanceWithSeat,
+  craftJob,
+  craftsToCarry,
+  designChance,
+  experienceOf,
   fireEngines,
+  jobDone,
   launchRocket,
+  openPhase,
+  problemsOf,
+  readReport,
+  rocketJobBoard,
   rocketJobs,
   rollOut,
+  taskOf,
 } from '../src/game/company/rocket/agency.ts';
+import { priceOfRocket } from '../src/game/company/rocket/design.ts';
+import { homeChoices } from '../src/game/company/rocket/home.ts';
+import type { HomeChoice } from '../src/game/company/rocket/home.ts';
+import type { MeetChoice } from '../src/game/company/rocket/meet.ts';
+import { flyMeet, meetChoices } from '../src/game/company/rocket/meet.ts';
+import { takeSeat } from '../src/game/company/rocket/seats.ts';
+import { canStart, knows, startResearch } from '../src/game/company/research.ts';
 import type { RocketPlan } from '../src/game/company/rocket/design.ts';
 import { firingChoice } from '../src/game/company/rocket/firing.ts';
-import { hangarOf } from '../src/game/company/rocket/hangar.ts';
+import { hangarOf, savesForPad } from '../src/game/company/rocket/hangar.ts';
 import { SAMPLES } from '../src/game/company/rocket/samples.ts';
-import type { Company, Difficulty } from '../src/game/company/state.ts';
+import type { BuildingKind, Company, Difficulty, Level } from '../src/game/company/state.ts';
 import { STYLES, decide, guess, playGame } from './chapter-one.ts';
 import type { Style } from './chapter-one.ts';
 
@@ -65,18 +81,42 @@ const PLAYERS: Readonly<
   reckless: { style: STYLES.hasty, plans: [bare(space), bare(space), jump, space], fires: 'never' },
 };
 
-/** Whoever is not in space four years after chapter 1 is stuck. */
-const LONGEST = 1440;
+/** Whoever is not at the end six years after chapter 1 is stuck. */
+const LONGEST = 2160;
+
+/** What the lab works on, the way to the station first. */
+const IDEAS = [
+  'light-frame',
+  'small-thrusters',
+  'rocket-stages',
+  'rocket-engine',
+  'star-tracker',
+  'precise-burns',
+  'insulating-foil',
+  'radiators',
+  'weather-radar',
+  'folding-solar-panels',
+  'relay-satellites',
+  'long-life-parts',
+  'sun-tracking-panels',
+];
+/** The jobs that lead to the end, and the ones beside the way. */
+const WAY = [
+  'weather-balloon',
+  FIRST_ORBIT,
+  'there-and-back',
+  'lost-satellite',
+  'the-eye',
+  'station',
+  'docking',
+];
+const BESIDE = ['polar-weather', 'sweeping', 'far-watcher'];
 
 interface Slice {
   /** M at the end of chapter 1. */
   readonly begin: number;
-  /** Days since the start of the chapter: pad paid, first launch, above 100 km for a client. */
-  readonly pad: number;
-  readonly first: number;
-  readonly space: number;
-  /** The same for 400 km. */
-  readonly above: number;
+  /** Days since the start of the chapter until each step was done. */
+  readonly done: Readonly<Record<string, number>>;
   readonly lowest: number;
   readonly end: number;
   readonly rescues: number;
@@ -84,36 +124,143 @@ interface Slice {
   readonly lost: number;
   readonly fired: number;
   readonly satellites: number;
+  readonly seats: number;
+  readonly riders: number;
+  /** Times of more than 25 days in which nobody could do anything, and the longest one. */
+  readonly waits: number;
+  readonly longest: number;
+  readonly stuckAt: string | null;
+}
+
+/** The best rocket of the drawings for a job, as each kind of player sees it. */
+const thought = new Map<string, number>();
+function rocketFor(company: Company, job: string, reckless: boolean): RocketPlan | null {
+  let best: RocketPlan | null = null;
+  let most = 0;
+  const { goal, payload } = taskOf(company, job);
+  for (const { plan, key } of SAMPLES) {
+    if (problemsOf(company, plan, job).length > 0) continue;
+    const { flown, engines } = experienceOf(company, plan);
+    const question = JSON.stringify([
+      key,
+      job,
+      goal,
+      payload,
+      flown,
+      plan.stages.map((one) => engines[one.engine]),
+    ]);
+    let chance = thought.get(question);
+    if (chance === undefined) {
+      const [least, atBest] = designChance(company, plan, job);
+      thought.set(question, (chance = (least + atBest) / 2));
+    }
+    if (chance <= 0) continue;
+    // Whoever is in a hurry only looks at the price.
+    const worth = (reckless ? 1 : chance) - priceOfRocket(plan).total * 0.05 + 1;
+    if (worth > most) [best, most] = [plan, worth];
+  }
+  return best;
 }
 
 function playSlice(name: string, difficulty: Difficulty, seed: number): Slice | null {
   const player = PLAYERS[name];
   if (!player) throw new Error(name);
   const { plans } = player;
+  const reckless = name === 'reckless';
   let company: Company | null = null;
   const before = playGame(player.style, difficulty, seed, (now) => (company = now));
   if (before.milestone === null || !company) return null;
   let now: Company = company;
+  const start = now.day;
+  let acted = now.day;
+  let [waits, longest] = [0, 0];
+  /** With STORY=1 in front: what happens in one game, for looking at a slow one. */
+  let line = '';
+  const told = () => {
+    const { rocket, reports } = hangarOf(now);
+    const last = reports.at(-1);
+    const next = [
+      rocket
+        ? `${rocket.job ?? 'test'} ${rocket.stage} until ${String(rocket.until)}`
+        : 'no rocket',
+      last ? `last ${last.job ?? 'test'} ${last.end} ${String(last.success)}` : '',
+      now.research.map(({ technology }) => technology).join('+'),
+      now.buildings
+        .flatMap(({ kind, works }) => (works ? [kind + String(works.level)] : []))
+        .join('+'),
+    ].join(' | ');
+    if (next !== line)
+      console.log(String(now.day - start).padStart(5), now.money.toFixed(1).padStart(6), next);
+    line = next;
+  };
   const attempt = (change: Change): boolean => {
     const result = act(now, change);
-    if (result.ok) now = result.company;
-    return result.ok;
+    if (!result.ok) return false;
+    now = result.company;
+    if (now.day - acted > 25) waits += 1;
+    longest = Math.max(longest, now.day - acted);
+    acted = now.day;
+    if (process.env['STORY']) told();
+    return true;
   };
   attempt(beginRockets());
-  const start = now.day;
   const flights = now.reports.length;
   const begin = now.money;
-  let pad = LONGEST;
-  let first = LONGEST;
+  const done: Record<string, number> = {};
+  const mark = (key: string, is: boolean) => {
+    if (is) done[key] ??= now.day - start;
+  };
   let lowest = now.money;
-  let rescues = 0;
-  let rockets = 0;
-  let lost = 0;
-  let fired = 0;
-  const done = () => (hangarOf(now).jobs[FIRST_ROCKET_JOB] ?? 0) > 0;
-  let above = LONGEST;
-  let spaced = LONGEST;
-  while (!rocketsDone(now) && now.day < start + LONGEST) {
+  let [rescues, rockets, lost, fired, seats, riders] = [0, 0, 0, 0, 0, 0];
+  /** M that stay for the wages and the next satellite. */
+  const keep = reckless ? 0.5 : name === 'careful' ? 2.5 : 1.5;
+  const team = (size: number) => ({ ...player.style.teams, research: size });
+
+  const larger = (kind: BuildingKind, level: Level, left = keep): void => {
+    const building = now.buildings.find((one) => one.kind === kind && !one.works);
+    if (!building || building.level !== level - 1) return;
+    if (now.money >= BUILDINGS[kind][level].cost + left) attempt(upgrade(building.id));
+  };
+  /** What the next rocket could be for, the best first: the way, then whatever brings money for it. */
+  const nextJobs = (): string[] => {
+    const board = rocketJobBoard(now);
+    const open = (key: string) => board.some((one) => one.key === key && one.state === 'open');
+    const fresh = (keys: readonly string[]) =>
+      keys.filter((key) => open(key) && !jobDone(now, key));
+    // Again and again the same is the last choice.
+    const again = [...BESIDE, 'there-and-back', 'lost-satellite']
+      .filter((key) => open(key) && jobDone(now, key))
+      .toSorted((a, b) => taskOf(now, b).pay - taskOf(now, a).pay);
+    const crafts = hangarOf(now).orbits > 0 ? craftsToCarry(now) : [];
+    const rides = crafts.filter(({ stage }) => stage !== 'parts').map(({ id }) => craftJob(id));
+    return [
+      ...(name === 'curious'
+        ? [...fresh(BESIDE), ...fresh(WAY)]
+        : [...fresh(WAY), ...fresh(BESIDE)]),
+      // Between the jobs an own satellite flies on the own rocket, with strangers beside it.
+      ...(rockets % 2 === 0 ? [...rides, ...again] : [...again, ...rides]),
+      ...(open(SHARED_RIDE) ? [SHARED_RIDE] : []),
+    ];
+  };
+  const buildNext = (): void => {
+    if (hangarOf(now).rocket || savesForPad(now)) return;
+    if (hangarOf(now).reports.length === 0 || !jobDone(now, FIRST_ROCKET_JOB)) {
+      const plan = plans[Math.min(rockets, plans.length - 1)] ?? space;
+      const job = plan === space && rocketJobs(now).includes(FIRST_ROCKET_JOB);
+      if (now.money >= (reckless ? 0.6 : 1 + keep))
+        attempt(buildRocket('Skylark', plan, job ? FIRST_ROCKET_JOB : null));
+      return;
+    }
+    for (const job of nextJobs()) {
+      const plan = rocketFor(now, job, reckless);
+      if (!plan) continue;
+      const { total, advance } = billOf(now, plan, job);
+      if (now.money + advance < total + keep) continue;
+      if (attempt(buildRocket('Skylark', plan, job))) return;
+    }
+  };
+
+  while (!jobDone(now, 'docking') && now.day < start + LONGEST) {
     if (now.rescue) {
       rescues += 1;
       const [option] = rankedRescues(now).best;
@@ -122,43 +269,69 @@ function playSlice(name: string, difficulty: Difficulty, seed: number): Slice | 
     }
     // Whoever follows Toni does not buy a telescope while the money is meant for the pad.
     const saving = savingsForPad(now);
-    const reserve = saving && name === 'careful' ? saving.needed : player.style.reserve;
-    const style: Style = { ...player.style, reserve };
+    const building = !now.buildings.every(({ works }) => works === null);
+    const large = knows(now, 'radiators') && !jobDone(now, 'the-eye');
+    const reserve =
+      saving && name === 'careful'
+        ? saving.needed
+        : saving && !reckless
+          ? 4
+          : large && !reckless
+            ? 18
+            : player.style.reserve;
+    const desks = levelOf(now, 'office') > 1;
+    const style: Style = { ...player.style, reserve, teams: team(desks ? 7 : 4) };
     decide(() => now, style, attempt);
     if (player.style.curious) guess(() => now, attempt);
-    // The reckless one spends the last million on it.
-    const step = nextStep(now);
-    if (step.kind === 'pad' || (name === 'reckless' && saving))
-      if (attempt(placeBuilding('pad', HEADLAND))) pad = Math.min(pad, now.day - start);
-    if (step.kind === 'enlarge' && step.why) attempt(upgrade(step.id));
-    if (step.kind === 'rocket' || (name === 'reckless' && !done() && !hangarOf(now).rocket)) {
-      const plan = done() ? high : (plans[Math.min(rockets, plans.length - 1)] ?? space);
-      const job = plan === space && rocketJobs(now).includes(FIRST_ROCKET_JOB);
-      attempt(buildRocket('Skylark', plan, job ? FIRST_ROCKET_JOB : null));
+    if (saving && now.money >= (reckless ? 8 : saving.needed))
+      attempt(placeBuilding('pad', HEADLAND));
+    if (!savesForPad(now)) {
+      for (const idea of IDEAS)
+        if (now.money > (saving ? 4 : 1) && canStart(now, idea) === null)
+          attempt(startResearch(idea));
+      if (!building) {
+        if (jobDone(now, FIRST_ROCKET_JOB)) larger('hall', 2);
+        larger('office', 2);
+        larger('lab', 2);
+        if (knows(now, 'radiators')) {
+          larger('hall', 3);
+          larger('pad', 2);
+        }
+      }
+      buildNext();
     }
+    const { rocket } = hangarOf(now);
+    // The day before it leaves the hall, everybody looks at the list once. Every kg costs chance.
+    if (rocket?.stage === 'ready')
+      for (const { key } of rocket.offers ?? []) {
+        const loses = { careful: 0.02, curious: 0.06, reckless: 1 }[name] ?? 0;
+        const { rocket: open } = hangarOf(now);
+        const chance = open && !reckless && chanceWithSeat(now, key);
+        if (!open || chance === null) continue;
+        if (chance && chanceOfRocket(open)[0] - chance[0] > loses) continue;
+        if (attempt(takeSeat(key, 'Grandma'))) seats += 1;
+      }
     if (wantsFiring(now, player.fires) && attempt(fireEngines('normal'))) fired += 1;
     attempt(rollOut());
     if (attempt(launchRocket())) {
-      first = Math.min(first, now.day - start);
       rockets += 1;
+      const report = hangarOf(now).reports.at(-1);
+      if (report?.craft !== undefined) riders += 1;
+      for (let i = 0; openPhase(now) && i < 20; i++) attempt(answerPhase(answerOf(now, name)));
       if (!hangarOf(now).reports.at(-1)?.success) lost += 1;
+      attempt(readReport());
     }
-    if (done()) spaced = Math.min(spaced, now.day - start);
-    if (rocketsDone(now)) above = now.day - start;
+    mark('pad', !savesForPad(now));
+    mark('fly', rockets > 0);
+    for (const key of WAY) mark(key, jobDone(now, key));
+    mark('big', levelOf(now, 'pad') > 1 && levelOf(now, 'hall') > 2);
     lowest = Math.min(lowest, now.money);
-    // Nobody may stand there with neither work nor anything to wait for.
-    const calendar = now.calendar.length > 0 || nextFlight(now);
-    if (isWaiting(now) && nextStep(now).kind === 'wait' && !calendar)
-      throw new Error(`${name} waits for nothing on day ${String(now.day)}.`);
     now = play(now, now.day + 5);
     lowest = Math.min(lowest, now.money);
   }
   return {
     begin,
-    pad,
-    first,
-    space: spaced,
-    above,
+    done,
     lowest,
     end: now.money,
     rescues,
@@ -166,7 +339,48 @@ function playSlice(name: string, difficulty: Difficulty, seed: number): Slice | 
     lost,
     fired,
     satellites: now.reports.length - flights,
+    seats,
+    riders,
+    waits,
+    longest,
+    stuckAt: jobDone(now, 'docking') ? null : (WAY.find((key) => !jobDone(now, key)) ?? null),
   };
+}
+
+/**
+ * What a player does on the way home and beside another craft. A careful one listens to the signs and
+ * to the crew, a curious one tries things, and a reckless one takes the quick way.
+ */
+function answerOf(company: Company, name: string): HomeChoice | MeetChoice {
+  const phase = openPhase(company)?.phase;
+  if (!phase) throw new Error('Nothing to answer.');
+  const any = <T>(list: readonly T[], about: number): T => {
+    const one = list[(company.day * 7 + about * 3) % list.length];
+    if (one === undefined) throw new Error('No choice.');
+    return one;
+  };
+  if (phase.kind === 'home') {
+    const question = homeChoices(phase.plan, phase.choice);
+    if (!question) throw new Error('Nothing to answer.');
+    if (question.ask === 'way') {
+      const { sign } = phase.plan;
+      const wise = { green: 'middle', pressure: 'steep', tile: 'middle' } as const;
+      if (name === 'careful') return { way: wise[sign] };
+      return { way: name === 'reckless' ? 'steep' : any(['steep', 'middle', 'flat'] as const, 1) };
+    }
+    if (name === 'careful') return { line: phase.plan.looks === 'across' ? 'cut' : 'wait' };
+    return { line: name === 'reckless' ? 'wait' : any(['cut', 'wait'] as const, 2) };
+  }
+  const list = meetChoices(phase.plan, phase.choices);
+  const call = flyMeet(phase.plan, phase.choices).next;
+  if (name === 'reckless') return list[0] ?? any(list, 0);
+  if (name === 'careful' && call) {
+    const [best] = call.options
+      .filter(({ possible }) => possible)
+      .toSorted((a, b) => (b.chance ?? 0) - (a.chance ?? 0));
+    return best?.chance ? best.key : call.crew;
+  }
+  return any(list, phase.choices.length);
 }
 
 function range(numbers: number[], digits = 0): string {
@@ -182,44 +396,46 @@ const [only, at] = process.argv.slice(3);
 console.log(
   `${String(games)} games each. Middle game, with 10 and 90 percent. Days since chapter 1.`,
 );
-const head = ['player', 'level', 'M at start', 'pad paid', 'first launch', 'above 100 km'];
+const steps = ['pad', 'fly', ...WAY.slice(0, 5), 'big', 'station', 'docking'];
 const more = [
-  'above 400 km',
   'lowest M',
   'M at end',
   'rockets',
   'lost',
   'fired',
   'satellites',
-  'rescues',
-  'stuck',
+  'own rides',
+  'seats',
+  'waits',
+  'longest',
 ];
 const show = (cells: readonly string[]) =>
-  console.log(cells.map((cell, i) => cell.padEnd(i < 2 ? 9 : 17)).join(''));
-show([...head, ...more]);
+  console.log(cells.map((cell, i) => cell.slice(0, 15).padEnd(i < 2 ? 9 : 16)).join(''));
 for (const name of Object.keys(PLAYERS))
   for (const difficulty of ['easy', 'normal', 'hard'] as const) {
-    if ((only && only !== name) || (at && at !== difficulty)) continue;
+    if (only === 'stand' || (only && only !== name) || (at && at !== difficulty)) continue;
     const all = Array.from({ length: games }, (_, i) =>
       playSlice(name, difficulty, (i + 1) * 7919),
     ).filter((slice) => slice !== null);
     const of = (value: (slice: Slice) => number, digits = 0) => range(all.map(value), digits);
+    show([name, difficulty, 'M at start', ...steps]);
+    show(['', '', of((s) => s.begin, 1), ...steps.map((key) => of((s) => s.done[key] ?? LONGEST))]);
+    show(['', '', ...more, 'rescues', 'stuck']);
     show([
-      name,
-      difficulty,
-      of((s) => s.begin, 1),
-      of((s) => s.pad),
-      of((s) => s.first),
-      of((s) => s.space),
-      of((s) => s.above),
+      '',
+      '',
       of((s) => s.lowest, 1),
       of((s) => s.end, 1),
       of((s) => s.rockets),
       of((s) => s.lost),
       of((s) => s.fired),
       of((s) => s.satellites),
+      of((s) => s.riders),
+      of((s) => s.seats),
+      of((s) => s.waits),
+      of((s) => s.longest),
       String(all.reduce((sum, { rescues }) => sum + rescues, 0)),
-      String(all.filter((slice) => slice.space === LONGEST).length),
+      all.flatMap(({ stuckAt }) => stuckAt ?? []).join(' ') || '0',
     ]);
   }
 

@@ -7,7 +7,8 @@ import { handlers } from './company.ts';
 import { homeChoices } from './rocket/home.ts';
 import { meetChoices } from './rocket/meet.ts';
 import { ENGINES, NOSES, WIDTHS } from '../../data/company/rockets.ts';
-import type { Company } from './state.ts';
+import type { Company, ResearchProject } from './state.ts';
+import { TECHNOLOGIES } from '../../data/company/technologies.ts';
 
 /** Changes whenever an older save could no longer be read as it is. */
 export const SAVE_VERSION = 1;
@@ -42,10 +43,18 @@ export function readSave(text: string | null): Save | null {
       company.calendar = company.calendar.filter(({ type }) => !type.startsWith('rocket-'));
     }
     dropBrokenPhase(company);
+    company.research = company.research.map(asToday);
     return { company, seen };
   } catch {
     return null;
   }
+}
+
+/** Work that was begun when an idea took longer keeps its share of the whole. */
+function asToday(project: ResearchProject): ResearchProject {
+  const work = TECHNOLOGIES[project.technology]?.work;
+  if (work === undefined || project.needed === work || !(project.needed > 0)) return project;
+  return { ...project, done: (project.done / project.needed) * work, needed: work };
 }
 
 /** A way home or a meeting that nobody can go on with ends as if there had been none. */
@@ -54,9 +63,9 @@ function dropBrokenPhase({ hangar }: Company): void {
   if (!hangar || !last?.phase) return;
   try {
     const { phase } = last;
-    const next =
-      phase.kind === 'home' ? homeChoices(phase.plan) : meetChoices(phase.plan, phase.choices);
-    if (phase.end !== null || next.length > 0) return;
+    if (phase.end !== null) return;
+    if (phase.kind === 'home' && homeChoices(phase.plan, phase.choice)) return;
+    if (phase.kind === 'meet' && meetChoices(phase.plan, phase.choices).length > 0) return;
   } catch {
     // It comes from another version of the game.
   }
@@ -84,11 +93,12 @@ const isPlan = (value: unknown): boolean =>
       isNumber(one['tank']),
   );
 
+const isListOrNothing = (value: unknown) => value === undefined || Array.isArray(value);
+
 function isHangar(value: unknown): boolean {
   if (!isRecord(value)) return false;
   const { draft, rocket, reports, engines, flown, highest, orbits, jobs, unread } = value;
   const { paid, rode } = value;
-  const list = (one: unknown) => one === undefined || Array.isArray(one);
   const holds = (one: unknown) => isRecord(one) && isPlan(one['plan']);
   return (
     (draft === null || holds(draft)) &&
@@ -97,7 +107,7 @@ function isHangar(value: unknown): boolean {
         isRecord(rocket) &&
         Array.isArray(rocket['faults']) &&
         Array.isArray(rocket['risks']) &&
-        [rocket['firings'], rocket['offers'], rocket['seats']].every(list))) &&
+        [rocket['firings'], rocket['offers'], rocket['seats']].every(isListOrNothing))) &&
     Array.isArray(reports) &&
     reports.every(holds) &&
     [engines, flown, jobs, paid ?? {}, rode ?? {}].every(isRecord) &&

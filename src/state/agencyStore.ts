@@ -249,7 +249,6 @@ export function playSlot(slot: Slot): boolean {
   // Whoever left before the cause of a loss was found still finds the clues on the table.
   const last = company.reports.at(-1);
   const pending = last?.day === company.day && openCase(company, last.craft) !== null;
-  const result = pending ? last : null;
   // And whoever left with the card of an own flight open finds the card again.
   const report = unreadReport(company);
   const own: OwnLaunch | null = report && {
@@ -258,6 +257,8 @@ export function playSlot(slot: Slot): boolean {
     // In the middle of the way home the player goes on with the next answer.
     step: openPhase(company)?.phase?.kind ?? 'result',
   };
+  // The card of a satellite that was on board comes after the one of its rocket.
+  const result = pending && report?.craft !== last.craft ? last : null;
   // The same goes for the card of a firing.
   const fired = company.hangar?.rocket;
   const firing: OwnFiring | null = fired?.unread

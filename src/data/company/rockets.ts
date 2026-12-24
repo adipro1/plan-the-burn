@@ -175,7 +175,7 @@ export const ENGINES: Readonly<Record<string, EngineInfo>> = {
     steers: true,
     pressureFed: false,
     longestBurn: 200,
-    faults: 0.5,
+    faults: 0.32,
     needs: 'radiators',
   },
   // Near: Vega's coming upper stage engine M10.
@@ -195,7 +195,7 @@ export const ENGINES: Readonly<Record<string, EngineInfo>> = {
     steers: true,
     pressureFed: false,
     longestBurn: 650,
-    faults: 0.4,
+    faults: 0.22,
     needs: 'radiators',
   },
   // For the last push, and for finding the way to another craft. Near: the engine of Vega's AVUM.
@@ -593,7 +593,7 @@ export interface RocketJobInfo {
   /** Good flights until it is done. */
   readonly flights: number;
   /** What the player does after the climb: bring a capsule home, or meet another craft. */
-  readonly then?: 'home' | 'meet';
+  readonly phase?: 'home' | 'meet';
   readonly meeting?: MeetKind;
 }
 
@@ -631,8 +631,8 @@ export const ROCKET_JOBS: Readonly<Record<string, RocketJobInfo>> = {
     payload: 180,
     pay: 14,
     again: 7,
-    gear: { price: 3.4, days: 45 },
-    then: 'home',
+    gear: { price: 3.4, days: 30 },
+    phase: 'home',
     after: [FIRST_ORBIT],
     needs: ['rocket-engine', 'rocket-stages'],
   }),
@@ -641,7 +641,7 @@ export const ROCKET_JOBS: Readonly<Record<string, RocketJobInfo>> = {
     payload: 160,
     pay: 13,
     again: 7,
-    gear: { price: 3, days: 40 },
+    gear: { price: 3, days: 30 },
     after: [FIRST_ORBIT],
     needs: ['rocket-engine', 'rocket-stages', 'weather-radar'],
   }),
@@ -650,8 +650,8 @@ export const ROCKET_JOBS: Readonly<Record<string, RocketJobInfo>> = {
     payload: 400,
     pay: 16,
     again: 8,
-    gear: { price: 4.2, days: 50 },
-    then: 'meet',
+    gear: { price: 4.2, days: 32 },
+    phase: 'meet',
     meeting: 'rescue',
     after: ['there-and-back'],
     needs: ['rocket-engine', 'rocket-stages', 'precise-burns'],
@@ -661,8 +661,8 @@ export const ROCKET_JOBS: Readonly<Record<string, RocketJobInfo>> = {
     payload: 350,
     pay: 15,
     again: 7.5,
-    gear: { price: 3.8, days: 45 },
-    then: 'meet',
+    gear: { price: 3.8, days: 30 },
+    phase: 'meet',
     meeting: 'junk',
     after: ['there-and-back'],
     needs: ['rocket-engine', 'rocket-stages', 'precise-burns'],
@@ -673,8 +673,8 @@ export const ROCKET_JOBS: Readonly<Record<string, RocketJobInfo>> = {
     payload: 450,
     pay: 12.5,
     flights: 3,
-    gear: { price: 3.6, days: 45 },
-    then: 'meet',
+    gear: { price: 3.6, days: 25 },
+    phase: 'meet',
     meeting: 'telescope',
     after: ['lost-satellite'],
     needs: ['rocket-engine', 'rocket-stages', 'precise-burns'],
@@ -684,7 +684,7 @@ export const ROCKET_JOBS: Readonly<Record<string, RocketJobInfo>> = {
     payload: 140,
     pay: 18,
     again: 9,
-    gear: { price: 4.4, days: 50 },
+    gear: { price: 4.4, days: 35 },
     after: ['there-and-back'],
     needs: ['rocket-engine', 'rocket-stages', 'relay-satellites'],
   }),
@@ -693,8 +693,8 @@ export const ROCKET_JOBS: Readonly<Record<string, RocketJobInfo>> = {
     goal: 'station',
     payload: 3000,
     pay: 22,
-    gear: { price: 6, days: 80 },
-    then: 'meet',
+    gear: { price: 6, days: 50 },
+    phase: 'meet',
     meeting: 'station',
     after: ['the-eye'],
     needs: ['rocket-engine', 'rocket-stages', 'precise-burns', 'radiators'],
@@ -703,8 +703,8 @@ export const ROCKET_JOBS: Readonly<Record<string, RocketJobInfo>> = {
     goal: 'station',
     payload: 400,
     pay: 30,
-    gear: { price: 3.8, days: 45 },
-    then: 'meet',
+    gear: { price: 3.8, days: 30 },
+    phase: 'meet',
     meeting: 'dock',
     after: ['station'],
     needs: ['rocket-engine', 'rocket-stages', 'precise-burns'],
@@ -750,9 +750,12 @@ export const ROCKET_WORK = {
 } as const;
 
 /**
- * Share of the faults that shaking or vacuum would show, and that the large test centre finds while
- * the rocket is built. A whole rocket fits into no smaller one.
+ * Share of the faults that shaking or vacuum would show, and that the test centre finds while the
+ * rocket is built, by its level. The second one takes a rocket apart for it, the third one shakes
+ * the whole thing.
  */
-export const ROCKET_CHECK = 0.65;
+export const ROCKET_CHECK: Readonly<Record<0 | 1 | 2 | 3, number>> = { 0: 0, 1: 0, 2: 0.4, 3: 0.8 };
+/** Share of price and days of a capsule or a tug that is built once more after a loss. */
+export const GEAR_AGAIN = 0.6;
 /** km. A satellite that wants to fly higher needs the rented rocket. */
 export const HIGHEST_OWN_SATELLITE = 700;

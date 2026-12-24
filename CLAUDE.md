@@ -14,7 +14,7 @@ Now: chapter 1 is playable with levels, scarce land and limited skips, and so is
 - `npm run balance` checks the jobs of the older game
 - Without Playwright's own browser: `CHROMIUM_PATH=/path/to/chromium npm run test:browser`. Set `PORT` when 4173 is taken. Build first, because these tests run the built game
 - `npm run chapter-one` plays chapter 1 of the new game automatically and prints the balance
-- `npm run chapter-two` goes on from there: launch pad, first own rockets, first job above 100 km
+- `npm run chapter-two` goes on from there: launch pad, own rockets, orbit, and the station at the end of chapter 2
 - `npm run format` fixes formatting
 - Remaking the land files: see [README](README.md)
 

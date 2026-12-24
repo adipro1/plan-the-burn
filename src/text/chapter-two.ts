@@ -153,6 +153,51 @@ export const chapterTwoText = {
       client: 'The weather service',
       text: 'Carry 60 kg of instruments above 100 km. Balloons give up long before that.',
     },
+    'first-orbit': {
+      name: 'A song from orbit',
+      client: 'The harbour radio',
+      text: 'A beacon of 60 kg that sings all the way around the Earth. The song is not decided yet.',
+    },
+    'there-and-back': {
+      name: 'There and back',
+      client: 'The university',
+      text: 'A capsule goes up and comes home under a parachute. A test dummy sits inside and is not worried.',
+    },
+    'polar-weather': {
+      name: 'Weather over the poles',
+      client: 'The weather service',
+      text: 'A radar that crosses both poles on every round. In the end it sees the weather everywhere.',
+    },
+    'lost-satellite': {
+      name: 'The lost satellite',
+      client: 'The telephone company',
+      text: 'Their satellite is sinking and nobody can reach it. Take it by the hand and push it up again.',
+    },
+    sweeping: {
+      name: 'Sweeping',
+      client: 'The office for tidy skies',
+      text: 'Catch one piece of space junk and bring it down before it hits somebody.',
+    },
+    'the-eye': {
+      name: 'The eye',
+      client: 'The observatory',
+      text: 'A telescope that fits into no rocket. It goes up in three pieces, and you put them together.',
+    },
+    'far-watcher': {
+      name: 'The far watcher',
+      client: 'The islands',
+      text: 'It wants to stand still above one spot, 36,000 km up. You throw it, and it climbs the rest alone.',
+    },
+    station: {
+      name: 'Your own station',
+      client: 'Everybody who helped',
+      text: 'Three tons, one round window and a lot of paint. It is the largest thing that you have ever sent up.',
+    },
+    docking: {
+      name: 'The last ten metres',
+      client: 'Everybody who helped',
+      text: 'A second craft goes after the station and docks with it, at walking pace.',
+    },
   } as Readonly<Record<string, { name: string; client: string; text: string }>>,
   job: {
     heading: 'For your own rocket',

@@ -395,6 +395,8 @@ function finishCrafts(now: Now, style: Style, attempt: Attempt): void {
   for (const { id } of now().crafts) {
     const craft = now().crafts.find((one) => one.id === id);
     if (craft?.stage !== 'ready') continue;
+    // It waits for the rocket that is built for it.
+    if (now().hangar?.rocket?.craft === id) continue;
     if (nextTest(now(), craft, style, attempt)) continue;
     const proven = (findDesign(now(), craft.design)?.flown ?? 0) > 0;
     const insured = style.insures === 'always' || (style.insures === 'new designs' && !proven);

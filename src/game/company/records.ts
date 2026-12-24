@@ -5,7 +5,7 @@ import { massOf } from './design.ts';
 import { book, tell } from './engine.ts';
 import { addFame } from './fame.ts';
 import { relieve } from './money.ts';
-import { ABOVE_STATIONS, ROCKET_JOBS, SPACE } from '../../data/company/rockets.ts';
+import { ABOVE_STATIONS, ROCKET_JOBS, SHARED_RIDE, SPACE } from '../../data/company/rockets.ts';
 import { chapterOf, hangarOf } from './rocket/hangar.ts';
 import type { RocketReport } from './rocket/hangar.ts';
 import type { Company, FlightReport } from './state.ts';
@@ -38,7 +38,7 @@ const HEIGHTS: readonly (readonly [string, number])[] = [
 ];
 export const ROCKET_PATCHES: readonly string[] = [
   ...HEIGHTS.map(([key]) => key),
-  ...Object.keys(ROCKET_JOBS),
+  ...Object.keys(ROCKET_JOBS).filter((key) => key !== SHARED_RIDE),
 ];
 /** Everything that has a place on the wall in the chapter that is played. */
 export const allPatches = (company: Company): readonly string[] =>
