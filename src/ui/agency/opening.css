@@ -1,0 +1,158 @@
+/* The first pages of chapter 2: a table from above, and what Toni puts on it. */
+.chapter.opening {
+  display: block;
+  padding: 0;
+  overflow: hidden;
+  background: #8a5a36;
+  animation: dims 0.5s ease-out;
+}
+.opening > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.opening-letter,
+.opening-drawing,
+.opening-mug {
+  transition: transform 0.75s cubic-bezier(0.2, 0.8, 0.25, 1);
+}
+.opening-letter {
+  transform: translate(565px, 52px) rotate(-2.5deg);
+  animation: opening-falls 0.7s cubic-bezier(0.2, 0.8, 0.25, 1) backwards;
+}
+.opening:not([data-page='0']) .opening-letter {
+  transform: translate(180px, 190px) rotate(-11deg);
+}
+.opening-drawing {
+  transform: translate(1720px, 260px) rotate(24deg);
+}
+.opening:not([data-page='0']) .opening-drawing {
+  transform: translate(570px, 48px) rotate(2deg) scale(1.08);
+}
+.opening-mug {
+  transform: translate(1300px, 520px) rotate(-30deg);
+}
+.opening:not([data-page='0']) .opening-mug {
+  transform: translate(330px, 560px) rotate(150deg);
+  transition-delay: 0.35s;
+}
+@keyframes opening-falls {
+  from {
+    transform: translate(620px, -760px) rotate(16deg);
+  }
+}
+.opening-stamp {
+  transform: translate(196px, 470px) rotate(-13deg);
+  animation: opening-stamps 0.22s 1.05s ease-in backwards;
+}
+@keyframes opening-stamps {
+  from {
+    opacity: 0;
+    transform: translate(130px, 420px) rotate(-13deg) scale(1.6);
+  }
+}
+.opening text {
+  font-size: 23px;
+  font-weight: 500;
+}
+.opening .opening-firm {
+  font-size: 27px;
+  font-weight: 800;
+  font-stretch: 112%;
+}
+.opening .opening-small {
+  font-size: 17px;
+}
+.opening .opening-lines .opening-price {
+  font-size: 32px;
+  font-weight: 800;
+}
+.opening .opening-stamp text {
+  font-size: 44px;
+  font-weight: 900;
+  font-stretch: 118%;
+}
+.opening .opening-notes text {
+  font-size: 23px;
+  font-style: italic;
+}
+.opening .opening-notes .opening-wren {
+  font-size: 62px;
+  font-weight: 800;
+  font-stretch: 118%;
+}
+.opening-skip {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 8px;
+  color: var(--white);
+  background: rgb(15 28 48 / 0.72);
+  font-weight: 600;
+}
+.opening-skip:hover {
+  background: var(--night);
+}
+
+/* The last page: the patch of the chapter lands on the drawing. */
+.opening-start {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  width: min(1010px, 100% - 48px);
+  translate: -50% -50%;
+}
+.opening-patch {
+  position: relative;
+  z-index: 1;
+  width: 350px;
+  height: 350px;
+  margin-right: -58px;
+  filter: drop-shadow(0 10px 0 rgb(5 14 30 / 0.4));
+  animation: opening-lands 0.4s 0.15s cubic-bezier(0.4, 0, 0.7, 1) backwards;
+}
+@keyframes opening-lands {
+  from {
+    opacity: 0;
+    rotate: 14deg;
+    scale: 1.7;
+  }
+}
+.opening-title {
+  flex: 1;
+  padding: 30px 34px 32px 92px;
+  animation: pops 0.35s 0.4s var(--bounce) backwards;
+}
+.agency .opening .opening-title h1 {
+  margin-top: 2px;
+  font-size: 48px;
+}
+.opening-title ol {
+  display: flex;
+  gap: 14px;
+  margin: 22px 0 26px;
+}
+.opening-title li {
+  flex: 1;
+  color: var(--mist);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.opening-title li .jp {
+  width: 78px;
+  height: 78px;
+  margin-bottom: 8px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .opening *,
+  .chapter.opening {
+    animation: none !important;
+    transition: none !important;
+  }
+}

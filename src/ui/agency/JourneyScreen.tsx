@@ -72,7 +72,9 @@ export function JourneyScreen({ stage }: { stage: LandStage }) {
               <Go chapter={chapter} onAhead={() => setChosen(chapter.number + 1)} />
             ) : chapter.number === now + 1 && canTurnPage(company) ? (
               <div className="mt-4">
-                <MainButton onClick={() => open('chapter')}>{chapterTwoText.offer.begin}</MainButton>
+                <MainButton onClick={() => open('chapter')}>
+                  {chapterTwoText.offer.begin}
+                </MainButton>
               </div>
             ) : null}
           </div>

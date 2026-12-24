@@ -32,7 +32,7 @@ export const chapterTwoText = {
       tank: 'tank',
       valve: 'valve',
       fire: 'fire',
-      courage: 'courage goes here',
+      courage: ['courage', 'goes here'],
       mass: (kg: number) => `${String(kg)} kg`,
       wide: (cm: number) => `${String(cm)} cm`,
     },

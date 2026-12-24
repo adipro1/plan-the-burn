@@ -1,4 +1,4 @@
-import { BUILDINGS, OPENS, PLOT_ORDER } from '../src/data/company/buildings.ts';
+import { BUILDINGS, HEADLAND, OPENS, PLOT_ORDER } from '../src/data/company/buildings.ts';
 import { EXTRAS_FOR_SALE } from '../src/data/company/extras.ts';
 import type { ExtraKey } from '../src/data/company/extras.ts';
 import { PARTS } from '../src/data/company/parts.ts';
@@ -37,6 +37,7 @@ import {
 import {
   applicantsFor,
   areasOf,
+  FIRST_ROCKET_JOB,
   hireFirstTeam,
   lessonOf,
   nextStep,
@@ -63,6 +64,8 @@ import {
 import { openGoals, recordsOf } from '../src/game/company/records.ts';
 import { rankedRescues } from '../src/game/company/rescue.ts';
 import { canStart, startResearch, stopResearch } from '../src/game/company/research.ts';
+import { buildRocket, launchRocket, rollOut } from '../src/game/company/rocket/agency.ts';
+import { SAMPLES } from '../src/game/company/rocket/samples.ts';
 import { readSave, writeSave } from '../src/game/company/save.ts';
 import { order, sellPart, SUPPLIERS } from '../src/game/company/shop.ts';
 import { giveSkips, skipsOf, takeSkip } from '../src/game/company/skips.ts';
@@ -187,6 +190,17 @@ function whatTheGameSays(company: Company, dice: () => number): Change | null {
         : buildWhatStandsThere(step.contract);
     case 'finish':
       return launch(step.craft, { insured: false });
+    case 'pad':
+      return placeBuilding('pad', HEADLAND);
+    case 'rocket': {
+      const small = step.why === 'first';
+      const { plan } = SAMPLES[small ? 0 : 1]!;
+      return buildRocket('Lark', plan, small ? null : FIRST_ROCKET_JOB);
+    }
+    case 'roll-out':
+      return rollOut();
+    case 'launch':
+      return launchRocket();
     case 'wait':
       return null;
   }

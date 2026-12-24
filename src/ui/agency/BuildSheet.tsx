@@ -1,6 +1,12 @@
 import { useEffect, useState } from 'react';
 import { BUILDINGS } from '../../data/company/buildings.ts';
-import { freePlots, landForSale, ownPlots, placeBuilding, type PlotOffer } from '../../game/company/land.ts';
+import {
+  freePlots,
+  landForSale,
+  ownPlots,
+  placeBuilding,
+  type PlotOffer,
+} from '../../game/company/land.ts';
 import { nextStep } from '../../game/company/guide.ts';
 import type { Building, BuildingKind } from '../../game/company/state.ts';
 import { doIt, open, useAgency } from '../../state/agencyStore.ts';

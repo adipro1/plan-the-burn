@@ -1,4 +1,9 @@
-import { type ChapterGoal, type ChapterInfo, CHAPTERS, STILL_TO_COME } from '../../data/company/chapters.ts';
+import {
+  type ChapterGoal,
+  type ChapterInfo,
+  CHAPTERS,
+  STILL_TO_COME,
+} from '../../data/company/chapters.ts';
 import { FIRST_MISSION, findMission } from '../../data/company/missions.ts';
 import { progress } from './contracts.ts';
 import { MILESTONE } from './guide.ts';

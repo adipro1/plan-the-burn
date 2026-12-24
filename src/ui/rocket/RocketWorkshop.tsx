@@ -16,8 +16,9 @@ export function RocketWorkshop() {
           <Small
             key={key}
             onClick={() =>
-              doIt(buildRocket('Skylark', plan, key === 'edge-of-space' ? (draft?.job ?? null) : null)) &&
-              open(null)
+              doIt(
+                buildRocket('Skylark', plan, key === 'edge-of-space' ? (draft?.job ?? null) : null),
+              ) && open(null)
             }
           >
             {key}

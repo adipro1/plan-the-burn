@@ -30,8 +30,7 @@ export function stateOf(chapters: readonly ChapterState[], chapter: ChapterState
     return chapters[chapter.number - 2]?.state === 'done'
       ? chapterTwoText.offer.ready
       : text.states.later;
-  const first = chapters.find(({ steps, number }) => steps.length === 0 && number > OPEN_CHAPTERS,
-  );
+  const first = chapters.find(({ steps, number }) => steps.length === 0 && number > OPEN_CHAPTERS);
   return chapter === first ? text.states.building : text.states.later;
 }
 

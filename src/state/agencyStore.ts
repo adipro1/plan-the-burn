@@ -350,7 +350,12 @@ export const allOf =
 const QUIET = [
   'rocket-built',
   'rocket-on-pad',
-  'money-gone', 'craft-ready', 'test-done', 'moment', 'moment-end'];
+  'money-gone',
+  'craft-ready',
+  'test-done',
+  'moment',
+  'moment-end',
+];
 const isAlert = ({ stop, kind, values }: Notice) =>
   stop &&
   !kind.startsWith('flight-') &&

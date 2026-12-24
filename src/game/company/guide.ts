@@ -3,7 +3,15 @@ import { PADS } from '../../data/company/rockets.ts';
 import { LEADERS } from '../../data/company/leaders.ts';
 import { FIRST_MISSION, findMission } from '../../data/company/missions.ts';
 import { openOffers, progress } from './contracts.ts';
-import { benches, freePlots, labRoom, landForSale, levelLocked, levelOf, officeRoom } from './land.ts';
+import {
+  benches,
+  freePlots,
+  labRoom,
+  landForSale,
+  levelLocked,
+  levelOf,
+  officeRoom,
+} from './land.ts';
 import { POOR } from './money.ts';
 import { headcount, hireLeader, people, setTeamSize } from './people.ts';
 import { canStart, knows, runningProjects } from './research.ts';
@@ -17,8 +25,7 @@ export type Step =
   | { readonly kind: 'build'; readonly building: BuildingKind }
   | {
       readonly kind: 'wait';
-      readonly why:
-        'works' | 'parts' | 'assembly' | 'test' | 'rocket' | 'own-rocket' | 'rolling';
+      readonly why: 'works' | 'parts' | 'assembly' | 'test' | 'rocket' | 'own-rocket' | 'rolling';
     }
   /** The headland waits for the launch pad, and there is enough money for it. */
   | { readonly kind: 'pad' }

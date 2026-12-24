@@ -10,6 +10,7 @@ import { BuildingPicture } from './Standing.tsx';
 import { Bar, Small, useCompany } from './parts.tsx';
 
 const text = chapterTwoText.pad;
+const build = () => void (buildPad() && open(null));
 
 /** The launch pad has its own place by the sea, so it is offered before all the plots. */
 export function Headland() {
@@ -17,7 +18,6 @@ export function Headland() {
   if (!savingsForPad(company)) return null;
   const { cost, days } = BUILDINGS.pad[1];
   const best = nextStep(company).kind === 'pad';
-  const build = () => void (buildPad() && open(null));
   return (
     <section className="card building-card headland mb-5" data-best={best || undefined}>
       <BuildingPicture kind="pad" level={1} />
