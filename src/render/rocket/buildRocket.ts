@@ -61,7 +61,7 @@ export class RocketModel extends Group {
       group.position.copy(home).addScaledVector(away, amount);
   }
 
-  /** Frees the memory of this rocket's own pictures. The kit keeps the meshes for the next one. */
+  /** Frees the memory of this rocket's own parts. The kit keeps the rest for the next one. */
   dispose(): void {
     for (const thing of this.#owned) thing.dispose();
   }
@@ -71,6 +71,10 @@ interface Cooked {
   readonly hull: BufferGeometry;
   readonly letters: BufferGeometry | null;
 }
+interface Lettering {
+  readonly sheet: DecalSheet;
+  readonly lettering: MeshStandardMaterial;
+}
 const MOST_PIECES = 60;
 
 /** Shares the material and finished engines between all rockets. */
@@ -78,6 +82,7 @@ export class RocketKit {
   readonly surface: MeshStandardMaterial;
   readonly #engines = new Map<string, BufferGeometry>();
   readonly #pieces = new Map<string, Cooked>();
+  readonly #letters = new Map<string, Lettering>();
 
   constructor(surface: MeshStandardMaterial) {
     this.surface = surface;
@@ -132,6 +137,18 @@ export class RocketKit {
     return known;
   }
 
+  /** The letters of a livery are drawn once and shared by all rockets that wear it. */
+  letters(livery: Livery): Lettering {
+    const name = JSON.stringify(livery);
+    let known = this.#letters.get(name);
+    if (!known) {
+      const sheet = drawDecals(livery);
+      known = { sheet, lettering: decalSurface(sheet.picture) };
+      this.#letters.set(name, known);
+    }
+    return known;
+  }
+
   build(design: RocketDesign, detail: Detail = 'workshop'): RocketModel {
     return build(this, design, detail);
   }
@@ -153,11 +170,8 @@ function build(kit: RocketKit, design: RocketDesign, detail: Detail): RocketMode
   const looks = looksOf(livery);
   const quality = QUALITY[detail];
   const far = detail === 'flight';
-  const sheet: DecalSheet = drawDecals(livery);
-  const lettering = decalSurface(sheet.picture);
+  const { sheet, lettering } = kit.letters(livery);
   const model = new RocketModel();
-  model.own(sheet.picture);
-  model.own(lettering);
   const paint = JSON.stringify(livery);
   const works = new Map<string, Work>();
   /** The halves of the fairing are made looking at +z and turned afterwards. */
@@ -194,10 +208,15 @@ function build(kit: RocketKit, design: RocketDesign, detail: Detail): RocketMode
       };
     });
 
-  const clusters = stages.map(({ diameter, engine, count }) => {
+  const clusters = stages.map(({ diameter, engine, count, nozzle, hangs }) => {
     const { height, exit } = ENGINES[engine];
-    const { places, scale } = placesOf(count, diameter / 2 - 0.03, exit);
-    return { places, scale, height: height * scale, exit: exit * scale };
+    const wide = nozzle === undefined ? exit : nozzle / 2;
+    const { places, scale: squeeze } = placesOf(count, diameter / 2 - 0.03, wide);
+    const scale = (squeeze * wide) / exit;
+    // An engine may be a little shorter or longer than its model, but never look squashed.
+    const long = hangs === undefined ? 1 : hangs / (height * scale);
+    const tall = scale * Math.min(1.12, Math.max(0.86, long));
+    return { places, scale, tall, height: height * tall, exit: exit * scale };
   });
   // The plate that the engines hang from is a little thick.
   let y = (clusters[0]?.height ?? 0) + 0.05;
@@ -207,7 +226,7 @@ function build(kit: RocketKit, design: RocketDesign, detail: Detail): RocketMode
     const cluster = clusters[i];
     if (!cluster) return;
     const together = `stage-${String(i + 1)}`;
-    const { places, scale, height, exit } = cluster;
+    const { places, scale, tall, height, exit } = cluster;
     const engines = `${together}-engines`;
     add(engines, together, y, ['plate', r, places, exit], (s) => {
       addThrustPlate(s, r - 0.05, places, exit * 0.62);
@@ -228,7 +247,7 @@ function build(kit: RocketKit, design: RocketDesign, detail: Detail): RocketMode
         // The pipes and pumps of a ring look inwards, where neighbours leave them room.
         new Matrix4()
           .makeRotationY(Math.atan2(x, z))
-          .scale(new Vector3(scale, scale, scale))
+          .scale(new Vector3(scale, tall, scale))
           .setPosition(x, lower - 0.05, z),
       );
     model.own(all);

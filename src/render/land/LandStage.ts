@@ -90,8 +90,19 @@ const WARM_PHOTO: PhotoOrder = {
   fov: 40,
 };
 
+/** A room inside of a building. While the player is in it, the land is not drawn. */
+export interface Room {
+  on: boolean;
+  /** The hour that its window or its door shows. */
+  setHour(hour: number): void;
+  turn(by: number): void;
+  draw(gl: WebGLRenderer, screen: Screen, seconds: number, width: number, height: number): void;
+}
+
 /** Draws the land and the launch, and moves the camera. React only shows what is over it. */
 export class LandStage {
+  /** The one on the page, for screens that are loaded later and stand on their own. */
+  static now: LandStage | null = null;
   readonly #gl: WebGLRenderer;
   readonly #world = new World();
   readonly #launch = new LaunchView(this.#world);
@@ -128,9 +139,19 @@ export class LandStage {
     this.#boxes.set(plot, box(x, this.#world.plotHeight(plot), z, wide, high, deep));
   }
 
-  goToWorkshop(on: boolean): void {
+  goToWorkshop(on: boolean, room: Room = this.workshop): void {
     this.inWorkshop = on;
+    if (on) this.#nextRoom = room;
   }
+  /** The room that is drawn while the player is inside, and the one to go to. */
+  #room: Room = this.workshop;
+  #nextRoom: Room = this.workshop;
+  /** A room of a later chapter loads its things here while the land goes on. */
+  readonly furnish = <T>(load: (gl: WebGLRenderer, screen: Screen) => Promise<T>): Promise<T> =>
+    load(this.#gl, this.#screen);
+  /** Such a room listens to the same canvas until the page goes. */
+  readonly lend = (room: { listen(canvas: HTMLCanvasElement, signal: AbortSignal): void }): void =>
+    room.listen(this.#gl.domElement, this.#stop.signal);
   readonly #camera = new PerspectiveCamera(32, 1, 2, 700000);
   readonly #now: View = { ...OVERVIEW, look: OVERVIEW.look.clone() };
   /** Where the camera is going. */
@@ -199,6 +220,7 @@ export class LandStage {
       : '';
     useLand.setState({ chip: String(chip) });
     this.#listen(canvas);
+    LandStage.now = this;
   }
 
   /** Loads everything and draws each view once out of sight, so nothing stutters later. */
@@ -299,6 +321,7 @@ export class LandStage {
   }
 
   dispose(): void {
+    if (LandStage.now === this) LandStage.now = null;
     this.#ended = true;
     cancelAnimationFrame(this.#frame);
     this.#stop.abort();
@@ -364,7 +387,7 @@ export class LandStage {
   /** A short look at a building that is ready, from near by. Any touch of the view ends it. */
   #admire(plot: number): void {
     const { mode, place, dark } = useLand.getState();
-    if (mode !== 'land' || place !== null || dark || this.workshop.on || this.inWorkshop) return;
+    if (mode !== 'land' || place !== null || dark || this.#room.on || this.inWorkshop) return;
     if (this.#party || this.#morning || this.#world.placing?.active) return;
     const { look, ...rest } = this.#viewOf(plot);
     this.#ramp = 0;
@@ -376,7 +399,7 @@ export class LandStage {
   /** The camera glides to the land that has just been bought. Any touch of the view ends it. */
   #watchFarewell(plot: number): void {
     const { mode, place, dark } = useLand.getState();
-    if (mode !== 'land' || dark || this.workshop.on || this.inWorkshop) return;
+    if (mode !== 'land' || dark || this.#room.on || this.inWorkshop) return;
     if (this.#party || this.#morning) return;
     const { look, ...rest } = this.#viewOf(plot);
     this.#ramp = 0;
@@ -567,8 +590,8 @@ export class LandStage {
 
   /** Turns the view, for keys and buttons. */
   turn(side: number, up: number, closer = 0): void {
-    if (this.workshop.on) {
-      this.workshop.turn(side * 3);
+    if (this.#room.on) {
+      this.#room.turn(side * 3);
       return;
     }
     if (useLand.getState().mode !== 'land') return;
@@ -607,7 +630,7 @@ export class LandStage {
       this.#rush = 1;
       for (const key of ['start', 'loss', 'end'] as const) delete snapshots[key];
       this.#launch.launcher.showParts(parts, cargo);
-      this.inWorkshop = this.workshop.on = false;
+      this.inWorkshop = this.#room.on = false;
       flightNow.t = HOLD;
       useLand.setState({ mode: 'ready', place: null, caption: null });
     });
@@ -683,9 +706,14 @@ export class LandStage {
     const asked = this.#wanted !== null || this.#orders.length > 0;
     const rests = this.resting && mode !== 'launch' && !asked;
     if (!rests) this.#clock += seconds;
-    if (land && this.inWorkshop !== this.workshop.on)
+    if (
+      land &&
+      (this.inWorkshop !== this.#room.on || (this.inWorkshop && this.#nextRoom !== this.#room))
+    )
       this.#cut(() => {
-        this.workshop.on = this.inWorkshop;
+        this.#room.on = false;
+        this.#room = this.#nextRoom;
+        this.#room.on = this.inWorkshop;
         this.#labels.hide();
         this.#clearAt = now + 1000;
       });
@@ -696,7 +724,7 @@ export class LandStage {
       this.#world.prepare(6);
       return;
     }
-    if (this.workshop.on) {
+    if (this.#room.on) {
       this.#drawWorkshop(ms, seconds);
       return;
     }
@@ -713,7 +741,7 @@ export class LandStage {
     const shot = land ? -1 : this.#launch.shots.indexOf(this.#launch.shot(flightNow.t).shot);
     if (land || shot !== this.#shot) this.#resize();
     this.#shot = shot;
-    if (this.#orders.length > 0 && !this.workshop.on) this.#takePhoto();
+    if (this.#orders.length > 0 && !this.#room.on) this.#takePhoto();
     this.#chip.begin();
     if (land) this.#drawLand(seconds);
     else this.#drawLaunch(mode === 'launch' && !dark ? seconds : 0);
@@ -726,9 +754,9 @@ export class LandStage {
     this.#meter.add(ms, 'workshop');
     this.#detail.workshop.add(ms, 1, 4, this.#chip.ms);
     this.#resize();
-    this.workshop.setHour(useLand.getState().hour);
+    this.#room.setHour(useLand.getState().hour);
     this.#chip.begin();
-    this.workshop.draw(this.#gl, this.#screen, seconds, this.#width, this.#height);
+    this.#room.draw(this.#gl, this.#screen, seconds, this.#width, this.#height);
     this.#chip.end();
   }
 
@@ -755,7 +783,7 @@ export class LandStage {
     const launch = STEPS[this.#detail.launch.step] ?? STEPS[2];
     const flying = useLand.getState().mode !== 'land';
     const room = STEPS[this.#detail.workshop.step] ?? STEPS[2];
-    const now = this.workshop.on ? room : flying ? launch : land;
+    const now = this.#room.on ? room : flying ? launch : land;
     const ratio = window.devicePixelRatio;
     const sized = [width, height, ratio, now.screen, launch.space].join(' ');
     if (sized === this.#sized) return;
@@ -1021,7 +1049,7 @@ export class LandStage {
     this.#watch.observe(canvas);
     const onLand = () => {
       const { mode, loaded } = useLand.getState();
-      return mode === 'land' && loaded && !this.workshop.on;
+      return mode === 'land' && loaded && !this.#room.on;
     };
     let held = false;
     const hover = (place: Place | null) => {

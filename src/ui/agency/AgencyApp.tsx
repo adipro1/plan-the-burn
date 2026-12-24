@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { HOME } from '../../data/land.ts';
 import { areasOf, lessonOf, nextStep } from '../../game/company/guide.ts';
 import { restOf } from '../../game/company/contracts.ts';
@@ -78,6 +78,8 @@ import { FollowButton, SCREENS, WorkBar, wordsOf } from './parts.tsx';
 import { Sewing, Title } from '../title/Title.tsx';
 import { Elsewhere, Unsaved, useLandPicture } from '../title/Unsaved.tsx';
 
+const RocketWorkshop = lazy(() => import('../rocket/RocketWorkshop.tsx'));
+
 export function AgencyApp() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [stage, setStage] = useState<LandStage | null>(null);
@@ -117,7 +119,9 @@ export function AgencyApp() {
   const lesson = company ? lessonOf(company) : null;
   const hallPlot = company?.buildings.find((one) => one.kind === 'hall')?.plot ?? HOME.hall;
   // The names of places belong to the land, not to the workshop or to a page after a flight.
-  const away = useAgency((s) => workshopNow(s) !== null || s.result !== null);
+  const away = useAgency(
+    (s) => workshopNow(s) !== null || s.screen === 'rocket' || s.result !== null,
+  );
   const placing = useAgency((s) => s.placing);
   useEffect(() => {
     if (!loaded || !stage) return;
@@ -327,6 +331,12 @@ function Land({
     if (first) watch(stage);
   }, [first, stage]);
   const inWorkshop = alert ? null : workshopNow(state);
+  if (screen === 'rocket' && !alert && !busy)
+    return (
+      <Suspense fallback={null}>
+        <RocketWorkshop />
+      </Suspense>
+    );
   if (inWorkshop) return <WorkshopScreen key={inWorkshop.kind} stage={stage} what={inWorkshop} />;
   return (
     <>
@@ -417,6 +427,8 @@ function Screens({ screen, stage }: { screen: Screen; stage: LandStage }) {
       return <BuildSheet visit={(plot) => stage.visit(plot)} />;
     case 'settings':
       return <SettingsSheet />;
+    case 'rocket':
+      return null;
   }
 }
 

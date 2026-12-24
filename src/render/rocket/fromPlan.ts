@@ -12,6 +12,7 @@ export function designOf(plan: RocketPlan, livery: Livery): RocketDesign {
       length: tank,
       engine: ENGINES[engine]?.model ?? 'small',
       count,
+      ...(ENGINES[engine] && { nozzle: ENGINES[engine].nozzle, hangs: ENGINES[engine].length }),
     })),
     boosters: plan.booster ? { count: plan.booster.count } : null,
     nose: nose?.opens

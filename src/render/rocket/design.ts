@@ -12,6 +12,10 @@ export interface StageDesign {
   readonly engine: EngineKey;
   /** 1 to 9. */
   readonly count: number;
+  /** m across the mouth of one nozzle, and m that the engine hangs below the tank. Without them
+   * the model keeps its own size. */
+  readonly nozzle?: number;
+  readonly hangs?: number;
 }
 
 export interface RocketDesign {

@@ -80,8 +80,8 @@ function changed(plan: RocketPlan, { change, stage = 0 }: RocketProblem): Rocket
   switch (change) {
     case 'add-fins':
       return plan.fins ? [] : [{ ...plan, fins: true }];
+    // Even as many engines as fit can be too few for a long tank.
     case 'more-engines':
-      return more();
     case 'more-engines-or-less-tank':
       return [...more(), ...shorter()];
     case 'fewer-engines':

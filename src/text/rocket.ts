@@ -137,6 +137,7 @@ export const rocketText = {
     'large-fairing': 'Large shell',
   } as Readonly<Record<string, string>>,
   metres,
+  each: (price: string) => `${price} each`,
   count: engines,
   fins: { on: '4 fins', off: 'No fins' },
   /** Said on the tag at the part. */
@@ -180,6 +181,8 @@ export const rocketText = {
     space: (km: string) => `${km} up. That is space.`,
     good: (km: string) => `${km} up, and back on a parachute.`,
     job: 'High enough for this job.',
+    crane: (weight: string, most: string) =>
+      `Empty it weighs ${weight}. The crane in the hall lifts ${most}.`,
   },
   /** The change that the button makes, with what will be there afterwards. */
   fix: {
