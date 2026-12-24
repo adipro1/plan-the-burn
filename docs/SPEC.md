@@ -39,18 +39,18 @@ This first flight never fails and has no trouble on the way. After it, every fli
 
 ## 3. Land and buildings
 
-Four prepared plots at the start, and neighbouring land to buy until there are twelve. Eight kinds of building leave room for choices, such as a second assembly hall or launch pad. Each has three levels, and each level looks clearly bigger.
+Two prepared plots at the start: one for the hall, one more to choose for. The other ten belong to neighbours, who sell one after the other. Each asks for more money than the one before and wants to see something first: good flights, technologies, larger buildings, a later chapter. In chapter 1 four or five plots are usual, so nobody can build everything. Each building has three levels, and each level looks clearly bigger and does something for the whole agency, such as two satellites at once or cheaper tests. Level 2 needs two good flights, level 3 belongs to chapter 2.
 
 Costs are in millions of credits (M). All numbers in this spec are starting values that testing will change.
 
 | Building        | What it does                     | Level 1                | Level 2              | Level 3                  |
 | --------------- | -------------------------------- | ---------------------- | -------------------- | ------------------------ |
-| Office          | Room for staff                   | 12 people, 0.5 M       | 40 people, 3 M       | 150 people, 10 M         |
+| Office          | Room for staff                   | 12 people, 0.5 M       | 40 people, 2 M       | 150 people, 10 M         |
 | Assembly hall   | Largest spacecraft you can build | 0.5 t, 1.5 M           | 5 t, 6 M             | 30 t, 35 M               |
-| Research lab    | Projects at the same time        | 1, 0.8 M               | 2, 2 M               | 3, 25 M                  |
-| Test centre     | Tests you can run                | Shaking, 0.9 M         | Vacuum and heat, 2.5 M | Full engine firing, 15 M |
-| Warehouse       | Parts you can store              | 10, 0.5 M              | 30, 3 M              | 80, 5 M                  |
-| Mission control | Missions flying at the same time | 3, 0.8 M               | 8, 8 M               | 15, 20 M                 |
+| Research lab    | Projects at the same time        | 1, 0.6 M               | 2, 2 M               | 3, 25 M                  |
+| Test centre     | Tests you can run                | Shaking, 0.7 M         | Vacuum and heat, 1.8 M | Full engine firing, 15 M |
+| Warehouse       | Parts you can store              | 10, 0.4 M              | 30, 1.8 M            | 80, 5 M                  |
+| Mission control | Missions flying at the same time | 3, 0.7 M               | 8, 2.8 M             | 15, 20 M                 |
 | Ground station  | How far you can receive data     | High Earth orbits, 3 M | Moon and Mars, 15 M  | Jupiter and beyond, 40 M |
 | Launch pad      | Your own launches                | Small rocket, 10 M     | Medium rocket, 40 M  | Heavy rocket, 60 M       |
 

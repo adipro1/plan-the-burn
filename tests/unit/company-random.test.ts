@@ -3,6 +3,7 @@ import { playGame, STYLES } from '../../scripts/chapter-one.ts';
 import type { Company } from '../../src/game/company/state.ts';
 import { playAtRandom, troublesOf } from '../random-player.ts';
 
+const ends: Company[] = [];
 const seeds = Array.from({ length: 12 }, (_, i) => i + 1);
 
 describe('an agency in the hands of the dice', () => {
@@ -10,6 +11,13 @@ describe('an agency in the hands of the dice', () => {
     const { company, problem } = playAtRandom(seed, 500);
     expect(problem).toBeNull();
     expect(company.day).toBe(500);
+    ends.push(company);
+  });
+
+  it('gets land and larger buildings, and never all of them', () => {
+    expect(ends.filter(({ plots }) => plots > 2).length).toBeGreaterThan(ends.length / 2);
+    expect(ends.some(({ buildings }) => buildings.some(({ level }) => level === 2))).toBe(true);
+    expect(Math.max(...ends.map(({ plots }) => plots))).toBeLessThanOrEqual(6);
   });
 
   it('never breaks when somebody takes over a grown agency', { timeout: 60_000 }, () => {

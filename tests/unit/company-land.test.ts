@@ -94,19 +94,19 @@ function withBuildings(...built: [BuildingKind, 0 | Level][]): Company {
   );
   return state;
 }
+const reportOf = (outcome: FlightReport['outcome'], number: number): FlightReport => ({
+  craft: number,
+  day: 0,
+  outcome,
+  fault: null,
+  test: null,
+  pay: 0,
+});
 /** So many good flights, and as many that did not work. */
 function flown(state: Company, wins: number): Company {
-  const report = (outcome: FlightReport['outcome'], craft: number): FlightReport => ({
-    craft,
-    day: 0,
-    outcome,
-    fault: null,
-    test: null,
-    pay: 0,
-  });
   state.reports = Array.from({ length: wins }, (_, i) => [
-    report('success', 2 * i),
-    report(i % 2 ? 'partial' : 'lost', 2 * i + 1),
+    reportOf('success', 2 * i),
+    reportOf(i % 2 ? 'partial' : 'lost', 2 * i + 1),
   ]).flat();
   return state;
 }
@@ -255,9 +255,10 @@ describe('selling a building', () => {
   });
 });
 
-describe('land', () => {
-  const own = (plots: number, money = 100): Company => ({ ...company(money), plots });
+const own = (plots: number, money = 100): Company => ({ ...company(money), plots });
+const next = (state: Company) => landForSale(state)[0]!;
 
+describe('land', () => {
   it('is bought from one neighbour after the other, and every plot costs more', () => {
     const prices = NEIGHBOURS.map(({ price }) => price);
     expect(prices).toEqual(prices.toSorted((a, b) => a - b));
@@ -275,7 +276,6 @@ describe('land', () => {
   });
 
   it('has a wish for each neighbour, and says how far it is', () => {
-    const next = (state: Company) => landForSale(state)[0]!;
     // Good flights. Lost and half successful ones do not count.
     expect(next(flown(own(2), 0))).toMatchObject({ have: 0, ready: false });
     expect(next(flown(own(2), 1))).toMatchObject({ have: 1, ready: true });

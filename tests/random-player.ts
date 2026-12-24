@@ -1,8 +1,10 @@
-import { BUILDINGS, OPENS } from '../src/data/company/buildings.ts';
+import { BUILDINGS, OPENS, PLOT_ORDER } from '../src/data/company/buildings.ts';
 import { EXTRAS_FOR_SALE } from '../src/data/company/extras.ts';
 import type { ExtraKey } from '../src/data/company/extras.ts';
 import { PARTS } from '../src/data/company/parts.ts';
+import { SKIPS } from '../src/data/company/skips.ts';
 import { TECHNOLOGIES } from '../src/data/company/technologies.ts';
+import { chaptersOf } from '../src/game/company/chapters.ts';
 import { flyNext, handlers, nextFlight, play, startCompany } from '../src/game/company/company.ts';
 import {
   canExtend,
@@ -41,8 +43,9 @@ import {
 } from '../src/game/company/guide.ts';
 import {
   buyPlot,
-  ownPlots,
+  landForSale,
   officeRoom,
+  ownPlots,
   placeBuilding,
   sellBuilding,
   upgrade,
@@ -62,6 +65,7 @@ import { rankedRescues } from '../src/game/company/rescue.ts';
 import { canStart, startResearch, stopResearch } from '../src/game/company/research.ts';
 import { readSave, writeSave } from '../src/game/company/save.ts';
 import { order, sellPart, SUPPLIERS } from '../src/game/company/shop.ts';
+import { giveSkips, skipsOf, takeSkip } from '../src/game/company/skips.ts';
 import type {
   BuildingKind,
   Company,
@@ -112,12 +116,14 @@ function somethingToDo(company: Company, dice: () => number): Change | null {
       () =>
         placeBuilding(
           pick(KINDS.filter((kind) => (OPENS[kind] ?? 1) < 2 || dice() < 0.1))!,
-          Math.floor(dice() * (company.plots + 1)),
+          // Now and then on land that still belongs to a neighbour.
+          pick(dice() < 0.1 ? PLOT_ORDER : ownPlots(company))!,
         ),
     ],
-    [0.4, () => some(company.buildings, ({ id }) => upgrade(id))],
+    [0.6, () => some(company.buildings, ({ id }) => upgrade(id))],
     [0.05, () => some(company.buildings, ({ id }) => sellBuilding(id))],
-    [0.2, () => buyPlot()],
+    [0.6, () => buyPlot()],
+    [0.3, () => (dice() < 0.8 ? takeSkip() : giveSkips(SKIPS.perAd))],
     [2, () => some(company.applicants, (person) => hireLeader(team, person))],
     [2, () => some(company.applicants, hireFirstTeam)],
     [0.1, () => dismissLeader(team)],
@@ -240,6 +246,13 @@ export function troublesOf(company: Company): string[] {
   };
   look(company, 'company');
   const { day, crafts, stock, contracts, calendar } = company;
+  need(skipsOf(company) >= 0 && skipsOf(company) <= SKIPS.most, 'an odd number of skips');
+  const built = company.buildings.map(({ plot }) => plot);
+  need(new Set(built).size === built.length, 'two buildings in one place');
+  need(
+    built.every((plot) => ownPlots(company).includes(plot)),
+    'a building on the land of somebody else',
+  );
   for (const team of TEAMS) {
     const { size, tired } = company.teams[team];
     need(Number.isInteger(size) && size >= 0, `${team} has ${String(size)} people`);
@@ -317,6 +330,8 @@ function lookAround(company: Company): unknown {
     openGoals(company),
     rankedRescues(company),
     officeRoom(company),
+    landForSale(company),
+    chaptersOf(company),
     company.crafts.map((craft) =>
       craft.stage === 'gone'
         ? null

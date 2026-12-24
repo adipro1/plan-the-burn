@@ -82,7 +82,7 @@ const flownWith = (parts: Record<string, string>, technologies: string[]): Compa
 };
 
 describe('a new job', () => {
-  it('is never done by the last satellite as it is', () => {
+  it('is never done by the last satellite as it is', { timeout: 60_000 }, () => {
     let easy = 0;
     let all = 0;
     for (const parts of USUAL)

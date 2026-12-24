@@ -284,7 +284,7 @@ export function playGame(
     technologies: company.technologies.length,
     money: company.money,
     plots: company.plots,
-    buildings: Object.fromEntries(company.buildings.map(({ kind, level }) => [kind, level])),
+    buildings: Object.fromEntries(company.buildings.map((one) => [one.kind, one.level])),
     curve,
   };
 }
@@ -521,7 +521,7 @@ function build(now: Now, style: Style, attempt: Attempt): void {
   if (
     large &&
     !levelLocked(now(), 2) &&
-    now().buildings.every(({ works }) => works === null) &&
+    now().buildings.every((one) => one.works === null) &&
     spare(now(), style) > BUILDINGS[large.kind][2].cost + 2.5
   )
     attempt(upgrade(large.id));
@@ -560,15 +560,15 @@ export const average = (numbers: readonly number[]): number =>
 
 /** Buildings that were made larger. */
 export const largerOf = ({ buildings }: Game): number =>
-  Object.values(buildings).filter((level) => level > 1).length;
+  Object.values(buildings).filter((at) => at > 1).length;
 
 /** Share of the games that end with each building, and with a larger one. */
 const builtIn = (all: readonly Game[]): string =>
   (Object.keys(BUILDINGS) as BuildingKind[])
     .map((kind) => {
-      const share = (level: number) =>
+      const share = (least: number) =>
         Math.round(
-          (100 * all.filter(({ buildings }) => (buildings[kind] ?? 0) >= level).length) /
+          (100 * all.filter(({ buildings }) => (buildings[kind] ?? 0) >= least).length) /
             all.length,
         );
       return `${kind} ${String(share(1))}/${String(share(2))}`;
