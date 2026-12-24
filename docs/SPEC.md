@@ -45,7 +45,7 @@ Costs are in millions of credits (M). All numbers in this spec are starting valu
 
 | Building        | What it does                     | Level 1                | Level 2              | Level 3                  |
 | --------------- | -------------------------------- | ---------------------- | -------------------- | ------------------------ |
-| Office          | Room for staff                   | 10 people, 0.5 M       | 40 people, 3 M       | 150 people, 10 M         |
+| Office          | Room for staff                   | 12 people, 0.5 M       | 40 people, 3 M       | 150 people, 10 M         |
 | Assembly hall   | Largest spacecraft you can build | 0.5 t, 1.5 M           | 5 t, 6 M             | 30 t, 35 M               |
 | Research lab    | Projects at the same time        | 1, 0.8 M               | 2, 2 M               | 3, 25 M                  |
 | Test centre     | Tests you can run                | Shaking, 0.9 M         | Vacuum and heat, 2.5 M | Full engine firing, 15 M |
@@ -66,7 +66,7 @@ Example: a small satellite contract pays 5 M. Parts cost 1.3 M, the rented launc
 
 | Chapter               | Typical contract pays | It costs you | Fixed costs a month | Milestone costs | Milestone pays |
 | --------------------- | --------------------- | ------------ | ------------------- | --------------- | -------------- |
-| 1 Earth orbit         | 5 M                   | 2.5 M        | 0.3 M               | 5 M             | 14 M           |
+| 1 Earth orbit         | 5 M                   | 2.5 M        | 0.3 M               | 5 M             | 15 M           |
 | 2 Higher orbits       | 15 M                  | 7.5 M        | 1.0 M               | 22 M            | 52 M           |
 | 3 Moon                | 36 M                  | 18 M         | 2.6 M               | 70 M            | 140 M          |
 | 4 Mars and neighbours | 80 M                  | 42 M         | 5.2 M               | 180 M           | 320 M          |
@@ -76,7 +76,7 @@ A simple simulation without real player choices found these numbers plausible. I
 
 **Extras** are bought once and change a rule: a coffee cart, a clean tent, a telescope, an old bus as a simulator, a lookout for visitors, and more. None is needed, and nobody can afford them all early.
 
-**When the money runs out** you choose a rescue: sell a building, let part of a team go, or accept a badly paid contract with a strict deadline. The game never ends because of money.
+**When the money runs out** you choose a rescue: a rush job, a loan from Toni's aunt (a quarter of every pay goes back to her), a crazy bet with a good part paid now, or a client who pays early. Selling a building and letting people go are the last ways. A client also lends what is missing for parts or a launch, so nobody waits in front of a finished satellite. The game never ends because of money.
 
 **Investors** appear in chapter 3. They pay a large sum once and set a demand, such as reaching the Moon within three years. If you miss it, they take a share of your contract income.
 

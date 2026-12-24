@@ -103,6 +103,7 @@ it('knows an idle agency from a busy one', () => {
   expect(isIdle(busy)).toBe(false);
   const waiting = moment(
     (one) =>
+      one.reports.length > 1 &&
       readyOne(one) !== undefined &&
       one.crafts.every(({ stage }) => stage === 'ready' || stage === 'gone'),
   );

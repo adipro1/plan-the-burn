@@ -30,7 +30,8 @@ export const shortText = {
   },
   bet: {
     take: (job: string, amount: string) => `${job}, ${amount} now`,
-    why: (penalty: string) => `A crazy job, half paid at once. If it is lost, you pay ${penalty}.`,
+    why: (penalty: string) =>
+      `A crazy job, and a good part is paid now. If it is lost, you pay ${penalty}.`,
   },
   early: {
     take: (client: string, amount: string) => `Ask ${client} for ${amount} now`,

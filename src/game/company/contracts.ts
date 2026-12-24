@@ -193,7 +193,7 @@ export function clientLends(
   price: number,
   what: 'parts' | 'launch',
 ): number | null {
-  const missing = Math.ceil((price - Math.max(0, company.money)) * 100) / 100;
+  const missing = Math.ceil((price - Math.max(0, company.money)) * 100 - 1e-6) / 100;
   if (missing <= 0) return 0;
   const contract = company.contracts.find((c) => c.id === id && c.stage === 'signed');
   if (!contract) return null;
