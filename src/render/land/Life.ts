@@ -486,6 +486,11 @@ export class LifeView {
     this.#show.land(at, half);
   }
 
+  /** No dust of an earlier game hangs in the air. */
+  settleDust(): void {
+    this.#show.settleDust();
+  }
+
   setChimneys(list: readonly { readonly kind: string; readonly at: Vector3 }[]): void {
     const which: Readonly<Record<string, number>> = { lab: 0, tests: 1, hall: 2 };
     this.#show.setChimneys(

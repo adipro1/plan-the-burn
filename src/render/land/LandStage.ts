@@ -104,18 +104,22 @@ export class LandStage {
   resting = false;
   /** The neighbour's land that is, or will be, for sale. Null when nothing is shown. */
   showSale(sale: SaleView | null): void {
-    const before = this.#sale;
     this.#sale = sale;
-    if (
-      before &&
-      before.plot !== sale?.plot &&
-      !this.#plots.some((one) => one.plot === before.plot)
-    )
-      this.#boxes.delete(before.plot);
+    this.#clearBoxes();
     if (sale) this.#box(sale.plot, 28, 4, 19);
     this.#world.showSale(sale);
   }
   #sale: SaleView | null = null;
+  /** Only what the player owns or could buy can be hit. */
+  #clearBoxes(): void {
+    for (const place of this.#boxes.keys())
+      if (
+        place !== 'pad' &&
+        place !== this.#sale?.plot &&
+        !this.#plots.some(({ plot }) => plot === place)
+      )
+        this.#boxes.delete(place);
+  }
   /** The part of a plot that the pointer can hit. */
   #box(plot: number, wide: number, high: number, deep: number): void {
     const [x, z] = PLOTS[plot] ?? [0, 0];
@@ -261,6 +265,7 @@ export class LandStage {
     life?.setParty(null);
     life?.clearGuests();
     this.#world.showLife(this.#life);
+    this.#world.forget();
     this.#world.showPlots(this.#plots);
     this.#world.showSale(this.#sale);
     this.#resize();
@@ -359,11 +364,14 @@ export class LandStage {
 
   /** Shows what the player has built. */
   showPlots(plots: readonly PlotView[]): void {
-    const ready = plots.find(
-      ({ plot, level }) =>
-        level > 0 && level > (this.#plots.find((one) => one.plot === plot)?.level ?? 99),
-    );
+    const ready = this.#another
+      ? undefined
+      : plots.find(
+          ({ plot, level }) =>
+            level > 0 && level > (this.#plots.find((one) => one.plot === plot)?.level ?? 99),
+        );
     this.#plots = plots;
+    this.#clearBoxes();
     this.#world.showPlots(plots);
     for (const { plot, kind, level } of plots) {
       const high =
@@ -393,6 +401,9 @@ export class LandStage {
 
   /** Another agency comes: nothing of the last one stays, neither its things nor its party. */
   reset(): void {
+    this.#another = true;
+    this.#admired = Number.NaN;
+    this.#world.forget();
     this.#party = null;
     this.#morning = false;
     this.#dim = 0;
@@ -403,6 +414,8 @@ export class LandStage {
     this.#hour = useLand.getState().hour;
     useLand.setState({ flightMood: null, news: null });
   }
+  /** What is shown before the next picture belongs to another game, so it is no news. */
+  #another = false;
   /** Waits for a small copy of the next picture of the land. */
   #wanted: ((copy: Promise<Uint8ClampedArray<ArrayBuffer>>) => void) | null = null;
   #small = { width: 0, height: 0 };
@@ -627,6 +640,7 @@ export class LandStage {
     this.#frame = requestAnimationFrame(this.#tick);
     const ms = now - this.#last;
     this.#last = now;
+    this.#another = false;
     // After a pause the flight goes on where it was, instead of jumping.
     const seconds = Math.min(Math.max(ms, 0) / 1000, 0.1);
     const { mode, dark, look } = useLand.getState();

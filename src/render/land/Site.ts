@@ -64,10 +64,10 @@ export class Site {
   readonly #plain = new Group();
   readonly #more: Record<keyof typeof HOME, Group>;
   /** Doors and machines, with how far each has come, from 0 to 1. */
-  #moving: { part: MovingPart; share: number }[] = [];
+  #moving: { part: MovingPart; plot: number; share: number }[] = [];
   #cranes: Mesh[] = [];
-  /** The new part of a building that has just been finished, and since when, s. */
-  #fresh: { part: Object3D; since: number } | null = null;
+  /** By plot: the new part of a building that has just been finished, and since when, s. */
+  #fresh = new Map<number, { part: Object3D; since: number }>();
   /** The plot whose building has grown with the last change, or null. */
   finished: PlotView | null = null;
   #before: readonly PlotView[] = [];
@@ -91,6 +91,15 @@ export class Site {
     this.group.add(buildings.yard, this.#plain);
   }
 
+  /** What comes next belongs to another game: nothing in it has just been finished. */
+  forget(): void {
+    this.#before = [];
+    this.#shown = '';
+    this.finished = null;
+    for (const { part } of this.#fresh.values()) part.scale.setScalar(1);
+    this.#fresh.clear();
+  }
+
   /** Returns whether anything has changed, because then the shadows have to be drawn again. */
   show(plots: readonly PlotView[]): boolean {
     const wanted = JSON.stringify(plots);
@@ -103,7 +112,15 @@ export class Site {
           this.#before.some((old) => old.plot === plot && old.kind === kind && old.level < level),
       ) ?? null;
     this.#before = plots;
-    this.#fresh = null;
+    // Whatever is still landing stands in full size, and goes on if it is there afterwards too.
+    const landing = this.#fresh;
+    for (const { part } of landing.values()) part.scale.setScalar(1);
+    this.#fresh = new Map();
+    const lands = (plot: number, part: Object3D) => {
+      const since = this.finished?.plot === plot ? Number.NaN : landing.get(plot)?.since;
+      if (since !== undefined) this.#fresh.set(plot, { part, since });
+    };
+    const moved = this.#moving;
     for (const old of this.#plain.children) if (old instanceof Mesh) detail.remove(old);
     this.#plain.clear();
     this.#moving = [];
@@ -146,7 +163,7 @@ export class Site {
           this.#more[kind].clear();
           const more = extension(kind, level);
           if (more) this.#more[kind].add(more);
-          if (this.finished?.plot === plot) this.#fresh = { part: more ?? home, since: Number.NaN };
+          lands(plot, more ?? home);
           continue;
         }
       }
@@ -160,11 +177,12 @@ export class Site {
       const part = level > 0 ? movingPart(kind) : null;
       if (part) {
         model.add(part.mesh);
-        this.#moving.push({ part, share: 0 });
+        const share = moved.find((one) => one.plot === plot)?.share ?? 0;
+        this.#moving.push({ part, plot, share });
       }
       this.#plain.add(model);
       detail.add(model);
-      if (this.finished?.plot === plot) this.#fresh = { part: model, since: Number.NaN };
+      if (level > 0) lands(plot, model);
     }
     return true;
   }
@@ -195,19 +213,20 @@ export class Site {
 
   /** What is new lands with a little weight: down, up again, and still. */
   #settle(time: number): void {
-    const fresh = this.#fresh;
-    if (!fresh) return;
-    if (Number.isNaN(fresh.since)) fresh.since = time;
-    const t = time - fresh.since;
-    const { scale } = fresh.part;
-    if (t < 0 || t > 1.5) {
-      scale.setScalar(1);
-      this.#fresh = null;
-      this.settled = true;
-      return;
+    if (this.#fresh.size === 0) return;
+    for (const [plot, fresh] of this.#fresh) {
+      if (Number.isNaN(fresh.since)) fresh.since = time;
+      const t = time - fresh.since;
+      const { scale } = fresh.part;
+      if (t < 0 || t > 1.5) {
+        scale.setScalar(1);
+        this.#fresh.delete(plot);
+        this.settled = true;
+        continue;
+      }
+      const bend = 0.16 * Math.exp(-3.6 * t) * Math.cos(t * 13);
+      scale.set(1 + bend * 0.35, 1 - bend, 1 + bend * 0.35);
     }
-    const bend = 0.16 * Math.exp(-3.6 * t) * Math.cos(t * 13);
-    scale.set(1 + bend * 0.35, 1 - bend, 1 + bend * 0.35);
   }
   /** A new building stands still, so its shadow can be drawn as it is. */
   settled = false;

@@ -193,6 +193,12 @@ export class World {
     this.#fineOld = true;
   }
 
+  /** Another game comes: what it shows is not news. */
+  forget(): void {
+    this.#site?.forget();
+    this.life?.settleDust();
+  }
+
   /** Puts the player's buildings on their plots. */
   showPlots(plots: readonly PlotView[]): void {
     const site = this.#site;

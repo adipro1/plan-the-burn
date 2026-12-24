@@ -473,6 +473,9 @@ export class LifeShow {
     this.#fill();
   }
   #half: readonly [number, number] | null = null;
+  settleDust(): void {
+    if (this.#half) this.#uniforms.dust.value.w = 100;
+  }
 
   /** `show` counts the seconds of the party, below 0 there is none. */
   update(show: number, weld: readonly number[], steam: readonly number[], seconds: number): void {
