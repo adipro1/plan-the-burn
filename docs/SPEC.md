@@ -227,7 +227,7 @@ Routine launches can be skipped. First times always get the full show.
 | Direct                                       | About 2.7 years | Very high: 6.3 km/s from low Earth orbit  |
 | Past Mars and Earth, as Europa Clipper flies | About 5.5 years | Much lower, because the planets add speed |
 
-**Trouble in flight.** Now and then something goes wrong. The flight waits, and you have eight seconds to choose. Trouble comes from your real satellite, its hidden faults, its suppliers and the rented rocket. None comes back before all that fit have been seen. Example: an engine runs hot 40 seconds after launch.
+**Trouble in flight.** Now and then something goes wrong. The flight waits, and you have 14 seconds to choose. Trouble comes from your real satellite, its hidden faults, its suppliers and the rented rocket. None comes back before all that fit have been seen. Example: an engine runs hot 40 seconds after launch.
 
 - Throttle down: safer, but you end up in a lower orbit and need more fuel later.
 - Keep going: full orbit, with a 15% risk of losing the engine.
