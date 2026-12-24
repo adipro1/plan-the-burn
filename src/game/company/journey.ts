@@ -1,10 +1,12 @@
 import type { ChapterGoal } from '../../data/company/chapters.ts';
-import { FIRST_MISSION } from '../../data/company/missions.ts';
+import { FIRST_MISSION, findMission } from '../../data/company/missions.ts';
 import { LEVEL_NEEDS } from '../../data/company/buildings.ts';
 import { chaptersOf, type ChapterState, type GoalState } from './chapters.ts';
 import { type Area, areasOf, MILESTONE } from './guide.ts';
 import { landForSale, winsOf } from './land.ts';
-import type { Company } from './state.ts';
+import { missionOfReport } from './records.ts';
+import { knows } from './research.ts';
+import type { Company, FlightReport, Notice } from './state.ts';
 
 /** The chapter that can be played now. After the last one that is built, it stays that one. */
 export function chapterNow(company: Company): ChapterState {
@@ -39,6 +41,31 @@ export function placeOfGoal(company: Company, goal: ChapterGoal): Area {
     case 'first-signal':
       return company.achieved.includes(FIRST_MISSION) ? 'wall' : 'jobs';
   }
+}
+
+/** The goal that was reached with what a notice tells of, or null if it was none. */
+export function goalOfNotice(company: Company, { id, kind, values }: Notice): ChapterGoal | null {
+  if (kind === 'building-ready')
+    return values['building'] === 'lab' && values['level'] === 1 && !company.technologies.length
+      ? 'lab'
+      : null;
+  if (kind !== 'research-done') return null;
+  const { technologies } = findMission(MILESTONE);
+  const needed = (technology: unknown) => technologies.some((one) => one === technology);
+  // Only the last one of them completes the goal.
+  const last = company.notices.findLast(
+    (one) => one.kind === 'research-done' && needed(one.values['technology']),
+  );
+  return last?.id === id && technologies.every((one) => knows(company, one)) ? 'eyes' : null;
+}
+
+/** The goal that was reached with a flight, or null if it was none. */
+export function goalOfFlight(company: Company, { craft, outcome }: FlightReport) {
+  if (outcome !== 'success') return null;
+  const first = company.reports.find(
+    (one) => one.outcome === 'success' && missionOfReport(company, one) === FIRST_MISSION,
+  );
+  return first?.craft === craft ? ('first-signal' as const) : null;
 }
 
 /** Something that has become possible without being bought. */

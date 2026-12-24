@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { chaptersOf } from '../../game/company/chapters.ts';
 import { chapterNow } from '../../game/company/journey.ts';
+import type { LandStage } from '../../render/land/LandStage.ts';
 import { flightText } from '../../text/flight.ts';
 import { journeyText } from '../../text/journey.ts';
 import { MainButton } from '../MainButton.tsx';
-import { JourneyMap, stateOf } from '../agency/JourneyMap.tsx';
+import { useRest } from '../agency/carry.ts';
+import { JourneyMap } from '../agency/JourneyMap.tsx';
 import { Treats } from '../agency/JourneyScreen.tsx';
 import { Patch } from '../agency/Patch.tsx';
 import { play } from '../agency/effects.ts';
@@ -14,7 +16,8 @@ import { paintEarth } from './paintEarth.ts';
 const SIZE = 900;
 
 /** The end of the chapter, and then a look at what comes next. */
-export function ChapterEnd({ onClose }: { onClose: () => void }) {
+export function ChapterEnd({ stage, onClose }: { stage: LandStage; onClose: () => void }) {
+  useRest(stage, 900);
   const [ahead, setAhead] = useState(false);
   return ahead ? <Ahead onClose={onClose} /> : <Summary onClose={() => setAhead(true)} />;
 }
@@ -25,17 +28,24 @@ function Ahead({ onClose }: { onClose: () => void }) {
   const chapters = chaptersOf(company);
   const { number } = chapterNow(company);
   const next = chapters[number];
+  const box = useRef<HTMLDialogElement>(null);
+  // The button that was pressed is gone, so the keyboard goes on with the new one.
+  useEffect(() => box.current?.querySelector<HTMLElement>('.action-tag')?.focus(), []);
   const text = journeyText;
   if (!next) return null;
   return (
-    <dialog open aria-label={text.next(text.names[next.key])} className="chapter chapter-next">
+    <dialog
+      ref={box}
+      open
+      aria-label={text.next(text.names[next.key])}
+      className="chapter chapter-next"
+    >
       <JourneyMap chapters={chapters} now={number} chosen={next.number} />
       <h1 className="journey-title">{text.title}</h1>
       <section className="journey-ticket">
         <div className="journey-words">
           <p>
             <span className="text-sky">{text.chapter(next.number)}</span>
-            <span>{stateOf(chapters, next)}</span>
           </p>
           <h2 className="title">{text.names[next.key]}</h2>
           <p>{text.tease.text}</p>

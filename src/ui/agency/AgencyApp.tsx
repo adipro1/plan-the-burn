@@ -315,7 +315,7 @@ function Land({ stage, company }: { stage: LandStage; company: Company }) {
   return (
     <>
       <Hud company={company} />
-      <JourneyMark company={company} />
+      {!busy && !company.rescue && <JourneyMark company={company} />}
       <Bubble />
       {!busy && !company.rescue && ((!moment && !told && !alert) || screen !== null) && (
         <Dock company={company} />
@@ -328,7 +328,7 @@ function Land({ stage, company }: { stage: LandStage; company: Company }) {
         lateJob ? (
           <LateCard job={lateJob} notice={alert} />
         ) : (
-          <AlertCard notice={alert} />
+          <AlertCard notice={alert} stage={stage} />
         )
       ) : told && !busy && screen === null ? (
         <MomentTold told={told} />
@@ -375,7 +375,7 @@ function useParty(): boolean {
 function Screens({ screen, stage }: { screen: Screen; stage: LandStage }) {
   switch (screen) {
     case 'journey':
-      return <JourneyScreen />;
+      return <JourneyScreen stage={stage} />;
     case 'jobs':
       return <JobsSheet />;
     case 'craft':

@@ -11,7 +11,7 @@ import { play } from '../agency/effects.ts';
 import { patchWall } from './patchWall.tsx';
 
 /** How long the name of a new thing stays on the land, ms. */
-const NEWS_TIME = 26000;
+const NEWS_TIME = 10000;
 
 /** How the guests feel, from what is known about the flight. */
 function moodNow(): FlightMood {

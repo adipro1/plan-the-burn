@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { type Area, areasOf } from '../../game/company/guide.ts';
 import type { Step } from '../../game/company/guide.ts';
+import type { Company } from '../../game/company/state.ts';
 import { open, runTime, useAgency } from '../../state/agencyStore.ts';
 import { agencyText as text, refusalText, stepText } from '../../text/agency.ts';
 import { MainButton } from '../MainButton.tsx';
@@ -28,6 +29,15 @@ export const SCREENS: Partial<Record<Step['kind'], Area>> = {
   finish: 'craft',
 };
 
+/** What the screen of a step is about. */
+export const screenOf = (step: Step, company: Company) => ({
+  ...(step.kind === 'enlarge' && {
+    plot: company.buildings.find(({ id }) => id === step.id)?.plot ?? null,
+  }),
+  ...(step.kind === 'design' && { designing: step.contract }),
+  ...(step.kind === 'finish' && { bench: step.craft }),
+});
+
 /** Goes where the suggested step happens, or lets time run if there is only waiting to do. */
 export function FollowButton({ step }: { step: Step }) {
   const running = useAgency((s) => s.running);
@@ -36,17 +46,7 @@ export function FollowButton({ step }: { step: Step }) {
   if (screen && (areasOf(company).includes(screen) || screen === 'people'))
     return (
       <>
-        <MainButton
-          onClick={() =>
-            open(screen, {
-              ...(step.kind === 'enlarge' && {
-                plot: company.buildings.find(({ id }) => id === step.id)?.plot ?? null,
-              }),
-              ...(step.kind === 'design' && { designing: step.contract }),
-              ...(step.kind === 'finish' && { bench: step.craft }),
-            })
-          }
-        >
+        <MainButton onClick={() => open(screen, screenOf(step, company))}>
           {stepText(step).button}
         </MainButton>
         {/* A larger building can wait, so the wait can still be skipped. */}

@@ -138,9 +138,11 @@ test('a new game goes from the title to the first satellite in orbit, also after
   await expect(page.getByText(text.launch.ready)).toBeVisible({ timeout: SLOW * 4 });
   await press(button(page, text.launch.go));
   await press(button(page, text.launch.skip));
-  await expect(heading(page, flightText.result.titles.first)).toBeVisible({ timeout: SLOW * 2 });
-  await press(button(page, flightText.result.home));
+  // The first success is in the newspaper, and then the patch of the first goal comes home.
   await press(button(page, flightText.paper.close));
+  await expect(heading(page, flightText.result.titles.first)).toBeVisible({ timeout: SLOW * 2 });
+  await expect(page.locator('.goal-reached')).toBeVisible();
+  await press(button(page, flightText.result.home));
   await expect(button(page, agencyText.screens.jobs)).toBeVisible({ timeout: SLOW });
   const company = await saved(page);
   expect(company?.name).toBe(agencyText.start.suggestion);
@@ -242,6 +244,8 @@ test('the first launch goes from the pad to orbit, is paid, and ends on the land
   expect(await seconds()).toBeGreaterThan(0);
 
   await press(button(page, text.launch.skip));
+  // The first success is in the newspaper.
+  await press(button(page, flightText.paper.close));
   await expect(heading(page, flightText.result.titles.first)).toBeVisible({ timeout: SLOW * 2 });
   // The numbers of the flight, not only the sentence around them.
   const [, speed, round] =
@@ -254,8 +258,6 @@ test('the first launch goes from the pad to orbit, is paid, and ends on the land
 
   await expect(page.getByText(flightText.result.pay)).toBeVisible();
   await press(button(page, flightText.result.home));
-  // The first success is in the newspaper.
-  await press(button(page, flightText.paper.close));
   await expect(button(page, agencyText.screens.jobs)).toBeVisible({ timeout: SLOW });
   // The rest of the agency opens little by little.
   await expect(button(page, agencyText.screens.research)).toHaveCount(0);

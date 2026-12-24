@@ -4,16 +4,16 @@ One step at a time. Each step ends with something Adi tries, and the next one st
 
 **Now:** step 2 was reworked in the night of 24 December 2026, after Adi's verdict on the first version (see [PLAY.md](PLAY.md)). Adi on it: "it was really fun"; the sound still waits for a verdict. Measured on Adi's laptop that day at full sharpness: the launch runs at 60 pictures a second, 48 at the slowest, the land at 58, 24 at the slowest, with 26 late pictures. The causes that were found have been fixed since, and the land has to be measured again. Step 1 was approved on 2026-12-23: the land runs at 60 pictures a second on Adi's laptop, 47 at the slowest.
 
-| Step                 | What gets built                                                              | We go on when                                                | Size       |
-| -------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------ | ---------- |
-| **1 Look test**      | Your land with two buildings, and one live launch                            | It's smooth on Adi's laptop and Adi likes the look           | Small      |
-| 2 Rough game         | Contract, design, parts, assembly, test, launch and pay, with plain graphics | You want to play a second round without being asked          | Medium     |
-| 3 First version      | Chapter 1 complete with final look, sound and saving                         | Three people who don't know it play for an hour without help | Large      |
-| 4 Own rocket         | Chapter 2, with power, radio link and rivals                                 | Your first own launch feels like a triumph                   | Large      |
-| 5 Moon               | Chapter 3, with landing and investors                                        | People hold their breath during the landing                  | Large      |
-| 6 Mars               | Chapter 4, with launch windows, routes and rover                             | Choosing a route is interesting, not confusing               | Very large |
-| 7 Jupiter and beyond | Chapter 5 and the three finales                                              | Someone finishes the whole game                              | Very large |
-| 8 Release            | Balance over the full game, polish, name check                               | Adi decides to publish                                       | Medium     |
+| Step                 | What gets built                                                                                             | We go on when                                                | Size       |
+| -------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | ---------- |
+| **1 Look test**      | Your land with two buildings, and one live launch                                                           | It's smooth on Adi's laptop and Adi likes the look           | Small      |
+| 2 Rough game         | Contract, design, parts, assembly, test, launch and pay, with plain graphics                                | You want to play a second round without being asked          | Medium     |
+| 3 First version      | Chapter 1 complete with final look, sound and saving                                                        | Three people who don't know it play for an hour without help | Large      |
+| 4 Your own rocket    | Chapter 2: workshop, launch pad and test stand, capsule, seats for sale, station with docking as the finale | Your first own launch feels like a triumph                   | Large      |
+| 5 The Moon           | Chapter 3: astronauts, reusable rockets, landing and investors                                              | People hold their breath during the landing                  | Large      |
+| 6 Mars               | Chapter 4, with launch windows, routes and rover                                                            | Choosing a route is interesting, not confusing               | Very large |
+| 7 Jupiter and beyond | Chapter 5 and the three finales                                                                             | Someone finishes the whole game                              | Very large |
+| 8 Release            | Balance over the full game, polish, name check                                                              | Adi decides to publish                                       | Medium     |
 
 ## Step 1: Look test
 

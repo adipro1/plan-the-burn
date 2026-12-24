@@ -170,28 +170,45 @@ const PICTURES: Readonly<Record<PictureName, Picture>> = {
     ),
   },
   // The goals of the first chapter.
+  // Somebody on the ground hears it. The satellite itself is on the patch of the job.
   'first-signal': {
-    cloth: '#d8432f',
+    cloth: '#4a3a8c',
     art: (
       <>
-        {earth}
-        <g fill="none" stroke="#ffe3b0" strokeWidth="4.500" strokeLinecap="round">
-          <path d="M38 27a17 17 0 0124 0M30 19a28 28 0 0140 0" />
+        {stars([20, 40, 1.4], [36, 20, 2], [50, 33, 1.2])}
+        <path d="M4 82c20-8 60-10 92-2v24H4z" fill="#57b877" />
+        <path d="M34 86l9-24h12l9 24z" fill="#9aa5b5" />
+        <path d="M49 62h6l9 24H52z" fill="#000" opacity=".16" />
+        <g transform="rotate(38 48 54)">
+          <path d="M18 44h60c-2 17-14 26-30 26S20 61 18 44z" fill={PALE} />
+          <path d="M48 44h30c-2 17-14 26-30 26z" fill="#000" opacity=".12" />
+          <ellipse cx="48" cy="44" rx="30" ry="6.500" fill="#cfd8e4" />
+          <path d="M34 45l14-19 14 19" stroke="#5a6475" strokeWidth="2.600" fill="none" />
+          <circle cx="48" cy="25" r="4.500" fill={RED} />
         </g>
-        {craft('translate(50 50) scale(1.250)')}
+        <g fill="none" stroke={GOLD} strokeWidth="4.200" strokeLinecap="round">
+          <path d="M71 21a14 14 0 018 9M75 11a25 25 0 0114 17" />
+        </g>
       </>
     ),
   },
   lab: {
-    cloth: '#6a3fa0',
+    cloth: '#a5cf5c',
     art: (
       <>
-        {stars([28, 34, 1.6], [74, 30, 2.2], [70, 48, 1.2])}
-        <path d="M42 22h16v5h-3v17l17 30c3 5 0 9-5 9H33c-5 0-8-4-5-9l17-30V27h-3z" fill={PALE} />
-        <path d="M38 60h24l8 14c2 4 0 6-3 6H33c-3 0-5-2-3-6z" fill="#43d692" />
-        <circle cx="45" cy="69" r="3.500" fill="#fff" />
-        <circle cx="56" cy="74" r="2.500" fill="#fff" />
-        <circle cx="53" cy="52" r="2.200" fill="#43d692" />
+        <path d="M4 82h92v20H4z" fill="#3f7d3a" />
+        <path d="M26 78h48v7H26z" fill={INK} />
+        <path d="M58 34c18 6 22 30 6 45h-9c13-11 13-29-2-36z" fill="#24508c" />
+        <path d="M30 67h30v6H30z" fill={INK} />
+        <path d="M36 62h16v5H36z" fill="#5cc0ff" />
+        <g transform="rotate(-24 48 38)">
+          <path d="M40 22h16v28H40z" fill={PALE} />
+          <path d="M48 22h8v28h-8z" fill="#000" opacity=".13" />
+          <path d="M43 10h10v12H43z" fill={INK} />
+          <path d="M40 27h16v5H40z" fill={GOLD} />
+          <path d="M44 50h8v9h-8z" fill={INK} />
+        </g>
+        <circle cx="66" cy="60" r="5" fill={GOLD} />
       </>
     ),
   },
@@ -213,20 +230,26 @@ const PICTURES: Readonly<Record<PictureName, Picture>> = {
       </>
     ),
   },
+  // A print of the photo that the three of them take together.
   'whole-earth': {
-    cloth: '#0b1a33',
+    cloth: '#e2a52b',
     art: (
-      <>
-        <circle cx="50" cy="52" r="33" fill="none" stroke={GOLD} strokeWidth="2.400" />
-        <circle cx="50" cy="52" r="21" fill="#2f86c9" />
+      <g transform="rotate(-7 50 50)">
+        <path d="M23 19h58v66H23z" fill="#7a4600" opacity=".35" />
+        <path d="M20 15h58v66H20z" fill="#fbf8ef" />
+        <path d="M25 20h48v46H25z" fill={INK} />
+        {stars([31, 26, 1.1], [68, 60, 1.1], [67, 25, 0.9])}
+        <circle cx="49" cy="43" r="18" fill="#2f86c9" />
         <path
-          d="M36 43c5-6 12-5 15-1s8 1 8 6-6 5-9 9-10 4-13 0-6-9-1-14zM55 59c5-2 10-1 11 2s-6 8-9 7-6-7-2-9z"
+          d="M36 36c4-6 11-5 13-2s7 1 7 5-5 4-8 8-9 3-11 0-5-7-1-11zM52 50c4-2 9-1 9 2s-5 6-8 5-4-5-1-7z"
           fill="#4fae6a"
         />
-        {craft('translate(50 19) scale(.62)', GOLD)}
-        {craft('translate(21 69) rotate(60) scale(.62)', GOLD)}
-        {craft('translate(79 69) rotate(-60) scale(.62)', GOLD)}
-      </>
+        <path d="M49 25a18 18 0 010 36 26 26 0 000-36z" fill={INK} opacity=".3" />
+        <path d="M39 9h20v10H39z" fill="#5cc0ff" opacity=".85" />
+        {[34, 49, 64].map((x) => (
+          <circle key={x} cx={x} cy="73.500" r="3.200" fill={RED} />
+        ))}
+      </g>
     ),
   },
   // Chapter 2.

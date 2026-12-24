@@ -1,6 +1,6 @@
 import { type CSSProperties, type KeyboardEvent, useRef } from 'react';
 import type { ChapterState } from '../../game/company/chapters.ts';
-import { nextGoal, shareOf } from '../../game/company/journey.ts';
+import { shareOf } from '../../game/company/journey.ts';
 import { chapterName, journeyText as text } from '../../text/journey.ts';
 import { JourneyCloth, JourneyPatch } from './JourneyPictures.tsx';
 import { MAP, Scene, STATIONS, Way } from './JourneyScene.tsx';
@@ -92,8 +92,11 @@ export function JourneyMap({
                 </span>
                 {steps.length === 0 && (
                   <span className="journey-treats">
-                    {text.promises[key].map(([picture]) => (
-                      <JourneyPatch key={picture} name={picture} sewn={0} />
+                    {text.promises[key].map(([picture, , word]) => (
+                      <span key={picture}>
+                        <JourneyPatch name={picture} sewn={0} />
+                        <small>{word}</small>
+                      </span>
                     ))}
                   </span>
                 )}
@@ -106,8 +109,9 @@ export function JourneyMap({
   );
 }
 
-/** One goal of the chapter in words: the next one. */
-export const goalAhead = (chapter: ChapterState): string | null => {
-  const goal = nextGoal(chapter);
-  return goal && text.goals[goal.key];
-};
+/** How many goals are left until the next chapter, in words, or null when there is none. */
+export function leftOf(chapters: readonly ChapterState[], chapter: ChapterState): string | null {
+  const left = chapter.steps.filter(({ done }) => !done).length;
+  const next = chapters[chapter.number];
+  return left > 0 && next ? text.left(left, next.key) : null;
+}

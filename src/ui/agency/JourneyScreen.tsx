@@ -1,16 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
 import { type ChapterState, chaptersOf, type GoalState } from '../../game/company/chapters.ts';
+import { nextStep } from '../../game/company/guide.ts';
 import { chapterNow, nextGoal, placeOfGoal } from '../../game/company/journey.ts';
-import { open } from '../../state/agencyStore.ts';
+import type { LandStage } from '../../render/land/LandStage.ts';
+import { open, runTime } from '../../state/agencyStore.ts';
 import { journeyText as text } from '../../text/journey.ts';
+import { agencyText, stepText } from '../../text/agency.ts';
 import { MainButton, SideButton } from '../MainButton.tsx';
 import { Sign } from '../workshop/pieces.tsx';
-import { JourneyMap, stateOf } from './JourneyMap.tsx';
+import { useRest } from './carry.ts';
+import { JourneyMap, leftOf, stateOf } from './JourneyMap.tsx';
 import { JourneyPatch } from './JourneyPictures.tsx';
-import { useCompany } from './parts.tsx';
+import { SCREENS, screenOf, useCompany } from './parts.tsx';
 
 /** The way from the field to Europa, with a ticket for the chapter that is chosen on it. */
-export function JourneyScreen() {
+export function JourneyScreen({ stage }: { stage: LandStage }) {
+  useRest(stage, 400);
   const company = useCompany();
   const chapters = chaptersOf(company);
   const now = chapterNow(company).number;
@@ -27,6 +32,9 @@ export function JourneyScreen() {
     };
   }, []);
   const chapter = chapters.find(({ number }) => number === chosen);
+  // The next goal stands out only if the golden button leads to it.
+  const to = SCREENS[nextStep(company).kind];
+  const left = chapter?.number === now ? leftOf(chapters, chapter) : null;
   return (
     <dialog
       ref={box}
@@ -57,6 +65,7 @@ export function JourneyScreen() {
             </p>
             <h2 className="title">{text.names[chapter.key]}</h2>
             <p>{text.lines[chapter.key]}</p>
+            {left && <p className="journey-left">{left}</p>}
             {chapter.steps.length > 0 ? (
               <Go chapter={chapter} onAhead={() => setChosen(chapter.number + 1)} />
             ) : null}
@@ -64,7 +73,11 @@ export function JourneyScreen() {
           {chapter.steps.length > 0 ? (
             <ul>
               {chapter.steps.map((goal) => (
-                <Goal key={goal.key} goal={goal} next={goal === nextGoal(chapter)} />
+                <Goal
+                  key={goal.key}
+                  goal={goal}
+                  next={goal === nextGoal(chapter) && placeOfGoal(company, goal.key) === to}
+                />
               ))}
             </ul>
           ) : (
@@ -88,16 +101,21 @@ export const Treats = ({ chapter }: { chapter: ChapterState }) => (
   </ul>
 );
 
-/** Leads to the next goal, or to what comes after the chapter. */
+/** Leads to the same next step that Toni speaks of on the land, or to what comes after the chapter. */
 function Go({ chapter, onAhead }: { chapter: ChapterState; onAhead: () => void }) {
   const company = useCompany();
-  const goal = nextGoal(chapter);
+  const step = nextStep(company);
+  const to = SCREENS[step.kind];
   return (
     <div className="mt-4">
-      {goal ? (
-        <MainButton onClick={() => open(placeOfGoal(company, goal.key))}>
-          {text.go[placeOfGoal(company, goal.key)]}
-        </MainButton>
+      {nextGoal(chapter) ? (
+        to ? (
+          <MainButton onClick={() => open(to, screenOf(step, company))}>
+            {stepText(step).button ?? text.go[to]}
+          </MainButton>
+        ) : (
+          <MainButton onClick={() => runTime(true, { screen: null })}>{agencyText.run}</MainButton>
+        )
       ) : (
         <SideButton onClick={onAhead}>{text.ahead}</SideButton>
       )}

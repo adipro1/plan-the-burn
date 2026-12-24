@@ -14,9 +14,9 @@ Three rules decide everything:
 2. **It never stutters on Adi's laptop** (Intel Iris Xe graphics). Whatever isn't smooth there gets simplified or cut.
 3. **One new thing at a time.** A new system appears only when the player needs it.
 
-The first version is chapter 1. It ends with the first three satellites. Its big moment is a launch on a rented rocket and the first signal from your own satellite. Your own rocket follows in chapter 2, the first landing in chapter 3.
+The first version is chapter 1. It ends with the first three satellites. Its big moment is a launch on a rented rocket and the first signal from your own satellite. Your own rocket follows in chapter 2, the first astronauts and the first landing on the Moon in chapter 3.
 
-**Left out on purpose:** astronauts, steering by hand, free placement of buildings, ordinary loans, a live parts market, phones, multiplayer and online accounts.
+**Left out on purpose:** steering by hand, free placement of buildings, ordinary loans, a live parts market, phones, multiplayer and online accounts.
 
 ## 2. Core loop
 
@@ -153,7 +153,7 @@ Designs can be saved, copied and reused. One that has flown successfully is more
 
 | Branch          | Chapter 1            | Chapter 2           | Chapter 3                     | Chapter 4              | Chapter 5                |
 | --------------- | -------------------- | ------------------- | ----------------------------- | ---------------------- | ------------------------ |
-| Propulsion      | Small thrusters      | Rocket engine       | Landing engine                | Reusable boosters      | Ion engine               |
+| Propulsion      | Small thrusters      | Rocket engine       | Landing engine, reusable rockets | Engine that starts after months in space | Ion engine               |
 | Structures      | Light frame          | Rocket stages       | Landing legs                  | Folding rover bay      | Heavy light-weight tanks |
 | Navigation      | Star tracker         | Precise burns       | Landing radar                 | Planet flybys          | Self-steering probes     |
 | Communication   | Better antenna       | Relay satellites    | Large dish                    | Deep-space link        | Laser link               |
@@ -174,10 +174,14 @@ Five chapters each end with one milestone. Within a chapter you choose freely am
 | Chapter               | Milestone                                                                          | Handmade missions to choose from                                                                      | What's new                                     | Time                       |
 | --------------------- | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ---------------------------------------------- | -------------------------- |
 | 1 Earth orbit         | Three working satellites that photograph Earth                                     | University radio, weather camera, ship tracking, removing space junk                                  | Land, builder, staff, tests                    | About 3 h, 2 years         |
-| 2 Higher orbits       | A relay satellite that stays above one place on Earth, launched on your own rocket | First own launch (needed for the milestone), polar weather satellite, radiation-belt probe, telescope | Own rocket, power, radio link, rivals          | About 4 h, 3 years         |
-| 3 Moon                | Your first landing on the Moon                                                     | Moon orbiter, crash probe, far-side relay, first small rover                                          | Landing, investors, own workshop               | About 5 h, 4 years         |
-| 4 Mars and neighbours | A rover on Mars                                                                    | Venus flyby, Mars orbiter, asteroid visit, Mars weather station                                       | Launch windows, heat shield, reusable boosters | About 6 h, 6 years         |
+| 2 Your own rocket     | Your own space station: its modules find each other in orbit and dock              | First launch of your own rocket, a capsule that comes home, seats sold to others, station modules     | Rocket workshop, launch pad, test stand, rivals | About 4 h, 3 years         |
+| 3 The Moon            | Your astronauts on the Moon                                                        | First astronaut in orbit, crew for the station, Moon orbiter, landing without a crew                  | Astronauts, reusable rockets, investors        | About 5 h, 4 years         |
+| 4 Mars and neighbours | A rover on Mars                                                                    | Venus flyby, Mars orbiter, asteroid visit, Mars weather station                                       | Launch windows, heat shield                    | About 6 h, 6 years         |
 | 5 Jupiter and beyond  | A finale you choose                                                                | Jupiter orbiter, asteroid-belt probe, comet visit, Saturn flyby                                       | Years-long journeys, radiation                 | About 7 h, 9 years or more |
+
+**Chapter 2** ends the time of rented rockets. In the workshop you design your own, from stages, engines and tanks. You try the engines on the test stand and fly from your own launch pad. On top goes more than satellites: a capsule that comes home by parachute, places that you sell to others, and the parts of a station run by robots. Nobody is on board yet.
+
+**Chapter 3** begins with your first astronauts. Everything about people in space belongs here and to later chapters. Rockets that land again make the many flights to the Moon affordable.
 
 **The three finales.** After one you can keep playing freely and try the other two.
 
@@ -185,7 +189,9 @@ Five chapters each end with one milestone. Within a chapter you choose freely am
 - Titan: a landing on Saturn's moon, through its thick atmosphere.
 - The edge: a probe past Neptune and out of the solar system.
 
-**The roadmap screen** shows the whole journey from your field to the finale in one picture. The next milestone is always lit, with a short list of what's still missing: technology, building, people and money. Clicking an item takes you to the right place.
+**The roadmap screen** shows the whole journey from your field to the finale in one picture. A gold thread is sewn from chapter to chapter as goals are reached. The chapter you play shows its goals and how many are left until the next one, and its one gold button leads to the same next step that Toni suggests. Every later chapter already shows the three best things it brings. A small label at the top of the land always names the chapter and opens this map.
+
+**A success is told twice at most:** in the newspaper and on the result, or on one card. If it was a goal, its patch lies on that card and flies into the label. Whatever has become possible is announced once, one thing after the other.
 
 **Contracts and deadlines.** Every mission shows its goal, pay, deadline, minimum equipment and suggested staff before you accept. Small contracts are put together from tested building blocks. Missing a deadline lowers the pay. Only missions tied to a launch window can truly be missed, and then the next window comes.
 

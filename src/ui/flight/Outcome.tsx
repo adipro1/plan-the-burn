@@ -6,6 +6,7 @@ import { damages, progress } from '../../game/company/contracts.ts';
 import { IDLE } from '../../game/company/flightPlan.ts';
 import { INSURANCE } from '../../game/company/flight.ts';
 import { openJobs } from '../../game/company/guide.ts';
+import { goalOfFlight } from '../../game/company/journey.ts';
 import { levelOf, ownPlots } from '../../game/company/land.ts';
 import { people } from '../../game/company/people.ts';
 import type { Company, FlightReport } from '../../game/company/state.ts';
@@ -18,6 +19,7 @@ import { flightText } from '../../text/flight.ts';
 import { playText } from '../../text/play.ts';
 import { MainButton, SideButton } from '../MainButton.tsx';
 import { enlarged } from '../land/scale.ts';
+import { GoalReached } from '../agency/JourneyMark.tsx';
 import { Patch } from '../agency/Patch.tsx';
 import { play } from '../agency/effects.ts';
 import { useCompany } from '../agency/parts.tsx';
@@ -85,6 +87,7 @@ export function Outcome({
     ? damages(company, (mission.penalty?.money ?? 0) + (contract?.penalty ?? 0))
     : 0;
   const cure = lost ? cureOf(company, stage, cause) : null;
+  const goal = goalOfFlight(company, report);
   const { done, needed } = progress(company, mission);
   const again = lost && contract !== undefined && openJobs(company).includes(contract);
   // The satellite moves out from under the card.
@@ -141,6 +144,7 @@ export function Outcome({
         <p className="mt-3 font-semibold">{agencyText.jobs.progress(done, needed)}</p>
       )}
       {own && <p className="mt-3 text-muted">{text.own(million(own.income))}</p>}
+      {goal && <GoalReached company={company} goal={goal} />}
       <div className="outcome-buttons">
         {cure ? (
           <>

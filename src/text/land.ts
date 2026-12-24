@@ -42,7 +42,8 @@ export const landText = {
     climb: 'Six more minutes of pushing, mostly sideways.',
     orbit: 'Engine off. It is in orbit.',
     release: 'The satellite is free.',
-    signal: 'First signal. Your satellite is alive.',
+    /** Its beeps can be heard now. What they mean is for the pages after the flight to tell. */
+    signal: 'Listen.',
   },
   smooth: {
     title: 'Smoothness',
