@@ -5,10 +5,7 @@ import { useAgency } from '../../state/agencyStore.ts';
 import { ownNow, useLand } from '../../state/landStore.ts';
 import { ownFlightText as text } from '../../text/own-flight.ts';
 import { SideButton } from '../MainButton.tsx';
-import { countdown, km, kmPerHour, metres } from '../format.ts';
-
-const high = (value: number) =>
-  value < 1 ? metres(value * 1000) : value < 20 ? `${value.toFixed(1)} km` : km(value);
+import { climbed, countdown, kmPerHour } from '../format.ts';
 
 /** Height and speed of an own rocket, straight from its calculated flight, without React. */
 export function OwnNumbers({ stage }: { stage: LandStage }) {
@@ -21,14 +18,20 @@ export function OwnNumbers({ stage }: { stage: LandStage }) {
 
   useEffect(() => {
     const write = () => {
-      const { t, altitude, speed: v, beat: now, lossAt } = ownNow;
+      const { t, altitude, speed: v, beat: now, lossAt, cutoff } = ownNow;
       const gone = t >= lossAt;
       if (clock.current)
         clock.current.textContent = t < 0 ? `T−${countdown(-t)}` : `T+${countdown(Math.floor(t))}`;
-      if (height.current) height.current.textContent = gone ? '–' : high(altitude);
+      if (height.current) height.current.textContent = gone ? '–' : climbed(altitude);
       if (speed.current) speed.current.textContent = gone ? '–' : kmPerHour(v);
       // The words come when it has passed the line, not before.
-      setBeat(now === 'line' && altitude < EDGE ? 'rise' : now);
+      setBeat(
+        now === 'line' && altitude < EDGE
+          ? 'rise'
+          : now === 'cutoff' && t < cutoff
+            ? 'burning'
+            : now,
+      );
     };
     write();
     const timer = setInterval(write, 80);
@@ -41,7 +44,7 @@ export function OwnNumbers({ stage }: { stage: LandStage }) {
     beat === 'climb' && highest < 9
       ? ''
       : beat === 'highest'
-        ? text.peak(high(highest))
+        ? text.peak(climbed(highest))
         : (text.captions[beat] ?? '');
   return (
     <>

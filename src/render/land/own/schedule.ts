@@ -155,11 +155,14 @@ export function ownFilm(flight: RocketFlight): OwnFilm {
   if (end === 'tipped-over') {
     const lossAt = time + HOLDS;
     add('ignite', 2.9, -2.1, Math.min(0.8, time));
-    add('wobble', Math.max(1, time - 0.8), Math.min(0.8, time), time);
+    // It may fly well for a while before it loses its fins.
+    const leans = time > 7 ? time - 3.6 : Math.min(0.8, time);
+    if (time > 7) add('away', Math.min(5.4, leans - 0.8), 0.8, leans);
+    add('wobble', Math.max(1, time - leans), leans, time);
     add('tumble', HOLDS, time, lossAt);
     add('loss', 6.4, lossAt, lossAt + 6.4);
     // Once more from close by and slowly, so that everybody sees why.
-    add('again', 6, Math.max(0.2, time - 1.9), lossAt + 0.7);
+    add('again', 6.4, Math.max(0.2, time - 1.9), lossAt + 1.2);
     return done({ lossAt, loss: end, cutoff: lossAt });
   }
 
@@ -168,7 +171,10 @@ export function ownFilm(flight: RocketFlight): OwnFilm {
     time,
   );
   const lost: Loss | null = end === 'exploded' || end === 'broke-up' ? end : null;
-  const flown = Math.min(cutoff, time);
+  // With too little push it turns round while its engines still burn.
+  const summit = flight.orbit === null ? summitOf(flight) : time;
+  const sinks = lost === null && cutoff > summit + 1;
+  const flown = Math.min(cutoff, time, sinks ? summit - 2 : time);
   add('ignite', 3.5, -2.1, 1.4);
   if (flown < 9) add('away', 5.4, 1.4, Math.max(1.5, Math.min(6.8, flown - 0.6)));
   else add('away', 5.4, 1.4, 6.8);
@@ -193,13 +199,13 @@ export function ownFilm(flight: RocketFlight): OwnFilm {
   const high = heightAt(flight, cutoff) > 14;
   // Every view begins where the one before has ended.
   const before = Math.max(flown - 1.5, drafts.at(-1)?.to ?? 0);
-  add('cutoff', 2.8, before, Math.max(before, flown) + 1.6, high);
+  if (!sinks) add('cutoff', 2.8, before, Math.max(before, flown) + 1.6, high);
   const top = at(flight, 'highest');
-  let now = Math.max(before, flown) + 1.6;
+  let now = sinks ? before : Math.max(before, flown) + 1.6;
 
   const spaceAt = highest > EDGE ? when(flight, 0, (altitude) => altitude >= EDGE) : Infinity;
   const round = flight.orbit !== null;
-  const peak = round ? time - 20 : top === Infinity ? time : top;
+  const peak = round ? time - 20 : top === Infinity || sinks ? summit : top;
   if (spaceAt < peak) {
     if (spaceAt - 2 > now) add('rise', 2, now, spaceAt - 2, true, 0.2);
     add('line', 3.3, Math.max(now, spaceAt - 2), Math.min(peak, spaceAt + 5), true);
@@ -218,7 +224,7 @@ export function ownFilm(flight: RocketFlight): OwnFilm {
     return done({ cutoff, spaceAt });
   }
   const around = Math.min(12, Math.max(2, (peak - now) * 0.35));
-  if (peak - around > now) add('up', 2.2, now, peak - around, true, -0.3);
+  if (peak - around > now) add('up', 2.2, now, peak - around, highest > 9, -0.3);
   add('highest', 4.6, Math.max(now, peak - around), peak + around, highest > 9);
 
   partings();
@@ -228,11 +234,16 @@ export function ownFilm(flight: RocketFlight): OwnFilm {
     return done({ cutoff, spaceAt, lossAt: time, loss: 'broke-up' });
   }
   // A rocket that comes down burning has no time for a parachute.
-  const alive = highest > 0.35 && time - peak > 6;
+  const alive = !sinks && highest > 0.35 && time - peak > 6;
   if (!alive) {
-    add('impact', 1.4, Math.max(peak, time - 1.4), time);
-    add('loss', 6, time, time + 6);
-    return done({ cutoff, spaceAt, lossAt: time, loss: 'impact' });
+    // The calculation ends below the ground, the film at the ground.
+    const down = Math.min(
+      time,
+      when(flight, Math.max(1, time - 3), (altitude) => altitude <= 0),
+    );
+    add('impact', 2, Math.max(Math.min(peak, down - 1), down - 2), down);
+    add('loss', 6, down, down + 6);
+    return done({ cutoff, spaceAt, lossAt: down, loss: 'impact' });
   }
   const height = Math.min(OPENS_AT, highest * 0.6);
   const opens = Math.max(
@@ -246,6 +257,16 @@ export function ownFilm(flight: RocketFlight): OwnFilm {
   add('splash', 5.2, opens + 3.4, opens + 8.6);
   return done({ cutoff, spaceAt, opens });
 }
+
+/** When it is highest, by the calculation. */
+const summitOf = ({ samples }: RocketFlight) => {
+  let [t, most] = [0, -Infinity];
+  for (const one of samples) {
+    const height = heightOf(one);
+    if (height > most) [t, most] = [one.t, height];
+  }
+  return t;
+};
 
 const heightAt = (flight: RocketFlight, t: number) => heightOf(rocketAt(flight, t, LEVEL));
 
@@ -290,6 +311,17 @@ function insert(drafts: Draft[], t: number, key: BeatKey = 'cough'): void {
   );
 }
 
+/**
+ * The calculated state. A rocket that never leaves has one state only: it stands on ground that
+ * turns with the Earth.
+ */
+export const stateOf = (
+  flight: RocketFlight,
+  goal: Pick<RocketGoal, 'latitude' | 'polar'>,
+  t: number,
+): RocketState =>
+  rocketAt(flight, flight.end === 'no-liftoff' ? 0 : Math.min(Math.max(0, t), flight.time), goal);
+
 /** What is shown after so many seconds of the film. `made` is filled and returned. */
 export function momentAt(
   film: OwnFilm,
@@ -304,7 +336,7 @@ export function momentAt(
   if (!beat) throw new Error('A film without views.');
   const share = Math.min(1, Math.max(0, (seconds - beat.start) / beat.lasts));
   const t = beat.from + (beat.to - beat.from) * (share + beat.bend * share * (share - 1));
-  const state = rocketAt(flight, Math.max(0, t), goal);
+  const state = stateOf(flight, goal, t);
   let { speed } = state;
   let altitude = Math.min(state.altitude, flight.highest);
   if (t < 0) [altitude, speed] = [0, 0];

@@ -8,7 +8,7 @@ import { closeOwnResult } from '../../state/ownFlight.ts';
 import { useAgency } from '../../state/agencyStore.ts';
 import { ownFlightText as text } from '../../text/own-flight.ts';
 import { play } from '../agency/effects.ts';
-import { km, metres, million } from '../format.ts';
+import { climbed, million } from '../format.ts';
 import { enlarged } from '../land/scale.ts';
 import { MainButton } from '../MainButton.tsx';
 
@@ -33,7 +33,10 @@ export function verdictOf(report: RocketReport): {
 
 /** Why it went wrong and the one change that helps, from the same calculation. */
 function causeOf(report: RocketReport) {
-  const advice = adviceFor(report.plan, flightOfReport(report));
+  const flight = flightOfReport(report);
+  const broken = flight.failures.length > 0;
+  // A test flight counts as flown at any height. Something that broke still wants to be said.
+  const advice = adviceFor(report.plan, broken ? { ...flight, delivered: false } : flight);
   if (advice) return advice;
   const wanted = report.job === null ? 0 : (ROCKET_JOBS[report.job]?.height ?? 0);
   return report.highest < wanted ? { problem: 'too-low', change: 'longer-tank' } : null;
@@ -65,7 +68,7 @@ export function OwnResult({ report, stage }: { report: RocketReport; stage: Land
       {end !== 'no-liftoff' && (
         <p className="own-height" data-good={good || undefined}>
           <span>{text.highest}</span>
-          <strong>{highest < 1 ? metres(highest * 1000) : km(highest)}</strong>
+          <strong>{climbed(highest)}</strong>
           {record && <em>{text.record}</em>}
         </p>
       )}

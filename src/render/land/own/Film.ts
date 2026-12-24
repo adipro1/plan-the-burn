@@ -16,7 +16,6 @@ import type { RocketReport } from '../../../game/company/rocket/hangar.ts';
 import { airDensity } from '../../../sim/ascent.ts';
 import type { RocketFlight, RocketGoal } from '../../../sim/rocketAscent.ts';
 import { createRandom } from '../../../sim/rng.ts';
-import { rocketAt } from '../../../sim/rocketPath.ts';
 import type { Piece, RocketModel } from '../../rocket/buildRocket.ts';
 import type { Livery } from '../../rocket/looks.ts';
 import { Blast, MOST_CLOUDS } from '../Blast.ts';
@@ -31,7 +30,15 @@ import { aimAt, type Seen } from './cameras.ts';
 import { boatKit } from './Pad.ts';
 import { Chute } from './Chute.ts';
 import type { OwnPad } from './OwnPad.ts';
-import { type OwnFilm, type OwnMoment, momentAt, ownFilm, skipTo, touchesAt } from './schedule.ts';
+import {
+  type OwnFilm,
+  type OwnMoment,
+  momentAt,
+  ownFilm,
+  skipTo,
+  stateOf,
+  touchesAt,
+} from './schedule.ts';
 
 /** Where the nose comes down: open water with nothing but the horizon behind it, m. */
 const SEA = new Vector3(3500, 0, -4600);
@@ -396,7 +403,7 @@ export class Film {
     const flight = this.#flight;
     const goal = this.#goal;
     if (!flight || !goal) throw new Error('No flight.');
-    const state = momentStateAt(flight, goal, t);
+    const state = stateOf(flight, goal, t);
     const over = t - flight.time;
     if (over <= 0 || flight.end !== 'tipped-over') return state;
     const { speed } = state;
@@ -915,9 +922,6 @@ const set = (glare: ReturnType<typeof createGlare>, name: string, value: number)
   const uniform = glare.material.uniforms[name];
   if (uniform) uniform.value = value;
 };
-const momentStateAt = (flight: RocketFlight, goal: RocketGoal, t: number) =>
-  rocketAt(flight, Math.min(Math.max(0, t), flight.time), goal);
-
 const SOUTH = new Vector3(0, 0, 1);
 const ZERO = new Vector3();
 const LOCAL = new Vector3();

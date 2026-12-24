@@ -63,9 +63,11 @@ export function aimAt(key: BeatKey, camera: PerspectiveCamera, seen: Seen): void
       return;
     case 'ignite': {
       // Low over the trench, where the fire comes out.
-      EYE.set(foot.x + 6.6 * big, foot.y - 1.5, foot.z + 9.4 * big);
+      // A long rocket needs a wider lens, because the fence is close behind.
+      const back = Math.min(1.3, big);
+      EYE.set(foot.x + 6.6 * back, foot.y - 1.5, foot.z + 9.4 * back);
       LOOK.set(foot.x - 0.5, foot.y + long * 0.34 + Math.max(0, at.y - foot.y) * 0.8, foot.z);
-      put(camera, 40, 0.0022 * power, time);
+      put(camera, 40 * Math.min(1.6, big / back), 0.0022 * power, time);
       return;
     }
     case 'away': {
@@ -140,7 +142,7 @@ export function aimAt(key: BeatKey, camera: PerspectiveCamera, seen: Seen): void
     case 'splash':
       // From a second boat, close to the water.
       EYE.set(seen.sea.x - mix(8.6, 7.4, s), 1.45 + 0.1 * Math.sin(time * 1.2), seen.sea.z + 11.5);
-      LOOK.set(seen.sea.x + 1.4, Math.max(1.5, at.y * 0.55 + 1.1), seen.sea.z);
+      LOOK.set(seen.sea.x + 1.4, Math.max(1.5, at.y + 0.9), seen.sea.z);
       put(camera, 42);
       return;
     case 'wobble':
@@ -148,7 +150,9 @@ export function aimAt(key: BeatKey, camera: PerspectiveCamera, seen: Seen): void
       EYE.set(foot.x + 17 * big, foot.y - 0.9, foot.z + 30 * big);
       LOOK.copy(middle);
       LOOK.y = Math.max(LOOK.y - 1, foot.y + 3);
-      put(camera, 34, 0.0015 * power, time);
+      // The lens follows it, so that the lean stays plain to see.
+      const near = (360 / Math.PI) * Math.atan((long * 3.1) / EYE.distanceTo(middle));
+      put(camera, Math.min(34, near), 0.0015 * power, time);
       return;
     }
     case 'loss':
@@ -172,20 +176,20 @@ export function aimAt(key: BeatKey, camera: PerspectiveCamera, seen: Seen): void
       else {
         // Beside it and turned to its side, so that the lean is plain to see.
         LOOK.copy(middle);
-        const r = Math.max(long, 4) * (left > 0 ? 3.6 : 2.7) + left * 9;
+        const r = Math.max(long, 4) * (left > 0 ? 3.6 : 2.7) + left * 40 * Math.sqrt(big);
         EYE.set(LOOK.x + r * 0.22, Math.max(foot.y - 1, LOOK.y - r * 0.24), LOOK.z + r);
       }
       put(camera, 44, 0.008 * (left > 0 ? Math.exp(-left * 3) : 0), time);
       return;
     case 'stuck':
-      EYE.set(foot.x + mix(8, 7, s) * big, foot.y - 0.9, foot.z + mix(12, 10.6, s) * big);
+      EYE.set(foot.x + mix(8, 7, s), foot.y - 0.9, foot.z + mix(12, 10.6, s));
       LOOK.set(foot.x - 0.4, foot.y + long * 0.38, foot.z);
-      put(camera, 42, 0.0028 * power, time);
+      put(camera, 42 * Math.min(1.5, big ** 0.7), 0.0028 * power, time);
       return;
     case 'still':
       EYE.set(foot.x - mix(14, 15, s), foot.y - 1, foot.z + mix(17, 18.6, s));
-      LOOK.set(foot.x - 0.8, foot.y + 2.4, foot.z);
-      put(camera, 38);
+      LOOK.set(foot.x - 0.8, foot.y + 2.4 + (long - 5) * 0.35, foot.z);
+      put(camera, 38 * Math.min(1.4, big ** 0.6));
       return;
     case 'impact':
       if (seen.sea.distanceTo(at) < 4000) {
