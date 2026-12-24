@@ -72,10 +72,10 @@ describe('what is celebrated', () => {
   it('is a neighbour who has seen enough, and each one only once', () => {
     expect(fresh(start({ plots: 2 }), begun()).unlocks).toEqual([]);
     expect(fresh(begun(), begun({ reports: flights(2) })).unlocks).toContain('land');
-    const three = begun({ reports: flights(3) });
+    const four = begun({ reports: flights(4) });
     // The next neighbour has seen enough already when the first one is gone.
-    expect(fresh(three, { ...three, plots: 3 }).unlocks).toEqual(['land']);
-    expect(fresh(three, { ...three, money: 0 }).unlocks).toEqual([]);
+    expect(fresh(four, { ...four, plots: 3 }).unlocks).toEqual(['land']);
+    expect(fresh(four, { ...four, money: 0 }).unlocks).toEqual([]);
   });
 
   it('is not the last goal, because the end of a chapter has its own screen', () => {

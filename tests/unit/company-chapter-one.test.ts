@@ -75,7 +75,7 @@ describe('chapter 1', () => {
   it('makes everybody choose: land for some of the buildings, and money for some larger ones', () => {
     for (const list of [careful, normal, hasty]) {
       const plots = average(list.map((game) => game.plots));
-      expect(plots).toBeGreaterThanOrEqual(4);
+      expect(plots).toBeGreaterThanOrEqual(3.7);
       expect(plots).toBeLessThanOrEqual(5.4);
       expect(average(list.map(largerOf))).toBeGreaterThan(1);
       for (const { buildings } of list) {
@@ -84,6 +84,8 @@ describe('chapter 1', () => {
         expect(buildings.lab).toBeGreaterThan(0);
         expect(Object.values(buildings).filter((level) => level > 1).length).toBeLessThan(6);
       }
+      // The second neighbour is hard to win, but most have won four plots by the end.
+      expect(list.filter((game) => game.plots >= 4).length).toBeGreaterThan(GAMES * 0.7);
       const kinds = list.map(({ buildings }) => Object.keys(buildings).length);
       expect(kinds.filter((count) => count >= 6).length).toBeLessThan(GAMES * 0.2);
     }

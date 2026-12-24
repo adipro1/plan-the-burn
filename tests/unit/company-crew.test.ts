@@ -297,6 +297,9 @@ describe('what the crew says', () => {
   });
 });
 
+const heard = (company: Company) =>
+  Array.from({ length: 12 }, () => speechFor(company, 'quiet')?.words ?? '');
+
 describe('what people say', () => {
   it('fits what they are doing: nobody is bored while building', () => {
     const lupe = { person: 'lupe-carranza', experience: 0 };
@@ -314,8 +317,6 @@ describe('what people say', () => {
       insured: false,
       cost: 1,
     };
-    const heard = (company: Company) =>
-      Array.from({ length: 12 }, () => speechFor(company, 'quiet')?.words ?? '');
     expect(heard({ ...idle, crafts: [craft] }).some((one) => IDLE_LINES.includes(one))).toBe(false);
     expect(heard(idle).some((one) => IDLE_LINES.includes(one))).toBe(true);
     // Every one of these is still a line that somebody says.

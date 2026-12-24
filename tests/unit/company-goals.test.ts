@@ -163,6 +163,9 @@ describe('wishes', () => {
   });
 });
 
+const say = (leg: number, last = false) =>
+  photoText.of('earth-photos', false, { craft: 9, leg, last });
+
 describe('the newspaper', () => {
   it('has more than forty small stories and prints none twice before all have been told', () => {
     expect(sideStories.length).toBeGreaterThan(40);
@@ -173,8 +176,6 @@ describe('the newspaper', () => {
   });
 
   it('says something else about each part of the big goal, and the last one leads to all three', () => {
-    const say = (leg: number, last = false) =>
-      photoText.of('earth-photos', false, { craft: 9, leg, last });
     const all = [0, 1, 2].map((leg) => say(leg));
     expect(new Set(all.map(({ title }) => title)).size).toBe(3);
     expect(new Set(all.map(({ line }) => line)).size).toBe(3);
