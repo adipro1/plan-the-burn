@@ -671,6 +671,7 @@ const NEWS: readonly string[] = [
   'team-tired',
   'satellite-retired',
   'tax-none',
+  'rocket-stranger',
 ];
 
 /** The one thing to do next, or what everybody is waiting for. */

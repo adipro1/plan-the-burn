@@ -36,6 +36,8 @@ export const STRANGERS: Readonly<Record<string, StrangerInfo>> = {
 export const SEATS = {
   /** So many ask for a seat on one rocket. */
   offers: 4,
+  /** So many more come while the rocket is being built, and at which share of that time. */
+  late: [0.35, 0.75],
   /** So many places the frame below the nose has. */
   most: 3,
   /** Days before the same stranger has something new to send. */

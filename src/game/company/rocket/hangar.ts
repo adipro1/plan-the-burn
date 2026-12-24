@@ -34,6 +34,8 @@ export interface BuiltRocket {
   craft?: number;
   /** Strangers who could ride along. They are asked when the building of a rocket for orbit begins. */
   offers?: SeatOffer[];
+  /** Strangers who have heard of it and are on their way. The calendar knows when each one comes. */
+  late?: SeatOffer[];
   /** Strangers who have paid. `payload` counts them. */
   seats?: SeatOffer[];
   /** What the rocket was called before a passenger gave it a new name. */

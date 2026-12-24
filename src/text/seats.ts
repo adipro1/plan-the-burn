@@ -7,6 +7,69 @@ export interface StrangerText {
   readonly wants?: string;
 }
 
+const STRANGERS: Readonly<Record<string, StrangerText>> = {
+  beekeepers: {
+    name: 'The beekeepers of the valley',
+    about: 'They want to see from up there where it blooms.',
+  },
+  'cheese-maker': {
+    name: 'Rosa, cheese maker',
+    about: 'She wants to know how a cheese ripens without weight.',
+  },
+  'school-club': {
+    name: 'The Thursday club',
+    about: 'Eleven pupils, one satellite, and glue on everything.',
+  },
+  'chess-club': {
+    name: 'Harbour chess club',
+    about: 'A game against the whole world. One move for each orbit.',
+  },
+  'olive-farmer': {
+    name: 'Nikos, olive farmer',
+    about: 'Measures how thirsty his trees are. All 312 of them.',
+  },
+  'tide-watchers': {
+    name: 'The tide watchers',
+    about: 'They count waves. So far they have done it by hand.',
+  },
+  'radio-pirates': {
+    name: 'Radio Free Lighthouse',
+    about: 'Two brothers and a lot of accordion. The licence is on its way.',
+  },
+  'night-bakers': {
+    name: 'The night bakers',
+    about: 'A small lamp that blinks when the bread is ready.',
+  },
+  'lost-dogs': {
+    name: 'Lost Dogs Found',
+    about: 'Finds dogs by their collars. Cats have refused.',
+  },
+  'postcard-company': {
+    name: 'Sunny Postcards',
+    about: 'One new picture of the beach every morning, without clouds if possible.',
+  },
+  grandmother: {
+    name: 'The family of Grandma Olga',
+    about: 'Her 23 grandchildren have saved up for a satellite. She only wanted a scarf.',
+    wants: 'Your rocket has to be called Grandma Olga.',
+  },
+  'professor-lind': {
+    name: 'Professor Lind',
+    about: 'Measures the thinnest air there is.',
+    wants: 'Will not ride with Professor Moreau. It is about a dinner in 1998.',
+  },
+  'professor-moreau': {
+    name: 'Professor Moreau',
+    about: 'Measures the thinnest air there is, but better than Professor Lind.',
+    wants: 'Will not ride with Professor Lind. Ask her about the soup.',
+  },
+  'insurance-man': {
+    name: 'Mr Vogel, insurance',
+    about: 'Pays well and trusts nobody.',
+    wants: 'Only comes along if your engines were on the test stand.',
+  },
+};
+
 export const seatsText = {
   title: 'Seats on your rocket',
   /** The flight that is only for strangers, in the list of jobs and in the workshop. */
@@ -14,6 +77,9 @@ export const seatsText = {
     name: 'A flight for strangers',
     text: 'No client, only seats. Whoever pays for one comes along.',
   },
+  /** News on the land, while the rocket is being built. */
+  knocks: (stranger: string): string =>
+    `${STRANGERS[stranger]?.name ?? 'Somebody'} would like a seat on your rocket.`,
   /** Above the list, with the kg that still fit. */
   left: (places: number, kg: string) =>
     places === 0
@@ -28,68 +94,7 @@ export const seatsText = {
   full: 'Not a gap left. The people from the market want to know how you do it.',
   refund: (money: string, seats: number) =>
     `${seats === 1 ? 'A stranger gets' : `${String(seats)} strangers get`} ${money} back.`,
-  strangers: {
-    beekeepers: {
-      name: 'The beekeepers of the valley',
-      about: 'They want to see from up there where it blooms.',
-    },
-    'cheese-maker': {
-      name: 'Rosa, cheese maker',
-      about: 'She wants to know how a cheese ripens without weight.',
-    },
-    'school-club': {
-      name: 'The Thursday club',
-      about: 'Eleven pupils, one satellite, and glue on everything.',
-    },
-    'chess-club': {
-      name: 'Harbour chess club',
-      about: 'A game against the whole world. One move for each orbit.',
-    },
-    'olive-farmer': {
-      name: 'Nikos, olive farmer',
-      about: 'Measures how thirsty his trees are. All 312 of them.',
-    },
-    'tide-watchers': {
-      name: 'The tide watchers',
-      about: 'They count waves. So far they have done it by hand.',
-    },
-    'radio-pirates': {
-      name: 'Radio Free Lighthouse',
-      about: 'Two brothers and a lot of accordion. The licence is on its way.',
-    },
-    'night-bakers': {
-      name: 'The night bakers',
-      about: 'A small lamp that blinks when the bread is ready.',
-    },
-    'lost-dogs': {
-      name: 'Lost Dogs Found',
-      about: 'Finds dogs by their collars. Cats have refused.',
-    },
-    'postcard-company': {
-      name: 'Sunny Postcards',
-      about: 'One new picture of the beach every morning, without clouds if possible.',
-    },
-    grandmother: {
-      name: 'The family of Grandma Olga',
-      about: 'Her 23 grandchildren have saved up for a satellite. She only wanted a scarf.',
-      wants: 'Your rocket has to be called Grandma Olga.',
-    },
-    'professor-lind': {
-      name: 'Professor Lind',
-      about: 'Measures the thinnest air there is.',
-      wants: 'Will not ride with Professor Moreau. It is about a dinner in 1998.',
-    },
-    'professor-moreau': {
-      name: 'Professor Moreau',
-      about: 'Measures the thinnest air there is, but better than Professor Lind.',
-      wants: 'Will not ride with Professor Lind. Ask her about the soup.',
-    },
-    'insurance-man': {
-      name: 'Mr Vogel, insurance',
-      about: 'Pays well and trusts nobody.',
-      wants: 'Only comes along if your engines were on the test stand.',
-    },
-  } as Readonly<Record<string, StrangerText>>,
+  strangers: STRANGERS,
   /** The name that the rocket gets for a passenger who asks for one. */
   renamed: { grandmother: 'Grandma Olga' } as Readonly<Record<string, string>>,
   refusals: {

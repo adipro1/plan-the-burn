@@ -7,6 +7,7 @@ import { companyTextA as a } from './company-a.ts';
 import { companyTextB as b } from './company-b.ts';
 import { companyTextC as c } from './company-c.ts';
 import { chapterTwoText as two } from './chapter-two.ts';
+import { seatsText } from './seats.ts';
 
 const from = (
   list: Readonly<Record<string, unknown>>,
@@ -109,6 +110,8 @@ export function noticeText({ kind, values }: Notice): { title: string; text: str
       return { title: 'Your team is building the satellite', text: '' };
     case 'rocket-built':
       return { title: two.rollOut.text(String(values['name'])), text: two.rollOut.about };
+    case 'rocket-stranger':
+      return { title: seatsText.knocks(String(values['stranger'])), text: '' };
     case 'rocket-fired':
       return { title: two.fire.done(String(values['name'])), text: '' };
     case 'rocket-on-pad':

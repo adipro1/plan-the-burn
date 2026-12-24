@@ -8,7 +8,7 @@ import {
 import { SEATS, STRANGERS } from '../../../data/company/seats.ts';
 import { mostPayload, planLean } from '../../../sim/rocketSearch.ts';
 import { trust } from '../contracts.ts';
-import { book, roll, tenth } from '../engine.ts';
+import { book, roll, schedule, tell, tenth } from '../engine.ts';
 import type { Change } from '../engine.ts';
 import type { Company } from '../state.ts';
 import { bodyOf, goalOf } from './design.ts';
@@ -25,13 +25,16 @@ function inHall(company: Company): BuiltRocket | string {
 }
 
 /** Who asks for a seat on the next rocket. Whoever rode along lately has nothing new to send. */
-export function askStrangers(company: Company): SeatOffer[] {
+export function askStrangers(
+  company: Company,
+  count = SEATS.offers + SEATS.late.length,
+): SeatOffer[] {
   const { rode = {} } = hangarOf(company);
   let left = Object.keys(STRANGERS).filter(
     (key) => company.day - (rode[key] ?? -Infinity) >= SEATS.rest,
   );
   const offers: SeatOffer[] = [];
-  while (offers.length < SEATS.offers && left.length > 0) {
+  while (offers.length < count && left.length > 0) {
     const key = left[Math.floor(roll(company) * left.length)] as string;
     left = left.filter((one) => one !== key);
     const { mass, pay } = STRANGERS[key] as (typeof STRANGERS)[string];
@@ -39,6 +42,27 @@ export function askStrangers(company: Company): SeatOffer[] {
     offers.push({ key, mass, pay: tenth(pay * Math.min(1.1, trust(company))) });
   }
   return offers;
+}
+
+/** Word gets around: some ask at once, and others come while the rocket is being built. */
+export function sellSeats(company: Company, rocket: BuiltRocket, until: number): void {
+  const all = askStrangers(company);
+  rocket.offers = all.slice(0, SEATS.offers);
+  rocket.late = all.slice(SEATS.offers);
+  rocket.late.forEach((_, i) => {
+    const days = Math.max(1, Math.floor((until - company.day) * (SEATS.late[i] ?? 1)));
+    schedule(company, company.day + days, 'rocket-stranger', rocket.id);
+  });
+}
+
+/** One more stands in the door of the hall. Whoever comes too late looks after the rocket. */
+export function letStrangerIn(company: Company, id: number): void {
+  const { rocket } = hangarOf(company);
+  const [next, ...late] = rocket?.late ?? [];
+  if (rocket?.id !== id || !next || typeof inHall(company) === 'string') return;
+  rocket.late = late;
+  rocket.offers = [...(rocket.offers ?? []), next];
+  tell(company, 'rocket-stranger', { stranger: next.key });
 }
 
 /** kg that the rocket could still carry, as the calculated flight says, and places that are left. */
