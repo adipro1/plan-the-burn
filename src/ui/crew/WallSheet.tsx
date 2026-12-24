@@ -47,7 +47,9 @@ export function WallSheet({ stage }: { stage: LandStage }) {
   );
   const { highest } = hangarOf(company);
   const records = [
-    ...(highest >= 1 ? [[chapterTwoText.highest, km(Math.floor(highest)), undefined] as const] : []),
+    ...(highest >= 1
+      ? [[chapterTwoText.highest, km(Math.floor(highest)), undefined] as const]
+      : []),
     [text.record.heaviest, heaviest && kg(heaviest.value), heaviest?.mission],
     [text.record.cheapest, cheapest && million(cheapest.value), cheapest?.mission],
     [text.record.dearest, dearest && million(dearest.value), dearest?.mission],
