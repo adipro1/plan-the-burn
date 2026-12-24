@@ -422,7 +422,7 @@ export function addInterstage(
         [r, 0.02],
         [r, length - 0.03],
       ];
-  const inside = [...skin].reverse().map(([a, y]): Corner => [a - 0.035, y]);
+  const inside = skin.toReversed().map(([a, y]): Corner => [a - 0.035, y]);
   s.lathe('trim', skin, { every: 0.55, bevel: 0.012 });
   s.lathe('dark', inside, { every: 0.4 });
   addJoint(s, r, 0.02);

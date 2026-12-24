@@ -72,6 +72,18 @@ const ROCKETS: Readonly<Record<string, RocketDesign>> = {
     fins: 'none',
     livery: LIVERIES.night,
   },
+  tall: {
+    stages: [
+      { diameter: 1.8, length: 8, engine: 'methane', count: 3 },
+      { diameter: 1.8, length: 3.6, engine: 'kerosene', count: 2 },
+      { diameter: 1.2, length: 1.4, engine: 'small', count: 4 },
+    ],
+    nose: { kind: 'round' },
+    fins: 'both',
+    livery: { hull: 'white', accent: 0x43d692, stripes: 'long', name: 'Nordlicht' },
+    frost: 0.8,
+    soot: 0.5,
+  },
   capsule: {
     stages: [
       { diameter: 2.6, length: 9, engine: 'methane', count: 9 },

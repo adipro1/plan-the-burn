@@ -61,7 +61,8 @@ export function drawDecals({ hull, accent, name }: Livery): DecalSheet {
     badge(page, AREAS.badge, color, ink, hull === 'night');
     page.textAlign = 'center';
     page.font = "800 200px 'Archivo', system-ui, sans-serif";
-    page.fillStyle = ink;
+    // The numbers stand on the skirt, which has the other shade.
+    page.fillStyle = hull === 'night' ? '#13233b' : '#f4f7fb';
     for (const [i, key] of (['one', 'two', 'three'] as const).entries()) {
       const [x, y, w, h] = AREAS[key];
       page.fillText(String(i + 1), x + w / 2, y + h / 2 + 12);

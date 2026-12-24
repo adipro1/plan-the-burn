@@ -17,9 +17,9 @@ function noseLine(r: number, length: number, sharp: number, tip: number, rows = 
     points.push([Math.max(0, arch * sharp + egg * (1 - sharp)), y]);
   }
   // The tip is a small ball instead of a needle.
-  const cut = points.findIndex(([a], i) => i > 0 && a < tip);
-  const [a, y] = points[cut] ?? [0, length];
-  const kept = points.slice(0, cut);
+  const end = points.findIndex(([a], i) => i > 0 && a < tip);
+  const [a, y] = points[end] ?? [0, length];
+  const kept = points.slice(0, end);
   for (let i = 0; i <= 5; i++) {
     const turn = (i / 5) * (Math.PI / 2);
     kept.push([Math.cos(turn) * a, y + Math.sin(turn) * a * 0.9]);
@@ -135,7 +135,7 @@ export function addFairingHalf(
   s.lathe('trim', cut(line, cap, top), { ...wall, bevel: 0.002 });
   // The inside is lined with soft mats that swallow the noise of the launch.
   const inner = line.map(([a, y]): Corner => [Math.max(0, a - 0.045), Math.min(y, top - 0.05)]);
-  s.lathe('silver', [...inner].reverse(), { from, arc, sides: 60 });
+  s.lathe('lining', inner.toReversed(), { from, arc, sides: 60 });
   // The rim where the halves meet: a rail with latches.
   for (const side of [-1, 1]) {
     for (let i = 1; i < line.length - 5; i++) {
@@ -176,7 +176,8 @@ export function addFairingHalf(
       });
   const room = nose - start;
   const size = Math.min(wide * 0.95, room * 0.5);
-  d.wrap('badge', radius, 0, start + room * 0.5, size, size);
+  // Not in the middle: the seam faces the player, and the badge shall be seen beside it.
+  d.wrap('badge', radius, -0.75, start + room * 0.5, size, size);
 }
 
 /** What the load stands on, seen when the hull opens. */

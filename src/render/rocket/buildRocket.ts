@@ -61,16 +61,23 @@ export class RocketModel extends Group {
       group.position.copy(home).addScaledVector(away, amount);
   }
 
-  /** Frees the memory of this rocket's own meshes. The shared engines and pictures stay. */
+  /** Frees the memory of this rocket's own pictures. The kit keeps the meshes for the next one. */
   dispose(): void {
     for (const thing of this.#owned) thing.dispose();
   }
 }
 
+interface Cooked {
+  readonly hull: BufferGeometry;
+  readonly letters: BufferGeometry | null;
+}
+const MOST_PIECES = 60;
+
 /** Shares the material and finished engines between all rockets. */
 export class RocketKit {
   readonly surface: MeshStandardMaterial;
   readonly #engines = new Map<string, BufferGeometry>();
+  readonly #pieces = new Map<string, Cooked>();
 
   constructor(surface: MeshStandardMaterial) {
     this.surface = surface;
@@ -108,6 +115,23 @@ export class RocketKit {
     return made;
   }
 
+  /**
+   * Finished meshes by their recipe, so that a change in the workshop only makes the piece anew that
+   * really changed. The oldest ones give their memory back; a mesh still in use comes back by itself.
+   */
+  piece(recipe: string, make: () => Cooked): Cooked {
+    const known = this.#pieces.get(recipe) ?? make();
+    this.#pieces.delete(recipe);
+    this.#pieces.set(recipe, known);
+    for (const [old, { hull, letters }] of this.#pieces) {
+      if (this.#pieces.size <= MOST_PIECES) break;
+      this.#pieces.delete(old);
+      hull.dispose();
+      letters?.dispose();
+    }
+    return known;
+  }
+
   build(design: RocketDesign, detail: Detail = 'workshop'): RocketModel {
     return build(this, design, detail);
   }
@@ -117,8 +141,9 @@ export class RocketKit {
 const QUALITY = { workshop: 1, cluster: 0.7, flight: 0.34 } as const;
 
 interface Work {
-  readonly shape: Shape;
-  readonly decals: DecalShape;
+  /** Everything that decides how the piece looks. The same recipe is never cooked twice. */
+  recipe: string;
+  readonly steps: ((s: Shape, d: DecalShape) => void)[];
   readonly home: Vector3;
   readonly away: Vector3;
 }
@@ -133,6 +158,7 @@ function build(kit: RocketKit, design: RocketDesign, detail: Detail): RocketMode
   const model = new RocketModel();
   model.own(sheet.picture);
   model.own(lettering);
+  const paint = JSON.stringify(livery);
   const works = new Map<string, Work>();
   /** The halves of the fairing are made looking at +z and turned afterwards. */
   const turns = new Map<string, number>();
@@ -140,33 +166,41 @@ function build(kit: RocketKit, design: RocketDesign, detail: Detail): RocketMode
   let lift = 0;
 
   /** Adds to a piece. Seen from far away, everything that flies together is one mesh. */
-  const add = (
-    key: string,
-    together: string,
-    y: number,
-    make: (s: Shape, d: DecalShape) => void,
-  ) => {
+  const add: Add = (key, together, y, recipe, make) => {
     const name = far ? together : key;
     let work = works.get(name);
     if (!work) {
       const home = new Vector3(0, y, 0);
-      const away = new Vector3(0, lift, 0);
-      work = { shape: new Shape(looks, quality), decals: new DecalShape(), home, away };
+      work = { recipe: `${detail} ${paint}`, steps: [], home, away: new Vector3(0, lift, 0) };
       works.set(name, work);
     }
-    const { shape, decals, home } = work;
-    decals.lift = y - home.y;
-    shape.at(0, y - home.y, 0, () => {
-      make(shape, decals);
+    const height = y - work.home.y;
+    work.recipe += ` ${String(height)} ${JSON.stringify(recipe)}`;
+    work.steps.push((s, d) => {
+      d.lift = height;
+      s.at(0, height, 0, () => {
+        make(s, d);
+      });
     });
   };
+  const cook = ({ recipe, steps }: Pick<Work, 'recipe' | 'steps'>, fine: number) =>
+    kit.piece(recipe, () => {
+      const shape = new Shape(looks, quality);
+      const decals = new DecalShape();
+      for (const step of steps) step(shape, decals);
+      return {
+        hull: shape.finish((p, n, i) => shadeOf(p, n, i, fine, 0.5)),
+        letters: decals.empty ? null : decals.finish(),
+      };
+    });
 
   const clusters = stages.map(({ diameter, engine, count }) => {
     const { height, exit } = ENGINES[engine];
     const { places, scale } = placesOf(count, diameter / 2 - 0.03, exit);
     return { places, scale, height: height * scale, exit: exit * scale };
   });
-  let y = clusters[0]?.height ?? 0;
+  // The plate that the engines hang from is a little thick.
+  let y = (clusters[0]?.height ?? 0) + 0.05;
   const firstY = y;
   stages.forEach((stage, i) => {
     const r = stage.diameter / 2;
@@ -175,7 +209,7 @@ function build(kit: RocketKit, design: RocketDesign, detail: Detail): RocketMode
     const together = `stage-${String(i + 1)}`;
     const { places, scale, height, exit } = cluster;
     const engines = `${together}-engines`;
-    add(engines, together, y, (s) => {
+    add(engines, together, y, ['plate', r, places, exit], (s) => {
       addThrustPlate(s, r - 0.05, places, exit * 0.62);
     });
     const crowd = places.length > 1;
@@ -207,17 +241,17 @@ function build(kit: RocketKit, design: RocketDesign, detail: Detail): RocketMode
       });
     const skirt = i === 0 ? height * 0.4 : 0;
     lift += skirt + 0.55;
-    add(`${together}-tank`, together, y, (s, d) => {
-      addTank(s, d, {
-        r,
-        length: stage.length,
-        level: i,
-        stripes: livery.stripes,
-        frost: design.frost ?? 0,
-        soot: i === 0 ? (design.soot ?? 0) : 0,
-        skirt,
-        sheet,
-      });
+    const tank = {
+      r,
+      length: stage.length,
+      level: i,
+      stripes: livery.stripes,
+      frost: design.frost ?? 0,
+      soot: i === 0 ? (design.soot ?? 0) : 0,
+      skirt,
+    };
+    add(`${together}-tank`, together, y, ['tank', tank], (s, d) => {
+      addTank(s, d, { ...tank, sheet });
     });
     if (i === 0) addFins(design, r, stage.length, y, add);
     y += stage.length;
@@ -228,7 +262,7 @@ function build(kit: RocketKit, design: RocketDesign, detail: Detail): RocketMode
     const room = Math.max(above.height + r * 0.38 + 0.12, Math.abs(wide - r) * 3.2);
     lift += r * 0.38 + 0.45;
     const at = y;
-    add(`${together}-ring`, together, at, (s, d) => {
+    add(`${together}-ring`, together, at, ['ring', r, wide, room], (s, d) => {
       addInterstage(s, d, r, wide, room);
     });
     y += room;
@@ -243,12 +277,12 @@ function build(kit: RocketKit, design: RocketDesign, detail: Detail): RocketMode
   if (nose.kind === 'cone' || nose.kind === 'round') {
     const { kind } = nose;
     // The tank's round top reaches into the nose.
-    add('nose', 'nose', y, (s, d) => {
+    add('nose', 'nose', y, [kind, r], (s, d) => {
       addNose(s, d, r, kind, livery);
     });
     y += noseLength(r, kind);
   } else if (nose.kind === 'capsule') {
-    add('capsule', 'nose', y, (s, d) => {
+    add('capsule', 'nose', y, ['capsule', r], (s, d) => {
       addCapsule(s, d, r);
     });
     y += capsuleHeight(r);
@@ -256,19 +290,19 @@ function build(kit: RocketKit, design: RocketDesign, detail: Detail): RocketMode
     const wide = Math.max(r, (nose.diameter ?? r * 2) / 2);
     const length = nose.length ?? wide * 4.6;
     const line = fairingShape(r + 0.004, wide + 0.004, length);
-    add('load', 'load', y + dome * 0.9, (s) => {
+    add('load', 'load', y + dome * 0.9, ['load', r, nose.load], (s) => {
       addLoadStand(s, r * 0.9, nose.load ?? false);
     });
     for (const [name, side] of [
       ['fairing-a', 1],
       ['fairing-b', -1],
     ] as const) {
-      add(name, name, y, (s, d) => {
+      add(name, name, y, ['fairing', line], (s, d) => {
         addFairingHalf(s, d, line, livery);
       });
       const work = works.get(name);
-      const turn = 1.05 + (side < 0 ? Math.PI : 0);
-      work?.away.set(Math.sin(turn) * wide * 1.35, lift + 0.3, Math.cos(turn) * wide * 1.35);
+      const turn = 1.75 + (side < 0 ? Math.PI : 0);
+      work?.away.set(Math.sin(turn) * wide * 1.6, lift + 0.3, Math.cos(turn) * wide * 1.6);
       turns.set(name, turn);
     }
     y += length;
@@ -280,12 +314,18 @@ function build(kit: RocketKit, design: RocketDesign, detail: Detail): RocketMode
     const rb = Math.min(0.62, core * 0.56);
     const length = boosters.length ?? Math.max(rb * 6, stages[0].length * 0.86);
     const gap = 0.12;
-    const { shape, decals } = { shape: new Shape(looks, quality), decals: new DecalShape() };
-    addBooster(shape, decals, { r: rb, length, gap, livery, sheet, soot: design.soot ?? 0 });
-    const hull = shape.finish((p, n, i) => shadeOf(p, n, i, 0.02, 0.45));
-    const letters = decals.finish();
-    model.own(hull);
-    model.own(letters);
+    const soot = design.soot ?? 0;
+    const { hull, letters } = cook(
+      {
+        recipe: `${detail} ${paint} booster ${JSON.stringify([rb, length, gap, soot])}`,
+        steps: [
+          (s, d) => {
+            addBooster(s, d, { r: rb, length, gap, livery, sheet, soot });
+          },
+        ],
+      },
+      0.02,
+    );
     const foot = Math.max(rb * 1.45 + 0.05, firstY * 0.75);
     const start = boosters.count === 2 ? Math.PI / 2 : Math.PI / 4;
     for (let i = 0; i < boosters.count; i++) {
@@ -300,7 +340,9 @@ function build(kit: RocketKit, design: RocketDesign, detail: Detail): RocketMode
         .clone()
         .multiplyScalar(core * 0.8 + 0.5)
         .setY(0.55);
-      place(model, key, home, away, [mesh(hull, kit.surface), mesh(letters, lettering)], turn);
+      const meshes = [mesh(hull, kit.surface)];
+      if (letters) meshes.push(mesh(letters, lettering));
+      place(model, key, home, away, meshes, turn);
       model.nozzles.push({ piece: key, at: new Vector3(0, -rb * 1.45, 0), r: rb * 0.68 });
     }
   }
@@ -310,17 +352,13 @@ function build(kit: RocketKit, design: RocketDesign, detail: Detail): RocketMode
     if (turn !== null)
       work.away.add(new Vector3(Math.sin(turn), 0, Math.cos(turn)).multiplyScalar(0.7));
   }
-  for (const [key, { shape, decals, home, away }] of works) {
-    const hull = shape.finish((p, n, i) => shadeOf(p, n, i, far ? 0.05 : 0.016, 0.5));
-    model.own(hull);
+  for (const [key, work] of works) {
+    const { home, away } = work;
+    const { hull, letters } = cook(work, far ? 0.05 : 0.016);
     const meshes: Mesh[] = [mesh(hull, kit.surface)];
     const engines = clustersOf.get(key);
     if (engines) meshes.push(engines);
-    if (!decals.empty) {
-      const letters = decals.finish();
-      model.own(letters);
-      meshes.push(mesh(letters, lettering));
-    }
+    if (letters) meshes.push(mesh(letters, lettering));
     place(model, key, home, away, meshes, turns.get(key) ?? 0);
   }
   return model;
@@ -330,6 +368,8 @@ type Add = (
   key: string,
   together: string,
   y: number,
+  /** What decides how it looks, besides the livery. */
+  recipe: unknown,
   make: (s: Shape, d: DecalShape) => void,
 ) => void;
 
@@ -347,13 +387,13 @@ function addFins(design: RocketDesign, r: number, length: number, y: number, add
   for (let i = 0; i < 4; i++) {
     const turn = finTurn(design, `fin-${String(i + 1)}`) ?? 0;
     if (fins !== 'steering')
-      add(`fin-${String(i + 1)}`, 'stage-1', y - 0.12, (s) => {
+      add(`fin-${String(i + 1)}`, 'stage-1', y - 0.12, ['fin', r, turn], (s) => {
         s.turned(turn, () => {
           addFin(s, r + 0.02, Math.min(1.25, r * 1.05), livery);
         });
       });
     if (fins !== 'fixed')
-      add(`steering-${String(i + 1)}`, 'stage-1', y + length - 0.62, (s) => {
+      add(`steering-${String(i + 1)}`, 'stage-1', y + length - 0.62, ['steering', r, turn], (s) => {
         s.turned(turn, () => {
           addSteeringFin(s, r, 0.7 + r * 0.4);
         });

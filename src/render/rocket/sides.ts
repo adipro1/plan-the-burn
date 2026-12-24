@@ -158,8 +158,14 @@ export function addBooster(
   if (sheet.nameShape && body > 2) {
     // It fills one piece of the case and never runs over a joint.
     const piece = (body - r) / pieces;
-    const wide = Math.min(r * 0.8, (piece - 0.25) / sheet.nameShape);
-    const middle = r + (Math.floor(pieces / 2) + 0.5) * piece - (pieces === 2 ? band : 0);
+    const at = Math.floor(pieces / 2);
+    const from = r + at * piece + 0.13;
+    const to =
+      at === pieces - 1
+        ? body - (livery.stripes === 'none' ? 0.1 : band * 2.2 + 0.08)
+        : from + piece - 0.26;
+    const wide = Math.min(r * 0.8, (to - from) / sheet.nameShape);
+    const middle = (from + to) / 2;
     const part = (sheet.nameShape * 176) / 1024;
     for (const angle of [0.95, -0.95])
       d.wrap('name', () => r, angle, middle, wide, wide * sheet.nameShape, { up: true, part });
@@ -241,7 +247,7 @@ export function addSteeringFin(s: Shape, r: number, scale: number): void {
           [0, -0.24 * scale],
           [0.42 * scale, -0.21 * scale],
           [0.42 * scale, 0.03 * scale],
-          [0.05 * scale, 0.3 * scale],
+          [0.13 * scale, 0.3 * scale],
           [0, 0.3 * scale],
         ],
         0.042 * scale + 0.008,

@@ -101,8 +101,8 @@ export function rocketSurface(sheets: Sheets): MeshStandardMaterial {
           diffuseColor.rgb *= 1.0 - vCoat.w * 0.3 * smoothstep(0.5, 0.9, wear.g) * smoothstep(0.3, 0.7, wide.r);
           diffuseColor.rgb *= mix(vec3(1.0), vec3(0.50, 0.46, 0.42), vCoat.w * 0.75 * smoothstep(0.75, 0.25, open_) * smoothstep(0.25, 0.65, wear.r));
           // Soot licks up in tongues.
-          float smut = vCoat.y > 0.004 ? smoothstep(0.3, 0.95, vCoat.y * 1.3 + (wear.g - 0.5) * 0.35 + (wide.r - 0.5) * 0.5) : 0.0;
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.022, 0.019, 0.017), smut * 0.93);
+          float smut = vCoat.y > 0.004 ? smoothstep(0.3, 0.95, vCoat.y * 1.3 + (wear.g - 0.5) * 0.3 + (wide.g - 0.5) * 0.35) : 0.0;
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.022, 0.019, 0.017), sqrt(smut) * 0.95);
           float ice = vCoat.x > 0.004 ? smoothstep(0.5, 0.72, vCoat.x * 0.9 + (texture2D(wearMap, vSheet * vec2(0.5, 0.31)).b - 0.5) * 1.1) : 0.0;
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.92, 0.97), ice * 0.88);
           float tubes_ = 0.0;
@@ -119,13 +119,13 @@ export function rocketSurface(sheets: Sheets): MeshStandardMaterial {
         '#include <roughnessmap_fragment>',
         /* glsl */ `
           float roughnessFactor = vSurface.x;
-          roughnessFactor += vCoat.w * ((wear.r - 0.5) * 0.26 + (wide.r - 0.5) * 0.16);
+          roughnessFactor += vCoat.w * (1.0 - 0.75 * vSurface.y) * ((wear.r - 0.5) * 0.26 + (wide.r - 0.5) * 0.16);
           roughnessFactor = mix(roughnessFactor, 0.8, vSurface.z * (1.0 - skin.b) * 0.7);
           roughnessFactor = clamp(mix(roughnessFactor, 0.92, max(smut, ice)), 0.05, 1.0);`,
       )
       .replace(
         '#include <metalnessmap_fragment>',
-        'float metalnessFactor = vSurface.y * (1.0 - max(smut, ice));',
+        'float metalnessFactor = vSurface.y * (1.0 - max(smut * smut, ice));',
       )
       .replace(
         '#include <normal_fragment_maps>',

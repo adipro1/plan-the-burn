@@ -472,15 +472,13 @@ export class Shape {
       shade(place, normal, index).forEach((open, i) => {
         this.#tint[i * 4 + 3] = open;
       });
-    const bytes = (list: readonly number[]) =>
-      new BufferAttribute(
-        Uint8Array.from(list, (v) => Math.round(Math.min(1, Math.max(0, v)) * 255)),
-        4,
-        true,
-      );
-    const packed = Int16Array.from(normal, (v) => Math.round(v * 32767));
+    // Four numbers instead of three, as graphics chips read them faster in steps of four bytes.
+    const packed = new Int16Array(this.corners * 4);
+    normal.forEach((v, i) => {
+      packed[Math.floor(i / 3) * 4 + (i % 3)] = Math.round(v * 32767);
+    });
     geometry.setAttribute('position', new BufferAttribute(place, 3));
-    geometry.setAttribute('normal', new BufferAttribute(packed, 3, true));
+    geometry.setAttribute('normal', new BufferAttribute(packed, 4, true));
     geometry.setAttribute('uv', new BufferAttribute(Float32Array.from(this.#sheet), 2));
     geometry.setAttribute(
       'tint',
@@ -497,6 +495,13 @@ export class Shape {
     return geometry;
   }
 }
+
+const bytes = (list: readonly number[]) =>
+  new BufferAttribute(
+    Uint8Array.from(list, (v) => Math.round(Math.min(1, Math.max(0, v)) * 255)),
+    4,
+    true,
+  );
 
 /** The picture of the skin is as wide and as high as this, m. */
 export const SHEET = 1.2;

@@ -1,4 +1,3 @@
-import { Matrix4 } from 'three';
 import type { LookName } from './looks.ts';
 import type { Corner, Shape, Spot } from './Shape.ts';
 import { TUBES } from './surface.ts';
@@ -120,11 +119,9 @@ function bell(s: Shape, options: BellOptions): (share: number) => number {
   s.lathe(
     'scorched',
     [
-      [throat, from + 0.01],
       [0, from + 0.012],
-    ]
-      .map(([r = 0, y = 0]): Corner => [r, y])
-      .reverse(),
+      [throat, from + 0.01],
+    ],
     { sides: 20 },
   );
   // The rim: tubes end in a ring that gathers the fuel.
@@ -512,9 +509,7 @@ function kerosene(s: Shape): void {
       [
         [0, -0.985],
         [0.036, -0.99],
-      ]
-        .map(([r = 0, y = 0]): Corner => [r, y])
-        .reverse(),
+      ],
       { sides: 18 },
     );
   });
@@ -1108,15 +1103,13 @@ export function addSolidNozzle(s: Shape, r: number): void {
     hoops: [0.3],
     start: 0.4,
   });
-  s.put(new Matrix4(), () => {
-    s.ring(
-      2,
-      r * 0.62,
-      -r * 0.55,
-      () => {
-        s.bar('white', [0, r * 0.28, 0], [0, -r * 0.35, -r * 0.08], r * 0.06, 14);
-      },
-      Math.PI / 4,
-    );
-  });
+  s.ring(
+    2,
+    0,
+    0,
+    () => {
+      actuator(s, [0, -r * 0.4, r * 0.66], [0, -r * 0.92, r * 0.58], r * 0.05);
+    },
+    Math.PI / 4,
+  );
 }
