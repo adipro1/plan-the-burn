@@ -252,20 +252,22 @@ describe('the mayor', () => {
   });
 });
 
+/** How often trouble comes, and it has to be as often as the game says. */
+const often = (tests: Craft['tests']) => {
+  const all = Array.from({ length: 3000 }, (_, i) => {
+    const company = make(4711, 'standard');
+    return { company: { ...company, dice: i * 7919 }, craft: company.crafts[0]! };
+  }).map(({ company, craft }) => ({
+    said: troubleChance(company, { ...craft, faults: [], tests }),
+    came: planFlight(company, { ...craft, faults: [], tests }).trouble !== null ? 1 : 0,
+  }));
+  const mean = (key: 'said' | 'came') => all.reduce((sum, one) => sum + one[key], 0) / 3000;
+  expect(Math.abs(mean('said') - mean('came'))).toBeLessThan(0.025);
+  return mean('came');
+};
+
 describe('danger', () => {
   it('is as likely as it is said, and nearly certain for whoever never tests', () => {
-    const often = (tests: Craft['tests']) => {
-      const all = Array.from({ length: 3000 }, (_, i) => {
-        const company = make(4711, 'standard');
-        return { company: { ...company, dice: i * 7919 }, craft: company.crafts[0]! };
-      }).map(({ company, craft }) => ({
-        said: troubleChance(company, { ...craft, faults: [], tests }),
-        came: planFlight(company, { ...craft, faults: [], tests }).trouble !== null ? 1 : 0,
-      }));
-      const mean = (key: 'said' | 'came') => all.reduce((sum, one) => sum + one[key], 0) / 3000;
-      expect(Math.abs(mean('said') - mean('came'))).toBeLessThan(0.025);
-      return mean('came');
-    };
     expect(often([])).toBeGreaterThan(0.7);
     expect(often(['shaking', 'vacuum'])).toBeLessThan(0.5);
   }, 60_000);

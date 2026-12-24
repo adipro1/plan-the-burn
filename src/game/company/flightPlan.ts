@@ -28,6 +28,8 @@ const SCARE = { least: 0.34, each: 0.14, most: 0.78, tested: 0.6 } as const;
 const LUCK = 0.05;
 /** What people in mission control, a passed test and a solved case add to a chance. */
 const HELP = { crew: 0.1, test: 0.05, solved: 0.05 } as const;
+/** Nobody knows a satellite well that has never been tested, so every answer is a worse one. */
+const STRANGER = 0.07;
 /** How far off the crew's guess may be. People in mission control guess much better. */
 const GUESS = { alone: 0.1, better: 0.75 } as const;
 /** Nobody promises more than this while something is wrong. */
@@ -83,6 +85,7 @@ export function planFlight(company: Company, craft: Craft): FlightPlan {
   const tested = info.helps ?? (fault ? FAULTS[fault.kind]?.test : undefined);
   const cause = info.cause;
   const help =
+    (info.from === 'scare' && craft.tests.length === 0 ? -STRANGER : 0) +
     skill * HELP.crew +
     (tested && craft.tests.includes(tested) ? HELP.test : 0) +
     (owns(company, 'simulator') ? EFFECTS.simulator.chance : 0) +
@@ -157,6 +160,8 @@ export function troubleChance(company: Company, craft: Craft): number {
   return Math.min(1, ROCKET_TROUBLE + scareOf(craft, onBoard(company, craft)));
 }
 
+/** The crew takes the better of two answers, so a worse chance costs less than all of it. */
+const FELT = 0.72;
 /** Share of all trouble with the rocket, and of all scares, that a sensible crew does not solve. */
 const UNSOLVED = { rocket: 0.3, scare: 0.12 } as const;
 /** What people in mission control, the simulator and passed tests add to a chance on average. */
@@ -169,7 +174,8 @@ export function spoiledBy(company: Company, craft: Craft): number {
   const help = helpFor(company, craft);
   return (
     ROCKET_TROUBLE * (UNSOLVED.rocket - help) +
-    scareOf(craft, onBoard(company, craft)) * Math.max(0.03, UNSOLVED.scare - help / 2)
+    scareOf(craft, onBoard(company, craft)) *
+      Math.max(0.03, UNSOLVED.scare - help / 2 + (craft.tests.length === 0 ? STRANGER * FELT : 0))
   );
 }
 /** What the same people add to the share of bad satellites that still work. */
