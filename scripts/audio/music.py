@@ -138,6 +138,10 @@ def day():
             p.hit("brush", kit["tap"], [(1, 0.02), (3, 0.05)] + ([(3.5, -0.12)] if r.random() < 0.35 else []) + ([(2.5, -0.13)] if r.random() < 0.3 else []), 0.2, 0.12, start=on)
             p.hit("brush", kit["foot"], [1, 3], 0.25, -0.12, start=on, gain=0.6)
             p.hit("kick", kit["kick"], [(0, 0.04)] + ([(2.5, -0.06)] if bar % 2 == 0 else [(2, -0.08)]), 0.3, start=on)
+    # Over the bay the vibraphone has the tune.
+    p.ride("vibes", 112, 142, 3)
+    p.ride("left", 112, 142, -2)
+    p.ride("harp", 112, 142, -1)
     x = p.mix({
         "piano": (0, 0.20, felt), "left": (-5, 0.16, felt),
         "guitar": (-4, 0.22, lambda x: bell(cut(x, 110, 5000, 1), 300, 0.8, -2)),
@@ -205,6 +209,10 @@ def night():
     p.play("vibes", vibes, "r:12 r:2 C5:1 F5:1 G5:1 C6:1 | r:9", 180, 0.34, pan=0.3, ring=5)
     p.play("strings", violas, "D4:6 | Db4:3 | C4:3 | C4:9", 180, 0.24, legato=1.02, attack=0.7, pan=-0.2, loose=0.03)
     p.play("strings", cellos, "F3:6 | F3:3 | E3:3 | F3:9", 180, 0.26, legato=1.02, attack=0.7, pan=0.28, loose=0.03)
+    # Whoever has the tune stands a little in front.
+    p.ride("clarinet", 60, 106, 2)
+    p.ride("vibes", 108, 130, 2)
+    p.ride("left", 108, 130, -3)
     x = p.mix({
         "keys": (0, 0.2, lambda x: width(shelf(bell(cut(x, 45, None, 1), 350, 0.8, -2), 1800, 4, True), 0.8)),
         "left": (-4.5, 0.14, lambda x: width(shelf(shelf(bell(cut(x, 45, None, 1), 350, 0.8, -2), 180, -2.5), 1800, 4, True), 0.8)),
@@ -279,6 +287,12 @@ def bench():
             p.play("piano", piano, "r:8 D5:.5 G5:.5 A5:1 D6:2 | B5+G4:4~", at, 0.36, pedal=True)
             p.play("bass", bass, "r:8 r:4 G1+D2:4", at, 0.36)
         at += len(chords) * 4
+    # Whoever has the tune stands a little in front: piano, guitar, clarinet, guitar.
+    p.ride("piano", 48, 78, 2)
+    p.ride("clarinet", 160, 191, 3)
+    p.ride("marimba", 176, 190, -3.5)
+    for start, end in ((80, 111), (160, 191), (192, 223)):
+        p.ride("bass", start, end, -2, 0.5)
     x = p.mix({
         "marimba": (-3, 0.2, lambda x: shelf(cut(x, 90, 7000, 1), 3000, -3, True)),
         "pizz": (-7, 0.32, dark(3500, -3)),
@@ -334,16 +348,19 @@ def tide():
     p.play("bass", bass, "D2:4 | C#2:4 | B1:4 | E2:4 | D2:4 | C#2:4 | D2:4 | E2:4", 48, 0.36, legato=0.95)
     p.play("bass", bass, "A1:4 | A1:3 E2:1 | D2:4 | D2:3 A1:1 | F#2:4 | B1:3 F#2:1 | D2:4 | E2:4 | D2:4 | D2:4 | A1:8 | D2:4 | D2:4 | A1:8", 96, 0.36, legato=0.95)
     p.play("harp", harp, "r:2 A4:1 D5:1 | F5:3 E5:1 | C#5:4 | r:4 | r:2 A5:1 D5:1 | F5:3 E5:1 | r:1 E4:.5 A4:.5 B4:1 E5:1 | C#5:4", 128, 0.42, pan=0.25, ring=4.5)
+    # While the cello speaks, everybody else steps back.
+    for name in ("guitar", "harp", "bass", "strings", "piano"):
+        p.ride(name, 48, 78, -3.5, 3)
+    p.ride("harp", 130, 160, 1.5)
+    p.ride("guitar", 130, 160, -1.5)
     x = p.mix({
-        "guitar": (0, 0.2, lambda x: bell(cut(x, 80, 5500, 1), 280, 0.8, -1.5)),
+        "guitar": (-5, 0.2, lambda x: bell(cut(x, 80, 5500, 1), 280, 0.8, -1.5)),
         "harp": (-3, 0.32, dark(3800, -3)),
         "cello": (-6, 0.36, lambda x: cut(x, 70, 6000, 1)),
         "strings": (-9, 0.45, lambda x: shelf(cut(x, 110, 6000, 1), 2500, -4, True)),
         "piano": (-3, 0.36, felt),
         "bass": (-6, 0.06, lambda x: cut(x, 38, 2400, 1)),
     }, room=dict(seconds=1.8, damp=0.5, seed=7))
-    # While the cello speaks, everybody steps back.
-    x *= 10 ** (np.interp(np.arange(len(x)) / SR, [p.at(b) for b in (46, 50, 77, 82)], [0, -3.5, -3.5, 0]) / 20)[:, None]
     return finish(x, -21, fade=3.5)
 
 
@@ -397,7 +414,7 @@ def path():
 
     def picked(chords, at, loud):
         for i, chord in enumerate(chords):
-            p.play("guitar", guitar, " ".join(f"{n}:.5" for n in pick[chord].split()), at + i * 3, loud, pan=-0.3, ring=1.7, arch=0.05)
+            p.play("guitar", guitar, " ".join(f"{n}:.5" for n in pick[chord].split()), at + i * 3, loud, pan=-0.3, ring=1.2, arch=0.05)
 
     def below(chords, at, loud):
         for i, chord in enumerate(chords):
@@ -443,6 +460,8 @@ def path():
     p.play("strings", cellos, "G3:3 | Eb3:3 | D3:3 | G3:3 | Eb3:3 | D3:9", 180, 0.24, legato=1.04, attack=0.7, pan=0.28, loose=0.03, last=2)
     p.play("guitar", guitar, "G2+D3+B3+D4+A4:3", 195, 0.33, pan=-0.3, ring=6, roll=0.09)
     p.play("harp", harp, "r:2 D5:1 | G5:1 B5:1 D6:1", 195, 0.28, pan=0.35, ring=5)
+    p.ride("clarinet", 60, 104, 3)
+    p.ride("guitar", 60, 104, -1.5)
     x = p.mix({
         "guitar": (-1.5, 0.2, lambda x: bell(cut(x, 80, 5600, 1), 280, 0.8, -2)),
         "piano": (0, 0.22, felt), "left": (-5, 0.2, felt),
@@ -501,6 +520,8 @@ def lamps():
     p.play("left", low, "Ab2+Eb3:2 G3+C4:2 | Db2+Ab2:2 F3+C4:2 | Eb2+Bb2:8", 136, 0.25, pedal=True, roll=0.03)
     p.play("piano", piano, "r:2 Eb5:1 C5:1 | r:2 Ab4:1 F4:1 | G4:2 D5:1 F5:1 | Bb5:4~", 136, 0.3, pedal=True)
     p.play("strings", violas, "C4:4 | C4:4 | Bb3:8", 136, 0.2, legato=1.04, attack=0.9, pan=-0.2, loose=0.03, last=2.5)
+    p.ride("left", 72, 102, -2)
+    p.ride("bass", 72, 102, -1)
     x = p.mix({
         "piano": (0, 0.26, felt), "left": (-4.5, 0.2, felt),
         "cello": (-4.5, 0.4, lambda x: width(cut(x, 70, 5200, 1), 0.7)),
@@ -571,6 +592,7 @@ def sketch():
             p.play("lead", rhodes, "r:.5 F#4:.5 G4:.5 B4:2.5 | r:4 | r:.5 F#4:.5 G4:.5 D5:2.5 | r:1 B4:3~", at, 0.36, late=0.016, pan=0.08)
         at += len(bars) * 4
     keys = lambda x: width(shelf(bell(cut(x, 60, None, 1), 350, 0.8, -2.5), 1800, 3, True), 0.8)
+    p.ride("bass", 80, 111, -2, 0.5)
     x = p.mix({
         "lead": (0, 0.2, keys), "comp": (-4.5, 0.16, keys),
         "bass": (-3.5, 0.05, lambda x: bell(cut(x, 38, 2600, 1), 85, 0.8, 1.5)),

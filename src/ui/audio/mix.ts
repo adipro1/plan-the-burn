@@ -178,10 +178,10 @@ export function engines(
   else if (t < boosterCutoff) near = power(t) * (0.06 + 0.5 * Math.sqrt(Math.max(0, air)));
   const space = t >= 33 ? air : 1;
   return {
-    roar: near * 0.8,
-    crackle: near * 1.5 * space + far * 0.18,
+    roar: near * 0.9,
+    crackle: near * 1.8 * space + far * 0.18,
     flame: near * 0.42,
-    deep: near * 0.45 + far * 0.5,
+    deep: near * 0.5 + far * 0.5,
     far: far * 0.95,
     tone: 500 + 11000 * near * Math.sqrt(space),
   };

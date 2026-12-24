@@ -87,6 +87,11 @@ def mix(*parts):
     return out
 
 
+def late(x, seconds):
+    """Leaves out a slow start: the sound itself has to come with the click."""
+    return fades(x[int(seconds * SR) :], 0.008, 0.001)
+
+
 def end(x, seconds, fade=0.4):
     x = x[: int(seconds * SR)]
     return fades(x, 0.001, min(fade, len(x) / SR * 0.7))
@@ -184,8 +189,18 @@ def snaps():
     return out
 
 
-def crackle(seconds, rate=19.0):
-    """Single snaps, close and far, in a crowd that never falls into a beat. Each one is cut from a real bang."""
+def push(rise, fall):
+    """The shock itself: pressure that jumps up within a tenth of a millisecond and leaks away over some more."""
+    up = np.linspace(0, 1, max(3, int(rise * SR)), endpoint=False)
+    t = np.arange(int(1.6 * fall * SR)) / SR
+    # Nearly a straight line down, a little hollow, as in the recordings of the Shuttle.
+    down = np.clip(1 - t / (1.6 * fall), 0, None) ** 1.4
+    return np.concatenate([up, down])
+
+
+def crackle(seconds, rate=19.0, weight=1.0):
+    """Single snaps, close and far, in a crowd that never falls into a beat. The noise of each one is cut from a
+    real bang. Under it lies the push of its pressure, which no microphone of our recordings has caught."""
     kit = snaps()
     n = int(seconds * SR)
     out = np.zeros((n, 2))
@@ -198,22 +213,27 @@ def crackle(seconds, rate=19.0):
         k = (k + 1) % len(kit) if k == last else k
         last = k
         x = speed(np.repeat(kit[k], 2, 1), rng.uniform(-5, 2))[:, 0]
-        t = (np.arange(len(x)) - np.abs(x).argmax()) / SR
+        top = int(np.abs(x).argmax())
+        t = (np.arange(len(x)) - top) / SR
         slow = np.sqrt(uniform_filter1d(x**2, int(0.006 * SR)) + 1e-6)
-        fall = rng.uniform(0.02, 0.06)
         # The bang itself, and behind it its own noise, held up a little longer.
-        x = x * np.exp(-np.clip(t, 0, None) / 0.012) + 0.12 * x / slow * np.exp(-np.clip(t, 0, None) / fall * 2.3)
-        x *= np.clip(1 + t / rng.uniform(0.001, 0.003), 0, 1)
-        x = np.where(x > 0, np.abs(x) ** 1.5, 0.15 * x)
-        x *= 10 ** (rng.uniform(-12, 0) / 20) / np.abs(x).max()
+        x = x * np.exp(-np.clip(t, 0, None) / 0.006) + 0.14 * x / slow * np.exp(-np.clip(t, 0, None) / rng.uniform(0.008, 0.025))
+        x *= np.clip(1 + t / 0.0006, 0, 1)
+        rise = rng.uniform(0.0001, 0.0003)
+        wave = push(rise, rng.uniform(0.002, 0.006))
+        start = max(0, top - int(rise * SR))
+        x = 0.4 * x
+        end = min(len(x), start + len(wave))
+        x[start:end] += weight * wave[: end - start]
+        x *= 10 ** (rng.uniform(-13, 0) / 20)
         pan = rng.uniform(-0.35, 0.35)
         to = (int(at * SR) + np.arange(len(x))) % n
         out[to, 0] += x * (1 - max(0, pan))
         out[to, 1] += x * (1 + min(0, pan))
-    x = cut(np.vstack([out, out, out]), 900, 11000, 1)
+    x = cut(np.vstack([out, out, out]), 150, 11000, 1)
     # The filter evens out what makes a shock wave a shock wave: steep pushes, shallow pulls.
-    x = cut(np.where(x > 0, x, 0.2 * x), 400, None, 1)
-    return limit(x * 2.6, 0)[n : 2 * n]
+    x = cut(np.where(x > 0, x, 0.35 * x), 80, None, 1)
+    return shelf(x, 4000, -2.5, True)[n : 2 * n]
 
 
 def spread(x, late=0.011):
@@ -256,7 +276,7 @@ def desk_sounds():
     s = {}
     # Small switches of an instrument panel.
     s["tap"] = (-33, [desk(end(speed(mix((0, clip(f"kenney-ui-switch-{n}", hi=5200)), (0, clip("kenney-impact-impact-generic-light-00" + str(i), hi=2400, db=-7))), t), 0.09, 0.05), 0.05) for i, (n, t) in enumerate(((21, 2.7), (22, 1.9), (23, 0), (25, -1.9), (17, -4)))])
-    s["tick"] = (-35, [desk(end(clip(n, hi=3500, semis=-5), 0.05, 0.03), 0.04) for n in ("kenney-interface-tick-001", "kenney-interface-tick-002", "kenney-interface-tick-004")])
+    s["tick"] = (-35, [desk(end(clip(n, hi=h, semis=t), 0.05, 0.03), 0.04) for n, h, t in (("kenney-interface-tick-001", 3500, -5), ("kenney-interface-tick-002", 3500, -5), ("kenney-interface-tick-001", 2800, -7))])
     # The one that matters: a heavier key, and two notes of the tune on wood.
     notes = "/vcsl/Idiophones/Struck Idiophones/Marimba"
     s["confirm"] = (-27, [desk(mix((0, end(clip(f"metal-metal-button-press-{k}", hi=4200, db=-5), 0.2, 0.1)), (0.012, bar(a, -4)), (0.085, bar(b, -2))), 0.16) for k, a, b in ((1, "D4", "A4"), (2, "D4", "A4"), (1, "A3", "E4"))])
@@ -265,12 +285,12 @@ def desk_sounds():
     # Panels slide like good cards on a table.
     s["open"] = (-34, [desk(end(clip(f"kenney-casino-card-slide-{k}", hi=5200, semis=-3, first=0.02), 0.24, 0.16), 0.08) for k in (1, 3, 6)])
     s["close"] = (-36, [desk(end(clip(f"kenney-casino-card-slide-{k}", hi=3400, semis=-6, first=0.02), 0.2, 0.14), 0.08) for k in (4, 5, 7)])
-    s["paper"] = (-28, [desk(end(clip(n, hi=9000, first=0.01), 0.8, 0.3), 0.08) for n in ("equipment-book-page-02", "fantasy-book-02", "kenney-rpg-book-flip-1")])
-    s["sign"] = (-29, [desk(end(cut(clip(n, hi=h), None, h), 0.6, 0.2), 0.08) for n, h in (("household-paper-stationery-04", 5400), ("household-paper-stationery-07", 7000))])
+    s["paper"] = (-28, [desk(end(late(clip(n, hi=9000, first=0.01), a), 0.8, 0.3), 0.08) for n, a in (("equipment-book-page-02", 0.03), ("fantasy-book-02", 0.265), ("kenney-rpg-book-flip-1", 0.25))])
+    s["sign"] = (-29, [desk(end(late(cut(clip(n, hi=h), None, h), a), 0.6, 0.2), 0.08) for n, h, a in (("household-paper-stationery-04", 5400, 0.43), ("household-paper-stationery-07", 7000, 0.1))])
     # A stamp: wood and rubber on paper on a table.
     s["stamp"] = (-22, [desk(mix((0, clip(w, hi=2600, semis=-3, last=0.1)), (0.004, clip(f"kenney-rpg-book-place-{k}", hi=5000, db=-7)), (0.0, clip(f"kenney-impact-impact-plank-medium-00{k}", hi=900, db=-5, semis=-4))), 0.15) for k, w in ((1, "hardware-wood-hammer-01"), (2, "hardware-wood-hit-05"), (3, "hardware-wood-hit-08"))])
     # Money: a hand full of coins, and for a payment the drawer of a till.
-    s["coin"] = (-28, [desk(end(clip("187144", a, b, lo=300, hi=h, first=0.02), 0.7, 0.35), 0.08) for a, b, h in ((0.5, 1.3, 5200), (1.8, 2.7, 9000), (3.4, 4.3, 9000))])
+    s["coin"] = (-28, [desk(end(x, 0.7, 0.35), 0.08) for x in (clip("kenney-rpg-handle-coins-2", lo=300, hi=7000), late(clip("187144", 1.8, 2.7, lo=300, hi=9000, first=0.02), 0.11), clip("187144", 3.4, 4.3, lo=300, hi=9000, first=0.02))])
     s["pay"] = (-23, [desk(mix((0, clip("202531", 0.92, 2.3, hi=8000)), (0.62, clip("187145", 0.3, 0.8, lo=300, hi=9000, db=-6)), (0.02, bell_note("typewriter", -13))), 0.1)])
     s["spend"] = (-32, [desk(end(clip(f"kenney-casino-chips-stack-{k}", hi=6000, semis=-4), 0.25, 0.15), 0.08) for k in (1, 3, 5)])
     s["note"] = (-30, [desk(mix((0, bar("E5", -4)), (0.11, bar("A4", -3))), 0.22)])
@@ -339,7 +359,7 @@ def workshop_sounds():
     s = {}
     k = "kenney-impact-impact-"
     # Taking a part from its tray, and letting it lock in, by what it is made of.
-    s["grab-metal"] = (-30, [hall(end(clip(n, hi=6500), 0.3, 0.2), 0.08) for n in ("equipment-handcuffs-metal-open-01", "metal-metal-interaction-1", "hardware-metal-hit-03")])
+    s["grab-metal"] = (-30, [hall(end(clip(n, hi=6500), 0.3, 0.2), 0.08) for n in ("hardware-metal-hit-01", "metal-metal-interaction-1", "hardware-metal-hit-03")])
     s["grab-panel"] = (-31, [hall(end(clip(n, hi=7000, semis=t), 0.35, 0.2), 0.08) for n, t in (("household-plastic-02", 0), ("household-plastic-05", 0), ("household-plastic-11", -4))])
     s["grab-foil"] = (-31, [hall(end(tame(clip(n, lo=300, hi=7500, first=0.012), 3), 0.5, 0.25), 0.08) for n in ("household-plastic-20", "household-plastic-04", "household-plastic-01")])
     bolts = lambda j: [(0.09 + i * 0.062 + rng.normal(0, 0.006), end(clip("hardware-tools-0" + str(1 + (i + j) % 3), lo=700, hi=8000, db=-15 - i, semis=-3 + rng.uniform(-1, 1)), 0.09, 0.05)) for i in range(3)]
@@ -414,17 +434,18 @@ def launch_sounds():
     level = lambda x: x / np.std(x)
     long = lambda x: join([x, np.roll(x, len(x) // 3, 0), x])[:n]
     shuttle = long(level(even(speed(clean, 3), 0.8)))
+    # The first seconds of the torch hiss brighter: in a loop they would come back like a clock.
     roar = (
         1.0 * level(long(cut(even(raw("387924")), 28, 900, 1)))
         + 0.75 * level(long(even(raw("395883"))))
         + 0.32 * level(long(even(raw("249418"), 0.8)))
-        + 0.18 * level(long(cut(even(raw("244229")[int(1 * SR) : int(17 * SR)]), 500, 9000, 1)))
+        + 0.18 * level(long(cut(even(raw("244229")[int(7 * SR) : int(18 * SR)]), 500, 9000, 1)))
         + 0.6 * level(long(cut(even(raw("219466")[int(5 * SR) : int(20 * SR)]), 40, 2500, 1)))
         + 0.7 * shuttle
     )
     roar = unlike_noise(spread(roar, 0.009))
     s["roar"] = (-16, [("loop", loop(roar, 15.8, 1.0))])
-    s["crackle"] = (-22, [("loop", spread_a_little(crackle(13.3)))])
+    s["crackle"] = (-22, [("loop", spread_a_little(crackle(13.3, 22, 1.8)))])
     furnace = raw("395883")[: int(12.6 * SR)]
     s["flame"] = (-20, [("loop", loop(even(spread(cut(speed(furnace, -4), 40, 2600, 1), 0.013)), 11.3, 1.5))])
     s["deep"] = (-21, [("loop", loop(even(spread(cut(speed(raw("387924"), -4), 26, 130, 2), 0.004), 0.9), 13.1, 1.2))])
