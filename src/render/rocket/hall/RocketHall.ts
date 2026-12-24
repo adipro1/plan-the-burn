@@ -12,14 +12,17 @@ import {
 import type { Room } from '../../land/LandStage.ts';
 import type { Screen } from '../../land/Screen.ts';
 import { Bits } from '../../workshop/Bits.ts';
-import { type Piece, RocketKit, type RocketModel } from '../buildRocket.ts';
+import { finTurn as turnOf, type Piece, RocketKit, type RocketModel } from '../buildRocket.ts';
 import type { RocketDesign } from '../design.ts';
 import { castSimply } from '../shadow.ts';
 import { Bay, STAND } from './Bay.ts';
 
-/** What the player can point at. */
-export type PartName = 'nose' | 'tank' | 'engine' | 'fins';
-export const PART_NAMES: readonly PartName[] = ['nose', 'tank', 'fins', 'engine'];
+/** What the player can point at. Stages count from 1, from the ground up. */
+export type PartName = 'nose' | 'fins' | 'boosters' | `tank-${number}` | `engine-${number}`;
+/** A whole stage can be pointed at too. */
+export type PointName = PartName | `stage-${number}`;
+/** The number in the name of a part, or 1. */
+export const stageOf = (name: PointName): number => Number(/-(\d+)$/.exec(name)?.[1] ?? 1);
 
 /** The name looks at the player, a little to the side. */
 const FRONT = -0.42;
@@ -31,41 +34,95 @@ const BELOW = 0.5;
 const CLOSEST = 4.9;
 const TICK = 1 / 120;
 
+type Kind = 'nose' | 'fairing' | 'tank' | 'engine' | 'fins' | 'boosters';
 /** The way that a part comes from, and by which it leaves again. */
-const COMES_FROM: Readonly<Record<PartName, number>> = {
+const COMES_FROM: Readonly<Record<Kind, number>> = {
   nose: 1.5,
+  fairing: 1.1,
   tank: 1.3,
   engine: -0.95,
   fins: 0.95,
+  boosters: 1.6,
 };
 /** When each part comes in while the hall opens, s. */
-const FIRST: Readonly<Record<PartName, number>> = { engine: 0.1, tank: 0.3, nose: 0.55, fins: 0.8 };
+const FIRST: Readonly<Record<Kind, number>> = {
+  engine: 0.1,
+  tank: 0.3,
+  nose: 0.55,
+  fairing: 0.75,
+  fins: 0.8,
+  boosters: 0.8,
+};
+/** Seconds between the stages while the hall opens. */
+const NEXT_STAGE = 0.22;
+/** A whole stage hangs on the crane and comes from the side, m. */
+const CRANE = 3.4;
+/** How far the shell stands open while the player looks at the load, as a share of its radius. */
+const OPEN = 0.95;
 
-const partOf = (key: string): PartName =>
-  key === 'nose' || key.startsWith('fairing') || key === 'load'
+const kindOf = (key: string): Kind =>
+  key === 'nose' || key === 'load'
     ? 'nose'
-    : key.startsWith('fin') || key.startsWith('steering')
-      ? 'fins'
-      : key.endsWith('engines')
-        ? 'engine'
-        : 'tank';
+    : key.startsWith('fairing')
+      ? 'fairing'
+      : key.startsWith('booster')
+        ? 'boosters'
+        : key.startsWith('fin') || key.startsWith('steering')
+          ? 'fins'
+          : key.endsWith('engines')
+            ? 'engine'
+            : 'tank';
+const levelOf = (key: string): number => Number(/^stage-(\d)/.exec(key)?.[1] ?? 1);
+const partOf = (key: string): PartName => {
+  const kind = kindOf(key);
+  if (kind === 'fairing') return 'nose';
+  return kind === 'tank' || kind === 'engine' ? `${kind}-${levelOf(key)}` : kind;
+};
+const isAt = (part: PartName, wanted: PointName | null): boolean =>
+  part === wanted ||
+  (wanted !== null &&
+    wanted.startsWith('stage') &&
+    /^(tank|engine)/.test(part) &&
+    stageOf(part) === stageOf(wanted));
 
 /** One piece of the rocket, on its way to its place or away from it. */
 interface Placed {
   readonly part: PartName;
+  readonly kind: Kind;
   readonly piece: Piece;
-  /** How far it is from its place, along its own way: up and down, or outwards for fins. */
+  /** It comes with its whole stage on the hook. */
+  readonly crane: boolean;
+  /** How far it is from its place, along its own way: up and down, or outwards. */
   off: number;
   speed: number;
   wait: number;
   seated: boolean;
+  /** How far too high it stands, because the parts below it have changed, m. */
+  high: number;
+  sinks: number;
 }
 interface Leaving {
-  readonly part: PartName;
+  readonly kind: Kind;
   readonly piece: Piece;
   readonly model: RocketModel;
+  readonly crane: boolean;
+  /** Where it stood, m over its foot. */
+  readonly y: number;
   off: number;
   speed: number;
+}
+
+/** Which stage came or went between two rockets, if that is all that happened to the stages. */
+function stageStep(old: RocketDesign, next: RocketDesign): { at: number; by: 1 | -1 } | null {
+  const by = next.stages.length - old.stages.length;
+  if (by !== 1 && by !== -1) return null;
+  const [short, long] = by === 1 ? [old, next] : [next, old];
+  const text = short.stages.map((one) => JSON.stringify(one));
+  for (let at = long.stages.length - 1; at >= 0; at--) {
+    const rest = long.stages.filter((_, i) => i !== at).map((one) => JSON.stringify(one));
+    if (rest.join() === text.join()) return { at, by };
+  }
+  return null;
 }
 
 /** The hall in which the player puts a rocket together. It grows and snaps with every change. */
@@ -74,6 +131,11 @@ export class RocketHall implements Room {
   readonly camera = new PerspectiveCamera(30, 1.8, 1, 60);
   /** A part has reached its place. */
   onSeat: (part: PartName) => void = () => undefined;
+  /** Something that will be needed soon. It is made while nothing moves. */
+  readonly #soon: RocketDesign[] = [];
+  #rests = 0;
+  /** Where the hook hangs, or null while it is not needed. */
+  #hook: { y: number; way: number; r: number } | null = null;
   /** A click on a part, or beside everything. */
   onPick: (part: PartName | null) => void = () => undefined;
   /** After every picture, for names that follow the parts. */
@@ -102,13 +164,13 @@ export class RocketHall implements Room {
   readonly #skin = ghost(0);
   readonly #hover = ghost(0);
   readonly #wish = ghost(0);
-  #chosen: PartName | null = null;
+  #chosen: PointName | null = null;
   #glow = 0;
-  #hovered: PartName | null = null;
+  #hovered: PointName | null = null;
   readonly #skins = new Map<string, Mesh[]>();
   #ghosts: Object3D[] = [];
   /** The part that softly calls for a look. */
-  #calling: PartName | null = null;
+  #calling: PointName | null = null;
   /** Shows in blue where fins would go. */
   wished = false;
 
@@ -134,10 +196,10 @@ export class RocketHall implements Room {
     const [first] = all;
     if (first) {
       hall.show({ ...first, fins: 'fixed' }, 'still');
-      hall.choose('engine');
+      hall.choose('engine-1');
       hall.wished = true;
       hall.#makeGhosts();
-      hall.#hovered = 'tank';
+      hall.#hovered = 'tank-1';
       hall.#bits.sparks(new Vector3(0, 1, 0), 4);
       hall.#frame(0.02);
       const { key, scene } = hall.#bay;
@@ -168,6 +230,9 @@ export class RocketHall implements Room {
     this.#lengths.length = 0;
     this.#turn = this.#aim = FRONT;
     this.#jump = true;
+    this.#soon.length = 0;
+    this.#hook = null;
+    this.#bay.hang(null);
     this.#chosen = this.#hovered = this.#calling = null;
     this.wished = false;
   }
@@ -178,10 +243,16 @@ export class RocketHall implements Room {
     if (said === this.#said) return;
     this.#said = said;
     const old = this.#model;
+    const step = how === 'change' && this.#design ? stageStep(this.#design, design) : null;
     const model = this.#kit.build(design);
-    this.#model = model;
     // Fins are flat, and only a few corners anyway.
-    for (const [key, { group }] of model.pieces) if (partOf(key) !== 'fins') castSimply(group);
+    for (const [key, { group }] of model.pieces) if (kindOf(key) !== 'fins') castSimply(group);
+    /** How high everything stood until now. */
+    const stood = new Map<string, number>();
+    for (const [key, { piece, high }] of this.#placed)
+      stood.set(key, piece.home.y + high + this.#stretch(key));
+    if (step) this.#renumber(step, stood, old, design.stages[step.at] ?? { length: 1 });
+    this.#model = model;
     this.#design = design;
     this.#moving = 1.2;
     design.stages.forEach(({ length }, i) => {
@@ -197,38 +268,124 @@ export class RocketHall implements Room {
     this.#skins.clear();
     for (const [key, placed] of this.#placed) {
       const next = model.pieces.get(key);
-      const { part } = placed;
+      const { kind } = placed;
       placed.piece.group.removeFromParent();
       // A tank only changes its length, and everything else that stays the same just stays.
-      const same = next !== undefined && (part === 'tank' || sameShape(next, placed.piece));
-      if (!same && old && how === 'change') {
-        for (const one of placed.piece.group.children)
-          if (one.userData['skin']) one.visible = false;
-        this.#leaving.push({ part, piece: placed.piece, model: old, off: placed.off, speed: 0 });
-        this.#bay.table.add(placed.piece.group);
+      const tank = next !== undefined && kind === 'tank' && sameWidth(next, placed.piece);
+      const same = next !== undefined && (tank || sameShape(next, placed.piece));
+      if (!same) {
+        if (old && how === 'change') {
+          // The ring between two stages goes with the upper one.
+          const ring = step?.by === -1 && key.endsWith('ring');
+          this.#leave(placed, old, stood.get(key) ?? 0, ring);
+        }
+        this.#placed.delete(key);
+        continue;
       }
-      if (!same) this.#placed.delete(key);
-      else this.#placed.set(key, { ...placed, piece: next });
+      const high = how === 'change' ? (stood.get(key) ?? 0) - next.home.y - this.#stretch(key) : 0;
+      this.#placed.set(key, { ...placed, piece: next, high });
     }
+    const size = this.#grand();
     for (const [key, piece] of model.pieces) {
-      const part = partOf(key);
+      const kind = kindOf(key);
       this.#bay.table.add(piece.group);
       if (this.#placed.has(key)) continue;
+      const crane =
+        step?.by === 1 &&
+        (key.startsWith(`stage-${String(step.at + 1)}`) || key === `stage-${String(step.at)}-ring`);
+      const level = kind === 'tank' || kind === 'engine' ? levelOf(key) - 1 : 0;
+      const late = kind === 'fairing' && key.endsWith('b') ? 0.05 : 0;
+      const after = (design.stages.length - 1) * NEXT_STAGE;
       this.#placed.set(key, {
-        part,
+        part: partOf(key),
+        kind,
         piece,
-        off: how === 'still' ? 0 : COMES_FROM[part],
+        crane,
+        off: how === 'still' ? 0 : crane ? CRANE * size : COMES_FROM[kind] * size,
         speed: 0,
-        wait: how === 'first' ? FIRST[part] : 0,
+        wait:
+          how === 'first'
+            ? FIRST[kind] +
+              late +
+              (kind === 'tank' || kind === 'engine' ? level * NEXT_STAGE : after)
+            : crane
+              ? 0.1
+              : 0,
         seated: how === 'still',
+        high: 0,
+        sinks: 0,
       });
     }
     if (old && !this.#leaving.some((one) => one.model === old)) old.dispose();
     this.#makeGhosts();
   }
 
+  /** A stage came or went, so the ones above it get other numbers. */
+  #renumber(
+    { at, by }: { at: number; by: 1 | -1 },
+    stood: Map<string, number>,
+    old: RocketModel | null,
+    came: { readonly length: number },
+  ): void {
+    const moved: [string, Placed][] = [];
+    const heights: [string, number][] = [];
+    for (const [key, placed] of this.#placed) {
+      const level = levelOf(key) - 1;
+      if (!key.startsWith('stage') || level < at) continue;
+      this.#placed.delete(key);
+      const y = stood.get(key) ?? 0;
+      stood.delete(key);
+      if (by === -1 && level === at) {
+        placed.piece.group.removeFromParent();
+        if (old) this.#leave(placed, old, y, true);
+        continue;
+      }
+      const next = key.replace(/\d/, String(level + 1 + by));
+      moved.push([next, { ...placed, part: partOf(next) }]);
+      heights.push([next, y]);
+    }
+    for (const [key, placed] of moved) this.#placed.set(key, placed);
+    for (const [key, y] of heights) stood.set(key, y);
+    if (by === -1) this.#lengths.splice(at, 1);
+    else {
+      const { length } = came;
+      this.#lengths.splice(at, 0, { now: length, speed: 0, aim: length, seated: true });
+    }
+  }
+
+  #leave({ kind, piece, off }: Placed, model: RocketModel, y: number, crane: boolean): void {
+    for (const one of piece.group.children) if (one.userData['skin']) one.visible = false;
+    this.#leaving.push({ kind, piece, model, crane, y, off: crane ? 0.02 : off, speed: 0 });
+    this.#bay.table.add(piece.group);
+  }
+
+  /** How much longer everything below a piece is now than it will be. */
+  #stretch(key: string): number {
+    const level = key.startsWith('stage')
+      ? levelOf(key) - (key.endsWith('ring') ? 0 : 1)
+      : /^(fin-|booster|steering)/.test(key)
+        ? 0
+        : this.#lengths.length;
+    let more = 0;
+    for (let i = 0; i < level; i++) {
+      const length = this.#lengths[i];
+      if (length) more += length.now - length.aim;
+    }
+    return more;
+  }
+
+  /** Ways grow with the size of the rocket, but less than the rocket itself. */
+  #grand(): number {
+    return Math.min(3.2, Math.max(1, (this.#model?.height ?? 4) / 7));
+  }
+
+  /** These may be asked for next. They are made one by one while nothing moves. */
+  prepare(designs: readonly RocketDesign[]): void {
+    this.#soon.splice(0, Infinity, ...designs);
+  }
+
   /** The chosen part shines up once in blue. */
-  choose(part: PartName | null): void {
+  choose(part: PointName | null): void {
     if (part === this.#chosen) return;
     this.#chosen = part;
     this.#glow = part ? 1 : 0;
@@ -236,14 +393,14 @@ export class RocketHall implements Room {
   }
 
   /** The part that a name on the page points at. */
-  point(part: PartName | null): void {
+  point(part: PointName | null): void {
     if (part === this.#hovered) return;
     this.#hovered = part;
     this.#dress();
   }
 
   /** This part goes on shining until the player looks at it. */
-  call(part: PartName | null): void {
+  call(part: PointName | null): void {
     if (part === this.#calling) return;
     this.#calling = part;
     this.#dress();
@@ -267,11 +424,19 @@ export class RocketHall implements Room {
   }
 
   /** The right edge of a part, in pixels of the page. */
-  screenOf(part: PartName): { x: number; y: number } {
+  screenOf(part: PointName): { x: number; y: number } {
     const [low, high] = this.#spanOf(part);
-    const r = this.#radius();
+    const r = this.#radius(stageOf(part) - 1);
     const out =
-      part === 'fins' ? r * 1.7 : part === 'nose' ? r * 0.75 : part === 'engine' ? r * 0.7 : r;
+      part === 'fins'
+        ? r * 1.7
+        : part === 'boosters'
+          ? this.#reach()
+          : part === 'nose'
+            ? this.#noseRadius() * 0.75
+            : part.startsWith('engine')
+              ? r * 0.7
+              : r;
     return this.#pixelOf(out, part === 'nose' ? low + (high - low) * 0.4 : (low + high) / 2);
   }
 
@@ -282,41 +447,51 @@ export class RocketHall implements Room {
     return { x: width / 2 + (x - cx) * scale, y: height / 2 - (y - cy) * scale };
   }
 
-  #radius(): number {
-    return (this.#design?.stages[0]?.diameter ?? 1.2) / 2;
+  #radius(stage = 0): number {
+    return (this.#design?.stages[stage]?.diameter ?? 1.2) / 2;
+  }
+  #noseRadius(): number {
+    const { stages = [], nose } = this.#design ?? {};
+    return Math.max(nose?.diameter ?? 0, stages.at(-1)?.diameter ?? 1.2) / 2;
+  }
+  /** Radius of everything around the axis of the lowest stage, m. */
+  #reach(): number {
+    const { boosters, fins } = this.#design ?? {};
+    const r = this.#radius();
+    if (boosters) return r + 0.12 + (boosters.across ?? r);
+    return fins === 'none' ? r : r * 1.7;
+  }
+
+  /** Where the lower end of a piece is now, m over the floor. */
+  #footOf(key: string): number {
+    const placed = this.#placed.get(key);
+    return STAND + (placed ? placed.piece.home.y + placed.high + this.#stretch(key) : 0.9);
   }
 
   /** From where to where a part reaches over the floor, m. */
-  #spanOf(part: PartName): readonly [low: number, high: number] {
-    const foot = STAND + (this.#model?.pieces.get('stage-1-tank')?.home.y ?? 0.9);
-    const top = foot + this.#lengths.reduce((sum, { now }) => sum + now, 0) + this.#between();
-    const first = this.#lengths[0]?.now ?? 1;
-    switch (part) {
-      case 'engine':
-        return [STAND - 0.1, foot - 0.16];
-      case 'tank':
-        return [foot - 0.16, foot + first];
-      case 'nose':
-        return [top, STAND + this.#height()];
-      case 'fins':
-        return [foot - 0.4, foot + Math.min(0.75, first)];
+  #spanOf(part: PointName): readonly [low: number, high: number] {
+    const stage = stageOf(part);
+    const foot = this.#footOf(`stage-${String(stage)}-tank`);
+    const long = this.#lengths[stage - 1]?.now ?? 1;
+    const hangs = this.#design?.stages[stage - 1]?.hangs ?? 0.9;
+    if (part === 'nose')
+      return [
+        this.#footOf(this.#design?.nose.kind === 'fairing' ? 'fairing-a' : 'nose'),
+        STAND + this.#height(),
+      ];
+    if (part === 'fins') return [foot - 0.4, foot + Math.min(0.75, long)];
+    if (part === 'boosters') {
+      const low = this.#footOf('booster-1');
+      return [low, low + (this.#design?.boosters?.length ?? 4)];
     }
-  }
-
-  /** Everything between the tanks: the rings that hold stages together. */
-  #between(): number {
-    const { stages = [] } = this.#design ?? {};
-    const nose = [...(this.#model?.pieces.values() ?? [])].find(
-      ({ key }) => partOf(key) === 'nose',
-    );
-    const foot = this.#model?.pieces.get('stage-1-tank')?.home.y ?? 0;
-    return nose ? nose.home.y - foot - stages.reduce((sum, { length }) => sum + length, 0) : 0;
+    if (part.startsWith('engine')) return [stage === 1 ? STAND - 0.1 : foot - hangs, foot - 0.16];
+    if (part.startsWith('tank')) return [foot - 0.16, foot + long];
+    return [stage === 1 ? STAND : foot - hangs, foot + long];
   }
 
   /** How tall the rocket is drawn now. */
   #height(): number {
-    const more = this.#lengths.reduce((sum, { now, aim }) => sum + now - aim, 0);
-    return (this.#model?.height ?? 4) + more + 0.25;
+    return (this.#model?.height ?? 4) + this.#stretch('nose') + 0.25;
   }
 
   /** Clicks and drags on the picture itself. */
@@ -365,14 +540,22 @@ export class RocketHall implements Room {
     const scale = high / height;
     const x = Math.abs(cx + (event.offsetX - width / 2) * scale);
     const y = cy - (event.offsetY - height / 2) * scale;
-    const r = this.#radius();
     const within = (part: PartName) => {
       const [low, top] = this.#spanOf(part);
       return y >= low && y <= top;
     };
-    if (x > r && x < r * 2.1 && within('fins')) return 'fins';
-    if (x > r + 0.12) return null;
-    return (['nose', 'tank', 'engine'] as const).find(within) ?? null;
+    const { stages = [], boosters, fins } = this.#design ?? {};
+    const r = this.#radius();
+    if (boosters && x > r && x < this.#reach() && within('boosters')) return 'boosters';
+    if (x > r && x < r * 2.1 && (fins !== 'none' || this.wished) && within('fins')) return 'fins';
+    if (within('nose')) return x < this.#noseRadius() + 0.12 ? 'nose' : null;
+    for (let i = 0; i < stages.length; i++) {
+      if (x > this.#radius(i) + 0.12) continue;
+      const names = [`tank-${i + 1}`, `engine-${i + 1}`] as const;
+      const found = names.find(within);
+      if (found) return found;
+    }
+    return null;
   }
 
   // One picture.
@@ -384,7 +567,14 @@ export class RocketHall implements Room {
     const { key, scene } = this.#bay;
     if (this.#moving > 0) {
       this.#moving -= seconds;
+      this.#rests = 0;
       key.shadow.needsUpdate = gl.shadowMap.needsUpdate = true;
+    }
+    // A second of quiet is time to make what may come next, one rocket for a picture.
+    this.#rests += seconds;
+    if (this.#rests > 0.35 && this.#soon.length > 0) {
+      const next = this.#soon.shift();
+      if (next) this.#kit.build(next).dispose();
     }
     const exposure = gl.toneMappingExposure;
     gl.toneMappingExposure = 0.92;
@@ -433,27 +623,36 @@ export class RocketHall implements Room {
       if (Math.abs(way) > 0.001) this.#move(0.15);
       if (!length.seated && Math.abs(way) < 0.03) {
         length.seated = true;
-        this.#sparkle(
-          STAND +
-            (this.#model?.pieces.get(`stage-${String(i + 1)}-tank`)?.home.y ?? 0) +
-            length.aim,
-          26,
-        );
-        this.onSeat('tank');
+        this.#sparkle(this.#footOf(`stage-${String(i + 1)}-tank`) + length.aim, 26, i);
+        this.onSeat(`tank-${i + 1}`);
       }
     }
+    const size = this.#grand();
+    // The shell stands open while the player looks at what is inside.
+    const open = this.#chosen === 'nose' ? OPEN * this.#noseRadius() : 0;
     for (const one of this.#placed.values()) {
+      if (one.high !== 0) {
+        one.sinks = (one.sinks - one.high * 170 * dt) * Math.exp(-17 * dt);
+        one.high += one.sinks * dt;
+        if (Math.abs(one.high) < 0.001 && Math.abs(one.sinks) < 0.01) one.high = one.sinks = 0;
+        this.#move(0.15);
+      }
       if (one.wait > 0) {
         one.wait -= dt;
         continue;
       }
-      one.speed = (one.speed - one.off * 210 * dt) * Math.exp(-19 * dt);
+      const rest = one.kind === 'fairing' ? open : 0;
+      // What hangs on the crane comes slowly, and only the last bit is a click.
+      const [pull, slow] = one.crane ? [62, 13.5] : [210, 19];
+      one.speed = (one.speed - (one.off - rest) * pull * dt) * Math.exp(-slow * dt);
       one.off += one.speed * dt;
-      if (Math.abs(one.off) > 0.002) this.#move(0.15);
-      if (one.seated || Math.abs(one.off) > 0.03) continue;
+      if (Math.abs(one.off - rest) > 0.002) this.#move(0.15);
+      if (one.seated || Math.abs(one.off - rest) > 0.03 * size) continue;
       one.seated = true;
       // Four fins lock in together and make one sound.
-      if (one.part !== 'fins' || one.piece.key.endsWith('1')) {
+      const { key } = one.piece;
+      const many = one.kind === 'fins' || one.kind === 'boosters';
+      if (many ? key.endsWith('1') : key !== 'fairing-b' && !(one.crane && !key.endsWith('tank'))) {
         this.#seat(one.part);
         this.onSeat(one.part);
       }
@@ -461,11 +660,11 @@ export class RocketHall implements Room {
     for (let i = this.#leaving.length - 1; i >= 0; i--) {
       const one = this.#leaving[i];
       if (!one) continue;
-      const way = Math.sign(COMES_FROM[one.part]);
-      one.speed += way * 11 * dt;
+      const way = Math.sign(COMES_FROM[one.kind]);
+      one.speed += (one.crane ? 1 : way) * 11 * size * dt;
       one.off += one.speed * dt;
       this.#move(0.15);
-      if (Math.abs(one.off) < 1.15) continue;
+      if (Math.abs(one.off) < (one.crane ? CRANE : 1.15) * size) continue;
       one.piece.group.removeFromParent();
       this.#leaving.splice(i, 1);
       if (!this.#leaving.some(({ model }) => model === one.model) && one.model !== this.#model)
@@ -475,16 +674,17 @@ export class RocketHall implements Room {
 
   #seat(part: PartName): void {
     const [low, high] = this.#spanOf(part);
-    if (part === 'fins') {
-      const r = this.#radius();
+    const r = this.#radius();
+    if (part === 'fins' || part === 'boosters') {
       for (const side of [-1, 1])
         this.#bits.sparks(new Vector3(side * r, (low + high) / 2, r), 14, 2);
-    } else this.#sparkle(part === 'engine' ? high : low, part === 'engine' ? 18 : 24);
+    } else if (part.startsWith('engine')) this.#sparkle(high, 18, stageOf(part) - 1);
+    else this.#sparkle(low, 24, part === 'nose' ? this.#lengths.length - 1 : stageOf(part) - 1);
   }
 
   /** Sparks all around a joint, on the side that can be seen. */
-  #sparkle(y: number, count: number): void {
-    const r = this.#radius() + 0.05;
+  #sparkle(y: number, count: number, stage: number): void {
+    const r = this.#radius(stage) + 0.05;
     for (let i = 0; i < 5; i++) {
       const turn = ((i - 2) / 2) * 1.35;
       this.#bits.sparks(
@@ -497,48 +697,73 @@ export class RocketHall implements Room {
 
   /** Puts everything where the numbers say. */
   #place(): void {
-    for (const { part, piece, off, wait } of this.#placed.values()) {
-      this.#put(part, piece, off, true);
+    let hook: { x: number; y: number; r: number } | null = null;
+    for (const one of this.#placed.values()) {
+      const { piece, off, wait, kind, crane } = one;
+      const y = piece.home.y + one.high + this.#stretch(piece.key);
+      this.#put(kind, piece, off, y, crane);
+      const level = this.#lengths[levelOf(piece.key) - 1];
+      if (level && kind === 'tank' && piece.key.endsWith('tank'))
+        piece.group.scale.y = level.now / level.aim;
       piece.group.visible = wait <= 0 || off === 0;
+      if (crane && !one.seated && piece.key.endsWith('tank'))
+        hook = {
+          x: off,
+          y: STAND + y + (level?.now ?? 1) + off * 0.16,
+          r: this.#radius(levelOf(piece.key) - 1),
+        };
     }
-    for (const { part, piece, off } of this.#leaving) {
-      this.#put(part, piece, off, false);
-      piece.group.scale.setScalar(Math.max(0.02, 1 - Math.abs(off) * 0.75));
+    for (const { kind, piece, off, y, crane } of this.#leaving) {
+      this.#put(kind, piece, off, y, crane);
+      const gone = Math.abs(off) / (crane ? CRANE : 1.15) / this.#grand();
+      piece.group.scale.setScalar(Math.max(0.02, crane ? 1 - gone ** 4 : 1 - gone * 0.86));
     }
+    this.#lift(hook);
     const rim = this.#model?.pieces.get('stage-1-tank');
     const box = rim && firstMesh(rim.group)?.geometry;
+    const thick = Math.sqrt(this.#radius() / 0.6);
     if (rim && box) {
       if (!box.boundingBox) box.computeBoundingBox();
       this.#bay.hold(
         this.#radius() + 0.03,
-        STAND + rim.home.y + (box.boundingBox?.min.y ?? 0) + 0.03,
+        this.#footOf('stage-1-tank') + (box.boundingBox?.min.y ?? 0) + 0.03 * thick,
+        thick,
+        this.#design?.boosters?.count === 2,
       );
     }
     this.#bay.reach(STAND + this.#height());
   }
 
-  #put(part: PartName, { key, group, home }: Piece, off: number, stays: boolean): void {
-    group.position.copy(home);
-    group.position.y += STAND;
-    const stage = Number(/^stage-(\d)/.exec(key)?.[1] ?? 0) - 1;
-    // Everything above a tank rides on it while its length changes.
-    const below =
-      part === 'nose'
-        ? this.#lengths.length
-        : Math.max(0, key.endsWith('ring') ? stage + 1 : stage);
-    if (stays)
-      for (let i = 0; i < below; i++) {
-        const length = this.#lengths[i];
-        if (length) group.position.y += length.now - length.aim;
-      }
-    if (part === 'fins') {
-      const turn = Math.PI / 4 + (Number(key.at(-1)) - 1) * (Math.PI / 2);
+  /** The hook holds a stage until it clicks into its place, and then goes up. */
+  #lift(at: { x: number; y: number; r: number } | null): void {
+    if (at) this.#hook = { y: at.y, way: at.x, r: at.r };
+    const hook = this.#hook;
+    if (!hook) return;
+    if (!at) {
+      hook.y += 0.02 + (hook.y - STAND) * 0.012;
+      if (hook.y > this.#view.y + this.#view.high) this.#hook = null;
+      this.#move(0.05);
+    }
+    this.#bay.hang(this.#hook && new Vector3(SIDE.x * hook.way, hook.y, SIDE.z * hook.way), hook.r);
+  }
+
+  #put(kind: Kind, { group, home }: Piece, off: number, y: number, crane: boolean): void {
+    group.position.set(home.x, STAND + y, home.z);
+    if (crane) {
+      // The crane stands in the hall and does not turn with the rocket.
+      const way = SIDE_NOW.copy(SIDE).applyAxisAngle(UP, -this.#turn);
+      group.position.addScaledVector(way, off);
+      group.position.y += off * 0.16;
+    } else if (kind === 'fins' || kind === 'boosters' || kind === 'fairing') {
+      const turn =
+        kind === 'boosters'
+          ? Math.atan2(home.x, home.z)
+          : kind === 'fairing'
+            ? group.rotation.y
+            : finTurn(this.#design, group.name);
       group.position.x += Math.sin(turn) * off;
       group.position.z += Math.cos(turn) * off;
     } else group.position.y += off;
-    if (part !== 'tank' || !key.endsWith('tank')) return;
-    const length = this.#lengths[stage];
-    if (stays && length) group.scale.y = length.now / length.aim;
   }
 
   /** The whole rocket always stands in the space that the panels leave free. */
@@ -547,13 +772,15 @@ export class RocketHall implements Room {
     const { left, right, top, below } = this.#covered;
     const free = Math.max(80, height - top - below);
     const wide = Math.max(80, width - left - right);
-    const tall = this.#lengths.reduce((sum, { now, aim }) => sum + aim - now, 0) + this.#height();
-    const need = Math.max(CLOSEST, STAND + tall + ABOVE + BELOW);
-    const high = Math.max(need / free, 3 / wide) * height;
+    const tall = (this.#model?.height ?? 4) + 0.25;
+    const need = Math.max(CLOSEST, STAND + tall * 1.02 + ABOVE + BELOW);
+    const reach = this.#design?.boosters || tall > 7 ? this.#reach() * 2 + 4.2 : 3;
+    const high = Math.max(need / free, reach / wide) * height;
     const scale = high / Math.max(1, height);
     const x = (width / 2 - (left + wide / 2)) * scale;
     const y = -BELOW - below * scale + high / 2;
     const ease = this.#jump || seconds === 0 ? 1 : 1 - Math.exp(-seconds * 5);
+    this.#bay.carry(this.#reach() + 0.35, tall, this.#jump ? 0 : seconds);
     this.#jump = false;
     const view = this.#view;
     view.x += (x - view.x) * ease;
@@ -572,14 +799,13 @@ export class RocketHall implements Room {
 
   #dress(): void {
     for (const [key, { part, piece }] of this.#placed) {
-      const wanted =
-        part === this.#hovered
-          ? this.#hover
-          : part === this.#chosen && this.#glow > 0
-            ? this.#skin
-            : part === this.#calling && part !== this.#chosen
-              ? this.#wish
-              : null;
+      const wanted = isAt(part, this.#hovered)
+        ? this.#hover
+        : isAt(part, this.#chosen) && this.#glow > 0
+          ? this.#skin
+          : isAt(part, this.#calling) && !isAt(part, this.#chosen)
+            ? this.#wish
+            : null;
       let skins = this.#skins.get(key);
       if (!skins && wanted) this.#skins.set(key, (skins = coat(piece.group)));
       for (const skin of skins ?? []) {
@@ -597,7 +823,7 @@ export class RocketHall implements Room {
     if (!design || design.fins !== 'none') return;
     const model = this.#kit.build({ ...design, fins: 'fixed' });
     for (const [key, { group, home }] of model.pieces) {
-      if (partOf(key) !== 'fins') continue;
+      if (kindOf(key) !== 'fins') continue;
       group.position.copy(home).setY(home.y + STAND);
       group.traverse((one) => {
         if (!(one instanceof Mesh)) return;
@@ -611,6 +837,22 @@ export class RocketHall implements Room {
     }
     model.dispose();
   }
+}
+
+const UP = new Vector3(0, 1, 0);
+/** From where the crane brings a stage: from the left and a little from behind. */
+const SIDE = new Vector3(-0.94, 0, -0.34);
+const SIDE_NOW = new Vector3();
+const finTurn = (design: RocketDesign | null, key: string): number =>
+  (design && turnOf(design, key)) ?? Math.PI / 4;
+
+/** Whether two tanks are only of different length. */
+const sameWidth = (a: Piece, b: Piece): boolean => widthOf(a) === widthOf(b);
+function widthOf({ key, group }: Piece): string {
+  if (!key.endsWith('tank')) return key;
+  const shape = firstMesh(group)?.geometry;
+  if (shape && !shape.boundingBox) shape.computeBoundingBox();
+  return (shape?.boundingBox?.max.x ?? 0).toFixed(1);
 }
 
 const firstMesh = (group: Object3D): Mesh | undefined =>

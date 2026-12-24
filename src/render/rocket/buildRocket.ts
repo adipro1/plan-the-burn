@@ -75,7 +75,7 @@ interface Lettering {
   readonly sheet: DecalSheet;
   readonly lettering: MeshStandardMaterial;
 }
-const MOST_PIECES = 60;
+const MOST_PIECES = 110;
 
 /** Shares the material and finished engines between all rockets. */
 export class RocketKit {
@@ -338,8 +338,11 @@ function build(kit: RocketKit, design: RocketDesign, detail: Detail): RocketMode
 
   if (boosters && boosters.count > 0 && stages[0]) {
     const core = stages[0].diameter / 2;
-    const rb = Math.min(0.62, core * 0.56);
-    const length = boosters.length ?? Math.max(rb * 6, stages[0].length * 0.86);
+    const rb = boosters.across === undefined ? Math.min(0.62, core * 0.56) : boosters.across / 2;
+    const length =
+      boosters.length === undefined
+        ? Math.max(rb * 6, stages[0].length * 0.86)
+        : boosters.length - rb * 1.45;
     const gap = 0.12;
     const soot = design.soot ?? 0;
     const { hull, letters } = cook(
@@ -401,7 +404,7 @@ type Add = (
 ) => void;
 
 /** The direction of a fin by the name of its piece, or null for anything else. */
-function finTurn({ boosters }: RocketDesign, key: string): number | null {
+export function finTurn({ boosters }: RocketDesign, key: string): number | null {
   const number = /^(?:fin|steering)-(\d)$/.exec(key)?.[1];
   // Two boosters stand left and right, four stand between the fins.
   const from = boosters && boosters.count > 2 ? 0 : Math.PI / 4;

@@ -2,7 +2,7 @@ import { ENGINES, type EngineKey } from './engines.ts';
 import type { Livery } from './looks.ts';
 
 /** The three widths of tank that the workshop can roll, m. */
-export const WIDTHS = [1.2, 1.8, 2.6] as const;
+export const WIDTHS = [1.2, 1.8, 3] as const;
 
 export interface StageDesign {
   /** m, one of WIDTHS. */
@@ -21,7 +21,12 @@ export interface StageDesign {
 export interface RocketDesign {
   /** The first one stands on the pad. */
   readonly stages: readonly StageDesign[];
-  readonly boosters?: { readonly count: number; readonly length?: number } | null;
+  /** Their length counts from the end of the nozzle to the tip, m. */
+  readonly boosters?: {
+    readonly count: number;
+    readonly length?: number;
+    readonly across?: number;
+  } | null;
   readonly nose: {
     readonly kind: 'cone' | 'round' | 'fairing' | 'capsule';
     /** Only a fairing can be wider than the stage below, m. */

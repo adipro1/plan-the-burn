@@ -18,6 +18,7 @@ import {
   PMREMGenerator,
   type PerspectiveCamera,
   PlaneGeometry,
+  Quaternion,
   Scene,
   ShaderMaterial,
   ShadowMaterial,
@@ -25,6 +26,7 @@ import {
   type Texture,
   TorusGeometry,
   Vector2,
+  Vector3,
   Vector4,
   type WebGLRenderer,
 } from 'three';
@@ -43,6 +45,7 @@ const FAR = 60;
 export const STAND = 0.62;
 /** Radius of the round foot. */
 const FOOT = 1.42;
+const UP = new Vector3(0, 1, 0);
 
 /** The tall hall: a picture behind everything, the stand of the rocket, and all light. */
 export class Bay {
@@ -56,6 +59,16 @@ export class Bay {
   /** The part of the picture that fills the screen, and the light behind the door. */
   readonly #shows = new Vector4(0, 0, 1, 1);
   readonly #outside = new Color(1, 1, 1);
+  /** The floor with its shadow, and the round foot. Both grow with the rocket. */
+  readonly #floor = new Group();
+  readonly #foot = new Group();
+  /** Somebody of the crew stands beside large rockets, so that their size can be felt. */
+  readonly #crew = somebody();
+  #footSize = 1;
+  /** The hook that brings a new stage. */
+  readonly #hook = hook();
+  /** How many times larger than the picture the hall is. */
+  #size = 1;
 
   constructor() {
     this.#back = new ShaderMaterial({
@@ -106,7 +119,8 @@ export class Bay {
     floor.position.y = 0.004;
     floor.receiveShadow = true;
     floor.renderOrder = -8;
-    this.scene.add(sheet, softSpot(), floor, this.table);
+    this.#floor.add(softSpot(), floor);
+    this.scene.add(sheet, this.#floor, this.table, this.#crew, this.#hook);
     this.#mirror(gl, light);
     this.#light();
     this.#stand();
@@ -124,14 +138,38 @@ export class Bay {
   }
 
   /** The clamps hold the lower rim of the hull, wherever the engines put it. */
-  hold(radius: number, rim: number): void {
+  hold(radius: number, rim: number, size: number, turned: boolean): void {
     this.#clamps.children.forEach((clamp, i) => {
-      const turn = (i * Math.PI) / 2;
+      const turn = (i * Math.PI) / 2 + (turned ? Math.PI / 4 : 0);
       clamp.position.set(Math.sin(turn) * radius, rim, Math.cos(turn) * radius);
       clamp.rotation.y = turn;
+      clamp.scale.setScalar(size);
       const [, post] = clamp.children;
-      if (post) post.scale.y = rim - 0.2;
+      if (post) post.scale.y = Math.max(0.05, (rim - 0.2) / size);
     });
+  }
+
+  /** The foot is as wide as what stands on it, m. */
+  carry(radius: number, tall: number, seconds: number): void {
+    const wish = Math.max(1, radius / FOOT);
+    this.#footSize += (wish - this.#footSize) * (seconds > 0 ? 1 - Math.exp(-seconds * 9) : 1);
+    const size = this.#footSize;
+    this.#foot.scale.set(size, 1, size);
+    this.#crew.position.set(-FOOT * size - 1.05, 0, 0.75);
+    // Beside a small rocket nobody has to stand there.
+    const here = MathUtils.clamp(tall - 7, 0, 1);
+    this.#crew.visible = here > 0.02;
+    this.#crew.scale.setScalar(MathUtils.smoothstep(here, 0, 1) || 0.001);
+  }
+
+  /** Hangs the hook over a stage, or takes it away. All in metres of the hall. */
+  hang(at: Vector3 | null, radius = 1): void {
+    this.#hook.visible = at !== null;
+    if (!at) return;
+    this.#hook.position.copy(at);
+    const [bar, rope] = this.#hook.children;
+    bar?.scale.set(radius, Math.min(1.6, 0.6 + radius * 0.4), Math.min(1.6, 0.6 + radius * 0.4));
+    rope?.scale.set(this.#size, 60, this.#size);
   }
 
   /**
@@ -139,17 +177,23 @@ export class Bay {
    * So upright things stay upright, and the picture of the hall fits at every zoom.
    */
   frame(camera: PerspectiveCamera, x: number, y: number, width: number, height: number): void {
+    // A rocket that is taller than the hall of the picture stands in a larger hall of the same kind.
+    const tallest = PICTURE.high - 0.25;
+    const widest = ((PICTURE.high - PICTURE.low) * PICTURE.shape) / 2;
+    const size = Math.max(1, (y + height / 2) / tallest, (Math.abs(x) + width / 2) / widest);
+    this.#size = size;
+    this.#floor.scale.setScalar(size);
     const near = NEAR / EYE.far;
     const [left, right] = [x - width / 2, x + width / 2];
     const [low, high] = [y - height / 2, y + height / 2];
-    camera.position.set(0, EYE.height, EYE.far);
+    camera.position.set(0, EYE.height * size, EYE.far * size);
     camera.projectionMatrix.makePerspective(
       left * near,
       right * near,
-      (high - EYE.height) * near,
-      (low - EYE.height) * near,
-      NEAR,
-      FAR,
+      (high - EYE.height * size) * near,
+      (low - EYE.height * size) * near,
+      NEAR * size,
+      FAR * size,
       camera.coordinateSystem,
       camera.reversedDepth,
     );
@@ -158,10 +202,10 @@ export class Bay {
     const tall = PICTURE.high - PICTURE.low;
     const wide = tall * PICTURE.shape;
     this.#shows.set(
-      left / wide + 0.5,
-      (low - PICTURE.low) / tall,
-      right / wide + 0.5,
-      (high - PICTURE.low) / tall,
+      left / size / wide + 0.5,
+      (low / size - PICTURE.low) / tall,
+      right / size / wide + 0.5,
+      (high / size - PICTURE.low) / tall,
     );
   }
 
@@ -226,17 +270,21 @@ export class Bay {
   reach(height: number): void {
     const { camera } = this.key.shadow;
     const half = Math.max(3.2, height * 0.56 + 0.8);
-    if (Math.abs(camera.top - half) < 0.1) return;
+    if (Math.abs(camera.top - half) < 0.02 * half) return;
+    const far = Math.max(1, half / 8);
     camera.left = camera.bottom = -half;
     camera.right = camera.top = half;
+    camera.near = 4 * far;
+    camera.far = 36 * far;
     this.key.target.position.y = height / 2;
-    this.key.position.y = 11 + height / 2;
+    this.key.position.set(-7 * far, 11 * far + height / 2, 11 * far);
+    this.key.shadow.normalBias = 0.025 * far;
     camera.updateProjectionMatrix();
   }
 
   /** A round foot with a hole for the engines, and four clamps. */
   #stand(): void {
-    this.table.add(
+    this.#foot.add(
       solid(
         turned([
           [FOOT, 0],
@@ -254,6 +302,7 @@ export class Bay {
         0xffb71b,
       ),
     );
+    this.table.add(this.#foot);
     const claw = [
       new BoxGeometry(0.2, 0.17, 0.12).translate(0, 0.045, 0.1),
       new BoxGeometry(0.2, 0.05, 0.16).translate(0, -0.03, 0.04),
@@ -270,12 +319,14 @@ export class Bay {
   }
 }
 
-function solid(geometry: BufferGeometry, color: number, look = 'craft paint'): Mesh {
+function painted(geometry: BufferGeometry, color: number): BufferGeometry {
   const count = geometry.getAttribute('position').count;
   const { r, g, b } = new Color(color);
   const colors = Array.from({ length: count }, () => [r, g, b]).flat();
-  geometry.setAttribute('color', new Float32BufferAttribute(colors, 3));
-  const mesh = new Mesh(geometry, craftMaterial(look, null));
+  return geometry.setAttribute('color', new Float32BufferAttribute(colors, 3));
+}
+function solid(geometry: BufferGeometry, color: number, look = 'craft paint'): Mesh {
+  const mesh = new Mesh(painted(geometry, color), craftMaterial(look, null));
   mesh.castShadow = mesh.receiveShadow = true;
   return mesh;
 }
@@ -286,6 +337,110 @@ const turned = (points: readonly (readonly [number, number])[]) =>
     points.map(([r, y]) => new Vector2(r, y)),
     80,
   );
+
+/** A spreader bar with its hook, and the rope up to the crane. The stage hangs at its origin. */
+function hook(): Group {
+  const things = new Group();
+  const bar = [
+    new BoxGeometry(2, 0.09, 0.12).translate(0, 0.42, 0),
+    new BoxGeometry(0.34, 0.2, 0.2).translate(0, 0.55, 0),
+    ...[-0.96, 0.96].map((x) => new BoxGeometry(0.035, 0.42, 0.035).translate(x, 0.21, 0)),
+  ];
+  things.add(
+    solid(mergeGeometries(bar), 0xffb71b),
+    solid(new CylinderGeometry(0.022, 0.022, 1, 8).translate(0, 0.5, 0), 0x2a3340, 'steel'),
+  );
+  const [, rope] = things.children;
+  if (rope) rope.position.y = 0.6;
+  things.visible = false;
+  return things;
+}
+
+/** A woman of the assembly team, 1.75 m tall with her helmet, who looks up at the rocket. */
+function somebody(): Group {
+  const skin = 0xc98d68;
+  const blue = 0x2f6fb4;
+  const limb = (r0: number, r1: number, from: readonly number[], to: readonly number[]) => {
+    const [a, b] = [new Vector3(...from), new Vector3(...to)];
+    const way = b.clone().sub(a);
+    return new CylinderGeometry(r1, r0, way.length(), 14, 1)
+      .applyQuaternion(new Quaternion().setFromUnitVectors(UP, way.normalize()))
+      .translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
+  };
+  const ball = (r: number, at: readonly number[], flat = 1) =>
+    new SphereGeometry(r, 18, 12).scale(1, flat, 1).translate(at[0] ?? 0, at[1] ?? 0, at[2] ?? 0);
+  // She looks along +x. The outlines are round, as wide as a person is from the side.
+  const body = turned([
+    [0, 0.8],
+    [0.15, 0.8],
+    [0.155, 0.92],
+    [0.125, 1.08],
+    [0.15, 1.26],
+    [0.155, 1.36],
+    [0.1, 1.45],
+    [0.05, 1.47],
+    [0, 1.47],
+  ]).scale(0.78, 1, 1.18);
+  const parts: readonly (readonly [number, BufferGeometry[]])[] = [
+    [
+      blue,
+      [
+        body,
+        limb(0.055, 0.085, [0.01, 0.09, 0.095], [0, 0.88, 0.08]),
+        limb(0.055, 0.085, [-0.03, 0.09, -0.1], [0, 0.88, -0.08]),
+        ball(0.066, [0, 1.38, 0.175]),
+        ball(0.066, [0, 1.38, -0.175]),
+        limb(0.045, 0.055, [-0.03, 1.1, 0.235], [0, 1.38, 0.18]),
+        limb(0.036, 0.045, [0.15, 1.1, 0.13], [-0.03, 1.1, 0.235]),
+        limb(0.045, 0.055, [-0.03, 1.1, -0.235], [0, 1.38, -0.18]),
+        limb(0.036, 0.045, [0.15, 1.12, -0.12], [-0.03, 1.1, -0.235]),
+        ball(0.046, [-0.03, 1.1, 0.235]),
+        ball(0.046, [-0.03, 1.1, -0.235]),
+      ],
+    ],
+    [
+      skin,
+      [
+        limb(0.048, 0.046, [0, 1.44, 0], [0.012, 1.53, 0]),
+        ball(0.092, [0.02, 1.605, 0], 1.18),
+        ball(0.035, [0.18, 1.1, 0.11]),
+        ball(0.035, [0.18, 1.12, -0.1]),
+        ball(0.017, [0.115, 1.6, 0]),
+      ],
+    ],
+    [0x3b2a20, [ball(0.092, [-0.012, 1.6, 0], 1.12), ball(0.045, [-0.1, 1.55, 0])]],
+    [
+      0xffb71b,
+      [
+        new SphereGeometry(0.112, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2)
+          .scale(1.08, 0.95, 1)
+          .rotateZ(0.16)
+          .translate(0.01, 1.648, 0),
+        new CylinderGeometry(0.115, 0.118, 0.014, 24)
+          .scale(1.25, 1, 1.02)
+          .rotateZ(0.16)
+          .translate(0.035, 1.652, 0),
+      ],
+    ],
+    [
+      0x20262f,
+      [0.095, -0.1].flatMap((z, i) => [
+        new BoxGeometry(0.25, 0.07, 0.095).translate(0.045 - i * 0.04, 0.035, z),
+        new CylinderGeometry(0.058, 0.055, 0.12, 12).translate(-0.01 - i * 0.03, 0.1, z),
+      ]),
+    ],
+    [0xe9eef4, [new BoxGeometry(0.018, 0.2, 0.26).rotateZ(-0.9).translate(0.2, 1.13, 0)]],
+  ];
+  const group = new Group();
+  const all = parts.flatMap(([color, shapes]) =>
+    shapes.map((shape) => painted(shape.index ? shape.toNonIndexed() : shape, color)),
+  );
+  const mesh = new Mesh(mergeGeometries(all), craftMaterial('craft paint', null));
+  mesh.castShadow = mesh.receiveShadow = true;
+  mesh.rotation.y = -0.35;
+  group.add(mesh);
+  return group;
+}
 
 /** The dark place on the floor under something heavy. */
 function softSpot(): Mesh {
