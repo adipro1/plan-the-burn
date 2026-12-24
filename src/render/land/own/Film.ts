@@ -1,4 +1,5 @@
 import {
+  type BufferGeometry,
   Box3,
   Color,
   DirectionalLight,
@@ -18,6 +19,7 @@ import { airDensity } from '../../../sim/ascent.ts';
 import type { RocketFlight, RocketGoal } from '../../../sim/rocketAscent.ts';
 import { createRandom } from '../../../sim/rng.ts';
 import { NOSES } from '../../../data/company/rockets.ts';
+import { join } from './join.ts';
 import { type SatelliteKit, openWings } from '../../craft/Satellite.ts';
 import type { RocketModel } from '../../rocket/buildRocket.ts';
 import type { Livery } from '../../rocket/looks.ts';
@@ -79,6 +81,9 @@ const FUMES = 96;
 export const TROUBLE_SIDE = 0.7;
 
 /** The film of an own rocket. Everything in it follows from the flight and the second that is shown. */
+/** The job whose capsule comes back to the ground. */
+const HOMEWARD = 'there-and-back';
+
 export class Film {
   readonly #world: World;
   readonly #launch: LaunchView;
@@ -116,6 +121,8 @@ export class Film {
   /** The payload, with its hinges, its size and the place where it stands. */
   readonly #cargo = new Group();
   readonly #satellites: SatelliteKit;
+  #capsule: RocketModel | null = null;
+  #joined: BufferGeometry[] = [];
   #wings: Parameters<typeof openWings>[0] = [];
   #cargoLong = 1.6;
   /** The lowest point of what is left when a stage has gone, m, from the ground up. */
@@ -239,7 +246,7 @@ export class Film {
     this.#light(rocket);
     this.#parts = partsOf(rocket);
     this.#measure(rocket);
-    this.#pack(rocket, report);
+    this.#pack(rocket, report, livery);
     this.#vents = this.#apart && this.#ventsOf(rocket, report, flight, film);
     this.#topAt = this.#parts.find(({ kind }) => kind === 'top')?.piece.home.y ?? 0;
     this.#topLong = long - this.#topAt;
@@ -307,21 +314,32 @@ export class Film {
   }
 
   /** Puts the payload on its stand, folded up as small as the nose needs it. */
-  #pack(rocket: RocketModel, report: RocketReport): void {
+  #pack(rocket: RocketModel, report: RocketReport, livery: Livery): void {
     const cargo = this.#cargo;
     cargo.removeFromParent();
     cargo.clear();
+    this.#capsule?.dispose();
+    this.#capsule = null;
     const stand = rocket.pieces.get('load')?.group;
     if (!stand) return;
+    // One job wants its payload back, so a capsule flies there.
+    this.#capsule = report.job === HOMEWARD ? this.#pad.capsule(report.plan, livery) : null;
+    const capsule = this.#capsule?.pieces.get('nose')?.group;
     const kit = this.#satellites;
-    const parts = ['folding-panel', 'rod-antenna', 'earth-camera', 'star-tracker'].map((key) =>
-      kit.part(key),
-    );
+    const names = capsule ? [] : ['folding-panel', 'rod-antenna', 'earth-camera', 'star-tracker'];
+    const parts = names.map((key) => kit.part(key));
     this.#wings = parts.flatMap(({ wings }) => wings);
     openWings(this.#wings, () => 0);
     cargo.scale.setScalar(1);
     cargo.position.set(0, 0, 0);
-    cargo.add(kit.body('small-satellite', false).object, ...parts.map(({ object }) => object));
+    if (capsule) {
+      capsule.position.set(0, 0, 0);
+      capsule.traverse((part) => part.layers.enable(MOVING_LAYER));
+      cargo.add(capsule);
+    } else
+      cargo.add(kit.body('small-satellite', false).object, ...parts.map(({ object }) => object));
+    for (const old of this.#joined) old.dispose();
+    this.#joined = capsule ? [] : join(cargo, this.#wings.flat());
     const box = new Box3().setFromObject(cargo);
     const nose = NOSES[report.plan.nose];
     const room = (nose?.across ?? 1.2) * 0.4;
@@ -330,7 +348,7 @@ export class Film {
     const size = Math.min(
       room / wide,
       ((nose?.length ?? 2.5) * 0.62) / high,
-      0.75 * (report.payload / 45) ** (1 / 3),
+      capsule ? 1 : 0.75 * (report.payload / 45) ** (1 / 3),
     );
     cargo.scale.setScalar(size);
     this.#cargoLong = high * size;
@@ -385,6 +403,7 @@ export class Film {
     pad.showRocket(null);
     pad.changed = true;
     this.#world.openRoads(true);
+    this.#world.showCrowds(true);
   }
 
   /** How strongly the engines burn in the picture that was drawn last. */
@@ -996,7 +1015,7 @@ export class Film {
     const climb = (vx * x + vy * y) / r / v;
     const ahead = (vy * x - vx * y) / r / v;
     const { middle, long } = this.#seen;
-    const grown = share ** 1.5;
+    const grown = 0.15 + 0.85 * share;
     for (let n = 0; n < FUMES; n++) {
       const puff = this.#fumes[this.#smoking.length];
       if (!puff) break;
@@ -1011,9 +1030,10 @@ export class Film {
       puff.size = this.#seen.wide * (0.5 + 1.5 * age);
       puff.turn = n * 2.4 + age;
       puff.cell = n % 4;
-      puff.cover = 0.6 * grown * Math.min(1, age * 9) * (1 - age);
-      puff.heat = 0.75 * grown * (1 - age);
-      puff.soot = 0.5;
+      puff.cover = 0.8 * grown * Math.min(1, age * 9) * (1 - age);
+      puff.heat = (0.6 + 0.8 * grown) * (1 - 0.75 * age);
+      // Without soot the Sun up here would bleach the glow.
+      puff.soot = 0.96;
       this.#smoking.push(puff);
     }
   }
@@ -1193,6 +1213,7 @@ export class Film {
     this.#boat.visible = down;
     if (down) this.#sail(moment, time);
     world.openRoads(false);
+    world.showCrowds(false);
     if (down) world.setShadowPlace(DECK.copy(SEA), 26, true);
     else world.setShadowPlace(this.#pad.middle, 34, true);
     if (moment.altitude < 0.2) world.redrawShadows();

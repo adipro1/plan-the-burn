@@ -64,6 +64,7 @@ const instead = {
   stray: 'It goes round the Earth, but not where it should.',
   shut: 'In orbit, but the nose never opened.',
   end: 'It was too slow to stay up.',
+  fall: 'It comes down again, very fast.',
 } as const;
 const COUNTS = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight'] as const;
 
@@ -150,6 +151,9 @@ export const ownFlightText = {
   way: 'Its way round the Earth',
   peak: (height: string) => `${height}, the highest point`,
   title: {
+    first: 'Your first orbit',
+    phase: 'So near, and then not',
+    slow: 'Too slow for an orbit',
     orbit: 'It is in orbit',
     space: 'Your rocket was in space',
     record: 'Higher than ever',
@@ -170,6 +174,58 @@ export const ownFlightText = {
   unpaid: 'The job is not done, so nobody pays.',
   helps: 'What helps',
   safe: 'Nobody was near it.',
+  /** What the card says about a flight into an orbit. */
+  up: {
+    orbit: 'Orbit',
+    round: (every: string) => `Once round in ${every}`,
+    first: 'The first rocket of yours up there',
+    delivered: (mass: string) => `${mass} set free, right where it should be.`,
+    craft: 'Your satellite flies on its own now.',
+    seats: (count: number, full: boolean) =>
+      full
+        ? `All ${String(count)} passengers are set free. Not one seat was empty.`
+        : count === 1
+          ? 'Your passenger is set free.'
+          : `Your ${String(count)} passengers are set free.`,
+  },
+  /** What came of the part after the climb, by what it was. */
+  phases: {
+    home: {
+      success: 'The capsule is home, and all is well inside.',
+      partial: 'The capsule is home, but it had a hard way.',
+      lost: 'The capsule did not come home.',
+    },
+    rescue: {
+      success: 'The lost satellite is awake again.',
+      partial: 'The lost satellite is awake, but not for long.',
+      lost: 'The lost satellite stays lost.',
+    },
+    junk: {
+      success: 'One dead rocket less up there.',
+      partial: 'The dead rocket flies lower now. It takes longer to fall.',
+      lost: 'The dead rocket is still there.',
+    },
+    telescope: {
+      success: 'The new part sits where it belongs.',
+      partial: 'The new part holds, but it is crooked.',
+      lost: 'The new part has drifted away.',
+    },
+    station: {
+      success: 'Your station is open.',
+      partial: 'Your station is up, but not all of it has opened.',
+      lost: 'The station did not wake up.',
+    },
+    dock: {
+      success: 'The two are one now.',
+      partial: 'They hold together, though not quite straight.',
+      lost: 'They never met.',
+    },
+  } as Readonly<Record<string, Readonly<Record<'success' | 'partial' | 'lost', string>>>>,
+  money: {
+    before: 'Paid when they signed',
+    seats: 'Paid by your passengers',
+    refund: 'Given back to your passengers',
+  },
   home: 'Back to the land',
   replay: 'Again, slowly',
 } as const;

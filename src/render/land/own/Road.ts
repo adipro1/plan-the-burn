@@ -80,6 +80,7 @@ export class Road {
     pad.endRoad();
     pad.changed = true;
     this.#world.openRoads(true);
+    this.#world.showCrowds(true);
   }
 
   /** The number of the view at this second, and how far it has come. */
@@ -204,6 +205,7 @@ export class Road {
     outdoor.clouds.value = 1;
     const world = this.#world;
     world.openRoads(false);
+    world.showCrowds(false);
     world.setShadowPlace(index < 2 ? PLACE : pad.middle, 30, true);
     world.redrawShadows();
     world.update(gl, time, camera.position);

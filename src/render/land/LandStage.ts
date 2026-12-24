@@ -32,6 +32,7 @@ import { Screen } from './Screen.ts';
 import type { PlotView, SaleView } from './Site.ts';
 import { World } from './World.ts';
 import { exposureAt, sunAt } from './light.ts';
+import { outdoor } from './outdoor.ts';
 import { Workshop } from '../workshop/Workshop.ts';
 
 interface View {
@@ -525,6 +526,8 @@ export class LandStage {
     // Whoever launches in the evening of a party still flies at the chosen hour.
     this.#hour = useLand.getState().hour;
     this.#world.setHour(this.#hour);
+    // The film asks at once where the Sun stands, to find the first morning.
+    sunAt(this.#hour, outdoor.trueSun.value);
     const { lasts, lossAt, cutoff, opens } = own.film.prepare(report, livery);
     this.#playing = true;
     this.inWorkshop = this.workshop.on = false;

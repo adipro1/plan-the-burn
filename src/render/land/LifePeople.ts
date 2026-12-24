@@ -493,6 +493,11 @@ export class LifePeople {
     this.group.visible = false;
   }
 
+  /** Seen from the launch pad they are a few dots behind the trees, so they are not drawn then. */
+  draw(on: boolean): void {
+    for (const mesh of this.#meshes) mesh.visible = on;
+  }
+
   show(people: readonly Somebody[]): void {
     const count = Math.min(people.length, this.#most);
     const [fine, plain] = this.#meshes;

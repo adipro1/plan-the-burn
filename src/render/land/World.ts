@@ -370,6 +370,11 @@ export class World {
     return this.#site?.height(plot) ?? this.landMiddle.y;
   }
 
+  /** Whether the people around the hall are drawn. From the pad they are a few dots behind trees. */
+  showCrowds(on: boolean): void {
+    this.life?.crowds(on);
+  }
+
   openRoads(open: boolean): void {
     if (this.#movers) this.#movers.roadsOpen = open;
   }

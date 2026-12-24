@@ -24,6 +24,7 @@ function wordsOf(report: RocketReport): Readonly<Record<string, string>> {
   const { instead } = text;
   return {
     cutoff: instead.cutoff,
+    fall: instead.fall,
     proud: instead.proud(engines - quiet),
     stray: flight.end === 'orbit' ? instead.shut : instead.stray,
     loss: flight.events.some(({ kind }) => kind === 'burns-up')

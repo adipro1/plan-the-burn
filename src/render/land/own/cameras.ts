@@ -297,7 +297,12 @@ export function aimAt(key: BeatKey, camera: PerspectiveCamera, seen: Seen): void
       else {
         // Beside it and turned to its side, so that the lean is plain to see.
         LOOK.copy(middle);
-        const r = Math.max(long, 4) * (left > 0 ? 3.6 : 2.7) + left * 40 * Math.sqrt(big);
+        // Of a long one the lower part counts, because that is where it breaks.
+        const near = big > 2 && left <= 0;
+        if (near) LOOK.addScaledVector(seen.nose, -long * 0.22);
+        const r =
+          Math.max(long, 4) * (left > 0 ? (big > 2 ? 5.5 : 3.6) : near ? 1.35 : 2.7) +
+          left * 40 * Math.sqrt(big);
         EYE.set(LOOK.x + r * 0.22, Math.max(foot.y - 1, LOOK.y - r * 0.24), LOOK.z + r);
       }
       put(camera, 44, 0.008 * (left > 0 ? Math.exp(-left * 3) : 0), time);

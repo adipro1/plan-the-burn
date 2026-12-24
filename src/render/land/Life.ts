@@ -535,6 +535,12 @@ export class LifeView {
   }
 
   /** `against` is 1 for the camera behind the guests, where people are dark in front of the sky. */
+  /** Whether the people around the hall are drawn at all. */
+  crowds(on: boolean): void {
+    this.#crew.draw(on);
+    this.#guests.draw(on);
+  }
+
   update(time: number, seconds: number, against: number): void {
     const life = this.#life;
     if (!life) return;

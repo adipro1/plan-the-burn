@@ -5,7 +5,9 @@ import {
   type Color,
   DoubleSide,
   Group,
+  type Material,
   Mesh,
+  type Object3D,
   PlaneGeometry,
   ShaderMaterial,
   type Texture,
@@ -255,6 +257,14 @@ export class OwnPad {
     return this.#rockets.build({ ...designOf(plan, livery), soot: 1 }, 'flight');
   }
 
+  /** A capsule that belongs on this rocket, alone. Whoever asks for it has to throw it away. */
+  capsule(plan: RocketPlan, livery: Livery): RocketModel {
+    return this.#rockets.build(
+      { ...designOf(plan, livery), boosters: null, nose: { kind: 'capsule' } },
+      'flight',
+    );
+  }
+
   showRocket(view: RocketOnLand | null): void {
     if (this.filming) return;
     if (!view) {
@@ -314,7 +324,7 @@ export class OwnPad {
       this.#raiser.visible = false;
       rocket.visible = true;
       this.#mount(rocket);
-      this.#truck.traverse((part) => (part.castShadow = part instanceof Mesh && !isPatch(part)));
+      this.#truck.traverse((part) => (part.castShadow = shades(part)));
       this.#truck.visible = true;
     }
     this.#put(share);
@@ -392,7 +402,7 @@ export class OwnPad {
   stand(): void {
     const { rocket } = this;
     if (!rocket) return;
-    rocket.traverse((part) => (part.castShadow = part instanceof Mesh));
+    rocket.traverse((part) => (part.castShadow = shades(part)));
     rocket.rotation.set(0, 0, 0);
     const { mount, tower } = this.size;
     rocket.position.set(STAND.x, mount, STAND.z);
@@ -553,8 +563,9 @@ const curtainMaterial = (light: { sun: Color; sky: Color }) =>
   });
 
 const mix = (a: number, b: number, s: number) => a + (b - a) * s;
-/** The soft patch below something. */
-const isPatch = (part: Mesh) => part.geometry === FLAT;
+/** Letters and the soft patch on the ground throw no shadow. */
+export const shades = (part: Object3D) =>
+  part instanceof Mesh && part.geometry !== FLAT && !(part.material as Material).transparent;
 const FLAT = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
 const BOX = new Box3();
 const PLACE = new Vector3();

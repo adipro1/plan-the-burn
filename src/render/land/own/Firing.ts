@@ -20,7 +20,7 @@ import { type Act, LifePeople, type Somebody } from '../LifePeople.ts';
 import { type Puff, Puffs } from '../Puffs.ts';
 import { MOVING_LAYER, type World } from '../World.ts';
 import { outdoor } from '../outdoor.ts';
-import type { OwnPad } from './OwnPad.ts';
+import { type OwnPad, shades } from './OwnPad.ts';
 import { BENCH, BUNKER, BUTTON, buttonKit, capKit, handKit, holderKit } from './TestStand.ts';
 import {
   COUGHS,
@@ -200,6 +200,7 @@ export class Firing {
     pad.showRocket(null);
     pad.changed = true;
     this.#world.openRoads(true);
+    this.#world.showCrowds(true);
   }
 
   moment(seconds: number): FiringMoment | null {
@@ -212,7 +213,7 @@ export class Firing {
   /** Only the first stage hangs here. The nose and everything else stay in the hall. */
   #bolt(model: RocketModel): void {
     for (const { key, group } of model.pieces.values()) group.visible = key === 'stage-1';
-    model.traverse((part) => (part.castShadow = true));
+    model.traverse((part) => (part.castShadow = shades(part)));
     model.visible = true;
     model.explode(0);
     model.rotation.set(0, 0.5, 0);
@@ -299,6 +300,7 @@ export class Firing {
     outdoor.clouds.value = 1;
     const world = this.#world;
     world.openRoads(false);
+    world.showCrowds(false);
     this.#pad.update(time, 0.016, camera);
     world.setShadowPlace(this.#middle, 26, true);
     world.redrawShadows();
