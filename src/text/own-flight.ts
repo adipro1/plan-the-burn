@@ -58,14 +58,15 @@ const road: Readonly<Record<string, string>> = {
 const stand = {
   thrust: 'Thrust',
   captions: {
-    watch: 'Everybody behind the glass.',
+    watch: 'Everybody is in the bunker.',
     light: 'Ignition.',
     near: 'Hold on.',
     cough: 'That does not sound right.',
     button: 'Off!',
     calm: 'Engines off. It held.',
     bang: 'There it goes.',
-    after: 'Everybody is fine. The engine is not.',
+    after: 'Everybody is fine.',
+    wreck: 'The engine is not.',
   } as Readonly<Record<string, string>>,
   hard: 'More than it will ever need.',
   inTime: 'Off, just in time.',

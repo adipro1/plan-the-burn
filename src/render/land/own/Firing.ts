@@ -1,8 +1,10 @@
 import {
+  Box3,
+  BufferGeometry,
   Group,
   InstancedMesh,
   Matrix4,
-  type Mesh,
+  Mesh,
   type PerspectiveCamera,
   Vector3,
   type WebGLRenderer,
@@ -47,9 +49,9 @@ const REACH = 0.42;
 
 /** Who sits in the bunker: m from its middle. */
 const CREW: readonly (readonly [x: number, z: number])[] = [
-  [-2.05, -0.1],
-  [-1.25, 0.15],
-  [2.2, 0.05],
+  [-0.45, 0.2],
+  [-1.3, -0.05],
+  [1.95, 0.1],
 ];
 
 const EYE = new Vector3();
@@ -137,7 +139,7 @@ export class Firing {
     pad.filming = true;
     this.#rocket = model;
     this.#wide = pad.wide;
-    this.#small = Math.min(0.55, 0.3 * Math.sqrt(pad.wide / 0.6));
+    this.#small = Math.min(0.3, 0.14 * Math.sqrt(pad.wide / 0.6));
     this.#middle.copy(pad.middle);
     this.#middle.x += BENCH.x;
     this.#middle.z += BENCH.z;
@@ -146,7 +148,6 @@ export class Firing {
     if (film.end === 'exploded') {
       this.#burnt = pad.burnt(rocket.plan, livery);
       this.#bolt(this.#burnt);
-      lose(this.#burnt);
     }
     this.#light(model, film.end === 'found');
     const engines = Math.max(0.5, -(lowest(model)?.at.y ?? -1));
@@ -159,7 +160,7 @@ export class Firing {
     const k = this.#small;
     group.scale.setScalar(k);
     group.position.copy(this.#middle);
-    this.#blast.flash = k;
+    this.#blast.flash = k * 0.7;
     this.#blast.set('fireball', AT.set(0, (BENCH.mount - 0.6) / k, 0), ZERO, 0);
     this.#seen = '';
     return film;
@@ -226,27 +227,30 @@ export class Firing {
     if (!holder || !first) return;
     const wide = Math.max(...nozzles.map(({ at, r }) => Math.hypot(at.x, at.z) + r * 0.8));
     const add = (radius: number, x: number, y: number, z: number, ill: boolean) => {
-      const flame = new Flame(this.#launch.noise, radius, false, 5);
+      const flame = new Flame(this.#launch.noise, radius, false, 2.6);
       flame.mesh.position.set(x, y + 0.03, z);
       holder.add(flame.mesh);
       this.#fires.push({ flame, ill });
     };
-    if (faulty || nozzles.length <= 3) {
-      // The one in trouble is the one that the camera sees best.
-      let ill = 0;
-      let best = -Infinity;
-      nozzles.forEach(({ at }, i) => {
-        AT.copy(at).applyEuler(model.rotation);
-        const near = AT.z - AT.x;
-        if (near > best) [best, ill] = [near, i];
-      });
+    // The one in trouble is the one that the camera sees best.
+    let ill = 0;
+    let best = -Infinity;
+    nozzles.forEach(({ at }, i) => {
+      AT.copy(at).applyEuler(model.rotation);
+      const near = AT.z - AT.x;
+      if (near > best) [best, ill] = [near, i];
+    });
+    this.#ill
+      .copy(nozzles[ill]?.at ?? ZERO)
+      .add(holder.position)
+      .applyEuler(model.rotation);
+    this.#ill.y += BENCH.mount;
+    if (this.#burnt) scorch(this.#burnt, ill);
+    if (faulty || nozzles.length <= 3)
       nozzles.forEach(({ at, r }, i) => add(r * 0.92, at.x, at.y, at.z, faulty && i === ill));
-      const one = nozzles[ill];
-      if (one) this.#ill.copy(one.at).add(holder.position).applyEuler(model.rotation);
-      this.#ill.y += BENCH.mount;
-    } else add(wide, 0, first.at.y, 0, false);
+    else add(wide, 0, first.at.y, 0, false);
     // The bucket turns the fire. It leaves along the ground, broader and a little weaker.
-    const jet = new Flame(this.#launch.noise, Math.min(1.25, 0.32 + wide * 0.62), false, 3.2);
+    const jet = new Flame(this.#launch.noise, Math.min(1.1, 0.26 + wide * 0.5), false, 2);
     jet.mesh.rotation.z = -Math.PI / 2;
     jet.mesh.position.set(1.1, BENCH.bucket, 0);
     this.#group.add(jet.mesh);
@@ -286,7 +290,11 @@ export class Firing {
     camera.updateMatrixWorld();
     this.#bang(gl, camera, beat, lost, power);
     this.#smoke(camera, moment, film, lost, power);
-    gl.toneMappingExposure = INSIDE.has(beat.key) ? 0.6 : 0.46;
+    gl.toneMappingExposure = INSIDE.has(beat.key)
+      ? 0.6
+      : beat.key === 'again' && lost >= 0
+        ? 0.32
+        : 0.46;
     this.#launch.rest(camera);
     outdoor.clouds.value = 1;
     const world = this.#world;
@@ -324,7 +332,7 @@ export class Firing {
     glare.visible = power > 0.02 && beat.key !== 'button';
     if (glare.visible) {
       glare.position.set(-0.6, BENCH.mount - 1.9, 0);
-      set(glare, 'power', power * hot * 0.42 * (0.94 + 0.06 * Math.sin(time * 47)));
+      set(glare, 'power', power * hot * 0.24 * (0.94 + 0.06 * Math.sin(time * 47)));
       set(glare, 'size', 8 * (this.#wide / 0.6) ** 0.7);
       set(glare, 'least', 0.012);
     }
@@ -334,7 +342,7 @@ export class Firing {
     outdoor.fireAt.value.z += 0.6;
     outdoor.fireColor.value
       .setRGB(1, 0.5, 0.2)
-      .multiplyScalar(17 * (this.#wide / 0.6) * power * hot * (0.9 + 0.1 * Math.sin(time * 39)));
+      .multiplyScalar(6.5 * (this.#wide / 0.6) * power * hot * (0.9 + 0.1 * Math.sin(time * 39)));
   }
 
   /** Somebody hits the red button. */
@@ -374,7 +382,7 @@ export class Firing {
     power: number,
   ): void {
     const k = this.#small;
-    const shown = lost >= 0 && key !== 'after';
+    const shown = lost >= 0 && !LATER.has(key);
     const height = (gl.getRenderTarget()?.height ?? 720) * k;
     this.#blast.show(shown ? lost / Math.sqrt(k) : -1, camera.fov, height);
     const { fireAt, fireColor } = this.#puffs;
@@ -422,10 +430,11 @@ export class Firing {
       const slow = (1 - Math.exp(-0.62 * age)) / 0.62;
       const speed = (9 + 8 * own) * push * much;
       const s = age / STEAM_LIVES;
-      puff.x = x - 6.5 - 3.5 * other - speed * slow;
+      puff.x = x - 5.5 - 3.5 * other - speed * slow;
       puff.y = y + 0.7 + (0.5 + 1.5 * other) * slow * push + 0.16 * age * age;
       puff.z = z + (other - 0.5) * 2.4 + (own - 0.5) * 7 * slow * push + 0.3 * age;
-      puff.size = (0.55 + 0.4 * own + (2.9 + other) * (1 - Math.exp(-age / 1.8)) * push) * wide;
+      puff.size =
+        (0.6 + 0.5 * own + (3.6 + 1.4 * other) * (1 - Math.exp(-age / 1.8)) * push) * wide;
       puff.turn = own * 6.3 + (own - 0.5) * age * 0.5;
       puff.cell = n % 4;
       puff.cover = 0.78 * (push < 1 ? 0.45 : 1) * Math.min(1, age * 5) * Math.min(1, (1 - s) * 2.2);
@@ -434,7 +443,7 @@ export class Firing {
       list.push(puff);
     }
     if (film.end !== 'clean') this.#soot(film, t, air, off, lost, wide);
-    if (lost >= 0 && beat.key !== 'after') {
+    if (lost >= 0 && !LATER.has(beat.key)) {
       const { clouds, group } = this.#blast;
       const k = this.#small;
       for (let i = 0; i < clouds.length; i++) {
@@ -508,6 +517,8 @@ const blank = (i: number): Puff => ({
 });
 const AT = new Vector3();
 const INSIDE: ReadonlySet<string> = new Set(['watch', 'button', 'after']);
+/** The clouds of the bang are gone by then, and only the engine smokes. */
+const LATER: ReadonlySet<string> = new Set(['after', 'wreck']);
 const VIEW = { fov: 40, shake: 0 };
 
 /** A camera for every view, seen from the middle of the stand. */
@@ -518,32 +529,33 @@ function aim({ key }: FiringBeat, share: number, power: number, lost: number, ha
   switch (key) {
     case 'watch':
       // Over the shoulders of the crew, through the slit.
-      EYE.set(BUNKER.x + 0.5, 1.74, BUNKER.z + mix(1.9, 1.5, s));
+      EYE.set(BUNKER.x + 0.5, 1.74, BUNKER.z + mix(2, 1.7, s));
       LOOK.set(-0.4, 4.3, 0);
       VIEW.fov = 50;
       break;
     case 'light':
-      EYE.set(mix(-7.4, -6.9, s), 1.5, mix(9.4, 8.7, s));
-      LOOK.set(-1.1, 4.1, 0);
+      // Between the two front columns, just over the trench wall.
+      EYE.set(mix(-3.1, -2.6, s) * big, 1.7, mix(9, 8.3, s));
+      LOOK.set(-0.9, 4.3, 0);
       VIEW.fov = 42;
       VIEW.shake = 0.003 * power;
       break;
     case 'roar':
-      EYE.set(mix(-19, -18, s), 2.6, mix(15.5, 14.6, s));
-      LOOK.set(-2.6, 5, 0);
-      VIEW.fov = 42;
+      EYE.set(mix(-19.5, -18, s), 2.7, mix(9.6, 8.8, s));
+      LOOK.set(-3, 4.6, 0);
+      VIEW.fov = 40;
       VIEW.shake = 0.0026 * power;
       break;
     case 'near':
-      EYE.set(mix(-4.6, -4.1, s) * big, 3.1, mix(6.6, 5.8, s) * big);
-      LOOK.set(-0.2, 4.7, 0);
-      VIEW.fov = 40;
+      EYE.set(mix(-1.7, -1.3, s) * big, 3.3, mix(5.9, 5.2, s) * big);
+      LOOK.set(-0.1, 4.9, 0);
+      VIEW.fov = 42;
       VIEW.shake = 0.0055 * power;
       break;
     case 'cough':
-      EYE.set(mix(-3.5, -3.2, s) * big, 3.4, mix(5, 4.6, s) * big);
-      LOOK.set(-0.2, 4.6, 0);
-      VIEW.fov = 40;
+      EYE.set(mix(-1.2, -1, s) * big, 3.6, mix(4.4, 4, s) * big);
+      LOOK.set(-0.1, 4.7, 0);
+      VIEW.fov = 42;
       VIEW.shake = 0.007;
       break;
     case 'button':
@@ -554,27 +566,32 @@ function aim({ key }: FiringBeat, share: number, power: number, lost: number, ha
       VIEW.shake = 0.0025 * power;
       break;
     case 'calm':
-      EYE.set(mix(-9.6, -10.6, s), 2, mix(11.2, 12, s));
-      LOOK.set(-1.2, 5.2, 0);
+      EYE.set(mix(-10.6, -11.8, s), 2.6, mix(5.4, 6, s));
+      LOOK.set(-1, 5.1, 0);
       VIEW.fov = 42;
       VIEW.shake = 0.002 * power;
       break;
     case 'bang':
-      EYE.set(-20, 2.4, 19);
-      LOOK.set(-1.4, 6, 0);
+      EYE.set(-25, 3, 12.6);
+      LOOK.set(-1.4, 5.6, 0);
       VIEW.fov = 44;
       VIEW.shake = lost < 0 ? 0.0026 * power : 0.02 * Math.exp(-lost * 2.6);
       break;
     case 'again':
-      EYE.set(mix(-8.4, -9.4, s), 2.2, mix(10.4, 11.4, s));
-      LOOK.set(-0.4, 5, 0);
-      VIEW.fov = 44;
+      EYE.set(mix(-15.4, -16.4, s), 1.5, mix(8.2, 8.8, s));
+      LOOK.set(-0.8, 5.4, 0);
+      VIEW.fov = 40;
       VIEW.shake = lost < 0 ? 0.001 : 0.006 * Math.exp(-lost * 3);
       break;
     case 'after':
-      EYE.set(BUNKER.x + 0.5, 1.74, BUNKER.z + mix(1.5, 1.9, s));
+      EYE.set(BUNKER.x + 0.5, 1.7, BUNKER.z + mix(1.7, 2, s));
       LOOK.set(-0.4, 4.3, 0);
       VIEW.fov = 50;
+      break;
+    case 'wreck':
+      EYE.set(mix(-2.9, -3.5, s) * big, 3, mix(7, 7.6, s) * big);
+      LOOK.set(0.2, 5.3, 0);
+      VIEW.fov = 42;
   }
 }
 
@@ -592,11 +609,35 @@ const set = (glare: ReturnType<typeof createGlare>, name: string, value: number)
 
 const lowest = (model: RocketModel) => model.nozzles.find(({ piece }) => piece === 'stage-1');
 
-/** Takes the first engine out of its place. */
-function lose(model: RocketModel): void {
+/** Takes the lost engine out of its place, and blackens what the fire has reached. */
+function scorch(model: RocketModel, lost: number): void {
   model.pieces.get('stage-1')?.group.traverse((part) => {
-    if (!(part instanceof InstancedMesh)) return;
-    part.setMatrixAt(0, PLACE.makeScale(0, 0, 0));
-    part.instanceMatrix.needsUpdate = true;
+    if (part instanceof InstancedMesh) {
+      part.setMatrixAt(lost, PLACE.makeScale(0, 0, 0));
+      part.instanceMatrix.needsUpdate = true;
+      return;
+    }
+    if (!(part instanceof Mesh)) return;
+    // Only burnt rockets have this shape. It may be here from the last time, black already.
+    const shape: unknown = part.geometry;
+    if (!(shape instanceof BufferGeometry) || shape.userData['burnt']) return;
+    const color = shape.getAttribute('color');
+    const place = shape.getAttribute('position');
+    if (!color) return;
+    shape.userData['burnt'] = true;
+    shape.computeBoundingBox();
+    const { min, max } = shape.boundingBox ?? new Box3();
+    for (let i = 0; i < color.count; i++) {
+      const up = (place.getY(i) - min.y) / Math.max(0.1, max.y - min.y);
+      const patchy = 0.14 * Math.sin(place.getX(i) * 9 + place.getZ(i) * 7);
+      const left = 0.05 + 0.5 * smooth(0.25, 1.15, up + patchy);
+      color.setXYZ(
+        i,
+        color.getX(i) * left,
+        color.getY(i) * left * 0.94,
+        color.getZ(i) * left * 0.88,
+      );
+    }
+    color.needsUpdate = true;
   });
 }

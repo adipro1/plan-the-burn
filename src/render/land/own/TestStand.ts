@@ -13,15 +13,15 @@ export const BENCH = {
   /** The height of the nozzles. */
   mount: 4.7,
   /** Half the width of the steel frame, and its top. */
-  half: 2.6,
-  top: 12.4,
+  half: 2.1,
+  top: 11.2,
   /** The bucket under the engines turns the fire here. */
   bucket: 1.05,
   /** The mouth of the trench. */
   mouth: -11,
 } as const;
 /** The bunker from which everybody watches, and the slit in its wall. */
-export const BUNKER = { x: -2.6, z: 12.6, wide: 6, glass: 1.12, high: 1.3 } as const;
+export const BUNKER = { x: -2.6, z: 12.6, wide: 6, glass: 1.12, high: 1.75 } as const;
 /** The desk with the red button, just below the slit. */
 export const BUTTON: Spot = [BUNKER.x + 1.15, 1.02, BUNKER.z - 0.62];
 
@@ -62,7 +62,7 @@ export function standSite(kit: Kit, stage: number): void {
   if (stage < 3) return;
   slab(kit);
   if (stage >= 4) bucket(kit);
-  if (stage >= 5) frame(kit, 7.4);
+  if (stage >= 5) frame(kit, 8.2);
   kit.at(0, 0);
 }
 
@@ -84,7 +84,7 @@ function slab(kit: Kit): void {
 function bucket(kit: Kit): void {
   kit.at(BENCH.x, BENCH.z);
   const { mouth } = BENCH;
-  const inside = 1.75;
+  const inside = 1.35;
   // The wall behind takes the push.
   kit.box([4, 0, 0], [2.1, 6.4, 7.2], 'concrete');
   kit.box([4, 6.4, 0], [2.4, 0.3, 7.6], 'stone', { open: 1.1 });
@@ -97,7 +97,7 @@ function bucket(kit: Kit): void {
   kit.box([(mouth - 1) / 2 - 0.4, 0.004, 0], [0.2 - mouth, 0.03, inside * 2], 'soot', {
     open: 0.8,
   });
-  kit.add(() => bent(inside), 'sheet', { open: 0.75 });
+  kit.add(() => bent(inside), 'dark', { open: 0.75 });
 }
 
 /** The bent plate: down behind the engines and out along the ground. */
@@ -140,7 +140,7 @@ function frame(kit: Kit, top: number = BENCH.top): void {
       kit.box([a * half + off, 1.62, b * half], [0.07, top - 1.62, 0.4], 'red');
     kit.box([a * half, 1.62, b * half], [0.3, top - 1.62, 0.08], 'red');
   }
-  const floors = [6.5, 9.4, top].filter((y) => y <= top);
+  const floors = [8.2, top].filter((y) => y <= top);
   for (const y of floors) {
     for (const side of [-half, half]) {
       kit.box([0, y - 0.26, side], [half * 2, 0.26, 0.2], 'red');
@@ -159,14 +159,15 @@ function frame(kit: Kit, top: number = BENCH.top): void {
   });
   if (top < BENCH.top) return;
   // A walkway around the back, with the ladder up the wall.
-  for (const y of [6.5, 9.4]) {
+  {
+    const y = 8.2;
     kit.box([half + 0.75, y, 0], [1.4, 0.07, half * 2 + 2.8], 'sheet');
     kit.box([0, y, -half - 0.75], [half * 2 + 0.2, 0.07, 1.4], 'sheet');
     kit.rail([half + 1.4, y, -half - 1.4], [half + 1.4, y, half + 1.4], 'yellow');
     kit.rail([-half, y, -half - 1.4], [half + 1.4, y, -half - 1.4], 'yellow');
     kit.rail([half + 0.1, y, half + 1.4], [half + 1.4, y, half + 1.4], 'yellow');
   }
-  kit.ladder([half + 0.8, 0, half + 1.5], 10.4, 'steel');
+  kit.ladder([half + 0.8, 0, half + 1.5], 9.2, 'steel');
   // The crane that hangs the rocket in: a beam over the front, with its trolley and hook.
   kit.box([0, top, 1.6], [0.36, 0.08, 10.4], 'yellow');
   kit.box([0, top + 0.08, 1.6], [0.1, 0.36, 10.4], 'yellow');
@@ -176,8 +177,8 @@ function frame(kit: Kit, top: number = BENCH.top): void {
   kit.box([0, top - 2.62, 5.6], [0.26, 0.34, 0.2], 'yellow');
   // Lamps that look at the engines.
   for (const side of [-1, 1]) {
-    kit.box([side * half, 9.6, half + 0.32], [0.5, 0.42, 0.16], 'dark');
-    kit.box([side * half, 9.64, half + 0.41], [0.42, 0.34, 0.03], 'lamp');
+    kit.box([side * half, 8.6, half + 0.32], [0.5, 0.42, 0.16], 'dark');
+    kit.box([side * half, 8.64, half + 0.41], [0.42, 0.34, 0.03], 'lamp');
   }
   kit.ball([half, top + 0.66, -half], 0.17, 'red', { sides: 8 });
   kit.tube([half, top, -half], 0.07, 0.55, 'steel', { sides: 6 });
@@ -232,7 +233,9 @@ function bunker(kit: Kit): void {
         sides: 10,
       });
   }
-  kit.box([0, glass, front - 0.12], [wide - 1.4, high, 0.05], 'glass');
+  // A frame for the thick glass, which nobody sees.
+  for (const y of [glass, glass + high - 0.07])
+    kit.box([0, y, front - 0.1], [wide - 1.4, 0.07, 0.12], 'dark');
   kit.box([0, glass + high + 0.5, 0.5], [wide + 1.8, 0.4, 5], 'stone', { open: 1.2 });
   for (let k = 0; k < 8; k++)
     kit.ball([-half + 0.4 + k * 0.75, 0.24, front - 0.65], 0.44, 'sand', { flat: 0.55, sides: 8 });

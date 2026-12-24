@@ -668,7 +668,7 @@ export function needsRoom(x: number, z: number, wide: number): boolean {
   if (Math.abs(x - px) < WIDE / 2 + 3 + wide && Math.abs(z - pz) < DEEP / 2 + 3 + wide) return true;
   // The stand for the engines, with its bunker and the pipe to the pad.
   const [sx, sz] = [x - px - BENCH.x, z - pz - BENCH.z];
-  if (sx > -15.7 - wide && sx < 11.3 + wide && sz > -10.5 - wide && sz < 18.5 + wide) return true;
+  if (sx > -40 - wide && sx < 11.3 + wide && sz > -10.5 - wide && sz < 18.5 + wide) return true;
   if (sx > 0 && sx < 24 && Math.abs(sz + 12.6) < 1 + wide) return true;
   const far = ROAD_WIDE / 2 + 0.5 + wide;
   return NEAR.some((one) => (one.x - x) ** 2 + (one.z - z) ** 2 < far * far);

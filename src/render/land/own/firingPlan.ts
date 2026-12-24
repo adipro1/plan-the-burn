@@ -6,7 +6,17 @@ import type { EngineFiring } from '../../../game/company/rocket/hangar.ts';
  * that tests can read it.
  */
 export type FiringKey =
-  'watch' | 'light' | 'roar' | 'near' | 'cough' | 'button' | 'calm' | 'bang' | 'again' | 'after';
+  | 'watch'
+  | 'light'
+  | 'roar'
+  | 'near'
+  | 'cough'
+  | 'button'
+  | 'calm'
+  | 'bang'
+  | 'again'
+  | 'after'
+  | 'wreck';
 
 export interface FiringBeat {
   readonly key: FiringKey;
@@ -43,14 +53,14 @@ export function firingFilm({ end, at }: Pick<EngineFiring, 'end' | 'at'>): Firin
     beats.push({ key, lasts, from, to, start: last ? last.start + last.lasts : 0 });
     now = to;
   };
-  add('watch', 2.2, -0.8);
+  add('watch', 2, -0.8);
   // What decides begins here. An early fault leaves little time to get used to the noise.
   const turns = at - (end === 'clean' ? 1.1 : end === 'found' ? COUGHS : DOUBT);
   add('light', Math.min(2.4, turns + 0.8), Math.min(1.6, turns));
   const rest = turns - now;
   if (rest > 4) {
-    add('roar', 2, now + rest * 0.45);
-    add('near', 1.9, turns);
+    add('roar', 1.8, now + rest * 0.45);
+    add('near', 1.7, turns);
   } else if (rest > 0.6) add('roar', Math.min(2.6, rest), turns);
   else if (rest > 0) {
     // Too short for a view of its own.
@@ -63,9 +73,10 @@ export function firingFilm({ end, at }: Pick<EngineFiring, 'end' | 'at'>): Firin
     add('button', 1.3, at + 0.75);
     add('calm', 2.6, at + 3.35);
   } else {
-    add('bang', 3.1, at + 3.1 - DOUBT);
-    add('again', 2.6, at + 0.6, at - 0.15);
-    add('after', 3, at + 9, at + 6);
+    add('bang', 2.9, at + 2.9 - DOUBT);
+    add('again', 2.4, at + 0.5, at - 0.12);
+    add('after', 2.2, at + 7.2, at + 5);
+    add('wreck', 2.6, at + 12.6, at + 10);
   }
   const last = beats.at(-1);
   return { beats, lasts: last ? last.start + last.lasts : 0, end, at };
@@ -100,7 +111,7 @@ export function firingMoment(film: FiringFilm, seconds: number): FiringMoment {
 function airOf({ beats }: FiringFilm, t: number): number {
   let air = 0;
   for (const { key, from, to, lasts } of beats) {
-    if (key === 'again' || key === 'after' || t <= from) break;
+    if (key === 'again' || t <= from) break;
     const begins = Math.max(0, from);
     if (to > begins && t > begins) air += ((Math.min(t, to) - begins) / (to - from)) * lasts;
   }

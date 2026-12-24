@@ -22,21 +22,22 @@ export function OwnFiringNumbers({ stage }: { stage: LandStage }) {
   const [view, setView] = useState('');
   const dark = useLand((s) => s.dark);
   const firing = useAgency((s) => s.firing?.rocket.firings?.at(-1));
+  const at = firing?.at ?? 0;
   useEffect(() => {
     let frame = 0;
     const write = () => {
       frame = requestAnimationFrame(write);
       const { t, power, beat } = ownNow;
-      const seconds = String(t < 0 ? Math.ceil(-t) : Math.floor(t));
+      const seconds = String(t < 0 ? Math.ceil(-t) : Math.floor(Math.min(t, at)));
       const now = t < 0 ? `T−${seconds}` : `${seconds} s`;
       if (clock.current && clock.current.textContent !== now) clock.current.textContent = now;
       bar.current?.style.setProperty('--thrust', String(Math.min(1, power / MOST)));
       if (bar.current) bar.current.dataset['low'] = beat === 'cough' ? 'true' : '';
-      setView(beat);
+      setView(beat === 'calm' && t < at ? 'burning' : beat);
     };
     write();
     return () => cancelAnimationFrame(frame);
-  }, []);
+  }, [at]);
   if (dark) return null;
   return (
     <>
