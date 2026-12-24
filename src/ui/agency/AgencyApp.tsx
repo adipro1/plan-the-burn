@@ -465,7 +465,7 @@ function Dock({ company }: { company: Company }) {
   return (
     <nav
       className="land-sheet dock"
-      data-beside={screen === null ? undefined : ''}
+      data-beside={screen === null ? undefined : screen === 'wall' ? 'wide' : ''}
       aria-label={bar.menu}
     >
       {areas.map((key) => (

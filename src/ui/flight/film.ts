@@ -1,6 +1,6 @@
 import { findMission } from '../../data/company/missions.ts';
 import { TROUBLES } from '../../data/company/troubles.ts';
-import { massOf } from '../../game/company/design.ts';
+import { massOf, needsFor } from '../../game/company/design.ts';
 import type { Company, FlightPlan, FlightReport } from '../../game/company/state.ts';
 import type { LandStage } from '../../render/land/LandStage.ts';
 import { type Fate, QUIET } from '../../render/land/fate.ts';
@@ -65,7 +65,9 @@ function begin() {
     endFlight();
     return null;
   }
-  const { altitude, deltaV, cargo } = findMission(contract.mission);
+  // Each of several satellites for one job has a height of its own.
+  const { altitude, cargo } = needsFor(contract, craft.leg);
+  const { deltaV } = findMission(contract.mission);
   const payload = massOf(design, cargo);
   const height = deltaV === null ? Math.min(altitude, HIGHEST_DROP) : DROP_FOR_ENGINES;
   return { next, report, craft, design, cargo, payload, height };

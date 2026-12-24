@@ -2,7 +2,7 @@
 
 One step at a time. Each step ends with something Adi tries, and the next one starts only with Adi's OK. A step also has to be measured on Adi's laptop before it counts as finished. What the game should become is in [SPEC.md](SPEC.md).
 
-**Now:** step 2, the rough game, is on the test link and waits for Adi's verdict. Step 1 was approved on 2026-12-23: the land runs at 60 pictures a second on Adi's laptop, 47 at the slowest. The launch still has to be measured in its new version.
+**Now:** step 2 was reworked in the night of 24 December 2026, after Adi's verdict on the first version (see [PLAY.md](PLAY.md)). It waits for Adi's new verdict, and it still has to be measured on Adi's laptop. Step 1 was approved on 2026-12-23: the land runs at 60 pictures a second on Adi's laptop, 47 at the slowest. The launch still has to be measured in its new version.
 
 | Step                 | What gets built                                                              | We go on when                                                | Size       |
 | -------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------ | ---------- |
@@ -30,10 +30,18 @@ If it isn't smooth, we use a stylised look, as in an architect's model.
 The question: is it fun to build a satellite, launch it and plan the next one?
 
 - Chapter 1 from the empty field to three working satellites that photograph the Earth.
-- Every screen for it: jobs, spacecraft, people, research, parts, building and money, with one suggested next step.
-- The game saves by itself.
+- Every screen for it: jobs, spacecraft, crew, research, parts, building and money, with one suggested next step.
 
-Left for step 3: burns set by hand, decisions during the flight, your own design seen in space, finished models for the new buildings, several saved games, and sound for the screens.
+New since the first version:
+
+- A title with four places for saved games.
+- A workshop where satellites are built by hand, shaken and heated.
+- Trouble in flight with seconds to decide, explosions, and the search for the cause after a loss.
+- Crazy bets, a crew that disagrees, extras to buy, and a wall with patches, records and goals.
+- A new look for everything, visitors and a party on the land, weather and seasons.
+- Recorded sound and music.
+
+Left for step 3: burns set by hand, finished models for the new buildings, the relaxed setting, and playing with people who don't know the game.
 
 ## Biggest risks
 

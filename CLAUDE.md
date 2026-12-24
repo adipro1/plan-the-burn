@@ -1,8 +1,8 @@
 # Field to Orbit (proposed name; the older game is "Plan the Burn")
 
-A browser game about building a private space agency, from an empty field to Europa. Docs: [SPEC](docs/SPEC.md), [ROADMAP](docs/ROADMAP.md), [DECISIONS](docs/DECISIONS.md).
+A browser game about building a private space agency, from an empty field to Europa. Docs: [SPEC](docs/SPEC.md), [PLAY](docs/PLAY.md) (how it should feel and look), [SOUND](docs/SOUND.md), [ROADMAP](docs/ROADMAP.md), [DECISIONS](docs/DECISIONS.md).
 
-Now: step 2, the rough game: chapter 1 playable with plain graphics. `index.html` is the new game, `old.html` the older one.
+Now: step 2, the rough game, reworked in the night of 24 December 2026: chapter 1 playable. It waits for Adi's verdict. `index.html` is the new game, `old.html` the older one.
 
 ## Commands
 
@@ -12,6 +12,7 @@ Now: step 2, the rough game: chapter 1 playable with plain graphics. `index.html
 - `npm test`, `npm run lint`, `npm run typecheck`, `npm run test:browser` run one part
 - `npm run physics` prints the physics results next to the reference values
 - `npm run balance` checks the jobs of the older game
+- Without Playwright's own browser: `CHROMIUM_PATH=/path/to/chromium npm run test:browser`. Set `PORT` when 4173 is taken. Build first, because these tests run the built game
 - `npm run chapter-one` plays chapter 1 of the new game automatically and prints the balance
 - `npm run format` fixes formatting
 - Remaking the land files: see [README](README.md)
