@@ -1,7 +1,9 @@
 import {
   type BufferGeometry,
   Group,
+  InstancedMesh,
   type Material,
+  Matrix4,
   Mesh,
   type MeshStandardMaterial,
   Vector3,
@@ -78,15 +80,30 @@ export class RocketKit {
     return new RocketKit(rocketSurface(await loadSheets()));
   }
 
-  /** One engine alone, for a card in the tray or for a cluster. */
-  engine(key: EngineKey, livery: Livery, detail: Detail = 'workshop'): BufferGeometry {
-    const name = `${key} ${livery.hull} ${detail}`;
+  /**
+   * One engine alone, for a card in the tray or for a cluster. `below` is how far down the shadow of
+   * the plate above it reaches, as a share of its height.
+   */
+  engine(
+    key: EngineKey,
+    livery: Livery,
+    detail: keyof typeof QUALITY = 'workshop',
+    below = 0,
+  ): BufferGeometry {
+    const name = `${key} ${livery.hull} ${detail} ${String(below)}`;
     const known = this.#engines.get(name);
     if (known) return known;
     const shape = new Shape(looksOf(livery), QUALITY[detail]);
     addEngine(shape, key);
     const size = ENGINES[key].height;
-    const made = shape.finish((p, n, i) => shadeOf(p, n, i, size * 0.0085, size * 0.3));
+    const made = shape.finish((p, n, i) => {
+      const open = shadeOf(p, n, i, size * 0.0085, size * 0.3);
+      if (below > 0)
+        for (let c = 0; c < open.length; c++)
+          open[c] =
+            (open[c] ?? 1) * (0.45 + 0.55 * Math.min(1, -(p[c * 3 + 1] ?? 0) / size / below));
+      return open;
+    });
     this.#engines.set(name, made);
     return made;
   }
@@ -96,7 +113,8 @@ export class RocketKit {
   }
 }
 
-const QUALITY = { workshop: 1, flight: 0.34 } as const;
+/** Engines that stand close together hide most of each other and need fewer corners. */
+const QUALITY = { workshop: 1, cluster: 0.7, flight: 0.34 } as const;
 
 interface Work {
   readonly shape: Shape;
@@ -118,6 +136,7 @@ function build(kit: RocketKit, design: RocketDesign, detail: Detail): RocketMode
   const works = new Map<string, Work>();
   /** The halves of the fairing are made looking at +z and turned afterwards. */
   const turns = new Map<string, number>();
+  const clustersOf = new Map<string, InstancedMesh>();
   let lift = 0;
 
   /** Adds to a piece. Seen from far away, everything that flies together is one mesh. */
@@ -158,22 +177,32 @@ function build(kit: RocketKit, design: RocketDesign, detail: Detail): RocketMode
     const engines = `${together}-engines`;
     add(engines, together, y, (s) => {
       addThrustPlate(s, r - 0.05, places, exit * 0.62);
-      const one = kit.engine(stage.engine, livery, detail);
-      const roof = height * (places.length > 1 ? 0.75 : 0.5);
-      for (const [n, [x, z]] of places.entries())
-        s.at(x, -0.05, z, () => {
-          // The pipes and pumps of a ring look inwards, where neighbours leave them room.
-          s.scaled(scale, () => {
-            s.turned(n === 0 && places.length !== 1 ? 0 : Math.atan2(x, z), () => {
-              s.add(one, (h) => 0.45 + 0.55 * Math.min(1, Math.max(0, -h / roof)));
-            });
-          });
-        });
     });
+    const crowd = places.length > 1;
+    const one = kit.engine(
+      stage.engine,
+      livery,
+      far ? 'flight' : places.length > 3 ? 'cluster' : 'workshop',
+      crowd ? 0.75 : 0.5,
+    );
+    const all = new InstancedMesh(one, kit.surface, places.length);
+    all.castShadow = all.receiveShadow = true;
+    const lower = y - (works.get(far ? together : engines)?.home.y ?? y);
+    for (const [n, [x, z]] of places.entries())
+      all.setMatrixAt(
+        n,
+        // The pipes and pumps of a ring look inwards, where neighbours leave them room.
+        new Matrix4()
+          .makeRotationY(Math.atan2(x, z))
+          .scale(new Vector3(scale, scale, scale))
+          .setPosition(x, lower - 0.05, z),
+      );
+    model.own(all);
+    clustersOf.set(far ? together : engines, all);
     for (const [x, z] of places)
       model.nozzles.push({
         piece: far ? together : engines,
-        at: new Vector3(x, -0.05 - height, z),
+        at: new Vector3(x, lower - 0.05 - height, z),
         r: exit,
       });
     const skirt = i === 0 ? height * 0.4 : 0;
@@ -284,7 +313,9 @@ function build(kit: RocketKit, design: RocketDesign, detail: Detail): RocketMode
   for (const [key, { shape, decals, home, away }] of works) {
     const hull = shape.finish((p, n, i) => shadeOf(p, n, i, far ? 0.05 : 0.016, 0.5));
     model.own(hull);
-    const meshes = [mesh(hull, kit.surface)];
+    const meshes: Mesh[] = [mesh(hull, kit.surface)];
+    const engines = clustersOf.get(key);
+    if (engines) meshes.push(engines);
     if (!decals.empty) {
       const letters = decals.finish();
       model.own(letters);

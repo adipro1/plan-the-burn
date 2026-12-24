@@ -27,6 +27,8 @@ export interface TurnedOptions {
   readonly every?: number;
   /** Moves the middle towards +z at a height, for a nose that leans towards the rocket. */
   readonly lean?: (y: number) => number;
+  /** Every bend is soft, as on a ring that is round in both directions. */
+  readonly soft?: boolean;
   /** The outline closes on itself, as the section of a ring does. */
   readonly closed?: boolean;
 }
@@ -154,6 +156,7 @@ export class Shape {
       options.bevel ?? 0.006,
       closed,
       this.close,
+      options.soft ? Math.PI : SOFT,
     );
     const first = this.corners;
     let v = rows[0]?.y ?? 0;
@@ -299,8 +302,8 @@ export class Shape {
     points: readonly Spot[],
     r: number,
     {
-      sides = 12,
-      steps = 7,
+      sides = 10,
+      steps = 4,
       bellows,
     }: { sides?: number; steps?: number; bellows?: readonly [number, number] } = {},
   ): this {
@@ -371,13 +374,10 @@ export class Shape {
           [
             [0, 0],
             [r, 0],
-            [r, thick * 0.42],
-            [r * 0.94, thick * 0.5],
-            [r, thick * 0.58],
             [r, thick],
             [0, thick],
           ],
-          { sides: 20, bevel: 0.0025 },
+          { sides: 18, bevel: 0.0025 },
         );
         if (this.close) this.bolts(bolts, r * 0.84, thick, r * 0.1);
       });
@@ -393,11 +393,11 @@ export class Shape {
         this.lathe(
           name,
           [
-            [size, -size * 0.2],
-            [size, size * 0.75],
+            [size, 0],
+            [size * 0.82, size * 0.9],
             [0, size],
           ],
-          { sides: 6, bevel: size * 0.25 },
+          { sides: 6, bevel: 0 },
         );
       if (out) this.put(new Matrix4().makeRotationX(Math.PI / 2), head);
       else head();
@@ -462,28 +462,6 @@ export class Shape {
     return this;
   }
 
-  /** Copies a finished shape in at the current place. `dim` makes it darker, as below a roof. */
-  add(geometry: BufferGeometry, dim: (y: number) => number = () => 1): this {
-    const get = (name: string) => geometry.getAttribute(name) as BufferAttribute;
-    const [place, normal, sheet] = [get('position'), get('normal'), get('uv')];
-    const [tint, surface, coat] = [get('tint'), get('surface'), get('coat')];
-    const move = this.#top();
-    const first = this.corners;
-    for (let i = 0; i < place.count; i++) {
-      this.#v.fromBufferAttribute(place, i).applyMatrix4(move);
-      this.#n.fromBufferAttribute(normal, i).transformDirection(move);
-      this.#place.push(this.#v.x, this.#v.y, this.#v.z);
-      this.#normal.push(this.#n.x, this.#n.y, this.#n.z);
-      this.#sheet.push(sheet.getX(i), sheet.getY(i));
-      this.#tint.push(tint.getX(i), tint.getY(i), tint.getZ(i), tint.getW(i) * dim(this.#v.y));
-      this.#surface.push(surface.getX(i), surface.getY(i), surface.getZ(i), surface.getW(i));
-      this.#coat.push(coat.getX(i), coat.getY(i), coat.getZ(i), coat.getW(i));
-    }
-    const index = geometry.getIndex();
-    if (index) for (let i = 0; i < index.count; i++) this.#index.push(first + index.getX(i));
-    return this;
-  }
-
   /** The finished mesh. `shade` darkens corners that see little of the open sky. */
   finish(shade?: (place: Float32Array, normal: Float32Array, index: Uint32Array) => Float32Array) {
     const geometry = new BufferGeometry();
@@ -492,7 +470,7 @@ export class Shape {
     const index = Uint32Array.from(this.#index);
     if (shade)
       shade(place, normal, index).forEach((open, i) => {
-        this.#tint[i * 4 + 3] = (this.#tint[i * 4 + 3] ?? 1) * open;
+        this.#tint[i * 4 + 3] = open;
       });
     const bytes = (list: readonly number[]) =>
       new BufferAttribute(
@@ -555,6 +533,7 @@ function bevelled(
   bevel: number,
   closed: boolean,
   fine: boolean,
+  soft: number,
 ): Row[] {
   const points = outline.filter((p, i) => {
     const before = outline[i - 1];
@@ -579,7 +558,7 @@ function bevelled(
       continue;
     }
     const angle = Math.acos(Math.min(1, before.nr * after.nr + before.ny * after.ny));
-    if (angle < SOFT || r < 1e-6) {
+    if (angle < soft || r < 1e-6) {
       const [nr, ny] = [before.nr + after.nr, before.ny + after.ny];
       const long = Math.hypot(nr, ny) || 1;
       rows.push({ r, y, nr: nr / long, ny: ny / long });

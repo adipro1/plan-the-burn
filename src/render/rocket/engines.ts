@@ -94,7 +94,7 @@ function bell(s: Shape, options: BellOptions): (share: number) => number {
   } = options;
   const length = from - to;
   const radius = bellRadius(throat, exit, length, start);
-  const rows = Math.round(8 + 14 * s.quality);
+  const rows = Math.round(6 + 7 * s.quality);
   const outside: Corner[] = [];
   const inside: Corner[] = [];
   const wall = 0.012 + exit * 0.022;
@@ -104,7 +104,7 @@ function bell(s: Shape, options: BellOptions): (share: number) => number {
     outside.unshift([r, from - share * length]);
     inside.push([r - wall, from - share * length]);
   }
-  const sides = Math.round(56 + exit * 60);
+  const sides = Math.round(38 + exit * 44);
   const around = tubes ? tubes / TUBES : Math.max(2, Math.round(exit * 8));
   s.lathe(look, outside, {
     sides,
@@ -112,7 +112,7 @@ function bell(s: Shape, options: BellOptions): (share: number) => number {
     tint: heat === 'none' ? undefined : (y) => heated(heat, (from - y) / length) ?? [0, 0, 0],
   });
   s.lathe('inside', inside, {
-    sides: Math.round(sides * 0.8),
+    sides: Math.round(sides * 0.7),
     around: tubes ? around : 6,
     coat: (y) => [0, 0.25 + 0.5 * Math.max(0, 1 - ((from - y) / length) * 1.6)],
   });
@@ -161,7 +161,7 @@ function bell(s: Shape, options: BellOptions): (share: number) => number {
 
 /** A hollow ring that hands out fuel, with short pipes to the bell. */
 function collector(s: Shape, look: LookName, r: number, y: number, thick: number, arc = 1): void {
-  const steps = s.close ? 10 : 6;
+  const steps = s.close ? 9 : 6;
   const outline: Corner[] = [];
   for (let i = 0; i < steps; i++) {
     const a = (i / steps) * Math.PI * 2;
@@ -169,8 +169,8 @@ function collector(s: Shape, look: LookName, r: number, y: number, thick: number
   }
   s.lathe(look, outline, {
     closed: true,
-    bevel: 0,
-    sides: 52,
+    soft: true,
+    sides: 44,
     ...(arc < 1 ? { arc: arc * Math.PI * 2 } : {}),
   });
 }
@@ -225,10 +225,13 @@ function actuator(s: Shape, from: Spot, to: Spot, r: number): void {
     from[1] + (to[1] - from[1]) * t,
     from[2] + (to[2] - from[2]) * t,
   ];
+  s.bar('dull', at(0), at(0.09), r * 0.5, 10);
   s.bar('white', at(0.1), at(0.56), r, 18, r * 0.2);
   s.bar('dark', at(0.54), at(0.6), r * 1.12, 18, r * 0.12);
   s.bar('dark', at(0.07), at(0.12), r * 1.12, 18, r * 0.12);
-  s.bar('bright', at(0.58), at(0.94), r * 0.45, 12);
+  s.bar('bright', at(0.58), at(1), r * 0.45, 12);
+  // The foot that holds its upper end.
+  s.box('dull', [from[0], from[1] / 2, from[2]], [r * 1.1, Math.abs(from[1]), r * 1.3], r * 0.15);
   for (const end of [from, to])
     s.bar(
       'dull',
@@ -290,16 +293,16 @@ function pump(s: Shape, at: Spot, size: number, look: LookName, turn = 0): void 
           [0.3, 1.2],
           [0, 1.2],
         ].map(([r = 0, y = 0]): Corner => [r * size, y * size]),
-        { sides: 30, bevel: size * 0.03 },
+        { sides: 20, bevel: size * 0.03 },
       );
       // The snail grows on its way round to the outlet.
       const rounds: Spot[] = [];
       for (let i = 0; i <= 12; i++) {
-        const a = (i / 12) * Math.PI * 1.75;
+        const a = Math.PI * 0.8 + (i / 12) * Math.PI * 1.8;
         const r = size * (0.56 + 0.012 * i);
         rounds.push([Math.sin(a) * r, -size * 0.86, Math.cos(a) * r]);
       }
-      s.pipe(look, rounds, size * 0.2, { sides: 10, steps: 2 });
+      s.pipe(look, rounds, size * 0.2, { sides: 9, steps: 2 });
       s.bolts(12, size * 0.5, size * 0.1, size * 0.035);
       s.bolts(10, size * 0.46, size * 0.78, size * 0.035);
     });
@@ -330,7 +333,7 @@ function chamber(
       [r, from + h * 0.52],
       [r, to - flange],
     ],
-    { sides: 40, around: 4 },
+    { sides: 28, around: 4 },
   );
   s.lathe(
     'steel',
@@ -346,9 +349,9 @@ function chamber(
       [r * 0.5, to + r * 0.58],
       [0, to + r * 0.6],
     ],
-    { sides: 44, bevel: 0.004 },
+    { sides: 28, bevel: 0.004 },
   );
-  s.bolts(18, r * 1.13, to, r * 0.065);
+  s.bolts(14, r * 1.13, to, r * 0.065);
 }
 
 /** The simplest engine: pressure alone pushes the fuel in. A dark bell that slowly burns away. */
@@ -567,7 +570,7 @@ function kerosene(s: Shape): void {
   s.pipe(
     'bright',
     [
-      [-0.1, -0.36, 0.03],
+      [-0.085, -0.36, 0.03],
       [-0.12, -0.5, 0.04],
       [-0.11, -0.64, 0.04],
       [-radius(0.4) - 0.01, -0.74, 0.02],
@@ -581,7 +584,7 @@ function kerosene(s: Shape): void {
 /** Two pumps and thick hot pipes wrapped close around a slim silver bell. */
 function methane(s: Shape): void {
   gimbal(s, 0.1, -0.19);
-  chamber(s, 'dull', { throat: 0.082, r: 0.128, from: -0.66, to: -0.29, flange: 0.044 });
+  chamber(s, 'steel', { throat: 0.082, r: 0.128, from: -0.66, to: -0.29, flange: 0.044 });
   const radius = bell(s, {
     throat: 0.085,
     exit: 0.335,
@@ -617,7 +620,7 @@ function methane(s: Shape): void {
     s.pipe(
       'silver',
       [
-        [x, -0.36, side * 0.06],
+        [x, -0.36, 0],
         [x * 0.92, -0.3, side * 0.15],
         [x * 0.5, -0.235, side * 0.17],
         [x * 0.1, -0.215, side * 0.09],
@@ -668,7 +671,7 @@ function methane(s: Shape): void {
   s.pipe(
     'bright',
     [
-      [0.1, -0.46, 0.1],
+      [0.07, -0.46, 0.07],
       [0.13, -0.58, 0.13],
       [0.1, -0.7, 0.13],
       [0.13, -0.86, 0.15],
@@ -679,7 +682,7 @@ function methane(s: Shape): void {
   s.pipe(
     'bright',
     [
-      [-0.1, -0.44, 0.1],
+      [-0.07, -0.44, 0.07],
       [-0.14, -0.56, 0.1],
       [-0.12, -0.74, 0.1],
       [-0.15, -0.88, 0.12],
@@ -692,7 +695,7 @@ function methane(s: Shape): void {
 /** The big one: a wide tubed bell with steel bands, and pumps as large as the small engine. */
 function main(s: Shape): void {
   gimbal(s, 0.165, -0.32);
-  chamber(s, 'dull', { throat: 0.145, r: 0.225, from: -1.08, to: -0.46, flange: 0.07 });
+  chamber(s, 'steel', { throat: 0.145, r: 0.225, from: -1.08, to: -0.46, flange: 0.07 });
   const radius = bell(s, {
     throat: 0.15,
     exit: 0.58,
@@ -808,7 +811,7 @@ function main(s: Shape): void {
   s.pipe(
     'bright',
     [
-      [0.18, -0.78, 0.18],
+      [0.14, -0.78, 0.14],
       [0.24, -0.94, 0.22],
       [0.2, -1.12, 0.26],
       [0.26, y - 0.04, 0.3],
@@ -843,7 +846,7 @@ function vacuum(s: Shape): void {
     rows.push([radius((-0.505 - h) / 1.68) + 0.006, h]);
   }
   s.lathe('bell', rows, {
-    sides: 72,
+    sides: 56,
     around: 9,
     tint: (h) => heated('copper', (-0.505 - h) / 0.5) ?? [0, 0, 0],
   });
@@ -869,9 +872,9 @@ function vacuum(s: Shape): void {
       [wide + 0.036, seam + 0.02],
       [wide - 0.006, seam + 0.022],
     ],
-    { sides: 72, bevel: 0.003 },
+    { sides: 56, bevel: 0.003 },
   );
-  s.bolts(30, wide + 0.022, seam + 0.02, 0.008);
+  s.bolts(24, wide + 0.022, seam + 0.02, 0.008);
   collector(s, 'copper', wide + 0.012, seam + 0.048, 0.02);
   collector(s, 'copper', 0.075, -0.485, 0.017);
   pump(s, [0.2, -0.32, -0.02], 0.115, 'steel', 0.6);

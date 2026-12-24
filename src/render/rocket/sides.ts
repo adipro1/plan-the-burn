@@ -53,7 +53,7 @@ export function addBooster(
     wall('paint', body - band * 0.9, body);
   }
   // The case comes in pieces that are pinned together, as it would not fit on a truck.
-  const pieces = Math.max(2, Math.round((body - r) / 1.9));
+  const pieces = Math.max(2, Math.round((body - r) / 2.6));
   for (let i = 1; i < pieces; i++) {
     const y = r + ((body - r) * i) / pieces;
     s.lathe(
@@ -156,13 +156,13 @@ export function addBooster(
     s.box('dull', [x * r * 0.8, low, -r * 0.7], [0.1, 0.13, 0.1], 0.016);
   }
   if (sheet.nameShape && body > 2) {
-    const wide = Math.min(r * 0.8, ((body - r) * 0.55) / sheet.nameShape);
+    // It fills one piece of the case and never runs over a joint.
+    const piece = (body - r) / pieces;
+    const wide = Math.min(r * 0.8, (piece - 0.25) / sheet.nameShape);
+    const middle = r + (Math.floor(pieces / 2) + 0.5) * piece - (pieces === 2 ? band : 0);
     const part = (sheet.nameShape * 176) / 1024;
     for (const angle of [0.95, -0.95])
-      d.wrap('name', () => r, angle, r + (body - r) * 0.52, wide, wide * sheet.nameShape, {
-        up: true,
-        part,
-      });
+      d.wrap('name', () => r, angle, middle, wide, wide * sheet.nameShape, { up: true, part });
   }
   if (s.close) d.wrap('hazard', () => r + 0.0145, 0.6, r * 0.45, 0.34, 0.034);
 }

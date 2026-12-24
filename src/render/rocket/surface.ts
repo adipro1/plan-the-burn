@@ -101,7 +101,7 @@ export function rocketSurface(sheets: Sheets): MeshStandardMaterial {
           diffuseColor.rgb *= 1.0 - vCoat.w * 0.3 * smoothstep(0.5, 0.9, wear.g) * smoothstep(0.3, 0.7, wide.r);
           diffuseColor.rgb *= mix(vec3(1.0), vec3(0.50, 0.46, 0.42), vCoat.w * 0.75 * smoothstep(0.75, 0.25, open_) * smoothstep(0.25, 0.65, wear.r));
           // Soot licks up in tongues.
-          float smut = vCoat.y > 0.004 ? smoothstep(0.42, 0.78, vCoat.y * 1.25 + (wear.g - 0.5) * 0.75) : 0.0;
+          float smut = vCoat.y > 0.004 ? smoothstep(0.3, 0.95, vCoat.y * 1.3 + (wear.g - 0.5) * 0.35 + (wide.r - 0.5) * 0.5) : 0.0;
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.022, 0.019, 0.017), smut * 0.93);
           float ice = vCoat.x > 0.004 ? smoothstep(0.5, 0.72, vCoat.x * 0.9 + (texture2D(wearMap, vSheet * vec2(0.5, 0.31)).b - 0.5) * 1.1) : 0.0;
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.92, 0.97), ice * 0.88);
@@ -157,7 +157,7 @@ export function rocketSurface(sheets: Sheets): MeshStandardMaterial {
         /* glsl */ `
           reflectedLight.indirectDiffuse *= open_;
           // Shiny things in a corner mirror the corner, not the lamps.
-          reflectedLight.indirectSpecular *= smoothstep(0.0, 0.85, open_) * 0.94 + 0.06;
+          reflectedLight.indirectSpecular *= smoothstep(0.0, 0.75, open_) * 0.86 + 0.14;
           reflectedLight.directDiffuse *= mix(0.45, 1.0, smoothstep(0.1, 0.6, open_));
           reflectedLight.directSpecular *= smoothstep(0.1, 0.55, open_);`,
       )

@@ -8,6 +8,7 @@ import {
   EquirectangularReflectionMapping,
   Group,
   HemisphereLight,
+  InstancedMesh,
   Mesh,
   MeshStandardMaterial,
   PCFShadowMap,
@@ -218,8 +219,14 @@ if (engines.length) {
 const took = performance.now() - start;
 draw();
 const { triangles, calls } = gl.info.render;
+const sizes: Record<string, number> = {};
+scene.traverse((one) => {
+  if (one instanceof Mesh && one.material === kit.surface)
+    sizes[`${one.parent?.name || 'engine'} ${String(one.id)}`] =
+      ((one.geometry.getIndex()?.count ?? 0) / 3) * (one instanceof InstancedMesh ? one.count : 1);
+});
 Object.assign(window, {
-  lab: { took, triangles, calls, height: model?.height, pieces: [...(model?.pieces.keys() ?? [])] },
+  lab: { took, triangles, calls, height: model?.height, sizes },
 });
 document.body.dataset['ready'] = 'yes';
 

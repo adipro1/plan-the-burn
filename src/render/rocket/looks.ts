@@ -24,8 +24,8 @@ const look = (
 
 /** Everything that keeps its colour whatever the livery is. */
 export const LOOKS = {
-  steel: look(0xb4b3b0, 0.3, 1, { wear: 0.6 }),
-  dull: look(0x83827f, 0.46, 1, { wear: 0.8 }),
+  steel: look(0xb9b8b5, 0.3, 1, { wear: 0.35 }),
+  dull: look(0x908f8c, 0.44, 1, { wear: 0.45 }),
   dark: look(0x3a3b3f, 0.42, 1, { wear: 0.6 }),
   bright: look(0xdad9d6, 0.16, 1, { wear: 0.3 }),
   copper: look(0xc9764a, 0.28, 1, { wear: 0.7 }),
@@ -65,7 +65,7 @@ export interface Livery {
 export function looksOf({ hull, accent }: Livery): Record<LookName, Look> {
   const paint = {
     white: look(0xe8e7e2, 0.33, 0, { skin: 1, wear: 0.7 }),
-    steel: look(0xc8c8c9, 0.24, 1, { skin: 1, wear: 0.9 }),
+    steel: look(0xd2d2d2, 0.27, 1, { skin: 1, wear: 0.35 }),
     night: look(0x14294a, 0.3, 0, { skin: 1, wear: 0.6 }),
   }[hull];
   return {

@@ -179,10 +179,15 @@ export function addTank(s: Shape, d: DecalShape, options: TankOptions): void {
   const gap = foot + (top - foot) * 0.36;
   const ribs = Math.min(0.34, length * 0.09);
   const cold = { from: gap + ribs, to: top - 0.04 };
+  const band = Math.min(0.42, (cold.to - cold.from) * 0.12);
+  // Ice would eat the stripes, so it ends below them.
+  const ice =
+    cold.to -
+    (stripes === 'bands' ? band * 2.6 : stripes === 'check' && level === 0 ? band * 2.75 : 0);
   const coat: Coat = (y) => [
     options.frost *
       ramp(cold.from - 0.1, cold.from + 0.25, y) *
-      (1 - ramp(cold.to - 0.35, cold.to + 0.02, y)),
+      (1 - ramp(ice - 0.35, ice + 0.02, y)),
     options.soot * (1 - ramp(-skirt, length * 0.42, y)) ** 1.6,
   ];
   const wall = (look: LookName, from: number, to: number) => {
@@ -192,7 +197,7 @@ export function addTank(s: Shape, d: DecalShape, options: TankOptions): void {
         [r, from],
         [r, to],
       ],
-      { every: 0.3, coat },
+      { every: 0.55, coat },
     );
   };
   // Engine bay.
@@ -221,7 +226,6 @@ export function addTank(s: Shape, d: DecalShape, options: TankOptions): void {
   s.bolts(Math.round(r * 30), r + 0.034, -skirt + 0.06, 0.009, true, 'steel');
   // Painted walls, cut where the stripes begin and end.
   const upper = [cold.from, cold.to] as const;
-  const band = Math.min(0.42, (upper[1] - upper[0]) * 0.12);
   wall('paint', foot + 0.018, gap);
   if (stripes === 'bands' && length > 1.4) {
     const y = cold.to - band * 0.5;
@@ -241,7 +245,7 @@ export function addTank(s: Shape, d: DecalShape, options: TankOptions): void {
             [r, y - band * 1.2 * (2 - j)],
             [r, y - band * 1.2 * (1 - j)],
           ],
-          { every: 0.3, from: (i / 8) * TURN, arc: TURN / 8, coat, bevel: 0 },
+          { every: 0.55, from: (i / 8) * TURN, arc: TURN / 8, coat, bevel: 0 },
         );
     wall('paint', y, top);
   } else if (stripes === 'long') {
@@ -254,7 +258,7 @@ export function addTank(s: Shape, d: DecalShape, options: TankOptions): void {
           [r, upper[0]],
           [r, top],
         ],
-        { every: 0.3, from, arc: wide, coat },
+        { every: 0.55, from, arc: wide, coat },
       );
       s.lathe(
         'paint',
@@ -262,7 +266,7 @@ export function addTank(s: Shape, d: DecalShape, options: TankOptions): void {
           [r, upper[0]],
           [r, top],
         ],
-        { every: 0.3, from: from + wide, arc: TURN / 4 - wide, coat },
+        { every: 0.55, from: from + wide, arc: TURN / 4 - wide, coat },
       );
     }
   } else wall('paint', upper[0], top);
@@ -280,7 +284,7 @@ export function addTank(s: Shape, d: DecalShape, options: TankOptions): void {
   addJoint(s, r, gap + ribs);
   // The upper rim, open so that the next section sits in it.
   s.lathe(
-    'steel',
+    'trim',
     [
       [r + 0.001, top],
       [r + 0.012, top + 0.006],
@@ -419,7 +423,7 @@ export function addInterstage(
         [r, length - 0.03],
       ];
   const inside = [...skin].reverse().map(([a, y]): Corner => [a - 0.035, y]);
-  s.lathe('trim', skin, { every: 0.3, bevel: 0.012 });
+  s.lathe('trim', skin, { every: 0.55, bevel: 0.012 });
   s.lathe('dark', inside, { every: 0.4 });
   addJoint(s, r, 0.02);
   if (shoulder) {
