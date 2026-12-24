@@ -97,6 +97,11 @@ export class LandStage {
   readonly workshop = new Workshop();
   /** Whether the player wants to be in the workshop. The picture follows with a short fade. */
   inWorkshop = false;
+  /**
+   * True while something covers the whole land. The last picture then stays, nothing is drawn and
+   * nothing is measured. A flight that is being watched never rests.
+   */
+  resting = false;
   /** The neighbour's land that is, or will be, for sale. Null when nothing is shown. */
   showSale(sale: SaleView | null): void {
     const before = this.#sale;
@@ -624,15 +629,23 @@ export class LandStage {
     this.#last = now;
     // After a pause the flight goes on where it was, instead of jumping.
     const seconds = Math.min(Math.max(ms, 0) / 1000, 0.1);
-    this.#clock += seconds;
     const { mode, dark, look } = useLand.getState();
     const land = mode === 'land';
+    // Whoever has asked for a photo or a copy of the land still gets it.
+    const asked = this.#wanted !== null || this.#orders.length > 0;
+    const rests = this.resting && mode !== 'launch' && !asked;
+    if (!rests) this.#clock += seconds;
     if (land && this.inWorkshop !== this.workshop.on)
       this.#cut(() => {
         this.workshop.on = this.inWorkshop;
         this.#labels.hide();
         this.#clearAt = now + 1000;
       });
+    if (rests) {
+      // The first pictures afterwards say nothing about the land itself.
+      this.#clearAt = now + 1000;
+      return;
+    }
     if (this.workshop.on) {
       this.#drawWorkshop(ms, seconds);
       return;
@@ -642,7 +655,8 @@ export class LandStage {
       this.#clearAt = 0;
       this.#meter.clear();
     }
-    this.#meter.add(ms, land ? this.#landView() : `launch ${String(this.#shot + 1)}`);
+    if (!this.resting)
+      this.#meter.add(ms, land ? this.#landView() : `launch ${String(this.#shot + 1)}`);
     const [least, most] = look === 'smooth' ? [0, 2] : look === 'beautiful' ? [3, 4] : [0, 4];
     this.#detail[land ? 'land' : 'launch'].add(ms, least, most, this.#chip.ms);
     // During the launch the detail changes only where the view changes, so nobody sees it happen.
