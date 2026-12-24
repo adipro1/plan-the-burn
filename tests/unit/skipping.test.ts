@@ -18,8 +18,19 @@ vi.stubGlobal('document', page);
 vi.stubGlobal('localStorage', box());
 vi.stubGlobal('sessionStorage', box());
 
-const { alertOf, endAdvert, isRunning, open, passDay, runClock, runTime, skipAhead, useAgency } =
-  await import('../../src/state/agencyStore.ts');
+const {
+  alertOf,
+  closeAlert,
+  endAdvert,
+  isRunning,
+  open,
+  passDay,
+  rewardAdvert,
+  runClock,
+  runTime,
+  skipAhead,
+  useAgency,
+} = await import('../../src/state/agencyStore.ts');
 
 /** The builders make the hall larger for so many days, and nobody has anything else to do. */
 const waiting = (days: number, more: Partial<Company> = {}): Company =>
@@ -53,17 +64,16 @@ afterEach(() => {
 });
 
 describe('a skip', () => {
-  it('runs through news to its last day, tells them then, and time goes on by itself', () => {
+  it('ends on the day that it promised, tells the news then, and time goes on by itself', () => {
     play(waiting(20));
     skipAhead();
     expect(now().company!.skips).toBe(SKIPS.most - 1);
-    vi.advanceTimersByTime(800);
-    expect(day()).toBeGreaterThan(20);
+    expect(now().skipFor).toMatchObject({ kind: 'works', building: 902, until: 20, days: 20 });
+    vi.advanceTimersByTime(300);
     expect(now().skipTo).not.toBeNull();
-    expect(alertOf(now())).toBeNull();
-    vi.advanceTimersByTime(1000);
-    expect(now().skipTo).toBeNull();
-    expect(day()).toBe(SKIPS.days);
+    vi.advanceTimersByTime(700);
+    expect(now()).toMatchObject({ skipTo: null, skipFor: null, skipKept: false });
+    expect(day()).toBe(20);
     expect(alertOf(now())?.kind).toBe('building-ready');
     expect(now()).toMatchObject({ held: false, running: true });
     useAgency.setState({ seen: 1e9 });
@@ -81,7 +91,10 @@ describe('a skip', () => {
     vi.advanceTimersByTime(50);
     expect(now().skipTo).toBeNull();
     expect(alertOf(now())?.kind).toBe('deadline-missed');
+    expect(now()).toMatchObject({ skipKept: true });
     expect(now().company!.skips).toBe(SKIPS.most);
+    closeAlert(letter);
+    expect(now().skipKept).toBe(false);
 
     for (const interrupt of [() => runTime(false), () => open('jobs')]) {
       play(waiting(50));
@@ -92,6 +105,38 @@ describe('a skip', () => {
       expect(now().skipTo).toBeNull();
       expect(now().company!.skips).toBe(SKIPS.most - 1);
     }
+  });
+
+  it('is given back only if less than a third of the promise has passed', () => {
+    for (const [days, kept] of [
+      [12, true],
+      [25, false],
+    ] as const) {
+      play(waiting(50));
+      skipAhead();
+      while (day() < days) passDay();
+      const news: Notice = { id: 1e6, day: days, kind: 'deadline-missed', values: {}, stop: true };
+      useAgency.setState({ company: { ...now().company!, notices: [news] } });
+      vi.advanceTimersByTime(50);
+      expect(now()).toMatchObject({ skipTo: null, skipKept: kept });
+      expect(now().company!.skips).toBe(SKIPS.most - (kept ? 0 : 1));
+    }
+  });
+
+  it('does not tell again after a reload what was not worth telling', () => {
+    const idea: Notice = { id: 5000, day: 9, kind: 'research-done', values: {}, stop: true };
+    const site: Notice = { ...idea, id: 5001, kind: 'building-ready' };
+    const company = { ...waiting(20), notices: [{ ...site, id: 4999 }, idea, site] };
+    play({ ...company, nextId: 6000 });
+    useAgency.setState({ skipTo: 60 });
+    runTime(true);
+    // The first one is behind us already, the last one follows as soon as the idea is read.
+    expect(now().seen).toBe(4999);
+    expect(alertOf(now())?.id).toBe(5000);
+    closeAlert(idea);
+    expect(now().seen).toBe(5001);
+    useAgency.setState({ passed: [] });
+    expect(alertOf(now())).toBeNull();
   });
 
   it('waits behind another tab and then goes on', () => {
@@ -105,7 +150,7 @@ describe('a skip', () => {
     expect(now().skipTo).not.toBeNull();
     page.hidden = false;
     vi.advanceTimersByTime(2000);
-    expect(day()).toBeGreaterThanOrEqual(SKIPS.days);
+    expect(day()).toBe(50);
   });
 
   it('is offered for an advertisement only before a long wait, and then starts at once', () => {
@@ -122,6 +167,16 @@ describe('a skip', () => {
     endAdvert(true);
     expect(now().skipTo).toBe(SKIPS.days);
     expect(now().company!.skips).toBe(SKIPS.perAd - 1);
+
+    // The skips are there as soon as the advertisement ends, and only once.
+    play(waiting(50, { skips: 0 }));
+    skipAhead();
+    rewardAdvert();
+    expect(now()).toMatchObject({ advert: true, skipTo: null });
+    expect(now().company!.skips).toBe(SKIPS.perAd);
+    endAdvert(false);
+    rewardAdvert();
+    expect(now().company!.skips).toBe(SKIPS.perAd);
   });
 });
 
