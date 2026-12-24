@@ -1,5 +1,6 @@
 import { EARTH } from '../../../data/bodies.ts';
-import type { RocketFlight, RocketGoal } from '../../../sim/rocketAscent.ts';
+import { coast } from '../../../sim/kepler.ts';
+import type { FailureKind, RocketFlight, RocketGoal } from '../../../sim/rocketAscent.ts';
 import { type RocketState, rocketAt } from '../../../sim/rocketPath.ts';
 
 /**
@@ -30,7 +31,27 @@ export type BeatKey =
   | 'again'
   | 'stuck'
   | 'still'
-  | 'impact';
+  | 'impact'
+  // Only on the way to an orbit.
+  | 'thin'
+  | 'strap'
+  | 'split'
+  | 'jam'
+  | 'shell'
+  | 'stiff'
+  | 'leak'
+  | 'proud'
+  | 'push'
+  | 'coast'
+  | 'relight'
+  | 'stop'
+  | 'dry'
+  | 'orbit'
+  | 'release'
+  | 'stray'
+  | 'sunrise'
+  | 'glow'
+  | 'why';
 
 export interface Beat {
   readonly key: BeatKey;
@@ -45,6 +66,9 @@ export interface Beat {
   /** Drawn with the round Earth instead of the land. */
   readonly space: boolean;
 }
+
+/** What decided a flight that did not end where it should, for the replay and its words. */
+export type Reason = FailureKind | 'air' | 'fuel';
 
 export type Loss = 'tipped-over' | 'exploded' | 'broke-up' | 'impact';
 
@@ -63,6 +87,10 @@ export interface OwnFilm {
   readonly spaceAt: number;
   /** Flight time at which the parachute opens, or Infinity. */
   readonly opens: number;
+  /** Why it went wrong, or null. Only on the way to an orbit. */
+  readonly why?: Reason | null;
+  /** Flight time at which the payload is let go. */
+  readonly release?: number;
 }
 
 export interface OwnMoment {
@@ -91,11 +119,11 @@ export const SINKS = 0.0073;
 /** The nose is seen for this long before it meets the water, s. */
 const TOUCH = 2.6;
 
-const at = (flight: RocketFlight, kind: string) =>
+export const at = (flight: RocketFlight, kind: string) =>
   flight.events.find((one) => one.kind === kind)?.t ?? Infinity;
 
 /** The first moment after `from` at which `yes` is true, to a tenth of a second. */
-function when(flight: RocketFlight, from: number, yes: (altitude: number) => boolean): number {
+export function when(flight: RocketFlight, from: number, yes: (altitude: number) => boolean): number {
   const { samples } = flight;
   for (let i = 1; i < samples.length; i++) {
     const a = samples[i - 1];
@@ -112,7 +140,7 @@ function when(flight: RocketFlight, from: number, yes: (altitude: number) => boo
   return Infinity;
 }
 const LEVEL = { latitude: 0 };
-const heightOf = ({ x, y }: { x: number; y: number }) => Math.hypot(x, y) - EARTH.radius;
+export const heightOf = ({ x, y }: { x: number; y: number }) => Math.hypot(x, y) - EARTH.radius;
 
 type Draft = Omit<Beat, 'start'>;
 
@@ -276,7 +304,7 @@ const summitOf = ({ samples }: RocketFlight) => {
   return t;
 };
 
-const heightAt = (flight: RocketFlight, t: number) => heightOf(rocketAt(flight, t, LEVEL));
+export const heightAt = (flight: RocketFlight, t: number) => heightOf(rocketAt(flight, t, LEVEL));
 
 /** Whatever was planned for later than this no longer happens. */
 function cutAt(drafts: Draft[], t: number): void {
@@ -319,6 +347,34 @@ function insert(drafts: Draft[], t: number, key: BeatKey = 'cough'): void {
   );
 }
 
+const DAY = 86164.1;
+/** The calculation ends a minute after the engine. From there on nothing but gravity acts. */
+function afterwards(
+  flight: RocketFlight,
+  goal: Pick<RocketGoal, 'latitude' | 'polar'>,
+  t: number,
+): RocketState {
+  const last = rocketAt(flight, flight.time, goal);
+  const { x, y, vx, vy } = coast(EARTH.mu, last, t - flight.time);
+  const full = 2 * Math.PI;
+  const rate = goal.polar === true ? 0 : (full / DAY) * Math.cos((goal.latitude * Math.PI) / 180);
+  const up = Math.atan2(y, x);
+  return {
+    ...last,
+    t,
+    x,
+    y,
+    vx,
+    vy,
+    altitude: Math.hypot(x, y) - EARTH.radius,
+    speed: Math.hypot(vx + y * rate, vy - x * rate),
+    orbitalSpeed: Math.hypot(vx, vy),
+    downrange: (((up - rate * t) % full) + full) % full,
+    // It lies along its path.
+    lean: Math.PI / 2 - Math.atan2(vx * x + vy * y, vy * x - vx * y),
+  };
+}
+
 /**
  * The calculated state. A rocket that never leaves has one state only: it stands on ground that
  * turns with the Earth.
@@ -328,7 +384,9 @@ export const stateOf = (
   goal: Pick<RocketGoal, 'latitude' | 'polar'>,
   t: number,
 ): RocketState =>
-  rocketAt(flight, flight.end === 'no-liftoff' ? 0 : Math.min(Math.max(0, t), flight.time), goal);
+  t > flight.time && flight.orbit !== null
+    ? afterwards(flight, goal, t)
+    : rocketAt(flight, flight.end === 'no-liftoff' ? 0 : Math.min(Math.max(0, t), flight.time), goal);
 
 /** What is shown after so many seconds of the film. `made` is filled and returned. */
 export function momentAt(
@@ -346,7 +404,8 @@ export function momentAt(
   const t = beat.from + (beat.to - beat.from) * (share + beat.bend * share * (share - 1));
   const state = stateOf(flight, goal, t);
   let { speed } = state;
-  let altitude = Math.min(state.altitude, flight.highest);
+  let altitude = t > flight.time ? state.altitude : Math.min(state.altitude, flight.highest);
+  if (flight.orbit === null) altitude = Math.min(altitude, flight.highest);
   if (t < 0) [altitude, speed] = [0, 0];
   if (film.opens < Infinity && t > film.opens && beat.key === 'chute') {
     // The cloth takes the speed out within a second.
@@ -368,7 +427,7 @@ export const touchesAt = (beat: Beat): number => TOUCH / beat.lasts;
 /** Where the button for the impatient leads: to the moment that decides, and from there to the end. */
 export function skipTo(film: OwnFilm, seconds: number): number {
   const last = film.beats.find(({ key }) =>
-    film.loss ? key === 'loss' : key === 'splash' || key === 'round' || key === 'still',
+    film.loss ? key === 'loss' : key === 'splash' || key === 'orbit' || key === 'stray' || key === 'still',
   );
   const wanted = last ? last.start - (film.loss ? 1 : 0) : film.lasts;
   return seconds < wanted - 0.5 ? wanted : film.lasts;

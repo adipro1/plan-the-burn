@@ -104,6 +104,8 @@ export const ownNow = {
   altitude: 0,
   speed: 0,
   beat: '',
+  /** Place and speed around the middle of the Earth, km and km/s, for the way that lies ahead. */
+  state: { x: 0, y: 0, vx: 0, vy: 0 },
   /** Seconds before zero at which the engines light. The stand counts to the ignition itself. */
   lights: -1.7,
   /** How strongly the engines burn, 0 to 1. */

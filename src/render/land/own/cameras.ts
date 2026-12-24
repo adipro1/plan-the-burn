@@ -20,10 +20,18 @@ export interface Seen {
   lean: number;
   /** Seconds since it was lost, or 0. */
   left: number;
+  /** Where the next two parts let go of each other, and the middle of the payload. */
+  readonly joint: Vector3;
+  readonly cargo: Vector3;
+  /** The length of the payload, of the rocket as it stood on the pad, and half its width. */
+  cargoLong: number;
+  whole: number;
+  wide: number;
 }
 
 const EYE = new Vector3();
 const LOOK = new Vector3();
+const HERE = new Vector3();
 const mix = (a: number, b: number, s: number) => a + (b - a) * s;
 const ease = (s: number) => s * s * (3 - 2 * s);
 
@@ -42,6 +50,16 @@ function put(camera: PerspectiveCamera, fov: number, shake = 0, time = 0): void 
 function fly(seen: Seen, far: number, turn: number, level: number): void {
   const r = far * Math.max(seen.long, 3.6);
   LOOK.copy(seen.middle);
+  EYE.set(
+    Math.sin(turn) * Math.cos(level) * r,
+    Math.sin(level) * r,
+    Math.cos(turn) * Math.cos(level) * r,
+  ).add(LOOK);
+}
+
+/** The same around any other point, `r` in m. */
+function around(place: Vector3, r: number, turn: number, level: number): void {
+  LOOK.copy(place);
   EYE.set(
     Math.sin(turn) * Math.cos(level) * r,
     Math.sin(level) * r,
@@ -127,13 +145,110 @@ export function aimAt(key: BeatKey, camera: PerspectiveCamera, seen: Seen): void
       fly(seen, mix(2.3, 2.9, s), mix(-0.25, 0.42, s), mix(0.2, 0.13, s));
       put(camera, 46);
       return;
-    case 'round':
-      fly(seen, mix(2.2, 4, s), mix(0.5, 0.95, s), mix(0.35, 0.22, s));
-      put(camera, 44);
-      return;
     case 'fall':
       fly(seen, mix(2.6, 2.2, s), mix(0.9, 0.6, s), mix(0.62, 0.5, s));
       put(camera, 44, 0.0015 * s, time);
+      return;
+    case 'thin':
+      // It leans over to the side, and the blue of the air becomes a line.
+      fly(seen, mix(2.1, 2.7, s), mix(-0.75, -0.35, s), mix(0.34, 0.14, s));
+      put(camera, 42, 0.0016 * power, time);
+      return;
+    case 'strap':
+      fly(seen, mix(1.35, 1.75, s), mix(0.75, 0.45, s), mix(0.5, 0.42, s));
+      LOOK.addScaledVector(seen.nose, -long * mix(0.1, 0.34, s));
+      put(camera, 44, 0.0015 * power, time);
+      return;
+    case 'split':
+      // From the side: one half stays behind, and the other one lights its engine.
+      around(seen.joint, seen.whole * mix(0.78, 1.3, s), mix(0.42, 0.05, s), mix(0.16, 0.1, s));
+      LOOK.addScaledVector(seen.nose, -seen.whole * mix(0.02, 0.2, s));
+      put(camera, 42);
+      return;
+    case 'jam':
+      around(seen.joint, seen.whole * mix(0.62, 0.8, s), mix(0.5, 0.25, s), 0.12);
+      put(camera, 40);
+      return;
+    case 'shell':
+      // The Earth lies behind it when the two halves open.
+      fly(seen, mix(1.75, 2.5, s), mix(0.5, 0.12, s), mix(0.2, 0.14, s));
+      put(camera, 42);
+      return;
+    case 'stiff':
+      fly(seen, mix(1.6, 1.4, s), mix(0.35, 0.2, s), 0.13);
+      LOOK.addScaledVector(seen.nose, long * 0.18);
+      put(camera, 40);
+      return;
+    case 'leak':
+      fly(seen, mix(1.05, 1.35, s), mix(0.75, 0.5, s), 0.1);
+      put(camera, 42, 0.0016 * power, time);
+      return;
+    case 'proud':
+      fly(seen, mix(1.2, 2.3, s), mix(0.7, 0.25, s), mix(-0.12, 0.2, s));
+      LOOK.addScaledVector(seen.nose, -long * mix(0.3, 0.05, s));
+      put(camera, 42, 0.0018 * power, time);
+      return;
+    case 'push':
+      fly(seen, mix(2.6, 3.7, s), mix(-0.45, 0.75, s), mix(0.12, 0.28, s));
+      put(camera, 42);
+      return;
+    case 'coast':
+      fly(seen, mix(3.4, 2.6, s), mix(0.9, 0.3, s), mix(0.35, 0.2, s));
+      put(camera, 42);
+      return;
+    case 'relight':
+      fly(seen, mix(2, 2.5, s), mix(-0.7, -0.4, s), 0.14);
+      put(camera, 42);
+      return;
+    case 'stop':
+    case 'dry':
+      // From behind, where the fire is, until there is none.
+      fly(seen, mix(2.1, 1.9, s), mix(-0.85, -0.6, s), mix(0.02, 0.12, s));
+      put(camera, 42);
+      return;
+    case 'orbit':
+      // It leaves the upper half to the word.
+      fly(seen, mix(2.6, 3.7, s), mix(-0.1, 0.3, s), mix(0.1, 0.18, s));
+      LOOK.y += long * mix(0.75, 0.95, s);
+      put(camera, 44);
+      return;
+    case 'stray':
+      fly(seen, mix(2.2, 3.4, s), mix(-0.4, 0.2, s), 0.2);
+      put(camera, 42);
+      return;
+    case 'release': {
+      // First both of them, then more and more the one that flies on alone.
+      const r = Math.max(long, seen.cargoLong * 3) * mix(1.25, 1.1, s);
+      LOOK.copy(middle).lerp(seen.cargo, mix(0.35, 0.8, s));
+      around(HERE.copy(LOOK), r, mix(0.5, 0.95, s), mix(0.12, 0.2, s));
+      put(camera, 40);
+      return;
+    }
+    case 'round':
+      around(seen.cargo, seen.cargoLong * mix(4.4, 6, s), mix(0.95, -0.4, s), mix(0.24, 0.3, s));
+      put(camera, 42);
+      return;
+    case 'sunrise':
+      // It looks along the way, where the light comes from.
+      around(
+        seen.cargo,
+        seen.cargoLong * mix(5.4, 6.4, s),
+        -Math.PI / 2 + mix(0.62, 0.42, s),
+        mix(0.1, 0.05, s),
+      );
+      LOOK.x += seen.cargoLong * 6;
+      LOOK.y -= seen.cargoLong * mix(1.5, 1, s);
+      LOOK.z -= seen.cargoLong * 1.1;
+      put(camera, 40);
+      return;
+    case 'glow':
+      fly(seen, mix(2.6, 3.4, s), mix(0.6, 0.35, s), 0.18);
+      put(camera, 42, 0.004 * share, time);
+      return;
+    case 'why':
+      // Close to the place that decided, and slowly.
+      around(seen.joint, seen.whole * mix(0.5, 0.42, s), mix(0.45, 0.3, s), 0.1);
+      put(camera, 40);
       return;
     case 'chute':
       LOOK.copy(at).y += 1.3;

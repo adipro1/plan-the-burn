@@ -1,3 +1,4 @@
+import { loadSatellite } from '../../craft/Satellite.ts';
 import type { LaunchView } from '../LaunchView.ts';
 import type { World } from '../World.ts';
 import { Film } from './Film.ts';
@@ -22,9 +23,12 @@ export async function loadOwn(world: World, launch: LaunchView): Promise<Own> {
   const { smokePictures } = launch;
   if (!smokePictures) throw new Error('The land is not loaded yet.');
   const light = { sun: world.sunColor, sky: world.skyColor };
-  const pad = await OwnPad.load(world.heightAt, smokePictures, light);
+  const [pad, satellites] = await Promise.all([
+    OwnPad.load(world.heightAt, smokePictures, light),
+    loadSatellite(),
+  ]);
   world.land.add(pad.group);
-  const film = new Film(world, launch, pad, smokePictures);
+  const film = new Film(world, launch, pad, smokePictures, satellites);
   return {
     pad,
     film,

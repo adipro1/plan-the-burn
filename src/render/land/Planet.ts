@@ -189,11 +189,12 @@ export class Planet {
   /** How bright the stars are. A camera that looks at the Earth hardly sees them. */
   stars = 1;
   readonly #starlight = { value: 1 };
+  /** Which way the flight goes, as a turn around the pad: 0 to the east. */
+  heading = 0;
   width = 960;
   height = 540;
 
   constructor(noise: Texture, place: Place) {
-    this.#padToGlobe = globeAt(place);
     this.#padToGlobe = globeAt(place);
     this.#ground = new ShaderMaterial({
       uniforms: {
@@ -320,7 +321,9 @@ export class Planet {
     this.#sun.copy(sun);
     // From the place of the rocket back to the pad, then onto the map.
     const from = over ? globeAt(over) : this.#padToGlobe;
-    this.#toGlobe.setFromMatrix4(TURN.makeRotationZ(-downrange).premultiply(from));
+    this.#toGlobe.setFromMatrix4(
+      TURN.makeRotationZ(-downrange).premultiply(HEAD.makeRotationY(this.heading)).premultiply(from),
+    );
     const view = this.#camera;
     view.position.copy(camera.position).multiplyScalar(1e-6);
     view.position.y += EARTH_RADIUS + altitude / 1000;
@@ -341,3 +344,4 @@ export class Planet {
 }
 
 const TURN = new Matrix4();
+const HEAD = new Matrix4();

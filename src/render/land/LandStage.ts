@@ -521,10 +521,10 @@ export class LandStage {
       useLand.setState({ dark: false, mode: 'done' });
       return;
     }
-    const { beats, lasts, lossAt, cutoff, opens } = own.film.prepare(report, livery);
+    const { lasts, lossAt, cutoff, opens } = own.film.prepare(report, livery);
     this.#playing = true;
     this.inWorkshop = this.workshop.on = false;
-    this.#unseen = beats.flatMap(({ start, lasts: long }) => [start + long * 0.75, start + 0.02]);
+    this.#unseen = own.film.marks();
     Object.assign(ownNow, { on: true, seconds: 0, t: -5, altitude: 0, speed: 0, beat: 'count' });
     Object.assign(ownNow, {
       power: 0,
@@ -628,10 +628,10 @@ export class LandStage {
       if (warm === undefined && moment)
         Object.assign(ownNow, { t: moment.t, beat: moment.beat.key });
     } else {
-      const { beat, t, altitude, speed } = film.moment(now);
+      const { beat, t, altitude, speed, state } = film.moment(now);
       this.#screen.begin(gl, beat.space);
       film.draw(gl, this.#camera, now, this.#clock, wide);
-      if (warm === undefined) Object.assign(ownNow, { t, altitude, speed, beat: beat.key });
+      if (warm === undefined) Object.assign(ownNow, { t, altitude, speed, state, beat: beat.key });
     }
     this.#screen.end(gl);
     if (warm !== undefined) {

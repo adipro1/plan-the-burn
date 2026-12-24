@@ -1,4 +1,5 @@
 import {
+  Box3,
   Color,
   DirectionalLight,
   Group,
@@ -16,7 +17,9 @@ import type { RocketReport } from '../../../game/company/rocket/hangar.ts';
 import { airDensity } from '../../../sim/ascent.ts';
 import type { RocketFlight, RocketGoal } from '../../../sim/rocketAscent.ts';
 import { createRandom } from '../../../sim/rng.ts';
-import type { Piece, RocketModel } from '../../rocket/buildRocket.ts';
+import { NOSES } from '../../../data/company/rockets.ts';
+import { type SatelliteKit, openWings } from '../../craft/Satellite.ts';
+import type { RocketModel } from '../../rocket/buildRocket.ts';
 import type { Livery } from '../../rocket/looks.ts';
 import { Blast, MOST_CLOUDS } from '../Blast.ts';
 import { Flame } from '../Flame.ts';
@@ -29,12 +32,14 @@ import { outdoor } from '../outdoor.ts';
 import { aimAt, type Seen } from './cameras.ts';
 import { boatKit } from './Pad.ts';
 import { Chute } from './Chute.ts';
+import { BURST, type Emit, type Vents, vent } from './Vapour.ts';
 import type { OwnPad } from './OwnPad.ts';
+import { type Part, type Partings, letGo, partingsOf, partsOf } from './Apart.ts';
+import { failuresOf, filmOf } from './orbitPlan.ts';
 import {
   type OwnFilm,
   type OwnMoment,
   momentAt,
-  ownFilm,
   skipTo,
   stateOf,
   touchesAt,
@@ -53,21 +58,14 @@ const BIG = 47;
 
 type Moment = ReturnType<typeof momentAt>;
 
-/** A piece of the rocket: a stage with its number, a booster, or what sits on top of them. */
-interface Part {
-  readonly piece: Piece;
-  readonly kind: 'stage' | 'booster' | 'top';
-  readonly number: number;
-  /** Which way half of a fairing falls off, or 0. */
-  readonly shell: number;
-}
-
 interface Fire {
   readonly flame: Flame;
   readonly stage: number;
   readonly booster: boolean;
-  /** Its number among the engines of the stage. */
+  /** Its number among the engines of the stage, or -1 for all of them together. */
   readonly engine: number;
+  /** Many engines have both: one flame each for the views from close by, and one for all. */
+  readonly crowd: number;
 }
 
 /** An engine that gets weak or stops, and where it sits. */
@@ -83,7 +81,7 @@ interface Fault {
 /** Seconds that an engine needs to die, and how often its smoke is let out. */
 const DYING = 1.3;
 const FUME = 0.06;
-const FUMES = 60;
+const FUMES = 96;
 /** Where the camera stands when an engine is in trouble, seen from the rocket. */
 export const TROUBLE_SIDE = 0.7;
 
@@ -120,6 +118,20 @@ export class Film {
   #topAt = 0;
   #topLong = 1;
   #rocket: RocketModel | null = null;
+  /** For a flight to an orbit: when everything lets go, or null. */
+  #apart: Partings | null = null;
+  /** The payload, with its hinges, its size and the place where it stands. */
+  readonly #cargo = new Group();
+  readonly #satellites: SatelliteKit;
+  #wings: Parameters<typeof openWings>[0] = [];
+  #cargoLong = 1.6;
+  /** The lowest point of what is left when a stage has gone, m, from the ground up. */
+  #lows: number[] = [];
+  /** The upper rims of the stages, m. */
+  #joints: number[] = [];
+  /** Which way it flies, seen from above: 0 to the east, a quarter turn to the south. */
+  #heading = 0;
+  #vents: Vents | null = null;
   film: OwnFilm | null = null;
   /** Trail and steam: where and when each ball was left behind. */
   readonly #trail = new Float32Array(TRAIL * 5);
@@ -138,14 +150,16 @@ export class Film {
     launch: LaunchView,
     pad: OwnPad,
     pictures: ConstructorParameters<typeof Puffs>[1],
+    satellites: SatelliteKit,
   ) {
+    this.#satellites = satellites;
     this.#world = world;
     this.#launch = launch;
     this.#pad = pad;
     const light = { sun: world.sunColor, sky: world.skyColor };
     const space = { sun: this.#spaceSun, sky: this.#spaceSky };
     this.#puffs = new Puffs(PUFFS, pictures, light);
-    this.#burstPuffs = new Puffs(80, pictures, space);
+    this.#burstPuffs = new Puffs(FUMES, pictures, space);
     this.#blast = new Blast(light);
     this.#burst = new Blast(space);
     this.#puffs.mesh.visible = this.#burstPuffs.mesh.visible = false;
@@ -187,16 +201,24 @@ export class Film {
       power: 0,
       lean: 0,
       left: 0,
+      joint: new Vector3(),
+      cargo: new Vector3(),
+      cargoLong: 1.6,
+      whole: 5,
+      wide: 0.6,
     };
   }
 
   /** Works out the flight and everything that will be shown of it. */
   prepare(report: RocketReport, livery: Livery): OwnFilm {
     const flight = flightOfReport(report);
-    const film = ownFilm(flight);
+    const goal = goalOf(report.goal);
+    this.#heading = goal.polar === true ? -Math.PI / 2 : 0;
+    const film = filmOf(flight, goal, this.#dawn(flight));
     this.#flight = flight;
     this.film = film;
-    this.#goal = goalOf(report.goal);
+    this.#goal = goal;
+    this.#apart = goal.kind === 'orbit' ? partingsOf(flight, film.release) : null;
     const pad = this.#pad;
     pad.filming = false;
     pad.showRocket({ plan: report.plan, livery, stage: 'pad', share: 1 });
@@ -216,21 +238,16 @@ export class Film {
     for (const thing of [rocket, pad.group, this.#chute.group])
       thing.traverse((part) => part.layers.enable(MOVING_LAYER));
     const long = rocket.height;
-    this.#seen.long = long;
+    this.#seen.long = this.#seen.whole = long;
+    this.#seen.wide = pad.wide;
     this.#chute.paint(livery.accent);
     this.#small = Math.min(1, Math.max(0.24, (long / BIG) * 2.4));
     this.#faults = faultsOf(flight);
     this.#light(rocket);
-    this.#parts = [...rocket.pieces.values()].map((piece) => ({
-      piece,
-      kind: piece.key.startsWith('stage')
-        ? 'stage'
-        : piece.key.startsWith('booster')
-          ? 'booster'
-          : 'top',
-      number: Number(/\d+/.exec(piece.key)?.[0] ?? 1) - 1,
-      shell: piece.key === 'fairing-a' ? 1 : piece.key === 'fairing-b' ? -1 : 0,
-    }));
+    this.#parts = partsOf(rocket);
+    this.#measure(rocket);
+    this.#pack(rocket, report);
+    this.#vents = this.#apart && this.#ventsOf(rocket, report, flight, film);
     this.#topAt = this.#parts.find(({ kind }) => kind === 'top')?.piece.home.y ?? 0;
     this.#topLong = long - this.#topAt;
     const { samples } = flight;
@@ -242,6 +259,115 @@ export class Film {
     return film;
   }
 
+  /** Where the engines and the rims of all stages are. */
+  #measure(rocket: RocketModel): void {
+    this.#lows = [];
+    for (const { piece, at } of rocket.nozzles) {
+      const number = Number(/^stage-(\d)/.exec(piece)?.[1] ?? 0) - 1;
+      const home = rocket.pieces.get(piece)?.home.y ?? 0;
+      if (number >= 0) this.#lows[number] = home + at.y;
+    }
+    const homes = this.#parts
+      .filter(({ kind }) => kind === 'stage')
+      .toSorted((a, b) => a.number - b.number)
+      .map(({ piece }) => piece.home.y);
+    // The next one begins a little above the rim that it stands on.
+    this.#joints = homes.slice(1).map((y, i) => Math.min(y, (this.#lows[i + 1] ?? y) + 0.4));
+  }
+
+  /** Where something can come out of this rocket on this flight. */
+  #ventsOf(
+    rocket: RocketModel,
+    { plan }: RocketReport,
+    flight: RocketFlight,
+    film: OwnFilm,
+  ): Vents | null {
+    const apart = this.#apart;
+    if (!apart) return null;
+    const leak = failuresOf(flight).find(({ kind }) => kind === 'leak');
+    const solid = film.why === 'booster-explosion';
+    // The booster that burns through is the one that the replay sees best.
+    let hole = new Vector3(0, 0.3 + (this.#lows[flight.failures.at(-1)?.stage ?? 0] ?? 0), 0);
+    let best = -Infinity;
+    if (solid)
+      for (const { kind, piece } of this.#parts) {
+        const { x, y, z } = piece.home;
+        const near = x * Math.sin(BURST) + z * Math.cos(BURST);
+        if (kind !== 'booster' || near <= best) continue;
+        best = near;
+        hole = new Vector3(x + 0.4 * Math.sin(BURST), y + 1.1, z + 0.4 * Math.cos(BURST));
+      }
+    const foot = rocket.pieces.get('fairing-a')?.home.y ?? rocket.height * 0.8;
+    return {
+      apart,
+      leak: leak?.t ?? Infinity,
+      leaksIn: leak?.stage ?? 0,
+      bursts: film.loss === 'exploded' ? film.lossAt : Infinity,
+      hole,
+      solid,
+      wide: this.#seen.wide,
+      joints: this.#joints,
+      nose: foot,
+      noseWide: (NOSES[plan.nose]?.across ?? 1.2) / 2,
+      noseLong: rocket.height - foot,
+    };
+  }
+
+  /** Puts the payload on its stand, folded up as small as the nose needs it. */
+  #pack(rocket: RocketModel, report: RocketReport): void {
+    const cargo = this.#cargo;
+    cargo.removeFromParent();
+    cargo.clear();
+    const stand = rocket.pieces.get('load')?.group;
+    if (!stand) return;
+    const kit = this.#satellites;
+    const parts = ['folding-panel', 'rod-antenna', 'earth-camera', 'star-tracker'].map((key) =>
+      kit.part(key),
+    );
+    this.#wings = parts.flatMap(({ wings }) => wings);
+    openWings(this.#wings, () => 0);
+    cargo.scale.setScalar(1);
+    cargo.position.set(0, 0, 0);
+    cargo.add(kit.body('small-satellite', false).object, ...parts.map(({ object }) => object));
+    const box = new Box3().setFromObject(cargo);
+    const nose = NOSES[report.plan.nose];
+    const room = (nose?.across ?? 1.2) * 0.4;
+    const wide = Math.max(-box.min.x, box.max.x, -box.min.z, box.max.z) * 1.1;
+    const high = box.max.y - box.min.y;
+    const size = Math.min(
+      room / wide,
+      ((nose?.length ?? 2.5) * 0.62) / high,
+      0.75 * (report.payload / 45) ** (1 / 3),
+    );
+    cargo.scale.setScalar(size);
+    this.#cargoLong = high * size;
+    cargo.userData['foot'] = 0.42 - box.min.y * size;
+    stand.add(cargo);
+  }
+
+  /** The angle from the pad at which a flight at this height sees the Sun rise, rad. */
+  #dawn({ orbit, samples }: RocketFlight): number | undefined {
+    const last = samples.at(-1);
+    if (!orbit || !last) return undefined;
+    const sun = this.#sunAt(0);
+    const dip = Math.acos(EARTH.radius / (EARTH.radius + orbit.perigee));
+    // The pad has turned on by then, and the light at the pad with it.
+    const from = Math.atan2(last.y, last.x) + 0.4;
+    const height = (angle: number) => sun.x * Math.sin(angle) + sun.y * Math.cos(angle);
+    for (let a = from; a < from + 2 * Math.PI; a += 0.02)
+      if (height(a) < -Math.sin(dip) && height(a + 0.02) >= -Math.sin(dip))
+        return a;
+    return undefined;
+  }
+
+  /** The Sun as the flight sees it: x along its way, y up, after so many rad around the Earth. */
+  #sunAt(downrange: number): Vector3 {
+    return this.#sunHere
+      .copy(outdoor.trueSun.value)
+      .applyAxisAngle(UPWARD, -this.#heading)
+      .applyAxisAngle(SOUTH, downrange);
+  }
+
   /** Everything goes back to where it was. */
   end(): void {
     const pad = this.#pad;
@@ -249,7 +375,10 @@ export class Film {
     for (const thing of [this.#puffs.mesh, this.#blast.group, this.#chute.group, this.#boat])
       thing.removeFromParent();
     this.#rocket?.removeFromParent();
+    this.#cargo.removeFromParent();
     this.#rocket?.explode(0);
+    for (const { piece, turn } of this.#parts) piece.group.quaternion.copy(turn);
+    this.#launch.planet.heading = 0;
     this.#rocket?.traverse((part) => (part.visible = true));
     outdoor.fireColor.value.setRGB(0, 0, 0);
     this.#front.environment = null;
@@ -277,6 +406,17 @@ export class Film {
     return beat ? beat.start + touchesAt(beat) * beat.lasts : Infinity;
   }
 
+  /** Seconds that are drawn once behind the dark, so that nothing is new later. */
+  marks(): number[] {
+    const { film } = this;
+    if (!film) return [];
+    return film.beats.flatMap(({ key, start, lasts }) => [
+      start + lasts * 0.75,
+      ...(VENTED.has(key) ? [start + lasts * 0.5] : []),
+      start + 0.02,
+    ]);
+  }
+
   /** The number of the view at this second. */
   beatAt(seconds: number): number {
     const { film } = this;
@@ -302,11 +442,18 @@ export class Film {
       const [first] = nozzles;
       if (!holder || !first) continue;
       const upper = stage > 0;
-      const make = (radius: number, x: number, y: number, z: number, engine: number) => {
+      const make = (
+        radius: number,
+        x: number,
+        y: number,
+        z: number,
+        engine: number,
+        crowd = 0,
+      ) => {
         const flame = new Flame(this.#launch.noise, radius, upper, upper ? 1.5 : 5);
         flame.mesh.position.set(x, y, z);
         holder.add(flame.mesh);
-        this.#fires.push({ flame, stage, booster, engine });
+        this.#fires.push({ flame, stage, booster, engine, crowd });
       };
       const faults = booster ? [] : this.#faults.filter((one) => one.stage === stage);
       if (faults.length > 0) {
@@ -323,13 +470,13 @@ export class Film {
           fault.nozzle.copy(holder.position).add(seen.one.at);
         }
       }
-      if (nozzles.length <= 3 || faults.length > 0)
-        nozzles.forEach(({ at, r }, engine) => {
-          make(r * 0.92, at.x, at.y + 0.03, at.z, engine);
-        });
-      else {
+      const crowd = nozzles.length > 3 ? nozzles.length : 0;
+      nozzles.forEach(({ at, r }, engine) => {
+        make(r * 0.92, at.x, at.y + 0.03, at.z, engine, crowd);
+      });
+      if (crowd > 0) {
         const wide = Math.max(...nozzles.map(({ at, r }) => Math.hypot(at.x, at.z) + r * 0.8));
-        make(wide, 0, first.at.y + 0.03, 0, -1);
+        make(wide, 0, first.at.y + 0.03, 0, -1, crowd);
       }
     }
   }
@@ -404,7 +551,10 @@ export class Film {
     const k = this.#small;
     if (this.#high) {
       this.#burst.flash = k;
-      this.#burst.set('burst', ZERO, ZERO, state.lean);
+      const low = this.#apart ? (this.#lows[state.stage] ?? 0) : 0;
+      const middle = (low + this.#seen.whole) / 2;
+      LOCAL.set(Math.sin(state.lean), Math.cos(state.lean), 0).multiplyScalar(middle);
+      this.#burst.set('burst', LOCAL, ZERO, state.lean);
       return;
     }
     this.#place(state, this.#lossAt, at, this.#atSea);
@@ -500,7 +650,7 @@ export class Film {
     else if (down) this.#sink(moment, seen.at);
     else if (beat.key === 'fall') seen.at.set(SEA.x, moment.altitude * 1000, SEA.z);
     else this.#place(state, seen.at, t, far);
-    const alone = beat.key === 'fall' && this.#parts.length > 1;
+    const alone = beat.key === 'fall' && this.#parts.length > 1 && !this.#apart;
     if (alone) {
       // Without its engine the light nose turns into the wind.
       const later = this.#state(Math.max(0, t) + 0.5);
@@ -512,6 +662,7 @@ export class Film {
     seen.nose.set(Math.sin(seen.lean), Math.cos(seen.lean), 0);
     seen.middle.copy(seen.at);
     if (alone) seen.middle.addScaledVector(seen.nose, this.#topLong * 0.5);
+    else if (this.#apart) this.#follow(moment);
     else if (!down) seen.middle.addScaledVector(seen.nose, seen.long * 0.5);
 
     // The rocket and what has come off it.
@@ -534,8 +685,10 @@ export class Film {
     const height = Math.max(0, moment.altitude);
     gl.toneMappingExposure = space ? 1 : beat.key === 'ignite' || beat.key === 'away' ? 0.44 : 0.47;
     outdoor.clouds.value = space || height > 1 ? 0 : 1;
+    this.#smoulder(moment);
     if (space) {
-      this.#sunHere.copy(outdoor.trueSun.value).applyAxisAngle(SOUTH, state.downrange);
+      this.#sunAt(state.downrange);
+      this.#launch.planet.heading = this.#heading;
       camera.near = 0.2;
       camera.far = 6000;
       camera.updateProjectionMatrix();
@@ -547,6 +700,60 @@ export class Film {
     }
     if (front) this.#drawFront(gl, camera, moment, height, time);
     outdoor.fireColor.value.setRGB(0, 0, 0);
+  }
+
+  /** What the camera looks at: the part of the rocket that flies on, or in the end its payload. */
+  #follow({ beat, t }: OwnMoment): void {
+    const seen = this.#seen;
+    const apart = this.#apart;
+    const { nose, middle, at, whole } = seen;
+    const { film } = this;
+    if (!apart || !film) return;
+    // It is measured at the start of a view, so that nothing jumps in the middle of one.
+    const then = beat.key === 'why' || beat.key === 'again' ? t : beat.from + 0.02;
+    const gone = apart.stages.filter((one) => one < then).length;
+    const top = this.#rocket?.pieces.get('load');
+    const cargo = (top?.home.y ?? whole) + 0.42;
+    const low = this.#lows[gone] ?? 0;
+    const high = then > apart.shell ? cargo + this.#cargoLong : whole;
+    seen.long = high - low;
+    middle.copy(at).addScaledVector(nose, (low + high) / 2);
+    seen.joint
+      .copy(at)
+      .addScaledVector(nose, this.#joints[Math.min(gone, this.#joints.length - 1)] ?? 0);
+    const { why } = film;
+    if (beat.key === 'why') {
+      // The place that decided it.
+      const up =
+        why === 'stuck-fairing'
+          ? (this.#rocket?.pieces.get('fairing-a')?.home.y ?? whole) + 1
+          : why === 'leak'
+            ? ((gone > 0 ? this.#joints[gone - 1] : 0) ?? 0) + seen.wide * 1.6
+            : why === 'stuck-joint'
+              ? (this.#joints[gone] ?? 0)
+              : low + 0.4;
+      seen.joint.copy(at).addScaledVector(nose, up);
+    }
+    seen.cargoLong = this.#cargoLong;
+    seen.cargo.copy(at).addScaledVector(nose, cargo + this.#cargoLong / 2 + this.#floats(t));
+  }
+  /** How far the payload has drifted off, m. Later nobody sees how far it is. */
+  #floats(t: number): number {
+    const since = Math.max(0, t - (this.#apart?.release ?? Infinity));
+    return Math.min(60, 0.5 * since);
+  }
+
+  /** The payload in its place, on its own, and with its wings open. */
+  #carry({ beat, share, t }: OwnMoment): void {
+    const cargo = this.#cargo;
+    const apart = this.#apart;
+    if (!apart || !cargo.parent) return;
+    cargo.visible = t > Math.min(apart.shell, apart.stiff) - 0.2;
+    const since = Math.max(0, t - apart.release);
+    cargo.position.set(0, Number(cargo.userData['foot']) + this.#floats(t), 0);
+    cargo.rotation.set(0, 0.6 + 0.03 * Math.min(since, 30), 0);
+    const wide = beat.key === 'sunrise' ? 1 : beat.key === 'round' ? share * 1.5 - 0.1 : 0;
+    openWings(this.#wings, (hinge) => wide * 2.4 - hinge * 0.55);
   }
 
   /** Under the parachute, and then on the water. */
@@ -575,6 +782,25 @@ export class Film {
     const top = this.film?.opens === Infinity ? Infinity : timeOf(flight, 'highest');
     const apart = Math.max(0, t - top - 1.5);
     this.#glare.visible = false;
+    if (this.#apart && whole) {
+      const { stages, jammed, jam } = this.#apart;
+      const joint = this.#joints[jam < Infinity ? jammed : 0] ?? 0;
+      for (const part of this.#parts)
+        part.piece.group.visible = letGo(
+          part,
+          t,
+          this.#apart,
+          part.kind === 'stage' ? (this.#joints[part.number] ?? joint) : joint,
+          this.#seen.wide,
+        );
+      // Its stage is far behind by then.
+      const alone = t > this.#apart.release + 60;
+      if (alone)
+        for (const { piece, kind, number } of this.#parts)
+          if (kind === 'stage' && number >= stages.length) piece.group.visible = false;
+      this.#carry(moment);
+      return;
+    }
     for (const { piece, kind, number, shell } of this.#parts) {
       const { group, home } = piece;
       const upper = kind === 'top';
@@ -655,18 +881,30 @@ export class Film {
         : (t < flight.time && state.phase === 'burn') || (lost < 0 && flight.end === 'tipped-over')
           ? 0.4 + 0.6 * Math.max(0.05, state.throttle)
           : 0;
+    const close = CLOSE.has(moment.beat.key);
     const thin = 1 - Math.min(1, (airDensity(Math.max(0, moment.altitude)) / 1.225) ** 0.42 * 1.02);
     const power =
       lost >= 0 || moment.beat.key === 'chute' || moment.beat.key === 'splash' ? 0 : burning;
     const floor = front ? -1e9 : this.#pad.middle.y + 0.25;
-    for (const { flame, stage, booster, engine } of this.#fires) {
+    for (const { flame, stage, booster, engine, crowd } of this.#fires) {
       let own = stage === state.stage || t < 0 ? power : 0;
       if (t < 0 && stage > 0) own = 0;
-      if (booster) own = state.boosters || t < 0 ? power : 0;
+      if (crowd > 0) {
+        // Close by each engine is lit on its own, one after the other. Later they are one fire.
+        if (engine >= 0 !== close) own = 0;
+        else if (engine >= 0 && t < 0.4) {
+          const late = film.ignition + 0.16 * (engine === 0 ? 0 : 1 + ((engine - 1) % 4));
+          own *= smooth(late, late + 0.18, t) * (1 + 1.4 * Math.exp(-Math.max(0, t - late) * 6));
+        }
+      }
+      // Solid fuel cannot be switched off again, so it is lit last.
+      if (booster) own = state.boosters ? power * smooth(-0.3, 0, t) : 0;
       if (!booster && lost < 0)
         for (const fault of this.#faults) {
-          if (fault.stage !== stage || fault.engine !== engine) continue;
+          if (fault.stage !== stage) continue;
           const since = t - fault.at;
+          if (engine < 0 && since > 0) own *= 1 - (fault.weak ? 0.3 : 1) / crowd;
+          if (fault.engine !== engine) continue;
           const wild = Math.sin(time * 47) * Math.sin(time * 19);
           // It coughs before it gives up.
           if (since <= -0.9) continue;
@@ -703,11 +941,12 @@ export class Film {
   }
 
   /** Dark smoke out of an engine that is in trouble, in the view that is close enough to see it. */
-  #smoulder(moment: Moment, day: boolean): void {
+  #smoulder(moment: Moment): void {
     const list = this.#smoking;
     list.length = 0;
-    if (moment.beat.key !== 'cough') return;
-    const { t } = moment;
+    const { t, beat } = moment;
+    if (this.#vents && VENTED.has(beat.key)) this.#vent(moment);
+    if (beat.key !== 'cough' && !(beat.key === 'why' && this.#faults.length > 0)) return;
     const { at, nose, lean } = this.#seen;
     const [c, s] = [Math.cos(lean), Math.sin(lean)];
     for (const { weak, at: broke, nozzle } of this.#faults) {
@@ -736,10 +975,60 @@ export class Film {
         list.push(puff);
       }
     }
-    if (list.length === 0) return;
-    this.#spaceSun.copy(this.#sun.color);
-    if (day) this.#spaceSky.copy(this.#sky.color);
-    else this.#spaceSky.setRGB(...SPACE_SKY);
+  }
+
+  /** Gas, leaks and fire that come out where they should not. */
+  #vent(moment: Moment): void {
+    const vents = this.#vents;
+    if (!vents) return;
+    const { t, beat } = moment;
+    if (beat.key === 'glow') this.#glow(moment);
+    else vent(beat.key, t, vents, this.#emit);
+  }
+  /** Puts one ball from its place on the rocket into the scene. */
+  readonly #emit: Emit = (x, y, z, size, n, cover, heat, soot) => {
+    const puff = this.#fumes[this.#smoking.length];
+    if (!puff || cover < 0.004) return;
+    const { at, lean } = this.#seen;
+    const [c, s] = [Math.cos(lean), Math.sin(lean)];
+    puff.x = at.x + x * c + y * s;
+    puff.y = at.y - x * s + y * c;
+    puff.z = at.z + z;
+    puff.size = size;
+    puff.turn = n * 2.4;
+    puff.cell = n % 4;
+    puff.cover = cover;
+    puff.heat = heat;
+    puff.soot = soot;
+    this.#smoking.push(puff);
+  };
+  /** The air heats what comes back too fast, until it breaks. */
+  #glow({ t, share, state }: Moment): void {
+    const { x, y, vx, vy } = state;
+    const [r, v] = [Math.hypot(x, y), Math.hypot(vx, vy)];
+    const climb = (vx * x + vy * y) / r / v;
+    const ahead = (vy * x - vx * y) / r / v;
+    const { middle, long } = this.#seen;
+    const grown = share ** 1.5;
+    for (let n = 0; n < FUMES; n++) {
+      const puff = this.#fumes[this.#smoking.length];
+      if (!puff) break;
+      const own = (n * 0.618034) % 1;
+      const age = (t * 1.9 + n * 0.7548) % 1;
+      const along = (own - 0.5) * long * 0.9;
+      const back = age * long * (0.35 + 1.1 * grown);
+      const wild = Math.sin(n * 7.7 + Math.floor(t * 1.9 + n * 0.7548) * 2.1);
+      puff.x = middle.x + this.#seen.nose.x * along - ahead * back;
+      puff.y = middle.y + this.#seen.nose.y * along - climb * back + wild * 0.3 * age * long * 0.4;
+      puff.z = middle.z + Math.cos(n * 2.4) * (this.#seen.wide + age * long * 0.12);
+      puff.size = this.#seen.wide * (0.5 + 1.5 * age);
+      puff.turn = n * 2.4 + age;
+      puff.cell = n % 4;
+      puff.cover = 0.6 * grown * Math.min(1, age * 9) * (1 - age);
+      puff.heat = 0.75 * grown * (1 - age);
+      puff.soot = 0.5;
+      this.#smoking.push(puff);
+    }
   }
 
   #lose(gl: WebGLRenderer, lost: number, camera: PerspectiveCamera, space: boolean): void {
@@ -888,6 +1177,11 @@ export class Film {
       this.#puffs.fireAt.y -= 1.6;
       this.#puffs.fireColor.setRGB(1, 0.5, 0.2).multiplyScalar(9 * this.#seen.power);
     }
+    if (!FOLLOWS.has(beat.key))
+      for (const one of this.#smoking) {
+        const puff = next();
+        if (puff) Object.assign(puff, one);
+      }
     this.#puffs.lightAbove.copy(this.#world.sunColor);
     this.#puffs.draw(list, camera);
   }
@@ -939,21 +1233,27 @@ export class Film {
   ): void {
     const { space } = moment.beat;
     const sun = this.#sunHere;
+    // Over the dark side of the Earth there is nothing left to mirror.
+    const day = space ? 0.03 + 0.97 * smooth(-0.32, 0.12, sun.y) : 1;
+    this.#front.environmentIntensity = day;
     if (space) {
       this.#sun.color
         .setRGB(...sunlightAt(height / 1000, sun.y))
         .multiplyScalar(SUN_POWER * Math.PI);
-      this.#sky.color.setRGB(0.05, 0.07, 0.1);
-      this.#sky.groundColor.setRGB(0.55, 0.8, 1.15).multiplyScalar(2.4 * Math.max(sun.y, 0.08));
+      this.#sky.color.setRGB(0.05, 0.07, 0.1).multiplyScalar(0.4 + 0.6 * day);
+      this.#sky.groundColor
+        .setRGB(0.55, 0.8, 1.15)
+        .multiplyScalar(2.4 * Math.max(sun.y, 0.08) * day);
       this.#front.environment = this.#launch.mirror;
     } else {
       daylight(sun.y, this.#sun.color, this.#sky.color);
       this.#sky.groundColor.copy(this.#sky.color).multiplyScalar(0.35);
       this.#front.environment = this.#world.scene.environment;
     }
-    const r = this.#seen.long * 0.8 + 1;
+    const cargo = moment.beat.key === 'round' || moment.beat.key === 'sunrise';
+    const r = cargo ? this.#cargoLong * 3 : this.#seen.long * 0.8 + 1;
     const { shadow, target } = this.#sun;
-    target.position.copy(this.#seen.middle);
+    target.position.copy(cargo ? this.#seen.cargo : this.#seen.middle);
     this.#sun.position.copy(target.position).addScaledVector(sun, r * 3);
     target.updateMatrixWorld();
     shadow.camera.left = shadow.camera.bottom = -r;
@@ -966,8 +1266,10 @@ export class Film {
     camera.near = 0.2;
     camera.far = 6000;
     camera.updateProjectionMatrix();
-    this.#smoulder(moment, !space);
     if (this.#smoking.length > 0) {
+      this.#spaceSun.copy(this.#sun.color);
+      if (space) this.#spaceSky.setRGB(...SPACE_SKY).multiplyScalar(day);
+      else this.#spaceSky.copy(this.#sky.color);
       this.#burstPuffs.fireColor.setRGB(0, 0, 0);
       this.#burstPuffs.draw(this.#smoking, camera);
     } else if (this.#burstPuffs.mesh.visible) {
@@ -996,6 +1298,32 @@ const FOLLOWS: ReadonlySet<string> = new Set([
   'up',
   'highest',
   'fall',
+  'thin',
+  'strap',
+  'split',
+  'jam',
+  'shell',
+  'stiff',
+  'leak',
+  'proud',
+  'push',
+  'coast',
+  'dry',
+  'why',
+]);
+/** Views that are close enough to see every engine on its own. */
+const CLOSE: ReadonlySet<string> = new Set(['ignite', 'cough', 'proud', 'again', 'why', 'stuck']);
+/** Views in which small clouds come out of the rocket. */
+const VENTED: ReadonlySet<string> = new Set([
+  'strap',
+  'split',
+  'jam',
+  'shell',
+  'stiff',
+  'leak',
+  'again',
+  'why',
+  'glow',
 ]);
 
 const timeOf = (flight: RocketFlight, kind: string, stage?: number): number => {
@@ -1030,6 +1358,7 @@ const faultsOf = (flight: RocketFlight): Fault[] => {
 };
 const SPACE_SKY = [0.12, 0.16, 0.24] as const;
 const SOUTH = new Vector3(0, 0, 1);
+const UPWARD = new Vector3(0, 1, 0);
 const ZERO = new Vector3();
 const LOCAL = new Vector3();
 const SPEED = new Vector3();
