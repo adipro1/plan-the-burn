@@ -98,8 +98,23 @@ export class LandStage {
   /** Whether the player wants to be in the workshop. The picture follows with a short fade. */
   inWorkshop = false;
   /** The neighbour's land that is, or will be, for sale. Null when nothing is shown. */
-  showSale(_sale: SaleView | null): void {
-    // The land has no signs yet.
+  showSale(sale: SaleView | null): void {
+    const before = this.#sale;
+    this.#sale = sale;
+    if (
+      before &&
+      before.plot !== sale?.plot &&
+      !this.#plots.some((one) => one.plot === before.plot)
+    )
+      this.#boxes.delete(before.plot);
+    if (sale) this.#box(sale.plot, 28, 4, 19);
+    this.#world.showSale(sale);
+  }
+  #sale: SaleView | null = null;
+  /** The part of a plot that the pointer can hit. */
+  #box(plot: number, wide: number, high: number, deep: number): void {
+    const [x, z] = PLOTS[plot] ?? [0, 0];
+    this.#boxes.set(plot, box(x, this.#world.plotHeight(plot), z, wide, high, deep));
   }
 
   goToWorkshop(on: boolean): void {
@@ -221,6 +236,7 @@ export class LandStage {
     this.#world.showPlots(
       kinds.map((kind, plot) => ({ plot, kind, level: plot === 3 ? 0 : 1, stage: 5 })),
     );
+    this.#world.showSale({ plot: 0, ready: true });
     this.#world.placing?.warm();
     const { hallCraft } = this.#world;
     hallCraft.warming = true;
@@ -241,6 +257,7 @@ export class LandStage {
     life?.clearGuests();
     this.#world.showLife(this.#life);
     this.#world.showPlots(this.#plots);
+    this.#world.showSale(this.#sale);
     this.#resize();
     // So does the small copy of the land for the list of saved games.
     void this.copy(8, 8).catch(() => undefined);
@@ -344,10 +361,9 @@ export class LandStage {
     this.#plots = plots;
     this.#world.showPlots(plots);
     for (const { plot, kind, level } of plots) {
-      const [x, z] = PLOTS[plot] ?? [0, 0];
-      const y = this.#world.plotHeight(plot);
-      const high = kind === null ? 1.5 : level === 0 ? 14 : kind === 'station' ? 18 : 11;
-      this.#boxes.set(plot, box(x, y, z, kind ? 15 : 28, high, kind ? 11 : 19));
+      const high =
+        kind === null ? 1.5 : level === 0 || level > 1 ? 14 : kind === 'station' ? 18 : 11;
+      this.#box(plot, kind === null ? 28 : level > 1 ? 22 : 15, high, kind ? 11 : 19);
     }
     if (ready) this.#admire(ready.plot);
   }
@@ -467,18 +483,33 @@ export class LandStage {
     this.#covered = { right, below };
   }
 
+  /** The plots are listed in the order in which they were bought. */
+  #plotAt(place: Place): Pick<PlotView, 'kind' | 'level'> {
+    return this.#plots.find(({ plot }) => plot === place) ?? { kind: null, level: 0 };
+  }
+
   /** The hall and the office have views of their own, which move along with them. */
   #viewOf(place: Place): View {
     if (place === 'pad') return PAD_VIEW;
-    const { kind, level } = this.#plots[place] ?? { kind: null, level: 0 };
+    const { kind, level } = this.#plotAt(place);
     const [x, z] = PLOTS[place] ?? [0, 0];
     const y = this.#world.plotHeight(place);
     if (level > 0 && (kind === 'hall' || kind === 'office')) {
       const own = kind === 'hall' ? HALL : OFFICE;
       const [homeX, homeZ] = PLOTS[HOME[kind]] ?? [0, 0];
       const look = own.look.clone().add(new Vector3(x - homeX, y - LAND.level, z - homeZ));
-      return { ...own, look };
+      if (level < 2) return { ...own, look };
+      // The new part stands beside the first one, so the camera steps back until both can be seen.
+      const beside = kind === 'hall' ? -7 : 14;
+      look.add(new Vector3(beside, level * 1.5, 0));
+      return {
+        ...own,
+        look,
+        far: own.far * (kind === 'hall' ? 1.45 : 1.55),
+        level: own.level + 0.05,
+      };
     }
+    if (level > 1) return view([x, y + 7, z], 86, x > 0 ? -0.3 : 0.3, 0.3, 40);
     return view([x, y + 4, z], 78, x > 0 ? -0.3 : 0.3, 0.32, 40);
   }
 
@@ -639,7 +670,7 @@ export class LandStage {
   /** What the land shows, for the list of slow views. */
   #landView(): string {
     const { place, hour } = useLand.getState();
-    const what = place === null ? 'whole land' : (this.#plots[Number(place)]?.kind ?? 'plot');
+    const what = place === null ? 'whole land' : (this.#plotAt(place).kind ?? 'plot');
     if (Math.abs(this.#hour - hour) > 0.01) return `${what}, time changes`;
     const moving = Math.abs(this.#now.far - this.#aim.far) > this.#aim.far * 0.01;
     return moving || Math.abs(this.#now.turn - this.#aim.turn) > 0.004

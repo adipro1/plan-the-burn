@@ -3,10 +3,10 @@ import { HOME } from '../../data/land.ts';
 import { areasOf, lessonOf, nextStep } from '../../game/company/guide.ts';
 import { restOf } from '../../game/company/contracts.ts';
 import { fixedCosts, moneyLasts, rescueOptions } from '../../game/company/money.ts';
-import { ownPlots, placeBuilding } from '../../game/company/land.ts';
+import { landForSale, ownPlots, placeBuilding } from '../../game/company/land.ts';
 import type { BuildingKind, Company } from '../../game/company/state.ts';
 import { LandStage } from '../../render/land/LandStage.ts';
-import type { PlotView } from '../../render/land/Site.ts';
+import type { PlotView, SaleView } from '../../render/land/Site.ts';
 import {
   alertOf,
   doIt,
@@ -117,6 +117,10 @@ export function AgencyApp() {
   useEffect(() => {
     if (loaded) stage?.showPlots(plots);
   }, [stage, loaded, plots]);
+  const sale = useSale(company);
+  useEffect(() => {
+    if (loaded) stage?.showSale(sale);
+  }, [stage, loaded, sale]);
   useEffect(() => {
     if (!loaded) return;
     const big = enlarged();
@@ -215,6 +219,13 @@ function usePlots(company: Company | null): readonly PlotView[] {
   return useMemo(() => JSON.parse(now) as PlotView[], [now]);
 }
 
+/** The land that the next neighbour could sell. The first lesson has enough to show without it. */
+function useSale(company: Company | null): SaleView | null {
+  const offer = company && !lessonOf(company) ? landForSale(company)[0] : undefined;
+  const { plot = -1, ready = false } = offer ?? {};
+  return useMemo(() => (plot < 0 ? null : { plot, ready }), [plot, ready]);
+}
+
 /** Names over the buildings and the empty plots. */
 function Tags({
   stage,
@@ -242,8 +253,12 @@ function Tags({
     const { name } = buildingText(kind);
     return works && company ? `${name}, ${agencyText.building(works.ready - company.day)}` : name;
   };
+  const offer = company && !lesson && !placing ? landForSale(company)[0] : undefined;
   const tags: (readonly [Place, string])[] = [
     ...plots.map((one) => [one.plot, nameOf(one)] as const),
+    ...(offer
+      ? [[offer.plot, text.neighbours[offer.key as keyof typeof text.neighbours]] as const]
+      : []),
     ['pad', agencyText.pad],
   ];
   return (
@@ -260,7 +275,7 @@ function Tags({
             onClick={() => goTo(stage, key)}
             hidden={place === key}
             tabIndex={lesson && !asked(key) ? -1 : 0}
-            className={`land-tag ${hovered === key && !lesson ? 'land-tag-on' : ''} ${working(key) ? 'land-tag-stays' : ''} ${asked(key) ? 'land-tag-act' : ''}`}
+            className={`land-tag ${hovered === key && !lesson ? 'land-tag-on' : ''} ${working(key) || (offer?.ready && key === offer.plot) ? 'land-tag-stays' : ''} ${asked(key) ? 'land-tag-act' : ''}`}
           >
             {name}
           </button>

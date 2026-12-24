@@ -44,7 +44,8 @@ const LOOKS = {
   cream: { color: 0xe6d9b8, rough: 0.6 },
   roof: { color: 0x7d8083, rough: 0.85 },
   glass: { color: 0x10181e, rough: 0.05 },
-  room: { color: 0xc9b38a, rough: 0.3 },
+  /** A room behind glass: dark and shiny by day. Its lamp makes it warm in the evening. */
+  room: { color: 0x534d41, rough: 0.07 },
   cell: { color: 0x0b1634, rough: 0.12, metal: 0.2 },
   hedge: { color: 0x33471f, rough: 0.95 },
   leaf: { color: 0x4b6b2a, rough: 0.95 },
@@ -56,6 +57,9 @@ const LOOKS = {
   orange: { color: 0xc9561f, rough: 0.6 },
   red: { color: 0xb23428, rough: 0.55 },
   green: { color: 0x3f8f5f, rough: 0.6 },
+  net: { color: 0x54806b, rough: 0.95 },
+  lavender: { color: 0x7f6cae, rough: 0.95 },
+  petal: { color: 0xb87a9c, rough: 0.95 },
   pink: { color: 0xc9628c, rough: 0.8 },
   violet: { color: 0x7a55a8, rough: 0.8 },
   wood: { color: 0x9a7448, rough: 0.85 },
@@ -98,6 +102,7 @@ export class Kit {
   /** Adds a shape with everything that the material for small parts reads from the corners. */
   add(shape: BufferGeometry, look: LookName, { open = 1, lamp = 0 }: Light = {}): this {
     const { color, rough, metal = 0 }: Look = LOOKS[look];
+    const lit = look === 'room' ? lamp * 1.9 : lamp;
     const plain = shape.index ? shape.toNonIndexed() : shape;
     plain.applyMatrix4(this.#at);
     const place = plain.getAttribute('position');
@@ -111,7 +116,7 @@ export class Kit {
       const high = Math.max(0, place.getY(i) - this.#floor) / (FOOT * this.#size);
       const seen = open * (0.58 + 0.42 * Math.min(1, high));
       colors.set(roots, i * 3);
-      light.set([Math.sqrt(seen), lamp, 0], i * 3);
+      light.set([Math.sqrt(seen), lit, 0], i * 3);
       surface.set([rough, metal], i * 2);
     }
     plain.setAttribute('color', new BufferAttribute(colors, 3));
@@ -202,6 +207,17 @@ export class Kit {
       look,
       { open: 0.85 },
     );
+  }
+
+  /** A soft lump of a row of plants, with few corners, because there are hundreds of them. */
+  clump([x, y, z]: Spot, r: number, look: LookName, turn = 0): this {
+    const shape = new IcosahedronGeometry(r, 0);
+    // Round light, although it is not round.
+    shape.setAttribute('normal', shape.getAttribute('position').clone());
+    shape.normalizeNormals();
+    return this.add(shape.rotateY(turn).scale(1.15, 0.85, 1).translate(x, y, z), look, {
+      open: 0.9,
+    });
   }
 
   /** A dish that looks up into the sky at an angle. */

@@ -202,14 +202,17 @@ const GROUND_COLOR = /* glsl */ `
   float plotEdge = boxed(plotSpot, vec2(0.0), vec2(${m(PLOT_SIZE[0] - 5)}, ${m(PLOT_SIZE[1] - 5)})) - 1.5;
   if (plotEdge < 4.0) {
     float free = spot.y > -1.0 ? (spot.x < 0.0 ? freePlots.z : freePlots.w) : (spot.x < 0.0 ? freePlots.x : freePlots.y);
+    // The neighbours' plots are 2: nothing is marked there and nothing is mown.
+    float theirs = step(1.5, free);
+    free = min(free, 1.0) - theirs;
     float mown = smoothstep(-0.12, 0.12, sin(spot.x * 0.6283));
     // Outside the line the turf runs out softly into the meadow.
-    float turf = free * (1.0 - smoothstep(0.0, 4.0, plotEdge));
-    vec3 lawn = mix(vec3(0.104, 0.134, 0.030), vec3(0.124, 0.154, 0.038), plotEdge < 0.0 ? mown : 0.5);
+    float turf = (free + theirs) * (1.0 - smoothstep(0.0, 4.0, plotEdge));
+    vec3 lawn = mix(vec3(0.104, 0.134, 0.030), vec3(0.124, 0.154, 0.038), plotEdge < 0.0 && theirs < 0.5 ? mown : 0.5);
     earth = mix(earth, lawn, turf);
     grassy = mix(grassy, 1.0, turf);
     clean = mix(clean, 1.0, turf);
-    float yard = (1.0 - free) * (1.0 - smoothstep(-0.4, 0.4, plotEdge)) * 0.75;
+    float yard = (1.0 - free - theirs) * (1.0 - smoothstep(-0.4, 0.4, plotEdge)) * 0.75;
     earth = mix(earth, vec3(0.330, 0.300, 0.235), yard);
     grassy *= 1.0 - yard;
     // Only the corners are marked, and a dash here and there, as surveyors do it.

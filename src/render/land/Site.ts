@@ -15,11 +15,12 @@ import { detail } from './far.ts';
 import type { Life } from '../../game/company/life.ts';
 import {
   buildingSite,
-  CHIMNEYS,
+  chimneyOf,
   extension,
   type MovingPart,
   movingPart,
   plainBuilding,
+  worksOf,
 } from './PlainBuildings.ts';
 
 /** What stands on a plot now. `stage` counts the pictures of a building site, 0 when it is done. */
@@ -45,7 +46,7 @@ const AWAY = 100000;
 export const floors = {
   hallShift: { value: new Vector2(AWAY, 0) },
   officeShift: { value: new Vector2(AWAY, 0) },
-  /** Which of the first four plots are empty: 1 for a field, 0 for a yard. */
+  /** Which of the first four plots are empty: 1 for a field, 0 for a yard, 2 for a neighbour's. */
   freePlots: { value: new Vector4(1, 1, 1, 1) },
 };
 
@@ -64,6 +65,12 @@ export class Site {
   readonly #more: Record<keyof typeof HOME, Group>;
   /** Doors and machines, with how far each has come, from 0 to 1. */
   #moving: { part: MovingPart; share: number }[] = [];
+  #cranes: Mesh[] = [];
+  /** The new part of a building that has just been finished, and since when, s. */
+  #fresh: { part: Object3D; since: number } | null = null;
+  /** The plot whose building has grown with the last change, or null. */
+  finished: PlotView | null = null;
+  #before: readonly PlotView[] = [];
   /** Where steam can come out, and from which building, m. */
   chimneys: { kind: BuildingKind; at: Vector3 }[] = [];
   readonly #heights = new Map<number, number>();
@@ -89,21 +96,41 @@ export class Site {
     const wanted = JSON.stringify(plots);
     if (wanted === this.#shown) return false;
     this.#shown = wanted;
+    this.finished =
+      plots.find(
+        ({ plot, kind, level }) =>
+          level > 0 &&
+          this.#before.some((old) => old.plot === plot && old.kind === kind && old.level < level),
+      ) ?? null;
+    this.#before = plots;
+    this.#fresh = null;
     for (const old of this.#plain.children) if (old instanceof Mesh) detail.remove(old);
     this.#plain.clear();
     this.#moving = [];
+    this.#cranes = [];
     this.chimneys = [];
     this.#homes.hall.visible = this.#homes.office.visible = false;
     floors.hallShift.value.set(AWAY, 0);
     floors.officeShift.value.set(AWAY, 0);
     floors.freePlots.value.fromArray(
-      [0, 1, 2, 3].map((k) => (plots.some(({ plot, kind }) => plot === k && kind) ? 0 : 1)),
+      [0, 1, 2, 3].map((k) => {
+        const own = plots.find(({ plot }) => plot === k);
+        return own ? (own.kind ? 0 : 1) : 2;
+      }),
     );
-    for (const { plot, kind, level, stage } of plots) {
+    for (const { plot, kind, level, stage, larger } of plots) {
       const place = PLOTS[plot];
       if (!kind || !place) continue;
       const y = this.height(plot);
-      const chimney = level > 0 ? CHIMNEYS[kind] : undefined;
+      if (larger && level > 0) {
+        const { site, jib } = worksOf(kind, level);
+        site.position.set(place[0], y, place[1]);
+        site.add(jib);
+        this.#cranes.push(jib);
+        this.#plain.add(site);
+        detail.add(site);
+      }
+      const chimney = level > 0 ? chimneyOf(kind, level) : null;
       if (chimney) {
         const [cx, cy, cz] = chimney;
         this.chimneys.push({ kind, at: new Vector3(place[0] + cx, y + cy, place[1] + cz) });
@@ -119,6 +146,7 @@ export class Site {
           this.#more[kind].clear();
           const more = extension(kind, level);
           if (more) this.#more[kind].add(more);
+          if (this.finished?.plot === plot) this.#fresh = { part: more ?? home, since: Number.NaN };
           continue;
         }
       }
@@ -136,12 +164,18 @@ export class Site {
       }
       this.#plain.add(model);
       detail.add(model);
+      if (this.finished?.plot === plot) this.#fresh = { part: model, since: Number.NaN };
     }
     return true;
   }
 
   /** Doors open and machines run while somebody works.  */
   update(time: number, seconds: number, work: Life['work']): void {
+    // Cranes swing to and fro with long rests, each at its own time.
+    this.#cranes.forEach((jib, i) => {
+      jib.rotation.y = -0.5 + i + 1.5 * Math.sin(time * 0.11 + i * 2 + 0.6 * Math.sin(time * 0.23));
+    });
+    this.#settle(time);
     for (const one of this.#moving) {
       const { mesh, rest, kind } = one.part;
       const wanted = kind === 'door' ? work.warehouse : work.tests;
@@ -158,6 +192,25 @@ export class Site {
       }
     }
   }
+
+  /** What is new lands with a little weight: down, up again, and still. */
+  #settle(time: number): void {
+    const fresh = this.#fresh;
+    if (!fresh) return;
+    if (Number.isNaN(fresh.since)) fresh.since = time;
+    const t = time - fresh.since;
+    const { scale } = fresh.part;
+    if (t < 0 || t > 1.5) {
+      scale.setScalar(1);
+      this.#fresh = null;
+      this.settled = true;
+      return;
+    }
+    const bend = 0.16 * Math.exp(-3.6 * t) * Math.cos(t * 13);
+    scale.set(1 + bend * 0.35, 1 - bend, 1 + bend * 0.35);
+  }
+  /** A new building stands still, so its shadow can be drawn as it is. */
+  settled = false;
 
   /** The finished model of the hall or the office, wherever it is now. */
   home(kind: keyof typeof HOME): Group {

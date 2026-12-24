@@ -12,6 +12,7 @@ import {
   type WebGLRenderer,
 } from 'three';
 import { loadLandBuildings } from './Buildings.ts';
+import { PLOTS } from '../../data/land.ts';
 import { createGround, groundHeights } from './Ground.ts';
 import type { Life } from '../../game/company/life.ts';
 import { LifeView, cutCars } from './Life.ts';
@@ -22,7 +23,9 @@ import { type Meadow, createPlants } from './Plants.ts';
 import { detail } from './far.ts';
 import { HallCraft, type HallShown, clearStand } from './HallCraft.ts';
 import { Placing } from './Placing.ts';
-import { type PlotView, Site } from './Site.ts';
+import { type PlotView, type SaleView, Site } from './Site.ts';
+import { Sale } from './Sale.ts';
+import { worksPlace } from './Works.ts';
 import { Sky } from './Sky.ts';
 import { daylight, lightFrom, sunAt } from './light.ts';
 import { loadData, loadModel, loadPicture } from './load.ts';
@@ -108,8 +111,10 @@ export class World {
     this.#site.group.traverse((part) => {
       if (part instanceof Mesh) detail.add(part);
     });
+    const height = groundHeights(grid);
+    this.sale = new Sale(height);
     this.life = new LifeView({
-      height: groundHeights(grid),
+      height,
       cars: shapes,
       carPaint: paint ?? new MeshBasicMaterial(),
       light: { sun: this.#sun.color, sky: this.#skyColor },
@@ -122,6 +127,7 @@ export class World {
       this.#site.group,
       this.#movers.group,
       this.life.group,
+      this.sale.group,
       this.bay.group,
     );
     // What hides the most is drawn first. The ground, the sea and the sky then only fill the
@@ -194,6 +200,15 @@ export class World {
     this.#plots = plots;
     this.life?.setChimneys(site.chimneys);
     if (this.#living) this.showLife(this.#living);
+    const grown = site.finished;
+    if (grown?.kind && grown.level > 1) {
+      const [x, z] = PLOTS[grown.plot] ?? [0, 0];
+      const [wx, wz, w, d] = worksPlace(grown.kind, 1).at;
+      this.life?.land([x + wx, site.height(grown.plot), z + wz], [w / 2, d / 2]);
+    } else if (grown) {
+      const [x, z] = PLOTS[grown.plot] ?? [0, 0];
+      this.life?.land([x, site.height(grown.plot), z], [16, 10]);
+    }
     // New materials need the glow of the lamps too.
     this.#fineOld = this.#wideOld = true;
     this.#movers?.show(site.atHome('hall'), site.atHome('office'));
@@ -204,8 +219,20 @@ export class World {
     this.#living = life;
     this.life?.show(
       life,
-      this.#plots.flatMap(({ kind, plot, level }) => (kind && level > 0 ? [{ kind, plot }] : [])),
+      this.#plots.flatMap(({ kind, plot, level, larger }) =>
+        kind && level > 0
+          ? [{ kind, plot, ...(larger && { works: worksPlace(kind, level).yard }) }]
+          : [],
+      ),
     );
+  }
+
+  /** The land of the next neighbour, with its fence and its sign. */
+  sale: Sale | null = null;
+  showSale(view: SaleView | null): void {
+    if (!this.sale?.show(view)) return;
+    this.life?.setNeighbour(this.sale.owner);
+    this.#fineOld = this.#wideOld = true;
   }
 
   readonly bay = new Bay();
@@ -248,7 +275,12 @@ export class World {
       this.#movers?.update(time, eye);
       this.bay.update(time);
       if (this.#living) this.#site?.update(time, seconds, this.#living.work);
+      this.sale?.update(time);
       this.life?.update(time, seconds, this.against);
+      if (this.#site?.settled) {
+        this.#site.settled = false;
+        this.#fineOld = this.#wideOld = true;
+      }
       this.#meadow?.update(eye, this.landMiddle.y);
       detail.update(eye, dot);
       this.hallCraft.update(eye);

@@ -87,17 +87,23 @@ export class LandPhotos {
   building(view: Omit<PlotView, 'plot'>, size: readonly [number, number]): string {
     const plot = 3;
     const [x, z] = PLOTS[plot] ?? [0, 0];
+    // From an empty plot, because a building that grows would raise dust.
+    this.world.showPlots([]);
     this.world.showPlots([{ ...view, plot }]);
     this.world.showLife(NOTHING);
     // One picture is thrown away: the shadows only follow a moment later.
     const shoot = (time: number) => {
-      const far = 1 + 0.1 * Math.max(0, view.level - 1);
-      return this.take([x - 27 * far, 24 + 17 * far, z + 43 * far], [x + 0.5, 28, z - 2], {
-        size,
-        fov: 38,
-        hour: 9.6,
-        time,
-      });
+      const far = [1, 1, 1.24, 1.42][view.level] ?? 1;
+      return this.take(
+        [x - 27 * far, 24 + 17 * far, z + 43 * far],
+        [x + 0.5, 28 + 2.2 * Math.max(0, view.level - 1), z - 2],
+        {
+          size,
+          fov: 38,
+          hour: 9.6,
+          time,
+        },
+      );
     };
     const start = (this.#time += 10);
     shoot(start);
