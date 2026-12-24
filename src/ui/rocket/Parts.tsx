@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { BOOSTER_COUNTS, ENGINES, WIDTHS } from '../../data/company/rockets.ts';
 import type { RocketTask } from '../../game/company/rocket/agency.ts';
 import { MOST_STAGES, engineRoom } from '../../game/company/rocket/design.ts';
@@ -168,7 +168,7 @@ function Engines({
   return (
     <>
       {engines.length > 1 && (
-        <div className="rk-cards rk-kinds" data-many={engines.length > 3 || undefined}>
+        <div className="rk-cards rk-kinds" style={many(engines.length)}>
           {engines.map((key) => (
             <Card
               key={key}
@@ -182,7 +182,7 @@ function Engines({
         </div>
       )}
       {counts.length > 1 && (
-        <div className="rk-cards rk-counts">
+        <div className="rk-cards rk-counts" data-small={counts.length > 4 || undefined}>
           {counts.map((value) => (
             <Card
               key={value}
@@ -226,6 +226,7 @@ function Tanks({
   const { width, tank } = one;
   const { lengths } = WIDTHS[width];
   const widths = widthChoices(company, plan, at);
+  const widest = Math.max(...widths.map(({ width: key }) => WIDTHS[key].across));
   const longest = withTank(plan, lengths.at(-1) ?? tank, at);
   const all = lengths.map((value) => ({ value, next: withTank(plan, value, at) }));
   const why = all.map(({ next }) => lock(next)).find(Boolean) ?? null;
@@ -233,7 +234,7 @@ function Tanks({
   return (
     <>
       {widths.length > 1 && (
-        <div className="rk-cards rk-kinds" data-many={widths.length > 2 || undefined}>
+        <div className="rk-cards rk-kinds" style={many(widths.length)}>
           {widths.map(({ width: key, fits }) => (
             <Card
               key={key}
@@ -248,15 +249,12 @@ function Tanks({
               }
               onClick={() => onChange(readyFor(company, withWidth(plan, key, at), task))}
             >
-              <TankFromAbove across={WIDTHS[key].across} />
+              <TankFromAbove across={WIDTHS[key].across} widest={widest} />
             </Card>
           ))}
         </div>
       )}
-      <div
-        className="rk-cards rk-tanks"
-        style={{ '--many': lengths.length } as React.CSSProperties}
-      >
+      <div className="rk-cards rk-tanks" style={many(lengths.length)}>
         {all.map(({ value, next }) => (
           <Card
             key={value}
@@ -358,7 +356,7 @@ function Add({ onChange, ...job }: Job & { onChange: Change }) {
     fins: 'fins',
   };
   return (
-    <div className="rk-cards rk-pair rk-adds">
+    <div className="rk-cards rk-kinds rk-adds" style={many(Math.min(3, all.length))}>
       {all.map(({ key, plan: next }) => (
         <Card
           key={key}
@@ -381,6 +379,9 @@ function Add({ onChange, ...job }: Job & { onChange: Change }) {
     </div>
   );
 }
+
+/** So many cards stand in one row. */
+const many = (count: number) => ({ '--many': count }) as CSSProperties;
 
 const Later = ({ why }: { why: string | null }) =>
   why && (

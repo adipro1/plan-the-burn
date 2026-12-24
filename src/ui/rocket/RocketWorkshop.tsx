@@ -322,6 +322,7 @@ function Table({
   let says: string;
   let mood: 'happy' | 'worried' | 'calm' = 'happy';
   if (why) [says, mood] = [rocketRefusal(why) ?? refusalText(why), 'worried'];
+  else if (papers) [says, mood] = [text.says.drawings, 'calm'];
   else if (problem) {
     says = heavy
       ? tooHeavyIn
@@ -336,7 +337,7 @@ function Table({
   else if (poor) [says, mood] = [text.short(price(cost), price(company.money)), 'worried'];
   else if (orbit) {
     const free = Math.floor(look.carries) - Math.ceil(payload);
-    says = free >= 1 ? text.says.orbit(kg(free)) : text.says.orbitFull;
+    says = free >= 20 ? text.says.orbit : text.says.orbitFull;
   } else if (height > 0) says = text.says.job;
   else {
     const highest = flight?.highest ?? 0;
@@ -381,24 +382,26 @@ function Table({
           </button>
         </div>
         <Purposes company={now} job={job} onChoose={choose} />
-        <Lift
-          value={look.numbers.lift}
-          bad={flight?.end === 'broke-up'}
-          dream={flight !== null && blocked !== null}
-        />
-        <div className="rk-facts">
-          <p>
-            <span>{text.gauges.chance}</span>
-            {flight && blocked && chance?.state !== 'bad' ? (
-              <b>{text.gauges.notYet}</b>
-            ) : (
-              <b data-state={chance?.state}>{chance?.text}</b>
-            )}
-          </p>
-          <p>
-            <span>{text.gauges.weight}</span>
-            <b>{kg(look.numbers.mass)}</b>
-          </p>
+        <div hidden={papers}>
+          <Lift
+            value={look.numbers.lift}
+            bad={flight?.end === 'broke-up'}
+            dream={flight !== null && blocked !== null}
+          />
+          <div className="rk-facts">
+            <p>
+              <span>{text.gauges.chance}</span>
+              {flight && blocked && chance?.state !== 'bad' ? (
+                <b>{text.gauges.notYet}</b>
+              ) : (
+                <b data-state={chance?.state}>{chance?.text}</b>
+              )}
+            </p>
+            <p>
+              <span>{text.gauges.weight}</span>
+              <b>{kg(look.numbers.mass)}</b>
+            </p>
+          </div>
         </div>
         {orbit && !papers && (
           <button
@@ -420,6 +423,7 @@ function Table({
           task={task}
           look={look}
           dream={flight !== null && blocked !== null}
+          waits={papers}
           seats={seats}
         />
       ) : (
@@ -470,14 +474,14 @@ function Table({
           <Says mood={mood} bad={mood === 'worried'}>
             {says}
           </Says>
-          {fix && answers && (
+          {fix && answers && !papers && (
             <FixButton onClick={() => change(fix)}>{fixText(plan, fix)}</FixButton>
           )}
           {orbit && problem && !heavy && !fix && sure && !papers && (
             <SideButton onClick={() => setPapers(true)}>{text.drawings.open}</SideButton>
           )}
           {growing && growing.opens === null && <EnlargeHall {...growing} />}
-          {busy ? (
+          {papers ? null : busy ? (
             <InHall company={company} rocket={busy} />
           ) : (
             <div className="rk-build">

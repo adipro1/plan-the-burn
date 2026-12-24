@@ -29,25 +29,27 @@ export function RocketDrawing({
       (stage === undefined || at === undefined || at === stage))
       ? 'lit'
       : undefined;
+  const front: ReactNode[] = [];
   let y = 0;
   let half = 60;
   const strap = plan.booster && BOOSTERS[plan.booster.kind];
   if (strap) {
     const [wide, long] = [strap.across * 50, strap.length * 100];
     const middle = WIDTHS[plan.stages[0]?.width ?? 'slim'].across * 50 + wide + 8;
-    parts.push(
-      <path
-        key="boosters"
-        className="rk-booster"
-        data-lit={on('boosters')}
-        d={[-1, 1]
-          .map((side) => {
-            const x = side * middle;
-            return `M${n(x - wide)} -34V${n(-long + wide * 3)}Q${n(x - wide)} ${n(-long + wide)} ${n(x)} ${n(-long)}Q${n(x + wide)} ${n(-long + wide)} ${n(x + wide)} ${n(-long + wide * 3)}V-34zM${n(x - wide * 0.4)} -34h${n(wide * 0.8)}l${n(wide * 0.3)} 24h${n(-wide * 1.4)}z`;
-          })
-          .join('')}
-      />,
-    );
+    const shape = (x: number) =>
+      `M${n(x - wide)} -34V${n(-long + wide * 3)}Q${n(x - wide)} ${n(-long + wide)} ${n(x)} ${n(-long)}Q${n(x + wide)} ${n(-long + wide)} ${n(x + wide)} ${n(-long + wide * 3)}V-34zM${n(x - wide * 0.4)} -34h${n(wide * 0.8)}l${n(wide * 0.3)} 24h${n(-wide * 1.4)}z`;
+    const add = (key: string, places: readonly number[], list: ReactNode[]) =>
+      list.push(
+        <path
+          key={key}
+          className="rk-booster"
+          data-lit={on('boosters')}
+          d={places.map(shape).join('')}
+        />,
+      );
+    add('boosters', [-middle, middle], parts);
+    // Two of four stand in front of the rocket, seen a little from the side.
+    if (plan.booster?.count === 4) add('front', [-middle * 0.42, middle * 0.42], front);
   }
   plan.stages.forEach(({ engine, count, width, tank }, i) => {
     const { nozzle = 0.3, length = 0.8 } = ENGINES[engine] ?? {};
@@ -129,7 +131,12 @@ export function RocketDrawing({
       }
     />,
   );
-  return <g className="rk-drawing">{parts}</g>;
+  return (
+    <g className="rk-drawing">
+      {parts}
+      {front}
+    </g>
+  );
 }
 
 /** Moves a line of `C` points, whose every second number is a height. */
@@ -214,12 +221,17 @@ export function EnginesFromBelow({
 }
 
 /** A tank from above, beside the widest one that there is. */
-export function TankFromAbove({ across }: { across: number }) {
+export function TankFromAbove({ across, widest }: { across: number; widest: number }) {
+  const half = (widest / 2) * 1.08;
   return (
-    <svg viewBox="-1.6 -1.6 3.2 3.2" className="rk-above" aria-hidden="true">
-      <circle r="1.5" className="rk-widest" />
+    <svg
+      viewBox={`${String(-half)} ${String(-half)} ${String(half * 2)} ${String(half * 2)}`}
+      className="rk-above"
+      aria-hidden="true"
+    >
+      <circle r={widest / 2} className="rk-widest" />
       <circle r={across / 2} className="rk-bell" />
-      <circle r={across / 2 - 0.14} className="rk-lid" />
+      <circle r={across * 0.42} className="rk-lid" />
     </svg>
   );
 }

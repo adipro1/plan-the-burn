@@ -25,10 +25,10 @@ type Point = readonly [x: number, y: number];
 
 /** In the picture: the edge that stays free, the Earth and the height of the wanted orbit. */
 const HALF = 93;
-const EARTH_SIZE = 58;
-const ORBIT_HEIGHT = 20;
+const EARTH_SIZE = 66;
+const ORBIT_HEIGHT = 21;
 /** Higher than this nothing leaves the picture. */
-const HIGHEST = 33;
+const HIGHEST = 28;
 /** Units between two points. */
 const FINE = 1.6;
 

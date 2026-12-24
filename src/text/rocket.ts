@@ -143,8 +143,8 @@ export const rocketText = {
     boosters: 'Cheap strength for the start. Nobody can switch them off.',
     /** The nose of a rocket that brings something into orbit. */
     shell: 'It keeps the air off the load, and opens in space.',
-    first: 'It lifts everything. Empty, it falls back into the sea.',
-    upper: 'It starts where the air ends. Light is better than large.',
+    first: 'Lifts everything, then falls away.',
+    upper: 'Starts high up. Light beats large.',
     add: 'What does your rocket need?',
   },
   /** The size of a tank from above. */
@@ -184,7 +184,7 @@ export const rocketText = {
     tank: (length: number) => `${metres(length)} tank`,
     noFins: 'No fins',
     stage: (number: number, count: number, name: string) =>
-      `Stage ${String(number)}, ${String(count)} ${name}${count === 1 ? '' : 's'}`,
+      `Stage ${String(number)}, ${count === 1 ? name : `${String(count)} ${name}s`}`,
     boosters: (count: number) => `${String(count)} boosters`,
     add: 'Add',
   },
@@ -196,12 +196,12 @@ export const rocketText = {
   test: { name: 'Test flight', about: 'How high does it get?' },
   jobs: {
     'weather-balloon': { name: 'Weather job', about: (km: string) => `Instruments up to ${km}` },
-    'first-orbit': { name: 'First orbit', about: () => 'A small beacon that sings up there' },
+    'first-orbit': { name: 'First orbit', about: () => 'A beacon that sings up there' },
     'shared-ride': { name: 'Only strangers', about: () => 'Every seat is for sale' },
     'there-and-back': { name: 'There and back', about: () => 'A capsule that comes home' },
     'polar-weather': {
       name: 'Weather over the poles',
-      about: () => 'Round the Earth from top to bottom',
+      about: () => 'Round the Earth, top to bottom',
     },
     'lost-satellite': { name: 'The lost satellite', about: () => 'A tug that pushes it up again' },
     sweeping: { name: 'Sweeping', about: () => 'Catch one piece of space junk' },
@@ -271,8 +271,9 @@ export const rocketText = {
     } as Readonly<Record<string, { readonly name: string; readonly about: string }>>,
   },
   says: {
-    orbit: (free: string) => `It stays up there. ${free} are still free.`,
+    orbit: 'It stays up there, with room to spare.',
     orbitFull: 'It stays up there, with nothing to spare.',
+    drawings: 'Take one of these. Afterwards you can change everything.',
     pad: (weight: string, most: string) =>
       `Too heavy for the pad: ${weight} with fuel. It carries ${most}.`,
     space: (km: string) => `${km} up. That is space.`,

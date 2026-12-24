@@ -45,6 +45,7 @@ export function Orbit({
   task,
   look,
   dream,
+  waits,
   seats: Seats,
 }: {
   plan: RocketPlan;
@@ -52,6 +53,8 @@ export function Orbit({
   look: RocketLook;
   /** It would fly, but the agency cannot build it yet. */
   dream: boolean;
+  /** The player is still choosing where to begin, so nothing is judged. */
+  waits: boolean;
   seats?: SeatsSlot | undefined;
 }) {
   const { flight, lean, carries } = look;
@@ -82,7 +85,7 @@ export function Orbit({
         <h2>{title}</h2>
         <p
           className="rk-peak"
-          data-state={good ? (dream ? 'dream' : 'space') : 'bad'}
+          data-state={waits ? 'dream' : good ? (dream ? 'dream' : 'space') : 'bad'}
           aria-live="polite"
         >
           <Running value={Math.max(0, load)} say={kg} />
@@ -90,8 +93,12 @@ export function Orbit({
         <dl>
           <dt>{words.needs}</dt>
           <dd>{kg(Math.ceil(payload))}</dd>
-          <dt>{free >= 0 ? words.free : words.short}</dt>
-          <dd data-state={free >= 0 ? 'good' : 'bad'}>{kg(Math.abs(free))}</dd>
+          {!waits && (
+            <>
+              <dt>{free >= 0 ? words.free : words.short}</dt>
+              <dd data-state={free >= 0 ? 'good' : 'bad'}>{kg(Math.abs(free))}</dd>
+            </>
+          )}
         </dl>
         {Seats && free > 0 && <Seats free={free} />}
       </header>
@@ -107,7 +114,7 @@ export function Orbit({
           ))}
         </svg>
         {picture ? <Way picture={picture} good={good} /> : <Way picture={EMPTY} good={false} />}
-        <div className="rk-speed" data-state={good ? 'good' : 'bad'}>
+        <div className="rk-speed" data-state={good ? 'good' : 'bad'} hidden={waits}>
           <span>{words.speed}</span>
           <div className="ws-bar">
             <div style={{ width: `${String(share * 100)}%` }} />
@@ -126,12 +133,12 @@ export function Orbit({
 }
 
 const EMPTY: ReturnType<typeof orbitLine> = {
-  earth: { r: 58, x: 0, y: 0 },
+  earth: { r: 66, x: 0, y: 0 },
   climb: '',
   round: null,
-  wanted: 'M0-78A78 78 0 010 78A78 78 0 010-78z',
+  wanted: 'M0-85A85 85 0 010 85A85 85 0 010-85z',
   steps: [],
-  end: [0, -58],
+  end: [0, -66],
 };
 
 function Way({ picture, good }: { picture: ReturnType<typeof orbitLine>; good: boolean }) {

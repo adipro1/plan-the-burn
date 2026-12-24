@@ -4,6 +4,7 @@ import {
   NOSES,
   PADS,
   ROCKET_GOALS,
+  ROCKET_JOBS,
   WIDTHS,
 } from '../../../data/company/rockets.ts';
 import type { Width } from '../../../data/company/rockets.ts';
@@ -391,7 +392,12 @@ export function additions(
     { key: 'top', plan: more ? withStageOnTop(plan, goal, payload, known) : null },
     { key: 'below', plan: more ? withStageBelow(plan, goal, payload, known, most) : null },
     { key: 'boosters', plan: plan.booster || !straps.booster ? null : straps },
-    { key: 'fins', plan: plan.fins ? null : { ...plan, fins: true } },
+    // An engine that steers holds the rocket straight by itself.
+    {
+      key: 'fins',
+      plan:
+        plan.fins || ENGINES[plan.stages[0]?.engine ?? '']?.steers ? null : { ...plan, fins: true },
+    },
   ] as const;
   return all.flatMap(({ key, plan: next }) => (next ? [{ key, plan: next }] : []));
 }
@@ -452,7 +458,9 @@ export function* drawingsFor(
   // What is too weak goes first, then what nobody can lift.
   const rank = (one: (typeof all)[number]) =>
     (one.carries >= task.payload ? 0 : 2) + (one.heavy ? 1 : 0);
-  return all
+  // Nobody has to look at drawings that cannot do it, as long as others can.
+  const strong = all.filter(({ carries }) => carries >= task.payload);
+  return (strong.length > 0 ? strong : all)
     .toSorted((a, b) => rank(a) - rank(b))
     .slice(0, MOST_DRAWINGS)
     .toSorted((a, b) => a.price - b.price)
@@ -494,7 +502,9 @@ export function drawingOf(
       plan,
       job: draft.job !== null && offers.includes(draft.job) ? draft.job : null,
     };
-  const job = offers.find((key) => !jobs[key]) ?? null;
+  // Somebody who pays comes before strangers with an empty seat.
+  const paid = offers.filter((key) => (ROCKET_JOBS[key]?.pay ?? 0) > 0);
+  const job = paid.find((key) => !jobs[key]) ?? null;
   return { name: freshRocketName(names, used), plan, job };
 }
 
