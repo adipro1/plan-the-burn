@@ -408,7 +408,11 @@ export class RocketHall implements Room {
     this.#place();
     this.#look(seconds);
 
-    this.#glow = Math.max(0, this.#glow - seconds * 1.5);
+    if (this.#glow > 0) {
+      this.#glow = Math.max(0, this.#glow - seconds * 1.5);
+      // A skin that nobody sees any more is not drawn either.
+      if (this.#glow === 0) this.#dress();
+    }
     this.#skin.opacity = 0.42 * this.#glow * this.#glow;
     this.#hover.opacity = 0.13;
     this.#wish.opacity = 0.24 + 0.14 * Math.sin(this.#clock * 4.2);
@@ -571,9 +575,9 @@ export class RocketHall implements Room {
       const wanted =
         part === this.#hovered
           ? this.#hover
-          : part === this.#chosen
+          : part === this.#chosen && this.#glow > 0
             ? this.#skin
-            : part === this.#calling
+            : part === this.#calling && part !== this.#chosen
               ? this.#wish
               : null;
       let skins = this.#skins.get(key);

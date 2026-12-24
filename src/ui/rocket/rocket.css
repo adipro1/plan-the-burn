@@ -630,6 +630,11 @@
 .rk-build .side-button {
   white-space: nowrap;
 }
+/* Room for the edge of the golden button. */
+.rk-build .action-tag {
+  min-height: 46px;
+  margin-bottom: 5px;
+}
 
 /* The rocket that has the hall. */
 .rk-in-hall {

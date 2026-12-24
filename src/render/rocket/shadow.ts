@@ -10,8 +10,8 @@ import {
 } from 'three';
 
 /** Round things in a shadow need few sides. */
-const SIDES = 20;
-const RINGS = 14;
+const SIDES = 16;
+const RINGS = 10;
 /** The outline stays a little inside, so that nothing throws a shadow on itself. */
 const INSIDE = 0.95;
 /** Anything smaller throws its own shadow. */
