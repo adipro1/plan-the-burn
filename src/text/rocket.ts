@@ -94,6 +94,12 @@ export const rocketText = {
   /** For the first try: where to look, but not what to do. */
   hints: {
     'tips-over': 'It would tip over right away. What could hold it straight?',
+    'cannot-steer': 'Somebody has to steer into orbit. Which engine can?',
+    'nose-stays-shut': 'The satellite has to get out up there. Which nose opens?',
+    'wider-above': 'The top is wider than the bottom. The air will not like that.',
+    'burns-against-its-weight': 'It burns its fuel just to stay up. Who could push harder?',
+    'too-short': 'It falls back. Which stage could push longer?',
+    'carries-too-little': 'Nearly there. Where could a little more strength come from?',
   } as Readonly<Record<string, string>>,
   /** Seabirds and waders. The engines are birds of the coast too. */
   names: [
@@ -124,18 +130,35 @@ export const rocketText = {
     tank: 'Tank',
     engine: 'Engines',
     fins: 'Fins',
+    boosters: 'Boosters',
+    add: 'Add',
   },
+  stage: (number: number) => `Stage ${String(number)}`,
   /** What each part does, in one line above its cards. */
   about: {
     nose: 'Instruments, and a parachute for the way home.',
     tank: 'More fuel flies higher, and weighs more.',
     engine: 'They have to lift everything above them.',
     fins: 'They keep the nose in front.',
+    boosters: 'Cheap strength for the start. Nobody can switch them off.',
+    /** The nose of a rocket that brings something into orbit. */
+    shell: 'It keeps the air off the load, and opens in space.',
+    first: 'It lifts everything. Empty, it falls back into the sea.',
+    upper: 'It starts where the air ends. Light is better than large.',
+    add: 'What does your rocket need?',
   },
+  /** The size of a tank from above. */
+  widths: { slim: 'Slim', medium: 'Medium', wide: 'Wide' },
+  widthTight: 'Narrower than what stands on it',
+  widthLoose: 'Wider than what it stands on',
+  additions: { top: 'Stage on top', below: 'Stage below', boosters: 'Boosters', fins: 'Fins' },
+  boosterCount: (count: number) => (count === 0 ? 'None' : String(count)),
+  boosterTitle: (count: number) => (count === 0 ? 'No boosters' : `${String(count)} boosters`),
+  takeOff: 'Take this stage off',
   engines: {
     wren: 'Wren',
     swift: 'Swift',
-    'swift-long': 'Swift with a long nozzle',
+    'swift-long': 'Long Swift',
     heron: 'Heron',
     tern: 'Tern',
     gannet: 'Gannet',
@@ -160,6 +183,10 @@ export const rocketText = {
     engine: (count: number, name: string) => `${String(count)} ${name}${count === 1 ? '' : 's'}`,
     tank: (length: number) => `${metres(length)} tank`,
     noFins: 'No fins',
+    stage: (number: number, count: number, name: string) =>
+      `Stage ${String(number)}, ${String(count)} ${name}${count === 1 ? '' : 's'}`,
+    boosters: (count: number) => `${String(count)} boosters`,
+    add: 'Add',
   },
   later: {
     engine: 'Stronger engines come from the lab later.',
@@ -169,7 +196,22 @@ export const rocketText = {
   test: { name: 'Test flight', about: 'How high does it get?' },
   jobs: {
     'weather-balloon': { name: 'Weather job', about: (km: string) => `Instruments up to ${km}` },
+    'first-orbit': { name: 'First orbit', about: () => 'A small beacon that sings up there' },
+    'shared-ride': { name: 'Only strangers', about: () => 'Every seat is for sale' },
+    'there-and-back': { name: 'There and back', about: () => 'A capsule that comes home' },
+    'polar-weather': {
+      name: 'Weather over the poles',
+      about: () => 'Round the Earth from top to bottom',
+    },
+    'lost-satellite': { name: 'The lost satellite', about: () => 'A tug that pushes it up again' },
+    sweeping: { name: 'Sweeping', about: () => 'Catch one piece of space junk' },
+    'the-eye': { name: 'The eye', about: () => 'One piece of a telescope' },
+    'far-watcher': { name: 'The far watcher', about: () => 'A very long way up' },
+    station: { name: 'The station', about: () => 'The heaviest load of all' },
+    docking: { name: 'Docking', about: () => 'A small craft for the station' },
   } as Readonly<Record<string, { name: string; about: (km: string) => string }>>,
+  own: 'Your own satellite',
+  others: 'Other flights',
   pays: (amount: string) => `pays ${amount}`,
   gauges: {
     lift: 'Push against weight',
@@ -196,7 +238,43 @@ export const rocketText = {
     wanted: 'Your job',
     best: 'Your record',
   },
+  /** The way round the Earth, and the one number that matters there. */
+  orbit: {
+    title: (goal: string) => `Carries ${goal}`,
+    goals: {
+      low: 'to 200 km',
+      station: 'to the station',
+      high: 'to 600 km',
+      polar: 'over the poles',
+      transfer: 'very far out',
+    } as Readonly<Record<string, string>>,
+    needs: 'Has to carry',
+    free: 'Still free',
+    short: 'Missing',
+    speed: 'Speed for an orbit',
+    enough: 'Fast enough',
+    slow: (speed: string) => `${speed} too slow`,
+  },
+  drawings: {
+    title: 'Where do you want to begin?',
+    about: 'Every line can be changed.',
+    open: 'Drawings',
+    carries: (load: string) => `Carries ${load}`,
+    own: 'Keep what stands here',
+    names: {
+      'nine-small': { name: 'Nine small ones', about: 'If one stops, it may still arrive' },
+      'one-big': { name: 'One big one', about: 'Twice the load, and no spare engine' },
+      'one-big-boosted': { name: 'With boosters', about: 'Four pushes for heavy days' },
+      'three-steps': { name: 'Three steps', about: 'The small one on top goes very far' },
+      large: { name: 'The large one', about: 'As tall as a church' },
+      'large-boosted': { name: 'Everything we have', about: 'Bring ear plugs' },
+    } as Readonly<Record<string, { readonly name: string; readonly about: string }>>,
+  },
   says: {
+    orbit: (free: string) => `It stays up there. ${free} are still free.`,
+    orbitFull: 'It stays up there, with nothing to spare.',
+    pad: (weight: string, most: string) =>
+      `Too heavy for the pad: ${weight} with fuel. It carries ${most}.`,
     space: (km: string) => `${km} up. That is space.`,
     good: (km: string) => `${km} up, and back on a parachute.`,
     higher: (km: string) => `${km} up. The space station will look small from there.`,
@@ -207,7 +285,10 @@ export const rocketText = {
     next: 'You can draw the next one already.',
   },
   /** On parts that make the rocket too heavy. */
-  heavy: (most: string) => `Too heavy for now. The crane lifts ${most}.`,
+  heavy: {
+    hall: (most: string) => `Too heavy for now. The crane lifts ${most}.`,
+    pad: (most: string) => `Too heavy for now. The pad carries ${most}.`,
+  },
   hall: {
     enlarge: (price: string) => `Enlarge the hall for ${price}`,
     days: (days: number) => `Ready in ${String(days)} days`,
@@ -225,6 +306,17 @@ export const rocketText = {
     engines: (count: number) => `Use ${engines(count)}`,
     tank: (length: number) => `Use the ${metres(length)} tank`,
     lighter: 'Make it lighter',
+    stage: 'Add a stage',
+    lessStage: 'Take a stage off',
+    engine: (count: number, name: string) =>
+      `Use ${String(count)} ${name}${count === 1 ? '' : 's'}`,
+    wider: 'Use a wider tank',
+    slimmer: 'Use a slimmer tank',
+    boosters: (count: number) => `Use ${String(count)} boosters`,
+    noBoosters: 'Take the boosters off',
+    /** For a rocket with more than one stage. */
+    at: (stage: number, change: string) => `Stage ${String(stage)}: ${change}`,
+    longTank: (length: number) => `${metres(length)} tank`,
   },
   /** Under the button that builds, when it does nothing. */
   cannot: {

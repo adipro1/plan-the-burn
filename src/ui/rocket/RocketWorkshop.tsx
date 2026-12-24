@@ -1,52 +1,74 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ABOVE_STATIONS, ROCKET_JOBS, SPACE } from '../../data/company/rockets.ts';
+import { ABOVE_STATIONS, ROCKET_GOALS, SPACE } from '../../data/company/rockets.ts';
 import {
+  billOf,
   buildRocket,
   buildingDays,
-  designChance,
   meansOf,
-  rocketJobs,
   saveRocketDraft,
   taskOf,
 } from '../../game/company/rocket/agency.ts';
 import type { RocketPlan } from '../../game/company/rocket/design.ts';
 import { hangarOf } from '../../game/company/rocket/hangar.ts';
 import {
+  additions,
   drawingOf,
   freshRocketName,
-  lookAtRocket,
-  rocketParts,
+  glanceAtRocket,
+  madeForOrbit,
+  readyFor,
+  tooHeavy,
 } from '../../game/company/rocket/workshop.ts';
 import type { RocketLook } from '../../game/company/rocket/workshop.ts';
 import { LandStage } from '../../render/land/LandStage.ts';
+import type { RocketDesign } from '../../render/rocket/design.ts';
 import { designOf } from '../../render/rocket/fromPlan.ts';
-import { PART_NAMES, type PartName, type RocketHall } from '../../render/rocket/hall/RocketHall.ts';
+import type { PointName, RocketHall } from '../../render/rocket/hall/RocketHall.ts';
 import { liveryOf } from '../../render/rocket/livery.ts';
+import type { Livery } from '../../render/rocket/looks.ts';
 import { doIt, open, useAgency } from '../../state/agencyStore.ts';
 import { refusalText } from '../../text/agency.ts';
 import { rocketRefusal, rocketText as text } from '../../text/rocket.ts';
-import { kg, km, million, price } from '../format.ts';
+import { kg, km, price } from '../format.ts';
 import { MainButton, SideButton } from '../MainButton.tsx';
 import { play } from '../agency/effects.ts';
 import { useCompany } from '../agency/parts.tsx';
 import { enlarged } from '../land/scale.ts';
-import { GOOD_CHANCE, POOR_CHANCE, Says } from '../workshop/pieces.tsx';
+import { Says } from '../workshop/pieces.tsx';
 import { Corner } from '../workshop/WorkshopScreen.tsx';
 import { EnlargeHall, growingHall, InHall } from './Building.tsx';
 import { Climb } from './Climb.tsx';
-import { PartChoices } from './Parts.tsx';
+import { Drawings } from './Drawings.tsx';
+import { Orbit } from './Orbit.tsx';
+import type { SeatsSlot } from './Orbit.tsx';
+import { PartChoices, nextRockets } from './Parts.tsx';
+import { Purposes } from './Purposes.tsx';
+import { Tags } from './Tags.tsx';
+import type { Choice } from './Tags.tsx';
 import { openHall } from './openHall.ts';
+import { useChance, useRocketLook } from './useRocketLook.ts';
 import './rocket.css';
 
 const nothing = () => undefined;
 
-/** The hall where the player builds an own rocket. It opens on the screen `rocket`. */
-export function RocketWorkshop() {
+/** The rocket as the hall shows it, with a load under its shell. */
+const inHall = (plan: RocketPlan, livery: Livery): RocketDesign => {
+  const design = designOf(plan, livery);
+  return design.nose.kind === 'fairing'
+    ? { ...design, nose: { ...design.nose, load: true } }
+    : design;
+};
+
+/**
+ * The hall where the player builds an own rocket. It opens on the screen `rocket`. `seats` is the
+ * place for strangers who want to ride along: it gets the kg that are still free.
+ */
+export function RocketWorkshop({ seats }: { seats?: SeatsSlot }) {
   const [round, setRound] = useState(0);
-  return <Door key={round} onRetry={() => setRound(round + 1)} />;
+  return <Door key={round} seats={seats} onRetry={() => setRound(round + 1)} />;
 }
 
-function Door({ onRetry }: { onRetry: () => void }) {
+function Door({ seats, onRetry }: { seats: SeatsSlot | undefined; onRetry: () => void }) {
   const company = useCompany();
   const [state, setState] = useState<Awaited<ReturnType<typeof openHall>> | null>(null);
   const [failed, setFailed] = useState(false);
@@ -74,7 +96,7 @@ function Door({ onRetry }: { onRetry: () => void }) {
     LandStage.now?.rest(true);
     return () => LandStage.now?.rest(false);
   }, [waiting]);
-  if (state) return <Table {...state} />;
+  if (state) return <Table {...state} seats={seats} />;
   return (
     <div className="rk-opening">
       <output className="title">{failed ? text.failed : text.opening}</output>
@@ -90,17 +112,43 @@ function Door({ onRetry }: { onRetry: () => void }) {
   );
 }
 
-function Table({ stage, hall }: { stage: LandStage; hall: RocketHall }) {
+const isOrbit = (company: Parameters<typeof taskOf>[0], job: string | null) =>
+  ROCKET_GOALS[taskOf(company, job).goal].kind === 'orbit';
+
+/** What the player can open for a part that Toni means. */
+function choiceOf({ look, at }: RocketLook, { stages }: RocketPlan): Choice | null {
+  if (look === null) return null;
+  if (look === 'stage') return 'add';
+  if (look === 'tank' || look === 'engine')
+    return stages.length > 1 ? `stage-${at + 1}` : `${look}-1`;
+  return look;
+}
+
+function Table({
+  stage,
+  hall,
+  seats,
+}: {
+  stage: LandStage;
+  hall: RocketHall;
+  seats: SeatsSlot | undefined;
+}) {
   const company = useCompany();
   const why = useAgency((s) => s.why);
   // No day passes in here, so everything that the rocket depends on stays as it was at the door.
   const [now] = useState(company);
   const [drawing, setDrawing] = useState(() => drawingOf(now, text.names));
   const { name, plan, job } = drawing;
-  const look = useMemo(() => lookAtRocket(now, plan, job), [now, plan, job]);
-  const parts = useMemo(() => rocketParts(now, plan.stages[0]?.width ?? 'slim'), [now, plan]);
+  const { look, sure, task } = useRocketLook(now, plan, job);
   const chance = useChance(now, plan, job, look);
-  const [part, setPart] = useState<PartName | null>(null);
+  const orbit = ROCKET_GOALS[task.goal].kind === 'orbit';
+  const more = useMemo(
+    () => additions(now, plan, task).some(({ key }) => key !== 'fins'),
+    [now, plan, task],
+  );
+  const [part, setPart] = useState<Choice | null>(null);
+  // Nobody has to invent a rocket for an orbit out of nothing.
+  const [papers, setPapers] = useState(() => orbit && !madeForOrbit(plan));
   const { problem, fix, flight } = look;
   const hangar = hangarOf(company);
   // At first Toni only shows where to look. The finished answer comes to whoever has seen a rocket
@@ -108,17 +156,37 @@ function Table({ stage, hall }: { stage: LandStage; hall: RocketHall }) {
   const [tries, setTries] = useState(0);
   const [failedOnce] = useState(() => hangar.reports.some(({ success }) => !success));
   const answers = fix !== null && (failedOnce || tries >= 2);
-  const calls = answers || part === look.look ? null : look.look;
+  const wanted = choiceOf(look, plan);
+  const calls = answers || part === wanted ? null : wanted;
 
   const change = useCallback(
-    (next: RocketPlan, at?: PartName) => {
+    (next: RocketPlan, at?: Choice) => {
       play('grab');
       setDrawing((old) => ({ ...old, plan: next }));
-      if (at) setPart(at);
-      setTries((old) => (lookAtRocket(now, next, job).problem ? old + 1 : 0));
+      const number = Number(/\d+$/.exec(at ?? '')?.[0] ?? 1);
+      // A stage that has just been taken off has no panel any more.
+      if (number > next.stages.length || (at?.startsWith('stage') && next.stages.length === 1))
+        setPart(null);
+      else if (at) setPart(at);
+      else setPart((old) => (old === 'add' || old === 'boosters' ? null : old));
+      setTries((old) => (glanceAtRocket(now, next, task).problem ? old + 1 : 0));
     },
-    [now, job],
+    [now, task],
   );
+  /** A rocket that goes straight up and one for an orbit wait side by side in the drawer. */
+  const drawer = useRef<{ up?: RocketPlan; round?: RocketPlan }>({});
+  const choose = (next: string | null) => {
+    if (next === job) return;
+    play('tap');
+    drawer.current[orbit ? 'round' : 'up'] = plan;
+    const round = isOrbit(now, next);
+    const kept = round === orbit ? plan : drawer.current[round ? 'round' : 'up'];
+    const ready = readyFor(now, kept ?? plan, taskOf(now, next));
+    setDrawing((old) => ({ ...old, job: next, plan: ready }));
+    setTries(0);
+    if (round !== orbit) setPart(null);
+    setPapers(round && !madeForOrbit(ready));
+  };
   // The drawing board keeps everything, also when the player just leaves.
   const fresh = useRef(true);
   const latest = useRef(drawing);
@@ -153,51 +221,69 @@ function Table({ stage, hall }: { stage: LandStage; hall: RocketHall }) {
   const shown = useRef(false);
   useEffect(() => {
     if (shown.current) {
-      hall.show(designOf(plan, livery));
+      hall.show(inHall(plan, livery));
       return undefined;
     }
     // The parts come in when the picture has faded in.
     const timer = setTimeout(() => {
       shown.current = true;
-      hall.show(designOf(plan, livery), 'first');
+      hall.show(inHall(plan, livery), 'first');
     }, 480);
     return () => clearTimeout(timer);
   }, [hall, plan, livery]);
   useEffect(() => {
-    hall.choose(part);
+    const real = (choice: Choice | null): PointName | null => (choice === 'add' ? null : choice);
+    hall.choose(real(part));
     hall.tell({ wished: !plan.fins && (part === 'fins' || problem?.change === 'add-fins') });
-    hall.call(calls);
+    hall.call(real(calls));
   }, [hall, part, plan.fins, problem, calls]);
+  // What the open cards offer is made while the player looks at them.
+  useEffect(() => {
+    const timer = setTimeout(
+      () =>
+        hall.prepare(
+          nextRockets({ company: now, task, plan }, part).map((one) => inHall(one, livery)),
+        ),
+      300,
+    );
+    return () => clearTimeout(timer);
+  }, [hall, now, task, plan, part, livery]);
+  const several = plan.stages.length > 1;
   useEffect(() => {
     hall.tell({
       onSeat: () => play('snap'),
       onPick: (picked) => {
         play('tap');
-        setPart((old) => (old === picked ? null : picked));
+        const next =
+          picked !== null && several && /^(tank|engine)/.test(picked)
+            ? (picked.replace(/^[a-z]+/, 'stage') as PointName)
+            : picked;
+        setPart((old) => (old === next ? null : next));
       },
     });
     return () => hall.tell({ onSeat: nothing, onPick: nothing });
-  }, [hall]);
+  }, [hall, several]);
   useEffect(() => {
     // Escape closes the part first, lets go of the name second, and only then leaves the hall.
     const press = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       const field = event.target instanceof HTMLInputElement ? event.target : null;
-      if (part === null && !field) return;
+      if (part === null && !field && !papers) return;
       event.stopImmediatePropagation();
-      if (part === null) field?.blur();
+      if (papers) setPapers(false);
+      else if (part === null) field?.blur();
       else setPart(null);
     };
     window.addEventListener('keydown', press, true);
     return () => window.removeEventListener('keydown', press, true);
-  }, [part]);
+  }, [part, papers]);
 
   const room = useRef<HTMLDivElement>(null);
   useRoom(room, hall);
   useBeside(room, part, plan);
 
-  const cost = look.numbers.price;
-  const poor = company.money < cost;
+  const { total: cost, advance } = billOf(now, plan, job);
+  const poor = company.money + advance < cost;
   const busy = hangar.rocket;
   const able = look.possible && !poor;
   const { blocked } = look;
@@ -224,10 +310,11 @@ function Table({ stage, hall }: { stage: LandStage; hall: RocketHall }) {
     const others = [...text.names.slice(at), ...text.names.slice(0, at)];
     setDrawing((old) => ({ ...old, name: freshRocketName(others, used) }));
   };
-  const jobs = rocketJobs(now);
-  const { height } = taskOf(now, job);
-  const tooHeavy = problem?.problem === 'hall-too-small';
-  const growing = tooHeavy ? growingHall(company) : null;
+  const { height, payload } = task;
+  const tooHeavyNow = problem?.problem === 'hall-too-small' || problem?.problem === 'pad-too-small';
+  const heavy = tooHeavyNow ? tooHeavy(now, plan, payload) : null;
+  const tooHeavyIn = heavy?.by === 'hall';
+  const growing = tooHeavyIn ? growingHall(company) : null;
   const enlarges = growing !== null && growing.opens === null;
   const FixButton = enlarges && growing.ready ? SideButton : MainButton;
   const Build = problem ? SideButton : MainButton;
@@ -236,8 +323,10 @@ function Table({ stage, hall }: { stage: LandStage; hall: RocketHall }) {
   let mood: 'happy' | 'worried' | 'calm' = 'happy';
   if (why) [says, mood] = [rocketRefusal(why) ?? refusalText(why), 'worried'];
   else if (problem) {
-    says = tooHeavy
-      ? text.says.crane(kg(look.numbers.dryMass), kg(meansOf(now).hall))
+    says = heavy
+      ? tooHeavyIn
+        ? text.says.crane(kg(look.numbers.dryMass), kg(meansOf(now).hall))
+        : text.says.pad(kg(look.numbers.mass), kg(heavy.most))
       : ((answers ? undefined : text.hints[problem.problem]) ??
         text.problems[problem.problem] ??
         '');
@@ -245,7 +334,10 @@ function Table({ stage, hall }: { stage: LandStage; hall: RocketHall }) {
     mood = 'worried';
   } else if (busy) [says, mood] = [text.says.next, 'calm'];
   else if (poor) [says, mood] = [text.short(price(cost), price(company.money)), 'worried'];
-  else if (height > 0) says = text.says.job;
+  else if (orbit) {
+    const free = Math.floor(look.carries) - Math.ceil(payload);
+    says = free >= 1 ? text.says.orbit(kg(free)) : text.says.orbitFull;
+  } else if (height > 0) says = text.says.job;
   else {
     const highest = flight?.highest ?? 0;
     // Whoever has been in space looks further up.
@@ -288,33 +380,7 @@ function Table({ stage, hall }: { stage: LandStage; hall: RocketHall }) {
             </svg>
           </button>
         </div>
-        {jobs.length > 0 ? (
-          <fieldset className="rk-purpose">
-            <legend>{text.purpose}</legend>
-            {[...jobs, null].map((key) => (
-              <Purpose
-                key={key ?? 'test'}
-                name={key === null ? text.test.name : (text.jobs[key]?.name ?? key)}
-                about={
-                  key === null
-                    ? text.test.about
-                    : (text.jobs[key]?.about(km(ROCKET_JOBS[key]?.height ?? 0)) ?? '')
-                }
-                pay={taskOf(now, key).pay}
-                on={job === key}
-                onChoose={() => {
-                  play('tap');
-                  setDrawing((old) => ({ ...old, job: key }));
-                }}
-              />
-            ))}
-          </fieldset>
-        ) : (
-          <p className="rk-only">
-            <b>{text.test.name}</b>
-            <span>{text.test.about}</span>
-          </p>
-        )}
+        <Purposes company={now} job={job} onChoose={choose} />
         <Lift
           value={look.numbers.lift}
           bad={flight?.end === 'broke-up'}
@@ -334,31 +400,68 @@ function Table({ stage, hall }: { stage: LandStage; hall: RocketHall }) {
             <b>{kg(look.numbers.mass)}</b>
           </p>
         </div>
+        {orbit && !papers && (
+          <button
+            type="button"
+            className="rk-quiet"
+            onClick={() => {
+              setPart(null);
+              setPapers(true);
+            }}
+          >
+            {text.drawings.open}
+          </button>
+        )}
       </section>
       <Corner />
-      <Climb
-        peak={flight ? flight.highest : null}
-        fallen={flight?.end === 'tipped-over' || flight?.end === 'no-liftoff'}
-        broken={flight?.end === 'broke-up'}
-        dream={flight !== null && blocked !== null}
-        wanted={height}
-        best={hangar.highest}
-        plan={plan}
-      />
-      <Tags
-        hall={hall}
-        plan={plan}
-        part={part}
-        calls={calls}
-        onChoose={(key) => setPart(part === key ? null : key)}
-      />
-      {part && (
+      {orbit ? (
+        <Orbit
+          plan={plan}
+          task={task}
+          look={look}
+          dream={flight !== null && blocked !== null}
+          seats={seats}
+        />
+      ) : (
+        <Climb
+          peak={flight ? flight.highest : null}
+          fallen={flight?.end === 'tipped-over' || flight?.end === 'no-liftoff'}
+          broken={flight?.end === 'broke-up'}
+          dream={flight !== null && blocked !== null}
+          wanted={height}
+          best={hangar.highest}
+          plan={plan}
+        />
+      )}
+      {!papers && (
+        <Tags
+          hall={hall}
+          plan={plan}
+          more={more}
+          chosen={part}
+          calls={calls}
+          onChoose={(key) => setPart(part === key ? null : key)}
+        />
+      )}
+      {papers && (
+        <Drawings
+          company={now}
+          task={task}
+          onTake={(next) => {
+            setPapers(false);
+            change(next);
+            setTries(0);
+          }}
+          onClose={() => setPapers(false)}
+        />
+      )}
+      {part && !papers && (
         <PartChoices
           key={part}
           company={now}
-          part={part}
+          choice={part}
+          task={task}
           plan={plan}
-          parts={parts}
           onChange={change}
         />
       )}
@@ -369,6 +472,9 @@ function Table({ stage, hall }: { stage: LandStage; hall: RocketHall }) {
           </Says>
           {fix && answers && (
             <FixButton onClick={() => change(fix)}>{fixText(plan, fix)}</FixButton>
+          )}
+          {orbit && problem && !heavy && !fix && sure && !papers && (
+            <SideButton onClick={() => setPapers(true)}>{text.drawings.open}</SideButton>
           )}
           {growing && growing.opens === null && <EnlargeHall {...growing} />}
           {busy ? (
@@ -382,7 +488,7 @@ function Table({ stage, hall }: { stage: LandStage; hall: RocketHall }) {
                   {text.build(price(cost))}
                 </button>
               )}
-              <p>{able ? text.days(buildingDays(now, plan)) : cannot}</p>
+              <p>{able ? text.days(buildingDays(now, plan, job)) : cannot}</p>
             </div>
           )}
         </div>
@@ -401,72 +507,29 @@ function shake(bar: HTMLElement | null): void {
 
 /** What the fixing button does, read from the difference between the two rockets. */
 function fixText(plan: RocketPlan, fix: RocketPlan): string {
-  if (plan.fins !== fix.fins) return text.fix.fins;
+  const words = text.fix;
+  if (plan.stages.length !== fix.stages.length)
+    return plan.stages.length < fix.stages.length ? words.stage : words.lessStage;
+  if (plan.fins !== fix.fins) return words.fins;
   const at = fix.stages.findIndex(
     (one, i) => JSON.stringify(one) !== JSON.stringify(plan.stages[i]),
   );
   const [old, next] = [plan.stages[at], fix.stages[at]];
-  if (!old || !next) return '';
-  if (old.count !== next.count && old.tank !== next.tank) return text.fix.lighter;
-  return old.count === next.count ? text.fix.tank(next.tank) : text.fix.engines(next.count);
-}
-
-const whole = (value: number) => String(Math.round(value * 100));
-
-/** The estimate flies every kind of failure once, so it comes a moment after the click. */
-function useChance(
-  company: Parameters<typeof designChance>[0],
-  plan: RocketPlan,
-  job: string | null,
-  look: RocketLook,
-) {
-  const [range, setRange] = useState<readonly [number, number] | null>(null);
-  const flies = look.flight !== null;
-  useEffect(() => {
-    const timer = setTimeout(
-      () => setRange(flies ? designChance(company, plan, job) : [0, 0]),
-      flies ? 120 : 0,
-    );
-    return () => clearTimeout(timer);
-  }, [company, plan, job, flies]);
-  if (!range) return null;
-  const [low, high] = range;
-  const middle = (low + high) / 2;
-  const { gauges } = text;
-  return {
-    text:
-      high === 0
-        ? gauges.none
-        : low > 0.99
-          ? gauges.certain
-          : gauges.between(whole(low), `${whole(high)} %`),
-    state: middle < POOR_CHANCE ? 'bad' : middle < GOOD_CHANCE ? 'open' : 'good',
-  };
-}
-
-function Purpose({
-  name,
-  about,
-  pay,
-  on,
-  onChoose,
-}: {
-  name: string;
-  about: string;
-  pay: number;
-  on: boolean;
-  onChoose: () => void;
-}) {
-  return (
-    <label>
-      <input type="radio" name="purpose" checked={on} onChange={onChoose} />
-      <span>
-        <b>{name}</b>
-        <small>{about}</small>
-      </span>
-      {pay > 0 && <em>{million(pay)}</em>}
-    </label>
-  );
+  if (!old || !next) {
+    if (plan.nose !== fix.nose) return text.changes['use-fairing'] ?? '';
+    return fix.booster ? words.boosters(fix.booster.count) : words.noBoosters;
+  }
+  const several = plan.stages.length > 1;
+  const said = (change: string) =>
+    several ? words.at(at + 1, change.charAt(0).toLowerCase() + change.slice(1)) : change;
+  if (old.width !== next.width)
+    return said(old.width === 'wide' || next.width === 'slim' ? words.slimmer : words.wider);
+  if (old.engine !== next.engine)
+    return said(words.engine(next.count, text.engines[next.engine] ?? ''));
+  if (old.count !== next.count && old.tank !== next.tank) return words.lighter;
+  if (old.count === next.count)
+    return several ? words.at(at + 1, words.longTank(next.tank)) : words.tank(next.tank);
+  return said(words.engines(next.count));
 }
 
 /**
@@ -489,77 +552,6 @@ function Lift({ value, bad, dream }: { value: number; bad: boolean; dream: boole
         <div style={{ width: `${String(Math.min(1, value / most) * 100)}%` }} />
         <i style={{ left: `${String(100 / most)}%` }} />
       </div>
-    </div>
-  );
-}
-
-/** px from one name to the next. */
-const ROOM_FOR_NAME = 43;
-
-/** The names of the parts stand beside the rocket and follow it. */
-function Tags({
-  hall,
-  plan,
-  part,
-  calls,
-  onChoose,
-}: {
-  hall: RocketHall;
-  plan: RocketPlan;
-  part: PartName | null;
-  /** The part that Toni wants to be looked at. */
-  calls: PartName | null;
-  onChoose: (part: PartName) => void;
-}) {
-  const box = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const said = new Map<string, string>();
-    const follow = () => {
-      const big = enlarged();
-      const places = PART_NAMES.map((key) => hall.screenOf(key));
-      const line = Math.max(...places.map(({ x }) => x)) / big + 22;
-      // Names that would cover each other make room, from the top down.
-      const heights: number[] = [];
-      for (const { y } of places)
-        heights.push(Math.max(y / big, (heights.at(-1) ?? -99) + ROOM_FOR_NAME));
-      PART_NAMES.forEach((key, i) => {
-        const element = box.current?.querySelector<HTMLElement>(`[data-part="${key}"]`);
-        const place = places[i];
-        if (!element || !place) return;
-        const y = heights[i] ?? 0;
-        const next = `translate(${line.toFixed(1)}px, ${y.toFixed(1)}px)`;
-        if (said.get(key) === next) return;
-        said.set(key, next);
-        element.style.transform = next;
-        element.style.setProperty('--lead', `${(line - place.x / big + 4).toFixed(1)}px`);
-      });
-    };
-    hall.tell({ onFrame: follow });
-    return () => hall.tell({ onFrame: nothing });
-  }, [hall]);
-  const one = plan.stages[0];
-  if (!one) return null;
-  const words: Record<PartName, string> = {
-    nose: text.parts.nose,
-    tank: text.tag.tank(one.tank),
-    engine: text.tag.engine(one.count, text.engines[one.engine] ?? ''),
-    fins: plan.fins ? text.parts.fins : text.tag.noFins,
-  };
-  return (
-    <div ref={box} className="rk-tags">
-      {PART_NAMES.map((key) => (
-        <div key={key} data-part={key} data-look={calls === key ? '' : undefined}>
-          <button
-            type="button"
-            aria-pressed={part === key}
-            onClick={() => onChoose(key)}
-            onPointerEnter={() => hall.point(key)}
-            onPointerLeave={() => hall.point(null)}
-          >
-            {words[key]}
-          </button>
-        </div>
-      ))}
     </div>
   );
 }
@@ -589,7 +581,7 @@ function useRoom(room: React.RefObject<HTMLDivElement | null>, hall: RocketHall)
 /** The cards stand as high as the part that they are for, as far as the panels allow. */
 function useBeside(
   room: React.RefObject<HTMLDivElement | null>,
-  part: PartName | null,
+  part: Choice | null,
   plan: RocketPlan,
 ): void {
   const size = plan.stages.map(({ tank }) => tank).join(' ');

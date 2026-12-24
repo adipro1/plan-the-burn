@@ -505,3 +505,19 @@ export function freshRocketName(names: readonly string[], used: ReadonlySet<stri
       if (!used.has(full)) return full;
     }
 }
+
+export const withBoosterCount = (company: Company, plan: RocketPlan, count: 0 | 2 | 4) =>
+  // The kind that is on it stays.
+  count > 0 && plan.booster
+    ? { ...plan, booster: { ...plan.booster, count: count as 2 | 4 } }
+    : withBoosters(plan, count, (technology) => knows(company, technology));
+
+/** Noses for this flight that the agency can use, with the one that is on it. */
+export const noseChoices = (
+  company: Company,
+  plan: RocketPlan,
+  { goal }: Pick<RocketTask, 'goal'>,
+): string[] => {
+  const all = nosesFor(plan, goal, (technology) => knows(company, technology));
+  return all.includes(plan.nose) ? all : [plan.nose, ...all];
+};

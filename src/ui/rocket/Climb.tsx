@@ -3,7 +3,8 @@ import { SPACE } from '../../data/company/rockets.ts';
 import type { RocketPlan } from '../../game/company/rocket/design.ts';
 import { rocketText as text } from '../../text/rocket.ts';
 import { km } from '../format.ts';
-import { RocketDrawing } from './pictures.tsx';
+import { RocketDrawing, RocketPicture } from './pictures.tsx';
+import { STARS } from './stars.ts';
 
 /**
  * The top of the picture, km. Low places get more room, because the first rockets stay there. For
@@ -23,17 +24,6 @@ const MARKS = [
   { height: 11, name: text.up.airliner },
   { height: 400, name: text.up.station },
 ] as const;
-
-/** A number from 0 to 1 that looks like chance and is always the same. */
-const scatter = (seed: number) => {
-  const value = Math.sin(seed * 127.1 + 311.7) * 43758.5453;
-  return value - Math.floor(value);
-};
-const STARS = Array.from({ length: 54 }, (_, i) => ({
-  x: scatter(i) * 100,
-  y: scatter(i + 99) ** 1.3 * 60,
-  r: 0.45 + 0.75 * scatter(i + 222) ** 3,
-}));
 
 /**
  * The way up, from the pad past the clouds into space. The rocket in the picture moves on a spring
@@ -181,18 +171,25 @@ export function Climb({
                 <path d="M0-74L7-57 22-62 15-48 26-40 13-36 14-22 4-30-4-20-8-32-22-30-14-42-24-52-9-54z" />
               </svg>
             ) : (
-              <svg viewBox="-130 -640 260 660" aria-hidden="true">
-                <RocketDrawing
-                  plan={{
-                    ...plan,
-                    stages: plan.stages.map((one) => ({ ...one, tank: Math.min(one.tank, 3) })),
-                  }}
-                />
-              </svg>
+              <Flyer plan={plan} />
             )}
           </div>
         </div>
       </div>
     </section>
+  );
+}
+
+/** A long rocket is drawn a little shorter, so that it can still be seen as one. */
+function Flyer({ plan }: { plan: RocketPlan }) {
+  const short = {
+    ...plan,
+    stages: plan.stages.map((one) => ({ ...one, tank: Math.min(one.tank, 3) })),
+  };
+  if (plan.stages.length > 1 || plan.booster) return <RocketPicture plan={short} />;
+  return (
+    <svg viewBox="-130 -640 260 660" aria-hidden="true">
+      <RocketDrawing plan={short} />
+    </svg>
   );
 }

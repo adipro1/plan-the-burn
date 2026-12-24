@@ -23,6 +23,8 @@ let known: { readonly stage: LandStage; readonly hall: Promise<OpenHall> } | nul
 /** Every part that can be chosen, so that no click has to wait for a new shape. */
 function everything(company: Company): RocketPlan[] {
   const { plan } = drawingOf(company, text.names);
+  // Larger rockets have so many parts that they are made while the player looks at the cards.
+  if (plan.stages.length > 1) return [plan];
   const width = plan.stages[0]?.width ?? 'slim';
   const { engines, noses, lengths } = rocketParts(company, width);
   return [
