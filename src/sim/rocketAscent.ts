@@ -1,5 +1,6 @@
 import { EARTH, STANDARD_GRAVITY } from '../data/bodies.ts';
 import { airDensity } from './ascent.ts';
+import { flowOf } from './rocketEquation.ts';
 
 /**
  * The climb of a rocket that the player has designed: one to four stages, strapped-on boosters,
@@ -26,8 +27,9 @@ export interface RocketStage {
   readonly restarts: number;
   /** The engines can swing to steer. */
   readonly steers: boolean;
-  /** m */
+  /** m, and how far above its lower end the stage has its weight. */
   readonly length: number;
+  readonly middle: number;
 }
 
 export interface RocketBoosters {
@@ -177,12 +179,14 @@ const GAP = 3;
 const FAIRING_HEIGHT = 110;
 /** A round orbit on the way, from which the last stage climbs on, km. */
 const PARKING = 200;
+/** How long it stays there before the long push to a high path, s. */
+const PARKED = 900;
 /** Any lower, and the air pulls it down within a few rounds, km. */
 export const LOWEST_ORBIT = 130;
 /** The clamps let go only of a rocket that really wants to leave. */
 export const LEAST_LIFT = 1.05;
 /** How far a flight without steering leans from the start, out to sea, rad. */
-const RAIL_LEAN = 0.03;
+export const RAIL_LEAN = 0.03;
 /** How far engines swing, rad, and a gust of wind, km/s. */
 const SWING = 0.1;
 const GUST = 0.012;
@@ -213,9 +217,6 @@ export function dragAt(mach: number): number {
 const energyOf = (perigee: number, apogee: number) =>
   -EARTH.mu / (2 * EARTH.radius + perigee + apogee);
 
-const flowOf = (engine: { thrust: number; isp: number }) =>
-  engine.thrust / (engine.isp * STANDARD_GRAVITY);
-
 export interface FlyOptions {
   readonly failures?: readonly RocketFailure[];
   /** Keep the path. Without it only the result counts, and the flight stops as soon as it is known. */
@@ -235,11 +236,17 @@ export function flyRocket(
     goal.polar === true ? 0 : ((2 * Math.PI) / DAY) * Math.cos((goal.latitude * Math.PI) / 180);
   const area = (Math.PI / 4) * body.width ** 2;
 
-  // An orbit higher than the parking orbit takes two burns, if the last stage can start again.
-  const twice = goal.perigee > PARKING + 20 && (stages[last]?.restarts ?? 0) > 0;
-  const aimAltitude = twice ? PARKING : goal.perigee;
+  // If the last stage can start again, a high orbit takes two burns with a quiet time between them.
+  const again = goal.kind === 'orbit' && (stages[last]?.restarts ?? 0) > 0;
+  /** Up along a long path first, and round at its highest point. */
+  const lifts = again && goal.perigee > PARKING + 20;
+  /** Round and low first, and then one long push that throws it far out. */
+  const throws = again && !lifts && goal.apogee > goal.perigee + 1000;
+  const twice = lifts || throws;
+  const aimAltitude = lifts ? PARKING : goal.perigee;
+  const aimApogee = throws ? goal.perigee : goal.apogee;
   const aimRadius = EARTH.radius + aimAltitude;
-  let aimEnergy = energyOf(aimAltitude, goal.apogee);
+  let aimEnergy = energyOf(aimAltitude, aimApogee);
   const finalEnergy = energyOf(goal.perigee, goal.apogee);
   const aimSpeed = Math.sqrt(2 * (aimEnergy + EARTH.mu / aimRadius));
 
@@ -260,8 +267,8 @@ export function flyRocket(
     body.payload +
     (withBoosters && boosters ? boosters.count * (boosters.dryMass + boosters.propellant) : 0);
 
-  let phase: RocketPhase = 'pad';
-  let burn: 'first' | 'second' = 'first';
+  let phase = 'burn' as RocketPhase;
+  let burn = 'first' as 'first' | 'second';
   let started = 0;
   let phaseEnds = Infinity;
   let separated = true;
@@ -284,7 +291,7 @@ export function flyRocket(
   const event = (kind: RocketEventKind) => {
     if (record) events.push({ t, kind, stage });
   };
-  let end: RocketEnd | null = null;
+  let end = null as RocketEnd | null;
   let highest = 0;
   let topSeen = false;
   let peak = 0;
@@ -374,13 +381,21 @@ export function flyRocket(
     const dip = Math.max(0, aimAltitude - 10 - Math.max(now.perigee, -1500));
     return Math.max(0, (aimSpeed - here) * 1000) + second + dip * 0.05;
   };
+  /** m/s of the second burn. A long, weak push also loses a little, because it goes round a bend. */
   const secondBurn = () => {
-    const top = EARTH.radius + goal.apogee;
-    const have = Math.sqrt(2 * (energyOf(aimAltitude, goal.apogee) + EARTH.mu / top));
-    return (Math.sqrt(2 * (finalEnergy + EARTH.mu / top)) - have) * 1000;
+    const place = EARTH.radius + (lifts ? goal.apogee : aimAltitude);
+    const have = Math.sqrt(2 * (energyOf(aimAltitude, aimApogee) + EARTH.mu / place));
+    const clean = (Math.sqrt(2 * (finalEnergy + EARTH.mu / place)) - have) * 1000;
+    const bend = (timeToGo(clean / 1000, mass) * Math.sqrt(EARTH.mu / place)) / place;
+    return clean * (1 + bend ** 2 / 22) + 8;
   };
 
   const startCoast = () => {
+    phase = 'coast';
+    if (throws) {
+      phaseEnds = t + PARKED;
+      return;
+    }
     // The time to the highest point, from Kepler's equation.
     const { r, size, round } = path();
     const climbing = x * vx + y * vy >= 0;
@@ -389,7 +404,6 @@ export function flyRocket(
     const rate = Math.sqrt(EARTH.mu / size ** 3);
     const wait = (climbing ? Math.PI - mean : Math.PI + mean) / rate;
     const half = timeToGo(secondBurn() / 2000, mass);
-    phase = 'coast';
     phaseEnds = t + Math.max(0, wait - half);
   };
 
@@ -409,7 +423,8 @@ export function flyRocket(
       phaseEnds = t + GAP / 2;
       return;
     }
-    if (goal.kind === 'orbit') margin = burn === 'first' ? -shortBy() : -missingAtTop();
+    if (goal.kind === 'orbit')
+      margin = Math.min(-1, burn === 'first' ? -shortBy() : -missingAtTop());
     finishWithoutFuel();
   };
   const missingAtTop = () => {
@@ -434,8 +449,8 @@ export function flyRocket(
   const reached = () => {
     event('cutoff');
     if (burn === 'first') {
-      const again = (stages[stage]?.restarts ?? 0) > 0;
-      if (!again) left[stage] = 0;
+      const restarts = (stages[stage]?.restarts ?? 0) > 0;
+      if (!restarts) left[stage] = 0;
       const ready = reserve(stage, mass);
       const { perigee, apogee } = path();
       const off = Math.max(0, Math.abs(perigee - aimAltitude) - 5) * 4;
@@ -447,7 +462,7 @@ export function flyRocket(
           return;
         }
         burn = 'second';
-        if (again || stage === last) startCoast();
+        if (restarts) startCoast();
         else {
           // This stage has done its work. The next one does the rest, up at the highest point.
           startCoast();
@@ -466,7 +481,7 @@ export function flyRocket(
       return;
     }
     orbit = { perigee, apogee };
-    const low = Math.abs(perigee - goal.perigee) < 25;
+    const low = throws ? perigee > goal.perigee - 25 : Math.abs(perigee - goal.perigee) < 25;
     const high = Math.abs(apogee - goal.apogee) < 25 + 0.03 * goal.apogee;
     end = low && high ? 'orbit' : 'wrong-orbit';
     phase = 'orbit';
@@ -512,7 +527,6 @@ export function flyRocket(
     };
   }
   event('lift-off');
-  phase = 'burn';
 
   while (t < LONGEST) {
     const r = Math.hypot(x, y);
@@ -550,7 +564,6 @@ export function flyRocket(
       event('highest');
       if (goal.kind === 'height') {
         end ??= 'height';
-        margin = highest;
         if (!record) break;
       }
     }
@@ -569,7 +582,7 @@ export function flyRocket(
           happened.push(...open.splice(next, 1));
           event('failure');
           stuck = true;
-          if (goal.kind === 'orbit') margin = -shortBy();
+          if (goal.kind === 'orbit') margin = Math.min(-1, -shortBy());
           finishWithoutFuel();
           delivered = false;
         } else {
@@ -669,7 +682,7 @@ export function flyRocket(
       // Fins turn it into the wind of its own speed. Above the air nothing turns it any more.
       if (speed < 0.03) nose = up + lean;
       else if (density > 1e-5) nose = ahead;
-    } else if (phase === 'burn' && burn === 'second') nose = Math.atan2(vy, vx);
+    } else if (burn === 'second') nose = Math.atan2(vy, vx);
     else if (stage === 0 && !(altitude > 55 && pressure < 1)) {
       if (turning < 0 && speed > TURN_SPEED) turning = t;
       const since = turning < 0 ? 0 : (t - turning) / TURN_TIME;
@@ -696,7 +709,7 @@ export function flyRocket(
       for (let i = 0; i <= last; i++) {
         const one = stages[i];
         if (!one) continue;
-        moment += (one.dryMass + (left[i] ?? 0)) * (below + one.length / 2);
+        moment += (one.dryMass + (left[i] ?? 0)) * (below + one.middle);
         below += one.length;
       }
       if (withBoosters && boosters)
@@ -796,11 +809,16 @@ export function flyRocket(
     go(h);
     let done = false;
     if (phase === 'burn' && goal.kind === 'orbit') {
-      // An orbit's size is set by its energy alone, so the engine stops when that is right.
-      const wanted = burn === 'first' ? aimEnergy : finalEnergy;
-      const after = energy();
+      // An orbit's size is set by its energy alone, so the engine stops when that is right. A long
+      // push out of a low orbit watches the highest point instead.
+      const far = throws && burn === 'second';
+      const wanted = far ? goal.apogee : burn === 'first' ? aimEnergy : finalEnergy;
+      const after = far ? path().apogee : energy();
       if (after >= wanted) {
-        const before = (vx0 * vx0 + vy0 * vy0) / 2 - EARTH.mu / Math.hypot(x0, y0);
+        const [x1, y1, vx1, vy1] = [x, y, vx, vy];
+        [x, y, vx, vy] = [x0, y0, vx0, vy0];
+        const before = far ? path().apogee : energy();
+        [x, y, vx, vy] = [x1, y1, vx1, vy1];
         h *= clamp((wanted - before) / (after - before), 0, 1);
         go(h);
         done = true;
@@ -823,6 +841,8 @@ export function flyRocket(
     }
   }
 
+  // It came down with its engine still running.
+  if (end === 'fell-back' && goal.kind === 'orbit' && margin === 0) margin = -shortBy() - 1000;
   if (end === 'broke-up' || end === 'tipped-over' || end === 'exploded')
     // The search prefers whatever came furthest.
     margin = goal.kind === 'orbit' ? -20000 + t : 0;
@@ -867,92 +887,4 @@ export function flyRocket(
 function airPressure(x: number, y: number, vx: number, vy: number, spin: number): number {
   const speed = Math.hypot(vx + y * spin, vy - x * spin);
   return 500 * airDensity(Math.hypot(x, y) - EARTH.radius) * speed * speed;
-}
-
-/** Leans that rockets of this size use, rad. */
-const LEANS = [0.015, 0.8] as const;
-const GOLD = (Math.sqrt(5) - 1) / 2;
-
-/**
- * Finds the first lean with which the most propellant is left. Too little, and the engines carry
- * their own weight for too long; too much, and the rocket falls back into the air.
- * `near` is a good lean for a similar rocket, which makes the search much shorter.
- */
-export function planLean(
-  body: RocketBody,
-  goal: RocketGoal,
-  near?: number,
-): { readonly lean: number; readonly flight: RocketFlight } {
-  if (goal.kind === 'height') return { lean: RAIL_LEAN, flight: flyRocket(body, goal, RAIL_LEAN) };
-  const tried = new Map<number, RocketFlight>();
-  const go = (lean: number): number => {
-    const known = tried.get(lean);
-    if (known) return known.margin;
-    const flight = flyRocket(body, goal, lean);
-    tried.set(lean, flight);
-    return flight.margin;
-  };
-  let low: number = LEANS[0];
-  let high: number = LEANS[1];
-  if (near !== undefined) [low, high] = [near / 1.35, near * 1.35];
-  else {
-    // A rough look first, because there can be flat places far from the best lean.
-    const rough = [0.02, 0.05, 0.1, 0.17, 0.27, 0.4, 0.6];
-    let best = 0;
-    for (let i = 1; i < rough.length; i++) if (go(rough[i] ?? 0) > go(rough[best] ?? 0)) best = i;
-    low = rough[best - 1] ?? LEANS[0];
-    high = rough[best + 1] ?? LEANS[1];
-  }
-  let a = high - GOLD * (high - low);
-  let b = low + GOLD * (high - low);
-  for (let i = 0; i < (near === undefined ? 6 : 4); i++) {
-    if (go(a) > go(b)) {
-      high = b;
-      b = a;
-      a = high - GOLD * (high - low);
-    } else {
-      low = a;
-      a = b;
-      b = low + GOLD * (high - low);
-    }
-  }
-  let found: [number, RocketFlight] | null = null;
-  for (const one of tried) if (!found || one[1].margin > found[1].margin) found = one;
-  if (!found) throw new Error('No lean was tried.');
-  return { lean: found[0], flight: found[1] };
-}
-
-/**
- * The heaviest payload that still reaches the goal, kg, or 0 if not even a light one does.
- * Each try flies the whole climb, so the answer holds for the flight that follows.
- */
-export function mostPayload(body: RocketBody, goal: RocketGoal): number {
-  const dry = body.stages.at(-1)?.dryMass ?? 0;
-  let lean: number | undefined;
-  const marginAt = (payload: number): number => {
-    const found = planLean({ ...body, payload }, goal, lean);
-    if (found.flight.margin > -4000) lean = found.lean;
-    return found.flight.margin;
-  };
-  let light = Math.max(1, 0.004 * dry);
-  let lightMargin = marginAt(light);
-  if (lightMargin < 0) return 0;
-  let heavy = light;
-  let heavyMargin = lightMargin;
-  // Up until it no longer works.
-  for (let i = 0; i < 24 && heavyMargin >= 0; i++) {
-    light = heavy;
-    lightMargin = heavyMargin;
-    heavy = heavy * 2 + 0.1 * dry;
-    heavyMargin = marginAt(heavy);
-  }
-  for (let i = 0; i < 9 && heavy - light > 0.006 * heavy; i++) {
-    // Half of the way by the straight line between both, half by plain halving.
-    const share = clamp(lightMargin / (lightMargin - Math.max(heavyMargin, -3000)), 0.1, 0.9);
-    const middle = light + share * (heavy - light);
-    const m = marginAt(middle);
-    if (m >= 0) [light, lightMargin] = [middle, m];
-    else [heavy, heavyMargin] = [middle, m];
-  }
-  return light;
 }
