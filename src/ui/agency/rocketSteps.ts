@@ -1,11 +1,11 @@
 import { BUILDINGS, HEADLAND } from '../../data/company/buildings.ts';
 import { FIRST_ROCKET_JOB, type Step } from '../../game/company/guide.ts';
 import { placeBuilding } from '../../game/company/land.ts';
-import { crewPrice, rollOut, saveRocketDraft, taskOf } from '../../game/company/rocket/agency.ts';
+import { crewPrice, saveRocketDraft, taskOf } from '../../game/company/rocket/agency.ts';
 import { hangarOf } from '../../game/company/rocket/hangar.ts';
 import type { Company } from '../../game/company/state.ts';
 import { doIt, open } from '../../state/agencyStore.ts';
-import { launchOwn } from '../../state/ownFlight.ts';
+import { launchOwn, rollOutOwn } from '../../state/ownFlight.ts';
 import { chapterTwoText as text } from '../../text/chapter-two.ts';
 import { million, pay } from '../format.ts';
 
@@ -71,7 +71,7 @@ export function rocketAction(step: Step, company: Company): (() => void) | null 
           step.why === 'job' ? FIRST_ROCKET_JOB : (hangarOf(company).draft?.job ?? null),
         );
     case 'roll-out':
-      return () => void (doIt(rollOut()) && open(null));
+      return () => void rollOutOwn();
     case 'launch':
       return () => {
         open(null);

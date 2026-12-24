@@ -16,7 +16,8 @@ const NEWS_TIME = 10000;
 /** How the guests feel, from what is known about the flight. */
 function moodNow(): FlightMood {
   const { mode, outcome } = useLand.getState();
-  const { launchDay, result } = useAgency.getState();
+  const { launchDay, result, arrival } = useAgency.getState();
+  if (arrival) return null;
   if (mode === 'launch') return 'flying';
   if (mode === 'done') return outcome === 'lost' ? 'shocked' : 'cheering';
   if (result) return result.outcome === 'lost' ? 'shocked' : 'cheering';

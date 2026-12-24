@@ -65,6 +65,8 @@ export interface Hangar {
   orbits: number;
   /** Rocket jobs that have been done, by key. */
   jobs: Record<string, number>;
+  /** The flight whose card the player has not closed yet. Older saves know none. */
+  unread?: number;
 }
 
 export const chapterOf = (company: Company): Chapter => company.chapter ?? 1;

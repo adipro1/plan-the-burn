@@ -17,6 +17,7 @@ import {
   waitNow,
 } from '../game/company/skips.ts';
 import { isIdle, isWaiting, lessonOf } from '../game/company/guide.ts';
+import { unreadReport } from '../game/company/rocket/agency.ts';
 import type { RocketReport } from '../game/company/rocket/hangar.ts';
 import type {
   BuildingKind,
@@ -131,6 +132,8 @@ interface AgencyState {
   after: Company | null;
   result: FlightReport | null;
   own: OwnLaunch | null;
+  /** The agency as it will be when an own rocket stands on its pad. Its way there is shown now. */
+  arrival: Company | null;
 }
 
 export const useAgency = create<AgencyState>()(() => ({
@@ -159,6 +162,7 @@ export const useAgency = create<AgencyState>()(() => ({
   after: null,
   result: null,
   own: null,
+  arrival: null,
 }));
 
 const session = {
@@ -234,13 +238,19 @@ export function playSlot(slot: Slot): boolean {
   const last = company.reports.at(-1);
   const pending = last?.day === company.day && openCase(company, last.craft) !== null;
   const result = pending ? last : null;
+  // And whoever left with the card of an own flight open finds the card again.
+  const report = unreadReport(company);
+  const own: OwnLaunch | null = report && { report, after: company, step: 'result' };
   const known = useAgency.getState();
   // The land that already stands behind the title just goes on.
   const game =
     known.title !== null && JSON.stringify(known.company) === JSON.stringify(company)
       ? known.game
       : known.game + 1;
-  useAgency.setState({ ...nothing(), game, title: null, slot, company, seen, launchDay, result });
+  useAgency.setState({
+    ...nothing(),
+    ...{ game, title: null, slot, company, seen, launchDay, result, own },
+  });
   begin(slot);
   return true;
 }
@@ -512,9 +522,9 @@ export function closeAlert(notice: Notice): void {
 
 /** Opens a screen or closes it. A launch, its result and an empty bank come before all screens. */
 export function open(screen: Screen | null, more: Partial<AgencyState> = {}): void {
-  const { launchDay, after, result, own, company } = useAgency.getState();
+  const { launchDay, after, result, own, arrival, company } = useAgency.getState();
   const busy =
-    launchDay !== null || after !== null || result !== null || own !== null || !!company?.rescue;
+    [launchDay, after, result, own, arrival].some((one) => one !== null) || !!company?.rescue;
   if (busy && (screen !== null || more.placing)) return;
   useAgency.setState({
     screen,
@@ -545,6 +555,7 @@ export function isRunning(state: AgencyState): boolean {
     state.after === null &&
     state.result === null &&
     state.own === null &&
+    state.arrival === null &&
     alertOf(state) === null &&
     useLand.getState().mode === 'land'
   );

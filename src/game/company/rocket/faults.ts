@@ -53,6 +53,12 @@ export function engineLesson(lessons: EngineLessons | undefined): number {
   );
 }
 
+/** Whether the last flight has made this engine better. At its limit there is nothing more to learn. */
+export const learnedInFlight = (lessons: EngineLessons | undefined): boolean =>
+  lessons !== undefined &&
+  lessons.flown > 0 &&
+  engineLesson(lessons) < engineLesson({ ...lessons, flown: lessons.flown - 1 });
+
 /** The same factor that a proven satellite has, for each flight, down to a limit. */
 const PROVEN = { each: 0.6, least: 0.25 } as const;
 const MOST_LIKELY = 0.95;

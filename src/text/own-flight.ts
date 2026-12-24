@@ -46,8 +46,17 @@ const lost: Readonly<Partial<Record<RocketEnd, string>>> = {
   'wrong-orbit': 'It missed its orbit',
 };
 
+/** What is said while the rocket goes to its pad. */
+const road: Readonly<Record<string, string>> = {
+  walk: 'Walking pace. Nobody wants to stay in the hall.',
+  gate: 'Careful at the gate.',
+  raise: 'And up.',
+  stands: 'It stands.',
+};
+
 export const ownFlightText = {
   captions,
+  road,
   problems: rocketText.problems,
   changes,
   height: 'Height',
@@ -65,6 +74,10 @@ export const ownFlightText = {
     lost: (end: RocketEnd) => lost[end] ?? 'Not high enough',
   },
   highest: 'Highest point',
+  /** Under the small line that shows how far up it came. */
+  toSpace: 'The way to space',
+  toJob: 'What the job needs',
+  safer: (engine: string) => `The ${engine} engine is safer now.`,
   record: 'New record',
   /** For a test flight there is no money, and that is fine. */
   test: 'A test flight. It paid in knowledge.',

@@ -1,14 +1,16 @@
-import { useEffect } from 'react';
+import { type CSSProperties, useEffect } from 'react';
 import { ROCKET_JOBS, SPACE } from '../../data/company/rockets.ts';
 import { flightOfReport } from '../../game/company/rocket/agency.ts';
-import type { RocketReport } from '../../game/company/rocket/hangar.ts';
+import { learnedInFlight } from '../../game/company/rocket/faults.ts';
+import { hangarOf, type RocketReport } from '../../game/company/rocket/hangar.ts';
 import { adviceFor } from '../../game/company/rocket/preview.ts';
 import type { LandStage } from '../../render/land/LandStage.ts';
 import { closeOwnResult } from '../../state/ownFlight.ts';
 import { useAgency } from '../../state/agencyStore.ts';
+import { rocketText } from '../../text/rocket.ts';
 import { ownFlightText as text } from '../../text/own-flight.ts';
 import { play } from '../agency/effects.ts';
-import { climbed, million } from '../format.ts';
+import { climbed, climbedOf, million } from '../format.ts';
 import { enlarged } from '../land/scale.ts';
 import { MainButton } from '../MainButton.tsx';
 
@@ -42,11 +44,26 @@ function causeOf(report: RocketReport) {
   return report.highest < wanted ? { problem: 'too-low', change: 'longer-tank' } : null;
 }
 
+/** The height that is still ahead: the one of the job, or space as long as nobody was there. */
+function goalAhead({ job, highest, end }: RocketReport, best: number) {
+  if (end === 'no-liftoff' || end === 'orbit') return null;
+  const height = job === null ? SPACE : (ROCKET_JOBS[job]?.height ?? 0);
+  if (job === null && best >= SPACE) return null;
+  return highest < height ? { height, name: job === null ? text.toSpace : text.toJob } : null;
+}
+
 /** What came of a flight of an own rocket. */
 export function OwnResult({ report, stage }: { report: RocketReport; stage: LandStage }) {
   const { title, good, record } = verdictOf(report);
   const cause = good && report.failures.length === 0 ? null : causeOf(report);
   const { highest, pay, job, end } = report;
+  const company = useAgency((s) => s.company);
+  const hangar = company && hangarOf(company);
+  const goal = goalAhead(report, hangar?.highest ?? 0);
+  // Only what the rules have really counted.
+  const safer = [...new Set(report.plan.stages.map(({ engine }) => engine))].find((engine) =>
+    learnedInFlight(hangar?.engines[engine]),
+  );
   useEffect(() => {
     stage.cover(400 * enlarged(), 0);
     if (!good) return () => stage.cover(0, 0);
@@ -70,6 +87,13 @@ export function OwnResult({ report, stage }: { report: RocketReport; stage: Land
           <span>{text.highest}</span>
           <strong>{climbed(highest)}</strong>
           {record && <em>{text.record}</em>}
+          {goal && (
+            <span className="own-climb">
+              <i style={{ '--way': Math.min(1, highest / goal.height) } as CSSProperties} />
+              <b>{climbedOf(highest, goal.height)}</b>
+              <small>{goal.name}</small>
+            </span>
+          )}
         </p>
       )}
       {cause && (
@@ -89,6 +113,7 @@ export function OwnResult({ report, stage }: { report: RocketReport; stage: Land
       ) : (
         <p className="mt-4 text-muted">{job === null ? text.test : text.unpaid}</p>
       )}
+      {safer && <p className="own-learned">{text.safer(rocketText.engines[safer] ?? safer)}</p>}
       <div className="outcome-buttons">
         <MainButton onClick={leave}>{text.home}</MainButton>
       </div>
@@ -96,7 +121,7 @@ export function OwnResult({ report, stage }: { report: RocketReport; stage: Land
   );
 }
 
-/** The card as soon as the film is over. */
+/** The card as soon as the film is over, or again after loading a game that was left with it. */
 export function OwnOutcome({ stage }: { stage: LandStage }) {
   const own = useAgency((s) => s.own);
   return own?.step === 'result' ? <OwnResult report={own.report} stage={stage} /> : null;

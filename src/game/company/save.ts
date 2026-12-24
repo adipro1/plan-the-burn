@@ -67,7 +67,7 @@ const isPlan = (value: unknown): boolean =>
 
 function isHangar(value: unknown): boolean {
   if (!isRecord(value)) return false;
-  const { draft, rocket, reports, engines, flown, highest, orbits, jobs } = value;
+  const { draft, rocket, reports, engines, flown, highest, orbits, jobs, unread } = value;
   const holds = (one: unknown) => isRecord(one) && isPlan(one['plan']);
   return (
     (draft === null || holds(draft)) &&
@@ -80,7 +80,8 @@ function isHangar(value: unknown): boolean {
     reports.every(holds) &&
     [engines, flown, jobs].every(isRecord) &&
     isNumber(highest) &&
-    isNumber(orbits)
+    isNumber(orbits) &&
+    (unread === undefined || isNumber(unread))
   );
 }
 

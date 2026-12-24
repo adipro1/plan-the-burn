@@ -223,6 +223,7 @@ export const launchRocket = (): Change => (company) => {
   };
   hangar.rocket = null;
   hangar.reports = [...hangar.reports, report].slice(-KEPT_REPORTS);
+  hangar.unread = id;
   hangar.highest = Math.max(hangar.highest, flight.highest);
   if (flight.end === 'orbit') hangar.orbits += 1;
   for (const engine of new Set(plan.stages.map((one) => one.engine))) {
@@ -239,6 +240,18 @@ export const launchRocket = (): Change => (company) => {
   return null;
 };
 
+/** The player has read what came of the last flight. */
+export const readReport = (): Change => (company) => {
+  delete open(company).unread;
+  return null;
+};
+/** The flight whose card was still open, or null. */
+export const unreadReport = (company: Company): RocketReport | null => {
+  const { unread, reports } = hangarOf(company);
+  const last = reports.at(-1);
+  return unread !== undefined && last?.id === unread ? last : null;
+};
+
 /** The same flight once more, with its whole path, for the picture. */
 export const flightOfReport = ({
   plan,
@@ -248,6 +261,16 @@ export const flightOfReport = ({
   failures,
 }: RocketReport): RocketFlight =>
   flyRocket(bodyOf(plan, payload), goalOf(goal), lean, { failures, record: true });
+
+/** Whether this flight was the first of all to reach space. */
+export function firstInSpace(company: Company, report: RocketReport): boolean {
+  const { reports } = hangarOf(company);
+  return (
+    report.highest >= SPACE &&
+    report.record &&
+    reports.every(({ id, highest }) => id === report.id || highest < SPACE)
+  );
+}
 
 export const reachedSpace = (company: Company): boolean => hangarOf(company).highest >= SPACE;
 
