@@ -35,7 +35,7 @@ export class Chute {
     const ends: number[] = [];
     for (let k = 0; k < GORES; k++) {
       const a = (k / GORES) * Math.PI * 2;
-      ends.push(0, 0.35, 0, Math.sin(a) * RADIUS, LINES, Math.cos(a) * RADIUS);
+      ends.push(0, 0.04, 0, Math.sin(a) * RADIUS, LINES, Math.cos(a) * RADIUS);
     }
     const lines = new BufferGeometry();
     lines.setAttribute('position', new BufferAttribute(new Float32Array(ends), 3));
@@ -73,7 +73,7 @@ export class Chute {
     const full = open * open * (3 - 2 * open) + 0.2 * Math.exp(-since * 1.6) * Math.sin(since * 7);
     const wide = 0.1 + 0.9 * Math.max(0, full);
     this.#air.scale.set(wide, 1.25 - 0.25 * open, wide);
-    this.#air.position.y = 0;
+    this.#air.position.set(0, 0, 0);
     this.#air.rotation.set(
       0.07 * Math.sin(time * 1.3),
       0.12 * Math.sin(time * 0.4),
@@ -82,10 +82,14 @@ export class Chute {
     this.#ring.visible = wet > 0;
     if (wet <= 0) return;
     // On the water the cloth sinks down beside the nose and spreads out.
-    const fallen = Math.min(1, wet / 2.2);
-    this.#air.rotation.z = 1.35 * fallen * fallen;
-    this.#air.scale.y = 1 - 0.75 * fallen * fallen;
-    this.#air.position.y = 0.25 * fallen;
+    const fallen = Math.min(1, wet / 2.4) ** 1.6;
+    this.#air.scale.set(1 + 0.12 * fallen, 1 - 0.94 * fallen, 1 + 0.12 * fallen);
+    this.#air.position.set(-3.4 * fallen, 0.12 * fallen, -1.7 * fallen);
+    this.#air.rotation.set(
+      0.05 * Math.sin(time * 1.4) * fallen,
+      0.3,
+      0.05 * Math.sin(time * 1.1) * fallen,
+    );
     this.#ring.scale.setScalar(0.6 + 3.1 * wet);
     this.#ring.position.y = 0.16 - this.group.position.y;
     this.#ring.material.opacity = 0.5 * Math.exp(-wet * 1.1);

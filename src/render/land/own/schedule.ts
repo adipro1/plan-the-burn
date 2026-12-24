@@ -241,7 +241,7 @@ export function ownFilm(flight: RocketFlight): OwnFilm {
   );
   const falls = Math.max(peak + around, opens - 1);
   if (falls > peak + around + 3)
-    add('fall', 2.8, peak + around, falls, heightAt(flight, peak + around) > 14, 0.3);
+    add('fall', 2.8, peak + around, falls, heightAt(flight, peak + around) > 24, 0.3);
   add('chute', 4.2, opens - 0.8, opens + 3.4);
   add('splash', 5.2, opens + 3.4, opens + 8.6);
   return done({ cutoff, spaceAt, opens });

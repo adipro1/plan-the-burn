@@ -36,7 +36,7 @@ import { type OwnFilm, type OwnMoment, momentAt, ownFilm, skipTo, touchesAt } fr
 /** Where the nose comes down: open water with nothing but the horizon behind it, m. */
 const SEA = new Vector3(3500, 0, -4600);
 /** The longest trail, and how many of its balls are seen at once. */
-const TRAIL = 3200;
+const TRAIL = 5200;
 const TRAIL_SEEN = 250;
 const STEAM = 170;
 const SPRAY = 34;
@@ -89,6 +89,9 @@ export class Film {
   #flight: RocketFlight | null = null;
   #goal: RocketGoal | null = null;
   #parts: Part[] = [];
+  /** Where the nose begins, and how long it is, m. */
+  #topAt = 0;
+  #topLong = 1;
   #rocket: RocketModel | null = null;
   film: OwnFilm | null = null;
   /** Trail and steam: where and when each ball was left behind. */
@@ -199,6 +202,8 @@ export class Film {
       number: Number(/\d+/.exec(piece.key)?.[0] ?? 1) - 1,
       shell: piece.key === 'fairing-a' ? 1 : piece.key === 'fairing-b' ? -1 : 0,
     }));
+    this.#topAt = this.#parts.find(({ kind }) => kind === 'top')?.piece.home.y ?? 0;
+    this.#topLong = long - this.#topAt;
     const { samples } = flight;
     const [a, b] = [samples.at(-6), samples.at(-1)];
     this.#turning =
@@ -292,6 +297,7 @@ export class Film {
     const goal = this.#goal;
     if (!film || !flight || !goal) return;
     const until = Math.min(film.cutoff, film.lossAt, flight.time);
+    const top = 24000;
     const random = createRandom(41);
     const wide = this.#pad.wide / 0.6;
     let [x, y, count, owed] = [0, 0, 0, 0];
@@ -299,8 +305,9 @@ export class Film {
     for (let t = 0; t <= until && count < TRAIL; t += 0.02) {
       const { altitude, downrange } = this.#state(t);
       const [px, py] = [downrange * (EARTH.radius + altitude) * 1000, altitude * 1000];
+      if (py > top) break;
       if (first) [x, y, first] = [px, py, false];
-      const gap = (0.62 + Math.min(py, 16000) * 0.0042) * wide;
+      const gap = (0.62 + Math.min(py, 14000) * 0.0006) * wide;
       const [dx, dy] = [px - x, py - y];
       const way = Math.hypot(dx, dy);
       owed += way;
@@ -447,18 +454,28 @@ export class Film {
     const far = this.#atSea && (beat.key === 'impact' || beat.key === 'loss');
     if (space) seen.at.set(0, 0, 0);
     else if (down) this.#sink(moment, seen.at);
+    else if (beat.key === 'fall') seen.at.set(SEA.x, moment.altitude * 1000, SEA.z);
     else this.#place(state, seen.at, t, far);
-    seen.nose.set(Math.sin(state.lean), Math.cos(state.lean), 0);
+    const alone = beat.key === 'fall' && this.#parts.length > 1;
+    if (alone) {
+      // Without its engine the light nose turns into the wind.
+      const later = this.#state(Math.max(0, t) + 0.5);
+      seen.lean = Math.atan2(
+        (later.downrange - state.downrange) * EARTH.radius,
+        later.altitude - state.altitude,
+      );
+    }
+    seen.nose.set(Math.sin(seen.lean), Math.cos(seen.lean), 0);
     seen.middle.copy(seen.at);
-    if (!down) seen.middle.addScaledVector(seen.nose, seen.long * 0.5);
+    if (alone) seen.middle.addScaledVector(seen.nose, this.#topLong * 0.5);
+    else if (!down) seen.middle.addScaledVector(seen.nose, seen.long * 0.5);
 
     // The rocket and what has come off it.
     const front = space || along;
     const home = front ? this.#front : this.#world.scene;
     if (this.#body.parent !== home) home.add(this.#body);
     this.#body.position.copy(seen.at);
-    this.#body.rotation.set(0, 0, -state.lean);
-    if (down) this.#body.rotation.set(0, 0, 0);
+    this.#body.rotation.set(0, 0, down ? 0 : -seen.lean);
     this.#dress(moment, state, down, lost);
     seen.power = this.#burn(moment, state, time, lost, front);
     this.#lose(gl, lost, camera, space);
@@ -531,6 +548,11 @@ export class Film {
         group.visible = flies && upper;
         continue;
       }
+      if (beat.key === 'fall' && flight.end !== 'orbit') {
+        group.visible = upper;
+        if (upper) group.position.set(0, home.y - this.#topAt, 0);
+        continue;
+      }
       group.visible = true;
       if (upper) {
         group.position.y += 0.34 * apart;
@@ -563,9 +585,8 @@ export class Film {
     if (flies) {
       this.#body.position.copy(nose.at).multiplyScalar(this.#small).add(this.#blast.group.position);
       this.#body.quaternion.copy(nose.turn);
-      const lowest = this.#parts.find(({ kind }) => kind === 'top')?.piece.home.y ?? 0;
       for (const { piece, kind } of this.#parts)
-        if (kind === 'top') piece.group.position.y -= lowest;
+        if (kind === 'top') piece.group.position.y -= this.#topAt;
     }
   }
 
@@ -618,7 +639,7 @@ export class Film {
       set(
         glare,
         'power',
-        power * (1.25 - Math.min(1, thin * 1.25)) * (0.94 + 0.06 * Math.sin(time * 47)),
+        power * (0.62 - 0.5 * Math.min(1, thin * 1.25)) * (0.94 + 0.06 * Math.sin(time * 47)),
       );
       set(glare, 'size', 7.5 * (this.#pad.wide / 0.6));
       set(glare, 'least', 0.012);
@@ -668,35 +689,44 @@ export class Film {
       let [low, high] = [0, this.#trails];
       while (low < high) {
         const half = (low + high) >> 1;
-        if ((this.#trail[half * 5 + 2] ?? 0) <= t - 0.05) low = half + 1;
+        if ((this.#trail[half * 5 + 2] ?? 0) <= t) low = half + 1;
         else high = half;
       }
-      const thin = (y: number) => Math.exp(-Math.max(y - 9000, 0) / 7000);
-      for (let i = low - 1, k = 0; i >= 0 && k < TRAIL_SEEN; i--, k++) {
+      const [ax, ay] = [this.#seen.at.x - foot.x, this.#seen.at.y - foot.y];
+      const fire = 4.4 * wide;
+      // Close by every ball is there. Further away one large ball stands for several.
+      for (let i = low - 1, k = 0; i >= 0; k++) {
+        const past = low - 1 - i;
+        const step = past < 110 ? 1 : past < 380 ? 3 : past < 1300 ? 9 : 27;
+        if (k >= TRAIL_SEEN) break;
         const puff = next();
         if (!puff) break;
         const at = i * 5;
         const x = this.#trail[at] ?? 0;
         const y = this.#trail[at + 1] ?? 0;
         const then = this.#trail[at + 2] ?? 0;
-        const gap = this.#trail[at + 3] ?? 1;
+        const gap = (this.#trail[at + 3] ?? 1) * step;
         const own = this.#trail[at + 4] ?? 0;
         const age = t - then;
         const s = 1 - Math.exp(-age / 2.6);
+        const away = Math.hypot(ax - x, ay - y) - fire;
         puff.x = foot.x + x + 1.1 * age * (0.5 + own);
         puff.y = foot.y + y - 0.9 * wide - 2.2 * s;
         puff.z = foot.z + (own - 0.5) * 2.4 * s;
-        puff.size = 0.34 * wide + gap * (0.32 + 0.5 * s) + 1.5 * wide * s + age * 0.12;
+        puff.size = 0.34 * wide + gap * (0.5 + 0.2 * s) + 1.5 * wide * s + age * 0.12;
         puff.turn = own * 6.3 + age * 0.2 * (own - 0.5);
         puff.cell = i % 4;
         puff.cover =
-          0.6 *
-          thin(y) *
-          Math.min(1, age * 7) *
-          Math.min(1, (TRAIL_SEEN - k) / 50) *
+          0.62 *
+          Math.exp(-Math.max(y - 9000, 0) / 6000) *
+          smooth(0, 5 * wide, away) *
+          Math.min(1, (TRAIL_SEEN - k) / 40) *
           Math.exp(-age / 60);
-        puff.heat = 0.5 * Math.exp(-age * 5);
+        puff.heat = 0.5 * Math.exp(-Math.max(0, away) / 5);
         puff.soot = 0.04;
+        // Always the same balls stand for the others, so nothing flickers.
+        i = Math.floor((i - 1) / step) * step;
+        if (i <= 0) break;
       }
       if (altitude < 3)
         for (let i = 0; i < STEAM; i++) {

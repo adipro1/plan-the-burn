@@ -360,7 +360,7 @@ function lights(kit: Kit): void {
   for (const [x, z] of [
     [-22, -16],
     [22, -17.5],
-    [-9, 16.6],
+    [10, 17],
     [22, 14],
   ] as const) {
     const turn = Math.atan2(STAND.x - x, STAND.z - z);
@@ -602,7 +602,7 @@ function strip(
   for (let i = 0; i < steps; i++)
     for (let k = 0; k < across; k++) {
       const [a, b, c, d] = [rows[i]?.[k], rows[i]?.[k + 1], rows[i + 1]?.[k + 1], rows[i + 1]?.[k]];
-      if (a && b && c && d) places.push(...a, ...c, ...b, ...a, ...d, ...c);
+      if (a && b && c && d) places.push(...a, ...b, ...c, ...a, ...c, ...d);
     }
   const shape = new BufferGeometry();
   shape.setAttribute('position', new BufferAttribute(new Float32Array(places), 3));

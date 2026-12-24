@@ -685,7 +685,7 @@ export class LandStage {
       const near = this.#ownRocket !== null;
       return view(
         [x + 1, y + (own && near ? own.heart : 4), z - 2],
-        near ? 46 : 74,
+        near ? 31 : 70,
         -0.42,
         0.17,
         38,

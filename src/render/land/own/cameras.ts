@@ -57,9 +57,9 @@ export function aimAt(key: BeatKey, camera: PerspectiveCamera, seen: Seen): void
   switch (key) {
     case 'count':
       // From beside the shelter: the rocket, its tower, and the sea behind.
-      EYE.set(foot.x - mix(15.5, 14, s), foot.y - 1.2, foot.z + mix(17.5, 16, s));
-      LOOK.set(foot.x - 0.6, foot.y + 2.6 + (long - 5) * 0.4, foot.z);
-      put(camera, 38 * Math.min(1.4, big ** 0.5));
+      EYE.set(foot.x - mix(15.5, 13.6, s), foot.y - 0.6, foot.z + mix(17.5, 15.4, s));
+      LOOK.set(foot.x - 1, foot.y + 2 + (long - 5) * 0.4, foot.z);
+      put(camera, 30 * Math.min(1.5, big ** 0.6));
       return;
     case 'ignite': {
       // Low over the trench, where the fire comes out.
@@ -69,23 +69,27 @@ export function aimAt(key: BeatKey, camera: PerspectiveCamera, seen: Seen): void
       return;
     }
     case 'away': {
-      // Far enough away to see it leave the tower, and then it gets small quickly.
-      EYE.set(foot.x + 27 * big, foot.y - 1.3, foot.z + 36 * big);
-      LOOK.copy(middle);
-      LOOK.y = Math.max(LOOK.y, foot.y + 4);
-      const high = Math.max(1, middle.y - foot.y);
-      put(camera, Math.max(9, 26 - high * 0.05), 0.0012 * power, time);
+      // From the meadow beside the pad: it leaves the tower and gets small quickly.
+      EYE.set(foot.x + 62 * big, foot.y - 1.6, foot.z + 80 * big);
+      const fov = mix(37, 13, s);
+      const far = EYE.distanceTo(middle);
+      // The rocket flies into the upper part of the picture, and its trail hangs below it.
+      LOOK.copy(middle).y = Math.max(
+        foot.y + 8,
+        middle.y - far * Math.tan((fov * Math.PI) / 360) * 0.72,
+      );
+      put(camera, fov, 0.0009 * power, time);
       return;
     }
     case 'beside':
       // The camera flies along above it, and the land falls away below.
-      fly(seen, mix(2.6, 3.4, s), mix(-0.55, -0.15, s), mix(0.5, 0.78, s));
-      LOOK.y -= long * 0.35;
+      fly(seen, mix(3.9, 4.9, s), Math.PI + mix(0.75, 0.3, s), mix(0.42, 0.56, s));
+      LOOK.y -= long * 0.95;
       put(camera, 46, 0.0012 * power, time);
       return;
     case 'climb':
-      fly(seen, mix(2.5, 3.6, s), mix(0.75, 1.25, s), mix(-0.02, 0.3, s));
-      LOOK.y -= long * 0.3;
+      fly(seen, mix(3.1, 4.4, s), mix(0.5, 1, s), mix(0.3, 0.04, s));
+      LOOK.y -= long * mix(0.85, 0.35, s);
       put(camera, 44, 0.0014 * power, time);
       return;
     case 'cough':
@@ -129,7 +133,7 @@ export function aimAt(key: BeatKey, camera: PerspectiveCamera, seen: Seen): void
       put(camera, 44, 0.0015 * s, time);
       return;
     case 'chute':
-      LOOK.copy(at).y += 2.1;
+      LOOK.copy(at).y += 1.3;
       EYE.copy(LOOK).add(OFF.set(mix(-8, -10.5, s), mix(-1.2, -2.4, s), mix(10, 12.5, s)));
       put(camera, 42);
       return;
