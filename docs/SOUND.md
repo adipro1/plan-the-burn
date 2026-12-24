@@ -1,8 +1,9 @@
 # Sound
 
 A small agency by the sea, played by real things: a felt piano, a guitar, a harp, wood, metal, coins,
-and one very loud rocket. Everything is a recording. The only sounds made by a computer are the ones
-that computers make in reality: the beep of the radio, the signal of a satellite, the alarm.
+and one very loud rocket. Everything is a recording, with two exceptions: the sounds
+that computers make in reality (the beep of the radio, the signal of a satellite, the alarm), and the push of
+air pressure under each snap of the engines.
 
 ## Direction
 
@@ -65,6 +66,9 @@ At the default volume, measured in the running game. Loudness is momentary (0.4 
 | Stings                                | -22 to -17                                       |
 | Workshop bench at full lever          | -24 to -20                                       |
 | Launch, close                         | -17 to -14, skewness above 0.3, kurtosis above 2 |
+| Pushes over the roar, median fall     | 0.4 ms or more, in every 4 s                     |
+| The tune of a piece                   | 1 to 3 dB above the loudest player around it     |
+| A click and its sound                 | the body of the sound within 60 ms               |
 | Launch, from the land                 | -22 to -17                                       |
 | Explosion                             | -12 to -9, the loudest of all                    |
 | Result pages                          | -40 to -32, never silent                         |
@@ -77,6 +81,7 @@ The recordings are not in this repository (about 5 GB). With them under `SAMPLES
 ```
 python3 scripts/audio/music.py           # every piece, or name some
 python3 scripts/audio/effects.py         # the groups, and src/ui/audio/sounds.ts
+python3 scripts/audio/balance.py         # is the tune louder than the players around it?
 python3 scripts/audio/measure.py --loop --sheet out.png file.wav
 ffmpeg -i day.wav -ar 32000 -c:a libmp3lame -abr 1 -b:a 56k public/audio/music/day.mp3
 ```
@@ -114,7 +119,9 @@ The Space Shuttle, STS-132, 14 May 2010, recorded by NASA (public domain, from
 83.2 to 93.6 s are used: there nobody speaks and the camera was not overdriven. Earlier seconds are clipped, and
 the script refuses windows that are flatter than noise. The close roar is a big fire, a furnace, a gas torch and
 a jet with the Shuttle on top, all from the lists here. The crackle is made of single snaps, each cut from the
-first milliseconds of a real bang (fireworks, explosions, thunder).
+first milliseconds of a real bang (fireworks, explosions, thunder). Under each one lies a calculated push of
+pressure that rises in 0.1 to 0.3 ms and falls over 2 to 6 ms, because our recordings of bangs have lost it and
+sounded like a bonfire. The push of the Shuttle falls in 0.4 to 0.9 ms (median above the roar), ours in 0.9.
 
 ### Recordings from Freesound, all CC0
 
@@ -185,8 +192,8 @@ first milliseconds of a real bang (fireworks, explosions, thunder).
 | 202 More Sound Effects                             | OwlishMedia | <https://opengameart.org/content/202-more-sound-effects>                          | Plastic_01.wav, Plastic_02.wav, Plastic_04.wav, Plastic_05.wav, Plastic_11.wav, Plastic_20.wav, Stationery_04.wav, Stationery_07.wav, Velcro_01.wav, Velcro_02.wav, Velcro_03.wav                                                                                                                                                                                                                                                                                                                                                                                                               |
 | 54 Casino sound effects (cards, dice, chips)       | Kenney      | <https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips>        | card-slide-1.ogg, card-slide-3.ogg, card-slide-4.ogg, card-slide-5.ogg, card-slide-6.ogg, card-slide-7.ogg, chips-stack-1.ogg, chips-stack-3.ogg, chips-stack-5.ogg                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | Impact Sounds                                      | Kenney      | <https://kenney.nl/assets/impact-sounds>                                          | impactGeneric_light_000.ogg, impactGeneric_light_001.ogg, impactGeneric_light_002.ogg, impactGeneric_light_003.ogg, impactGeneric_light_004.ogg, impactPlank_medium_001.ogg, impactPlank_medium_002.ogg, impactPlank_medium_003.ogg, impactPlate_heavy_001.ogg, impactPlate_heavy_003.ogg, impactPlate_heavy_004.ogg, impactPlate_light_000.ogg, impactPlate_light_002.ogg, impactPlate_light_003.ogg, impactSoft_heavy_000.ogg, impactSoft_heavy_001.ogg, impactSoft_heavy_002.ogg, impactSoft_medium_000.ogg, impactSoft_medium_001.ogg, impactSoft_medium_002.ogg, impactSoft_medium_003.ogg |
-| Interface Sounds                                   | Kenney      | <https://opengameart.org/content/interface-sounds>                                | tick_001.ogg, tick_002.ogg, tick_004.ogg                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| 50 RPG sound effects                               | Kenney      | <https://opengameart.org/content/50-rpg-sound-effects>                            | bookFlip1.ogg, bookPlace1.ogg, bookPlace2.ogg, bookPlace3.ogg                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| Interface Sounds                                   | Kenney      | <https://opengameart.org/content/interface-sounds>                                | tick_001.ogg, tick_002.ogg                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| 50 RPG sound effects                               | Kenney      | <https://opengameart.org/content/50-rpg-sound-effects>                            | bookFlip1.ogg, bookPlace1.ogg, bookPlace2.ogg, bookPlace3.ogg, handleCoins2.ogg                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | 51 UI sound effects (buttons, switches and clicks) | Kenney      | <https://opengameart.org/content/51-ui-sound-effects-buttons-switches-and-clicks> | switch15.wav, switch16.wav, switch17.wav, switch18.wav, switch21.wav, switch22.wav, switch23.wav, switch25.wav                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | Metal Interactions                                 | qubodup     | <https://opengameart.org/content/metal-interactions>                              | metal_button_press1.wav, metal_button_press2.wav, metal_interaction1.wav, metal_interaction2.wav                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | 100 CC0 SFX                                        | rubberduck  | <https://opengameart.org/content/100-cc0-sfx>                                     | metal_01.ogg, metal_02.ogg, metal_03.ogg, metal_06.ogg, metal_07.ogg                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |

@@ -36,7 +36,7 @@ export function createAround() {
         // The guests talk for a while, and then they look at the sea again.
         talking = !talking;
         nextTalk = now + (talking ? 10 + 10 * Math.random() : 20 + 20 * Math.random());
-        if (murmur) follow(murmur.gain, crowd && talking ? 0.05 + 0.03 * Math.random() : 0, 1.8);
+        if (murmur) follow(murmur.gain, crowd && talking ? 0.13 + 0.04 * Math.random() : 0, 1.8);
       }
       if (murmur && !crowd) follow(murmur.gain, 0, 1);
 

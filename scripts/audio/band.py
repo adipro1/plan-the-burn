@@ -36,6 +36,7 @@ class Piece:
         self.seconds = self.at(beats) + tail
         self.tracks, self.written = {}, []
         self.pedals = [0.0]
+        self.rides, self.stems = {}, {}
 
     def at(self, beat):
         if self.swing:
@@ -87,6 +88,10 @@ class Piece:
                 when = self.at(start + turn * length + on) + self.rng.normal(0, loose)
                 lane.add(drum.hit(velocity), max(0, when), gain=gain, pan=pan)
 
+    def ride(self, track, start, end, db, ease=2.0):
+        """A hand on the fader: a track is louder or softer between two beats, and moves there gently."""
+        self.rides.setdefault(track, []).append((self.at(max(0, start - ease)), self.at(start), self.at(end), self.at(end + ease), db))
+
     def mix(self, plan, room=None, master=None):
         """plan: track name to (level in dB, share of reverb, what is done to its sound).
 
@@ -97,8 +102,12 @@ class Piece:
             gain, share, shape = plan[name]
             x = shape(lane.x) if shape else lane.x
             x = x * 10 ** ((gain - 20 - playing(x)) / 20)
+            t = np.arange(len(x)) / SR
+            for a, b, c, d, db in self.rides.get(name, ()):
+                x = x * 10 ** (np.interp(t, [a, b, c, d], [db if b == 0 else 0, db, db, 0]) / 20)[:, None]
             dry += x
             send += x * share
+            self.stems[name] = x
         wet = reverb(send, 1.0, **(room or {}))
         return dry + wet
 
