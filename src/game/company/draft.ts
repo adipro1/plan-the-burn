@@ -1,6 +1,9 @@
 import { BODIES } from '../../data/company/bodies.ts';
 import { PARTS } from '../../data/company/parts.ts';
-import { check, needsOf, sameDesign } from './design.ts';
+import { EXTRAS, spotsFor, startingPoint, wantedFor } from './answers.ts';
+import { legOf } from './contracts.ts';
+import { needsFor, needsOf, sameDesign, works } from './design.ts';
+import type { Needs } from './design.ts';
 import type { Change } from './engine.ts';
 import { cannotBuy, SUPPLIERS } from './shop.ts';
 import type { Company, Contract, Craft, Design, Draft, Supplier } from './state.ts';
@@ -9,7 +12,7 @@ const EMPTY: Draft = { body: 'small-satellite', parts: {}, suppliers: {} };
 
 /** Everything in it can be bought and does the job. */
 const fits = (company: Company, contract: Contract, design: Design): boolean =>
-  check(design, needsOf(contract.mission), company).problems.length === 0;
+  works(design, needsFor(contract, legOf(company, contract)), company);
 
 const missionOf = (company: Company, craft: Craft): string | undefined =>
   company.contracts.find((one) => one.id === craft.contract)?.mission;
@@ -33,7 +36,9 @@ export function builtBefore(company: Company, contract: Contract): Design | null
 export function draftOf(company: Company, contract: Contract): Draft {
   const kept = clean(company.drafts?.[String(contract.id)]);
   if (kept) return kept;
-  const known = builtBefore(company, contract);
+  const needs = needsFor(contract, legOf(company, contract));
+  // Where the last satellite is not good enough, it is still the place to start from.
+  const known = builtBefore(company, contract) ?? startingPoint(company, contract.mission, needs);
   return known ? { body: known.body, parts: { ...known.parts }, suppliers: {} } : EMPTY;
 }
 
@@ -94,26 +99,17 @@ export const withSupplier = (draft: Draft, spot: string, supplier: Supplier): Dr
 });
 
 /** Everything that the player can choose for a job today, by the spot it belongs to. */
-export function choicesFor(company: Company, mission: string, draft: Draft) {
-  const needs = needsOf(mission);
-  const wanted: readonly string[] = [
-    'radio',
-    'battery',
-    'panel',
-    ...needs.functions,
-    ...(needs.deltaV > 0 ? ['engine', 'tank'] : []),
-  ];
+export function choicesFor(company: Company, mission: string | Needs, draft: Draft) {
+  const wanted = wantedFor(typeof mission === 'string' ? needsOf(mission) : mission);
   // These make every satellite a little safer, whatever its job is.
-  const extras = ['computer', 'guidance', 'cover'];
-  const spots = Object.entries(BODIES[draft.body]?.spots ?? {}).filter(
-    ([spot]) => spot !== 'instrument-2',
-  );
-  const list = [...new Set(wanted), ...extras].flatMap((wish) => {
-    const spot = spots.find(([, { accepts }]) => (accepts as readonly string[]).includes(wish));
-    if (!spot) return [];
+  const kinds = [...wanted, ...EXTRAS.filter((one) => !wanted.includes(one))];
+  const spots = spotsFor(draft.body, kinds);
+  const list = kinds.flatMap((wish) => {
+    const spot = spots.get(wish);
+    if (spot === undefined) return [];
     return Object.entries(PARTS)
       .filter(([key, part]) => part.function === wish && cannotBuy(company, key) === null)
-      .map(([key]) => ({ spot: spot[0], key, needed: wanted.includes(wish) }));
+      .map(([key]) => ({ spot, key, needed: wanted.includes(wish) }));
   });
   const bodies = Object.keys(BODIES).filter((key) => cannotBuy(company, key) === null);
   return bodies.length < 2

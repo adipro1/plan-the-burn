@@ -3,7 +3,7 @@ import { BUILDINGS } from '../data/company/buildings.ts';
 import { flyNext, nextFlight, play, startCompany } from '../game/company/company.ts';
 import { act } from '../game/company/engine.ts';
 import type { Change } from '../game/company/engine.ts';
-import { answerTrouble, prepareFlight } from '../game/company/flightPlan.ts';
+import { answerTrouble, openCase, prepareFlight } from '../game/company/flightPlan.ts';
 import { writeSave } from '../game/company/save.ts';
 import { lessonOf, nextStep } from '../game/company/guide.ts';
 import type {
@@ -29,7 +29,16 @@ import {
 } from './slots.ts';
 
 export type Screen =
-  'jobs' | 'craft' | 'people' | 'research' | 'store' | 'money' | 'settings' | 'build';
+  | 'jobs'
+  | 'craft'
+  | 'people'
+  | 'research'
+  | 'store'
+  | 'money'
+  | 'settings'
+  | 'build'
+  | 'extras'
+  | 'wall';
 export type Speed = 4 | 12;
 /** Days a second while the first satellite is made, so that nobody has to wait long for it. */
 const LESSON_SPEED = 7;
@@ -59,6 +68,8 @@ interface AgencyState {
   seen: number;
   speed: Speed;
   running: boolean;
+  /** The player has stopped the clock. Then only the player starts it again. */
+  held: boolean;
   screen: Screen | null;
   /** The plot that the build screen is about. */
   plot: number | null;
@@ -86,6 +97,7 @@ export const useAgency = create<AgencyState>()(() => ({
   seen: 0,
   speed: 4,
   running: false,
+  held: false,
   screen: null,
   plot: null,
   placing: null,
@@ -166,13 +178,17 @@ export function playSlot(slot: Slot): boolean {
   const flight = nextFlight(company);
   // Whoever left on the evening before a launch comes back to it.
   const launchDay = flight && company.day + 1 >= flight.day ? flight.craft : null;
+  // Whoever left before the cause of a loss was found still finds the clues on the table.
+  const last = company.reports.at(-1);
+  const pending = last?.day === company.day && openCase(company, last.craft) !== null;
+  const result = pending ? last : null;
   const known = useAgency.getState();
   // The land that already stands behind the title just goes on.
   const game =
     known.title !== null && JSON.stringify(known.company) === JSON.stringify(company)
       ? known.game
       : known.game + 1;
-  useAgency.setState({ ...nothing(), game, title: null, slot, company, seen, launchDay });
+  useAgency.setState({ ...nothing(), game, title: null, slot, company, seen, launchDay, result });
   begin(slot);
   return true;
 }
@@ -303,13 +319,18 @@ export const isWaiting = (company: Company): boolean => {
 
 /**
  * Time runs while there is only waiting to do, and stops when something needs the player. Only
- * the change counts, so whoever starts the clock by hand keeps it running.
+ * the change counts, so whoever starts the clock by hand keeps it running, and whoever stops it
+ * finds it stopped after building or signing something.
  */
-useAgency.subscribe(({ company }, { company: before }) => {
+useAgency.subscribe(({ company, held }, { company: before }) => {
   if (!company || !before || company === before) return;
   const waiting = isWaiting(company);
-  if (waiting !== isWaiting(before)) useAgency.setState({ running: waiting });
+  if (waiting !== isWaiting(before)) useAgency.setState({ running: waiting && !held });
 });
+
+/** The player starts or stops the clock. */
+export const runTime = (running: boolean, more: Partial<AgencyState> = {}): void =>
+  useAgency.setState({ running, held: !running, ...more });
 
 /** The next thing that stopped the clock and that the player has not closed yet. */
 export const alertOf = ({ company, seen }: AgencyState): Notice | null =>

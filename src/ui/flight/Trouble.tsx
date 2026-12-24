@@ -1,17 +1,22 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { TROUBLES } from '../../data/company/troubles.ts';
+import { EFFECTS } from '../../data/company/extras.ts';
+import { owns } from '../../game/company/extras.ts';
 import { IDLE } from '../../game/company/flightPlan.ts';
-import type { FlightPlan } from '../../game/company/state.ts';
+import type { FlightPlan, Supplier } from '../../game/company/state.ts';
 import type { LandStage } from '../../render/land/LandStage.ts';
 import { useAgency } from '../../state/agencyStore.ts';
 import { useLand } from '../../state/landStore.ts';
+import { partText } from '../../text/agency.ts';
+import { originText } from '../../text/crew.ts';
 import { flightText as text, troubleText, verdictText } from '../../text/flight.ts';
 import { Face, type Mood } from '../agency/Face.tsx';
 import { play } from '../agency/effects.ts';
 import { useCompany } from '../agency/parts.tsx';
-import { percent } from '../format.ts';
+import { million, percent } from '../format.ts';
 import { answer, planOf, speaker } from './film.ts';
 
-/** Time to decide, s. */
+/** Time to decide, s. Whoever has trained in the old bus has a little more. */
 const TIME = 8;
 /** How long the answer of the crew stays, ms. */
 const HEARD = 5200;
@@ -60,24 +65,29 @@ function Heard({ line, mood }: { line: string; mood: Mood }) {
 }
 
 function Question({ plan, onAnswer }: { plan: FlightPlan; onAnswer: (key: string) => void }) {
-  const who = speaker(useCompany());
+  const company = useCompany();
+  const who = speaker(company);
   const words = troubleText(plan.trouble ?? '');
+  const time = TIME + (owns(company, 'simulator') ? EFFECTS.simulator.seconds : 0);
+  const sign = plan.sign === undefined ? undefined : words?.signs[plan.sign];
   const ring = useRef<SVGCircleElement>(null);
   const seconds = useRef<HTMLSpanElement>(null);
   const send = useEffectEvent(onAnswer);
   const { options } = plan;
+  const costs = (key: string) =>
+    TROUBLES[plan.trouble ?? '']?.choices.find((one) => one.key === key)?.money ?? 0;
 
   useEffect(() => {
     play('alarm');
-    let left = TIME;
+    let left = time;
     let last = performance.now();
-    let whole = TIME;
+    let whole = time;
     let frame = 0;
     const tick = (now: number) => {
       // Nobody loses time while the page is in the background.
       if (!document.hidden) left -= Math.min(0.5, (now - last) / 1000);
       last = now;
-      const share = Math.max(0, left / TIME);
+      const share = Math.max(0, left / time);
       if (ring.current) {
         ring.current.style.strokeDashoffset = String(1 - share);
         ring.current.dataset['late'] = String(left < 3);
@@ -102,7 +112,7 @@ function Question({ plan, onAnswer }: { plan: FlightPlan; onAnswer: (key: string
       cancelAnimationFrame(frame);
       window.removeEventListener('keydown', press);
     };
-  }, [options]);
+  }, [options, time]);
 
   if (!words) return null;
   return (
@@ -114,15 +124,19 @@ function Question({ plan, onAnswer }: { plan: FlightPlan; onAnswer: (key: string
             <Face portrait={who.portrait} mood="worried" />
           </span>
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold text-danger">{who.name}</p>
+            <p className="text-sm font-semibold text-danger">
+              {who.name}
+              {plan.part !== undefined && <About part={plan.part} supplier={plan.supplier} />}
+            </p>
             <h1 className="text-2xl">{words.says}</h1>
+            {sign && <p className="trouble-sign">{sign}</p>}
           </div>
           <div className="trouble-clock" role="timer" aria-label={text.asks.timer}>
             <svg viewBox="0 0 64 64" aria-hidden="true">
               <circle cx="32" cy="32" r="27" />
               <circle ref={ring} cx="32" cy="32" r="27" pathLength={1} />
             </svg>
-            <span ref={seconds}>{TIME}</span>
+            <span ref={seconds}>{time}</span>
           </div>
         </header>
         <div className="trouble-choices" data-many={options.length}>
@@ -137,7 +151,12 @@ function Question({ plan, onAnswer }: { plan: FlightPlan; onAnswer: (key: string
                 data-silent
               >
                 <span className="title text-lg">{name}</span>
-                <span className="trouble-price">{price}</span>
+                <span className="trouble-price">
+                  {price}
+                  {costs(key) > 0 && (
+                    <b className="trouble-costs">{text.asks.costs(million(costs(key)))}</b>
+                  )}
+                </span>
                 <span className="trouble-odds">
                   <span className="trouble-gauge" aria-hidden="true">
                     <span style={{ width: `${String(says * 100)}%` }} data-low={says < 0.5} />
@@ -148,7 +167,19 @@ function Question({ plan, onAnswer }: { plan: FlightPlan; onAnswer: (key: string
             );
           })}
         </div>
+        <p className="trouble-idle">{text.asks.idle}</p>
       </section>
     </>
+  );
+}
+
+/** The part that it is about, and for second-hand ones also where they come from. */
+function About({ part, supplier }: { part: string; supplier: Supplier | undefined }) {
+  // Cargo has its own story, and the client has told it already.
+  if (part === 'cargo') return null;
+  return (
+    <span className="ml-3 font-medium text-muted">
+      {text.asks.about(partText(part).name, supplier === 'surplus' ? originText(part) : '')}
+    </span>
   );
 }

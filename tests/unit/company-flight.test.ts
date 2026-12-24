@@ -30,6 +30,8 @@ vi.mock('../../src/game/company/people.ts', () => ({
 vi.mock('../../src/game/company/contracts.ts', () => ({
   settle: calls.settle,
   progress: () => ({ done: 0, needed: 1 }),
+  legOf: () => 0,
+  stakeOf: () => 0,
 }));
 vi.mock('../../src/game/company/research.ts', () => ({
   useData: calls.useData,
@@ -41,6 +43,8 @@ vi.mock('../../src/data/company/missions.ts', async (original) => {
     ...real,
     findMission: (key: string) => ({
       ...real.findMission(key),
+      // A plain photo job, so that these flights are about the flight and not about the parts.
+      ...(key === 'earth-photos' && { legs: undefined, equipment: ['radio', 'camera'] }),
       ownIncome: key === 'earth-photos' ? 0.1 : null,
       lifeDays: 900,
     }),
@@ -127,7 +131,7 @@ describe('a flight without faults', () => {
     expect(after.reports).toMatchObject([
       { outcome: 'success', fault: null, test: null, pay: 3.5 },
     ]);
-    expect(calls.settle).toHaveBeenCalledWith(expect.anything(), 500, 'success');
+    expect(calls.settle).toHaveBeenCalledWith(expect.anything(), 500, 'success', undefined);
     expect(calls.learn).toHaveBeenCalledWith(expect.anything(), 'success');
     expect(calls.useData).toHaveBeenCalledWith(expect.anything(), 'earth-photos');
     // The same design under another name is proven too.
@@ -251,13 +255,13 @@ describe('the chance of success', () => {
   }
 
   for (const [name, parts, mission, tests] of designs)
-    it(`of a ${name} is about 75, 90 and 95 percent, and the estimate is honest`, () => {
+    it(`of a ${name} is about 80, 90 and 94 percent, and the estimate is honest`, () => {
       const untested = measure(parts, mission, []);
       const tested = measure(parts, mission, tests);
       const proven = measure(parts, mission, tests, 1);
-      expect(Math.abs(untested.rate - 0.75)).toBeLessThan(0.06);
+      expect(Math.abs(untested.rate - 0.8)).toBeLessThan(0.06);
       expect(Math.abs(tested.rate - 0.9)).toBeLessThan(0.04);
-      expect(Math.abs(proven.rate - 0.95)).toBeLessThan(0.025);
+      expect(Math.abs(proven.rate - 0.94)).toBeLessThan(0.025);
       for (const { rate, low, high } of [untested, tested, proven]) {
         expect(rate).toBeGreaterThan(low);
         expect(rate).toBeLessThan(high);

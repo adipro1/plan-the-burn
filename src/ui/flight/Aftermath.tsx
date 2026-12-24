@@ -1,41 +1,22 @@
 import { useState } from 'react';
 import { openCase } from '../../game/company/flightPlan.ts';
 import { findMission } from '../../data/company/missions.ts';
-import type { Company, FlightReport } from '../../game/company/state.ts';
+import type { FlightReport } from '../../game/company/state.ts';
 import type { LandStage } from '../../render/land/LandStage.ts';
 import { doIt, useAgency } from '../../state/agencyStore.ts';
 import { snapshots } from '../../state/landStore.ts';
-import type { NewsKind } from '../../text/flight.ts';
+import { flightText, satelliteName } from '../../text/flight.ts';
+import { missionOfReport } from '../../game/company/records.ts';
+import { issueOf, newsOf } from './news.ts';
+import { Photo, usePhoto } from './Photo.tsx';
+import { photoOf } from './photos.ts';
 import { solveCase } from '../../game/company/flightPlan.ts';
 import { useCompany } from '../agency/parts.tsx';
 import { Hunt } from './Hunt.tsx';
 import { Outcome } from './Outcome.tsx';
 import { Paper } from './Paper.tsx';
 
-type Page = 'paper' | 'hunt' | 'result';
-
-/** Jobs that are worth a story because of what flies along. */
-const CARGO = /^small-(load|experiment)/;
-const BET = /^bet-/;
-
-/** The story that the newspaper makes of a flight, or null if it was an ordinary one. */
-export function newsOf(company: Company, report: FlightReport): NewsKind | null {
-  if (report.outcome === 'lost')
-    return ['fireball', 'breakup', 'burst'].includes(report.ending ?? '') ? 'lost' : 'quiet';
-  if (report.outcome === 'success' && company.reports.length === 1) return 'first';
-  if (report.saved) return 'saved';
-  const mission = missionOf(company, report);
-  if (BET.test(mission)) return 'cargo';
-  const earlier = company.reports.filter(
-    (one) => one !== report && CARGO.test(missionOf(company, one)),
-  );
-  return CARGO.test(mission) && earlier.length === 0 ? 'cargo' : null;
-}
-
-export const missionOf = (company: Company, { craft }: FlightReport): string => {
-  const contract = company.crafts.find((one) => one.id === craft)?.contract;
-  return company.contracts.find((one) => one.id === contract)?.mission ?? '';
-};
+type Page = 'photo' | 'paper' | 'hunt' | 'result';
 
 /** Everything after a flight, one page after another. */
 export function Aftermath({
@@ -51,10 +32,15 @@ export function Aftermath({
   const company = useCompany();
   // The report changes when the cause is found.
   const report = company.reports.find((one) => one.craft === first.craft) ?? first;
+  const [order] = useState(() => photoOf(company, first));
+  const shot = usePhoto(stage, first, order);
   const [pages, setPages] = useState((): readonly Page[] => {
-    const news = newsOf(company, first) !== null;
-    const paper: Page[] = news && (flown || first.outcome === 'lost') ? ['paper'] : [];
-    if (first.outcome !== 'lost') return ['result', ...paper];
+    const news = newsOf(company, first);
+    const paper: Page[] =
+      news && (flown || first.outcome === 'lost' || news === 'photo') ? ['paper'] : [];
+    // First the punchline, then what it was worth, then what everybody says about it.
+    if (first.outcome !== 'lost')
+      return [...(order ? (['photo'] as const) : []), 'result', ...paper];
     return [...paper, ...(openCase(company, first.craft) ? (['hunt'] as const) : []), 'result'];
   });
   const [leave, setLeave] = useState<{ go: () => void } | null>(null);
@@ -71,28 +57,44 @@ export function Aftermath({
     return undefined;
   };
 
-  const mission = missionOf(company, report);
+  const mission = missionOfReport(company, report);
   switch (pages[0]) {
+    case 'photo':
+      return (
+        <Photo
+          picture={shot}
+          report={report}
+          mission={mission}
+          altitude={order?.altitude ?? 500}
+          onClose={() => next()}
+        />
+      );
     case 'paper': {
       const kind = newsOf(company, first) ?? 'first';
-      const turn = company.reports.filter(
-        (one) => one.outcome === report.outcome && one.saved === report.saved,
-      ).length;
-      const photo = flown
-        ? kind === 'lost'
-          ? (snapshots.loss ?? snapshots.start)
-          : kind === 'quiet'
-            ? (snapshots.end ?? snapshots.start)
-            : (snapshots.start ?? snapshots.end)
-        : undefined;
+      const { issue, turn } = issueOf(company, first);
+      const { photo: by } = flightText.paper;
+      const { start, loss, end } = snapshots;
+      const high = !['fireball', 'breakup'].includes(report.ending ?? '');
+      const [photo, whose] =
+        kind === 'photo' && shot
+          ? [shot, by.orbit(satelliteName(mission), company.name)]
+          : !flown
+            ? [undefined, '']
+            : report.outcome === 'lost'
+              ? high
+                ? [loss ?? end ?? start, loss || end ? by.space(company.name) : by.beach]
+                : [loss ?? start, by.beach]
+              : [start ?? end, start ? by.beach : by.space(company.name)];
       return (
         <Paper
           kind={kind}
-          turn={turn - 1}
+          turn={turn}
           name={company.name}
           mission={mission}
           day={report.day}
+          issue={issue}
           photo={photo}
+          by={whose}
           onClose={() => next()}
         />
       );

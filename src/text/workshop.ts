@@ -1,9 +1,11 @@
+import { newFound } from './jobs.ts';
 import type { TestKind } from '../game/company/state.ts';
 
 /** Texts for the workshop: building a satellite by hand, and the test bench. */
 export const workshopText = {
   /** What a test shows, before it could do harm in space. */
   found: {
+    ...newFound,
     'loose-screws': 'loose screws',
     'loose-cable': 'a loose battery cable',
     'cold-battery': 'a battery that hates the cold',

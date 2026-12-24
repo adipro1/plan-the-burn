@@ -24,6 +24,7 @@ import { type Mishap, Launcher, NO_MISHAP, PAD_FOOT } from './Launcher.ts';
 import { type Fate, QUIET, TENSE, isBlast, lossAt, troubleAt } from './fate.ts';
 import { Planet } from './Planet.ts';
 import { farCopy } from './far.ts';
+import { type PhotoOrder, Postcard } from './Postcard.ts';
 import { Puffs } from './Puffs.ts';
 import { Smoke } from './Smoke.ts';
 import { MOVING_LAYER, type World } from './World.ts';
@@ -216,6 +217,7 @@ export class LaunchView {
       loadPicture('clouds-b', { flip: true }),
       this.launcher.load(),
       this.planet.load(),
+      this.#postcard.load(),
     ]);
     const light = { sun: this.#world.sunColor, sky: this.#world.skyColor };
     this.#smokePuffs = new Puffs(620 + MOST_CLOUDS, { a, b }, light);
@@ -280,6 +282,14 @@ export class LaunchView {
     const { shot } = this.shot(t);
     return shot.replay ? shot.replay.from + (t - shot.from) * shot.replay.pace : t;
   }
+
+  readonly #postcard = new Postcard();
+  /** Draws what a satellite sees from its own camera. */
+  photograph(gl: WebGLRenderer, order: PhotoOrder, aspect: number): void {
+    this.#resting = false;
+    this.#postcard.draw(gl, this.#photoCamera, this.planet, this.#mirror, order, aspect);
+  }
+  readonly #photoCamera = new PerspectiveCamera();
 
   /** Draws a blast once out of sight, so that the first real one does not stutter. */
   warm(gl: WebGLRenderer, ending: 'fireball' | 'burst'): void {

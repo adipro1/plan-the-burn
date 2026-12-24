@@ -112,6 +112,11 @@ export interface FlightPlan {
   }[];
   readonly dice: number;
   choice: string | null;
+  /** What the readings say this time, as a number in the list of signs. Older saves have none. */
+  readonly sign?: number;
+  /** The part that the trouble is about, and who delivered it. */
+  readonly part?: string;
+  readonly supplier?: Supplier;
 }
 export interface Craft {
   readonly id: number;
@@ -135,6 +140,8 @@ export interface Craft {
   care?: number;
   /** The crew painted it pink for a sweet company. */
   pink?: boolean;
+  /** Which satellite of a job that needs several this is. */
+  leg?: number;
   /** Known from the launch day on. */
   flight?: FlightPlan;
 }
@@ -154,6 +161,10 @@ export interface Contract {
   stage: 'offered' | 'signed' | 'done' | 'failed' | 'gone';
   /** Paid so far, M. */
   paid: number;
+  /** Wishes of this client, by their names in the list of twists. Older saves have none. */
+  readonly twists?: readonly string[];
+  /** M that a loss costs, where the stakes are high. */
+  readonly penalty?: number;
   /** The client has agreed to a later date once. There is no second time. */
   extended?: boolean;
 }
@@ -181,6 +192,10 @@ export interface FlightReport {
   readonly craft: number;
   readonly day: number;
   readonly outcome: Outcome;
+  /** What it flew for. Older saves do not say. */
+  readonly mission?: string;
+  /** Every part of it was second-hand. */
+  readonly scrap?: boolean;
   /** The fault that decided it, if one did. */
   readonly fault: Fault | null;
   /** The test that would have found it. */
@@ -194,6 +209,9 @@ export interface FlightReport {
   readonly cause?: string;
   /** Something was really wrong, and the answer saved the flight. */
   readonly saved?: boolean;
+  /** The part that it was about, and who delivered it. */
+  readonly part?: string;
+  readonly supplier?: Supplier;
   /** Whether the player found the cause of a loss. */
   readonly solved?: 'right' | 'wrong' | 'skipped';
 }
@@ -233,7 +251,9 @@ export type MoneyKind =
   | 'research'
   | 'building'
   | 'land'
-  | 'operations';
+  | 'operations'
+  | 'extras'
+  | 'goals';
 export interface Booking {
   readonly day: number;
   readonly kind: MoneyKind;
@@ -306,6 +326,10 @@ export interface Company {
   rescue: boolean;
   calendar: Appointment[];
   notices: Notice[];
+  /** Things that make life easier, bought once. Older saves have none. */
+  extras?: string[];
+  /** Goals of the agency that have been reached, in order. */
+  goals?: string[];
   /** Unfinished satellites by the number of their contract. Older saves have none. */
   drafts?: Record<string, Draft>;
   /** Missing in saves from before the crew had opinions. Read it with `crewOf`. */

@@ -5,7 +5,7 @@ import { launch, launchOffer } from '../../game/company/flight.ts';
 import type { Craft, TestKind, TestResult, TestStrength } from '../../game/company/state.ts';
 import { runTest, successRange, testOffer, TESTS } from '../../game/company/workshop.ts';
 import type { LandStage } from '../../render/land/LandStage.ts';
-import { doIt, open, useAgency } from '../../state/agencyStore.ts';
+import { doIt, open, useAgency, runTime } from '../../state/agencyStore.ts';
 import { partText, refusalText } from '../../text/agency.ts';
 import { workshopText } from '../../text/workshop.ts';
 import { million, percent } from '../format.ts';
@@ -200,7 +200,7 @@ export function Bench({ stage, craft }: { stage: LandStage; craft: Craft }) {
                   disabled={mess}
                   onClick={() => {
                     open(null);
-                    useAgency.setState({ running: true });
+                    runTime(true);
                   }}
                 >
                   {text.wait}

@@ -3,6 +3,7 @@ import { PARTS } from '../../data/company/parts.ts';
 import { priceOf, supplierOf, SUPPLIERS } from '../../game/company/shop.ts';
 import type { Draft, Supplier } from '../../game/company/state.ts';
 import { partText, supplierText } from '../../text/agency.ts';
+import { adviceText } from '../../text/jobs.ts';
 import { originText } from '../../text/crew.ts';
 import { workshopExtra } from '../../text/screens.ts';
 import { workshopText } from '../../text/workshop.ts';
@@ -92,8 +93,12 @@ export function PartPanel({
         )}
         {now === 'surplus' && !stored && <p className="mt-2">{originText(key)}</p>}
         <p className="mt-3 text-sm">
-          {facts.map(([fact, value]) => `${fact} ${value}`).join(', ')}
+          {[
+            ...facts.map(([fact, value]) => `${fact} ${value}`),
+            ...(part ? [adviceText.room(part.room)] : []),
+          ].join(', ')}
         </p>
+        {part?.moves && <p className="mt-1 text-sm text-muted">{adviceText.moves}</p>}
         <p className="mt-1 text-sm text-muted">{about}</p>
       </Scrolls>
       <footer>

@@ -1,11 +1,13 @@
+import { newBets, newOrigins } from './jobs.ts';
 import type { Nature } from '../data/company/moments.ts';
 
 /** Everything the crew says, the strange clients, and the shop with the strange parts. */
 
 export const surplusText = {
-  about: 'A third of the price, here in four days. Expect surprises.',
+  about: 'Less than half the price, here in four days. Expect surprises.',
   /** Where a second-hand part comes from. One line for each part. */
   origins: {
+    ...newOrigins,
     'rod-antenna': 'From a taxi. Still knows the way to the airport.',
     'strong-antenna': 'From a pirate radio station. Slightly nostalgic.',
     'small-battery': 'From a golf cart. It has seen better holes.',
@@ -77,7 +79,7 @@ export const betMissions = {
   },
 } as const;
 export const betCatch = (mission: string): string =>
-  (betMissions as Record<string, { catch: string }>)[mission]?.catch ?? '';
+  (({ ...betMissions, ...newBets }) as Record<string, { catch: string }>)[mission]?.catch ?? '';
 
 export const betClients = {
   'bet-ring': 'A nervous millionaire',
@@ -563,6 +565,213 @@ export const moments: Readonly<Record<string, { title: string; sides: readonly [
         'No explosions',
         'We spend our days avoiding this exact thing.',
         ['Nothing exploded today. As it should be.'],
+      ],
+    ],
+  },
+  parrot: {
+    title: 'A parrot has learned the countdown',
+    sides: [
+      [
+        'Hire the parrot',
+        'It counts better than most of us. It even does the pause.',
+        [
+          'It said “lift-off” on the second. The crowd went wild.',
+          'It counts all night. It has started to skip numbers.',
+        ],
+      ],
+      [
+        'Find its owner',
+        'Birds do not get a headset. That is my line.',
+        ['The owner paid a reward. He looked sad about it.'],
+      ],
+    ],
+  },
+  vote: {
+    title: 'The town wants to vote on a name for your satellite',
+    sides: [
+      [
+        'Let them vote',
+        'Democracy! What could possibly go wrong?',
+        ['It is called Rocky McRockface. By a landslide.'],
+      ],
+      [
+        'Give it a number',
+        'A number has never embarrassed anybody.',
+        ['It is number four. It did not mind.'],
+      ],
+    ],
+  },
+  gull: {
+    title: 'A gull has moved into the tip of your rocket',
+    sides: [
+      [
+        'Use the big horn',
+        'One toot. It will not even know what happened.',
+        [
+          'It flew off, deeply offended. So did the mayor.',
+          'It has called its friends. All of them.',
+        ],
+      ],
+      [
+        'Wait until it leaves',
+        'She was here first. And she has an egg.',
+        ['She left on Tuesday. The nation had been watching.'],
+      ],
+    ],
+  },
+  welding: {
+    title: 'There is a course in underwater welding',
+    sides: [
+      [
+        'Send them all',
+        'If you can weld under water, dry is a holiday.',
+        ['They can weld anything now. They have welded my locker.'],
+      ],
+      [
+        'Practise at home',
+        'I have a bucket. That will have to do.',
+        ['Everybody took turns with the bucket. It helped.'],
+      ],
+    ],
+  },
+  microwave: {
+    title: 'The lab oven has died, but there is a microwave',
+    sides: [
+      [
+        'Use the microwave',
+        'It has a button for potatoes. A crystal is nearly a potato.',
+        ['The potato button works. Science is stunned.', 'We have learned what sparks look like.'],
+      ],
+      [
+        'Buy a proper oven',
+        'I will not write “medium power” into a report.',
+        ['It is exact to a tenth of a degree. I sat next to it all day.'],
+      ],
+    ],
+  },
+  interview: {
+    title: 'A morning show wants you at five o’clock',
+    sides: [
+      [
+        'Get up',
+        'Millions of people! Some of them awake!',
+        ['Toni waved for eleven minutes. Nobody has slept.'],
+      ],
+      [
+        'Sleep in',
+        'Nothing good has ever happened at five.',
+        ['They interviewed a chef instead. We slept through it.'],
+      ],
+    ],
+  },
+  video: {
+    title: 'Somebody wants to buy the video of your accident',
+    sides: [
+      [
+        'Sell it',
+        'It is a very good explosion. Why should only we enjoy it?',
+        ['It has music now. And forty million views.'],
+      ],
+      [
+        'Write to the clients',
+        'They should hear it from us, and not from a trombone.',
+        ['They wrote back. One of them sent biscuits.'],
+      ],
+    ],
+  },
+  duck: {
+    title: 'A duck is breeding in the middle of the building site',
+    sides: [
+      [
+        'Build around her',
+        'Seven eggs. I have already picked the names.',
+        ['Seven ducklings and a very odd wall. The papers love it.'],
+      ],
+      [
+        'Move the nest',
+        'It is a building site. She has no helmet.',
+        ['She likes the pond. She has always wanted a pond.', 'She came back. She brought a swan.'],
+      ],
+    ],
+  },
+  gloves: {
+    title: 'They sent four hundred gloves instead of bolts',
+    sides: [
+      [
+        'Sell the gloves',
+        'Winter comes every year. That is a business plan.',
+        [
+          'Sold out in an hour. It snowed. I had a feeling.',
+          'They were all left ones. Sold one to a pianist.',
+        ],
+      ],
+      [
+        'Send them back',
+        'I want bolts, and I want them counted.',
+        ['The bolts came, with an apology and a second check.'],
+      ],
+    ],
+  },
+  fair: {
+    title: 'The town fair wants to borrow a rocket engine',
+    sides: [
+      [
+        'Lend it to them',
+        'They only want to grill with it. How bad can it be?',
+        [
+          'Four hundred sausages in nine seconds. A record.',
+          'The sausages are done. So is the tent.',
+        ],
+      ],
+      [
+        'Send Toni instead',
+        'He is nearly as loud, and he brings himself back.',
+        ['He won a goldfish and gave three speeches.'],
+      ],
+    ],
+  },
+  naps: {
+    title: 'Everybody is asleep on their feet',
+    sides: [
+      [
+        'Buy a table for ping-pong',
+        'Nobody has ever yawned at a ping-pong ball.',
+        ['They are awake! Somebody has made a league.', 'It is a very bitter league.'],
+      ],
+      [
+        'Close for two days',
+        'People have beds. I have seen some of them.',
+        ['It was so quiet that the goat looked in.'],
+      ],
+    ],
+  },
+  foil: {
+    title: 'A chocolate factory sells its gold foil for nothing',
+    sides: [
+      [
+        'Take the chocolate foil',
+        'Gold is gold! And there is still some chocolate on it.',
+        ['We saved money. We gained weight.'],
+      ],
+      [
+        'Order the real one',
+        'Our satellite is not a coin for a child.',
+        ['It fits like a glove. No nuts in it either.'],
+      ],
+    ],
+  },
+  ghost: {
+    title: 'The night watchman says that the hall is haunted',
+    sides: [
+      [
+        'Sell tickets',
+        'A ghost pays no rent. It is time that it did.',
+        ['Three tours a night. The ghost is a big hit. So is the noise.'],
+      ],
+      [
+        'Oil the door',
+        'Ghosts squeak less with a drop of oil.',
+        ['The ghost was a hinge. We found two loose screws as well.'],
       ],
     ],
   },

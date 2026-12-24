@@ -173,6 +173,13 @@ const join = (...lists: Shapes[]): Shapes => {
   return all;
 };
 
+/** A point on the wire of the spring antenna, twelve for every turn. */
+const coil = (i: number): [number, number, number] => {
+  const turn = (i / 12) * Math.PI * 2;
+  const r = 0.15 - i * 0.0008;
+  return [Math.cos(turn) * r, 1.26 + i * 0.0105, Math.sin(turn) * r];
+};
+
 /** The parts that the model does not have. */
 const SHAPES: Readonly<Record<string, () => Shapes>> = {
   'rod-antenna': () => ({
@@ -248,6 +255,37 @@ const SHAPES: Readonly<Record<string, () => Shapes>> = {
     steel: [ring(0.15, 0.011, [1.09, 0.32, -0.29], [0, Math.PI / 2, 0])],
     glass: [
       paint(new SphereGeometry(0.128, 32, 16).scale(0.35, 1, 1).translate(0.99, 0.32, -0.29)),
+    ],
+  }),
+  // A coil on its tin, with the lid still hanging on it like the lid of a jack-in-the-box.
+  'spring-antenna': () => ({
+    steel: Array.from({ length: 72 }, (_, i) =>
+      bar(coil(i), coil(i + 1), 0.012, 0.012, undefined, 6),
+    ),
+    'craft paint': [
+      bar([0, 1.1, 0], [0, 1.27, 0], 0.21, 0.21, 0xe9dfc8),
+      bar([0, 1.16, 0], [0, 1.2, 0], 0.215, 0.215, AMBER),
+      bar([0.27, 1.13, 0], [0.31, 1.45, 0], 0.012),
+      bar([0.24, 1.3, 0], [0.265, 1.295, 0], 0.18, 0.18, AMBER),
+      ball(0.04, [0.092, 2.04, 0], AMBER),
+    ],
+  }),
+  // Flat silver pouches, side by side like books, with a strap that they strain against.
+  'pouch-battery': () => ({
+    'calm silver foil': [-0.12, -0.04, 0.04, 0.12].map((z) =>
+      paint(
+        new SphereGeometry(1, 20, 14)
+          .scale(0.055, 0.14, 0.046)
+          .translate(bx + 0.065, by - 0.03, bz + z),
+      ),
+    ),
+    'craft paint': [
+      box([0.1, 0.03, 0.36], [bx + 0.06, by - 0.175, bz], NAVY),
+      box([0.125, 0.03, 0.34], [bx + 0.065, by - 0.03, bz], AMBER),
+      ...[-0.12, -0.04, 0.04, 0.12].flatMap((z) => [
+        box([0.02, 0.045, 0.014], [bx + 0.065, by + 0.12, bz + z - 0.012], RED),
+        box([0.02, 0.045, 0.014], [bx + 0.065, by + 0.12, bz + z + 0.012], 0x9fb0c4),
+      ]),
     ],
   }),
   'small-battery': () => ({ 'craft paint': cell(bz, 0.13, 0.2) }),
@@ -382,6 +420,31 @@ const SHAPES: Readonly<Record<string, () => Shapes>> = {
     ],
     steel: [-0.18, 0.18].map((z) => ring(0.214, 0.015, [-0.79, 0.35, z])),
   }),
+  // Two old computers with a cable between them, so that they can argue.
+  'twin-computer': () => ({
+    'craft paint': [0.13, 0.43].flatMap((z, i) => [
+      box([0.13, 0.3, 0.22], [-0.625, 0.86, z], 0xe9dfc8),
+      box([0.004, 0.1, 0.15], [-0.692, 0.925, z], NAVY),
+      box([0.008, 0.03, 0.03], [-0.692, 0.79, z - 0.05], i ? AMBER : GREEN),
+      box([0.008, 0.018, 0.07], [-0.692, 0.79, z + 0.04], 0x59687f),
+    ]),
+    steel: [
+      bar([-0.64, 1.0, 0.13], [-0.64, 1.07, 0.2], 0.013),
+      bar([-0.64, 1.07, 0.2], [-0.64, 1.07, 0.36], 0.013),
+      bar([-0.64, 1.07, 0.36], [-0.64, 1.0, 0.43], 0.013),
+    ],
+  }),
+  // The coils of a toaster on a board, on the side that stays free.
+  'electric-heater': () => ({
+    'craft paint': [
+      box([0.05, 0.34, 0.42], [-0.59, 0.78, -0.25], 0x39465c),
+      box([0.07, 0.05, 0.44], [-0.6, 0.97, -0.25], AMBER),
+      ...[-0.12, -0.04, 0.04, 0.12].map((y) =>
+        bar([-0.635, 0.78 + y, -0.42], [-0.635, 0.78 + y, -0.08], 0.02, 0.02, RED),
+      ),
+    ],
+    steel: [-0.42, -0.08].map((z) => box([0.05, 0.31, 0.02], [-0.63, 0.78, z])),
+  }),
   'reliable-computer': () => ({
     'craft paint': [
       box([0.12, 0.3, 0.36], [-0.62, 0.86, 0.28], 0x39465c),
@@ -395,7 +458,13 @@ const SHAPES: Readonly<Record<string, () => Shapes>> = {
 
 /** Parts that are cut from the model. */
 const CUTS: Readonly<Record<string, Cut>> = { 'star-tracker': 'tracker' };
-const PANELS: Readonly<Record<string, number>> = { 'fixed-panels': 1, 'folding-panel': 3 };
+const PANELS: Readonly<Record<string, number>> = {
+  'fixed-panels': 1,
+  'long-panels': 2,
+  'folding-panel': 3,
+};
+/** Wings in one long piece: only the hinge at the satellite opens. */
+const STIFF = new Set(['long-panels']);
 
 /** A part as things that can be put into a scene. */
 export interface PartModel {
@@ -488,7 +557,10 @@ export class SatelliteKit {
   part(key: string): PartModel {
     const object = new Group();
     const panels = PANELS[key];
-    if (panels !== undefined) return { object, wings: this.#addWings(object, panels) };
+    if (panels !== undefined) {
+      const wings = this.#addWings(object, panels);
+      return { object, wings: STIFF.has(key) ? wings.map((chain) => chain.slice(0, 1)) : wings };
+    }
     const cut = CUTS[key];
     const shapes = cut ? () => this.#cuts.get(cut) ?? {} : SHAPES[key];
     if (shapes) object.add(...this.#meshes(key, shapes));

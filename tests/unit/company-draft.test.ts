@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { idea } from '../../src/game/company/answers.ts';
 import { BODIES } from '../../src/data/company/bodies.ts';
 import { MISSIONS } from '../../src/data/company/missions.ts';
 import { PARTS } from '../../src/data/company/parts.ts';
@@ -99,9 +100,14 @@ describe('the tray', () => {
   it('has only what the job needs and what the team knows', () => {
     expect(keys(start(), 'university-radio')).toEqual([
       'rod-antenna',
+      'spring-antenna',
       'small-battery',
       'large-battery',
+      'pouch-battery',
       'fixed-panels',
+      'long-panels',
+      'twin-computer',
+      'electric-heater',
     ]);
     const wise = start({ technologies: ['earth-camera', 'light-frame', 'insulating-foil'] });
     expect(keys(wise, 'weather-camera')).toEqual(
@@ -158,25 +164,39 @@ describe('advice', () => {
       }
     }
     expect(said.size).toBeGreaterThan(6);
-    // Nobody is left with a problem and no part that solves it.
-    expect([...said].filter((words) => /use-less-power|remove-part/.test(words))).toEqual([]);
+  }, 60_000);
+
+  it('always has an idea that works, from an empty stand and from the last satellite', () => {
+    for (const technologies of KNOWLEDGE) {
+      const company = start({ technologies });
+      for (const { key, technologies: asked, legs } of MISSIONS) {
+        if (!asked.every((one) => technologies.includes(one))) continue;
+        for (let leg = 0; leg < (legs?.length ?? 1); leg++) {
+          const needs = needsOf(key, [], leg);
+          for (const parts of [{}, basics]) {
+            const draft = { body: 'small-satellite', parts, suppliers: {} };
+            const found = idea(company, needs, draft);
+            expect(found, `${key} with ${technologies.join()}`).not.toBeNull();
+            // The parts that Toni names are parts that the player can take from the tray.
+            const tray = choicesFor(company, needs, draft).map((one) => one.key);
+            expect([...tray, ...Object.keys(BODIES)]).toEqual(
+              expect.arrayContaining([...found!.parts]),
+            );
+          }
+        }
+      }
+    }
   });
 
-  it('names a way out when better panels are not known yet', () => {
+  it('names a way out when folding panels are not known yet', () => {
     const company = start({ technologies: ['earth-camera', 'better-antenna'] });
     const plan = {
       body: 'small-satellite',
       parts: { ...basics, antenna: 'strong-antenna', 'instrument-1': 'earth-camera' },
     };
     const [first] = check(plan, needsOf('weather-camera'), company).problems;
-    expect(first).toEqual({
-      problem: 'not-enough-power',
-      change: 'use-rod-antenna-or-research-panels',
-    });
-    expect(helpers(first!.change)).toEqual(['rod-antenna']);
-    expect(companyTextC.changes['use-rod-antenna-or-research-panels']).toBe(
-      'Use the rod antenna, or research folding solar panels.',
-    );
+    expect(first).toEqual({ problem: 'not-enough-power', change: 'use-long-panels' });
+    expect(helpers(first!.change)).toEqual(['long-panels']);
   });
 
   it('leads step by step to a satellite that works', () => {

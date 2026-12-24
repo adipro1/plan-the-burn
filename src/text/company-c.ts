@@ -1,8 +1,10 @@
 import { surplusText } from './crew.ts';
+import { newChanges, newFaults, newParts, newProblems } from './jobs.ts';
 
 /** Texts for parts, designs, the workshop and flights. The keys come from the rules and the data. */
 export const companyTextC = {
   parts: {
+    ...newParts,
     'rod-antenna': {
       name: 'Rod antenna',
       text: 'Light and cheap. Its signal is strong enough up to 1500 km.',
@@ -83,7 +85,10 @@ export const companyTextC = {
   },
   suppliers: {
     surplus: { name: 'Surplus', text: surplusText.about },
-    budget: { name: 'Budget', text: 'A quarter cheaper, but slow, and more faults slip through.' },
+    budget: {
+      name: 'Budget',
+      text: 'A third cheaper, but it takes weeks, and a few more faults slip through.',
+    },
     standard: { name: 'Standard', text: 'Normal price, normal quality.' },
     premium: { name: 'Premium', text: 'Half as much again, but fast and carefully checked.' },
   },
@@ -93,6 +98,7 @@ export const companyTextC = {
     firing: { name: 'Engine firing', text: 'Runs the engine for real, on the ground.' },
   },
   faults: {
+    ...newFaults,
     'loose-screws': 'Screws in the frame came loose.',
     'loose-cable': 'A battery cable came loose.',
     'cold-battery': 'The battery got too cold.',
@@ -122,6 +128,7 @@ export const companyTextC = {
     firing: 'The engine firing did not show it. A test finds most faults, but not all.',
   },
   problems: {
+    ...newProblems,
     'not-researched': 'Your team does not know how to use one of these parts yet.',
     'no-radio': 'Without an antenna you would never hear from it.',
     'no-battery': 'Without a battery it goes dark in every night of its orbit.',
@@ -140,6 +147,7 @@ export const companyTextC = {
     'radio-too-weak': 'The antenna does not reach the ground from there.',
   },
   changes: {
+    ...newChanges,
     'use-known-parts': 'Swap it for a part you already know.',
     'add-radio': 'Add an antenna.',
     'add-battery': 'Add a battery.',
@@ -163,10 +171,6 @@ export const companyTextC = {
     'use-ship-receiver': 'Use the ship receiver.',
     'use-catch-net': 'Use the net.',
     'use-fixed-panels': 'Use the fixed solar panels.',
-    'use-rod-antenna-or-research-panels': 'Use the rod antenna, or research folding solar panels.',
-    'use-wide-camera-or-research-panels': 'Use the wide camera, or research folding solar panels.',
-    'use-ship-receiver-or-research-panels':
-      'Use the ship receiver, or research folding solar panels.',
     'use-large-tank': 'Use the large tank.',
     'use-small-thruster': 'Use the small thruster.',
     'use-star-tracker': 'Add a star tracker, so less fuel is wasted.',
@@ -183,11 +187,11 @@ export const companyTextC = {
     'not-enough-money': 'There is not enough money for this.',
     'part-in-use': 'This part belongs to a spacecraft.',
     'not-delivered-yet': 'This part has not arrived yet.',
-    'unknown-design': 'This design does not exist.',
+    'unknown-design': 'This satellite does not exist.',
     'unknown-body': 'This body does not exist.',
     'unknown-spot': 'This body has no such spot.',
     'part-does-not-fit': 'This part does not fit here.',
-    'name-missing': 'Give the design a name first.',
+    'name-missing': 'Give it a name first.',
     'name-too-long': 'This name is too long. 40 letters are the most.',
     'no-hall': 'You need an assembly hall first.',
     'design-has-problems': 'This satellite cannot work yet. The workshop shows why.',

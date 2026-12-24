@@ -2,8 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import { BODIES } from '../../data/company/bodies.ts';
 import { findMission } from '../../data/company/missions.ts';
-import { progress } from '../../game/company/contracts.ts';
-import { check, helpers, needsOf, type Check, type Needs } from '../../game/company/design.ts';
+import { idea } from '../../game/company/answers.ts';
+import { legOf, progress } from '../../game/company/contracts.ts';
+import { check, needsFor, type Check, type Needs } from '../../game/company/design.ts';
 import {
   choicesFor,
   draftOf,
@@ -17,7 +18,8 @@ import { supplierOf } from '../../game/company/shop.ts';
 import type { Contract, Draft } from '../../game/company/state.ts';
 import type { LandStage } from '../../render/land/LandStage.ts';
 import { allOf, doIt, open, useAgency } from '../../state/agencyStore.ts';
-import { changeText, lessonText, problemText, refusalText } from '../../text/agency.ts';
+import { changeText, lessonText, partText, refusalText } from '../../text/agency.ts';
+import { adviceText } from '../../text/jobs.ts';
 import { workshopText as text } from '../../text/workshop.ts';
 import { kg, metresPerSecond, million, watts } from '../format.ts';
 import { MainButton } from '../MainButton.tsx';
@@ -30,6 +32,7 @@ import { Gauge, Says, Sign } from './pieces.tsx';
 import { PartPanel } from './PartPanel.tsx';
 import { type Choice, Tray } from './Tray.tsx';
 import { useDrag } from './useDrag.ts';
+import { Advice, Wish, WishGauges } from './Wishes.tsx';
 import { Corner, Label, usePatchOnCrate } from './WorkshopScreen.tsx';
 
 /** The three parts of the first satellite, in the order in which Toni asks for them. */
@@ -44,22 +47,29 @@ export function Build({ stage, contract }: { stage: LandStage; contract: Contrac
   const company = useCompany();
   const lesson = company.reports.length === 0;
   const why = useAgency((s) => s.why);
-  const needs = useMemo(() => needsOf(contract.mission), [contract.mission]);
+  const leg = legOf(company, contract);
+  const needs = useMemo(() => needsFor(contract, leg), [contract, leg]);
   const draft = draftOf(company, contract);
+  /** What stood here when the player asked Toni for an idea. Another change needs another question. */
+  const [asked, setAsked] = useState<{ standing: string; help: ReturnType<typeof idea> } | null>(
+    null,
+  );
   const [chosen, setChosen] = useState<string | null>(null);
   const { workshop } = stage;
 
-  const choices: readonly Choice[] = lesson ? FIRST : choicesFor(company, contract.mission, draft);
+  const choices: readonly Choice[] = lesson ? FIRST : choicesFor(company, needs, draft);
   const fitted = ({ spot, key }: Choice) =>
     (spot === 'body' ? draft.body : draft.parts[spot]) === key;
   const next = lesson ? choices.find((one) => !fitted(one)) : undefined;
   const numbers = check(draft, needs, company);
   const [problem] = numbers.problems;
+  const standing = JSON.stringify([draft.body, draft.parts, draft.suppliers]);
+  const help = asked?.standing === standing ? asked.help : null;
+  const hint =
+    problem && !lesson && asked?.standing === standing ? hintOf(help, problem.problem) : null;
   const marked = next
     ? [next.key]
-    : problem
-      ? helpers(problem.change).filter((key) => choices.some((one) => one.key === key))
-      : [];
+    : (help?.parts.filter((key) => choices.some((one) => one.key === key)) ?? []);
 
   const keep = useCallback(
     (change: (draft: Draft) => Draft) => {
@@ -207,6 +217,7 @@ export function Build({ stage, contract }: { stage: LandStage; contract: Contrac
         title={jobName(contract)}
         about={[left, text.job.pays(million(rest))].filter(Boolean).join(', ')}
       >
+        <Wish contract={contract} leg={findMission(contract.mission).legs?.[leg]?.key} />
         <Gauges numbers={numbers} draft={draft} needs={needs} most={hallLimit(company)} />
         {needs.cargo && (
           <p className="mt-3 text-sm text-muted">{text.job.client(kg(needs.cargo.mass))}</p>
@@ -242,12 +253,18 @@ export function Build({ stage, contract }: { stage: LandStage; contract: Contrac
           <Says mood="worried" bad>
             {refusalText(why)}
           </Says>
+        ) : problem && Object.keys(draft.parts).length === 0 && hint === null ? (
+          <Says>{text.empty}</Says>
         ) : problem ? (
-          <Says mood={Object.keys(draft.parts).length > 0 ? 'worried' : 'calm'}>
-            {Object.keys(draft.parts).length === 0
-              ? text.empty
-              : `${problemText(problem.problem)} ${changeText(problem.change)}`}
-          </Says>
+          <Advice
+            problem={problem.problem}
+            hint={hint}
+            first={company.drafts?.[String(contract.id)] === undefined}
+            onAsk={() => {
+              play('tap');
+              setAsked({ standing, help: idea(company, needs, draft) });
+            }}
+          />
         ) : poor ? (
           <Says mood="worried" bad>
             {text.short(million(bill.total), million(company.money))}
@@ -269,8 +286,18 @@ export function Build({ stage, contract }: { stage: LandStage; contract: Contrac
   );
 }
 
+/** Toni's idea in one sentence. The parts that he means light up in the tray as well. */
+function hintOf(help: ReturnType<typeof idea>, problem: string): string {
+  if (problem === 'second-hand') return changeText('new-parts');
+  if (!help) return adviceText.none;
+  if (help.cheaper) return adviceText.cheaper;
+  return help.parts.length > 0
+    ? adviceText.use(help.parts.map((key) => partText(key).name))
+    : adviceText.less;
+}
+
 function Gauges({
-  numbers: { mass, power, battery, deltaV },
+  numbers,
   draft,
   needs,
   most,
@@ -281,13 +308,14 @@ function Gauges({
   /** kg that the hall can lift. */
   most: number;
 }) {
-  const limit = Math.min(BODIES[draft.body]?.limit ?? 0, most);
+  const { mass, power, battery, deltaV } = numbers;
+  const limit = Math.min(BODIES[draft.body]?.limit ?? 0, most, needs.most ?? Infinity);
   const { of, needs: asks, weight, day, night, fuel } = text.gauges;
   return (
     <div className="ws-gauges">
       <Gauge
         sign="weight"
-        name={weight}
+        name={limit === needs.most ? adviceText.gauges.seat : weight}
         value={of(String(Math.round(mass)), kg(limit))}
         share={mass / limit}
         state={mass > limit ? 'bad' : 'good'}
@@ -305,7 +333,7 @@ function Gauges({
       />
       <Gauge
         sign="night"
-        name={night}
+        name={needs.dark ? adviceText.hours(String(needs.dark)) : night}
         value={
           battery.has > 0
             ? of(String(Math.round(battery.needs)), `${String(Math.round(battery.has))} Wh`)
@@ -327,6 +355,7 @@ function Gauges({
           state={deltaV === 0 ? 'open' : deltaV < needs.deltaV ? 'bad' : 'good'}
         />
       )}
+      <WishGauges numbers={numbers} needs={needs} />
     </div>
   );
 }

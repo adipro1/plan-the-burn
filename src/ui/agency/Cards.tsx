@@ -27,9 +27,9 @@ export function AlertCard({ notice }: { notice: Notice }) {
   const { title, text } = noticeText(notice);
   const goOn = () => {
     closeAlert(notice);
-    const { company } = useAgency.getState();
+    const { company, held } = useAgency.getState();
     // Time goes on only if there is nothing else for the player to do.
-    useAgency.setState({ running: company !== null && isWaiting(company) });
+    useAgency.setState({ running: !held && company !== null && isWaiting(company) });
   };
   if (notice.kind === 'milestone-reached') return <ChapterEnd onClose={goOn} />;
   const look = {

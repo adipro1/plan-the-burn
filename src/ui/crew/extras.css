@@ -1,0 +1,90 @@
+/* Things to buy, and the wall with everything to be proud of. */
+.extra {
+  display: flex;
+  gap: 14px;
+}
+.extra > svg {
+  flex: none;
+  width: 68px;
+  height: 68px;
+  padding: 6px;
+  border-radius: 10px;
+  background: rgb(5 12 24 / 0.45);
+}
+.wall {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  gap: 28px;
+}
+.wall-patches {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 12px 6px;
+  justify-items: center;
+}
+.wall-patches li {
+  filter: brightness(0) opacity(0.32);
+}
+.wall-patches li[data-mine] {
+  filter: drop-shadow(0 3px 0 rgb(0 0 0 / 0.35));
+}
+.wall-photos {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+.wall-photos li {
+  padding: 6px 6px 8px;
+  border-radius: 3px;
+  color: #22303f;
+  background: #f4f1ea;
+}
+.wall-photos li:nth-child(odd) {
+  rotate: -1.4deg;
+}
+.wall-photos li:nth-child(3n) {
+  rotate: 1.2deg;
+}
+.wall-photos img,
+.wall-blank {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  background: #0b1322;
+}
+.wall-photos p {
+  margin-top: 6px;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.2;
+}
+.wall-bar {
+  height: 6px;
+  margin-top: 7px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: rgb(5 12 24 / 0.6);
+}
+.wall-bar > div {
+  height: 100%;
+  border-radius: 3px;
+  background: var(--sky);
+}
+.wall-records > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 5px 0;
+}
+.wall-records dt {
+  color: var(--mist);
+}
+.wall-records dd {
+  text-align: right;
+}
+.wall-records dd span {
+  display: block;
+  color: var(--mist);
+  font-size: 13px;
+}

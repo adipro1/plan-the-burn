@@ -122,6 +122,25 @@ const AIR = AIR_FRAGMENT.replace(
     gl_FragColor = vec4(added * soft + (floor_ > 0.0 ? vec3(0.0) : disc), 1.0);`,
 );
 
+interface Place {
+  readonly latitude: number;
+  readonly longitude: number;
+}
+
+/** From x east, y up and z south at a place on the ground to the globe of the map. */
+function globeAt({ latitude, longitude }: Place): Matrix4 {
+  // Three.js puts north at +y and longitude 0 at +x, with east towards -z.
+  const lat = (latitude * Math.PI) / 180;
+  const lon = (longitude * Math.PI) / 180;
+  const up = new Vector3(
+    Math.cos(lat) * Math.cos(lon),
+    Math.sin(lat),
+    -Math.cos(lat) * Math.sin(lon),
+  );
+  const east = new Vector3(-Math.sin(lon), 0, -Math.cos(lon));
+  return new Matrix4().makeBasis(east, up, new Vector3().crossVectors(east, up));
+}
+
 /** The Earth behind the rocket. It is drawn at fewer pixels than the rocket in front of it. */
 export class Planet {
   readonly #scene = new Scene();
@@ -138,23 +157,14 @@ export class Planet {
   readonly #size = new Vector2();
   readonly #flat = new OrthographicCamera();
   readonly #ground: ShaderMaterial;
-  readonly #padToGlobe = new Matrix4();
+  readonly #padToGlobe: Matrix4;
   /** The size it is drawn at, in pixels. */
   width = 960;
   height = 540;
 
-  constructor(noise: Texture, place: { latitude: number; longitude: number }) {
-    // Three.js puts north at +y and longitude 0 at +x, with east towards -z.
-    const lat = (place.latitude * Math.PI) / 180;
-    const lon = (place.longitude * Math.PI) / 180;
-    const up = new Vector3(
-      Math.cos(lat) * Math.cos(lon),
-      Math.sin(lat),
-      -Math.cos(lat) * Math.sin(lon),
-    );
-    const east = new Vector3(-Math.sin(lon), 0, -Math.cos(lon));
-    // Over the land x points east, y up and z south.
-    this.#padToGlobe.makeBasis(east, up, new Vector3().crossVectors(east, up));
+  constructor(noise: Texture, place: Place) {
+    this.#padToGlobe = globeAt(place);
+    this.#padToGlobe = globeAt(place);
     this.#ground = new ShaderMaterial({
       uniforms: {
         dayMap: { value: null },
@@ -262,7 +272,8 @@ export class Planet {
 
   /**
    * Draws the planet as seen from the rocket. `camera` stands in metres around it, with y up and
-   * x east; `altitude` in km; `downrange` is the angle travelled from the pad, rad.
+   * x east; `altitude` in km; `downrange` is the angle travelled from the pad, rad. A photo can be
+   * taken over another place than the pad.
    */
   draw(
     gl: WebGLRenderer,
@@ -270,6 +281,7 @@ export class Planet {
     altitude: number,
     downrange: number,
     sun: Vector3,
+    over?: Place,
   ): void {
     const { width, height } = this;
     this.#size.set(width, height);
@@ -277,7 +289,8 @@ export class Planet {
       this.#target.setSize(width, height);
     this.#sun.copy(sun);
     // From the place of the rocket back to the pad, then onto the map.
-    this.#toGlobe.setFromMatrix4(TURN.makeRotationZ(-downrange).premultiply(this.#padToGlobe));
+    const from = over ? globeAt(over) : this.#padToGlobe;
+    this.#toGlobe.setFromMatrix4(TURN.makeRotationZ(-downrange).premultiply(from));
     const view = this.#camera;
     view.position.copy(camera.position).multiplyScalar(1e-6);
     view.position.y += EARTH_RADIUS + altitude / 1000;

@@ -8,6 +8,85 @@ const NIGHT = '#0f1c30';
 
 /** The parts that can have broken, drawn simply: pale metal, dark metal, and one colour. */
 const DRAWINGS: Readonly<Record<string, ReactNode>> = {
+  camera: (
+    <>
+      <path d="M8 18h48v34H8z" fill={DARK} />
+      <path d="M18 10h16v9H18z" fill={PALE} />
+      <circle cx="32" cy="35" r="15" fill={PALE} />
+      <circle cx="32" cy="35" r="11" fill={NIGHT} />
+      <circle cx="32" cy="35" r="6" fill="#2f6ab0" />
+      <circle cx="29" cy="32" r="2.500" fill={PALE} />
+      <circle cx="50" cy="24" r="3" fill={GOLD} />
+    </>
+  ),
+  receiver: (
+    <>
+      <path d="M30 24h4v34h-4zM20 56h24v5H20z" fill={DARK} />
+      <path d="M12 12h40M16 20h32M20 28h24" stroke={PALE} strokeWidth="4" strokeLinecap="round" />
+      <path d="M32 6v24" stroke={GOLD} strokeWidth="4" />
+      <path d="M24 38h16v12H24z" fill={PALE} />
+      <circle cx="32" cy="44" r="3.500" fill={NIGHT} />
+    </>
+  ),
+  arm: (
+    <>
+      <path d="M8 50h18v9H8z" fill={DARK} />
+      <path
+        d="M17 50l10-24 16-6"
+        fill="none"
+        stroke={PALE}
+        strokeWidth="7"
+        strokeLinejoin="round"
+      />
+      <circle cx="27" cy="26" r="6" fill={GOLD} />
+      <circle cx="17" cy="50" r="5" fill={GOLD} />
+      <path
+        d="M43 20c0-10 8-12 14-9M43 20c4 9 12 9 16 3"
+        fill="none"
+        stroke={DARK}
+        strokeWidth="5"
+      />
+    </>
+  ),
+  heater: (
+    <>
+      <path d="M8 14h48v36H8z" fill={DARK} />
+      <path
+        d="M16 40V24c0-5 8-5 8 0v12c0 5 8 5 8 0V24c0-5 8-5 8 0v12c0 5 8 5 8 0V22"
+        fill="none"
+        stroke={COPPER}
+        strokeWidth="4.500"
+      />
+      <path d="M12 50h6v8h-6zM46 50h6v8h-6z" fill={PALE} />
+      <circle cx="51" cy="19" r="2.500" fill={GOLD} />
+    </>
+  ),
+  frame: (
+    <>
+      <path d="M10 10h44v44H10z" fill="none" stroke={PALE} strokeWidth="7" />
+      <path d="M12 32h40M32 12v40" stroke={DARK} strokeWidth="5" />
+      <path d="M44 6l4 7-6 5 7 4" fill="none" stroke={NIGHT} strokeWidth="3.500" />
+      <circle cx="10" cy="10" r="5" fill={GOLD} />
+      <circle cx="10" cy="54" r="5" fill={GOLD} />
+      <circle cx="54" cy="54" r="5" fill={GOLD} />
+    </>
+  ),
+  pump: (
+    <>
+      <circle cx="30" cy="34" r="22" fill={PALE} />
+      <path d="M30 12h28v13H44z" fill={PALE} />
+      <path d="M54 9h6v19h-6z" fill={DARK} />
+      <circle cx="30" cy="34" r="16" fill={DARK} />
+      <path
+        d="M30 34c0-9 6-12 11-10M30 34c8 3 9 10 5 13M30 34c-6 6-13 4-14-1M30 34c-7-5-6-12-1-14"
+        fill="none"
+        stroke={GOLD}
+        strokeWidth="4"
+        strokeLinecap="round"
+      />
+      <circle cx="30" cy="34" r="4" fill={PALE} />
+    </>
+  ),
   battery: (
     <>
       <path d="M8 18h48v32H8z" fill={DARK} />

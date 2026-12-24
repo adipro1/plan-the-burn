@@ -1,334 +1,12 @@
 /** Everything that is said and printed about a flight: trouble, headlines, causes, results. */
 
-/** The name of an answer, its price, and what is heard when it works and when it does not. */
-type Answer = readonly [name: string, price: string, good: string, bad: string];
-interface TroubleText {
-  readonly says: string;
-  readonly choices: Readonly<Record<string, Answer>>;
-  /** What is heard if nobody has decided. */
-  readonly idle: readonly [good: string, bad: string];
-}
+import { troubles } from './troubles.ts';
+import type { TroubleText } from './troubles.ts';
+import { newCaseParts, newCases } from './jobs.ts';
+import { betNews, jobNews, news, sideStories } from './paper.ts';
+import type { News, NewsKind } from './paper.ts';
 
-const troubles: Readonly<Record<string, TroubleText>> = {
-  'engine-pressure': {
-    says: 'Engine five is losing pressure!',
-    choices: {
-      shut: [
-        'Shut engine five down',
-        'The other eight have to do it. If it is too late, it blows up.',
-        'Eight engines are enough. It climbs.',
-        'Too late.',
-      ],
-      push: [
-        'Push on',
-        'Costs nothing. If it goes wrong, it blows up.',
-        'It coughs, but it holds.',
-        'It does not hold.',
-      ],
-      throttle: [
-        'Throttle all of them back',
-        'Safer, but a rough ride. The satellite will be damaged.',
-        'It climbs slowly and shakes like an old bus.',
-        'Too late.',
-      ],
-    },
-    idle: ['It coughs, but it holds. Lucky.', 'Nobody said anything. Now it is too late.'],
-  },
-  shaking: {
-    says: 'The whole rocket is shaking. More than it should!',
-    choices: {
-      soften: [
-        'Ease off for a moment',
-        'Eats into the spare fuel. If a strut goes first, it breaks up.',
-        'Smooth again. That was close.',
-        'A strut has gone.',
-      ],
-      push: [
-        'Push through',
-        'It is over sooner, one way or the other.',
-        'Through! It is calm on the other side.',
-        'A strut has gone.',
-      ],
-      crawl: [
-        'Creep through it',
-        'Safest for the rocket. The satellite gets shaken to bits, a few of them.',
-        'The rocket is fine. Something in the satellite is not.',
-        'A strut has gone.',
-      ],
-    },
-    idle: ['It stops by itself. Breathe.', 'It did not stop by itself.'],
-  },
-  'stuck-shell': {
-    says: 'One half of the shell does not let go!',
-    choices: {
-      fire: [
-        'Fire the bolts again',
-        'If only one of them works, the shell hits the satellite.',
-        'Gone. Goodbye, shell.',
-        'It let go on one side only. That was our satellite.',
-      ],
-      swing: [
-        'Swing it off',
-        'Turns the whole stage. If it is too hard, the shell comes back at us.',
-        'It slides off like snow from a roof.',
-        'It came back at us.',
-      ],
-    },
-    idle: ['It has changed its mind and lets go.', 'It scraped along the whole satellite.'],
-  },
-  'rough-engine': {
-    says: 'The upper engine is running rough. I do not like that sound.',
-    choices: {
-      restart: [
-        'Stop it and start again',
-        'Clears the fuel line. A hard start can burst it.',
-        'It purrs.',
-        'A hard start. It burst.',
-      ],
-      push: [
-        'Let it run',
-        'Three more minutes like this. If it gives up, it bursts.',
-        'It grumbles all the way, but it gets there.',
-        'It gave up.',
-      ],
-      gentle: [
-        'Run it gently',
-        'It will hold. But the satellite sits next to the heat for longer.',
-        'It holds. The satellite got warmer than it likes.',
-        'It gave up.',
-      ],
-    },
-    idle: ['It has calmed down. I have not.', 'It gave up.'],
-  },
-  gauge: {
-    says: 'Engine seven reads 4000 degrees. Or its gauge is drunk.',
-    choices: {
-      trust: [
-        'Trust the other gauges',
-        'All the others look fine. If they lie, we have a problem.',
-        'It was the gauge. Eight others agree.',
-        'It was not the gauge.',
-      ],
-      shut: [
-        'Shut engine seven down',
-        'Rougher on the satellite, and maybe for nothing.',
-        'Down it goes. It was the gauge, by the way.',
-        'It was the gauge. And the jolt has hurt the satellite.',
-      ],
-    },
-    idle: ['Back to normal. It was the gauge.', ''],
-  },
-  blackout: {
-    says: 'We have lost the picture. Nothing. Not a number.',
-    choices: {
-      wait: [
-        'Sit tight',
-        'It may only be the hot gas behind the rocket. Or not.',
-        'There it is again. It was only the hot gas.',
-        '',
-      ],
-      switch: [
-        'Switch to the spare antenna',
-        'Takes power from the satellite in the middle of the climb.',
-        'The spare one works. So did the first one, it turns out.',
-        'We are back, but the satellite did not like the jolt.',
-      ],
-    },
-    idle: ['There it is again. It was only the hot gas.', ''],
-  },
-  slosh: {
-    says: 'The fuel is sloshing. We swing like a soup bowl.',
-    choices: {
-      let: [
-        'Let it swing',
-        'Mostly it dies down by itself. Mostly.',
-        'It has died down. Good nerves.',
-        '',
-      ],
-      steer: [
-        'Steer against it',
-        'Quicker. If the rhythm is wrong, it rattles the satellite.',
-        'Caught it. Nicely done.',
-        'Wrong rhythm. That rattled the satellite.',
-      ],
-    },
-    idle: ['It has died down by itself.', ''],
-  },
-  'late-call': {
-    says: 'It should have called by now.',
-    choices: {
-      wait: [
-        'Give it a moment',
-        'It may only be looking for us. Or it is dead already.',
-        'There it is! It was only looking the wrong way.',
-        '',
-      ],
-      restart: [
-        'Restart it',
-        'Wakes up whatever sleeps. It can also forget half of what it knows.',
-        'It is awake, and a little grumpy.',
-        'It is awake, but it has forgotten a few things.',
-      ],
-    },
-    idle: ['There it is! It was only looking the wrong way.', ''],
-  },
-  'no-answer': {
-    says: 'It does not answer. I call and call.',
-    choices: {
-      restart: [
-        'The risky restart',
-        'Everything off, everything on. It may never come back on.',
-        'It is back! It is really back!',
-        'It went off. It did not come on.',
-      ],
-      orbit: [
-        'Try again next time round',
-        'Its battery has to last. At best, half of it will work.',
-        'A whisper. Half of it is alive.',
-        'It comes round. It says nothing.',
-      ],
-    },
-    idle: ['It has called! Do not ask me why.', 'Still nothing.'],
-  },
-  'hot-radio': {
-    says: 'The radio is getting hot. Very hot.',
-    choices: {
-      shade: [
-        'Turn it into its own shadow',
-        'It cannot talk to us while it turns. If it is too slow, the radio melts.',
-        'It is cooling down. Somebody buy this satellite a hat.',
-        'It has gone quiet in the middle of a word.',
-      ],
-      whisper: [
-        'Let it whisper',
-        'Less power, less heat. We only get a part of the data.',
-        'It whispers. That will have to do.',
-        'It has gone quiet in the middle of a word.',
-      ],
-    },
-    idle: ['It has cooled down by itself. Phew.', 'It has gone quiet in the middle of a word.'],
-  },
-  'stuck-wing': {
-    says: 'One wing is stuck. It only gets half its power.',
-    choices: {
-      sun: [
-        'Warm the hinge in the Sun',
-        'Harmless. If it stays stuck, half the power has to do.',
-        'It moves! It is open!',
-        'Warm, but stuck. It will have to live with one wing.',
-      ],
-      spin: [
-        'Spin it loose',
-        'The risky fix. If it spins too hard, it never stops.',
-        'Off it swings! Both wings are out!',
-        'The wing is out. But now nothing stops the spin.',
-      ],
-      leave: [
-        'Fly with one wing',
-        'Certain, and only half as good.',
-        'One wing it is.',
-        'One wing it is.',
-      ],
-    },
-    idle: ['It has opened by itself!', 'It stays stuck. One wing will have to do.'],
-  },
-  spinning: {
-    says: 'It is turning. It does not know which way is up.',
-    choices: {
-      magnets: [
-        'Brake with the magnets',
-        'Slow and safe. It may never stop completely.',
-        'Slower. Slower. It stands still!',
-        'Slower, but it still turns. We hear it half the time.',
-      ],
-      kick: [
-        'One kick the other way',
-        'The risky fix. With the wrong kick it spins twice as fast.',
-        'It stands still. What a kick!',
-        'Wrong way. It spins twice as fast.',
-      ],
-    },
-    idle: ['It has found its feet by itself.', 'It keeps turning. We hear it half the time.'],
-  },
-  blurry: {
-    says: 'The first photo is a grey smear.',
-    choices: {
-      bake: [
-        'Bake the lens in the Sun',
-        'Harmless. Drives out fog, if it is fog.',
-        'Clear as glass. I can see the harbour!',
-        'It is a warm smear now.',
-      ],
-      refocus: [
-        'Turn the focus blindly',
-        'Harmless. Works if the lens has moved, and if we are lucky.',
-        'Sharp! Do not touch anything!',
-        'It is a different smear now.',
-      ],
-      art: [
-        'Sell it as art',
-        'Certain. The client pays half.',
-        'Somebody has already asked for a print.',
-        'Somebody has already asked for a print.',
-      ],
-    },
-    idle: ['It has cleared up by itself.', 'It stays a smear.'],
-  },
-  cold: {
-    says: 'The battery is freezing. Each night it gets weaker.',
-    choices: {
-      sun: [
-        'Turn its back to the Sun',
-        'Harmless. Warms it, if it is not too late.',
-        'It is thawing. So am I.',
-        'Too late. It will sleep through the nights.',
-      ],
-      heater: [
-        'Heat it with its own power',
-        'Costs power now to have some later. Maybe.',
-        'It works. It is cosy in there.',
-        'The heater ate more than it gave. It will sleep at night.',
-      ],
-    },
-    idle: ['It has made it through the night.', 'It will sleep through the nights.'],
-  },
-  rattle: {
-    says: 'Something in there is loose. It hears itself rattle.',
-    choices: {
-      shake: [
-        'Give it a good shake',
-        'Harmless. It may fall back into place.',
-        'Click. It is back in place!',
-        'It rattles in a different key now.',
-      ],
-      leave: [
-        'Leave it alone',
-        'Certain, and only half as good.',
-        'It rattles, but it works.',
-        'It rattles, but it works.',
-      ],
-    },
-    idle: ['It has stopped by itself.', 'It rattles, but it works.'],
-  },
-  'cold-engine': {
-    says: 'Its own engine does not start!',
-    choices: {
-      warm: [
-        'Warm it up and try again',
-        'Uses the last of the battery. If it fails, it stays dark.',
-        'It burns! Up it goes!',
-        'The battery is empty. The engine is not even warm.',
-      ],
-      drift: [
-        'Work from where it is',
-        'The wrong orbit. The client pays for half, if it works there at all.',
-        'Too low, but it works.',
-        'Too low. It hears nothing down there, and we do not hear it.',
-      ],
-    },
-    idle: ['It has started by itself!', 'It drifts, and nobody hears it.'],
-  },
-};
+export type { NewsKind } from './paper.ts';
 
 export const troubleText = (key: string): TroubleText | undefined => troubles[key];
 
@@ -352,6 +30,23 @@ const satellites: Readonly<Record<string, string>> = {
   load: 'very heavy box',
   photo: 'photo satellite',
   signal: 'listening satellite',
+  'space-lighthouse': 'flying lighthouse',
+  'choir-radio': 'singing satellite',
+  'sourdough-start': 'flying sourdough',
+  'seed-bank': 'seed library',
+  'crystal-garden': 'crystal garden',
+  'chess-link': 'chess satellite',
+  'whale-song': 'whale listener',
+  'city-lights': 'night eye',
+  'ice-report': 'ice watcher',
+  'eclipse-hunt': 'shadow hunter',
+  'lost-glove': 'glove catcher',
+  'time-capsule': 'time capsule',
+  cuckoo: 'cuckoo clock',
+  snowman: 'snowman',
+  sock: 'sock hunter',
+  egg: 'flying egg',
+  bathtub: 'flying bathtub',
   ring: 'flying ring',
   pizza: 'space pizza',
   piano: 'grand piano',
@@ -366,136 +61,32 @@ export function satelliteName(mission: string): string {
   return satellites[mission] ?? satellites[job] ?? 'satellite';
 }
 
-export type NewsKind = 'first' | 'lost' | 'quiet' | 'saved' | 'cargo';
-type News = readonly [headline: string, line: string];
-/** `NAME` is the agency, `THING` the satellite. */
-const news: Readonly<Record<NewsKind, readonly News[]>> = {
-  first: [
-    [
-      'Field reaches space',
-      'NAME, until last week a meadow with ambitions, now has a satellite. The cows were not asked.',
-    ],
-  ],
-  lost: [
-    ['Fireworks early this year', 'NAME calls it a launch. The harbour gives it nine out of ten.'],
-    [
-      'It went up. All of it',
-      'NAME lost its THING over the bay. Nobody was near. Everybody saw it.',
-    ],
-    [
-      'Rocket comes back in pieces',
-      '“Technically it all came down again,” says NAME. Fishermen are asked to look up.',
-    ],
-    [
-      'Sky briefly renovated',
-      'The THING of NAME did not reach its orbit. It did reach the front page.',
-    ],
-    ['Loud, bright, short', 'NAME promises that the next one will be quieter and last longer.'],
-  ],
-  quiet: [
-    ['It is up there. It is not talking', 'The THING of NAME flies perfectly and says nothing.'],
-    [
-      'Satellite ghosts its owner',
-      'NAME has called it all night. Friends advise giving it some space.',
-    ],
-    [
-      'Most expensive silence in town',
-      'A new object circles the Earth. It belongs to NAME and does nothing at all.',
-    ],
-    ['Hello? Hello?', 'NAME waits for a sign from its THING. The phone line stays open.'],
-  ],
-  saved: [
-    ['Saved by eight seconds', 'NAME keeps its nerve, and its THING.'],
-    [
-      'Nothing happened, but only just',
-      'In mission control somebody has chewed through a pencil. The THING of NAME works.',
-    ],
-    ['Phew', 'NAME describes the flight as “fine”. Its hands were still shaking.'],
-    [
-      'Disaster cancelled',
-      'The THING of NAME was in trouble and then it was not. The harbour wants its money back.',
-    ],
-  ],
-  cargo: [
-    [
-      'Box flies into space',
-      'It weighs more than a piano, and NAME will not say what is in it. It is not a piano.',
-    ],
-    [
-      'Science leaves the building',
-      'An experiment now circles the Earth. NAME only did the driving.',
-    ],
-    [
-      'Heaviest parcel in history delivered',
-      'NAME has put a box in orbit. Nobody was at home, so it left a note.',
-    ],
-  ],
-};
-
-/** A crazy contract always makes the front page: once for the triumph, once for the disaster. */
-const betNews: Readonly<Record<string, readonly [won: News, lost: News]>> = {
-  ring: [
-    ['She said yes', 'She had to use a telescope. NAME was not invited to the wedding.'],
-    ['He should have used a waiter', 'The ring is gone. NAME is sure that she likes earrings too.'],
-  ],
-  pizza: [
-    [
-      'Pizza delivered in 90 minutes, again and again',
-      'NAME has put a pizza in orbit. Tipping is difficult.',
-    ],
-    ['Pizza will be late', 'NAME lost it on the way up. The customer gets his money back, hot.'],
-  ],
-  piano: [
-    ['Grand piano reaches top of the charts', 'And goes on climbing. NAME did not dent it once.'],
-    [
-      'Last chord heard for miles',
-      'The piano fell for four minutes. Critics call it his best work.',
-    ],
-  ],
-  goldfish: [
-    ['Bubbles among the stars', 'A nation weeps. NAME has carried him with great care.'],
-    ['Bubbles buried at sea after all', 'It is what a fish would have wanted, says NAME.'],
-  ],
-  disco: [
-    [
-      'Harbour dances until sunrise',
-      'A disco ball crosses the sky every night. NAME takes requests.',
-    ],
-    ['Four thousand mirrors, one accident', 'NAME reckons with 28 000 years of bad luck.'],
-  ],
-  cheese: [
-    ['The moon may be, this one is', 'Real cheese now circles the Earth. NAME has kept the rind.'],
-    ['Fondue over the bay', 'NAME apologises. The gulls do not.'],
-  ],
-  gnome: [
-    [
-      'Gnome sees everything',
-      'He sent a picture and no greeting. NAME says he is always like that.',
-    ],
-    ['Garden in mourning', 'The gnome of the gnome society is in many places now, says NAME.'],
-  ],
-  statue: [
-    [
-      'Billionaire finally above everybody',
-      'His head weighs more than his satellite, NAME confirms.',
-    ],
-    ['Billionaire loses his head', 'NAME expects a letter. It has already bought a lawyer.'],
-  ],
-};
-
 /** The front page for a flight. `turn` picks one, so that they come one after another. */
 export function newsText(kind: NewsKind, turn: number, name: string, mission: string): News {
   const list = news[kind];
   const bet = mission.startsWith('bet-') ? betNews[mission.slice(4)] : undefined;
-  const own = bet?.[kind === 'lost' || kind === 'quiet' ? 1 : 0];
+  const failed = kind === 'lost' || kind === 'quiet' || kind === 'asleep';
+  // A flight that was saved at the last second is the bigger story.
+  const job = kind === 'cargo' || kind === 'photo' ? jobNews[mission] : undefined;
+  const own = bet?.[failed ? 1 : 0] ?? job;
   const [head = '', line = ''] = own ?? list[turn % list.length] ?? [];
   const fill = (text: string) =>
     text.replaceAll('NAME', name).replaceAll('THING', satelliteName(mission));
   return [fill(head), fill(line)];
 }
 
+/** Two small stories for each issue. They go once round before one is printed again. */
+export function sideNews(issue: number): readonly News[] {
+  const at = (i: number) => sideStories[(issue * 2 + i) % sideStories.length] ?? ['', ''];
+  return [at(0), at(1)];
+}
+
 export const flightText = {
   asks: {
+    /** The part that it is about, and where a second-hand one comes from. */
+    about: (part: string, origin: string) => (origin ? `${part}. ${origin}` : part),
+    costs: (money: string) => `Costs ${money}`,
+    idle: 'Say nothing and it decides for itself. It is not good at that.',
     timer: 'Time left to decide',
     says: (name: string, share: string) => `${name} says ${share}`,
     sure: 'Certain',
@@ -518,18 +109,14 @@ export const flightText = {
     name: 'The Harbour Post',
     motto: 'All the news, and the tides',
     price: 'Free today',
-    photo: 'Photo: our reader on the beach',
+    /** Who took the picture on the front page. */
+    photo: {
+      beach: 'Photo: our reader on the beach',
+      space: (name: string) => `Photo: ${name}, from the rocket`,
+      orbit: (what: string, name: string) => `Photo: the ${what} of ${name}`,
+    },
     none: 'Our photographer overslept.',
     close: 'Read enough',
-    /** Small stories beside the big one. */
-    others: [
-      ['Gull steals sandwich', 'It was the mayor’s. The mayor is taking it well.'],
-      ['Harbour cat turns twelve', 'There will be fish. There is always fish.'],
-      ['Tide to come in again', 'And, experts say, to go out after that.'],
-      ['Lost: one umbrella', 'Blue, last seen travelling east at some speed.'],
-      ['Choir seeks tenor', 'Must be able to sing louder than a rocket.'],
-      ['Ferry on time', 'Passengers were not prepared for this. Many missed it.'],
-    ] as readonly (readonly [string, string])[],
   },
   result: {
     titles: {
@@ -541,6 +128,9 @@ export const flightText = {
     orbit: (km: string, speed: string, round: string) =>
       `It flies ${km} up at ${speed} and goes round the Earth once every ${round}.`,
     saved: 'That was close. You made the right call.',
+    lucky: 'It sorted itself out. Nobody in mission control had said a word, and people noticed.',
+    asleep:
+      'It asked for help, and nobody answered. People talk about that. New jobs pay less for a while.',
     pay: 'Paid for this flight',
     none: 'No pay this time. What you got when you signed stays yours.',
     insurance: 'The insurance pays',
@@ -591,6 +181,7 @@ export const flightText = {
       strut: 'Strut',
       bolt: 'Shell bolt',
       injector: 'Injector',
+      ...newCaseParts,
     } as Readonly<Record<string, string>>,
     /**
      * `reading` names the second line of the data. `witness` says what somebody saw, `note` is a
@@ -693,6 +284,7 @@ export const flightText = {
         truth:
           'The injector sprayed the fuel unevenly. The flame began to swing until the engine burst.',
       },
+      ...newCases,
     } as Readonly<
       Record<string, { reading: string; witness: string; note: string; truth: string }>
     >,

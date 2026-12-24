@@ -14,6 +14,7 @@ import {
   loadAgency,
   open,
   runClock,
+  runTime,
   type Screen,
   siteStage,
   type Speed,
@@ -51,6 +52,8 @@ import { StoreSheet } from './StoreSheet.tsx';
 import { jobName } from './names.ts';
 import { buildHall, Lesson } from './Lesson.tsx';
 import { Bubble } from '../crew/Bubble.tsx';
+import { ExtrasSheet } from '../crew/ExtrasSheet.tsx';
+import { WallSheet } from '../crew/WallSheet.tsx';
 import { LateCard, useLateJob } from '../crew/LateCard.tsx';
 import { MomentScene, MomentTold } from '../crew/MomentScene.tsx';
 import { answerClicks, play } from './effects.ts';
@@ -352,6 +355,10 @@ function Screens({ screen, stage }: { screen: Screen; stage: LandStage }) {
       return <StoreSheet />;
     case 'money':
       return <MoneySheet />;
+    case 'extras':
+      return <ExtrasSheet />;
+    case 'wall':
+      return <WallSheet stage={stage} />;
     case 'build':
       return <BuildSheet visit={(plot) => stage.visit(plot)} />;
     case 'settings':
@@ -392,7 +399,7 @@ function Hud({ company }: { company: Company }) {
             <SpeedButton
               name={bar.pause}
               on={!running}
-              onClick={() => useAgency.setState({ running: false })}
+              onClick={() => runTime(false)}
               path="M6 4v12M14 4v12"
             />
             {SPEEDS.map((value, i) => (
@@ -401,7 +408,7 @@ function Hud({ company }: { company: Company }) {
                 name={bar.speeds[value]}
                 on={running && speed === value}
                 held={held}
-                onClick={() => useAgency.setState({ running: true, speed: value, screen: null })}
+                onClick={() => runTime(true, { speed: value, screen: null })}
                 path={['M7 4l8 6-8 6z', 'M3 4l7 6-7 6zM10 4l7 6-7 6z'][i] ?? ''}
               />
             ))}
@@ -668,7 +675,7 @@ function useKeys(stage: LandStage | null): void {
         stage.visit(null);
       } else if (event.key === ' ' && !(event.target instanceof HTMLButtonElement)) {
         event.preventDefault();
-        useAgency.setState(({ running }) => ({ running: !running }));
+        runTime(!useAgency.getState().running);
       }
     };
     window.addEventListener('keydown', press);

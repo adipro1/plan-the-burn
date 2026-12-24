@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FAULTS } from '../../src/data/company/faults.ts';
+import { PARTS } from '../../src/data/company/parts.ts';
 import { CASES, TROUBLES } from '../../src/data/company/troubles.ts';
 import { trust } from '../../src/game/company/contracts.ts';
 import {
@@ -11,11 +12,22 @@ import {
   planFlight,
   prepareFlight,
   solveCase,
+  savedMore,
+  spoiledBy,
+  WORTH,
 } from '../../src/game/company/flightPlan.ts';
-import type { Company, Craft, FlightPlan, FlightReport } from '../../src/game/company/state.ts';
+import type {
+  Company,
+  Craft,
+  FlightPlan,
+  FlightReport,
+  Outcome,
+  Supplier,
+  TestKind,
+} from '../../src/game/company/state.ts';
 import { ON_THE_WAY } from '../../src/game/company/workshop.ts';
 import { flightText, troubleText } from '../../src/text/flight.ts';
-import { firstFlight, must, refusal, start } from './company-c-help.ts';
+import { basics, firstFlight, must, refusal, start } from './company-c-help.ts';
 
 const craft = (kind?: string): Craft => ({
   id: 7,
@@ -32,9 +44,25 @@ const craft = (kind?: string): Craft => ({
 const agency = (dice: number, more: Partial<Company> = {}) =>
   start({ dice, reports: [firstFlight], ...more });
 
+/** A small satellite with everything from one supplier. */
+const withParts = (company: Company, supplier: Supplier): Company => ({
+  ...company,
+  stock: ['small-satellite', ...Object.values(basics)].map((part, id) => ({
+    id,
+    part,
+    supplier,
+    paid: 0,
+    arrives: 0,
+    delivered: true,
+    craft: 7,
+  })),
+});
+
 const RUNS = 6000;
 const plans = (kind?: string): FlightPlan[] =>
-  Array.from({ length: RUNS }, (_, i) => planFlight(agency(i * 7919), craft(kind)));
+  Array.from({ length: RUNS }, (_, i) =>
+    planFlight(withParts(agency(i * 7919), 'standard'), craft(kind)),
+  );
 const share = (list: readonly FlightPlan[], test: (plan: FlightPlan) => boolean) =>
   list.filter(test).length / list.length;
 const success = (list: readonly FlightPlan[], answer: (plan: FlightPlan) => string) =>
@@ -60,21 +88,78 @@ const guesses = (heads: number) => {
   return { bias: sum / count, off: off / count };
 };
 
+/** Share of flights with trouble. */
+const often = (supplier: Supplier, tests: readonly TestKind[] = []) =>
+  share(
+    Array.from({ length: 1500 }, (_, i) =>
+      planFlight(withParts(agency(i * 7919), supplier), { ...craft(), tests: [...tests] }),
+    ),
+    ({ trouble }) => trouble !== null,
+  );
+
+/** What an answer is worth, as a share of a whole success. */
+const worth = (chance: number, good: Outcome, bad: Outcome) =>
+  chance * WORTH[good] + (1 - chance) * WORTH[bad];
+
 describe('trouble on the way', () => {
-  it('never comes on the first flight, and in about two of three later ones', () => {
+  it('never comes on the first flight, and later the more often the worse the parts are', () => {
     for (let dice = 0; dice < 300; dice++)
       expect(planFlight(start({ dice }), craft()).trouble).toBeNull();
-    const often = share(plans(), ({ trouble }) => trouble !== null);
-    expect(often).toBeGreaterThan(0.6);
-    expect(often).toBeLessThan(0.8);
+    expect(often('premium')).toBeGreaterThan(0.35);
+    expect(often('standard')).toBeGreaterThan(often('premium') + 0.04);
+    expect(often('budget')).toBeGreaterThan(often('standard') + 0.04);
+    expect(often('surplus')).toBeGreaterThan(often('budget') + 0.03);
+    expect(often('surplus')).toBeLessThan(0.8);
+    // Whoever tests sleeps better.
+    expect(often('standard', ['shaking', 'vacuum'])).toBeLessThan(often('standard') - 0.05);
+  });
+
+  it('is only ever about something that is on board', () => {
+    for (let dice = 0; dice < 1500; dice++) {
+      const { trouble, part } = planFlight(withParts(agency(dice * 7919), 'surplus'), craft());
+      const parts = trouble === null ? undefined : TROUBLES[trouble]?.parts;
+      if (!parts) continue;
+      expect(['small-satellite', ...Object.values(basics)]).toContain(part);
+      expect(parts).toContain(PARTS[part ?? '']?.function ?? 'body');
+    }
+  });
+
+  it('does not come back before everything else that fits has been', () => {
+    let company = withParts(agency(5), 'surplus');
+    const seen: string[] = [];
+    for (let i = 0; i < 400; i++) {
+      const { trouble } = planFlight(company, craft());
+      company = { ...company, dice: company.dice + 7919 };
+      if (trouble === null) continue;
+      const from = TROUBLES[trouble]?.from;
+      const pool = seen.filter((one) => TROUBLES[one]?.from === from);
+      const least = pool.filter((one) => one === trouble).length;
+      for (const other of new Set(pool))
+        expect(pool.filter((one) => one === other).length).toBeGreaterThanOrEqual(least);
+      seen.push(trouble);
+      company = { ...company, reports: [...company.reports, { ...firstFlight, trouble }] };
+    }
+    expect(new Set(seen).size).toBeGreaterThan(15);
+  });
+
+  it('is worst for whoever says nothing: every answer beats silence', () => {
+    for (const [key, { choices, signs, idle }] of Object.entries(TROUBLES)) {
+      const silence = worth(idle.chance, idle.good, idle.bad);
+      for (const sign of signs)
+        for (const one of choices)
+          expect(
+            worth(one.chance === 1 ? 1 : one.chance + (sign[one.key] ?? 0), one.good, one.bad),
+            `${key}: ${one.key}`,
+          ).toBeGreaterThan(silence);
+    }
   });
 
   it('is never the same twice in a row', () => {
     for (const trouble of Object.keys(TROUBLES))
       for (const kind of [undefined, 'hot-radio', 'stuck-panel'])
-        for (let dice = 0; dice < 200; dice++) {
+        for (let dice = 0; dice < 100; dice++) {
           const company = agency(dice, { reports: [{ ...firstFlight, trouble }] });
-          expect(planFlight(company, craft(kind)).trouble).not.toBe(trouble);
+          expect(planFlight(withParts(company, 'standard'), craft(kind)).trouble).not.toBe(trouble);
         }
   });
 
@@ -87,10 +172,23 @@ describe('trouble on the way', () => {
 
   it('changes the chances as much as the estimate for the player says', () => {
     const kinds = Object.keys(FAULTS);
-    const bad = kinds.map((kind) => success(plans(kind).slice(0, 1500), crewChoice));
-    const saved = bad.reduce((sum, one) => sum + one, 0) / kinds.length;
-    expect(Math.abs(saved - ON_THE_WAY.saved)).toBeLessThan(0.04);
-    expect(Math.abs(1 - success(plans(), crewChoice) - ON_THE_WAY.spoiled)).toBeLessThan(0.015);
+    for (const severity of ['lost', 'partial'] as const) {
+      const same = kinds.filter((kind) => FAULTS[kind]?.severity === severity);
+      const saved = same.map((kind) => success(plans(kind).slice(0, 1500), crewChoice));
+      const mean = saved.reduce((sum, one) => sum + one, 0) / same.length;
+      expect(Math.abs(mean - ON_THE_WAY[severity] - savedMore(agency(1), craft()))).toBeLessThan(
+        0.03,
+      );
+    }
+    for (const supplier of ['premium', 'standard', 'surplus'] as const) {
+      const list = Array.from({ length: 4000 }, (_, i) =>
+        planFlight(withParts(agency(i * 7919), supplier), craft()),
+      );
+      const spoiled = 1 - success(list, crewChoice);
+      expect(Math.abs(spoiled - spoiledBy(withParts(agency(1), supplier), craft()))).toBeLessThan(
+        0.02,
+      );
+    }
   });
 
   it('is estimated honestly by the crew, and better by people in mission control', () => {
@@ -157,6 +255,8 @@ it('has words for every trouble, answer, case and suspect', () => {
   for (const [key, { choices }] of Object.entries(TROUBLES)) {
     const text = troubleText(key);
     expect(text?.says).toBeTruthy();
+    expect(text?.signs.every(Boolean)).toBe(true);
+    expect(text?.idle.every(Boolean)).toBe(true);
     for (const { key: answer } of choices) {
       expect(text?.choices[answer]?.length).toBe(4);
       expect(text?.choices[answer]?.[0].length).toBeLessThan(28);

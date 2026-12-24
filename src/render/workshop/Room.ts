@@ -142,6 +142,8 @@ export class Room {
   /** What shiny parts mirror. The lamps get back the light that a picture cannot hold. */
   #mirror(gl: WebGLRenderer, picture: Texture): void {
     picture.mapping = EquirectangularReflectionMapping;
+    // Otherwise the land's pictures sometimes stay in the way, and shiny parts mirror nothing.
+    gl.resetState();
     const around = new Scene();
     const wall = new Mesh(
       new SphereGeometry(10, 48, 32),

@@ -2,7 +2,8 @@ import { useEffect, useRef } from 'react';
 import { EARTH } from '../../data/bodies.ts';
 import type { Mission } from '../../data/company/missions.ts';
 import { CASES } from '../../data/company/troubles.ts';
-import { progress } from '../../game/company/contracts.ts';
+import { damages, progress } from '../../game/company/contracts.ts';
+import { IDLE } from '../../game/company/flightPlan.ts';
 import { INSURANCE } from '../../game/company/flight.ts';
 import { openJobs } from '../../game/company/guide.ts';
 import { levelOf } from '../../game/company/land.ts';
@@ -67,7 +68,8 @@ export function Outcome({
 }) {
   const company = useCompany();
   const text = flightText.result;
-  const { outcome, pay, cause, saved, solved } = report;
+  const { outcome, pay, cause, saved, solved, choice } = report;
+  const silent = choice === IDLE;
   const lost = outcome === 'lost';
   const first = outcome === 'success' && company.reports.length === 1;
   const craft = company.crafts.find((one) => one.id === report.craft);
@@ -77,6 +79,9 @@ export function Outcome({
       ? undefined
       : company.satellites.filter((one) => one.design === craft?.design).at(-1);
   const amount = lost && craft?.insured ? craft.cost * INSURANCE.pays : pay;
+  const damage = lost
+    ? damages(company, (mission.penalty?.money ?? 0) + (contract?.penalty ?? 0))
+    : 0;
   const cure = lost ? cureOf(company, stage, cause) : null;
   const { done, needed } = progress(company, mission);
   const again = lost && contract !== undefined && openJobs(company).includes(contract);
@@ -105,7 +110,12 @@ export function Outcome({
           {text.learned[solved ?? 'skipped']} {again && text.again}
         </p>
       ) : (
-        flown && !saved && <Orbit stage={stage} />
+        flown && !saved && !silent && <Orbit stage={stage} />
+      )}
+      {silent && (
+        <p className="mt-2 font-semibold text-danger">
+          {outcome === 'success' ? text.lucky : text.asleep}
+        </p>
       )}
       {outcome === 'partial' && <p className="mt-2 text-muted">{text.stands}</p>}
       {amount > 0 ? (
@@ -114,8 +124,8 @@ export function Outcome({
           {lost ? text.insurance : text.pay}
         </p>
       ) : (
-        <p className={`mt-4 ${lost && mission.penalty ? 'text-danger' : 'text-muted'}`}>
-          {lost && mission.penalty ? jobsText.noPay(million(mission.penalty.money)) : text.none}
+        <p className={`mt-4 ${damage > 0 ? 'text-danger' : 'text-muted'}`}>
+          {damage > 0 ? jobsText.noPay(million(damage)) : text.none}
         </p>
       )}
       {needed > 1 && !lost && (

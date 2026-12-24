@@ -1,3 +1,4 @@
+import { EFFECTS } from '../../data/company/extras.ts';
 import { FAULTS } from '../../data/company/faults.ts';
 import { findMission } from '../../data/company/missions.ts';
 import { PARTS } from '../../data/company/parts.ts';
@@ -5,10 +6,13 @@ import { settle } from './contracts.ts';
 import { findDesign, sameDesign } from './design.ts';
 import { book, newId, schedule, tell } from './engine.ts';
 import type { Change, Handlers } from './engine.ts';
-import { crewChoice, endOf, planFlight } from './flightPlan.ts';
+import { owns } from './extras.ts';
+import { addFame } from './fame.ts';
+import { IDLE, crewChoice, endOf, planFlight } from './flightPlan.ts';
 import { controlRoom, levelOf } from './land.ts';
-import { relieve } from './money.ts';
+import { checkMoney, relieve } from './money.ts';
 import { learn } from './people.ts';
+import { checkGoals } from './records.ts';
 import { useData as shareData } from './research.ts';
 import { cents } from './shop.ts';
 import type { Company, Craft, Design, FlightPlan, FlightReport, Outcome } from './state.ts';
@@ -28,10 +32,16 @@ const DAYS_TO_LOAD = 5;
 const PARTIAL_INCOME = 0.5;
 /** A lost craft has sent some data before the end, so even a failure helps research a little. */
 const LOST_DATA = 0.4;
+/** Everybody heard that nobody in mission control said a word. */
+export const SILENCE_FAME = -0.05;
 
 /** Day of the next shared rocket that a craft can still catch. */
-export const nextRocket = (company: Company): number =>
-  Math.ceil((company.day + DAYS_TO_LOAD) / ROCKET_EVERY) * ROCKET_EVERY;
+export function nextRocket(company: Company): number {
+  const [every, load] = owns(company, 'seat')
+    ? [EFFECTS.seat.every, EFFECTS.seat.load]
+    : [ROCKET_EVERY, DAYS_TO_LOAD];
+  return Math.ceil((company.day + load) / every) * every;
+}
 
 export interface LaunchOffer {
   readonly day: number;
@@ -95,13 +105,13 @@ export const flightHandlers: Handlers = {
 
 /** Everything that follows from the result of a flight. */
 function land(company: Company, craft: Craft, plan: FlightPlan, answer: string): void {
-  const { outcome, ending, fault, cause: broken, saved } = endOf(plan, answer);
+  const { outcome, ending, fault, cause: broken, saved, money } = endOf(plan, answer);
   const mission = company.contracts.find((one) => one.id === craft.contract)?.mission;
   const design = findDesign(company, craft.design);
   craft.stage = 'gone';
   craft.until = null;
 
-  const pay = craft.contract === null ? 0 : settle(company, craft.contract, outcome);
+  const pay = craft.contract === null ? 0 : settle(company, craft.contract, outcome, craft.leg);
   if (outcome === 'lost' && craft.insured) {
     book(company, 'insurance', cents(craft.cost * INSURANCE.pays));
     relieve(company);
@@ -112,7 +122,13 @@ function land(company: Company, craft: Craft, plan: FlightPlan, answer: string):
     else shareData(company, mission);
     if (outcome !== 'lost' && design) addSatellite(company, design, mission, outcome);
   }
+  // Overtime is paid even with the last money, so that no answer is ever closed.
+  if (money > 0) book(company, 'operations', -Math.min(money, Math.max(0, company.money)));
+  if (plan.trouble !== null && answer === IDLE) addFame(company, SILENCE_FAME);
+  if (owns(company, 'lookout')) book(company, 'extras', EFFECTS.lookout.tickets);
   learn(company, outcome);
+  const items = company.stock.filter((item) => item.craft === craft.id);
+  const scrap = items.length > 0 && items.every(({ supplier }) => supplier === 'surplus');
   company.stock = company.stock.filter((item) => item.craft !== craft.id);
 
   const test = fault ? (FAULTS[fault.kind]?.test ?? null) : null;
@@ -122,11 +138,17 @@ function land(company: Company, craft: Craft, plan: FlightPlan, answer: string):
     ...(plan.trouble !== null && { trouble: plan.trouble, choice: answer }),
     ...(broken !== null && { cause: broken }),
     ...(saved && { saved }),
+    ...(mission !== undefined && { mission }),
+    ...(scrap && { scrap }),
+    ...(plan.part !== undefined && { part: plan.part }),
+    ...(plan.supplier !== undefined && { supplier: plan.supplier }),
   };
   company.reports.push({ craft: craft.id, day: company.day, outcome, fault, test, pay, ...story });
   const cause = fault && test ? { fault: fault.kind, part: fault.part, test } : {};
   const values = { craft: craft.id, design: nameOf(company, craft), pay, ...cause };
   tell(company, `flight-${outcome}`, values, true);
+  checkGoals(company);
+  checkMoney(company);
 }
 
 /** A flight proves a design under every name it was saved with. */
