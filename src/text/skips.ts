@@ -13,14 +13,14 @@ export const advertText = {
   title: 'This is where an advertisement would be',
   about: 'A stand-in for the test version. Nothing is loaded and nobody is tracked.',
   corner: 'Stand-in',
-  left: (seconds: number) =>
-    seconds === 1 ? 'One more second' : `${String(seconds)} more seconds`,
+  wait: 'Your skips come at the end.',
   done: 'Thank you. That was all.',
   close: 'Close without skips',
   take: (n: number) => `Take ${String(n)} skips`,
   poster: {
-    label: 'A poster: Toni’s aunt’s bakery. Cake for every launch, and for every other day.',
-    name: 'Toni’s aunt’s bakery',
+    label:
+      'A poster for the bakery of Toni’s aunt. Cake for every launch, and for every other day.',
+    name: ['The bakery of', 'Toni’s aunt'],
     line: ['Cake for every launch.', 'And for the other days.'],
     small: 'Behind the church. Follow your nose.',
   },

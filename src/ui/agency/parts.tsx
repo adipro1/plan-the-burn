@@ -2,12 +2,12 @@ import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { type Area, areasOf } from '../../game/company/guide.ts';
 import type { Step } from '../../game/company/guide.ts';
-import { open, runTime, skipAhead, useAgency } from '../../state/agencyStore.ts';
+import { open, runTime, useAgency } from '../../state/agencyStore.ts';
 import { agencyText as text, refusalText, stepText } from '../../text/agency.ts';
-import { shortText } from '../../text/money.ts';
-import { MainButton, SideButton } from '../MainButton.tsx';
+import { MainButton } from '../MainButton.tsx';
 import { Scrolls } from '../workshop/pieces.tsx';
 import { Icon, type IconName } from './Icon.tsx';
+import { SkipButton } from './SkipButton.tsx';
 
 /** The company, for screens that are only there while a game runs. */
 export function useCompany() {
@@ -48,7 +48,7 @@ export function FollowButton({ step }: { step: Step }) {
   return (
     <>
       {!running && <MainButton onClick={() => runTime(true)}>{text.run}</MainButton>}
-      <SideButton onClick={skipAhead}>{shortText.skip}</SideButton>
+      <SkipButton />
     </>
   );
 }
@@ -57,6 +57,7 @@ export function FollowButton({ step }: { step: Step }) {
 export function Sheet({
   title,
   icon,
+  beside,
   wide = false,
   foot,
   onClose = () => open(null),
@@ -65,6 +66,8 @@ export function Sheet({
 }: {
   title: string;
   icon?: IconName;
+  /** Something small beside the title. */
+  beside?: ReactNode;
   wide?: boolean;
   foot?: ReactNode;
   onClose?: () => void;
@@ -81,6 +84,7 @@ export function Sheet({
       <header className="flex items-center gap-3 px-5 pt-4 pb-3">
         {icon && <Icon name={icon} className="size-8 text-foil" />}
         <h1 className="flex-1 text-2xl">{title}</h1>
+        {beside}
         <button
           type="button"
           aria-label={text.close}

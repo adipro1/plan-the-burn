@@ -40,6 +40,7 @@ import { Aftermath } from '../flight/Aftermath.tsx';
 import { FlightNumbers } from '../land/FlightNumbers.tsx';
 import { LifeNews } from '../land/LifeNews.tsx';
 import { useLife } from '../land/useLife.ts';
+import { Advert } from './Advert.tsx';
 import { BuildSheet } from './BuildSheet.tsx';
 import { AlertCard, LaunchCard, RescueCard } from './Cards.tsx';
 import { CraftSheet } from './CraftSheet.tsx';
@@ -61,6 +62,7 @@ import { answerClicks, play } from './effects.ts';
 import { Face } from './Face.tsx';
 import { Icon } from './Icon.tsx';
 import { Talk } from './Talk.tsx';
+import { SaleNews } from './LandDeal.tsx';
 import { workshopNow } from '../workshop/place.ts';
 import { enlarged } from '../land/scale.ts';
 import { WorkshopScreen } from '../workshop/WorkshopScreen.tsx';
@@ -160,6 +162,7 @@ export function AgencyApp() {
           <SoundButton />
         </div>
       )}
+      {playing && <Advert />}
       {playing && <Unsaved />}
       {elsewhere && <Elsewhere />}
       <Sewing failed={failed} />
@@ -592,6 +595,7 @@ function Next({ company, stage }: { company: Company; stage: LandStage }) {
         news &&
         news.day > company.day - 10 &&
         step.kind !== 'sign' && <p className="mt-3 text-muted">{noticeText(news).title}</p>}
+      {!late && !idle && lasts === null && step.kind !== 'land' && <SaleNews />}
     </section>
   );
 }

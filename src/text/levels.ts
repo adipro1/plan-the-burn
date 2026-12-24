@@ -41,7 +41,8 @@ export const levelText = {
   tagLabel: (building: string, level: number, possible: boolean) =>
     `${building}, level ${String(level)}${possible ? ', enlarge' : ''}`,
   buy: (price: string) => `Enlarge for ${price}`,
-  terms: (days: number) => `${String(days)} days. It stays open.`,
+  terms: (days: number) => `Takes ${String(days)} days`,
+  meanwhile: 'The old part stays open until then.',
   short: (amount: string) => `You are ${amount} short.`,
   wins: (count: number, have: number) =>
     `The builders want to see ${numbers[count] ?? String(count)} good flights. You have ${have === 0 ? 'none yet' : (numbers[have] ?? String(have))}.`,

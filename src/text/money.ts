@@ -16,7 +16,6 @@ export const shortText = {
 
   /** Nothing has happened for a while, although there is something to do. */
   idle: (wages: string) => `Nobody has anything to do. That costs ${wages} a month.`,
-  skip: 'Skip ahead',
 
   /** A late job that goes on without a new date. */
   late: 'Let them wait',

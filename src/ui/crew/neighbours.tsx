@@ -7,7 +7,6 @@ import {
   type Look,
   overall,
   roundGlasses,
-  shirt,
   SHOULDERS,
 } from './looks.tsx';
 

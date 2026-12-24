@@ -18,6 +18,7 @@ import { pay } from '../format.ts';
 import { MainButton } from '../MainButton.tsx';
 import { Sign } from '../workshop/pieces.tsx';
 import { Patch, patchOf } from './Patch.tsx';
+import { LevelTag } from './Standing.tsx';
 import { Heading, Sheet, Small, useCompany } from './parts.tsx';
 
 const text = agencyText.research;
@@ -43,7 +44,7 @@ export function ResearchSheet({ pictures }: { pictures: ReadonlyMap<string, stri
       <Idea key={key} technology={key} pictures={pictures} gold={idle && key === best} />
     ));
   return (
-    <Sheet icon="research" title={agencyText.screens.research}>
+    <Sheet icon="research" beside={<LevelTag kind="lab" />} title={agencyText.screens.research}>
       <ol className="thread">
         {list(needed)}
         <li className="thread-end" data-state={count === NEEDED.length ? 'known' : 'open'}>

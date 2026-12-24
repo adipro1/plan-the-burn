@@ -21,6 +21,7 @@ import { pay } from '../format.ts';
 import { LEADERS } from '../../data/company/leaders.ts';
 import { Badge } from './Badge.tsx';
 import { Face } from './Face.tsx';
+import { LevelTag } from './Standing.tsx';
 import { More, Row, Sheet, Small, useCompany } from './parts.tsx';
 
 const text = agencyText.people;
@@ -37,7 +38,7 @@ export function PeopleSheet() {
   const asked = askedTeam(company);
   const order = (team: TeamName) => (team === asked ? 0 : company.teams[team].leader ? 2 : 1);
   return (
-    <Sheet icon="people" title={agencyText.screens.people}>
+    <Sheet icon="people" beside={<LevelTag kind="office" />} title={agencyText.screens.people}>
       <ul>
         {teams
           .toSorted((x, y) => order(x) - order(y))

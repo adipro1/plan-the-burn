@@ -107,7 +107,9 @@ export const dealText = {
   progress: (have: number, count: number) => `${String(have)} of ${String(count)}`,
   asks: (price: string) => `Asks ${price} for the field`,
   short: (amount: string) => `You are ${amount} short.`,
-  buy: (price: string) => `Buy the field for ${price}`,
+  buy: 'Shake hands and buy',
+  /** Whose land it is. */
+  of: (who: string) => `The field of ${who}`,
   yours: 'The field is yours',
   build: 'Build something here',
   next: (who: string) => `Next door lives ${who}.`,
@@ -126,7 +128,7 @@ export const dealText = {
 
 /** The land of the agency at a glance. */
 export const plotText = {
-  used: (used: number, own: number) => `${String(used)} of ${String(own)} plots built on`,
-  free: (n: number) => (n === 1 ? 'One is free' : `${String(n)} are free`),
-  full: 'No room for another one',
+  used: (used: number, own: number) => `${String(used)} of ${String(own)} plots built on,`,
+  free: (n: number) => (n === 1 ? 'one is free' : `${String(n)} are free`),
+  full: 'no room for another one',
 } as const;
