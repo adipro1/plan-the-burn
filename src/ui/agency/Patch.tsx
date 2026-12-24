@@ -211,10 +211,15 @@ const OWN: Readonly<Record<string, keyof typeof LOOKS>> = {
   'rescue-job': 'rescue',
 };
 
-/** The sewn patch of a job. Small jobs share one by what has to be done. */
-export function Patch({ mission, size = 64 }: { mission: string; size?: number }) {
+/** Which patch a job has. Small jobs share one by what has to be done. */
+export function patchOf(mission: string): keyof typeof LOOKS {
   const [, job = ''] = mission.split('-');
-  const key = OWN[mission] ?? (job in LOOKS ? (job as keyof typeof LOOKS) : 'message');
+  return OWN[mission] ?? (job in LOOKS ? (job as keyof typeof LOOKS) : 'message');
+}
+
+/** The sewn patch of a job. */
+export function Patch({ mission, size = 64 }: { mission: string; size?: number }) {
+  const key = patchOf(mission);
   const { cloth, edge, shape, picture }: Look = LOOKS[key];
   const clip = `patch-${key}`;
   return (

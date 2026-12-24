@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { HOME } from '../../data/land.ts';
 import { areasOf, lessonOf, nextStep } from '../../game/company/guide.ts';
 import { placeBuilding } from '../../game/company/land.ts';
-import type { BuildingKind, Company, Difficulty } from '../../game/company/state.ts';
+import type { BuildingKind, Company } from '../../game/company/state.ts';
 import { HOLD, LandStage } from '../../render/land/LandStage.ts';
 import { IGNITION } from '../../render/land/Launcher.ts';
 import type { PlotView } from '../../render/land/Site.ts';
@@ -11,10 +11,8 @@ import {
   beginFlight,
   doIt,
   endFlight,
-  forgetAgency,
   isRunning,
   loadAgency,
-  newAgency,
   open,
   runClock,
   type Screen,
@@ -23,6 +21,7 @@ import {
   useAgency,
 } from '../../state/agencyStore.ts';
 import { type Place, flightNow, useLand } from '../../state/landStore.ts';
+import { keepPreferences } from '../../state/preferences.ts';
 import {
   agencyText,
   buildingText,
@@ -32,7 +31,6 @@ import {
   stepText,
 } from '../../text/agency.ts';
 import { NEW_NAME, landText as text } from '../../text/land.ts';
-import { Credits } from '../Credits.tsx';
 import { MainButton, SideButton } from '../MainButton.tsx';
 import { date, million } from '../format.ts';
 import { watch } from '../flight/film.ts';
@@ -41,7 +39,6 @@ import { hearBangs } from '../flight/bangs.ts';
 import { FlightNumbers } from '../land/FlightNumbers.tsx';
 import { LifeNews } from '../land/LifeNews.tsx';
 import { useLife } from '../land/useLife.ts';
-import { SmoothPanel } from '../land/SmoothPanel.tsx';
 import { type LandSound, createLandSound } from '../land/sound.ts';
 import { BuildSheet } from './BuildSheet.tsx';
 import { AlertCard, LaunchCard, RescueCard } from './Cards.tsx';
@@ -50,6 +47,7 @@ import { JobsSheet } from './JobsSheet.tsx';
 import { MoneySheet } from './MoneySheet.tsx';
 import { PeopleSheet } from './PeopleSheet.tsx';
 import { ResearchSheet } from './ResearchSheet.tsx';
+import { SettingsSheet } from './SettingsSheet.tsx';
 import { StoreSheet } from './StoreSheet.tsx';
 import { jobName } from './names.ts';
 import { buildHall, Lesson } from './Lesson.tsx';
@@ -62,7 +60,9 @@ import { Icon } from './Icon.tsx';
 import { Talk } from './Talk.tsx';
 import { workshopNow } from '../workshop/place.ts';
 import { WorkshopScreen } from '../workshop/WorkshopScreen.tsx';
-import { FollowButton, More, SCREENS, Sheet, WorkBar } from './parts.tsx';
+import { FollowButton, SCREENS, WorkBar } from './parts.tsx';
+import { Sewing, Title } from '../title/Title.tsx';
+import { Elsewhere, Unsaved, useLandPicture } from '../title/Unsaved.tsx';
 
 export function AgencyApp() {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -71,9 +71,12 @@ export function AgencyApp() {
   const { loaded, failed, mode, dark, place } = useLand();
   const company = useAgency((s) => s.company);
   const screen = useAgency((s) => s.screen);
+  const title = useAgency((s) => s.title);
+  const elsewhere = useAgency((s) => s.saving === 'elsewhere');
   useEffect(() => {
     if (!canvas.current) return undefined;
     loadAgency();
+    const stopKeeping = keepPreferences();
     const made = new LandStage(canvas.current);
     made.onHover = setHovered;
     made.onPick = (picked) => goTo(made, picked);
@@ -85,6 +88,7 @@ export function AgencyApp() {
     const stopClock = runClock();
     return () => {
       stopClock();
+      stopKeeping();
       made.dispose();
     };
   }, []);
@@ -93,6 +97,7 @@ export function AgencyApp() {
   useLandSound(stage);
   useKeys(stage);
   useLife(stage, company, loaded);
+  useLandPicture(stage);
   const plots = usePlots(company);
   const lesson = company ? lessonOf(company) : null;
   const hallPlot = company?.buildings.find((one) => one.kind === 'hall')?.plot ?? HOME.hall;
@@ -101,19 +106,22 @@ export function AgencyApp() {
   }, [stage, loaded, plots]);
   useEffect(() => {
     if (!loaded) return;
-    if (mode !== 'land') stage?.cover(0, 0);
+    // The pennant of the title hangs on the left.
+    if (title !== null) stage?.cover(title === 'settings' ? 0 : -340, title === 'new' ? 200 : 0);
+    else if (mode !== 'land') stage?.cover(0, 0);
     else if (screen !== null && lesson === null) stage?.cover(456, 0);
     else stage?.cover(0, lesson === null || lesson === 'hall' ? 120 : 210);
     // Closing the screen of a building leaves the building too. The pad has no screen.
     // The first satellite is made in the hall, so the view stays there until it flies.
+    if (title !== null) return;
     if (lesson !== null && lesson !== 'hall') stage?.visit(hallPlot);
     else if (screen === null && typeof useLand.getState().place === 'number') stage?.visit(null);
-  }, [stage, loaded, mode, screen, lesson, hallPlot]);
+  }, [stage, loaded, mode, screen, title, lesson, hallPlot]);
   useEffect(() => {
     if (mode === 'done') endFlight();
   }, [mode]);
 
-  const playing = loaded && stage !== null && company !== null;
+  const playing = loaded && stage !== null && company !== null && title === null;
   return (
     <main ref={page} className="agency relative h-dvh w-full overflow-hidden select-none">
       <canvas ref={canvas} className="block size-full touch-none" aria-label={NEW_NAME} />
@@ -122,8 +130,8 @@ export function AgencyApp() {
       )}
       {playing && mode === 'land' && <LifeNews stage={stage} />}
       <div className={`land-dark ${dark ? 'opacity-100' : 'opacity-0'}`} />
-      {!loaded && <Loading failed={failed} />}
-      {loaded && !company && <Start />}
+      {loaded && stage && title !== null && <Title stage={stage} />}
+      {loaded && title === 'settings' && <SettingsSheet />}
       {playing && (
         <>
           {mode === 'land' && <Land stage={stage} company={company} />}
@@ -137,14 +145,17 @@ export function AgencyApp() {
           <SoundButton />
         </div>
       )}
+      {playing && <Unsaved />}
+      {elsewhere && <Elsewhere />}
+      <Sewing failed={failed} />
     </main>
   );
 }
 
 /** A click on a plot opens what belongs to it. */
 function goTo(stage: LandStage, place: Place): void {
-  const { company, launchDay, result, after } = useAgency.getState();
-  if (!company || launchDay !== null || result || after) return;
+  const { company, title, launchDay, result, after } = useAgency.getState();
+  if (!company || title !== null || launchDay !== null || result || after) return;
   const lesson = lessonOf(company);
   if (lesson) {
     if (lesson === 'hall' && place === HOME.hall) buildHall();
@@ -243,57 +254,6 @@ function Tags({
   );
 }
 
-function Start() {
-  const start = agencyText.start;
-  const broken = useAgency((s) => s.broken);
-  const [name, setName] = useState<string>(start.suggestion);
-  const [level, setLevel] = useState<Difficulty>('normal');
-  return (
-    <form
-      className="guide land-sheet pops"
-      onSubmit={(event) => {
-        event.preventDefault();
-        newAgency(name.trim() || start.suggestion, level);
-      }}
-    >
-      <Talk title={start.title} text={start.text} mood="happy">
-        {broken && <p className="mt-2 text-danger">{start.broken}</p>}
-        <div className="mt-4 flex items-end gap-4">
-          <label className="flex-1">
-            {start.name}
-            <input
-              className="land-field mt-1"
-              value={name}
-              maxLength={30}
-              onChange={(event) => setName(event.target.value)}
-            />
-          </label>
-          <MainButton submit>{start.begin}</MainButton>
-        </div>
-        <More label={`${start.difficulty}: ${start.levels[level][0].toLowerCase()}`}>
-          <fieldset className="grid grid-cols-3 gap-4">
-            {(Object.keys(start.levels) as Difficulty[]).map((key) => (
-              <label key={key} className="flex cursor-pointer items-start gap-2">
-                <input
-                  type="radio"
-                  name="level"
-                  className="choice mt-1"
-                  checked={level === key}
-                  onChange={() => setLevel(key)}
-                />
-                <span>
-                  {start.levels[key][0]}
-                  <span className="block text-sm text-muted">{start.levels[key][1]}</span>
-                </span>
-              </label>
-            ))}
-          </fieldset>
-        </More>
-      </Talk>
-    </form>
-  );
-}
-
 function Land({ stage, company }: { stage: LandStage; company: Company }) {
   const state = useAgency();
   const { screen, launchDay, result, after } = state;
@@ -360,7 +320,7 @@ function Screens({ screen, stage }: { screen: Screen; stage: LandStage }) {
     case 'people':
       return <PeopleSheet />;
     case 'research':
-      return <ResearchSheet />;
+      return <ResearchSheet pictures={stage.workshop.pictures} />;
     case 'store':
       return <StoreSheet />;
     case 'money':
@@ -601,73 +561,6 @@ function Result({ stage, flown }: { stage: LandStage; flown: boolean }) {
   return report && <Aftermath report={report} stage={stage} flown={flown} />;
 }
 
-function SettingsSheet() {
-  const { hour, volume, muted } = useLand();
-  const [credits, setCredits] = useState(false);
-  const [asking, setAsking] = useState(false);
-  const settings = agencyText.settings;
-  return (
-    <Sheet title={agencyText.screens.settings}>
-      <label htmlFor="volume">{settings.volume}</label>
-      <input
-        id="volume"
-        type="range"
-        min={0}
-        max={1}
-        step={0.01}
-        value={muted ? 0 : volume}
-        onChange={(event) => useLand.setState({ volume: Number(event.target.value), muted: false })}
-        className="land-slider mt-1 mb-5 w-full"
-      />
-      <p className="flex justify-between">
-        <label htmlFor="hour">{text.time}</label>
-        <span className="font-mono">{text.hour(hour)}</span>
-      </p>
-      <input
-        id="hour"
-        type="range"
-        min={5}
-        max={21}
-        step={0.05}
-        value={hour}
-        onChange={(event) => useLand.setState({ hour: Number(event.target.value) })}
-        className="land-slider mt-1 w-full"
-      />
-      <p className="mt-1 text-sm text-muted">{text.help}</p>
-      <div className="mt-6">
-        <SmoothPanel />
-      </div>
-      <p className="mt-8 text-muted">{settings.saved}</p>
-      <div className="mt-3">
-        {asking ? (
-          <>
-            <p className="mb-3">{settings.sure}</p>
-            <div className="flex gap-3">
-              <SideButton onClick={forgetAgency}>{settings.yes}</SideButton>
-              <SideButton onClick={() => setAsking(false)}>{settings.no}</SideButton>
-            </div>
-          </>
-        ) : (
-          <SideButton onClick={() => setAsking(true)}>{settings.new}</SideButton>
-        )}
-      </div>
-      <p className="mt-8 flex gap-4 text-sm text-muted">
-        <button
-          type="button"
-          onClick={() => setCredits(true)}
-          className="underline underline-offset-4 hover:text-text"
-        >
-          {text.credits}
-        </button>
-        <a href="./old.html" className="underline underline-offset-4 hover:text-text">
-          {text.old}
-        </a>
-      </p>
-      {credits && <Credits onClose={() => setCredits(false)} />}
-    </Sheet>
-  );
-}
-
 function SoundButton() {
   const muted = useLand((s) => s.muted);
   const label = muted ? text.sound.on : text.sound.off;
@@ -688,26 +581,6 @@ function SoundButton() {
         <path d={muted ? 'M13 8l4 4M17 8l-4 4' : 'M13 7.5a4 4 0 010 5M15.5 5a7.5 7.5 0 010 10'} />
       </svg>
     </button>
-  );
-}
-
-function Loading({ failed }: { failed: boolean }) {
-  const progress = useLand((s) => s.progress);
-  return (
-    <div className="absolute inset-0 grid place-items-center bg-ground">
-      <div className="w-72">
-        <h1 className="text-2xl font-medium">{NEW_NAME}</h1>
-        <output className="mt-2 block text-muted">{failed ? text.failed : text.loading}</output>
-        {!failed && (
-          <div className="mt-4 h-0.5 bg-muted/30">
-            <div
-              className="h-full bg-text transition-[width] duration-500"
-              style={{ width: `${Math.max(4, progress * 100)}%` }}
-            />
-          </div>
-        )}
-      </div>
-    </div>
   );
 }
 
@@ -758,7 +631,7 @@ function useKeys(stage: LandStage | null): void {
       };
       const move = moves[event.key];
       if (move) stage.turn(...move);
-      else if (useLand.getState().mode !== 'land') return;
+      else if (useLand.getState().mode !== 'land' || useAgency.getState().title) return;
       else if (event.key === 'Escape') {
         open(null);
         stage.visit(null);

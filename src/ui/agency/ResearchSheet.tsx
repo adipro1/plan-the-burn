@@ -1,113 +1,153 @@
-import { findMission } from '../../data/company/missions.ts';
+import { MISSIONS, findMission } from '../../data/company/missions.ts';
 import { LAST_CHAPTER, TECHNOLOGIES } from '../../data/company/technologies.ts';
 import { MILESTONE } from '../../game/company/guide.ts';
 import { people, strength } from '../../game/company/people.ts';
 import {
+  canStart,
   daysLeft,
   isRunning,
   knows,
   startResearch,
   stopResearch,
 } from '../../game/company/research.ts';
+import type { Company } from '../../game/company/state.ts';
 import { doIt, open } from '../../state/agencyStore.ts';
-import { agencyText, technologyText } from '../../text/agency.ts';
+import { agencyText, missionText, technologyText } from '../../text/agency.ts';
+import { researchText as words } from '../../text/screens.ts';
 import { pay } from '../format.ts';
-import { Bar, Heading, More, Row, Sheet, Small, useCompany } from './parts.tsx';
+import { MainButton } from '../MainButton.tsx';
+import { Sign } from '../workshop/pieces.tsx';
+import { Patch, patchOf } from './Patch.tsx';
+import { Heading, Sheet, Small, useCompany } from './parts.tsx';
 
 const text = agencyText.research;
+const ALL = Object.keys(TECHNOLOGIES).filter(
+  (key) => (TECHNOLOGIES[key]?.chapter ?? 9) <= LAST_CHAPTER,
+);
+const NEEDED = findMission(MILESTONE).technologies;
 
-function Ideas({ keys }: { keys: string[] }) {
-  return (
-    <ul>
-      {keys.map((key) => (
-        <Idea key={key} technology={key} />
-      ))}
-    </ul>
-  );
-}
-
-export function ResearchSheet() {
+/** The ideas hang on one thread, and the thread leads to the patch of the great job. */
+export function ResearchSheet({ pictures }: { pictures: ReadonlyMap<string, string> }) {
   const company = useCompany();
-  const needed = findMission(MILESTONE).technologies;
-  const all = Object.keys(TECHNOLOGIES).filter(
-    (key) => (TECHNOLOGIES[key]?.chapter ?? 9) <= LAST_CHAPTER,
-  );
-  const running = all.filter((key) => isRunning(company, key));
-  const unknown = all.filter((key) => !running.includes(key) && !knows(company, key));
-  const next = unknown.filter((key) => needed.includes(key));
-  const others = unknown.filter((key) => !needed.includes(key));
-  const known = all.filter((key) => knows(company, key));
+  // What is known comes first, so that the golden part of the thread is in one piece.
+  const rank = (key: string) => (knows(company, key) ? 0 : isRunning(company, key) ? 1 : 2);
+  const needed = NEEDED.toSorted((x, y) => rank(x) - rank(y));
+  const others = ALL.filter((key) => !NEEDED.includes(key)).toSorted((x, y) => rank(x) - rank(y));
+  const count = NEEDED.filter((key) => knows(company, key)).length;
+  const best = [...needed, ...others].find((key) => canStart(company, key) === null);
+  // One golden button for the first idea that could begin, and only while the lab is free.
+  const idle = ALL.every((key) => !isRunning(company, key));
+  const lonely = idle && best === undefined && ALL.some((key) => tooFew(company, key));
+  const list = (keys: readonly string[]) =>
+    keys.map((key) => (
+      <Idea key={key} technology={key} pictures={pictures} gold={idle && key === best} />
+    ));
   return (
     <Sheet icon="research" title={agencyText.screens.research}>
-      {running.length > 0 && (
-        <>
-          <Heading>{text.now}</Heading>
-          <Ideas keys={running} />
-        </>
-      )}
-      {next.length > 0 && (
-        <>
-          <Heading>{text.needed}</Heading>
-          <Ideas keys={next} />
-        </>
-      )}
-      {others.length > 0 &&
-        (next.length > 0 ? (
-          <More label={text.others}>
-            <Ideas keys={others} />
-          </More>
-        ) : (
-          <>
-            <Heading>{text.others}</Heading>
-            <Ideas keys={others} />
-          </>
-        ))}
-      {known.length > 0 && (
-        <>
-          <Heading>{text.known}</Heading>
-          <p>{known.map((key) => technologyText(key).name).join(', ')}</p>
-        </>
-      )}
+      <ol className="thread">
+        {list(needed)}
+        <li className="thread-end" data-state={count === NEEDED.length ? 'known' : 'open'}>
+          <Patch mission={MILESTONE} size={92} />
+          <div>
+            <h2 className="title text-lg">{missionText(MILESTONE).name}</h2>
+            <p className="text-muted">
+              {count === NEEDED.length ? words.goalDone : words.goal(count, NEEDED.length)}
+            </p>
+            {lonely && (
+              <div className="mt-2">
+                <MainButton onClick={() => open('people')}>{words.hire}</MainButton>
+              </div>
+            )}
+          </div>
+        </li>
+      </ol>
+      <Heading>{words.others}</Heading>
+      <ul className="thread thread-loose">{list(others)}</ul>
     </Sheet>
   );
 }
 
-function Idea({ technology: key }: { technology: string }) {
+const tooFew = (company: Company, key: string) =>
+  !knows(company, key) && people(company, 'research') < (TECHNOLOGIES[key]?.scientists ?? Infinity);
+
+/** One job for each patch that an idea makes possible. The great job has its own place. */
+function jobsWith(technology: string): string[] {
+  const found = new Map<string, string>();
+  for (const { key, type, technologies } of MISSIONS)
+    if (type !== 'bet' && key !== MILESTONE && technologies.includes(technology))
+      if (!found.has(patchOf(key))) found.set(patchOf(key), key);
+  return [...found.values()];
+}
+
+function Idea({
+  technology: key,
+  pictures,
+  gold,
+}: {
+  technology: string;
+  pictures: ReadonlyMap<string, string>;
+  gold: boolean;
+}) {
   const company = useCompany();
   const info = TECHNOLOGIES[key];
   if (!info) return null;
   const { name, text: about } = technologyText(key);
-  const project = company.research.find((one) => one.technology === key);
+  const known = knows(company, key);
   const running = isRunning(company, key);
-  const few = people(company, 'research') < info.scientists;
-  const days = Math.ceil(
-    ((project?.needed ?? info.work) - (project?.done ?? 0)) / (4 * strength(company, 'research')),
-  );
+  const project = company.research.find((one) => one.technology === key);
+  const done = known ? 1 : (project?.done ?? 0) / (project?.needed ?? info.work);
+  const few = tooFew(company, key);
+  const days = Math.ceil((info.work * (1 - done)) / (4 * strength(company, 'research')));
+  const picture = info.unlocks.map((one) => pictures.get(one)).find((one) => one !== undefined);
+  const jobs = jobsWith(key);
+  const start = () => doIt(startResearch(key)) && open(null);
   return (
-    <Row>
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <p className="text-lg font-medium">{name}</p>
-          <p>{about}</p>
-          <p className="text-muted">
-            {running
+    <li className="idea" data-state={known ? 'known' : running ? 'running' : 'open'}>
+      <span className="idea-window">
+        <svg viewBox="0 0 100 100" aria-hidden="true">
+          <circle cx="50" cy="50" r="46" />
+          <circle cx="50" cy="50" r="46" pathLength={1} strokeDasharray={`${String(done)} 1`} />
+        </svg>
+        {picture && <img src={picture} alt="" draggable={false} />}
+        {known && (
+          <span className="idea-known">
+            <Sign name="tick" className="size-4" />
+          </span>
+        )}
+      </span>
+      <div className="min-w-0">
+        <h3 className="text-base leading-tight">{name}</h3>
+        <p className="text-sm leading-snug">{about}</p>
+        <p className="text-sm text-muted">
+          {known
+            ? words.known
+            : running
               ? text.left(daysLeft(company, key))
               : few
-                ? text.few(info.scientists)
-                : text.price(days, pay(info.monthly))}
-          </p>
-        </div>
+                ? words.few(info.scientists)
+                : words.asks(info.scientists, days, pay(info.monthly))}
+        </p>
+      </div>
+      <div className="idea-side">
+        {jobs.length > 0 && (
+          <span className="idea-jobs">
+            <span className="sr-only">{words.opens}</span>
+            {jobs.map((job) => (
+              <span key={job} title={missionText(job).name}>
+                <Patch mission={job} size={30} />
+                <span className="sr-only">{missionText(job).name}</span>
+              </span>
+            ))}
+          </span>
+        )}
         {running ? (
           <Small onClick={() => doIt(stopResearch(key))}>{text.stop}</Small>
+        ) : known || few ? null : gold ? (
+          <MainButton onClick={start}>{text.start}</MainButton>
         ) : (
-          <Small disabled={few} onClick={() => doIt(startResearch(key)) && open(null)}>
-            {text.start}
-          </Small>
+          <Small onClick={start}>{text.start}</Small>
         )}
       </div>
-      {running && project && (
-        <Bar label={name} value={project.done} most={project.needed} bad={false} />
-      )}
-    </Row>
+    </li>
   );
 }

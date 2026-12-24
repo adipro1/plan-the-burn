@@ -1,0 +1,340 @@
+/*
+ * The title: a pennant with the patch of the game hangs over the living land. Everything that opens
+ * from it lies to the right of it.
+ */
+@property --sewn {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 1;
+}
+.game-patch {
+  display: block;
+  width: 100%;
+  overflow: visible;
+  transition: --sewn 0.9s cubic-bezier(0.3, 0.1, 0.3, 1);
+}
+.gp-run {
+  stroke-dasharray: 1;
+  stroke-dashoffset: calc(1 - var(--sewn));
+  rotate: -90deg;
+  transform-origin: 200px 200px;
+}
+.gp-up {
+  transform: translateY(calc((1 - clamp(0, (var(--sewn) - 0.08) * 1.25, 1)) * 400px));
+}
+.gp-chalk {
+  opacity: calc((1 - var(--sewn)) * 0.5);
+}
+.gp-name {
+  font-size: 40px;
+  font-weight: 850;
+  font-stretch: 122%;
+  letter-spacing: 0.01em;
+}
+.gp-name tspan {
+  fill-opacity: clamp(0, (var(--sewn) - var(--at)) * 14, 1);
+}
+.gp-craft {
+  opacity: clamp(0, (var(--sewn) - 0.9) * 12, 1);
+}
+.gp-needle {
+  rotate: calc(var(--sewn) * 360deg);
+  transform-origin: 200px 200px;
+  opacity: clamp(0, (0.995 - var(--sewn)) * 60, 1);
+}
+
+/* While the land is built, the patch is sewn in the middle of a dark cloth. */
+.sewing {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  background: var(--night);
+  transition:
+    opacity 0.7s 0.25s ease-in-out,
+    visibility 0s 1s;
+}
+.sewing > div {
+  width: min(330px, 46vh);
+  transition: transform 0.8s var(--land);
+}
+.sewing output {
+  display: block;
+  margin-top: 26px;
+  color: var(--mist);
+  text-align: center;
+}
+.sewing[data-done] {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.pennant {
+  --wide: 316px;
+  position: absolute;
+  top: -20px;
+  left: max(24px, 3.4vw);
+  width: var(--wide);
+  padding: 50px 28px 0;
+  background: var(--night);
+  /* It ends in a point, like the pennants on a mast. */
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 46px), 50% 100%, 0 calc(100% - 46px));
+  animation: pennant 0.7s 0.35s var(--land) backwards;
+}
+.pennant-hem {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: var(--foil);
+  stroke-width: 2;
+  stroke-dasharray: 9 6;
+  stroke-opacity: 0.75;
+}
+@keyframes pennant {
+  from {
+    transform: translateY(-102%);
+  }
+}
+.pennant .game-patch {
+  width: 238px;
+  margin: 0 auto;
+  filter: drop-shadow(0 5px 0 rgb(0 0 0 / 0.3));
+}
+.pennant nav {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  margin-top: 22px;
+  padding-bottom: 82px;
+}
+.agency .pennant .action-tag {
+  display: grid;
+  align-content: center;
+  width: 100%;
+  min-height: 62px;
+  margin-bottom: 12px;
+  font-size: 19px;
+  line-height: 1.2;
+}
+.pennant .action-tag small {
+  overflow: hidden;
+  font-size: 13px;
+  font-stretch: 100%;
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+/* Only one thing on the screen is made of gold. */
+.agency .pennant:not([data-page='home']) .action-tag {
+  color: var(--white);
+  background: var(--night-3);
+  box-shadow: 0 4px 0 rgb(0 0 0 / 0.35);
+}
+/* The other ways are words. A thread runs under the one that is meant. */
+.pennant-word {
+  position: relative;
+  min-height: 42px;
+  border-radius: 8px;
+  color: var(--white);
+  font-size: 18px;
+  font-stretch: 112%;
+  font-weight: 650;
+}
+.pennant-word::after {
+  content: '';
+  position: absolute;
+  right: 50%;
+  bottom: 5px;
+  left: 50%;
+  border-bottom: 2px dashed var(--foil);
+  opacity: 0;
+  transition:
+    right 0.2s var(--land),
+    left 0.2s var(--land),
+    opacity 0.1s;
+}
+.pennant-word:hover::after,
+.pennant-word:focus-visible::after,
+.pennant-word[aria-current]::after {
+  right: 26%;
+  left: 26%;
+  opacity: 1;
+}
+.pennant-word:active {
+  translate: 0 2px;
+}
+.pennant-word[aria-current] {
+  color: var(--foil);
+}
+
+/* What opens beside the pennant. */
+.beside {
+  --from: calc(max(24px, 3.4vw) + 316px + 24px);
+  position: absolute;
+  top: 24px;
+  left: var(--from);
+  width: min(700px, calc(100vw - var(--from) - 24px));
+  max-height: calc(100dvh - 48px);
+}
+.agency .beside.guide {
+  top: auto;
+  translate: none;
+}
+.saves {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.saves > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 16px 10px 24px;
+}
+.saves ul {
+  min-height: 0;
+  padding: 0 14px 14px;
+  overflow-y: auto;
+}
+.save {
+  position: relative;
+  border-radius: 10px;
+  transition: background-color 0.12s;
+}
+.save + .save {
+  margin-top: 6px;
+}
+.save[data-open] {
+  background: var(--night-2);
+}
+.save:not([data-open]):hover {
+  background: rgb(26 44 71 / 0.55);
+}
+/* The whole line can be clicked. What is on top of it can be clicked by itself. */
+.save-line {
+  display: grid;
+  grid-template-columns: 148px 1fr auto;
+  align-items: center;
+  gap: 4px 20px;
+  min-height: 96px;
+  padding: 8px 16px 8px 8px;
+}
+.save-pick {
+  position: absolute;
+  inset: 0;
+  border-radius: 10px;
+}
+.save-line > :not(.save-pick) {
+  position: relative;
+  pointer-events: none;
+}
+.save-line button:not(.save-pick),
+.save-line input {
+  pointer-events: auto;
+}
+.save-picture {
+  position: relative;
+  height: 80px;
+  border-radius: 7px;
+  background: #3d7fae;
+}
+.save-picture img {
+  width: 100%;
+  height: 100%;
+  border-radius: 7px;
+  object-fit: cover;
+}
+.save-picture > svg {
+  position: absolute;
+  right: -14px;
+  bottom: -5px;
+  rotate: 7deg;
+  filter: drop-shadow(0 2px 0 rgb(0 0 0 / 0.35));
+}
+/* A place that waits, like the ones on the wall with the patches. */
+.save-picture[data-empty] {
+  border: 2px dashed var(--night-3);
+  background: none;
+}
+.save-name {
+  overflow: hidden;
+  font-size: 19px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.save-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 20px;
+  padding: 0 16px 10px 176px;
+  animation: save-tools 0.2s var(--land);
+}
+@keyframes save-tools {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+/* A quiet action: a word in the colour of links. */
+.agency .word {
+  min-height: 34px;
+  border-radius: 6px;
+  color: var(--sky);
+  font-weight: 600;
+}
+.agency .word:hover:not(:disabled) {
+  color: var(--white);
+}
+.agency .word:disabled {
+  color: var(--mist);
+  opacity: 0.7;
+}
+.agency .word[data-bad] {
+  color: #ff8d80;
+}
+
+/* Something is wrong with saving. It stands on the land until it is right again. */
+.unsaved {
+  display: block;
+  position: absolute;
+  bottom: 16px;
+  left: 16px;
+  z-index: 2;
+  width: 300px;
+  padding: 14px 16px;
+}
+.elsewhere {
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  display: grid;
+  place-items: center;
+  background: rgb(6 13 24 / 0.75);
+}
+
+/* Low windows: the pennant gets shorter, not smaller. */
+@media (max-height: 760px) {
+  .pennant {
+    padding-top: 40px;
+  }
+  .pennant .game-patch {
+    width: 200px;
+  }
+  .pennant nav {
+    margin-top: 16px;
+    padding-bottom: 66px;
+  }
+  .pennant-word {
+    min-height: 38px;
+  }
+  .save-line {
+    min-height: 84px;
+  }
+  .save-picture {
+    height: 70px;
+  }
+}

@@ -3,6 +3,8 @@
 @import './base.css';
 @import './crew/crew.css';
 @import './flight/flight.css';
+@import './title/title.css';
+@import './agency/screens.css';
 
 /* Small laptop windows. */
 @custom-variant short (@media (max-height: 720px));

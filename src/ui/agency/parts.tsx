@@ -53,12 +53,14 @@ export function Sheet({
   icon,
   wide = false,
   foot,
+  onClose = () => open(null),
   children,
 }: {
   title: string;
   icon?: IconName;
   wide?: boolean;
   foot?: ReactNode;
+  onClose?: () => void;
   children: ReactNode;
 }) {
   const why = useAgency((s) => s.why);
@@ -74,7 +76,7 @@ export function Sheet({
           type="button"
           aria-label={text.close}
           title={text.close}
-          onClick={() => open(null)}
+          onClick={onClose}
           className="round-button -mr-2"
         >
           <svg
