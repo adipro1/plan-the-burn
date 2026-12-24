@@ -59,6 +59,32 @@
   line-height: 1.35;
 }
 
+/* Patches are cloth: they move a little when a hand comes near. */
+.card .patch {
+  transition: rotate 0.25s var(--bounce);
+}
+.card:hover .patch {
+  rotate: -5deg;
+}
+/* A new job: the card lands, and the needle goes once around its patch. */
+@property --seam {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 360deg;
+}
+.card[data-fresh] {
+  animation: pops 0.36s var(--bounce);
+}
+.card[data-fresh] .patch {
+  mask-image: conic-gradient(#000 var(--seam), rgb(0 0 0 / 0.16) 0);
+  animation: seam 0.9s 0.2s ease-in-out backwards;
+}
+@keyframes seam {
+  from {
+    --seam: 0deg;
+  }
+}
+
 /* Research: windows on a thread that leads to the patch of the great job. */
 .thread {
   position: relative;

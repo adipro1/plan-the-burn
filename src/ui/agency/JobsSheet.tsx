@@ -39,6 +39,8 @@ export function JobsSheet() {
   const full = busy >= MOST_CONTRACTS;
   const later = offers.filter((contract) => missing(contract).length > 0);
   const waiting = openJobs(company);
+  // A job that is taken while the list is open gets its patch sewn on.
+  const [known] = useState(() => signed.map(({ id }) => id));
   return (
     <Sheet icon="jobs" title={agencyText.screens.jobs}>
       {signed.length > 0 && (
@@ -49,7 +51,7 @@ export function JobsSheet() {
               const { done, needed } = progress(company, findMission(contract.mission));
               const left = (contract.deadline ?? company.day) - company.day;
               return (
-                <Row key={contract.id}>
+                <Row key={contract.id} fresh={!known.includes(contract.id)}>
                   <div className="flex items-center gap-4">
                     <Patch mission={contract.mission} />
                     <div className="min-w-0 flex-1">

@@ -53,7 +53,9 @@ export const million = (value: number) =>
   `${Number(value.toFixed(Math.abs(value) < 1 ? 2 : 1))} M`.replace('-', '\u2212');
 /** Pay of a person: thousands are easier to read than 0.02 M. */
 export const pay = (value: number) =>
-  Math.abs(value) < 0.1 ? `${String(Math.round(value * 1000))} K` : million(value);
+  Math.abs(value) < 0.1
+    ? `${String(Math.round(value * 1000)).replace('-', '−')} K`
+    : million(value);
 const dates = new Intl.DateTimeFormat('en', {
   day: 'numeric',
   month: 'short',

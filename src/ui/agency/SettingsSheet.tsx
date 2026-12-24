@@ -28,7 +28,7 @@ export function SettingsSheet() {
   return (
     <Sheet
       title={agencyText.screens.settings}
-      {...(title !== null && { onClose: () => showTitle('home') })}
+      {...(title !== null && { onClose: () => showTitle('home'), className: 'beside' })}
     >
       <Heading>{text.sound}</Heading>
       {SoundSettings ? <SoundSettings /> : <Volume />}

@@ -62,7 +62,7 @@ export const settingsText = {
     smooth: ['Smooth', 'Less detail, for older laptops.'],
     beautiful: ['Beautiful', 'All details, for strong graphics chips.'],
   },
-  details: 'Details for Claude',
+  details: 'Details',
   title: 'Main menu',
   saved: 'The game saves by itself.',
 } as const;

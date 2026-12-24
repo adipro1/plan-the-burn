@@ -69,7 +69,12 @@ export function Saves() {
       )}
       <ul>
         {states.map(([slot, state]) => (
-          <li key={slot} className="save" data-open={open === slot || undefined}>
+          <li
+            key={slot}
+            className="save"
+            data-open={open === slot || undefined}
+            data-empty={state.kind === 'empty' || undefined}
+          >
             <Line
               slot={slot}
               state={state}

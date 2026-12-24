@@ -223,7 +223,13 @@ export function Patch({ mission, size = 64 }: { mission: string; size?: number }
   const { cloth, edge, shape, picture }: Look = LOOKS[key];
   const clip = `patch-${key}`;
   return (
-    <svg viewBox="0 0 100 100" width={size} height={size} className="shrink-0" aria-hidden="true">
+    <svg
+      viewBox="0 0 100 100"
+      width={size}
+      height={size}
+      className="patch shrink-0"
+      aria-hidden="true"
+    >
       <clipPath id={clip}>
         <path d={SHAPES[shape]} />
       </clipPath>

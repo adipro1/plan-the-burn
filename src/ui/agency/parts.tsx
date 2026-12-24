@@ -55,6 +55,7 @@ export function Sheet({
   wide = false,
   foot,
   onClose = () => open(null),
+  className = 'absolute top-[84px] right-4 max-h-[calc(100dvh-100px)]',
   children,
 }: {
   title: string;
@@ -62,13 +63,15 @@ export function Sheet({
   wide?: boolean;
   foot?: ReactNode;
   onClose?: () => void;
+  /** Where it lies. It is only as high as what it shows. */
+  className?: string;
   children: ReactNode;
 }) {
   const why = useAgency((s) => s.why);
   return (
     <section
       aria-label={title}
-      className={`land-sheet drawer absolute top-[84px] right-4 bottom-4 flex flex-col overflow-hidden ${wide ? 'w-[940px]' : 'w-[440px]'} max-w-[calc(100vw-32px)]`}
+      className={`land-sheet drawer flex flex-col overflow-hidden ${className} ${wide ? 'w-[940px]' : 'w-[440px]'} max-w-[calc(100vw-32px)]`}
     >
       <header className="flex items-center gap-3 px-5 pt-4 pb-3">
         {icon && <Icon name={icon} className="size-8 text-foil" />}
@@ -89,7 +92,7 @@ export function Sheet({
           </svg>
         </button>
       </header>
-      <Scrolls className="flex-1 px-5">
+      <Scrolls className="flex-auto px-5">
         <div className="pb-5">{children}</div>
       </Scrolls>
       {why && (
@@ -111,8 +114,12 @@ export function Heading({ children }: { children: ReactNode }) {
 }
 
 /** One entry of a list lies on the panel as a card. */
-export function Row({ children }: { children: ReactNode }) {
-  return <li className="card mb-2">{children}</li>;
+export function Row({ fresh = false, children }: { fresh?: boolean; children: ReactNode }) {
+  return (
+    <li className="card mb-2" data-fresh={fresh || undefined}>
+      {children}
+    </li>
+  );
 }
 
 /** What is needed seldom stays folded away. */

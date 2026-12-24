@@ -189,7 +189,7 @@
 }
 
 /* What opens beside the pennant. */
-.beside {
+.agency .beside {
   --from: calc(max(24px, 3.4vw) + var(--pennant) + 24px);
   position: absolute;
   top: 24px;
@@ -299,6 +299,10 @@
     opacity: 0;
     transform: translateY(-6px);
   }
+}
+/* Three empty places need no more than one invitation. The others answer when they are meant. */
+.save[data-empty] ~ .save[data-empty]:not(:hover, :focus-within) .word {
+  opacity: 0;
 }
 /* A quiet action: a word in the colour of links. */
 .agency .word {
