@@ -28,6 +28,8 @@ type Player = (flight: MeetFlight, random: () => number) => MeetChoice;
 /** Takes the best chance, and listens to the crew where nobody knows one. */
 const careful: Player = ({ next }) => {
   const can = next?.options.filter(({ possible }) => possible) ?? [];
+  // Warmth helps with everything that comes after it.
+  if (next?.key === 'wing' || next?.key === 'cover') return 'warm';
   const known = can.filter(({ chance }) => chance !== null);
   const best = known.toSorted((a, b) => (b.chance ?? 0) - (a.chance ?? 0))[0];
   return (next?.key === 'breaks' ? null : best?.key) ?? next?.crew ?? '';
