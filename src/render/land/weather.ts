@@ -13,8 +13,8 @@ export interface LaunchDay {
 
 export const CALM_MORNING: LaunchDay = { hour: 8.4, veil: 1, clouds: 0.75, haze: 1, places: 0 };
 
-/** Just before sunrise the ground is dark, and the rocket climbs into the light. */
-export const FIRST_LIGHT = 5.3;
+/** Around sunrise the ground is dark, and the rocket climbs into the light. */
+export const FIRST_LIGHT = 5.42;
 
 /** `seed` from 0 to 1 is the number of the flight in the save, so a day never changes. */
 export function launchDay(seed: number | null): LaunchDay {
@@ -25,11 +25,11 @@ export function launchDay(seed: number | null): LaunchDay {
   };
   const kind = dice(1);
   const days: Readonly<Record<string, Omit<LaunchDay, 'places'>>> = {
-    firstLight: { hour: FIRST_LIGHT, veil: 0.7, clouds: 0.3, haze: 1.5 },
+    firstLight: { hour: FIRST_LIGHT, veil: 0.7, clouds: 0.3, haze: 0.8 },
     early: { hour: 6.7, veil: 1.2, clouds: 0.55, haze: 2.2 },
     clear: { hour: 9.6, veil: 0.35, clouds: 0.3, haze: 0.7 },
     noon: { hour: 11.6, veil: 0.8, clouds: 1, haze: 1 },
-    evening: { hour: 17.3, veil: 1.5, clouds: 0.6, haze: 1.3 },
+    evening: { hour: 16.7, veil: 1.5, clouds: 0.6, haze: 1.3 },
   };
   const name =
     kind < 0.12

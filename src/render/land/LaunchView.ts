@@ -366,7 +366,8 @@ export class LaunchView {
     const open = space
       ? 1
       : exposureAt(sunAt(this.day.hour, SPOT).y) / exposureAt(sunAt(CALM_MORNING.hour, SPOT).y);
-    gl.toneMappingExposure = shot.exposure * Math.min(2.6, open);
+    gl.toneMappingExposure =
+      shot.exposure * (1 + (Math.min(2, open) - 1) * Math.exp(-state.altitude / 6));
     this.#world.setWeather(this.day.veil, this.day.haze);
     if (this.#clouds) this.#clouds.share = this.day.clouds;
 
@@ -420,11 +421,9 @@ export class LaunchView {
     if (smoke && this.#smokePuffs) {
       // Before sunrise the trail turns to fire where it climbs into the light.
       const low = outdoor.sun.value.y;
-      const high = Math.max(0.2, height / 1000);
-      this.#smokePuffs.lightAbove
-        .setRGB(...sunlightAt(high / 1000, low))
-        .multiplyScalar(SUN_POWER * Math.PI);
-      this.#smokePuffs.litFrom.value = low < 0.012 ? 6371000 * 0.5 * (0.012 - low) ** 2 : -1e6;
+      const { lightAbove, litTo } = this.#smokePuffs;
+      lightAbove.setRGB(...sunlightAt(LIT_HIGH / 1e6, low)).multiplyScalar(SUN_POWER * Math.PI * 2);
+      litTo.value = low < 0.15 ? LIT_HIGH : 1e9;
       this.#smokePuffs.fireAt.copy(launcher.nozzle);
       this.#smokePuffs.fireAt.y -= 8;
       this.#smokePuffs.fireColor.setRGB(1, 0.5, 0.2).multiplyScalar(26 * launcher.power);
@@ -553,6 +552,8 @@ export class LaunchView {
   }
 }
 
+/** Up here the first sunlight is already strong, m. */
+const LIT_HIGH = 4200;
 const SOUTH = new Vector3(0, 0, 1);
 const PLACE = new Vector3();
 /** Where the guests stand, m. */

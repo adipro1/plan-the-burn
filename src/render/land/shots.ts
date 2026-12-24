@@ -239,8 +239,8 @@ export function launchShots({ events }: Ascent, places = 0): Shot[] {
       aim: (camera, { focus, nose, share }) => {
         // Between the two, so that the empty stage does not hide behind the numbers.
         LOOK.copy(focus).addScaledVector(nose, mix(-1.2, -2.2, ease(Math.min(1, share * 2))));
-        LOOK.x -= 1.5;
-        LOOK.y += 0.9;
+        LOOK.x -= 0.9;
+        LOOK.y += 0.3;
         around(
           mix(9.5, 13.5, ease(Math.min(1, share * 2))),
           mix(orbit[0], orbit[1], ease(share)),

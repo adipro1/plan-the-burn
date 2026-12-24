@@ -27,7 +27,7 @@ const VERTEX = /* glsl */ `
   uniform vec3 sunColor;
   uniform vec3 skyColor;
   uniform vec3 lightAbove;
-  uniform float litFrom;
+  uniform float litTo;
   uniform vec3 fireColor;
   uniform vec3 tint;
   uniform float hazeAmount;
@@ -61,7 +61,7 @@ const VERTEX = /* glsl */ `
     vec3 fire = fireColor / (1.0 + d * d / 420.0);
     vec3 a2 = toSun * toSun, b2 = toSky * toSky, c2 = toFire * toFire;
     vec3 even = (skyColor * 0.75 + fire * 0.35) / 6.0;
-    vec3 sun = mix(sunColor, lightAbove, step(-1e5, litFrom) * smoothstep(litFrom, litFrom * 1.7 + 150.0, high)) * 0.85, sky = skyColor * 0.55;
+    vec3 sun = mix(sunColor, lightAbove, clamp(high / litTo, 0.0, 1.0)) * 0.85, sky = skyColor * 0.55;
     side0 = even + sun * a2.x * step(0.0, toSun.x) + sky * b2.x * step(0.0, toSky.x) + fire * c2.x * step(0.0, toFire.x);
     side1 = even + sun * a2.x * step(toSun.x, 0.0) + sky * b2.x * step(toSky.x, 0.0) + fire * c2.x * step(toFire.x, 0.0);
     side2 = even + sun * a2.y * step(0.0, toSun.y) + sky * b2.y * step(0.0, toSky.y) + fire * c2.y * step(0.0, toFire.y);
@@ -136,9 +136,9 @@ export class Puffs {
   readonly #order: { index: number; far: number }[];
   readonly fireAt = new Vector3();
   readonly fireColor = new Color(0, 0, 0);
-  /** Sunlight over the height, m, up to which the land still lies in the dark. */
+  /** Sunlight high over the land, and the height, m, at which it is that strong. */
   readonly lightAbove = new Color(0, 0, 0);
-  readonly litFrom = { value: -1e6 };
+  readonly litTo = { value: 1e9 };
 
   constructor(
     most: number,
@@ -176,7 +176,7 @@ export class Puffs {
           sunColor: { value: light.sun },
           skyColor: { value: light.sky },
           lightAbove: { value: this.lightAbove },
-          litFrom: this.litFrom,
+          litTo: this.litTo,
           fireAt: { value: this.fireAt },
           fireColor: { value: this.fireColor },
           tint: { value: tint },
