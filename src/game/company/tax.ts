@@ -1,6 +1,10 @@
+import { BUILDINGS } from '../../data/company/buildings.ts';
+import { type ExtraKey, EXTRAS_FOR_SALE } from '../../data/company/extras.ts';
 import { book, schedule, tell, tenth } from './engine.ts';
 import type { Handlers } from './engine.ts';
-import type { Company } from './state.ts';
+import { extrasOnOffer, owns } from './extras.ts';
+import { landForSale, levelLocked } from './land.ts';
+import type { BuildingKind, Company } from './state.ts';
 
 /**
  * The mayor counts what lies in the bank and takes a share of everything above a limit. He says so
@@ -20,6 +24,8 @@ export const TAX = {
   share: 0.33,
   /** Whoever has less than this gets help instead, M. */
   help: { under: 1.6, money: 0.9 },
+  /** Days until he looks again whether there is anything to write about. */
+  later: 7,
 } as const;
 
 /** M that he would take today. Less than nothing is a gift. */
@@ -30,6 +36,41 @@ export const taxDue = ({ money }: Pick<Company, 'money'>): number =>
 export const taxDay = (company: Company): number | null =>
   company.calendar.find(({ type }) => type === 'tax')?.day ?? null;
 
+/** What Toni would do with the money. All of it is possible and can be paid on that day. */
+export type Advice =
+  | { readonly advice: 'build' | 'enlarge'; readonly what: BuildingKind }
+  | { readonly advice: 'extra'; readonly what: ExtraKey }
+  | { readonly advice: 'land' };
+
+/** The first thing that makes sense and that the money is enough for, or nothing. */
+export function adviceOf(company: Company): Advice | Record<string, never> {
+  const { money, buildings } = company;
+  const free = buildings.length < company.plots;
+  const missing = USEFUL.find(
+    (kind) => buildings.every((one) => one.kind !== kind) && money >= BUILDINGS[kind][1].cost,
+  );
+  if (free && missing) return { advice: 'build', what: missing };
+  const larger = levelLocked(company, 2)
+    ? undefined
+    : USEFUL.find((kind) =>
+        buildings.some(
+          (one) =>
+            one.kind === kind &&
+            one.level === 1 &&
+            one.works === null &&
+            money >= BUILDINGS[kind][2].cost,
+        ),
+      );
+  if (larger) return { advice: 'enlarge', what: larger };
+  const [offer] = landForSale(company);
+  if (offer?.ready && money >= offer.price) return { advice: 'land' };
+  const extra = extrasOnOffer(company).find(
+    (key) => !owns(company, key) && money >= EXTRAS_FOR_SALE[key].price,
+  );
+  return extra ? { advice: 'extra', what: extra } : {};
+}
+const USEFUL: readonly BuildingKind[] = ['lab', 'tests', 'control', 'office', 'hall', 'warehouse'];
+
 /** Puts him into the calendar once the agency has flown often enough. */
 export function callMayor(company: Company): void {
   const known = company.calendar.some(({ type }) => type === 'tax' || type === 'tax-letter');
@@ -39,8 +80,12 @@ export function callMayor(company: Company): void {
 
 export const taxHandlers: Handlers = {
   'tax-letter'(company) {
-    schedule(company, company.day + TAX.notice, 'tax');
-    tell(company, 'tax-letter', { on: company.day + TAX.notice, due: taxDue(company) }, true);
+    // Whoever has nothing above his limit hears nothing from him.
+    if (company.money <= TAX.free) return schedule(company, company.day + TAX.later, 'tax-letter');
+    const on = company.day + TAX.notice;
+    schedule(company, on, 'tax');
+    const values = { on, due: taxDue(company), ...adviceOf(company) };
+    tell(company, 'tax-letter', values, true);
   },
   tax(company) {
     const due = taxDue(company);

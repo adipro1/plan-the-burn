@@ -512,9 +512,11 @@ const flownLately = (company: Company, craft: number) =>
 const MILESTONE = 'earth-photos';
 /** After the milestone every success in a row makes the next job better paid and dearer to lose. */
 const STAKES = { pay: 0.12, penalty: 0.25, most: 8 } as const;
-/** How high the stakes are: successes in a row, once the milestone has been reached. */
-export const stakeOf = (company: Company): number =>
-  company.achieved.includes(MILESTONE) ? Math.min(STAKES.most, run(company)) : 0;
+/** How high the stakes are: successes in a row, once the milestone has been reached. One is no row. */
+export function stakeOf(company: Company): number {
+  const row = company.achieved.includes(MILESTONE) ? run(company) : 0;
+  return row < 2 ? 0 : Math.min(STAKES.most, row);
+}
 
 /** Puts a small contract together from its building blocks. All of them can be done today. */
 function offerSmall(company: Company): void {

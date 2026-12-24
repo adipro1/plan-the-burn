@@ -963,6 +963,17 @@ export const lines: Readonly<Record<Nature, Readonly<Record<Occasion, readonly s
   },
 };
 
+/** Only somebody without any work says these. */
+export const IDLE_LINES: readonly string[] = [
+  'I raced the delivery van. I won. It was parked.',
+  'I am bored. Hide the welding torch.',
+  'The new record around the hall is eleven seconds.',
+  'It is quiet. That is how it starts.',
+  'I straightened the fence. You are welcome.',
+  'I ironed the flag. And then the flag pole rope.',
+  'I drew a window on the wall. Much better view.',
+];
+
 /** The way out of an empty bank. */
 export const rescueText = {
   why: {

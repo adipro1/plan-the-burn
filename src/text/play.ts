@@ -72,10 +72,16 @@ export const playText = {
 
   tax: {
     kind: 'The mayor',
-    letter: (day: string, free: string) => ({
+    /** `became`: something that the player can really buy on that day. */
+    letter: (day: string, free: string, became: string | null) => ({
       title: 'A letter from the mayor',
-      text: `He visits on ${day} and takes a third of everything above ${free}. Toni says: “Money that became a test centre cannot be counted.”`,
+      text: `He visits on ${day} and takes a third of everything above ${free}. ${
+        became === null
+          ? 'Toni has hidden the good biscuits.'
+          : `Toni says: “Money that became ${became} cannot be counted.”`
+      }`,
     }),
+    look: 'See your money',
     paid: (amount: string) => ({
       title: `The mayor has taken ${amount}`,
       text: 'He was very friendly about it. There will be a new roundabout.',

@@ -96,6 +96,7 @@ describe('the card that tells of a goal', () => {
     const lab = notice(1, 'building-ready', { building: 'lab', level: 1 });
     expect(goalOfNotice(begun(), lab)).toBe('lab');
     expect(goalOfNotice(begun({ technologies: ['earth-camera'] }), lab)).toBeNull();
+    expect(goalOfNotice(begun({ hadLab: true }), lab)).toBeNull();
     const office = notice(1, 'building-ready', { building: 'office', level: 1 });
     expect(goalOfNotice(begun(), office)).toBeNull();
   });

@@ -5,6 +5,7 @@ import type { LandStage } from '../../render/land/LandStage.ts';
 import { closeAlert, isWaiting, open, useAgency } from '../../state/agencyStore.ts';
 import { agencyText, noticeText } from '../../text/agency.ts';
 import { flightText } from '../../text/flight.ts';
+import { playText } from '../../text/play.ts';
 import { MainButton, SideButton } from '../MainButton.tsx';
 import { ChapterEnd } from '../flight/ChapterEnd.tsx';
 import { GoalReached } from './JourneyMark.tsx';
@@ -50,7 +51,7 @@ export function AlertCard({ notice, stage }: { notice: Notice; stage: LandStage 
     'test-done': 'craft',
     'research-done': 'research',
     'deadline-missed': 'jobs',
-    'tax-letter': 'extras',
+    'tax-letter': 'money',
   } as const;
   const screen = look[notice.kind as keyof typeof look];
   return (
@@ -65,7 +66,7 @@ export function AlertCard({ notice, stage }: { notice: Notice; stage: LandStage 
               open(screen);
             }}
           >
-            {agencyText.look}
+            {notice.kind === 'tax-letter' ? playText.tax.look : agencyText.look}
           </MainButton>
         )}
         {screen ? (

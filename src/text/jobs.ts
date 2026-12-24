@@ -597,11 +597,17 @@ const captions: Readonly<Record<string, Caption>> = {
     'Cloudy, with some Earth',
     'The weather service has framed it. It will rain on Thursday.',
   ],
+};
+/** The big goal has three parts, and each looks at another side of the Earth. */
+const legs: Readonly<Record<string, readonly Caption[]>> = {
   'earth-photos': [
-    'One third of everything',
-    'You live somewhere on this picture. So does everybody else.',
+    ['One third of everything', 'You live somewhere on this picture. So does everybody else.'],
+    ['Both ends of it', 'White at the top, white at the bottom. The rest hangs in between.'],
+    ['With the lights on', 'This is what it does when it should be asleep.'],
   ],
 };
+/** Whichever part comes last, the next thing to see is all three together. */
+const lastLine = 'That was the missing piece. Now put all three side by side.';
 const plain: readonly Caption[] = [
   ['There we all are', 'No borders on it anywhere. We have looked twice.'],
   ['Say cheese', 'Eight billion people, and three of them were ready.'],
@@ -614,11 +620,15 @@ const blurry: readonly Caption[] = [
   ['Roughly there', 'If you take your glasses off it gets better. If you wear none, put some on.'],
 ];
 export const photoText = {
-  of(mission: string, half: boolean, turn: number): { title: string; line: string } {
+  of(
+    mission: string,
+    half: boolean,
+    { craft, leg = 0, last }: { craft: number; leg?: number; last?: boolean },
+  ): { title: string; line: string } {
     const list = half ? blurry : plain;
-    const [title, line] = (half ? undefined : captions[mission]) ??
-      list[turn % list.length] ?? ['', ''];
-    return { title, line };
+    const [title, line] = (half ? undefined : (legs[mission]?.[leg] ?? captions[mission])) ??
+      list[craft % list.length] ?? ['', ''];
+    return { title, line: last && !half ? lastLine : line };
   },
   from: (high: string, day: string) => `Taken ${high} up, ${day}`,
   keep: 'Pin it to the wall',

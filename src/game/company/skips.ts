@@ -113,7 +113,7 @@ function planned(company: Company): Planned[] {
   const visit = taxDay(company);
   if (visit !== null) list.push({ kind: 'mayor', until: visit, after: payMayor });
   const letter = calendar.find(({ type }) => type === 'tax-letter')?.day;
-  if (letter !== undefined)
+  if (letter !== undefined && company.money > TAX.free)
     list.push({
       kind: 'mayor',
       until: letter + TAX.notice - WARNING,

@@ -216,6 +216,11 @@ export interface FlightReport {
   readonly cause?: string;
   /** Something was really wrong, and the answer saved the flight. */
   readonly saved?: boolean;
+  /** Nobody asked the player: the crew gave the answer. */
+  readonly alone?: true;
+  /** Which satellite of a job that needs several this was, and whether it was the one missing. */
+  readonly leg?: number;
+  readonly last?: true;
   /** The part that it was about, and who delivered it. */
   readonly part?: string;
   readonly supplier?: Supplier;

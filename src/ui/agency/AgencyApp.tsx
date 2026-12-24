@@ -366,7 +366,7 @@ function useParty(): boolean {
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const stop = useAgency.subscribe(({ result }, before) => {
-      if (!before.result || result || before.result.outcome === 'lost') return;
+      if (!before.result || result || before.result.outcome !== 'success') return;
       setParty(true);
       timer = setTimeout(() => setParty(false), PARTY_TIME);
     });
