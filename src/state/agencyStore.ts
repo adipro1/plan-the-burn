@@ -53,7 +53,8 @@ export type Screen =
   | 'settings'
   | 'build'
   | 'extras'
-  | 'wall';
+  | 'wall'
+  | 'rocket';
 export type Speed = 2 | 5;
 /** Days a second while the player skips a wait. */
 const SKIP_SPEED = 45;

@@ -81,10 +81,7 @@ import { FollowButton, SCREENS, WorkBar, wordsOf } from './parts.tsx';
 import { Sewing, Title } from '../title/Title.tsx';
 import { Elsewhere, Unsaved, useLandPicture } from '../title/Unsaved.tsx';
 
-// Chapter 2 is loaded when somebody gets there.
-const RocketWorkshop = lazy(() =>
-  import('../rocket/RocketWorkshop.tsx').then((all) => ({ default: all.RocketWorkshop })),
-);
+const RocketWorkshop = lazy(() => import('../rocket/RocketWorkshop.tsx'));
 const ChapterOpening = lazy(() =>
   import('./ChapterOpening.tsx').then((all) => ({ default: all.ChapterOpening })),
 );
@@ -344,7 +341,7 @@ function Land({
     if (first) watch(stage);
   }, [first, stage]);
   const inWorkshop = alert ? null : workshopNow(state);
-  if (screen === 'rocket' || screen === 'chapter')
+  if ((screen === 'rocket' && !alert && !busy) || screen === 'chapter')
     return (
       <Suspense>
         {screen === 'rocket' ? <RocketWorkshop /> : <ChapterOpening stage={stage} />}

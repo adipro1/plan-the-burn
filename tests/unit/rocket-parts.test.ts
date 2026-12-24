@@ -1,5 +1,7 @@
 import type { BufferGeometry } from 'three';
 import { describe, expect, it } from 'vitest';
+import { ENGINES as RULES } from '../../src/data/company/rockets.ts';
+import { engineRoom } from '../../src/game/company/rocket/design.ts';
 import { DecalShape } from '../../src/render/rocket/decals.ts';
 import { mostEngines, WIDTHS } from '../../src/render/rocket/design.ts';
 import { addEngine, ENGINES, type EngineKey, placesOf } from '../../src/render/rocket/engines.ts';
@@ -178,5 +180,23 @@ describe('rocket parts', () => {
     expect(Math.min(...Array.from({ length: open.count }, (_, i) => open.getW(i)))).toBeGreaterThan(
       0.7,
     );
+  });
+});
+
+describe('the engines of the rules', () => {
+  it('fit under the first rocket in their real size', () => {
+    const { nozzle, length } = RULES['wren'] ?? { nozzle: 0, length: 0 };
+    const { exit, height } = ENGINES.kerosene;
+    for (let count = 1; count <= engineRoom('wren', 'slim'); count++) {
+      const { places, scale } = placesOf(count, 0.57, nozzle / 2);
+      expect(scale).toBeGreaterThan(0.95);
+      const [a, b] = places;
+      if (a && b)
+        expect(Math.hypot(a[0] - b[0], a[1] - b[1])).toBeGreaterThanOrEqual(nozzle * scale);
+      for (const [x, z] of places)
+        expect(Math.hypot(x, z) + (nozzle / 2) * scale).toBeLessThan(0.6);
+    }
+    // The model keeps its shape: it is stretched by less than a tenth.
+    expect(Math.abs(1 - length / ((height * nozzle) / 2 / exit))).toBeLessThan(0.1);
   });
 });

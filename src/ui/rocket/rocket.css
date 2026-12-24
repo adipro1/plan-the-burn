@@ -1,0 +1,560 @@
+/*
+ * The rocket hall: the rocket stands left of the middle, its cards beside it, and the way up fills
+ * the right edge. Colours and shapes are those of docs/PLAY.md.
+ */
+.rk-opening {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 18px;
+  background: var(--night);
+  animation: ws-in 0.25s;
+}
+.rk-opening .title {
+  font-size: 24px;
+}
+.rk-opening div {
+  display: flex;
+  gap: 12px;
+}
+.rk-wait {
+  width: 180px;
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(to right, var(--foil) 30%, var(--night-3) 30%);
+  background-size: 260% 100%;
+  animation: rk-wait 1.3s linear infinite;
+}
+@keyframes rk-wait {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -62% 0;
+  }
+}
+
+/* Name, purpose and numbers. */
+.rk .rk-label {
+  width: 276px;
+  padding: 12px 14px 14px;
+}
+.rk-name {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.rk-name input {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  margin-left: -6px;
+  padding: 0 8px;
+  border-radius: 8px;
+  background: none;
+  font-size: 22px;
+  transition: background-color 0.12s;
+}
+.rk-name input:hover,
+.rk-name input:focus {
+  background: var(--night-2);
+}
+.rk-only {
+  display: grid;
+  margin: 2px 2px 0;
+}
+.rk-only span {
+  color: var(--mist);
+  font-size: 14px;
+}
+.rk-purpose {
+  display: grid;
+  gap: 6px;
+  margin-top: 6px;
+}
+.rk-purpose legend {
+  padding: 0 0 6px 2px;
+  color: var(--mist);
+  font-size: 13px;
+  font-weight: 600;
+}
+.rk-purpose label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 52px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: var(--night-2);
+  line-height: 1.25;
+  cursor: pointer;
+  transition: background-color 0.12s;
+}
+.rk-purpose label:hover {
+  background: var(--night-3);
+}
+.rk-purpose label:has(:checked) {
+  box-shadow: inset 0 0 0 2px var(--sky);
+}
+.rk-purpose label:has(:focus-visible) {
+  outline: 3px solid var(--sky);
+  outline-offset: 2px;
+}
+.rk-purpose input {
+  position: absolute;
+  opacity: 0;
+}
+.rk-purpose b,
+.rk-purpose small {
+  display: block;
+}
+.rk-purpose small {
+  color: var(--mist);
+  font-size: 13px;
+}
+.rk-purpose em {
+  color: var(--go);
+  font-size: 17px;
+  font-style: normal;
+  font-weight: 700;
+}
+.rk-lift {
+  margin-top: 16px;
+}
+.rk-lift .ws-bar {
+  position: relative;
+}
+.rk-lift .ws-bar i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--white);
+}
+.rk-facts {
+  display: grid;
+  gap: 5px;
+  margin-top: 13px;
+  font-size: 14px;
+}
+.rk-facts p {
+  display: flex;
+  justify-content: space-between;
+}
+.rk-facts span {
+  color: var(--mist);
+}
+.rk-facts b {
+  font-weight: 650;
+}
+.rk-facts [data-state='good'] {
+  color: var(--go);
+}
+.rk-facts [data-state='bad'] {
+  color: var(--alarm);
+}
+
+/* The way up. */
+.rk-climb {
+  position: absolute;
+  top: 84px;
+  right: 16px;
+  bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  width: 212px;
+  overflow: hidden;
+}
+.rk-climb header {
+  padding: 10px 14px 9px;
+}
+.rk-climb h2 {
+  color: var(--mist);
+  font-size: 13px;
+  font-weight: 600;
+}
+.rk-peak {
+  font-size: 34px;
+  font-weight: 780;
+  font-stretch: 115%;
+  line-height: 1.1;
+  transition: color 0.2s;
+}
+.rk-peak[data-state='space'] {
+  color: var(--go);
+}
+.rk-peak[data-state='bad'] {
+  color: var(--alarm);
+}
+.rk-sky {
+  --peak: 0%;
+  --floor: 34px;
+  position: relative;
+  flex: 1;
+  margin-top: 0;
+  background: linear-gradient(
+    to top,
+    #bfe3f7 0,
+    #74bdec 9%,
+    #2f82cb 19%,
+    #174e93 27%,
+    #0c2a5a 34%,
+    #071a3c 44%,
+    #050f24 100%
+  );
+}
+/* All heights count from the pad, and the top keeps free for the tip of the rocket. */
+.rk-space,
+.rk-mark,
+.rk-trail,
+.rk-flyer {
+  position: absolute;
+  margin-bottom: var(--floor);
+}
+.rk-stars,
+.rk-ground,
+.rk-clouds {
+  position: absolute;
+  left: 0;
+  width: 100%;
+}
+.rk-stars {
+  top: 0;
+  height: 100%;
+  fill: #fff;
+  opacity: 0.75;
+}
+.rk-clouds {
+  bottom: calc(var(--floor) + 1%);
+  fill: rgb(255 255 255 / 0.85);
+}
+.rk-ground {
+  bottom: 0;
+  height: var(--floor);
+}
+.rk-sea {
+  fill: #2f7fae;
+}
+.rk-land {
+  fill: #4d8a4e;
+}
+.rk-mark,
+.rk-space {
+  right: 0;
+  left: 0;
+  display: flex;
+  justify-content: space-between;
+  padding: 0 12px 3px 14px;
+  color: rgb(214 228 245 / 0.75);
+  font-size: 12px;
+  line-height: 1.2;
+}
+.rk-mark b {
+  font-weight: 600;
+}
+.rk-mark::after,
+.rk-space::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 1px;
+  background: rgb(214 228 245 / 0.22);
+}
+.rk-mark:nth-of-type(2) {
+  color: #0d2b4c;
+}
+.rk-space {
+  color: #cdeaff;
+  font-size: 13px;
+  font-weight: 600;
+}
+.rk-space::after {
+  height: 2px;
+  background: #8fd6ff;
+  box-shadow:
+    0 0 8px 1px #5cc0ff,
+    0 0 22px 3px rgb(92 192 255 / 0.55);
+}
+.rk-space[data-wanted] b {
+  color: var(--foil);
+}
+.rk-space[data-reached][data-wanted] b {
+  color: var(--go);
+}
+.rk-best {
+  color: var(--go);
+}
+.rk-best::after {
+  background: none;
+  border-top: 1px dashed rgb(67 214 146 / 0.7);
+}
+.rk-trail {
+  bottom: 0;
+  left: 50%;
+  width: 4px;
+  height: var(--peak);
+  margin-left: -2px;
+  border-radius: 2px;
+  background: linear-gradient(to top, rgb(255 255 255 / 0.15), #fff);
+  transition: opacity 0.2s;
+}
+.rk-trail[data-off] {
+  opacity: 0;
+}
+.rk-flyer {
+  bottom: var(--peak);
+  left: 50%;
+  width: 26px;
+  height: 66px;
+  margin-left: -13px;
+  transform-origin: 50% 100%;
+  transition: rotate 0.5s var(--bounce);
+  filter: drop-shadow(0 1px 3px rgb(5 14 30 / 0.6));
+}
+.rk-flyer[data-fallen] {
+  rotate: 84deg;
+  translate: -34px 9px;
+}
+.rk-flyer svg {
+  width: 100%;
+  height: 100%;
+}
+
+.rk-burst path {
+  fill: var(--foil);
+}
+.rk-burst path + path {
+  fill: #fff2c9;
+}
+
+/* Drawings of rockets. */
+.rk-drawing path {
+  fill: #506a8d;
+  transition: fill 0.15s;
+}
+.rk-drawing [data-lit] {
+  fill: #eef2f7;
+}
+.rk-drawing .rk-band[data-lit] {
+  fill: var(--foil);
+}
+.rk-drawing .rk-engine[data-lit] {
+  fill: #b9a99c;
+}
+.rk-drawing .rk-fin[data-lit] {
+  fill: var(--foil);
+}
+.rk-plate {
+  fill: #3a5478;
+}
+.rk-bell {
+  fill: #d8c3b0;
+}
+.rk-throat {
+  fill: #4a3a33;
+}
+
+/* The names of the parts. */
+.rk > .rk-tags {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.rk-tags > div {
+  --lead: 30px;
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+.rk-tags > div::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 100%;
+  width: var(--lead);
+  height: 2px;
+  margin-top: -1px;
+  background: rgb(244 247 251 / 0.55);
+}
+.rk-tags > div::after {
+  content: '';
+  position: absolute;
+  top: -4px;
+  right: calc(100% + var(--lead) - 4px);
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--white);
+}
+.rk-tags button {
+  position: relative;
+  min-height: 36px;
+  padding: 0 13px;
+  translate: 0 -50%;
+  border-radius: 9px;
+  background: var(--night);
+  font-weight: 650;
+  white-space: nowrap;
+  pointer-events: auto;
+  box-shadow: 0 4px 14px rgb(5 14 30 / 0.35);
+  transition:
+    background-color 0.12s,
+    scale 0.2s var(--bounce);
+}
+.rk-tags button:hover {
+  background: var(--night-3);
+  scale: 1.04;
+}
+.rk-tags button[aria-pressed='true'] {
+  box-shadow:
+    inset 0 0 0 2px var(--sky),
+    0 4px 14px rgb(5 14 30 / 0.35);
+}
+.rk-tags [data-part]:has([aria-pressed='true'])::before,
+.rk-tags [data-part]:has([aria-pressed='true'])::after {
+  background: var(--sky);
+}
+
+/* The choices for one part. */
+.rk-choices {
+  position: absolute;
+  top: var(--top, 84px);
+  left: var(--left, 720px);
+  width: 262px;
+  padding: 13px 14px 14px;
+  animation: rk-in 0.24s var(--land);
+  transition:
+    top 0.4s var(--land),
+    left 0.4s var(--land);
+}
+@keyframes rk-in {
+  from {
+    opacity: 0;
+    transform: translateX(-14px);
+  }
+}
+.rk-choices h2 {
+  font-size: 18px;
+  font-stretch: 112%;
+  font-weight: 700;
+}
+.rk-choices > p {
+  color: var(--mist);
+  font-size: 14px;
+}
+.rk-cards {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+.rk-counts {
+  grid-template-columns: repeat(4, 1fr);
+}
+.rk-tanks {
+  grid-template-columns: repeat(5, 1fr);
+  gap: 5px;
+}
+.rk-pair,
+.rk-kinds {
+  grid-template-columns: repeat(2, 1fr);
+}
+.rk-card {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 7px 4px 6px;
+  border-radius: 10px;
+  background: var(--night-2);
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.2;
+  white-space: nowrap;
+  transition:
+    translate 0.2s var(--bounce),
+    background-color 0.12s;
+}
+.rk-card:hover {
+  translate: 0 -3px;
+  background: var(--night-3);
+}
+.rk-card:active {
+  translate: 0 1px;
+}
+.rk-card[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 2px var(--sky);
+}
+.rk-counts svg {
+  width: 40px;
+  height: 40px;
+}
+.rk-tanks .rk-card {
+  padding-inline: 0;
+  font-size: 13px;
+}
+.rk-tanks svg {
+  width: 100%;
+  height: 150px;
+}
+.rk-pair svg {
+  width: 100%;
+  height: 92px;
+}
+.rk-each {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 10px;
+}
+.rk-each b {
+  color: var(--white);
+}
+.rk-later {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 11px;
+  border-top: 1px solid var(--night-3);
+  line-height: 1.3;
+}
+
+/* One sentence, the change that helps, and the button that builds it. */
+.rk .rk-bottom {
+  right: 240px;
+  justify-items: stretch;
+}
+.rk-bar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 76px;
+  padding: 0 16px 0 0;
+  overflow: hidden;
+}
+.rk-bar .ws-says {
+  flex: 1;
+  align-self: stretch;
+  max-width: none;
+  margin: 0 !important;
+  padding-left: 8px;
+  background: none;
+  box-shadow: none;
+}
+.rk-build {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  padding: 9px 0 6px;
+}
+.rk-build p {
+  color: var(--mist);
+  font-size: 13px;
+  line-height: 1.2;
+}
+.rk-build .side-button {
+  min-height: 48px;
+  padding: 0 20px;
+}
