@@ -81,7 +81,7 @@ export const MOMENTS: Readonly<Record<string, MomentInfo>> = {
     needs: ['hall-busy'],
     bold: ['optimist', 'daredevil', 'miser'],
     wary: ['perfectionist', 'worrier', 'grumbler'],
-    choices: [{ ends: [{ faults: 0.3 }] }, { ends: [{ money: -0.08, days: 3 }] }],
+    choices: [{ ends: [{ faults: 0.2 }] }, { ends: [{ money: -0.08, days: 3 }] }],
   },
   shed: {
     needs: ['engineer'],
@@ -94,7 +94,7 @@ export const MOMENTS: Readonly<Record<string, MomentInfo>> = {
           { odds: 4, money: -0.25, learns: ['engineering', 0.05] },
         ],
       },
-      { ends: [{ tired: ['engineering', -0.1] }] },
+      { ends: [{ tired: ['engineering', -0.25] }] },
     ],
   },
   school: {
@@ -108,7 +108,7 @@ export const MOMENTS: Readonly<Record<string, MomentInfo>> = {
           { odds: 3, money: -0.12 },
         ],
       },
-      { ends: [{ tired: ['all', -0.08] }] },
+      { ends: [{ tired: ['all', -0.15] }] },
     ],
   },
   cousin: {
@@ -122,7 +122,7 @@ export const MOMENTS: Readonly<Record<string, MomentInfo>> = {
           { odds: 5, joins: ['assembly', 1], money: -0.15 },
         ],
       },
-      { ends: [{ learns: ['assembly', 0.04] }] },
+      { ends: [{ learns: ['assembly', 0.12] }] },
     ],
   },
   camera: {
@@ -141,7 +141,7 @@ export const MOMENTS: Readonly<Record<string, MomentInfo>> = {
         after: 60,
         ends: [{ odds: 5 }, { odds: 5, money: -1.2 }],
       },
-      { ends: [{ fame: 0.02 }] },
+      { ends: [{ fame: 0.04 }] },
     ],
   },
   overnight: {
@@ -155,7 +155,7 @@ export const MOMENTS: Readonly<Record<string, MomentInfo>> = {
           { odds: 5, research: -0.15, money: -0.1 },
         ],
       },
-      { ends: [{ research: 0.06 }] },
+      { ends: [{ research: 0.12 }] },
     ],
   },
   cake: {
@@ -164,7 +164,7 @@ export const MOMENTS: Readonly<Record<string, MomentInfo>> = {
     wary: ['miser', 'perfectionist', 'grumbler', 'worrier'],
     choices: [
       { ends: [{ money: -0.1, tired: ['all', -0.3] }] },
-      { ends: [{ learns: ['engineering', 0.05] }] },
+      { ends: [{ learns: ['engineering', 0.12] }] },
     ],
   },
   sea: {
@@ -187,7 +187,7 @@ export const MOMENTS: Readonly<Record<string, MomentInfo>> = {
           { odds: 4, money: 0.18, days: 5, faults: 0.1 },
         ],
       },
-      { ends: [{ faults: -0.05 }] },
+      { ends: [{ faults: -0.12 }] },
     ],
   },
   bank: {
@@ -200,7 +200,7 @@ export const MOMENTS: Readonly<Record<string, MomentInfo>> = {
     needs: ['waiting-for-parts'],
     bold: ['perfectionist', 'worrier'],
     wary: ['miser', 'daredevil', 'grumbler', 'optimist'],
-    choices: [{ ends: [{ money: -0.1, faults: -0.25 }] }, { ends: [{ tired: ['all', -0.05] }] }],
+    choices: [{ ends: [{ money: -0.1, faults: -0.25 }] }, { ends: [{ days: -3 }] }],
   },
   rival: {
     needs: ['engineer'],
@@ -217,10 +217,7 @@ export const MOMENTS: Readonly<Record<string, MomentInfo>> = {
     needs: ['on-rocket'],
     bold: ['worrier', 'dreamer', 'optimist'],
     wary: ['perfectionist', 'miser', 'grumbler', 'daredevil'],
-    choices: [
-      { ends: [{ money: -0.03, tired: ['all', -0.12] }] },
-      { ends: [{ tired: ['all', 0.04], money: 0 }] },
-    ],
+    choices: [{ ends: [{ money: -0.1, tired: ['all', -0.2] }] }, { ends: [{ fame: 0.02 }] }],
   },
   storm: {
     needs: ['building'],
@@ -233,7 +230,7 @@ export const MOMENTS: Readonly<Record<string, MomentInfo>> = {
           { odds: 4, money: -0.15, works: 3 },
         ],
       },
-      { ends: [{ works: 3 }] },
+      { ends: [{ works: 2, tired: ['assembly', -0.2] }] },
     ],
   },
   auction: {
@@ -249,7 +246,7 @@ export const MOMENTS: Readonly<Record<string, MomentInfo>> = {
           { odds: 5, tired: ['all', -0.05] },
         ],
       },
-      { ends: [{ fame: 0.02 }] },
+      { ends: [{ fame: 0.03 }] },
     ],
   },
   shirts: {
@@ -265,7 +262,7 @@ export const MOMENTS: Readonly<Record<string, MomentInfo>> = {
           { odds: 5, money: 0.05 },
         ],
       },
-      { ends: [{ tired: ['all', -0.05] }] },
+      { ends: [{ faults: -0.08, tired: ['assembly', -0.1] }] },
     ],
   },
   student: {
@@ -280,7 +277,7 @@ export const MOMENTS: Readonly<Record<string, MomentInfo>> = {
           { odds: 6, research: -0.08 },
         ],
       },
-      { ends: [{ research: 0.05 }] },
+      { ends: [{ research: 0.1 }] },
     ],
   },
   kittens: {
@@ -299,8 +296,8 @@ export const MOMENTS: Readonly<Record<string, MomentInfo>> = {
     bold: ['optimist', 'daredevil', 'perfectionist', 'dreamer'],
     wary: ['miser', 'grumbler', 'worrier'],
     choices: [
-      { ends: [{ money: -0.08, tired: ['all', -0.2] }] },
-      { ends: [{ tired: ['all', 0.08] }] },
+      { ends: [{ money: -0.2, tired: ['all', -0.35] }] },
+      { ends: [{ tired: ['all', -0.05] }] },
     ],
   },
   form: {
@@ -315,7 +312,7 @@ export const MOMENTS: Readonly<Record<string, MomentInfo>> = {
           { odds: 3, money: -0.3 },
         ],
       },
-      { ends: [{ tired: ['all', 0.12] }] },
+      { ends: [{ tired: ['all', 0.1], faults: -0.15 }] },
     ],
   },
   rock: {
@@ -328,7 +325,154 @@ export const MOMENTS: Readonly<Record<string, MomentInfo>> = {
         after: 7,
         ends: [{ odds: 4, research: 0.35, fame: 0.03 }, { odds: 6 }],
       },
-      { ends: [{ research: 0.04 }] },
+      { ends: [{ research: 0.08 }] },
+    ],
+  },
+  parrot: {
+    needs: ['engineer'],
+    bold: ['optimist', 'dreamer', 'daredevil'],
+    wary: ['perfectionist', 'grumbler', 'miser', 'worrier'],
+    choices: [
+      {
+        ends: [
+          { odds: 6, fame: 0.05, tired: ['all', -0.05] },
+          { odds: 4, fame: 0.02, tired: ['all', 0.12] },
+        ],
+      },
+      { ends: [{ money: 0.15 }] },
+    ],
+  },
+  vote: {
+    needs: ['hall-busy'],
+    bold: ['optimist', 'dreamer', 'daredevil'],
+    wary: ['perfectionist', 'worrier', 'grumbler', 'miser'],
+    choices: [{ ends: [{ fame: 0.06, days: 4 }] }, { ends: [{ days: -2, faults: -0.05 }] }],
+  },
+  gull: {
+    needs: ['on-rocket'],
+    bold: ['daredevil', 'miser', 'grumbler'],
+    wary: ['dreamer', 'worrier', 'optimist', 'perfectionist'],
+    choices: [
+      {
+        ends: [
+          { odds: 6, tired: ['all', -0.1] },
+          { odds: 4, fame: -0.03, money: -0.1 },
+        ],
+      },
+      { ends: [{ money: -0.12, fame: 0.05 }] },
+    ],
+  },
+  welding: {
+    needs: ['free-desk'],
+    bold: ['daredevil', 'optimist', 'perfectionist'],
+    wary: ['miser', 'grumbler', 'worrier'],
+    choices: [
+      { ends: [{ money: -0.2, learns: ['assembly', 0.35] }] },
+      { ends: [{ learns: ['assembly', 0.1], tired: ['assembly', -0.1] }] },
+    ],
+  },
+  microwave: {
+    needs: ['researching'],
+    bold: ['daredevil', 'miser', 'dreamer'],
+    wary: ['perfectionist', 'worrier', 'optimist', 'grumbler'],
+    choices: [
+      {
+        ends: [
+          { odds: 6, research: 0.25 },
+          { odds: 4, research: 0.05, money: -0.1 },
+        ],
+      },
+      { ends: [{ money: -0.25, research: 0.3 }] },
+    ],
+  },
+  interview: {
+    needs: ['just-won'],
+    bold: ['optimist', 'daredevil', 'miser'],
+    wary: ['grumbler', 'worrier', 'perfectionist', 'dreamer'],
+    choices: [
+      { ends: [{ fame: 0.07, tired: ['all', 0.2] }] },
+      { ends: [{ tired: ['all', -0.25] }] },
+    ],
+  },
+  video: {
+    needs: ['just-lost'],
+    bold: ['miser', 'daredevil', 'optimist'],
+    wary: ['perfectionist', 'worrier', 'dreamer', 'grumbler'],
+    choices: [{ ends: [{ money: 0.4, fame: -0.04 }] }, { ends: [{ fame: 0.05 }] }],
+  },
+  duck: {
+    needs: ['building'],
+    bold: ['dreamer', 'optimist', 'worrier'],
+    wary: ['miser', 'grumbler', 'perfectionist', 'daredevil'],
+    choices: [
+      { ends: [{ works: 5, fame: 0.06 }] },
+      {
+        ends: [
+          { odds: 7, works: -2 },
+          { odds: 3, works: 2, tired: ['all', 0.1] },
+        ],
+      },
+    ],
+  },
+  gloves: {
+    needs: ['waiting-for-parts'],
+    bold: ['miser', 'optimist', 'daredevil'],
+    wary: ['perfectionist', 'worrier', 'grumbler'],
+    choices: [
+      {
+        after: 12,
+        ends: [
+          { odds: 6, money: 0.45 },
+          { odds: 4, money: 0.05 },
+        ],
+      },
+      { ends: [{ faults: -0.2 }] },
+    ],
+  },
+  fair: {
+    needs: ['signed'],
+    bold: ['daredevil', 'optimist', 'dreamer'],
+    wary: ['worrier', 'miser', 'grumbler', 'perfectionist'],
+    choices: [
+      {
+        ends: [
+          { odds: 7, money: 0.3, fame: 0.03 },
+          { odds: 3, money: 0.3, fame: -0.05 },
+        ],
+      },
+      { ends: [{ fame: 0.03 }] },
+    ],
+  },
+  naps: {
+    needs: ['tired'],
+    bold: ['optimist', 'daredevil', 'dreamer'],
+    wary: ['grumbler', 'worrier', 'miser', 'perfectionist'],
+    choices: [
+      {
+        ends: [
+          { odds: 6, money: -0.15, tired: ['all', -0.4] },
+          { odds: 4, money: -0.15, tired: ['all', -0.05] },
+        ],
+      },
+      { ends: [{ tired: ['all', -0.2], days: 2 }] },
+    ],
+  },
+  foil: {
+    needs: ['hall-busy'],
+    bold: ['miser', 'daredevil', 'optimist'],
+    wary: ['perfectionist', 'worrier', 'grumbler'],
+    choices: [
+      { ends: [{ money: 0.25, faults: 0.25 }] },
+      { ends: [{ money: -0.12, faults: -0.25 }] },
+    ],
+  },
+  ghost: {
+    needs: [],
+    bold: ['miser', 'optimist', 'dreamer'],
+    wary: ['grumbler', 'worrier', 'perfectionist', 'daredevil'],
+    choices: [
+      { ends: [{ money: 0.35, tired: ['all', 0.15] }] },
+      { ends: [{ tired: ['all', -0.1], faults: -0.08 }] },
     ],
   },
   film: {

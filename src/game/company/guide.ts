@@ -69,7 +69,7 @@ export const GOOD_SIZE: Readonly<Record<TeamName, number>> = {
   operations: 2,
 };
 
-export type Area = 'jobs' | 'craft' | 'build' | 'people' | 'research' | 'store';
+export type Area = 'jobs' | 'craft' | 'build' | 'people' | 'research' | 'store' | 'extras' | 'wall';
 
 /** The parts of the agency that the player can use already. They come one after another. */
 export function areasOf(company: Company): Area[] {
@@ -79,6 +79,8 @@ export function areasOf(company: Company): Area[] {
   if (levelOf(company, 'office') > 0) areas.push('people');
   if (levelOf(company, 'lab') > 0) areas.push('research');
   if (levelOf(company, 'warehouse') > 0) areas.push('store');
+  // First the second job, then the things that nobody needs.
+  if (flights > 1) areas.push('extras', 'wall');
   return areas;
 }
 

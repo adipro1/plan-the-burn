@@ -4,6 +4,160 @@ const line = { fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round' } a
 
 /** The thing that two people argue about, drawn like the patches, 100 units wide. */
 const PROPS: Readonly<Record<string, ReactNode>> = {
+  parrot: (
+    <>
+      <path d="M36 28c0-22 32-22 32 4v24c0 18-10 26-20 26S36 66 36 50z" fill="#43c46f" />
+      <path d="M50 44c14 2 18 18 8 34-10-4-14-20-8-34z" fill="#2f86c9" />
+      <path d="M46 82l6 14 6-16z" fill="#d8432f" />
+      <path d="M38 24c-12 0-16 10-9 18 2-6 5-7 10-7z" fill="#ffb71b" />
+      <circle cx="48" cy="26" r="7" fill="#fff" />
+      <circle cx="47" cy="26" r="3" fill="#16253d" />
+      <path d="M18 80h66" stroke="#8a5426" strokeWidth="6" {...line} />
+      <path d="M42 14c2-10 26-10 28 8M70 22v10" stroke="#16253d" strokeWidth="5" {...line} />
+    </>
+  ),
+  vote: (
+    <>
+      <path d="M16 46h68v42H16z" fill="#2f6ab0" />
+      <path d="M16 46h68v10H16z" fill="#5c9be0" />
+      <path d="M34 49h32v5H34z" fill="#16253d" />
+      <path d="M38 14h28v37H38z" fill="#f4f7fb" />
+      <path d="M44 28l6 7 10-14" stroke="#d8432f" strokeWidth="5" {...line} />
+      <path d="M50 64l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z" fill="#ffcf5a" />
+    </>
+  ),
+  gull: (
+    <>
+      <path d="M38 96V60c0-10 6-18 12-24 6 6 12 14 12 24v36z" fill="#f4f7fb" />
+      <path d="M38 70h24v8H38z" fill="#d8432f" />
+      <path d="M28 40q22 14 44 0l-4 8q-18 8-36 0z" fill="#8a5426" />
+      <path d="M32 34c0-14 20-16 28-8l10-10c5 14-6 24-20 24-10 0-18 0-18-6z" fill="#fff" />
+      <path d="M44 32c10-6 20-6 28-14 0 12-12 20-28 14z" fill="#9aa9bb" />
+      <circle cx="35" cy="24" r="9" fill="#fff" />
+      <path d="M27 24l-12 4 13 3z" fill="#ffb71b" />
+      <circle cx="33" cy="22" r="2" fill="#16253d" />
+    </>
+  ),
+  welding: (
+    <>
+      <path d="M8 60q10-8 21 0t21 0 21 0 21 0v34H8z" fill="#2f86c9" />
+      <path d="M28 20c0-14 44-14 44 0v30c0 14-44 14-44 0z" fill="#5a7499" />
+      <path d="M34 26h32v14H34z" fill="#16253d" />
+      <path d="M40 30h8" stroke="#9fdcff" strokeWidth="4" {...line} />
+      <path
+        d="M70 74l8-10M80 78l12-2M76 86l8 8M66 84l-4 8"
+        stroke="#ffcf5a"
+        strokeWidth="5"
+        {...line}
+      />
+      <circle cx="72" cy="78" r="6" fill="#fff" />
+      <circle cx="24" cy="76" r="4" fill="#9fdcff" />
+      <circle cx="34" cy="86" r="3" fill="#9fdcff" />
+    </>
+  ),
+  microwave: (
+    <>
+      <path d="M8 26h84v54H8z" fill="#dfe8f2" />
+      <path d="M14 32h54v42H14z" fill="#16253d" />
+      <path d="M41 38l12 12-12 18-12-18z" fill="#c9a6ff" />
+      <path d="M41 38v30l12-18z" fill="#9166e0" />
+      <path d="M20 40l5 5M20 64l5-5M62 42l-5 4" stroke="#ffcf5a" strokeWidth="4" {...line} />
+      <circle cx="80" cy="42" r="6" fill="#d8432f" />
+      <path d="M74 56h12M74 64h12" stroke="#8d9db2" strokeWidth="4" {...line} />
+      <path d="M16 80h12v5H16zM72 80h12v5H72z" fill="#8d9db2" />
+    </>
+  ),
+  interview: (
+    <>
+      <circle cx="50" cy="30" r="20" fill="#5a7499" />
+      <path d="M34 18l32 24M32 30l26 19M42 11l27 20" stroke="#dfe8f2" strokeWidth="3" {...line} />
+      <path d="M32 46h36l-4 12H36z" fill="#d8432f" />
+      <path d="M42 58h16l-3 36H45z" fill="#16253d" />
+      <path d="M84 14v14M77 21h14" stroke="#ffcf5a" strokeWidth="4" {...line} />
+      <path d="M18 76a10 10 0 01-6-18 12 12 0 006 18z" fill="#ffe9a8" />
+    </>
+  ),
+  video: (
+    <>
+      <path d="M8 22h84v56H8z" fill="#16253d" />
+      <path
+        d="M50 28l5 11 11-5-5 11 12 5-12 5 5 11-11-5-5 11-5-11-11 5 5-11-12-5 12-5-5-11 11 5z"
+        fill="#ff8a3d"
+      />
+      <circle cx="50" cy="50" r="10" fill="#ffe27a" />
+      <path d="M46 44l11 6-11 6z" fill="#d8432f" />
+      <path d="M14 84h72" stroke="#dfe8f2" strokeWidth="5" {...line} />
+      <path d="M14 84h26" stroke="#d8432f" strokeWidth="5" {...line} />
+    </>
+  ),
+  duck: (
+    <>
+      <path d="M12 70q38 20 76 0l-8 18H20z" fill="#8a5426" />
+      <path
+        d="M22 62c0-18 26-18 36-10 2-4 4-6 4-10 4-20 28-12 22 6-2 6-6 8-6 14 0 14-14 16-28 16S22 74 22 62z"
+        fill="#d9a441"
+      />
+      <path d="M34 60c8-8 22-4 26 4-8 8-20 6-26-4z" fill="#8f6420" />
+      <path d="M82 40l14 2-13 6z" fill="#ff8a3d" />
+      <circle cx="74" cy="38" r="2.600" fill="#16253d" />
+      <path d="M58 28c0-14 30-16 32 0z" fill="#ffcf23" />
+      <path d="M54 28h42" stroke="#d99a00" strokeWidth="4" {...line} />
+    </>
+  ),
+  gloves: (
+    <>
+      <path d="M10 50h80v40H10z" fill="#c98a4a" />
+      <path d="M10 50h80v8H10z" fill="#8a5426" />
+      <path
+        d="M20 50V28c0-5 6-5 6 0V18c0-6 7-6 7 0v-2c0-6 7-6 7 0v6c0-5 6-5 6 1v16l5-5c5-3 8 2 5 5L46 50z"
+        fill="#5cc0ff"
+      />
+      <path
+        d="M58 50V34c0-5 5-5 5 0v-8c0-5 6-5 6 0v-2c0-5 6-5 6 0v5c0-5 6-5 6 1v20z"
+        fill="#ff6fa3"
+      />
+      <path d="M34 72h32" stroke="#5e3614" strokeWidth="5" {...line} />
+    </>
+  ),
+  fair: (
+    <>
+      <path d="M20 30h60v8H20z" fill="#5a7499" />
+      <path d="M38 38h24l8 24H30z" fill="#c3d0de" />
+      <path d="M30 62h40c-2 16-10 24-20 32-10-8-18-16-20-32z" fill="#ff8a3d" />
+      <path d="M40 62h20c-1 10-5 16-10 21-5-5-9-11-10-21z" fill="#ffe27a" />
+      <path d="M24 18q26 12 52 0" stroke="#a8452c" strokeWidth="11" {...line} />
+      <path d="M36 21l4-5M48 24l4-5M60 22l4-5" stroke="#ffcf5a" strokeWidth="3" {...line} />
+    </>
+  ),
+  naps: (
+    <>
+      <circle cx="42" cy="38" r="26" fill="#d8432f" />
+      <path d="M58 56l8-6 22 26c4 6-4 14-10 9z" fill="#c98a4a" />
+      <path d="M22 54q18 12 40-6" stroke="#8d2417" strokeWidth="5" {...line} />
+      <circle cx="80" cy="26" r="9" fill="#fff" />
+      <path d="M62 14l6 4M92 40l-4-3" stroke="#9fdcff" strokeWidth="4" {...line} />
+    </>
+  ),
+  foil: (
+    <>
+      <circle cx="42" cy="46" r="30" fill="#ffb71b" />
+      <circle cx="42" cy="46" r="23" fill="#d18e00" />
+      <path d="M42 30l5 10 11 1-8 8 2 11-10-5-10 5 2-11-8-8 11-1z" fill="#ffe27a" />
+      <path d="M58 70c10-10 14-24 12-38 14 8 20 26 10 40-6 6-16 6-22-2z" fill="#ffe27a" />
+      <path d="M60 72h28v20H60z" fill="#5e3614" />
+      <path d="M74 72v20M60 82h28" stroke="#8a5426" strokeWidth="3" />
+    </>
+  ),
+  ghost: (
+    <>
+      <path d="M26 88V42c0-34 48-34 48 0v46l-8-8-8 8-8-8-8 8-8-8z" fill="#f4f7fb" />
+      <ellipse cx="42" cy="42" rx="4" ry="6" fill="#16253d" />
+      <ellipse cx="58" cy="42" rx="4" ry="6" fill="#16253d" />
+      <ellipse cx="50" cy="56" rx="5" ry="6" fill="#16253d" />
+      <path d="M74 62l14 6-6 14-14-6z" fill="#ffb71b" />
+      <path d="M78 68l6 3" stroke="#8a5a00" strokeWidth="3" {...line} />
+    </>
+  ),
   pink: (
     <>
       <path d="M22 36h48v42c0 6-48 6-48 0Z" fill="#c3d0de" />

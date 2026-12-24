@@ -51,7 +51,9 @@ export function Build({ stage, contract }: { stage: LandStage; contract: Contrac
   const needs = useMemo(() => needsFor(contract, leg), [contract, leg]);
   const draft = draftOf(company, contract);
   /** What stood here when the player asked Toni for an idea. Another change needs another question. */
-  const [asked, setAsked] = useState<string | null>(null);
+  const [asked, setAsked] = useState<{ standing: string; help: ReturnType<typeof idea> } | null>(
+    null,
+  );
   const [chosen, setChosen] = useState<string | null>(null);
   const { workshop } = stage;
 
@@ -62,14 +64,9 @@ export function Build({ stage, contract }: { stage: LandStage; contract: Contrac
   const numbers = check(draft, needs, company);
   const [problem] = numbers.problems;
   const standing = JSON.stringify([draft.body, draft.parts, draft.suppliers]);
-  const helping = !lesson && problem !== undefined && asked === standing;
-  const help = useMemo(
-    () => (helping ? idea(company, needs, draft) : null),
-    // The rest of the company does not change while the player thinks about this.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [helping, needs, standing],
-  );
-  const hint = helping ? hintOf(help, problem.problem) : null;
+  const help = asked?.standing === standing ? asked.help : null;
+  const hint =
+    problem && !lesson && asked?.standing === standing ? hintOf(help, problem.problem) : null;
   const marked = next
     ? [next.key]
     : (help?.parts.filter((key) => choices.some((one) => one.key === key)) ?? []);
@@ -246,7 +243,7 @@ export function Build({ stage, contract }: { stage: LandStage; contract: Contrac
             first={company.drafts?.[String(contract.id)] === undefined}
             onAsk={() => {
               play('tap');
-              setAsked(standing);
+              setAsked({ standing, help: idea(company, needs, draft) });
             }}
           />
         ) : poor ? (

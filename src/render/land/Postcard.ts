@@ -116,6 +116,9 @@ const BLACK = 0x14151a;
 const WOOD = 0x7a4a24;
 const BRASS = 0xe0a638;
 
+/** A plate that leans back, so that everybody can see what is on it. */
+const tilted = ([look, shape]: Piece): Piece => [look, shape.rotateX(0.95).translate(0, 0.62, 0)];
+
 /** The things themselves, standing on y = 0, about a metre high, facing the camera. */
 const THINGS: Readonly<Record<string, () => Piece[]>> = {
   gnome: () => [
@@ -145,7 +148,6 @@ const THINGS: Readonly<Record<string, () => Piece[]>> = {
     metal(facets(tube(0.13, 0.24, 0.09, 8)), 0xd9f4ff, [0, 1.155, 0]),
   ],
   pizza: () => {
-    const lean = (one: Piece): Piece => [one[0], one[1].rotateX(0.95).translate(0, 0.62, 0)];
     const dots: readonly (readonly [number, number])[] = [
       [0.02, 0.05],
       [0.3, 0.12],
@@ -162,7 +164,7 @@ const THINGS: Readonly<Record<string, () => Piece[]>> = {
       matt(tube(0.5, 0.5, 0.02), 0xf2c04e, [0, 0.035, 0]),
       ...dots.map(([x, z]) => matt(tube(0.085, 0.085, 0.02, 24), 0xb8281a, [x, 0.052, z])),
       ...dots.slice(0, 5).map(([x, z]) => matt(ball(0.04, 0.4), 0x2f7a3a, [-z, 0.06, x * 0.9])),
-    ].map(lean);
+    ].map(tilted);
   },
   piano: () => [
     matt(box(1.25, 0.2, 0.62), BLACK, [0, 0.55, -0.1]),

@@ -258,7 +258,7 @@ export const betNews: Readonly<Record<string, readonly [won: News, lost: News]>>
   sock: [
     [
       'Sock found',
-      'It is not in space either, but NAME has a sharp picture of a roof in Lisbon. There it hangs.',
+      'It was in space all along, says NAME, which has a photo. The washing machine has been cleared.',
     ],
     ['Still only one sock', 'NAME looked. The tycoon now suspects the dryer.'],
   ],

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { BET_LOOKS } from '../crew/betPatches.tsx';
+import { JOB_LOOKS, NEW_BET_LOOKS } from '../crew/jobPatches.tsx';
 
 /** What a patch shows: its cloth, its edge, and the picture sewn on it, 100 units wide. */
 export interface Look {
@@ -200,6 +201,8 @@ const LOOKS = {
     ),
   },
   ...BET_LOOKS,
+  ...NEW_BET_LOOKS,
+  ...JOB_LOOKS,
 } satisfies Readonly<Record<string, Look>>;
 
 const OWN: Readonly<Record<string, keyof typeof LOOKS>> = {
@@ -214,7 +217,8 @@ const OWN: Readonly<Record<string, keyof typeof LOOKS>> = {
 /** The sewn patch of a job. Small jobs share one by what has to be done. */
 export function Patch({ mission, size = 64 }: { mission: string; size?: number }) {
   const [, job = ''] = mission.split('-');
-  const key = OWN[mission] ?? (job in LOOKS ? (job as keyof typeof LOOKS) : 'message');
+  const own = mission in LOOKS ? (mission as keyof typeof LOOKS) : OWN[mission];
+  const key = own ?? (job in LOOKS ? (job as keyof typeof LOOKS) : 'message');
   const { cloth, edge, shape, picture }: Look = LOOKS[key];
   const clip = `patch-${key}`;
   return (

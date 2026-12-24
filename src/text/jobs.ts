@@ -358,6 +358,7 @@ export const wallText = {
     dearest: 'Best paid flight',
     run: 'Most in a row',
   },
+  now: (n: number) => `${String(n)} in a row right now. Do not look at them.`,
   row: (n: number) => (n === 1 ? '1 success' : `${String(n)} successes`),
   stakes: (n: number) =>
     `${String(n)} in a row. The next jobs pay more, and cost more if they go wrong.`,
@@ -442,3 +443,94 @@ export const newCases: Readonly<
     truth: 'Ice had shut the fuel valve. The pressure behind it looked for another way out.',
   },
 };
+
+type Caption = readonly [title: string, line: string];
+/** What is written under the picture that a satellite sends home. */
+const captions: Readonly<Record<string, Caption>> = {
+  'bet-gnome': [
+    'He is there',
+    'Rome, Tokyo, and now all of it at once. He does not look impressed.',
+  ],
+  'bet-ring': [
+    'Will you?',
+    'He asked her to look up at nine. She brought binoculars and her mother.',
+  ],
+  'bet-pizza': [
+    'Still hot',
+    'It goes round every 94 minutes. That is faster than the usual driver.',
+  ],
+  'bet-piano': ['Zero Gravity', 'The cover. The photographer asked for a smile and got a piano.'],
+  'bet-goldfish': ['Bubbles, among the stars', 'The halo was in the contract. Page four.'],
+  'bet-disco': [
+    'Everybody dance',
+    'Four thousand mirrors, all of them on. Astronomers have written to us.',
+  ],
+  'bet-cheese': ['Day one of ninety', 'It has already more character than most of us.'],
+  'bet-statue': ['Looking down on us', 'He says that nothing has changed.'],
+  'bet-cuckoo': ['One o’clock', 'It came out on time. In space nobody can ask it to stop.'],
+  'bet-snowman': ['Winter, for good', 'Minus sixty in the shade. He has never looked better.'],
+  'bet-sock': [
+    'There it is',
+    'It was up there all along. The tycoon would like an apology from science.',
+  ],
+  'bet-egg': ['Whole', 'Not one crack. The brother has asked for a better photo.'],
+  'bet-bathtub': [
+    'The water is lovely',
+    'The duck was not on the list. Nobody will say who packed it.',
+  ],
+  'space-lighthouse': [
+    'The lamp is on',
+    'He can see it from his kitchen. He still sets the alarm for it.',
+  ],
+  'sourdough-start': [
+    'Gertrude has risen',
+    'She has lifted the lid by herself. Nobody was in the room.',
+  ],
+  'crystal-garden': [
+    'Not one jolt',
+    'They have grown straight. The neighbour sent an apology and a drum.',
+  ],
+  'lost-glove': ['Got it', 'It was still waving.'],
+  'time-capsule': [
+    'Open in 2200',
+    'The label says that the jam is strawberry. The mayor says not to say more.',
+  ],
+  'ice-report': ['White, for now', 'You can count the cracks. Somebody has begun to.'],
+  'city-lights': [
+    'Everybody is at home',
+    'Each dot is a kitchen, says the poet. He has cried on the print.',
+  ],
+  'eclipse-hunt': [
+    'Four minutes',
+    'The dark spot on the sea is the Moon in our light. The band kept playing.',
+  ],
+  'weather-camera': [
+    'Cloudy, with some Earth',
+    'The weather service has framed it. It will rain on Thursday.',
+  ],
+  'earth-photos': [
+    'One third of everything',
+    'You live somewhere on this picture. So does everybody else.',
+  ],
+};
+const plain: readonly Caption[] = [
+  ['There we all are', 'No borders on it anywhere. We have looked twice.'],
+  ['Say cheese', 'Eight billion people, and three of them were ready.'],
+  ['It is still round', 'We thought that somebody should check.'],
+  ['Sharp enough', 'The client has found the sheep, the boat, or whatever it was.'],
+  ['A good side', 'The Earth has several. This is one of them.'],
+];
+const blurry: readonly Caption[] = [
+  ['Well. It is art', 'Something in there is out of focus. The client pays for half a picture.'],
+  ['Roughly there', 'If you take your glasses off it gets better. If you wear none, put some on.'],
+];
+export const photoText = {
+  of(mission: string, half: boolean, turn: number): { title: string; line: string } {
+    const list = half ? blurry : plain;
+    const [title, line] = (half ? undefined : captions[mission]) ??
+      list[turn % list.length] ?? ['', ''];
+    return { title, line };
+  },
+  from: (high: string, day: string) => `Taken ${high} up, ${day}`,
+  keep: 'Pin it to the wall',
+} as const;

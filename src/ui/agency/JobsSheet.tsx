@@ -3,6 +3,7 @@ import { findMission } from '../../data/company/missions.ts';
 import {
   ADVANCE,
   cannotHandBack,
+  damages,
   handBack,
   MOST_CONTRACTS,
   openOffers,
@@ -10,6 +11,7 @@ import {
   payBack,
   progress,
   sign,
+  stakeOf,
 } from '../../game/company/contracts.ts';
 import { MILESTONE, openJobs } from '../../game/company/guide.ts';
 import { knows } from '../../game/company/research.ts';
@@ -18,6 +20,8 @@ import { doIt, open } from '../../state/agencyStore.ts';
 import { agencyText, clientName, missionText, technologyText } from '../../text/agency.ts';
 import { betCatch, jobsText, lateText } from '../../text/crew.ts';
 import { million, pay } from '../format.ts';
+import { wallText } from '../../text/jobs.ts';
+import { wishesOf } from '../workshop/Wishes.tsx';
 import { MainButton } from '../MainButton.tsx';
 import { jobName } from './names.ts';
 import { Patch } from './Patch.tsx';
@@ -39,6 +43,7 @@ export function JobsSheet() {
   const full = busy >= MOST_CONTRACTS;
   const later = offers.filter((contract) => missing(contract).length > 0);
   const waiting = openJobs(company);
+  const stake = stakeOf(company);
   return (
     <Sheet icon="jobs" title={agencyText.screens.jobs}>
       {signed.length > 0 && (
@@ -67,7 +72,7 @@ export function JobsSheet() {
                         {text.design}
                       </MainButton>
                     ) : (
-                      <p className="text-muted">{text.working}</p>
+                      <Progress contract={contract} />
                     )}
                   </div>
                   {left < 0 && cannotHandBack(company, contract) === null && (
@@ -83,6 +88,7 @@ export function JobsSheet() {
         <Bet key={contract.id} contract={contract} full={full} />
       ))}
       <Heading>{text.offers}</Heading>
+      {stake > 0 && <p className="mb-3">{wallText.stakes(stake)}</p>}
       {full && <p className="mb-2 text-danger">{jobsText.full}</p>}
       {possible.length === 0 && <p>{text.none}</p>}
       <ul>
@@ -122,8 +128,29 @@ export function JobsSheet() {
   );
 }
 
+/** How far the satellite for a job has come. A finished one waits for the player. */
+function Progress({ contract }: { contract: Contract }) {
+  const { crafts } = useCompany();
+  const all = crafts.filter((one) => one.contract === contract.id && one.stage !== 'gone');
+  const ready = all.find(({ stage }) => stage === 'ready');
+  if (ready)
+    return <MainButton onClick={() => open('craft', { bench: ready.id })}>{text.look}</MainButton>;
+  const flies = all.every(({ stage }) => stage === 'waiting' || stage === 'flying');
+  return <p className="text-muted">{flies ? text.onRocket : text.working}</p>;
+}
+
+/** What the client wants to be different this time, in their own words. */
+function Wishes({ contract }: { contract: Contract }) {
+  return wishesOf(contract).map((line) => (
+    <p key={line} className="wish-said mt-2">
+      “{line}”
+    </p>
+  ));
+}
+
 /** Somebody with too much money. The catch is said as loudly as the pay. */
 function Bet({ contract, full }: { contract: Contract; full: boolean }) {
+  const company = useCompany();
   const { name, text: about } = missionText(contract.mission);
   const { penalty } = findMission(contract.mission);
   return (
@@ -134,6 +161,7 @@ function Bet({ contract, full }: { contract: Contract; full: boolean }) {
           <p className="text-sm font-semibold text-sky">{clientName(contract.client)}</p>
           <h2 className="title text-lg">{name}</h2>
           <p className="mt-1 text-sm">{about}</p>
+          <Wishes contract={contract} />
         </div>
       </div>
       <div className="bet-catch flex items-end justify-between gap-3">
@@ -144,7 +172,9 @@ function Bet({ contract, full }: { contract: Contract; full: boolean }) {
             {text.days(contract.days)}. {jobsText.crazySigned}.
           </p>
           {penalty && (
-            <p className="text-sm text-muted">{jobsText.penalty(million(penalty.money))}</p>
+            <p className="text-sm text-muted">
+              {jobsText.penalty(million(damages(company, penalty.money)))}
+            </p>
           )}
         </div>
         <Small disabled={full} onClick={() => doIt(sign(contract.id))}>
@@ -172,6 +202,7 @@ function HandBack({ contract }: { contract: Contract }) {
 }
 
 function Offer({ contract, full }: { contract: Contract; full: boolean }) {
+  const company = useCompany();
   const mission = findMission(contract.mission);
   const { name, text: about } = missionText(contract.mission);
   return (
@@ -185,6 +216,7 @@ function Offer({ contract, full }: { contract: Contract; full: boolean }) {
           </p>
           <p className="text-sm text-muted">{clientName(contract.client)}</p>
           <p className="mt-1">{about}</p>
+          <Wishes contract={contract} />
         </div>
       </div>
       <div className="mt-3 flex items-end justify-between gap-4">
@@ -194,6 +226,11 @@ function Offer({ contract, full }: { contract: Contract; full: boolean }) {
             million((contract.pay * (1 - ADVANCE)) / mission.flights),
           )}
           <span className="block">{text.days(contract.days)}</span>
+          {contract.penalty !== undefined && (
+            <span className="block text-danger">
+              {jobsText.penalty(million(damages(company, contract.penalty)))}
+            </span>
+          )}
         </p>
         <Small disabled={full} onClick={() => doIt(sign(contract.id))}>
           {text.sign}
