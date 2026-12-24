@@ -275,7 +275,7 @@ function Tags({
             onClick={() => goTo(stage, key)}
             hidden={place === key}
             tabIndex={lesson && !asked(key) ? -1 : 0}
-            className={`land-tag ${hovered === key && !lesson ? 'land-tag-on' : ''} ${working(key) ? 'land-tag-stays' : ''} ${asked(key) ? 'land-tag-act' : ''}`}
+            className={`land-tag ${hovered === key && !lesson ? 'land-tag-on' : ''} ${working(key) || (offer?.ready && key === offer.plot) ? 'land-tag-stays' : ''} ${asked(key) ? 'land-tag-act' : ''}`}
           >
             {name}
           </button>

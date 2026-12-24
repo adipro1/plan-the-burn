@@ -601,16 +601,16 @@ const control: Maker = (kit, level) => {
   if (level === 1) kit.cooler([-15, 0.06, -4], 2.4, 2, 1.6).cooler([-15, 0.06, -7], 2.4, 2, 1.6);
   if (level > 1) {
     // The tower: from up there they watch every launch with their own eyes.
-    const [tx, tz, high] = [-17.6, -3.4, 18.5];
+    const [tx, tz, peak] = [-17.6, -3.4, 18.5];
     kit
       .tube([tx, 0, tz], 4, 4.4, 'white', { sides: 24 })
       .tube([tx, 4.4, tz], 4.3, 0.4, 'dark', { sides: 24 });
-    kit.tube([tx, 0, tz], 2.7, high, 'concrete', { top: 2.2, sides: 24 });
+    kit.tube([tx, 0, tz], 2.7, peak, 'concrete', { top: 2.2, sides: 24 });
     for (const a of [0.35, 1.2, 2.05]) {
       const [c, s] = [Math.cos(a), Math.sin(a)];
       kit.beam(
         [tx + c * 2.62, 4.8, tz + s * 2.62],
-        [tx + c * 2.24, high, tz + s * 2.24],
+        [tx + c * 2.24, peak, tz + s * 2.24],
         0.34,
         'blue',
         4,
@@ -622,7 +622,7 @@ const control: Maker = (kit, level) => {
         lamp: 0.26,
       });
     kit.lathe(
-      [tx, high, tz],
+      [tx, peak, tz],
       [
         [2.2, -1.6],
         [4.6, 0],
@@ -632,7 +632,7 @@ const control: Maker = (kit, level) => {
       'white',
       24,
     );
-    const cab = high + 0.7;
+    const cab = peak + 0.7;
     for (let k = 0; k < 16; k++) {
       const a = ((k + 0.5) / 16) * Math.PI * 2;
       const pane = (r: number, out: number, wide: number, tall: number, up: number, deep: number) =>
@@ -793,12 +793,12 @@ export function extension(kind: 'hall' | 'office', level: number): Mesh | null {
 
 /** The builders' things around a finished building that grows, and the turning part of the crane. */
 export function worksOf(kind: BuildingKind, level: number): { site: Mesh; jib: Mesh } {
-  const site = once(`works ${kind} ${String(level)}`, () => works(kind, level));
+  const yard = once(`works ${kind} ${String(level)}`, () => works(kind, level));
   const turning = once('jib', jib);
   // It turns all the time, and shadows are drawn only when something has changed.
   turning.castShadow = false;
   turning.position.set(...jibAt(kind, level));
-  return { site, jib: turning };
+  return { site: yard, jib: turning };
 }
 
 /** A piece of a building that moves, placed around the middle of its plot. */

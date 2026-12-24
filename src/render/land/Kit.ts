@@ -45,7 +45,7 @@ const LOOKS = {
   roof: { color: 0x7d8083, rough: 0.85 },
   glass: { color: 0x10181e, rough: 0.05 },
   /** A room behind glass: dark and shiny by day. Its lamp makes it warm in the evening. */
-  room: { color: 0x59503f, rough: 0.07 },
+  room: { color: 0x534d41, rough: 0.07 },
   cell: { color: 0x0b1634, rough: 0.12, metal: 0.2 },
   hedge: { color: 0x33471f, rough: 0.95 },
   leaf: { color: 0x4b6b2a, rough: 0.95 },
