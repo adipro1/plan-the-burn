@@ -150,9 +150,9 @@ const scareOf = (craft: Craft, board: readonly Suspect[]): number =>
   Math.min(
     SCARE.most,
     (SCARE.least + SCARE.each * board.reduce((sum, { weight }) => sum + weight, 0)) *
-      SCARE.tested ** craft.tests.length *
       (craft.care ?? 1),
-  );
+  ) *
+  SCARE.tested ** craft.tests.length;
 
 /** Chance that somebody has to decide something on the way. */
 export function troubleChance(company: Company, craft: Craft): number {

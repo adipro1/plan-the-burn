@@ -101,19 +101,24 @@ const FRAGMENT = GROUND_FRAGMENT.replace(
 const NIGHT_FRAGMENT = FRAGMENT.replace(
   'void main() {',
   /* glsl */ `float lampsAt(vec2 q, float town) {
-    vec2 cell = floor(q);
-    vec3 dice = fract(sin(vec3(dot(cell, vec2(127.1, 311.7)), dot(cell, vec2(269.5, 183.3)), dot(cell, vec2(419.2, 371.9)))) * 43758.5453);
     float blur = length(fwidth(q));
+    q += 0.45 * sin(q.yx * 1.7 + 2.1 * sin(q * 0.61));
+    vec2 cell = floor(q);
+    vec3 p = fract(vec3(cell.xyx) * vec3(0.1031, 0.1030, 0.0973));
+    p += dot(p, p.yxz + 33.33);
+    vec3 dice = fract((p.xxy + p.yzz) * p.zyx);
     float size = max(0.2, blur);
-    float lamp = smoothstep(size, 0.0, length(q - cell - 0.25 - 0.5 * dice.xy)) * 0.075 / (size * size);
-    return mix(lamp * step(dice.z, town) * (0.4 + 1.2 * fract(dice.z * 57.0)), town * 0.35, smoothstep(0.35, 1.1, blur));
+    float lamp = (1.0 - smoothstep(0.0, size, length(q - cell - 0.12 - 0.76 * dice.xy))) * 0.055 / (size * size);
+    return mix(lamp * (dice.z < town ? 1.0 : 0.0) * (0.4 + 1.2 * fract(dice.z * 57.0)), town * 0.3, smoothstep(0.2, 0.55, blur));
   }
   void main() {`,
 ).replace(
   'color += vec3(1.0, 0.62, 0.30) * min(lamps, 0.8)',
-  /* glsl */ `float town = min(cities * 1.25, 1.0);
-      lamps = 0.10 * cities * cities + 0.95 * lampsAt(mapPlace * vec2(6200.0, 3600.0), town * town) + 0.75 * lampsAt(mapPlace * vec2(13000.0, 7600.0) + 0.37, town * town * town);
-      color += vec3(1.0, 0.66, 0.34) * min(lamps, 1.6)`,
+  /* glsl */ `// The soft map becomes quarters and streets first, and then lamps.
+      float quarters = texture2D(noiseMap, mapPlace * vec2(190.0, 95.0)).r * 0.5 + texture2D(noiseMap, mapPlace * vec2(520.0, 260.0) + 0.3).g * 0.5;
+      float town = smoothstep(0.10, 0.95, cities) * (0.12 + 1.5 * smoothstep(0.42, 0.72, quarters));
+      lamps = 0.035 * town + 0.9 * lampsAt(mapPlace * mat2(3300.0, 1300.0, -1000.0, 1950.0), town * 0.55) + 0.8 * lampsAt(mapPlace * mat2(7900.0, -2900.0, 3100.0, 4700.0), town * town * 0.8);
+      color += vec3(1.0, 0.68, 0.36) * min(lamps, 1.6)`,
 );
 
 /** The rim of the planet ends softly within one pixel, instead of in steps. */

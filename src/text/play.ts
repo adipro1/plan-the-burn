@@ -21,7 +21,9 @@ export const playText = {
     risk: (usual: string | null, hard: string) =>
       usual === null
         ? `Harder finds more, but may break a good part. That costs up to ${hard}.`
-        : `Old parts that come loose are replaced: up to ${usual}, harder up to ${hard}.`,
+        : usual === hard
+          ? `Old parts that come loose are replaced, for ${hard} at the most.`
+          : `Old parts that come loose are replaced: up to ${usual}, harder up to ${hard}.`,
     broken: (parts: readonly string[], price: string) =>
       `Broken by us: ${list(parts)}, ${price} for new.`,
     replaced: (parts: readonly string[], price: string) =>

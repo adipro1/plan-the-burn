@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { FlightReport } from '../../game/company/state.ts';
 import type { LandStage } from '../../render/land/LandStage.ts';
 import type { PhotoOrder } from '../../render/land/Postcard.ts';
-import { satelliteName } from '../../text/flight.ts';
+import { missionText } from '../../text/agency.ts';
 import { photoText } from '../../text/jobs.ts';
 import { MainButton } from '../MainButton.tsx';
 import { play } from '../agency/effects.ts';
@@ -56,7 +56,7 @@ export function Photo({
         <figure data-half={half || undefined}>
           <Snapshot from={picture} />
           <figcaption>
-            <span>{satelliteName(mission)}</span>
+            <span>{missionText(mission).name}</span>
             <span>{photoText.from(km(altitude), date(report.day))}</span>
           </figcaption>
           <span className="photo-flash" aria-hidden="true" />
