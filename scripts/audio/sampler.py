@@ -296,7 +296,7 @@ def room(seconds=1.5, size=(13.0, 9.0, 4.8), seed=5, damp=0.55):
                     image = np.where(cell % 2 == 0, cell * dims + source, (cell + 1) * dims - source)
                     d = np.linalg.norm(image - ear)
                     at = int((d - np.linalg.norm(source - ear)) / 343 * SR)
-                    if at < n:
+                    if 0 <= at < n:
                         out[at, e] += 0.8 ** (abs(i) + abs(j) + abs(k)) / d * 3
     out = cut(out, high=6500, order=1)
     t = np.arange(n) / SR
@@ -310,6 +310,7 @@ def room(seconds=1.5, size=(13.0, 9.0, 4.8), seed=5, damp=0.55):
 
 
 def reverb(x, amount, ahead=0.016, **kw):
+    """Only the room, without the sound itself."""
     ir = room(**kw)
     wet = np.stack([fftconvolve(x[:, c], ir[:, c])[: len(x)] for c in (0, 1)], 1)
     n = int(ahead * SR)
