@@ -3,8 +3,7 @@ import { HOME } from '../../data/land.ts';
 import { areasOf, lessonOf, nextStep } from '../../game/company/guide.ts';
 import { placeBuilding } from '../../game/company/land.ts';
 import type { BuildingKind, Company, Difficulty } from '../../game/company/state.ts';
-import { HOLD, LandStage } from '../../render/land/LandStage.ts';
-import { IGNITION } from '../../render/land/Launcher.ts';
+import { LandStage } from '../../render/land/LandStage.ts';
 import type { PlotView } from '../../render/land/Site.ts';
 import {
   alertOf,
@@ -22,7 +21,7 @@ import {
   type Speed,
   useAgency,
 } from '../../state/agencyStore.ts';
-import { type Place, flightNow, useLand } from '../../state/landStore.ts';
+import { type Place, useLand } from '../../state/landStore.ts';
 import {
   agencyText,
   buildingText,
@@ -37,12 +36,10 @@ import { MainButton, SideButton } from '../MainButton.tsx';
 import { date, million } from '../format.ts';
 import { watch } from '../flight/film.ts';
 import { Aftermath } from '../flight/Aftermath.tsx';
-import { hearBangs } from '../flight/bangs.ts';
 import { FlightNumbers } from '../land/FlightNumbers.tsx';
 import { LifeNews } from '../land/LifeNews.tsx';
 import { useLife } from '../land/useLife.ts';
 import { SmoothPanel } from '../land/SmoothPanel.tsx';
-import { type LandSound, createLandSound } from '../land/sound.ts';
 import { BuildSheet } from './BuildSheet.tsx';
 import { AlertCard, LaunchCard, RescueCard } from './Cards.tsx';
 import { CraftSheet } from './CraftSheet.tsx';
@@ -56,6 +53,8 @@ import { buildHall, Lesson } from './Lesson.tsx';
 import { Bubble } from '../crew/Bubble.tsx';
 import { LateCard, useLateJob } from '../crew/LateCard.tsx';
 import { MomentScene, MomentTold } from '../crew/MomentScene.tsx';
+import { SoundSettings } from '../audio/SoundSettings.tsx';
+import { useSound } from '../audio/useSound.ts';
 import { answerClicks, play } from './effects.ts';
 import { Face } from './Face.tsx';
 import { Icon } from './Icon.tsx';
@@ -90,7 +89,7 @@ export function AgencyApp() {
   }, []);
   const page = useRef<HTMLElement>(null);
   useEffect(() => (page.current ? answerClicks(page.current) : undefined), []);
-  useLandSound(stage);
+  useSound(stage);
   useKeys(stage);
   useLife(stage, company, loaded);
   const plots = usePlots(company);
@@ -448,6 +447,7 @@ function Money({ value }: { value: number }) {
     const from = shown.current;
     const change = value - from;
     if (change > 0.3) play('coin');
+    if (change < -0.5) play('spend');
     const start = performance.now();
     let frame = 0;
     const step = (now: number) => {
@@ -602,23 +602,15 @@ function Result({ stage, flown }: { stage: LandStage; flown: boolean }) {
 }
 
 function SettingsSheet() {
-  const { hour, volume, muted } = useLand();
+  const { hour } = useLand();
   const [credits, setCredits] = useState(false);
   const [asking, setAsking] = useState(false);
   const settings = agencyText.settings;
   return (
     <Sheet title={agencyText.screens.settings}>
-      <label htmlFor="volume">{settings.volume}</label>
-      <input
-        id="volume"
-        type="range"
-        min={0}
-        max={1}
-        step={0.01}
-        value={muted ? 0 : volume}
-        onChange={(event) => useLand.setState({ volume: Number(event.target.value), muted: false })}
-        className="land-slider mt-1 mb-5 w-full"
-      />
+      <div className="mb-5">
+        <SoundSettings />
+      </div>
       <p className="flex justify-between">
         <label htmlFor="hour">{text.time}</label>
         <span className="font-mono">{text.hour(hour)}</span>
@@ -769,47 +761,5 @@ function useKeys(stage: LandStage | null): void {
     };
     window.addEventListener('keydown', press);
     return () => window.removeEventListener('keydown', press);
-  }, [stage]);
-}
-
-/** The browser allows sound only after a click or a key press, so it starts with the first one. */
-function useLandSound(stage: LandStage | null): void {
-  useEffect(() => {
-    if (!stage) return undefined;
-    let sound: LandSound | null = null;
-    let caption: string | null = null;
-    const start = () => {
-      if (sound) return void sound.context.resume();
-      sound = createLandSound(new AudioContext());
-    };
-    window.addEventListener('pointerdown', start);
-    window.addEventListener('keydown', start);
-    const timer = setInterval(() => {
-      if (!sound || !useLand.getState().loaded) return;
-      const { mode, muted, volume } = useLand.getState();
-      sound.volume(muted || document.hidden ? 0 : volume);
-      if (mode === 'land') return sound.land();
-      const { ascent } = stage.launch;
-      const power = (t: number) =>
-        t < IGNITION || t > Math.min(ascent.events.boosterCutoff, stage.launch.lossAt)
-          ? 0
-          : Math.min(1, (t - IGNITION) / 1.6);
-      const t = mode === 'launch' ? flightNow.t : mode === 'done' ? stage.launch.end : HOLD;
-      sound.flight(t, ascent, stage.launch.state(t), power);
-      if (mode === 'launch') hearBangs(sound, stage, t);
-      const now = useLand.getState().caption;
-      if (now !== caption && mode === 'launch') {
-        if (now === 'signal' || now === 'weak') sound.signal(now === 'signal');
-        else if (now && t > ascent.events.boosterCutoff) sound.radio();
-      }
-      caption = now;
-      return undefined;
-    }, 60);
-    return () => {
-      clearInterval(timer);
-      window.removeEventListener('pointerdown', start);
-      window.removeEventListener('keydown', start);
-      void sound?.context.close();
-    };
   }, [stage]);
 }

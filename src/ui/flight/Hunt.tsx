@@ -43,7 +43,7 @@ export function Hunt({
     if (guess !== null) return;
     setGuess(part);
     onGuess(part);
-    play(part === guilty ? 'confirm' : 'wrong');
+    play(part === guilty ? 'right' : 'wrong');
   };
   return (
     <div className="hunt">

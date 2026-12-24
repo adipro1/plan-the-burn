@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import type { TestKind, TestStrength } from '../../game/company/state.ts';
 import type { LandStage } from '../../render/land/LandStage.ts';
 import { workshopText } from '../../text/workshop.ts';
-import { createRattle } from './rattle.ts';
+import { createRattle } from '../audio/bench.ts';
 
 const text = workshopText.bench;
 /** From here on it is harder than any flight. Below the first mark nothing counts yet. */

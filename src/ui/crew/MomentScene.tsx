@@ -18,7 +18,7 @@ import { say } from './speech.ts';
 export function MomentScene({ moment }: { moment: Moment }) {
   const words = moments[moment.key];
   const info = MOMENTS[moment.key];
-  useEffect(() => play('grab'), []);
+  useEffect(() => play('note'), []);
   if (!words || !info) return null;
   return (
     <dialog open aria-label={words.title} className="scene land-sheet">

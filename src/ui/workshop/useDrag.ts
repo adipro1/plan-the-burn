@@ -35,7 +35,7 @@ export function useDrag(
       dragged.current = false;
       if (!held) return;
       stage.workshop.grab(spot, key, x, y);
-      play('grab');
+      play('grab', key);
     },
     [stage],
   );
@@ -63,7 +63,7 @@ export function useDrag(
         now.held = true;
         dragged.current = true;
         workshop.grab(now.spot, now.key, x, y);
-        play('grab');
+        play('grab', now.key);
       }
       document.documentElement.classList.toggle('ws-near', workshop.hold(x, y));
       show(x, y);
@@ -76,7 +76,7 @@ export function useDrag(
       if (!now?.held) return;
       if (event.type === 'pointercancel') workshop.hold(-9999, -9999);
       const stays = workshop.release(now.from);
-      if (!stays) play('wrong');
+      if (!stays) play('back');
       drop.current(now.spot, now.key, stays);
     };
     workshop.tell({
