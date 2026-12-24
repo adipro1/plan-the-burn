@@ -176,22 +176,31 @@ export class Bay {
    * Looks from the fixed place through a window of this size at the rocket's plane, without tilting.
    * So upright things stay upright, and the picture of the hall fits at every zoom.
    */
-  frame(camera: PerspectiveCamera, x: number, y: number, width: number, height: number): void {
+  frame(
+    camera: PerspectiveCamera,
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+    /** How high the eye of the player is, m. High up it looks at the load and not at its floor. */
+    eye: number = EYE.height,
+  ): void {
     // A rocket that is taller than the hall of the picture stands in a larger hall of the same kind.
     const tallest = PICTURE.high - 0.25;
     const widest = ((PICTURE.high - PICTURE.low) * PICTURE.shape) / 2;
     const size = Math.max(1, (y + height / 2) / tallest, (Math.abs(x) + width / 2) / widest);
     this.#size = size;
     this.#floor.scale.setScalar(size);
+    const up = Math.max(EYE.height * size, eye);
     const near = NEAR / EYE.far;
     const [left, right] = [x - width / 2, x + width / 2];
     const [low, high] = [y - height / 2, y + height / 2];
-    camera.position.set(0, EYE.height * size, EYE.far * size);
+    camera.position.set(0, up, EYE.far * size);
     camera.projectionMatrix.makePerspective(
       left * near,
       right * near,
-      (high - EYE.height * size) * near,
-      (low - EYE.height * size) * near,
+      (high - up) * near,
+      (low - up) * near,
       NEAR * size,
       FAR * size,
       camera.coordinateSystem,

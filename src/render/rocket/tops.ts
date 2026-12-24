@@ -181,7 +181,7 @@ export function addFairingHalf(
 }
 
 /** What the load stands on, seen when the hull opens. */
-export function addLoadStand(s: Shape, r: number, load: boolean): void {
+export function addLoadStand(s: Shape, r: number, load: boolean, raised = 0): void {
   s.lathe(
     'steel',
     [
@@ -195,8 +195,11 @@ export function addLoadStand(s: Shape, r: number, load: boolean): void {
     { bevel: 0.008 },
   );
   s.bolts(18, r * 0.39, 0.4, 0.012);
-  if (!load) return;
-  // A stand-in satellite until the player's own one takes its place.
+  if (load) s.at(0, raised, 0, () => addStandIn(s, r));
+}
+
+/** A stand-in satellite until the player's own one takes its place. */
+function addStandIn(s: Shape, r: number): void {
   const w = r * 0.72;
   s.box('foil', [0, 0.42 + w * 0.7, 0], [w, w * 1.35, w], 0.02);
   s.box('white', [0, 0.42 + w * 1.42, 0], [w * 1.04, 0.05, w * 1.04], 0.012);

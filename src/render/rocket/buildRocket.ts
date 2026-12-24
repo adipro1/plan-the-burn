@@ -14,6 +14,7 @@ import { addEngine, addThrustPlate, ENGINES, type EngineKey, placesOf } from './
 import { addInterstage, addTank } from './hull.ts';
 import { type Livery, looksOf } from './looks.ts';
 import { shadeOf } from './shade.ts';
+import { addFrame, addRider, frameOf, PLACES } from './riders.ts';
 import { Shape } from './Shape.ts';
 import { addBooster, addFin, addSteeringFin } from './sides.ts';
 import { decalSurface, loadSheets, rocketSurface } from './surface.ts';
@@ -152,6 +153,15 @@ export class RocketKit {
       this.#letters.set(name, known);
     }
     return known;
+  }
+
+  /** The satellite of a stranger alone, for its picture. */
+  rider(who: string, livery: Livery): BufferGeometry {
+    return this.piece(`rider ${who} ${livery.hull}`, () => {
+      const shape = new Shape(looksOf(livery));
+      addRider(shape, who, 0.42);
+      return { hull: shape.finish((p, n, i) => shadeOf(p, n, i, 0.012, 0.3)), letters: null };
+    }).hull;
   }
 
   build(design: RocketDesign, detail: Detail = 'workshop'): RocketModel {
@@ -331,8 +341,21 @@ function build(kit: RocketKit, design: RocketDesign, detail: Detail): RocketMode
     const wide = Math.max(r, (nose.diameter ?? r * 2) / 2);
     const length = nose.length ?? wide * 4.6;
     const line = fairingShape(r + 0.004, wide + 0.004, length);
-    add('load', 'load', y + dome * 0.9, ['load', r, nose.load], (s) => {
-      addLoadStand(s, r * 0.9, nose.load ?? false);
+    const { riders } = nose;
+    const foot = y + dome * 0.9;
+    const stand = r * 0.9;
+    const frame = riders ? frameOf(stand, wide) : null;
+    add('load', 'load', foot, ['load', r, nose.load, riders ? wide : 0], (s) => {
+      addLoadStand(s, stand, nose.load ?? false, frame?.high);
+      if (frame) addFrame(s, stand, wide);
+    });
+    riders?.forEach((who, i) => {
+      if (who === null || !frame) return;
+      const name = `rider-${String(i + 1)}`;
+      add(name, 'load', foot + frame.y, ['rider', who, frame], (s) => {
+        s.at(0, 0, frame.ring + 0.015, () => addRider(s, who, frame.size));
+      });
+      turns.set(name, PLACES[i] ?? 0);
     });
     for (const [name, side] of [
       ['fairing-a', 1],
