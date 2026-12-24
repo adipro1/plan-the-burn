@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { FAULTS } from '../../src/data/company/faults.ts';
 import { PARTS } from '../../src/data/company/parts.ts';
 import { CASES, TROUBLES } from '../../src/data/company/troubles.ts';
+import { advance } from '../../src/game/company/engine.ts';
+import { flightHandlers } from '../../src/game/company/flight.ts';
+import { taxHandlers } from '../../src/game/company/tax.ts';
 import { trust } from '../../src/game/company/contracts.ts';
 import {
   answerTrouble,
@@ -102,6 +105,20 @@ const worth = (chance: number, good: Outcome, bad: Outcome) =>
   chance * WORTH[good] + (1 - chance) * WORTH[bad];
 
 describe('trouble on the way', () => {
+  it('remembers whether the player or the crew has decided', () => {
+    const [{ company, plan }] = Array.from({ length: 200 }, (_, i) => {
+      const at = agency(i * 7919, { calendar: [{ id: 1, day: 10, type: 'flight', about: 7 }] });
+      return { company: at, plan: planFlight(withParts(at, 'budget'), craft()) };
+    }).filter((one) => one.plan.trouble !== null) as [{ company: Company; plan: FlightPlan }];
+    const report = (choice: string | null) =>
+      advance({ ...company, crafts: [{ ...craft(), flight: { ...plan, choice } }] }, 10, {
+        ...flightHandlers,
+        ...taxHandlers,
+      }).reports.at(-1)!;
+    expect(report(null).alone).toBe(true);
+    expect(report(plan.options[0]!.key).alone).toBeUndefined();
+  });
+
   it('never comes on the first flight, and later the more often the worse the parts are', () => {
     for (let dice = 0; dice < 300; dice++)
       expect(planFlight(start({ dice }), craft()).trouble).toBeNull();

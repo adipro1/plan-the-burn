@@ -128,6 +128,7 @@ export const flightText = {
     orbit: (km: string, speed: string, round: string) =>
       `It flies ${km} up at ${speed} and goes round the Earth once every ${round}.`,
     saved: 'That was close. You made the right call.',
+    savedAlone: 'That was close. Your crew made the right call without you.',
     lucky: 'It sorted itself out. Nobody in mission control had said a word, and people noticed.',
     asleep:
       'It asked for help, and nobody answered. People talk about that. New jobs pay less for a while.',

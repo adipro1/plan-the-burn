@@ -295,13 +295,13 @@ describe('land', () => {
     expect(next(flown(own(2), 1))).toMatchObject({ have: 1, ready: false });
     expect(next(flown(own(2), 2))).toMatchObject({ have: 2, ready: true });
     expect(next(flown(own(3), 2))).toMatchObject({ have: 2, ready: false });
-    expect(next(flown(own(3), 9))).toMatchObject({ have: 3, ready: true });
+    expect(next(flown(own(3), 9))).toMatchObject({ have: 4, ready: true });
     // Technologies.
     const curious = own(4);
-    curious.technologies = ['earth-camera', 'light-frame'];
-    expect(next(curious)).toMatchObject({ needs: { kind: 'technologies' }, have: 2, ready: false });
+    curious.technologies = ['earth-camera', 'light-frame', 'better-antenna'];
+    expect(next(curious)).toMatchObject({ needs: { kind: 'technologies' }, have: 3, ready: false });
     curious.technologies.push('star-tracker');
-    expect(next(curious)).toMatchObject({ have: 3, ready: true });
+    expect(next(curious)).toMatchObject({ have: 4, ready: true });
     // Larger buildings. One that is only being enlarged does not count yet.
     const grown = { ...withBuildings(['hall', 2], ['lab', 2], ['office', 2], ['tests', 1]) };
     grown.plots = 5;

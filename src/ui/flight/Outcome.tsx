@@ -120,7 +120,9 @@ export function Outcome({
         <Patch mission={mission.key} size={124} />
       </span>
       <h1 className="text-2xl">{first ? text.titles.first : text.titles[outcome](mission.key)}</h1>
-      {saved && <p className="mt-2 font-semibold text-go">{text.saved}</p>}
+      {saved && (
+        <p className="mt-2 font-semibold text-go">{report.alone ? text.savedAlone : text.saved}</p>
+      )}
       {lost ? (
         <p className="mt-2">
           {text.learned[solved ?? 'skipped']} {again && text.again}

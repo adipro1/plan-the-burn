@@ -46,7 +46,7 @@ export function Photo({
   onClose: () => void;
 }) {
   const half = report.outcome === 'partial';
-  const { title, line } = photoText.of(mission, half, report.craft);
+  const { title, line } = photoText.of(mission, half, report);
   useEffect(() => {
     if (picture) play('snap');
   }, [picture]);

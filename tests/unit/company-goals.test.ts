@@ -102,6 +102,9 @@ const winner = (wins: number) =>
 describe('after the milestone', () => {
   it('raises the stakes with every success in a row, and a loss ends the row', () => {
     expect(stakeOf(start({ reports: [firstFlight] }))).toBe(0);
+    // One success is no row.
+    expect(stakeOf(winner(1))).toBe(0);
+    expect(stakeOf(winner(2))).toBe(2);
     expect(stakeOf(winner(3))).toBe(3);
     expect(stakeOf(winner(30))).toBe(8);
     const fallen = winner(5);
@@ -160,6 +163,9 @@ describe('wishes', () => {
   });
 });
 
+const say = (leg: number, last = false) =>
+  photoText.of('earth-photos', false, { craft: 9, leg, last });
+
 describe('the newspaper', () => {
   it('has more than forty small stories and prints none twice before all have been told', () => {
     expect(sideStories.length).toBeGreaterThan(40);
@@ -169,11 +175,19 @@ describe('the newspaper', () => {
     expect(new Set(told.map(([title]) => title)).size).toBe(told.length);
   });
 
+  it('says something else about each part of the big goal, and the last one leads to all three', () => {
+    const all = [0, 1, 2].map((leg) => say(leg));
+    expect(new Set(all.map(({ title }) => title)).size).toBe(3);
+    expect(new Set(all.map(({ line }) => line)).size).toBe(3);
+    expect(say(2, true).title).toBe(all[2]!.title);
+    expect(say(2, true).line).toMatch(/all three/);
+  });
+
   it('has a story for every job with a character and two for every crazy one', () => {
     for (const { key, type } of MISSIONS) {
       if (type === 'bet') expect(betNews[key.slice(4)], key).toHaveLength(2);
       if (type !== 'bet') continue;
-      expect(photoText.of(key, false, 0).line).toBeTruthy();
+      expect(photoText.of(key, false, { craft: 0 }).line).toBeTruthy();
       expect(missionText(key).name).toBeTruthy();
     }
     for (const key of Object.keys(jobNews)) expect(missionText(key).name).toBeTruthy();

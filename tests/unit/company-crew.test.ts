@@ -24,7 +24,8 @@ import { rankedRescues } from '../../src/game/company/rescue.ts';
 import { readSave, writeSave } from '../../src/game/company/save.ts';
 import type { Company, Contract } from '../../src/game/company/state.ts';
 import { startCraft, successRange } from '../../src/game/company/workshop.ts';
-import { lines, moments, originText, quotes } from '../../src/text/crew.ts';
+import { IDLE_LINES, lines, moments, originText, quotes } from '../../src/text/crew.ts';
+import { speechFor } from '../../src/ui/crew/speech.ts';
 import { basics, firstFlight, must, refusal, signed, start } from './company-c-help.ts';
 
 /** An agency with a crew, some days after its first flight. */
@@ -293,5 +294,33 @@ describe('what the crew says', () => {
       expect(new Set(all).size).toBe(all.length);
       for (const line of all) expect([line, words(line) <= 12]).toEqual([line, true]);
     }
+  });
+});
+
+const heard = (company: Company) =>
+  Array.from({ length: 12 }, () => speechFor(company, 'quiet')?.words ?? '');
+
+describe('what people say', () => {
+  it('fits what they are doing: nobody is bored while building', () => {
+    const lupe = { person: 'lupe-carranza', experience: 0 };
+    const idle = start({ reports: [firstFlight] });
+    idle.teams.assembly = { leader: lupe, size: 2, tired: 0 };
+    const craft = {
+      id: 7,
+      design: 1,
+      contract: null,
+      stage: 'assembly' as const,
+      until: 10,
+      risks: [],
+      faults: [],
+      tests: [],
+      insured: false,
+      cost: 1,
+    };
+    expect(heard({ ...idle, crafts: [craft] }).some((one) => IDLE_LINES.includes(one))).toBe(false);
+    expect(heard(idle).some((one) => IDLE_LINES.includes(one))).toBe(true);
+    // Every one of these is still a line that somebody says.
+    const all = Object.values(lines).flatMap(({ quiet }) => quiet);
+    expect(IDLE_LINES.every((one) => all.includes(one))).toBe(true);
   });
 });

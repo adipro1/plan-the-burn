@@ -17,7 +17,7 @@ import { flightDay, flightHandlers, launch } from '../../src/game/company/flight
 import { planFlight, troubleChance } from '../../src/game/company/flightPlan.ts';
 import { shopHandlers } from '../../src/game/company/shop.ts';
 import type { Company, Craft, Supplier } from '../../src/game/company/state.ts';
-import { TAX, taxDay, taxDue, taxHandlers } from '../../src/game/company/tax.ts';
+import { adviceOf, TAX, taxDay, taxDue, taxHandlers } from '../../src/game/company/tax.ts';
 import {
   HARD,
   runTest,
@@ -26,6 +26,7 @@ import {
   workshopHandlers,
 } from '../../src/game/company/workshop.ts';
 import { saveDesign } from '../../src/game/company/design.ts';
+import { noticeText } from '../../src/text/agency.ts';
 import { million } from '../../src/ui/format.ts';
 import { basics, firstFlight, must, signed, start } from './company-c-help.ts';
 
@@ -241,13 +242,39 @@ describe('the mayor', () => {
       [0.4, -TAX.help.money],
     ] as const) {
       expect(taxDue({ money })).toBe(due);
-      const company = start({ money, reports: [firstFlight] });
+      const company = start({ money: 9, reports: [firstFlight] });
       taxHandlers['tax-letter']!(company, 0);
       expect(taxDay(company)).toBe(TAX.notice);
       expect(company.notices.at(-1)).toMatchObject({ kind: 'tax-letter', stop: true });
-      const after = advance(company, TAX.notice, handlers);
+      const after = advance({ ...company, money }, TAX.notice, handlers);
       expect(after.money).toBeCloseTo(money - due);
       expect(after.calendar.some(({ type }) => type === 'tax-letter')).toBe(true);
+    }
+  });
+
+  it('does not write while there is nothing to take, and Toni names only what can be bought', () => {
+    const poor = start({ money: TAX.free, reports: [firstFlight] });
+    taxHandlers['tax-letter']!(poor, 0);
+    expect(taxDay(poor)).toBeNull();
+    expect(poor.notices).toEqual([]);
+    expect(poor.calendar.some(({ type }) => type === 'tax-letter')).toBe(true);
+
+    const hall = { id: 901, kind: 'hall', plot: 1, level: 1, works: null } as const;
+    const lab = { ...hall, id: 902, kind: 'lab', plot: 2 } as const;
+    const one = start({ money: 9, plots: 2, reports: [firstFlight], buildings: [hall] });
+    expect(adviceOf(one)).toEqual({ advice: 'build', what: 'lab' });
+    // Two plots, both full, and no neighbour or builder is ready after one flight.
+    const full = { ...one, buildings: [hall, lab] };
+    expect(adviceOf(full)).toEqual({ advice: 'extra', what: 'coffee' });
+    expect(adviceOf({ ...full, extras: ['coffee'] })).toEqual({});
+    const two = { ...full, reports: [firstFlight, firstFlight] };
+    expect(adviceOf(two)).toEqual({ advice: 'enlarge', what: 'lab' });
+    expect(adviceOf({ ...two, money: 1.9 })).toEqual({ advice: 'land' });
+    for (const company of [one, full, two, { ...two, money: 1.9 }]) {
+      taxHandlers['tax-letter']!(company, 0);
+      const values = { on: 40, ...adviceOf(company) };
+      const { text } = noticeText({ id: 1, day: 1, kind: 'tax-letter', values, stop: true });
+      expect(text).toMatch(/became (a|the) .+ cannot/);
     }
   });
 });

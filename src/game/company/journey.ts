@@ -46,7 +46,11 @@ export function placeOfGoal(company: Company, goal: ChapterGoal): Area {
 /** The goal that was reached with what a notice tells of, or null if it was none. */
 export function goalOfNotice(company: Company, { id, kind, values }: Notice): ChapterGoal | null {
   if (kind === 'building-ready')
-    return values['building'] === 'lab' && values['level'] === 1 && !company.technologies.length
+    // Whoever had a lab before has reached the goal long ago.
+    return values['building'] === 'lab' &&
+      values['level'] === 1 &&
+      !company.hadLab &&
+      company.technologies.length === 0
       ? 'lab'
       : null;
   if (kind !== 'research-done') return null;

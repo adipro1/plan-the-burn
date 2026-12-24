@@ -154,7 +154,7 @@ function Print({
   mission: string;
 }) {
   const picture = usePhoto(stage, report, order);
-  const { title } = photoText.of(mission, false, report.craft);
+  const { title } = photoText.of(mission, false, report);
   return (
     <li title={findMission(mission).type === 'small' ? undefined : missionText(mission).name}>
       {picture ? <Snapshot from={picture} small /> : <span className="wall-blank" />}

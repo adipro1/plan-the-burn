@@ -124,12 +124,13 @@ export const flightHandlers: Handlers = {
     if (craft?.stage !== 'waiting') return;
     // The dice may have been thrown on the evening before, and the player may have answered.
     const plan = craft.flight ?? planFlight(company, craft);
-    land(company, craft, plan, plan.choice ?? crewChoice(plan));
+    land(company, craft, plan, plan.choice);
   },
 };
 
 /** Everything that follows from the result of a flight. */
-function land(company: Company, craft: Craft, plan: FlightPlan, answer: string): void {
+function land(company: Company, craft: Craft, plan: FlightPlan, choice: string | null): void {
+  const answer = choice ?? crewChoice(plan);
   const { outcome, ending, fault, cause: broken, saved, money } = endOf(plan, answer);
   const mission = company.contracts.find((one) => one.id === craft.contract)?.mission;
   const design = findDesign(company, craft.design);
@@ -156,6 +157,11 @@ function land(company: Company, craft: Craft, plan: FlightPlan, answer: string):
   learn(company, outcome);
   earnSkips(company, SKIPS.perFlight);
   const items = company.stock.filter((item) => item.craft === craft.id);
+  // Older satellites of the milestone do not know their place, but its end is always the end.
+  const done =
+    craft.leg !== undefined &&
+    mission !== undefined &&
+    company.contracts.some(({ id, stage }) => id === craft.contract && stage === 'done');
   const scrap = items.length > 0 && items.every(({ supplier }) => supplier === 'surplus');
   company.stock = company.stock.filter((item) => item.craft !== craft.id);
 
@@ -166,6 +172,9 @@ function land(company: Company, craft: Craft, plan: FlightPlan, answer: string):
     ...(plan.trouble !== null && { trouble: plan.trouble, choice: answer }),
     ...(broken !== null && { cause: broken }),
     ...(saved && { saved }),
+    ...(plan.trouble !== null && choice === null && { alone: true }),
+    ...(craft.leg !== undefined && { leg: craft.leg }),
+    ...(done && { last: true }),
     ...(mission !== undefined && { mission }),
     ...(scrap && { scrap }),
     ...(untested && { untested }),

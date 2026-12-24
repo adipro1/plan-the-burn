@@ -2,7 +2,7 @@ import type { Step } from '../game/company/guide.ts';
 import type { Notice } from '../game/company/state.ts';
 import { TAX } from '../game/company/tax.ts';
 import { playText } from './play.ts';
-import { goalText, newMoneyKinds } from './jobs.ts';
+import { extrasText, goalText, newMoneyKinds } from './jobs.ts';
 import { companyTextA as a } from './company-a.ts';
 import { companyTextB as b } from './company-b.ts';
 import { companyTextC as c } from './company-c.ts';
@@ -120,7 +120,11 @@ export function noticeText({ kind, values }: Notice): { title: string; text: str
     case 'satellite-retired':
       return { title: a.notices['satellite-retired'], text: '' };
     case 'tax-letter':
-      return playText.tax.letter(dayText(Number(values['on'])), `${String(TAX.free)} M`);
+      return playText.tax.letter(
+        dayText(Number(values['on'])),
+        `${String(TAX.free)} M`,
+        becameText(values),
+      );
     case 'tax-paid':
       return playText.tax.paid(`${String(values['due'])} M`);
     case 'tax-gift':
@@ -138,6 +142,25 @@ export function noticeText({ kind, values }: Notice): { title: string; text: str
 }
 
 const sentence = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
+
+/** What Toni would buy before the mayor comes, inside a sentence. */
+function becameText({ advice, what }: Notice['values']): string | null {
+  const key = String(what);
+  switch (advice) {
+    case 'build':
+      return `${key === 'office' ? 'an' : 'a'} ${buildingText(key).name.toLowerCase()}`;
+    case 'enlarge':
+      return `a larger ${buildingText(key).name.toLowerCase()}`;
+    case 'land':
+      return 'the land next door';
+    case 'extra': {
+      const { name } = extrasText.items[key] ?? { name: '' };
+      return key === 'statue' ? name : name.charAt(0).toLowerCase() + name.slice(1);
+    }
+    default:
+      return null;
+  }
+}
 
 const waits = {
   works: 'The builders are at work',
