@@ -119,10 +119,13 @@ describe('a moment with a choice', () => {
     }));
     const pink = must(company, choose(0));
     expect(pink.money).toBeCloseTo(company.money + 0.4);
+    expect(pink.crafts[0]?.pink).toBe(true);
     expect(successRange(pink, pink.crafts[0]!)[0]).toBeLessThan(
       successRange(company, company.crafts[0]!)[0],
     );
-    const { crew } = must(company, choose(1));
+    const plain = must(company, choose(1));
+    expect(plain.crafts[0]?.pink).toBeUndefined();
+    const { crew } = plain;
     expect(trust({ ...company, crew: crew! })).toBeGreaterThan(1);
   });
 

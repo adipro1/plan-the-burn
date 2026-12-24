@@ -36,9 +36,12 @@ export async function paintEarth(
       const cloud = Math.min(1, read(clouds, u, v, 0) ** 1.1 * 1.15);
       // The air makes everything bluer towards the rim.
       const air = (1 - z) ** 3;
+      // Ice is brighter than all else on the map. Less of it, so that it keeps its shape.
+      const bright = (read(ground, u, v, 0) + read(ground, u, v, 1)) / 2;
+      const ice = 1 - 0.36 * Math.min(1, Math.max(0, (bright - 0.45) / 0.4));
       for (let c = 0; c < 3; c++) {
-        const land = read(ground, u, v, c) ** 0.82 * 1.16;
-        const seen = land * (1 - cloud) + cloud * 0.98;
+        const land = read(ground, u, v, c) ** 0.82 * 1.16 * ice;
+        const seen = land * (1 - cloud) + cloud * 0.94;
         const sky = [0.36, 0.62, 1][c] ?? 1;
         picture.data[at + c] =
           255 * Math.min(1, day * (seen * (1 - air * 0.75) + sky * air * 0.95) + 0.008);

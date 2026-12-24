@@ -29,9 +29,11 @@ import {
   bulbs,
   fair,
   fairSize,
+  flagPoles,
   flagsOf,
   lifeProps,
 } from './LifeProps.ts';
+import { detail } from './far.ts';
 import { LifeShow } from './LifeShow.ts';
 import { makeOutdoor, outdoor } from './outdoor.ts';
 import { createRandom } from '../../sim/rng.ts';
@@ -91,7 +93,7 @@ export class LifeView {
   readonly group = new Group();
   readonly #land: LifeLand;
   readonly #crew = new LifePeople(90);
-  readonly #guests = new LifePeople(400);
+  readonly #guests = new LifePeople(400, 40);
   readonly #show: LifeShow;
   readonly #dish = bigDish().mesh('life dish');
   readonly #blimp = blimp().mesh('life blimp');
@@ -99,6 +101,7 @@ export class LifeView {
   readonly #fairs = new Map<number, Mesh>();
   #props: Mesh | null = null;
   #flags: Mesh | null = null;
+  #poles: Mesh | null = null;
   #lamps: Mesh | null = null;
   #cars: Mesh | null = null;
   #life: Life | null = null;
@@ -166,12 +169,21 @@ export class LifeView {
     const shown = [life.grown.length, life.wreck, life.cars, life.bicycles].join(' ');
     if (shown !== this.#shown) {
       this.#shown = shown;
-      if (this.#props) letGo(this.#props);
+      if (this.#props) {
+        detail.remove(this.#props);
+        letGo(this.#props);
+      }
       this.#props = meshOf(lifeProps(life), 'life');
-      if (this.#props) this.group.add(this.#props);
+      if (this.#props) {
+        this.group.add(this.#props);
+        detail.add(this.#props);
+      }
       if (this.#flags) letGo(this.#flags);
       this.#flags = flagMesh(life);
       if (this.#flags) this.group.add(this.#flags);
+      if (this.#poles) letGo(this.#poles);
+      this.#poles = meshOf(flagPoles(life), 'flag poles');
+      if (this.#poles) this.group.add(this.#poles);
       this.#board.visible = has('wall');
       this.#dish.visible = has('dish');
       this.#blimp.visible = has('blimp');
@@ -188,9 +200,15 @@ export class LifeView {
     const parked = String(life.cars);
     if (parked !== this.#carsFor) {
       this.#carsFor = parked;
-      if (this.#cars) letGo(this.#cars);
+      if (this.#cars) {
+        detail.remove(this.#cars);
+        letGo(this.#cars);
+      }
       this.#cars = this.#parkCars(life.cars);
-      if (this.#cars) this.group.add(this.#cars);
+      if (this.#cars) {
+        this.group.add(this.#cars);
+        detail.add(this.#cars);
+      }
       this.changed = true;
     }
     const working = JSON.stringify([
@@ -350,6 +368,17 @@ export class LifeView {
     const random = createRandom(29);
     const [ex, ez] = MEADOW.eye;
     const list: Somebody[] = [];
+    // The first ones stand right in front of the camera, so that their heads frame the picture.
+    for (const [dx, away, size] of FRONT.slice(0, guests)) {
+      const [x, z] = [ex + dx, ez - away];
+      const small = size < 0.8;
+      list.push({
+        at: [x, height(x, z) + 0.02, z],
+        turn: Math.PI / 2 + 0.1 - dx * 0.04,
+        act: 'guest',
+        ...(small && { size }),
+      });
+    }
     let group: { x: number; z: number; left: number } | null = null;
     for (let tries = 0; list.length < guests && tries < guests * 12; tries++) {
       if (!group || group.left <= 0) {
@@ -374,7 +403,9 @@ export class LifeView {
         ...(random() < 0.14 && { size: 0.66 }),
       });
     }
-    this.#guests.show(list);
+    // Those near the camera come first: they are drawn round.
+    const from = ({ at: [x, , z] }: Somebody) => Math.hypot(x - ex, z - ez);
+    this.#guests.show(list.toSorted((a, b) => from(a) - from(b)));
   }
 
   /** The flight decides how the guests feel. Null means that they go home. */
@@ -488,6 +519,17 @@ export class LifeView {
     return new Vector3(x, FLOOR + ((high as Partial<Record<Growth, number>>)[name] ?? 5), z);
   }
 }
+
+/** Who stands in front, m to the east of the camera, m before it, and how tall. */
+const FRONT = [
+  [-1.4, 6.5, 1],
+  [1.6, 6.9, 1],
+  [-2.05, 6.9, 1],
+  [1.2, 6.8, 0.7],
+  [2.05, 6.6, 1],
+  [-2.5, 7.2, 1],
+  [2.75, 7.6, 1],
+] as const;
 
 /** The board is lit by its own lamps in the evening. */
 const boardPaint = () =>

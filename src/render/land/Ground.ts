@@ -1,7 +1,9 @@
 import {
+  Box3,
   BufferAttribute,
   BufferGeometry,
   DataTexture,
+  Group,
   LinearFilter,
   LinearMipmapLinearFilter,
   Mesh,
@@ -10,7 +12,9 @@ import {
   RingGeometry,
   ShaderMaterial,
   SRGBColorSpace,
+  Sphere,
   type Texture,
+  Vector3,
   Vector4,
 } from 'three';
 import { LAND, POLES } from '../../data/land.ts';
@@ -69,8 +73,11 @@ function groundLight(): DataTexture {
   return texture;
 }
 
+/** The ground is cut into so many by so many pieces. Those out of sight are not drawn. */
+const PIECES = 4;
+
 /** Reads the grid that `land/ground.py` made: places, then slopes. */
-function readGrid(buffer: ArrayBuffer): BufferGeometry {
+function readGrid(buffer: ArrayBuffer): BufferGeometry[] {
   const n = new Uint32Array(buffer, 0, 1)[0] ?? 0;
   const count = n * n;
   const geometry = new BufferGeometry();
@@ -79,8 +86,7 @@ function readGrid(buffer: ArrayBuffer): BufferGeometry {
     'normal',
     new BufferAttribute(new Int8Array(buffer, 4 + count * 12, count * 4), 4, true),
   );
-  const index = new Uint32Array((n - 1) * (n - 1) * 6);
-  let k = 0;
+  const lists = Array.from({ length: PIECES * PIECES }, (): number[] => []);
   const heights = geometry.getAttribute('position');
   for (let j = 0; j < n - 1; j++) {
     for (let i = 0; i < n - 1; i++) {
@@ -88,13 +94,24 @@ function readGrid(buffer: ArrayBuffer): BufferGeometry {
       const corners = [a, a + 1, a + n, a + n + 1] as const;
       // Ground deep under the sea is never seen.
       if (corners.every((c) => heights.getY(c) < -10)) continue;
-      index.set([a, a + n, a + 1, a + 1, a + n, a + n + 1], k);
-      k += 6;
+      const piece = Math.floor((j * PIECES) / n) * PIECES + Math.floor((i * PIECES) / n);
+      lists[piece]?.push(a, a + n, a + 1, a + 1, a + n, a + n + 1);
     }
   }
-  geometry.setIndex(new BufferAttribute(index.slice(0, k), 1));
-  geometry.computeBoundingSphere();
-  return geometry;
+  const at = new Vector3();
+  return lists
+    .filter((list) => list.length > 0)
+    .map((list) => {
+      const piece = new BufferGeometry();
+      piece.setAttribute('position', geometry.getAttribute('position'));
+      piece.setAttribute('normal', geometry.getAttribute('normal'));
+      piece.setIndex(new BufferAttribute(new Uint32Array(list), 1));
+      const box = new Box3();
+      for (const corner of list) box.expandByPoint(at.fromBufferAttribute(heights, corner));
+      piece.boundingBox = box;
+      piece.boundingSphere = box.getBoundingSphere(new Sphere());
+      return piece;
+    });
 }
 
 /** Tells the height of the ground at a place, m, from the same grid. */
@@ -227,7 +244,7 @@ const GROUND_COLOR = /* glsl */ `
     float over = smoothstep(0.38, 0.62, grassy + (blades.a - stones.a) * 0.55 + (meadow.a - 0.4) * 0.35);
     float far = smoothstep(15.0, 90.0, eyeAway);
     stones.rgb = max(vec3(0.15), (stones.rgb - 1.0) * 1.7 + 0.96);
-    vec3 green = max(vec3(0.1), (blades.rgb - 1.0) * 1.2 + 1.0) * mix(vec3(1.0), meadow.rgb, mix(0.55, 1.0, far));
+    vec3 green = max(vec3(0.1), (blades.rgb - 1.0) * 1.2 + 1.0) * mix(vec3(1.0), meadow.rgb, mix(0.55, 1.0, far)) * season;
     float speck = dot(meadow.rgb, vec3(0.333));
     vec3 loose = stones.rgb * mix(1.0, speck, 0.45) * vec3(0.90, 0.87, 0.82);
     earth *= mix(loose, green, over);
@@ -312,10 +329,12 @@ const SEA_FRAGMENT = /* glsl */ `
     // Waves of three sizes. Far away they are smaller than a pixel and only roughen the water.
     vec2 w1 = texture2D(detailMap, place.xz / 190.0 + windTime * vec2(0.012, 0.007)).ba - 0.5;
     vec2 w2 = texture2D(detailMap, place.xz / 47.0 - windTime * vec2(0.021, -0.013)).ba - 0.5;
-    vec2 w3 = texture2D(detailMap, place.xz / 11.0 + windTime * vec2(0.05, 0.04)).ba - 0.5;
+    // The smallest cannot be seen from further off.
+    float small = exp(-away / 900.0);
+    vec2 w3 = small > 0.08 ? (texture2D(detailMap, place.xz / 11.0 + windTime * vec2(0.05, 0.04)).ba - 0.5) * (small - 0.08) : vec2(0.0);
     float gust = texture2D(detailMap, place.xz / 2900.0 + windTime * 0.0006).r;
     float fade = 1.0 / (1.0 + away / 2600.0);
-    vec2 slope = (w1 * 0.20 + w2 * 0.20 + w3 * 0.16 * exp(-away / 900.0)) * mix(0.55, 1.25, gust) * fade;
+    vec2 slope = (w1 * 0.20 + w2 * 0.20 + w3 * 0.17) * mix(0.55, 1.25, gust) * fade;
     vec3 normal = normalize(vec3(-slope.x, 1.0, -slope.y));
     float facing = max(dot(normal, view), 0.0);
     float mirror = 0.02 + 0.98 * pow(1.0 - facing, 5.0);
@@ -333,12 +352,14 @@ const SEA_FRAGMENT = /* glsl */ `
     vec3 deep = vec3(0.004, 0.019, 0.034), pale = vec3(0.016, 0.085, 0.088);
     color += mix(deep, pale, shallow * shallow) * light / 3.14159 * (1.0 - mirror) * 2.2;
 
-    // Foam where waves meet the rocks.
-    float line = texture2D(detailMap, place.xz / 23.0 + windTime * 0.02).r * 0.6 + texture2D(detailMap, place.xz / 7.0).g * 0.4;
-    float swell = 0.5 + 0.5 * sin(shallow * 38.0 - windTime * 0.55 + line * 5.0);
-    float foam = smoothstep(0.72, 0.97, shallow + (line - 0.5) * 0.35) * (0.35 + 0.65 * swell) * smoothstep(0.40, 0.62, line + shallow * 0.12);
-    float caps = smoothstep(0.72, 0.92, w2.x + 0.5 + (gust - 0.5) * 0.5 + (line - 0.5) * 0.25) * exp(-away / 2500.0) * mix(0.18, 0.4, smoothstep(100.0, 500.0, away));
-    color = mix(color, light * 0.24, clamp(foam + caps, 0.0, 0.9));
+    // Foam where waves meet the rocks, and white caps on the open sea.
+    if (shallow > 0.4 || away < 5000.0) {
+      float line = texture2D(detailMap, place.xz / 23.0 + windTime * 0.02).r * 0.6 + texture2D(detailMap, place.xz / 7.0).g * 0.4;
+      float swell = 0.5 + 0.5 * sin(shallow * 38.0 - windTime * 0.55 + line * 5.0);
+      float foam = smoothstep(0.72, 0.97, shallow + (line - 0.5) * 0.35) * (0.35 + 0.65 * swell) * smoothstep(0.40, 0.62, line + shallow * 0.12);
+      float caps = smoothstep(0.72, 0.92, w2.x + 0.5 + (gust - 0.5) * 0.5 + (line - 0.5) * 0.25) * exp(-away / 2500.0) * mix(0.18, 0.4, smoothstep(100.0, 500.0, away));
+      color = mix(color, light * 0.24, clamp(foam + caps, 0.0, 0.9));
+    }
 
     // The Sun on the waves.
     vec3 between = normalize(sunDirection + view);
@@ -400,21 +421,23 @@ export function createGround(pictures: GroundPictures) {
     tarMap: tile('ground-asphalt'),
   };
   const ready = Promise.all(Object.values(tiles).map((one) => one.ready)).then(() => undefined);
-  const land = new Mesh(
-    readGrid(pictures.grid),
-    makeOutdoor(new MeshLambertMaterial(), {
-      head: GROUND_HEAD,
-      color: GROUND_COLOR,
-      uniforms: {
-        nearMap: { value: pictures.near },
-        islandMap: { value: pictures.island },
-        maps,
-        ...floors,
-        ...tiles,
-      },
-    }),
-  );
-  land.receiveShadow = true;
+  const paint = makeOutdoor(new MeshLambertMaterial(), {
+    head: GROUND_HEAD,
+    color: GROUND_COLOR,
+    uniforms: {
+      nearMap: { value: pictures.near },
+      islandMap: { value: pictures.island },
+      maps,
+      ...floors,
+      ...tiles,
+    },
+  });
+  const land = new Group();
+  for (const shape of readGrid(pictures.grid)) {
+    const piece = new Mesh(shape, paint);
+    piece.receiveShadow = true;
+    land.add(piece);
+  }
   for (const picture of [pictures.near, pictures.island]) {
     picture.minFilter = LinearMipmapLinearFilter;
     picture.anisotropy = 4;
@@ -427,6 +450,7 @@ export function createGround(pictures: GroundPictures) {
         skyMap: outdoor.sky,
         detailMap: outdoor.detail,
         sunDirection: outdoor.sun,
+        trueSun: outdoor.trueSun,
         windTime: outdoor.time,
         hazeAmount: outdoor.haze,
         islandMap: { value: pictures.island },

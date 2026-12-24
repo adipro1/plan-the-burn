@@ -1,10 +1,12 @@
 import { useEffect, useMemo } from 'react';
 import { GROWTH, type Life, lifeOf } from '../../game/company/life.ts';
 import type { Company, Outcome } from '../../game/company/state.ts';
+import type { HallShown } from '../../render/land/HallCraft.ts';
 import type { LandStage } from '../../render/land/LandStage.ts';
 import { BURST_TIMES } from '../../render/land/LifeShow.ts';
 import { useAgency } from '../../state/agencyStore.ts';
 import { type FlightMood, useLand } from '../../state/landStore.ts';
+import { findMission } from '../../data/company/missions.ts';
 import { play } from '../agency/effects.ts';
 import { patchWall } from './patchWall.tsx';
 
@@ -21,11 +23,38 @@ function moodNow(): FlightMood {
   return launchDay !== null || mode === 'ready' ? 'waiting' : null;
 }
 
+/** The satellite that stands in the hall: the newest one that has not flown, or the one on paper. */
+function craftInHall(company: Company): HallShown | null {
+  const craft = company.crafts.findLast(({ stage }) => stage !== 'gone' && stage !== 'flying');
+  const design = craft && company.designs.find(({ id }) => id === craft.design);
+  const signed = company.contracts.filter(({ stage }) => stage === 'signed');
+  const drawn = signed.findLast(({ id }) => company.drafts?.[id]);
+  const shown = design ?? (drawn && company.drafts?.[drawn.id]);
+  const contract = signed.find(({ id }) => id === craft?.contract) ?? drawn ?? signed.at(-1);
+  if (!shown && !contract) return null;
+  const { body, parts } = shown ?? { body: 'small-satellite', parts: {} };
+  return {
+    body,
+    parts,
+    pink: craft?.pink ?? false,
+    cargo: contract !== undefined && findMission(contract.mission).cargo !== undefined,
+  };
+}
+
 /** Keeps the land in step with the agency: its growth, its people, the crowd and the parties. */
 export function useLife(stage: LandStage | null, company: Company | null, loaded: boolean): void {
   // Most days change nothing that can be seen, so the text of it tells whether to do anything.
   const text = company ? JSON.stringify(lifeOf(company)) : null;
   const life = useMemo(() => (text ? (JSON.parse(text) as Life) : null), [text]);
+  const craft = company ? JSON.stringify(craftInHall(company)) : 'null';
+  useEffect(() => {
+    if (loaded) stage?.showCraft(JSON.parse(craft) as HallShown | null);
+  }, [stage, loaded, craft]);
+  // The meadows change so slowly that every tenth day is enough.
+  const day = Math.floor((company?.day ?? 0) / 10) * 10;
+  useEffect(() => {
+    stage?.setSeason(day);
+  }, [stage, day]);
   const name = company?.name ?? '';
   const patches = life?.patches.join(' ') ?? '';
   useEffect(() => {

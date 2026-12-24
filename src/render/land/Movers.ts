@@ -17,6 +17,7 @@ import {
   Vector3,
 } from 'three';
 import { LAND, WAYS } from '../../data/land.ts';
+import { type Level, addLevels } from './far.ts';
 import { makeOutdoor, outdoor } from './outdoor.ts';
 import { alsoCompile, contactMaterial, vehicleMaterial } from './Paint.ts';
 
@@ -220,6 +221,10 @@ export class Movers {
   readonly #peopleShadow: InstancedMesh;
   readonly #pose: InstancedBufferAttribute;
   readonly #contact: InstancedMesh;
+  /** The people in full, and simpler for a camera that sees the whole land. */
+  readonly #levels: (readonly [BufferGeometry, readonly Level[]])[] = [];
+  /** Vehicles, for whoever looks after their detail. */
+  readonly vehicles: Mesh[] = [];
   readonly #flat = new Matrix4();
   readonly #shadowMaterial = new MeshBasicMaterial({
     color: 0x000000,
@@ -295,6 +300,7 @@ export class Movers {
       const geometry = find(name).geometry.clone();
       for (const [key, value] of Object.entries(looks)) geometry.setAttribute(key, value);
       geometry.setAttribute('pose', this.#pose);
+      this.#levels.push([geometry, addLevels(geometry, [0.05], true)]);
       const mesh = new InstancedMesh(geometry, material, count);
       mesh.frustumCulled = false;
       this.group.add(mesh);
@@ -326,7 +332,8 @@ export class Movers {
       const path = way(points, false);
       path.arcLengthDivisions = 800;
       path.updateArcLengths();
-      const model = new Mesh(own?.shape ?? geometry, own?.paint ?? material);
+      const model = new Mesh((own?.shape ?? geometry).clone(), own?.paint ?? material);
+      this.vehicles.push(model);
       model.receiveShadow = true;
       const shadow = new Mesh(own?.shape ?? plainShape, this.#shadowMaterial);
       shadow.matrixAutoUpdate = false;
@@ -391,7 +398,12 @@ export class Movers {
   #here: boolean[] = [];
   #delivers = true;
 
-  update(time: number): void {
+  update(time: number, eye: Vector3): void {
+    const far = Math.hypot(eye.x, eye.y - LAND.level, eye.z) > 150 ? 1 : 0;
+    for (const [geometry, levels] of this.#levels) {
+      const { from, count } = levels[far] ?? { from: 0, count: Infinity };
+      if (geometry.drawRange.start !== from) geometry.setDrawRange(from, count);
+    }
     // Everything on the shadow is pushed down along the sunlight, onto the ground.
     const sun = outdoor.sun.value;
     const up = Math.max(sun.y, 0.06);
@@ -414,7 +426,7 @@ export class Movers {
       0,
       1,
     );
-    const opacity = 0.5 * Math.min(1, Math.max(0, (sun.y - 0.02) / 0.1));
+    const opacity = outdoor.shade.value;
     for (const material of this.#shadeMaterials) material.opacity = opacity;
 
     this.#walkers.forEach((w, i) => {

@@ -11,6 +11,8 @@ const EDGE = 44;
 const HEAD = 116;
 const COLUMNS = 9;
 const PLACES = COLUMNS * 2;
+/** A young agency has few patches: one row of large ones, so that the wall never looks bare. */
+const FEW = { patch: 296, columns: 4 } as const;
 
 const pictures = new Map<string, Promise<HTMLImageElement>>();
 
@@ -20,7 +22,7 @@ function pictureOf(mission: string): Promise<HTMLImageElement> {
   if (known) return known;
   const place = document.createElement('div');
   const root = createRoot(place);
-  flushSync(() => root.render(<Patch mission={mission} size={PATCH * 2} />));
+  flushSync(() => root.render(<Patch mission={mission} size={FEW.patch} />));
   const svg = place.querySelector('svg');
   const text = svg ? new XMLSerializer().serializeToString(svg) : '';
   root.unmount();
@@ -61,21 +63,26 @@ export async function patchWall(
   page.font = "600 40px 'Archivo'";
   page.fillStyle = '#a3b5cc';
   page.fillText(baseText.wall(patches.length), WIDTH - EDGE, 58);
-  const step = (WIDTH - 2 * EDGE) / COLUMNS;
-  for (let i = 0; i < PLACES; i++) {
-    const x = EDGE + step * ((i % COLUMNS) + 0.5);
-    const y = HEAD + 88 + Math.floor(i / COLUMNS) * 172;
+  const few = shown.length <= FEW.columns;
+  const columns = few ? FEW.columns : COLUMNS;
+  const patch = few ? FEW.patch : PATCH;
+  const step = (WIDTH - 2 * EDGE) / columns;
+  for (let i = 0; i < (few ? columns : PLACES); i++) {
+    const x = EDGE + step * ((i % columns) + 0.5);
+    const y = few ? HEAD + 178 : HEAD + 88 + Math.floor(i / COLUMNS) * 172;
     const image = images[i];
     if (image) {
-      page.drawImage(image, x - PATCH / 2, y - PATCH / 2, PATCH, PATCH);
+      page.drawImage(image, x - patch / 2, y - patch / 2, patch, patch);
       continue;
     }
     // An empty place, waiting for the next job.
     page.beginPath();
-    page.arc(x, y, PATCH / 2 - 14, 0, Math.PI * 2);
+    page.arc(x, y, patch / 2 - 14, 0, Math.PI * 2);
+    page.fillStyle = '#182e4d';
+    page.fill();
     page.setLineDash([12, 12]);
     page.lineWidth = 4;
-    page.strokeStyle = '#2f4a6e';
+    page.strokeStyle = '#4a6a94';
     page.stroke();
   }
   return canvas;

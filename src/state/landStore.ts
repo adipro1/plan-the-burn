@@ -26,6 +26,8 @@ interface LandState {
   mode: LandMode;
   place: Place | null;
   hour: number;
+  /** The hour in the picture while a party or the night after it moves the clock, or null. */
+  skyHour: number | null;
   look: Look;
   muted: boolean;
   /** Of all sounds, 0 to 1. */
@@ -63,6 +65,7 @@ export const useLand = create<LandState>()(() => ({
   mode: 'land',
   place: null,
   hour: 9,
+  skyHour: null,
   look: 'auto',
   muted: false,
   volume: 0.6,

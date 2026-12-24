@@ -94,12 +94,31 @@ const FRAGMENT = GROUND_FRAGMENT.replace(
     north = cross(g, eastwards) * toGlobe;`,
   );
 
+/** The rim of the planet ends softly within one pixel, instead of in steps. */
+const SOFT_FRAGMENT = FRAGMENT.replace(
+  '#include <tonemapping_fragment>',
+  /* glsl */ `{
+      float ahead = dot(-cameraPosition, ray);
+      float rim = sqrt(max(dot(cameraPosition, cameraPosition) - ahead * ahead, 0.0));
+      gl_FragColor.a = clamp((${EARTH_RADIUS.toFixed(4)} - rim) / max(fwidth(rim) * 1.5, 1e-6), 0.0, 1.0);
+    }
+    #include <tonemapping_fragment>`,
+);
+
 const AIR = AIR_FRAGMENT.replace(
   'gl_FragColor = vec4(added * soft, 1.0);',
   /* glsl */ `
     // The Sun, with the glare that a lens makes of it.
     float r = acos(clamp(dot(ray, sun), -1.0, 1.0));
     vec3 disc = vec3(1.0, 0.95, 0.88) * (smoothstep(0.0062, 0.0046, r) * 60.0 + 0.0009 / (r * r + 0.0009) * 0.9 + 0.05 * exp(-r * 7.0));
+    // A hint of stars. The planet is so bright that a camera hardly sees them.
+    vec3 q = abs(ray);
+    vec2 flat_ = q.y > q.x && q.y > q.z ? ray.xz / q.y : q.x > q.z ? ray.yz / q.x + 7.0 : ray.xy / q.z + 13.0;
+    vec2 grid = flat_ * 46.0, cell = floor(grid);
+    vec3 dice = fract(sin(vec3(dot(cell, vec2(127.1, 311.7)), dot(cell, vec2(269.5, 183.3)), dot(cell, vec2(419.2, 371.9)))) * 43758.5453);
+    float size = max(length(fwidth(ray)) * 46.0, 0.02);
+    float star = smoothstep(size, 0.0, length(fract(grid) - 0.25 - 0.5 * dice.xy)) * (pow(dice.z, 7.0) * 0.55 + 0.05 * step(0.6, dice.z));
+    disc += mix(vec3(1.0, 0.88, 0.76), vec3(0.78, 0.88, 1.0), dice.x) * star * smoothstep(0.06, 0.16, low);
     gl_FragColor = vec4(added * soft + (floor_ > 0.0 ? vec3(0.0) : disc), 1.0);`,
 );
 
@@ -152,7 +171,8 @@ export class Planet {
         toGlobe: { value: this.#toGlobe },
       },
       vertexShader: VERTEX,
-      fragmentShader: FRAGMENT,
+      fragmentShader: SOFT_FRAGMENT,
+      transparent: true,
       depthTest: false,
       depthWrite: false,
     });

@@ -92,8 +92,15 @@ const ENLARGE = /* glsl */ `
     vec3 least = min(min(f, g), min(j, k)), most = max(max(f, g), max(j, k));
     vec3 color = mix(mix(f, g, p.x), mix(j, k, p.x), p.y);
     vec3 span = most - least;
+    if (share.x > 0.99) {
+      // Drawn as large as the screen: nothing to enlarge, only a little sharpness.
+      vec3 c = pick(ivec2(gl_FragCoord.xy)), l = pick(ivec2(gl_FragCoord.xy) - ivec2(1, 0)), d = pick(ivec2(gl_FragCoord.xy) - ivec2(0, 1));
+      vec3 r = pick(ivec2(gl_FragCoord.xy) + ivec2(1, 0)), u = pick(ivec2(gl_FragCoord.xy) + ivec2(0, 1));
+      vec3 low = min(c, min(min(l, r), min(u, d))), high = max(c, max(max(l, r), max(u, d)));
+      color = clamp(c + (c - (l + r + u + d) * 0.25) * sharpen * 0.45, low, high);
+    }
     // Smooth places such as the sky need no work.
-    if (max(span.r, max(span.g, span.b)) > 0.012) {
+    else if (max(span.r, max(span.g, span.b)) > 0.012) {
       vec3 b = pick(i + ivec2(0, -1)), c = pick(i + ivec2(1, -1)), e = pick(i + ivec2(-1, 0)), h = pick(i + ivec2(2, 0));
       vec3 m = pick(i + ivec2(-1, 1)), l = pick(i + ivec2(2, 1)), n = pick(i + ivec2(0, 2)), o = pick(i + ivec2(1, 2));
       float fL = bright(f), gL = bright(g), jL = bright(j), kL = bright(k);

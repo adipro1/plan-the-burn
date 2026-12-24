@@ -84,9 +84,25 @@ export function daylight(sunHeight: number, sun: Color, sky: Color): void {
   };
   const dusk = between(-0.32, 0.02) * (1 - between(0, 0.25)) * Math.PI;
   const night = (1 - between(-0.1, 0.1)) * Math.PI;
-  sky.r += 0.08 * dusk + 0.02 * night;
-  sky.g += 0.1 * dusk + 0.03 * night;
-  sky.b += 0.18 * dusk + 0.056 * night;
+  sky.r += 0.052 * dusk + 0.0075 * night;
+  sky.g += 0.066 * dusk + 0.0145 * night;
+  sky.b += 0.115 * dusk + 0.032 * night;
+  // The Moon takes over once the last sunlight is gone. It is full, and stands over the sea.
+  const moon = 1 - between(-0.22, -0.07);
+  if (sunHeight < -0.05) sun.setRGB(0.42 * moon, 0.56 * moon, 0.86 * moon);
+}
+
+/** Where the Moon stands on every night: in the north-east, so that the sea glitters below it. */
+const MOON = new Vector3(0.36, 0.5, -0.79).normalize();
+
+/** What the light on the land comes from while the Sun is at this place. */
+export const lightFrom = (sun: Vector3, target: Vector3): Vector3 =>
+  target.copy(sun.y < -0.05 ? MOON : sun);
+
+/** Eyes and cameras open up when it gets dark, but never so far that night looks like day. */
+export function exposureAt(sunHeight: number): number {
+  const day = Math.min(1, Math.max(0, (sunHeight + 0.08) / 0.45));
+  return 0.5 + 1.7 * (1 - day) ** 2;
 }
 
 /** Direction to the Sun at an hour of the day. It rises over the sea in the east. */

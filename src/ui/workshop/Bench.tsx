@@ -42,20 +42,21 @@ export function Bench({ stage, craft }: { stage: LandStage; craft: Craft }) {
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
 
   const parts = design && JSON.stringify([design.body, design.parts]);
+  const pink = craft.pink ?? false;
   const cargo = mission !== null && needsOf(mission).cargo !== undefined;
   useEffect(() => {
     if (!parts) return undefined;
     const [body, fitted] = JSON.parse(parts) as [string, Record<string, string>];
     workshop.clear();
     workshop.tell({ wanted: [] });
-    workshop.show({ body, parts: fitted, cargo }, true);
+    workshop.show({ body, parts: fitted, cargo, pink }, true);
     const running = timers.current;
     return () => {
       for (const timer of running) clearTimeout(timer);
       workshop.repair();
       workshop.tell({ test: null });
     };
-  }, [workshop, parts, cargo]);
+  }, [workshop, parts, cargo, pink]);
   const done = craft.tests.includes(test);
   const offer = testOffer(company, craft, test);
   const locked = !done && typeof offer === 'string';

@@ -43,9 +43,11 @@ export function watch(stage: LandStage): void {
   stage.prepare(
     massOf(design, cargo),
     deltaV === null ? Math.min(altitude, HIGHEST_DROP) : DROP_FOR_ENGINES,
-    [design.body, ...Object.values(design.parts)],
+    [design.body, ...Object.values(design.parts), ...(craft?.pink ? ['pink'] : [])],
     cargo !== undefined,
     fateOf(planOf(next, report), report),
+    // The first launch is the lesson. Later ones have a day of their own, by their number.
+    next.reports.length > 1 ? (next.reports.length * 0.618034) % 1 : null,
   );
 }
 

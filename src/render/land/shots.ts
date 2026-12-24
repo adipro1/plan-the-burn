@@ -72,8 +72,27 @@ function put(
 }
 
 /** The launch, view by view. All of them show the flight that was calculated. */
-export function launchShots({ events }: Ascent): Shot[] {
+export function launchShots({ events }: Ascent, places = 0): Shot[] {
   const pad = PAD_FOOT;
+  // Which of three places each camera takes. The first launch has the first of each.
+  const pick = <const T>(n: number, ...of: readonly [T, T, T]): T => {
+    const dice = places === 0 ? 0 : ((places * 61.7 + n * 0.37) % 1) * 3;
+    return of[Math.min(2, Math.floor(dice))] ?? of[0];
+  };
+  const [first, engines, away, rise] = [
+    // Straight across, close and low under the nose, or from far through a long lens.
+    pick(1, [58, 66, 34, 0], [34, 47, 46, 3], [122, 139, 17, 0]),
+    pick(2, [17, 27, 36], [27, 19, 34], [30, 48, 24]),
+    pick(3, [150, 185, 34, 40], [60, 236, 32, 40], [215, 96, 32, 38]),
+    pick(4, [2.75, 2.15], [1.25, 0.6], [3.5, 2.6]),
+  ] as const;
+  const hull = pick(5, 0.55, -0.6, 0.15);
+  const [apart, shells, climb, orbit] = [
+    pick(6, [0.75, 0.2], [-0.15, 0.4], [0.35, -0.25]),
+    pick(7, [0.95, 0.35], [0.1, 0.7], [0.6, -0.1]),
+    pick(8, [0.5, -0.5], [-0.35, 0.45], [0.9, 0.1]),
+    pick(9, [0.15, 0.85], [0.8, 0.2], [-0.25, 0.4]),
+  ] as const;
   return [
     {
       // The whole rocket in the morning light, while the arms swing back.
@@ -82,9 +101,11 @@ export function launchShots({ events }: Ascent): Shot[] {
       place: 'land',
       exposure: 0.5,
       aim: (camera, { share, time }) => {
-        EYE.set(pad.x + mix(58, 52, share), pad.y - 3.4, pad.z + mix(66, 60, share));
-        LOOK.set(pad.x - 3, pad.y + mix(19, 21, share), pad.z);
-        put(camera, EYE, LOOK, 34, 0, time);
+        const [x, z, , up] = first;
+        const near = mix(1, 0.9, share);
+        EYE.set(pad.x + x * near, pad.y - 3.4, pad.z + z * near);
+        LOOK.set(pad.x - 3, pad.y + mix(19, 21, share) + up, pad.z);
+        put(camera, EYE, LOOK, first[2], 0, time);
       },
     },
     {
@@ -94,9 +115,9 @@ export function launchShots({ events }: Ascent): Shot[] {
       place: 'land',
       exposure: 0.42,
       aim: (camera, { t, at, time, power }) => {
-        EYE.set(pad.x + 17, pad.y + 1.6, pad.z + 27);
+        EYE.set(pad.x + engines[0], pad.y + 1.6, pad.z + engines[1]);
         LOOK.set(pad.x - 1, pad.y + 3.5 + Math.max(0, at.y - pad.y) * 0.8, pad.z);
-        put(camera, EYE, LOOK, 36, 0.0016 * power * (t < 1.4 ? 1 : 0.7), time);
+        put(camera, EYE, LOOK, engines[2], 0.0016 * power * (t < 1.4 ? 1 : 0.7), time);
       },
     },
     {
@@ -105,9 +126,9 @@ export function launchShots({ events }: Ascent): Shot[] {
       place: 'land',
       exposure: 0.44,
       aim: (camera, { at, share, time }) => {
-        EYE.set(pad.x + 150, pad.y - 2, pad.z + 185);
+        EYE.set(pad.x + away[0], pad.y - 2, pad.z + away[1]);
         LOOK.copy(at).y += mix(10, 2, share);
-        put(camera, EYE, LOOK, mix(34, 40, share), 0.0006, time);
+        put(camera, EYE, LOOK, mix(away[2], away[3], share), 0.0006, time);
       },
     },
     {
@@ -135,7 +156,7 @@ export function launchShots({ events }: Ascent): Shot[] {
       exposure: 0.46,
       aim: (camera, { at, nose, share, time }) => {
         LOOK.copy(at).addScaledVector(nose, mix(13, 4, share));
-        around(mix(95, 140, share), mix(2.75, 2.15, ease(share)), mix(0.42, 0.2, share));
+        around(mix(95, 140, share), mix(rise[0], rise[1], ease(share)), mix(0.42, 0.2, share));
         put(camera, EYE, LOOK, 36, 0.0004, time);
       },
     },
@@ -147,7 +168,7 @@ export function launchShots({ events }: Ascent): Shot[] {
       along: true,
       exposure: 0.42,
       aim: (camera, { at, nose, share, time, power }) => {
-        SIDE.set(0, 0, -1).applyAxisAngle(nose, 0.55);
+        SIDE.set(0, 0, -1).applyAxisAngle(nose, hull);
         EYE.copy(at).addScaledVector(nose, 26.2).addScaledVector(SIDE, 3.1);
         LOOK.copy(at)
           .addScaledVector(nose, -6)
@@ -166,7 +187,7 @@ export function launchShots({ events }: Ascent): Shot[] {
       exposure: 0.36,
       aim: (camera, { at, nose, share }) => {
         LOOK.copy(at).addScaledVector(nose, mix(24, 31, ease(Math.min(1, share * 1.4))));
-        around(mix(34, 28, share), mix(0.75, 0.2, share), mix(0.42, 0.16, share));
+        around(mix(34, 28, share), mix(apart[0], apart[1], share), mix(0.42, 0.16, share));
         put(camera, EYE, LOOK, 38);
       },
     },
@@ -179,7 +200,7 @@ export function launchShots({ events }: Ascent): Shot[] {
       exposure: 0.36,
       aim: (camera, { focus, nose, share }) => {
         LOOK.copy(focus).addScaledVector(nose, 1.6);
-        around(mix(17, 23, share), mix(0.95, 0.35, share), mix(0.3, 0.1, share));
+        around(mix(17, 23, share), mix(shells[0], shells[1], share), mix(0.3, 0.1, share));
         put(camera, EYE, LOOK, 40);
       },
     },
@@ -192,7 +213,7 @@ export function launchShots({ events }: Ascent): Shot[] {
       exposure: 0.36,
       aim: (camera, { focus, nose, share }) => {
         LOOK.copy(focus).addScaledVector(nose, mix(-2, 3, share));
-        around(mix(27, 18, share), mix(0.5, -0.5, share), mix(0.05, 0.24, share));
+        around(mix(27, 18, share), mix(climb[0], climb[1], share), mix(0.05, 0.24, share));
         put(camera, EYE, LOOK, 42);
       },
     },
@@ -216,8 +237,15 @@ export function launchShots({ events }: Ascent): Shot[] {
       along: true,
       exposure: 0.36,
       aim: (camera, { focus, nose, share }) => {
-        LOOK.copy(focus).addScaledVector(nose, mix(0.4, 0.2, share));
-        around(mix(8.5, 9.5, share), mix(0.15, 0.85, ease(share)), mix(0.34, 0.12, share));
+        // Between the two, so that the empty stage does not hide behind the numbers.
+        LOOK.copy(focus).addScaledVector(nose, mix(-1.2, -2.2, ease(Math.min(1, share * 2))));
+        LOOK.x -= 0.9;
+        LOOK.y += 0.3;
+        around(
+          mix(9.5, 13.5, ease(Math.min(1, share * 2))),
+          mix(orbit[0], orbit[1], ease(share)),
+          mix(0.34, 0.12, share),
+        );
         put(camera, EYE, LOOK, 40);
       },
     },

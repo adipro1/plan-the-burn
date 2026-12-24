@@ -2,6 +2,7 @@ import {
   BoxGeometry,
   BufferAttribute,
   type BufferGeometry,
+  CanvasTexture,
   Color,
   CylinderGeometry,
   Group,
@@ -9,11 +10,12 @@ import {
   Matrix4,
   Mesh,
   MeshBasicMaterial,
-  type MeshStandardMaterial,
+  MeshStandardMaterial,
   type Object3D,
   PlaneGeometry,
   Quaternion,
   SphereGeometry,
+  SRGBColorSpace,
   type Texture,
   TorusGeometry,
   Vector2,
@@ -129,10 +131,14 @@ const RED = 0xd8432f;
 /** The open bay for the battery, in the lower half of the front. */
 const BAY = { x: 0.56, y: 0.33, z: 0.29, wide: 0.44, high: 0.44, deep: 0.12 } as const;
 
+/** What pink paint covers when a sweet company pays for it. */
+const PAINTED = ['craft paint', 'calm silver foil', 'calm gold foil'] as const;
+
 type Look =
   | 'gold foil'
   | 'silver foil'
   | 'calm silver foil'
+  | 'calm pink'
   | 'calm gold foil'
   | 'craft paint'
   | 'carbon'
@@ -490,13 +496,17 @@ export class SatelliteKit {
   }
 
   /** The empty body. Insulating foil makes it gold, and the light frame shows its black bones. */
-  body(key: string, foil: boolean): BodyModel {
+  body(key: string, foil: boolean, pink = false): BodyModel {
     const object = new Group();
     const meshes = this.#meshes('body', () => this.#cuts.get('body') ?? {});
     if (foil)
       for (const mesh of meshes)
         if (mesh.material === this.material('calm silver foil'))
           mesh.material = this.material('calm gold foil');
+    if (pink)
+      for (const mesh of meshes)
+        if (PAINTED.some((look) => mesh.material === this.material(look)))
+          mesh.material = this.material('calm pink');
     const x = bx + deep / 2;
     const bay = this.#meshes('bay', () => ({
       carbon: [box([0.01, high, wide], [bx + 0.006, by, bz], 0x9fb4d0)],
@@ -515,7 +525,9 @@ export class SatelliteKit {
       })),
     );
     door.position.set(bx + deep + 0.012, by, bz + wide / 2 + 0.025);
-    object.add(...meshes, ...bay, door);
+    const emblem = new Mesh(this.#sides, this.#emblem());
+    emblem.receiveShadow = true;
+    object.add(...meshes, ...bay, door, emblem);
     if (key === 'small-satellite-light')
       object.add(
         ...this.#meshes('light frame', () => {
@@ -543,6 +555,43 @@ export class SatelliteKit {
         }),
       );
     return { object, door };
+  }
+
+  /** The sign of the agency on both sides: a planet and its golden orbit, as on the flags. */
+  readonly #sides = mergeGeometries(
+    [0, Math.PI].map((turn) =>
+      new PlaneGeometry(0.4, 0.25).translate(0.26, 0.93, 0.574).rotateY(turn),
+    ),
+  );
+  #sign: MeshStandardMaterial | null = null;
+  #emblem(): MeshStandardMaterial {
+    if (this.#sign) return this.#sign;
+    const canvas = document.createElement('canvas');
+    canvas.width = 320;
+    canvas.height = 200;
+    const page = canvas.getContext('2d');
+    if (page) {
+      page.fillStyle = '#13294a';
+      page.fillRect(0, 0, 320, 200);
+      page.strokeStyle = '#f4f7fb';
+      page.lineWidth = 5;
+      page.strokeRect(9, 9, 302, 182);
+      page.fillStyle = '#f4f7fb';
+      page.beginPath();
+      page.arc(160, 100, 42, 0, Math.PI * 2);
+      page.fill();
+      page.strokeStyle = '#ffb71b';
+      page.lineWidth = 9;
+      page.beginPath();
+      // The orbit runs behind the planet and in front of it.
+      page.ellipse(160, 100, 98, 32, -0.42, -0.35, Math.PI + 0.35);
+      page.stroke();
+    }
+    const map = new CanvasTexture(canvas);
+    map.colorSpace = SRGBColorSpace;
+    map.anisotropy = 4;
+    this.#sign = new MeshStandardMaterial({ map, roughness: 0.45 });
+    return this.#sign;
   }
 
   /** What the client brings along, strapped to the front with the patch of the job on it. */

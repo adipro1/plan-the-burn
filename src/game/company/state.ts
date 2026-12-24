@@ -133,6 +133,8 @@ export interface Craft {
   cost: number;
   /** Factor on hidden faults from what the crew did while it was made. Missing means 1. */
   care?: number;
+  /** The crew painted it pink for a sweet company. */
+  pink?: boolean;
   /** Known from the launch day on. */
   flight?: FlightPlan;
 }

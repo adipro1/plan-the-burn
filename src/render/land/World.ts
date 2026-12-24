@@ -3,7 +3,6 @@ import {
   DirectionalLight,
   Group,
   HemisphereLight,
-  type InstancedMesh,
   Mesh,
   MeshBasicMaterial,
   type Object3D,
@@ -16,11 +15,16 @@ import { loadLandBuildings } from './Buildings.ts';
 import { createGround, groundHeights } from './Ground.ts';
 import type { Life } from '../../game/company/life.ts';
 import { LifeView, cutCars } from './Life.ts';
+import { Bay } from './Bay.ts';
+import { seasonOf } from './season.ts';
 import { Movers } from './Movers.ts';
-import { createPlants } from './Plants.ts';
+import { type Meadow, createPlants } from './Plants.ts';
+import { detail } from './far.ts';
+import { HallCraft, type HallShown, clearStand } from './HallCraft.ts';
+import { Placing } from './Placing.ts';
 import { type PlotView, Site } from './Site.ts';
 import { Sky } from './Sky.ts';
-import { daylight, sunAt } from './light.ts';
+import { daylight, lightFrom, sunAt } from './light.ts';
 import { loadData, loadModel, loadPicture } from './load.ts';
 import { addGlow, outdoor } from './outdoor.ts';
 
@@ -55,8 +59,7 @@ export class World {
   /** 1 while the camera stands behind the guests and looks against the light. */
   against = 0;
   #last = 0;
-  #grass: InstancedMesh | null = null;
-  #tufts = 0;
+  #meadow: Meadow | null = null;
   #lit = '';
   /** The height of the Sun for which the reflections were made. */
   #mirrored = Number.NaN;
@@ -68,6 +71,7 @@ export class World {
   /** The fine or the coarse shadows have to be drawn again. */
   #fineOld = true;
   #wideOld = true;
+  #fineLast = false;
   #shadowsAt = -1;
   #mirrorAt = -1;
 
@@ -75,7 +79,7 @@ export class World {
     gl.shadowMap.enabled = true;
     gl.shadowMap.type = PCFShadowMap;
     gl.shadowMap.autoUpdate = false;
-    const [near, island, grid, list, leaves, leafColors, detail, buildings, movers] =
+    const [near, island, grid, list, leaves, leafColors, noise, buildings, movers] =
       await Promise.all([
         loadPicture('ground', { color: true }),
         loadPicture('island', { color: true }),
@@ -87,30 +91,51 @@ export class World {
         loadLandBuildings(),
         loadModel('movers'),
       ]);
-    outdoor.detail.value = detail;
+    outdoor.detail.value = noise;
+    clearStand(buildings.hall);
+    await this.hallCraft.load();
     const { land, sea, lights, ready } = createGround({ near, island, grid });
     await ready;
     lights.sunColor.value = this.#sun.color;
     lights.skyColor.value = this.#skyColor;
     const { shapes, paint } = cutCars(buildings.yard);
     this.#movers = new Movers(movers, paint ? { shape: shapes[1], paint } : null);
-    const plants = createPlants(list, leaves, leafColors);
-    this.#grass = plants.at(-1) ?? null;
-    this.#tufts = this.#grass?.count ?? 0;
+    for (const vehicle of this.#movers.vehicles) detail.add(vehicle);
+    const { plants, meadow } = createPlants(list, leaves, leafColors);
+    this.#meadow = meadow;
     this.#site = new Site(buildings, land);
+    this.#site.home('hall').add(this.hallCraft.group);
+    this.#site.group.traverse((part) => {
+      if (part instanceof Mesh) detail.add(part);
+    });
     this.life = new LifeView({
       height: groundHeights(grid),
       cars: shapes,
       carPaint: paint ?? new MeshBasicMaterial(),
       light: { sun: this.#sun.color, sky: this.#skyColor },
     });
-    this.land.add(land, sea, ...plants, this.#site.group, this.#movers.group, this.life.group);
+    this.land.add(
+      land,
+      sea,
+      ...plants,
+      meadow.group,
+      this.#site.group,
+      this.#movers.group,
+      this.life.group,
+      this.bay.group,
+    );
     // What hides the most is drawn first. The ground, the sea and the sky then only fill the
     // pixels that are left, so nothing is worked out twice.
-    plants.forEach((plant, i) => (plant.renderOrder = 1 + i * 0.01));
-    land.renderOrder = 1.8;
+    meadow.group.traverse((patch) => (patch.renderOrder = 1.5));
+    for (const piece of land.children) piece.renderOrder = 1.8;
     sea.renderOrder = 1.9;
     this.sky.dome.renderOrder = 1.95;
+    const site = this.#site;
+    this.placing = new Placing(
+      (plot) => site.height(plot),
+      (kind) => site.home(kind),
+    );
+    this.land.add(this.placing.group);
     this.land.traverse(shineOfLamps);
     for (const [light, pixels] of [
       [this.#sun, FINE_PIXELS],
@@ -127,13 +152,21 @@ export class World {
 
   /** Draws only a share of the grass, for slower graphics chips. */
   setGrass(share: number): void {
-    if (this.#grass) this.#grass.count = Math.round(this.#tufts * share);
+    this.#meadow?.share(share);
   }
 
   /** The hour of the day sets all light. */
   setHour(hour: number): void {
     this.#hour = hour;
   }
+
+  /** `veil` is how many thin high clouds there are, and `haze` how thick the air is. */
+  setWeather(veil: number, haze: number): void {
+    const own = this.sky.dome.material.uniforms['veil'];
+    if (own) own.value = veil;
+    this.#hazy = haze;
+  }
+  #hazy = 1;
 
   get sunColor(): Color {
     return this.#sun.color;
@@ -175,6 +208,23 @@ export class World {
     );
   }
 
+  readonly bay = new Bay();
+
+  /** The meadows by the day of the game, which begins on the first of March. */
+  setSeason(day: number): void {
+    seasonOf(day, outdoor.season.value);
+  }
+
+  /** The satellite in the hall. */
+  readonly hallCraft = new HallCraft();
+  showCraft(craft: HallShown | null): void {
+    this.hallCraft.show(craft);
+    this.land.traverse(shineOfLamps);
+  }
+
+  /** The choice of a place for a new building. */
+  placing: Placing | null = null;
+
   /** Height of a plot above the sea, m. */
   plotHeight(plot: number): number {
     return this.#site?.height(plot) ?? this.landMiddle.y;
@@ -189,25 +239,46 @@ export class World {
     this.#fineOld = true;
   }
 
-  /** `eye` is the height of the camera above the sea, m. */
-  update(gl: WebGLRenderer, time: number, eye: number): void {
+  /** `eye` is where the camera stands, and `dot` how wide a dot of the screen is 1 m away from it. */
+  update(gl: WebGLRenderer, time: number, eye: Vector3, dot = 0.0005): void {
     outdoor.time.value = time;
     const seconds = Math.min(0.1, Math.max(0, time - this.#last));
     this.#last = time;
     if (this.land.visible) {
-      this.#movers?.update(time);
+      this.#movers?.update(time, eye);
+      this.bay.update(time);
       if (this.#living) this.#site?.update(time, seconds, this.#living.work);
       this.life?.update(time, seconds, this.against);
+      this.#meadow?.update(eye, this.landMiddle.y);
+      detail.update(eye, dot);
+      this.hallCraft.update(eye);
       if (this.life?.changed) {
         this.life.changed = false;
         this.#fineOld = this.#wideOld = true;
       }
     }
-    const now = this.#hour.toFixed(2);
+    const now = `${this.#hour.toFixed(2)} ${String(this.#hazy)}`;
     if (now !== this.#lit) {
       this.#lit = now;
-      sunAt(this.#hour, outdoor.sun.value);
-      const height = outdoor.sun.value.y;
+      const { trueSun, sun } = outdoor;
+      const height = sunAt(this.#hour, trueSun.value).y;
+      BEFORE.copy(sun.value);
+      lightFrom(trueSun.value, sun.value);
+      outdoor.night.value = Math.min(1, Math.max(0, (-0.03 - height) / 0.17));
+      const evening = this.#hour > 12;
+      // Few get up before the Sun, but many still work after it has set.
+      outdoor.windows.value =
+        Math.min(1, Math.max(0, (0.16 - height) / 0.2)) *
+        (evening ? 0.72 - 0.4 * Math.min(1, Math.max(0, (this.#hour - 20) / 3)) : 0.2);
+      outdoor.shade.value =
+        0.5 *
+        Math.min(1, Math.max(0, (sun.value.y - 0.02) / 0.1)) *
+        (height < -0.05 ? 0.6 * outdoor.night.value : 1);
+      // Before sunrise mist lies over the fields.
+      outdoor.haze.value =
+        0.000055 *
+        this.#hazy *
+        (1 + (evening ? 0.4 : 3.2) * Math.max(0, 1 - Math.abs(height) / 0.2));
       daylight(height, this.#sun.color, this.#skyColor);
       this.sky.sunColor.copy(this.#sun.color);
       this.#ambient.color.copy(this.#skyColor);
@@ -215,19 +286,30 @@ export class World {
       this.#ambient.groundColor
         .copy(this.#skyColor)
         .multiplyScalar(0.14)
-        .add(BOUNCE.copy(this.#sun.color).multiply(GROUND).multiplyScalar(Math.max(height, 0)));
+        .add(
+          BOUNCE.copy(this.#sun.color)
+            .multiply(GROUND)
+            .multiplyScalar(Math.max(outdoor.sun.value.y, 0)),
+        );
       outdoor.lampsOutside.value = Math.min(1, Math.max(0, (0.1 - height) / 0.12));
-      outdoor.lampsInside.value = 0.55;
-      this.#fineOld = this.#wideOld = true;
+      outdoor.lampsInside.value = 0.55 + 0.5 * outdoor.night.value;
+      // The Moon stands still, so its shadows do too.
+      if (!BEFORE.equals(sun.value)) this.#fineOld = this.#wideOld = true;
     }
-    this.sky.update(gl, eye);
+    this.sky.update(gl, eye.y);
     const mirrorOld = !(Math.abs(this.#mirrored - this.#hour) < 0.12);
     // Shadows and reflections take long, so while the Sun moves they take turns and rest between.
     if ((this.#fineOld || this.#wideOld) && this.#rested(time, this.#shadowsAt, SHADOW_REST)) {
-      if (this.#wideOld) this.#shadowsAt = time;
-      if (this.#fineOld) this.#aim(this.#sun, this.#middle, this.#reach, FINE_PIXELS);
-      if (this.#wideOld) this.#aim(this.#wide, this.landMiddle, WIDE, WIDE_PIXELS);
-      this.#fineOld = this.#wideOld = false;
+      // One of the two at a time, so that no picture has to wait for both.
+      const first = this.#shadowsAt < 0;
+      const fine = this.#fineOld && (first || !this.#wideOld || !this.#fineLast);
+      if (fine) this.#aim(this.#sun, this.#middle, this.#reach, FINE_PIXELS);
+      else this.#shadowsAt = time;
+      if (!fine || first) this.#aim(this.#wide, this.landMiddle, WIDE, WIDE_PIXELS);
+      if (first) this.#shadowsAt = time;
+      this.#fineLast = fine;
+      if (fine || first) this.#fineOld = false;
+      if (!fine || first) this.#wideOld = false;
       gl.shadowMap.needsUpdate = true;
       if (Number.isFinite(this.#mirrored)) return;
     }
@@ -274,3 +356,4 @@ function shineOfLamps(part: Object3D): void {
 /** The colour of the land as a whole. */
 const GROUND = new Color(0.17, 0.155, 0.115);
 const BOUNCE = new Color();
+const BEFORE = new Vector3();

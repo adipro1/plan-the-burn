@@ -307,6 +307,7 @@ export class LifeShow {
     detailMap: outdoor.detail,
     skyMap: outdoor.sky,
     sunDirection: outdoor.sun,
+    trueSun: outdoor.trueSun,
     sunColor: { value: new Color() },
     skyColor: { value: new Color() },
   };

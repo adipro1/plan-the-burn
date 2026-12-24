@@ -79,6 +79,17 @@ function flowers(kit: Kit, x: number, z: number, w: number, d: number, seed: num
     }
 }
 
+/** Where grass must not grow through a way: middle and size, m on the land. */
+export const PATHS: readonly (readonly [x: number, z: number, w: number, d: number])[] = [
+  [-28, 55.2, 17, 4.6],
+  [-16.4, 50.6, 24.8, 1.9],
+  [-20.6, 52.2, 1.8, 2.4],
+  [39.5, 58.4, 13, 7],
+  [27, 51.2, 47, 3.4],
+  [57, 55.2, 15, 9.8],
+  [8.9, 10.6, 11, 2.4],
+];
+
 /** A way of pale gravel with a soft edge. */
 const path = (kit: Kit, x: number, z: number, w: number, d: number) =>
   kit.box([x, -0.2, z], [w, 0.225, d], 'gravel', { open: 1.75 });
@@ -106,6 +117,7 @@ const GROWN: Readonly<Record<Growth, (kit: Kit, life: Life) => void>> = {
     kit
       .beam([2.3, 0.5, -1.2], [3.5, 0.45, -1.2], 0.1, 'steel')
       .tube([3.4, 0, -1.2], 0.09, 0.45, 'dark');
+    cat(kit, 0.9, 3.27, -1.2);
     // The striped roof over the table.
     for (let k = 0; k < 7; k++)
       kit.tilted([-1.9 + k * 0.6, 2.35, 0.86], [0.6, 0.05, 2.1], k % 2 ? 'white' : 'sky', 0.16);
@@ -132,6 +144,10 @@ const GROWN: Readonly<Record<Growth, (kit: Kit, life: Life) => void>> = {
   },
   /** The board for the patches. The picture on it is a mesh of its own. */
   wall(kit) {
+    put(kit, [0, 0]);
+    // From the lane to the wall, so that nobody has to cross the wet grass.
+    path(kit, -16.4, 50.6, 24.8, 1.9);
+    path(kit, -20.6, 52.2, 1.8, 2.4);
     put(kit, LIFE_SPOTS.wall);
     path(kit, 0, 2.6, 17, 4.6);
     for (const x of [-7.1, -2.4, 2.4, 7.1]) {
@@ -150,11 +166,6 @@ const GROWN: Readonly<Record<Growth, (kit: Kit, life: Life) => void>> = {
         .tilted([x, 6.1, 0.95], [1.3, 0.1, 0.24], 'dark', 0.5);
     for (let x = -7.2; x <= 7.3; x += 0.9)
       kit.bush([x, 0, 0.72], 0.42, x % 1.8 > 0 ? 'leaf' : 'hedge');
-    // Poles for three more flags behind it.
-    for (const x of FLAGS) {
-      kit.tube([x, 0, -2.6], 0.07, 9.6, 'white', { top: 0.035, sides: 10 });
-      kit.ball([x, 9.66, -2.6], 0.1, 'foil', { sides: 8 });
-    }
   },
   coffee(kit) {
     put(kit, LIFE_SPOTS.coffee, -0.08);
@@ -232,7 +243,6 @@ const GROWN: Readonly<Record<Growth, (kit: Kit, life: Life) => void>> = {
     }
     flowers(kit, -18.6, 57, 1.4, 6, 21);
     // The way to the lawns in the front.
-    path(kit, -17.5, 50.6, 27, 1.9);
     path(kit, 27, 50.6, 46, 1.9);
   },
   /** The foot of the great dish. What turns is a mesh of its own. */
@@ -492,6 +502,64 @@ export const flagsOf = (life: Life): readonly (readonly [x: number, z: number, k
   return FLAGS.map((dx, i) => [x + dx, z - 2.6, i % 2] as const);
 };
 
+/** Poles for the added flags. They are always drawn: without them the flags would float far off. */
+export function flagPoles(life: Life): Kit {
+  const kit = new Kit();
+  for (const [x, z] of flagsOf(life)) {
+    put(kit, [x, z]);
+    kit.tube([0, 0, 0], 0.07, 9.6, 'white', { top: 0.035, sides: 8 });
+    kit.ball([0, 9.66, 0], 0.1, 'foil', { sides: 6 });
+  }
+  return kit;
+}
+
+/** The harbour cat. It sits where the sun is and looks at the sea. */
+function cat(kit: Kit, x: number, y: number, z: number): void {
+  kit
+    .lathe(
+      [x, y, z],
+      [
+        [0.02, 0],
+        [0.13, 0.03],
+        [0.135, 0.12],
+        [0.09, 0.27],
+        [0.06, 0.4],
+      ],
+      'orange',
+    )
+    .ball([x, y + 0.42, z - 0.07], 0.085, 'orange', { sides: 8 })
+    .ball([x, y + 0.39, z - 0.15], 0.035, 'white', { sides: 6 })
+    .beam([x + 0.05, y + 0.03, z + 0.15], [x + 0.3, y + 0.05, z + 0.12], 0.05, 'orange', 5);
+  for (const side of [-1, 1]) {
+    kit.cone([x + side * 0.05, y + 0.47, z - 0.07], 0.034, 0.075, 'orange', 4);
+    kit.beam(
+      [x + side * 0.05, y, z - 0.1],
+      [x + side * 0.045, y + 0.24, z - 0.07],
+      0.045,
+      'white',
+      5,
+    );
+  }
+}
+
+/** Somebody's dog. It sits in the first row and looks up, like everybody else. */
+function dog(kit: Kit): void {
+  kit
+    .ball([0, 0.2, 0.12], 0.19, 'plank', { flat: 0.95, long: 1.15, sides: 10 })
+    .ball([0, 0.38, -0.02], 0.145, 'plank', { flat: 1.55, sides: 10 })
+    .ball([0, 0.36, -0.1], 0.1, 'cream', { flat: 1.4, sides: 8 })
+    .ball([0, 0.7, -0.08], 0.125, 'plank', { long: 1.1, sides: 10 })
+    .ball([0, 0.7, -0.22], 0.062, 'cream', { sides: 8 })
+    .ball([0, 0.725, -0.28], 0.024, 'black', { sides: 6 })
+    .tube([0, 0.565, -0.05], 0.105, 0.04, 'red', { sides: 10 })
+    .beam([0, 0.08, 0.3], [0.13, 0.3, 0.46], 0.055, 'plank', 6);
+  for (const side of [-1, 1]) {
+    kit.ball([side * 0.125, 0.69, -0.04], 0.05, 'soot', { flat: 1.7, sides: 7 });
+    kit.beam([side * 0.08, 0, -0.17], [side * 0.075, 0.36, -0.08], 0.07, 'plank', 6);
+    kit.ball([side * 0.13, 0.06, 0.05], 0.075, 'plank', { long: 1.9, sides: 7 });
+  }
+}
+
 /** What was left of the first loss, on show, with a small sign. Nobody hides it here. */
 function wreck(kit: Kit): void {
   put(kit, LIFE_SPOTS.wreck, 0.3);
@@ -583,7 +651,7 @@ export function lifeProps(life: Life): Kit {
   }
   if (life.bicycles > 0) {
     put(kit, [0, 0]);
-    path(kit, 11.6, 10.6, 5.6, 2.4);
+    path(kit, 8.9, 10.6, 11, 2.4);
     const looks = ['red', 'sky', 'yellow', 'green'] as const;
     for (let i = 0; i < life.bicycles; i++) {
       const x = 9.3 + i * 0.66;
@@ -684,6 +752,8 @@ export function fair(size: 1 | 2 | 3, height: (x: number, z: number) => number):
   const at = (x: number, z: number, turn = 0, scale = 1) => kit.at(x, z, turn, scale, height(x, z));
   const colors: readonly LookName[] = ['red', 'sky', 'yellow', 'cream', 'violet', 'orange'];
   const [ex, ez] = MEADOW.eye;
+  at(ex + 0.5, ez - 7.4, 0.25);
+  dog(kit);
   const blankets = [0, 5, 22, 46][size] ?? 0;
   for (let k = 0; k < blankets; k++) {
     const wide = 9 + 26 * Math.sqrt(k / 46) * 2;

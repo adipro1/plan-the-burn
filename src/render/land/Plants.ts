@@ -3,6 +3,7 @@ import {
   BufferGeometry,
   CustomBlending,
   DoubleSide,
+  Group,
   InstancedBufferAttribute,
   InstancedMesh,
   Matrix4,
@@ -17,6 +18,7 @@ import {
   ZeroFactor,
 } from 'three';
 import { createRandom } from '../../sim/rng.ts';
+import { PATHS } from './LifeProps.ts';
 import { makeOutdoor, outdoor } from './outdoor.ts';
 
 /** Numbers of `land/trees.py`: how the pictures of the plants lie on their sheet. */
@@ -49,7 +51,7 @@ const PLACE_CARD = /* glsl */ `
   const vec4 FRAMES[${String(KINDS.length)}] = vec4[](${KINDS.map((k) => `vec4(${k.slice(0, 4).map(number).join(',')})`).join(',')});
   const vec3 SHEETS[${String(KINDS.length)}] = vec3[](${KINDS.map((k) => `vec3(${k.slice(4).map(number).join(',')})`).join(',')});
   vec3 cardRight, cardUp, cardTo;
-  vec3 placeCard(vec3 to, float grow) {
+  vec3 placeCard(vec3 to, float grow, float far) {
     int kind = int(plant.x + 0.5);
     plantFrame = FRAMES[kind];
     plantSheet = SHEETS[kind];
@@ -63,7 +65,10 @@ const PLACE_CARD = /* glsl */ `
     float around = fract(atan(-to.z, to.x) / 6.2831853) * ${number(AROUND)};
     float rise = degrees(asin(clamp(to.y, -1.0, 1.0)));
     float row = rise < 20.0 ? max(rise - 4.0, 0.0) / 16.0 : rise < 38.0 ? 1.0 + (rise - 20.0) / 18.0 : 2.0 + min((rise - 38.0) / 22.0, 0.9999);
-    plantView = vec4(floor(around), smoothstep(0.12, 0.88, fract(around)), floor(row), smoothstep(0.12, 0.88, fract(row)));
+    // Near by the pictures flow into each other. Far away nobody sees the change, so nearly every
+    // plant shows only one of them, which is a quarter of the work.
+    float soft = mix(0.38, 0.06, smoothstep(50.0, 170.0, far));
+    plantView = vec4(floor(around), smoothstep(0.5 - soft, 0.5 + soft, fract(around)), floor(row), smoothstep(0.5 - soft, 0.5 + soft, fract(row)));
     return vec3(0.0, plantFrame.x, 0.0) + (cardRight * position.x * plantFrame.z + cardUp * position.y * high) * grow;
   }
   #define PLANT_TURN mat3(instanceMatrix)
@@ -116,9 +121,12 @@ const READ_CARD = /* glsl */ `
       float faced = min(dot(to, ray), -0.3), front = dot(to, middle);
       vec3 hit = middle - ray * front / faced;
       vec2 uv = plantUv(vec2(dot(right, hit), dot(up, hit)) / plantFrame.y, column, row);
+      // The depth of the leaves only moves something where they are larger than a few dots.
+      if (texels < 1.3) {
       float deep = (textureGrad(plantColors, uv, gx, gy).a * 2.0 - 1.0) * plantFrame.y;
       hit = middle + ray * (deep - front) / faced;
       uv = plantUv(vec2(dot(right, hit), dot(up, hit)) / plantFrame.y, column, row);
+      }
       vec4 shape = textureGrad(plantMap, uv, gx, gy);
       vec3 tone = textureGrad(plantColors, uv, gx, gy).rgb;
       float weight = share * shape.a;
@@ -180,7 +188,7 @@ function cards(sheet: Texture, colors: Texture): MeshLambertMaterial {
         flat varying vec3 plantRight; flat varying vec3 plantUp; flat varying vec3 plantTo;`,
       vertex: `
         eyeAt = (cameraPosition - instanceMatrix[3].xyz) * PLANT_TURN / plantSize2();
-        transformed = placeCard(normalize(eyeAt - vec3(0.0, FRAMES[int(plant.x + 0.5)].x, 0.0)), 1.04);
+        transformed = placeCard(normalize(eyeAt - vec3(0.0, FRAMES[int(plant.x + 0.5)].x, 0.0)), 1.04, length(eyeAt) * sqrt(plantSize2()));
         onPlant = transformed;
         mat3 plantToView = mat3(viewMatrix) * PLANT_TURN / sqrt(plantSize2());
         plantRight = plantToView * cardRight; plantUp = plantToView * cardUp; plantTo = plantToView * cardTo;
@@ -202,6 +210,7 @@ function cards(sheet: Texture, colors: Texture): MeshLambertMaterial {
         #endif`,
     },
   );
+  material.defines = { PLAIN_SHADOW: '' };
   const compile = material.onBeforeCompile.bind(material);
   material.onBeforeCompile = (shader, gl) => {
     compile(shader, gl);
@@ -240,7 +249,7 @@ function shadows(sheet: Texture): MeshDepthMaterial {
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
-        transformed = placeCard(normalize(sunDirection * PLANT_TURN), 1.0);
+        transformed = placeCard(normalize(sunDirection * PLANT_TURN), 1.0, 1000.0);
         eyeAt = cardTo;
         onPlant = transformed;`,
       );
@@ -319,6 +328,7 @@ function meadow(): MeshLambertMaterial {
         transformed.xz += vec2(gusts, gusts * 0.4) * max(transformed.y, 0.0) * 0.11;
         transformed *= 1.0 - smoothstep(75.0, 135.0, far);
       }`,
+    color: 'diffuseColor.rgb *= season;',
     // Blades stand close together: all are lit like the ground they grow on.
     shade: 'reflectedLight.directDiffuse *= 0.95;',
   });
@@ -333,15 +343,53 @@ function meadow(): MeshLambertMaterial {
   return material;
 }
 
+/** Side of a patch of the meadow, m, and how far blades of grass can be seen at all. */
+const PATCH = 32;
+const GRASS_SEEN = 135;
+
+/** The tufts of the meadow in square patches. Those too far off to be seen cost nothing at all. */
+export class Meadow {
+  readonly group = new Group();
+  readonly #patches: { mesh: InstancedMesh; all: number; x: number; z: number }[] = [];
+  #share = 1;
+
+  constructor(patches: readonly InstancedMesh[]) {
+    for (const mesh of patches) {
+      const { center } = mesh.boundingSphere ?? new Sphere();
+      this.#patches.push({ mesh, all: mesh.count, x: center.x, z: center.z });
+      this.group.add(mesh);
+    }
+  }
+
+  /** Draws only a share of the tufts, for slower graphics chips. */
+  share(share: number): void {
+    this.#share = share;
+  }
+
+  update(eye: Vector3, floor: number): void {
+    const high = eye.y - floor;
+    for (const { mesh, all, x, z } of this.#patches) {
+      const far = Math.hypot(x - eye.x, z - eye.z, high) - PATCH * 0.7;
+      mesh.visible = far < GRASS_SEEN;
+      // Blades shrink with the distance, so there also need to be fewer of them.
+      const seen = far < 60 ? 1 : 1 - (0.6 * (far - 60)) / (GRASS_SEEN - 60);
+      if (mesh.visible) mesh.count = Math.round(all * this.#share * seen);
+    }
+  }
+}
+
 /** Plants that stand near each other are drawn together, and left out together when out of sight. */
 const FIELD = 420;
 
 /**
  * Every tree, bush and tuft of grass, from the list that `land/trees.py` wrote. Each plant is one
- * card that shows pictures of a finely modelled plant, taken from all sides. The last mesh is the
- * grass.
+ * card that shows pictures of a finely modelled plant, taken from all sides.
  */
-export function createPlants(list: ArrayBuffer, sheet: Texture, colors: Texture): InstancedMesh[] {
+export function createPlants(
+  list: ArrayBuffer,
+  sheet: Texture,
+  colors: Texture,
+): { plants: InstancedMesh[]; meadow: Meadow } {
   const data = new Float32Array(list);
   sheet.anisotropy = colors.anisotropy = 1;
   const material = cards(sheet, colors);
@@ -350,7 +398,10 @@ export function createPlants(list: ArrayBuffer, sheet: Texture, colors: Texture)
   const grass: number[] = [];
   for (let i = 0; i < data.length; i += 6) {
     if (data[i + 5] === GRASS) {
-      grass.push(i);
+      const [x, z] = [data[i] ?? 0, data[i + 2] ?? 0];
+      // Nothing grows through a way of gravel.
+      if (!PATHS.some(([px, pz, w, d]) => Math.abs(x - px) < w / 2 && Math.abs(z - pz) < d / 2))
+        grass.push(i);
       continue;
     }
     const name = [data[i] ?? 0, data[i + 2] ?? 0].map((v) => Math.round(v / FIELD)).join(' ');
@@ -384,6 +435,10 @@ export function createPlants(list: ArrayBuffer, sheet: Texture, colors: Texture)
     const own = new Float32Array(rows.length * 3);
     const mesh = new InstancedMesh(card, material, rows.length);
     const around = new Sphere().makeEmpty();
+    // The camera mostly looks north. The southern plants are drawn first and hide the others, whose
+    // hidden leaves then cost nothing.
+    rows.sort((a, b) => (data[b + 2] ?? 0) - (data[a + 2] ?? 0));
+    mesh.renderOrder = 1 - (data[(rows[0] ?? 0) + 2] ?? 0) / 100000;
     rows.forEach((i, k) => {
       put(mesh, k, i);
       around.expandByPoint(place);
@@ -403,12 +458,25 @@ export function createPlants(list: ArrayBuffer, sheet: Texture, colors: Texture)
     grass[k] = grass[other] ?? row;
     grass[other] = row;
   }
-  const tufts = new InstancedMesh(tuft(), meadow(), grass.length);
-  grass.forEach((i, k) => {
-    put(tufts, k, i);
+  const patches = new Map<string, number[]>();
+  for (const i of grass) {
+    const name = [data[i] ?? 0, data[i + 2] ?? 0].map((v) => Math.floor(v / PATCH)).join(' ');
+    const patch = patches.get(name);
+    if (patch) patch.push(i);
+    else patches.set(name, [i]);
+  }
+  const [shape, green] = [tuft(), meadow()];
+  const meadows = [...patches.values()].map((rows) => {
+    const mesh = new InstancedMesh(shape, green, rows.length);
+    const around = new Sphere().makeEmpty();
+    rows.forEach((i, k) => {
+      put(mesh, k, i);
+      around.expandByPoint(place);
+    });
+    around.radius += 1;
+    mesh.boundingSphere = around;
+    mesh.receiveShadow = true;
+    return mesh;
   });
-  tufts.receiveShadow = true;
-  tufts.frustumCulled = false;
-  meshes.push(tufts);
-  return meshes;
+  return { plants: meshes, meadow: new Meadow(meadows) };
 }

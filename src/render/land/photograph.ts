@@ -1,10 +1,11 @@
 import { ACESFilmicToneMapping, PerspectiveCamera, WebGLRenderer } from 'three';
-import { PLOTS } from '../../data/land.ts';
+import { PAD, PLOTS } from '../../data/land.ts';
+import { LaunchView } from './LaunchView.ts';
 import { Screen } from './Screen.ts';
 import type { PlotView } from './Site.ts';
 import { NOTHING } from './Life.ts';
 import { World } from './World.ts';
-import { sunAt } from './light.ts';
+import { exposureAt, sunAt } from './light.ts';
 
 type Point = readonly [x: number, y: number, z: number];
 
@@ -55,15 +56,31 @@ export class LandPhotos {
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
     const height = sunAt(hour).y;
-    const day = Math.min(1, Math.max(0, (height + 0.08) / 0.45));
-    gl.toneMappingExposure = (0.5 + 1.8 * (1 - day) ** 2) * dim;
+    gl.toneMappingExposure = exposureAt(height) * dim;
     world.setHour(hour);
     world.setShadowPlace(camera.position.clone().set(...look), reach);
-    world.update(gl, time, eye[1]);
+    world.update(gl, time, camera.position);
     this.#screen.begin(gl, false);
     gl.render(world.scene, camera);
     this.#screen.end(gl);
     return this.canvas.toDataURL('image/webp', 0.86);
+  }
+
+  /** The launch pad with its rocket. */
+  async pad(size: readonly [number, number]): Promise<string> {
+    const launch = new LaunchView(this.world);
+    await launch.load(this.gl);
+    const [x, z] = PAD.at;
+    launch.rest(this.camera);
+    const shoot = (time: number) =>
+      this.take([x - 118, PAD.level + 26, z + 172], [x + 4, PAD.level + 25, z], {
+        size,
+        fov: 23,
+        hour: 8.6,
+        time,
+      });
+    shoot(900);
+    return shoot(905);
   }
 
   /** A building alone on one of the first plots. */

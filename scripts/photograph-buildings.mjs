@@ -25,6 +25,8 @@ const photos = await page.evaluate(async (kinds) => {
   for (const kind of kinds)
     for (const level of [1, 2, 3])
       taken[`${kind}-${level}`] = camera.building({ kind, level, stage: 0 }, [480, 300]);
+  // The pad looks the same at every size.
+  taken['pad-1'] = await camera.pad([480, 300]);
   return taken;
 }, KINDS);
 mkdirSync('public/land/pictures', { recursive: true });
