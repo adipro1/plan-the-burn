@@ -6,7 +6,7 @@ This is the compact version of the game design document that Adi agreed to on 20
 
 ## 1. The game
 
-You start a private space company today with a small piece of land and 12 million credits. Over about 25 hours of play you grow it into an organisation that can send a spacecraft to Europa. You design every spacecraft yourself, your people build it, and you direct its flight.
+You start a private space company today with a small piece of land and 8 million credits. Over about 25 hours of play you grow it into an organisation that can send a spacecraft to Europa. You design every spacecraft yourself, your people build it, and you direct its flight.
 
 Three rules decide everything:
 
@@ -28,13 +28,14 @@ One calendar runs through all of it. You can pause or fast-forward, and time sto
 
 | Minute   | What happens                                                                                             |
 | -------- | -------------------------------------------------------------------------------------------------------- |
-| 0        | Empty land in morning light. You name your agency and place an assembly shed on one of four plots.       |
-| 2        | Your first engineer introduces the first job: a small radio satellite for a university.                  |
-| 4        | You build it from a body, a battery, an antenna and a solar panel. Only weight and cost are shown.       |
-| 9        | The parts arrive, and your team assembles the satellite while a small office goes up next door.          |
-| 12       | You choose between launching now and spending two weeks on a test.                                       |
-| 15       | Launch on a rented rocket. The satellite separates, there is silence, and then its first signal arrives. |
-| 18 to 30 | The money comes in, the roadmap opens, and you choose between two contracts.                             |
+| 0        | Empty land in morning light. You name your agency and place an assembly hall.                            |
+| 2        | Toni, who founded the agency with you, brings the first job: a small radio satellite for a university.   |
+| 4        | You choose who builds it, then drag an antenna, a battery and solar panels onto it.                      |
+| 6        | The parts arrive, and your team assembles the satellite.                                                 |
+| 8        | Launch on a rented rocket. The satellite separates, there is silence, and then its first signal arrives. |
+| 10 to 30 | The money comes in and the next jobs are on the table. The other areas open one after another.           |
+
+This first flight never fails and has no trouble on the way. After it, every flight can.
 
 ## 3. Land and buildings
 
@@ -46,8 +47,8 @@ Costs are in millions of credits (M). All numbers in this spec are starting valu
 | --------------- | -------------------------------- | ---------------------- | -------------------- | ------------------------ |
 | Office          | Room for staff                   | 10 people, 0.5 M       | 40 people, 3 M       | 150 people, 10 M         |
 | Assembly hall   | Largest spacecraft you can build | 0.5 t, 1.5 M           | 5 t, 6 M             | 30 t, 35 M               |
-| Research lab    | Projects at the same time        | 1, 0.8 M               | 2, 6 M               | 3, 25 M                  |
-| Test centre     | Tests you can run                | Shaking, 0.9 M         | Vacuum and heat, 8 M | Full engine firing, 15 M |
+| Research lab    | Projects at the same time        | 1, 0.8 M               | 2, 2 M               | 3, 25 M                  |
+| Test centre     | Tests you can run                | Shaking, 0.9 M         | Vacuum and heat, 2.5 M | Full engine firing, 15 M |
 | Warehouse       | Parts you can store              | 10, 0.5 M              | 30, 3 M              | 80, 5 M                  |
 | Mission control | Missions flying at the same time | 3, 0.8 M               | 8, 8 M               | 15, 20 M                 |
 | Ground station  | How far you can receive data     | High Earth orbits, 3 M | Moon and Mars, 15 M  | Jupiter and beyond, 40 M |
@@ -73,17 +74,20 @@ Example: a small satellite contract pays 5 M. Parts cost 1.3 M, the rented launc
 
 A simple simulation without real player choices found these numbers plausible. It also showed that strong players get very rich from chapter 4 on, which needs balancing.
 
+**Extras** are bought once and change a rule: a coffee cart, a clean tent, a telescope, an old bus as a simulator, a lookout for visitors, and more. None is needed, and nobody can afford them all early.
+
 **When the money runs out** you choose a rescue: sell a building, let part of a team go, or accept a badly paid contract with a strict deadline. The game never ends because of money.
 
 **Investors** appear in chapter 3. They pay a large sum once and set a demand, such as reaching the Moon within three years. If you miss it, they take a share of your contract income.
 
 ## 5. Parts and suppliers
 
-About 70 parts in the full game, about 18 in the first version. Prices don't jump around.
+About 70 parts in the full game. Prices don't jump around. Every single part of a satellite can come from another supplier.
 
 | Supplier                                              | Price       | Delivery             | Reliability           |
 | ----------------------------------------------------- | ----------- | -------------------- | --------------------- |
-| Budget                                                | 25% cheaper | Slow                 | Lower                 |
+| Second-hand                                           | 55% cheaper | Very fast            | Very poor             |
+| Budget                                                | 32% cheaper | Slow                 | Lower                 |
 | Standard                                              | Normal      | Normal               | Normal                |
 | Premium                                               | 50% dearer  | Fast                 | Higher                |
 | Own workshop, inside the assembly hall from chapter 3 | 30% cheaper | Depends on your team | Grows with experience |
@@ -108,7 +112,9 @@ Leaders cost 0.015 to 0.04 M a month and team members 0.008 M. Too much work at 
 
 ## 7. Building spacecraft and rockets
 
-You choose a body, and marked spots show what fits. Parts click into place, pairs are mirrored automatically, and the real 3D spacecraft changes at once.
+You build with your hands in a 3D workshop. A part is dragged from the tray onto the satellite and snaps into the place where it fits. The satellite you see is the one that flies.
+
+**Every job has a wish** that the last design cannot meet, such as a sharper picture, less weight or a tight budget. There are always at least two ways to do it. Toni names the problem first, and tells the solution only when asked.
 
 | Body            | What it can carry                                                  | What makes it special              |
 | --------------- | ------------------------------------------------------------------ | ---------------------------------- |
@@ -135,7 +141,7 @@ Designs can be saved, copied and reused. One that has flown successfully is more
 
 **From design to launch:** order what's missing from the warehouse, the team assembles it in the hall where you can watch, you decide which tests to run, and the finished spacecraft goes to your launch pad or the rented rocket.
 
-**Tests.** Every new design has a few hidden faults. A test costs roughly 5% of the spacecraft's price and one to three weeks. It finds some of the faults, and you then repair them. The chance of success is shown as a range, which tests make narrower and usually better. Starting values for a normal design: about 75% without tests, 90% with all of them, up to 95% for a proven design.
+**Tests.** Every new design has a few hidden faults. A test costs roughly 5% of the spacecraft's price and one to three weeks. You run the shaking test yourself with a lever and watch what falls off. It finds some of the faults, and you then repair them. A harder test finds more, but can break a good part. The chance of success is shown as a range, which tests make narrower and usually better. Starting values for a normal design: about 75% without tests, 90% with all of them, up to 95% for a proven design.
 
 ## 8. Research
 
@@ -179,11 +185,21 @@ Five chapters each end with one milestone. Within a chapter you choose freely am
 
 **Contracts and deadlines.** Every mission shows its goal, pay, deadline, minimum equipment and suggested staff before you accept. Small contracts are put together from tested building blocks. Missing a deadline lowers the pay. Only missions tied to a launch window can truly be missed, and then the next window comes.
 
+**Crazy bets.** Rich people send pianos, goldfish and cheese to space. They pay about twice as much, but nothing in advance, and a loss costs money and your good name.
+
+**After the milestone** of chapter 1 the game goes on: every success in a row makes the next job better paid and dearer to lose.
+
+**The wall** collects a sewn patch for every kind of job, the pictures and records, and goals to reach.
+
+**The crew** disagrees now and then, and you decide who is right. The real chances are shown first.
+
 **Rivals.** Three agencies appear in chapter 2. They win some contracts and sometimes reach a milestone first, which costs you the bonus for being first but never the mission itself.
 
 ## 10. Flying a mission
 
 Launch, landing and success should make a player call a friend over, so they get the most care. Nothing is a prerecorded film: the picture shows your real design on the path the game calculated.
+
+The launch hour, the weather and the cameras are different from flight to flight.
 
 | Moment                               | What you see                                                          | What you decide                        |
 | ------------------------------------ | --------------------------------------------------------------------- | -------------------------------------- |
@@ -201,15 +217,15 @@ Routine launches can be skipped. First times always get the full show.
 | Direct                                       | About 2.7 years | Very high: 6.3 km/s from low Earth orbit  |
 | Past Mars and Earth, as Europa Clipper flies | About 5.5 years | Much lower, because the planets add speed |
 
-**Key calls.** A flight has one to three, and time stops while you think. They come from your real design, its faults and your people. Example: an engine runs hot 40 seconds after launch.
+**Trouble in flight.** Now and then something goes wrong. The flight waits, and you have eight seconds to choose. Trouble comes from your real satellite, its hidden faults, its suppliers and the rented rocket. None comes back before all that fit have been seen. Example: an engine runs hot 40 seconds after launch.
 
 - Throttle down: safer, but you end up in a lower orbit and need more fuel later.
 - Keep going: full orbit, with a 15% risk of losing the engine.
 - Switch to the backup sensor: only if you ran the engine test. It shows that the engine is fine.
 
-You always see the risk before you choose, and the dice are never changed behind your back.
+The crew says how good it thinks each answer is, and it guesses better with people in mission control. Saying nothing is always the worst choice. The dice are thrown and saved before lift-off, so loading again never changes them.
 
-**When something fails.** A lost spacecraft is really lost. You get a clear cause, such as "The valve froze. A heat test would have found it." You keep part of the research, and that fault becomes less likely. Insurance is optional and pays back 60% of the cost. A partly successful mission pays about a quarter to two thirds.
+**When something fails.** A lost spacecraft is really lost. It is told as a story: the front page of the local paper, then four clues on a table and three suspects. Whoever finds the cause learns the most from it. You keep part of the research, and that fault becomes less likely. Insurance is optional and pays back 60% of the cost. A partly successful mission pays about a quarter to two thirds.
 
 ### What's real and what's simplified
 
@@ -224,25 +240,24 @@ Polar orbits are their own mission type with a higher fuel need, because a flat 
 
 ## 11. Screens
 
-Your land is the main menu. Clicking a building flies the camera to it and opens its screen. A slim bar on top always shows money, date, speed of time and the next step.
+The game opens with its sewn patch over the land: continue, new game, saved games, settings. In the game the land is the centre. Clicking a building flies the camera to it and opens its screen. Name and money are at the top left, date and speed at the top right, and the areas are big buttons at the bottom. They appear one by one.
 
 | Screen                | Opened from                   | Its one job                    |
 | --------------------- | ----------------------------- | ------------------------------ |
 | Land                  | Start                         | See everything, build, upgrade |
-| Contracts and roadmap | Office                        | Choose what's next             |
-| People                | Office                        | Leaders and team sizes         |
+| Jobs                  | Dock                          | Choose what's next             |
+| Crew                  | Office                        | Leaders and team sizes         |
+| Extras and the wall   | Dock, after the second flight | Things to buy, things achieved |
 | Money                 | Money in the top bar          | Where it comes from and goes   |
-| Designer              | Assembly hall                 | Build a spacecraft or rocket   |
-| Parts                 | Designer or warehouse         | Compare, buy and sell          |
-| Tests                 | Test centre                   | Reduce risk                    |
+| Workshop              | Assembly hall                 | Build a satellite and test it  |
+| Parts                 | Warehouse                     | Compare, buy and sell          |
 | Research              | Lab                           | Start projects                 |
 | Flight                | Mission control or launch pad | Direct a mission               |
 | Result                | After each mission            | What happened and why          |
 
-- Each screen has one main button. Details open on request.
+- Each screen has one gold button. Details open on request.
 - A building you don't own yet has no screen, so the first hour has only a few.
-- A small team explains each new thing once, in two sentences. The "next step" can be switched off.
-- Everything has a shortcut key for experienced players.
+- Toni suggests one next step, and nothing more.
 - The game needs a computer. On a phone, it says so politely.
 
 ## 12. Look and sound
@@ -250,8 +265,8 @@ Your land is the main menu. Clicking a building flies the camera to it and opens
 - **Land.** An aerial shot of a real space centre, seen at an angle, with limited turning and zooming. Light changes over the day, and trucks and people move about. Buildings visibly grow, and an unfinished spacecraft can be seen through the open hall door.
 - **Spacecraft.** Real engineering: foil, metal, wiring and shadows. The older game's models and materials are the starting point.
 - **Space.** Earth stays as it is in the older game. The Moon, Mars and Jupiter use real NASA pictures where they're free to use.
-- **Interface.** Calm, dark panels, one typeface with a second for numbers, and one accent colour used only for the next action. No glowing frames, no decorative numbers and no invented readings.
-- **Sound.** Wind and distant work on the land, a launch you can feel, and real silence in space with only the radio. Music stays quiet and grows at big moments.
+- **Interface.** Night-blue panels over a sunny land, one typeface (Archivo), and gold only for the next action. The rules are in [PLAY.md](PLAY.md). No glowing frames, no decorative numbers and no invented readings.
+- **Sound.** Real recordings and sampled instruments, no synthetic sounds. Surf and distant work on the land, a launch you can feel, and real silence in space with only the radio and quiet music. One tune runs through everything. See [SOUND.md](SOUND.md).
 
 ## 13. Smooth first
 
@@ -265,14 +280,14 @@ The older game still lags a bit there, and the cause isn't known yet. The look t
 
 ## 14. Saving and difficulty
 
-Three save slots, and the game saves all the time. Closing the browser in mid-flight loses nothing. A save can be exported as a file, because clearing browser data would otherwise delete it.
+Four places for saved games, and the game saves all the time. Closing the browser in mid-flight loses nothing. A game can be renamed, copied, saved as a file and read from one, because clearing browser data would otherwise delete it. Each place also keeps an earlier state, for when a save breaks.
 
-Two choices at the start:
+One choice at the start for now. The relaxed setting for decisions is not built yet:
 
 | Choice     | Options                                                                                                                  |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------ |
 | Decisions  | Strict (recommended): what happens, happens. Relaxed: you can go back to just before a launch.                           |
-| Difficulty | Easy: 16 M to start, long deadlines, more reliable parts. Normal: 12 M. Hard: 9 M, short deadlines, less reliable parts. |
+| Difficulty | Easy: 12 M to start, long deadlines, more reliable parts. Normal: 8 M. Hard: 7 M, short deadlines, less reliable parts. |
 
 The physics never changes. Normal is balanced first. Replays differ through the finale, the leaders on offer, the contracts and which research you skip.
 

@@ -2,17 +2,18 @@
 
 A browser game about building your own space agency: start with an empty field, design spacecraft, and direct their flights. The name is a proposal.
 
-It is at its second step, the **rough game**: the first chapter can be played from an empty field to three satellites that photograph the Earth. You build, sign jobs, design satellites, order parts, test, launch and get paid. New buildings still look plain.
+It is at its second step, the **rough game**: the first chapter can be played from an empty field to three satellites that photograph the Earth. You take a job or a crazy bet, build the satellite by hand, shake it until the weak part falls off, launch it, and have seconds to decide when something goes wrong. New buildings still look plain.
 
-[Spec](docs/SPEC.md) · [Roadmap](docs/ROADMAP.md) · [Decisions](docs/DECISIONS.md)
+[Spec](docs/SPEC.md) · [How it should feel](docs/PLAY.md) · [Sound](docs/SOUND.md) · [Roadmap](docs/ROADMAP.md) · [Decisions](docs/DECISIONS.md)
 
 ## Try it
 
 Open https://adipro1.github.io/plan-the-burn/ on a computer. The first load is close to 20 MB.
 
 - Drag to look around, scroll to go closer, click a building to visit it.
-- "Go to the launch pad" starts the launch.
-- "Smoothness and detail" shows how smoothly it runs, and "Copy the numbers" copies the numbers.
+- Follow Toni: the first satellite takes a few minutes. Turn the sound on.
+- There are four places for saved games. The game saves by itself in the browser, and "Save as a file" keeps a copy.
+- "Details" in the settings shows how smoothly it runs, and "Copy the numbers" copies the numbers.
 
 The older game, Plan the Burn, is at https://adipro1.github.io/plan-the-burn/old.html.
 
