@@ -77,13 +77,14 @@ export function gains(kind: BuildingKind, level: Level): readonly Gain[] {
   );
 }
 
+/** How much a factor has changed. */
+const change = (now: number, then: number) => share(now / then - 1);
+
 /** What a level brings that the one before did not have, the main thing first. */
 export function winsOfLevel(kind: BuildingKind, level: 2 | 3): readonly string[] {
   const before = (level - 1) as Level;
   const { room } = BUILDINGS[kind][level];
-  const { wins } = text;
-  /** How much a factor has changed since the level before. */
-  const change = (now: number, then: number) => share(now / then - 1);
+  const { better: wins } = text;
   switch (kind) {
     case 'hall': {
       const [now, then] = [PERKS.hall[level], PERKS.hall[before]];

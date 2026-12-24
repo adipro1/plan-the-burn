@@ -80,7 +80,8 @@ export function Standing({ building }: { building: Building }) {
   const { name, text: about } = buildingText(kind);
   const growth = growthOf(company, building);
   // Without it nothing could be built any more.
-  const onlyHall = kind === 'hall' && company.buildings.filter((one) => one.kind === kind).length < 2;
+  const onlyHall =
+    kind === 'hall' && company.buildings.filter((one) => one.kind === kind).length < 2;
   return (
     <Sheet back title={name}>
       <p className="-mt-1 mb-4 text-muted">{about}</p>

@@ -70,7 +70,7 @@ export const levelText = {
   yours: 'Your buildings',
   all: 'All buildings',
   /** What gets better, one thing each. The first one is why anybody would want it. */
-  wins: {
+  better: {
     crafts: (n: number) => `${big(n)} satellites at once`,
     weight: (kg: string) => `Room for ${kg}`,
     building: (share: string) => `Building ${share} faster`,

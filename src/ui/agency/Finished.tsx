@@ -48,7 +48,11 @@ export function Finished({
         <p className="finished-level">
           <span className="pips" aria-hidden="true">
             {[1, 2, 3].map((one) => (
-              <i key={one} data-on={one < level || undefined} data-new={one === level || undefined} />
+              <i
+                key={one}
+                data-on={one < level || undefined}
+                data-new={one === level || undefined}
+              />
             ))}
           </span>
           {text.tag(level)}

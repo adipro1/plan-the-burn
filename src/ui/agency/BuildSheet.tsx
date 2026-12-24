@@ -33,7 +33,15 @@ export function BuildSheet({ visit }: { visit: (plot: number | null) => void }) 
   const standing = company.buildings.find((one) => one.plot === plot);
   if (standing) return <Standing key={standing.id} building={standing} />;
   if (plot !== null && (bought?.plot === plot || !ownPlots(company).includes(plot)))
-    return <LandDeal key={plot} plot={plot} bought={bought} onBuy={setBought} onBuild={() => setBought(null)} />;
+    return (
+      <LandDeal
+        key={plot}
+        plot={plot}
+        bought={bought}
+        onBuy={setBought}
+        onBuild={() => setBought(null)}
+      />
+    );
   return plot === null ? <Overview visit={visit} /> : <Empty plot={plot} />;
 }
 
@@ -51,17 +59,22 @@ function Overview({ visit }: { visit: (plot: number) => void }) {
   const company = useCompany();
   const free = company.plots - company.buildings.length;
   const [offer] = landForSale(company);
-  const suggested = nextStep(company).kind === 'build';
+  const step = nextStep(company);
+  const suggested = step.kind === 'build';
+  // The one that helps most right now comes first.
+  const best = step.kind === 'enlarge' ? step.id : null;
   const missing = KINDS.filter((kind) => !company.buildings.some((one) => one.kind === kind));
   const mine = company.buildings.length > 0 && (
     <section className="mt-6">
       <Heading>{levelText.yours}</Heading>
       <ul className="grid gap-2">
-        {company.buildings.toSorted((x, y) => rank(x) - rank(y)).map((one) => (
-          <li key={one.id}>
-            <Mine building={one} best={one === best} />
-          </li>
-        ))}
+        {company.buildings
+          .toSorted((x, y) => Number(y.id === best) - Number(x.id === best))
+          .map((one) => (
+            <li key={one.id}>
+              <Mine building={one} best={one.id === best} />
+            </li>
+          ))}
       </ul>
     </section>
   );

@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { type Area, areasOf } from '../../game/company/guide.ts';
 import type { Step } from '../../game/company/guide.ts';
@@ -8,6 +7,7 @@ import { levelText } from '../../text/levels.ts';
 import { MainButton } from '../MainButton.tsx';
 import { Scrolls, Sign } from '../workshop/pieces.tsx';
 import { Icon, type IconName } from './Icon.tsx';
+import { progressOf } from './progress.ts';
 import { SkipButton } from './SkipButton.tsx';
 
 /** The company, for screens that are only there while a game runs. */
@@ -202,14 +202,30 @@ export function Bar({
   );
 }
 
-/** How far some work has come. It remembers how long the work was when it was first seen. */
-export function WorkBar({ name, left }: { name: string; left: number }) {
-  const [longest, setLongest] = useState({ name, days: left });
-  if (longest.name !== name || longest.days < left) setLongest({ name, days: left });
-  const done = longest.days > 0 ? 1 - left / longest.days : 0;
+const width = (share: number) => ({ width: `${String(share * 100)}%` });
+
+/** How far some work has come. What a delay has added is hatched, and the bar never goes back. */
+export function WorkBar({
+  name,
+  until,
+  children,
+}: {
+  /** One for each piece of work. */
+  name: string;
+  until: number;
+  /** A few words beside the bar. */
+  children?: ReactNode;
+}) {
+  const { day } = useCompany();
+  const game = useAgency((s) => s.game);
+  const { done, late } = progressOf(`${String(game)} ${name}`, day, until);
   return (
-    <div className="work-bar mt-3" role="presentation">
-      <div style={{ width: `${String(Math.max(2, done * 100))}%` }} />
+    <div className="mt-3 flex items-center gap-3">
+      <div className="work-bar flex-1" role="presentation">
+        {late > 0 && <i style={width(late)} />}
+        <div style={width(Math.max(0.02, done))} />
+      </div>
+      {children && <span className="work-day">{children}</span>}
     </div>
   );
 }

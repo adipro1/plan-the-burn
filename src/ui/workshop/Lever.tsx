@@ -19,11 +19,14 @@ export function Lever({
   stage,
   test,
   disabled,
+  gold = false,
   onDone,
 }: {
   stage: LandStage;
   test: TestKind;
   disabled: boolean;
+  /** This is what should happen next. */
+  gold?: boolean;
   onDone: (how: TestStrength) => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
@@ -96,7 +99,12 @@ export function Lever({
     };
   }, [stage, test, both, disabled]);
   return (
-    <div ref={box} className="ws-lever" data-both={both ? '' : undefined}>
+    <div
+      ref={box}
+      className="ws-lever"
+      data-both={both ? '' : undefined}
+      data-gold={gold || undefined}
+    >
       <div className="ws-rail" aria-hidden="true">
         {both && <i className="ws-fill ws-fill-left" />}
         <i className="ws-fill ws-fill-right" />

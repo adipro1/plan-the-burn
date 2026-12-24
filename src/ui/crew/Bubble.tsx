@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { lessonOf } from '../../game/company/guide.ts';
+import { TONI } from '../../game/company/crew.ts';
 import type { Notice } from '../../game/company/state.ts';
 import { alertOf, isRunning, useAgency } from '../../state/agencyStore.ts';
 import { useLand } from '../../state/landStore.ts';
@@ -41,7 +42,9 @@ function isFree(): boolean {
     !company.rescue &&
     !company.crew?.moment &&
     !company.crew?.told &&
-    alertOf(state) === null
+    alertOf(state) === null &&
+    // A goal that is being celebrated has everybody's attention.
+    document.querySelector('.journey-moment') === null
   );
 }
 
@@ -87,7 +90,8 @@ export function Bubble() {
       clearInterval(timer);
     };
   }, []);
-  if (!speech) return null;
+  // Whoever is on the card already says it there.
+  if (!speech || speech.person === TONI) return null;
   const { person, words, mood } = speech;
   return (
     <output key={words} className="bubble">

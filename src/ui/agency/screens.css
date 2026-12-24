@@ -172,6 +172,11 @@
   justify-items: end;
   gap: 8px;
 }
+.idea-start {
+  color: var(--go);
+  font-size: 13.5px;
+  font-weight: 600;
+}
 .idea-jobs {
   display: flex;
   align-items: center;

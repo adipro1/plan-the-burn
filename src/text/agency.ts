@@ -288,6 +288,8 @@ export const agencyText = {
   close: 'Close',
   back: 'Back',
   goOn: 'Go on',
+  /** Beside the bar of a wait. */
+  readyOn: (day: string, flies: boolean) => `${flies ? 'Flies' : 'Ready'} on ${day}`,
   run: 'Let time run',
   look: 'Take a look',
   more: 'More',

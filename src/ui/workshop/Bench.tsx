@@ -18,7 +18,7 @@ import { play } from '../agency/effects.ts';
 import { craftName } from '../agency/names.ts';
 import { useCompany } from '../agency/parts.tsx';
 import { Lever } from './Lever.tsx';
-import { Dial, Says, Sign } from './pieces.tsx';
+import { Dial, POOR_CHANCE, Says, Sign } from './pieces.tsx';
 import { Corner, Label, usePatchOnCrate } from './WorkshopScreen.tsx';
 
 const text = workshopText.bench;
@@ -110,9 +110,16 @@ export function Bench({ stage, craft }: { stage: LandStage; craft: Craft }) {
   const costs = launchOffer(company, craft);
   const total = costs.launch + costs.control + (insured ? costs.insurance : 0);
   const risk = (how: TestStrength) => testRisk(company, craft, test, how);
+  // A poor chance and a test that could still find out why: then the test is the golden thing.
+  const canTest = tests.filter((one) => {
+    const terms = isOpen(one) ? testOffer(company, craft, one) : 'done';
+    return typeof terms !== 'string' && terms.price <= company.money;
+  });
+  const advised = (low + high) / 2 < POOR_CHANCE && canTest.length > 0;
   const surprise = troubleChance(company, craft);
   const send = useMemo(() => launch(craft.id, { insured }), [craft.id, insured]);
   const answer = act(company, send);
+  const Send = advised ? SideButton : MainButton;
   const repairing = craft.stage === 'testing';
   const left = Math.max(1, (craft.until ?? company.day) - company.day);
   const paid = typeof offer !== 'string' && offer.price <= company.money;
@@ -160,6 +167,9 @@ export function Bench({ stage, craft }: { stage: LandStage; craft: Craft }) {
                   role="tab"
                   aria-selected={one === test}
                   disabled={mess}
+                  data-gold={
+                    (advised && one === canTest[0] && !canTest.includes(test)) || undefined
+                  }
                   onClick={() => setTest(one)}
                 >
                   <span>{text.tests[one]}</span>
@@ -196,7 +206,14 @@ export function Bench({ stage, craft }: { stage: LandStage; craft: Craft }) {
                     </span>
                   )}
                 </p>
-                <Lever key={test} stage={stage} test={test} disabled={!paid || mess} onDone={run} />
+                <Lever
+                  key={test}
+                  stage={stage}
+                  test={test}
+                  gold={advised && canTest.includes(test)}
+                  disabled={!paid || mess}
+                  onDone={run}
+                />
                 <p className="text-sm text-muted">
                   {!paid && typeof offer !== 'string'
                     ? text.tooDear(price(offer.price))
@@ -235,9 +252,9 @@ export function Bench({ stage, craft }: { stage: LandStage; craft: Craft }) {
                     </span>
                   </span>
                 </label>
-                <MainButton disabled={!answer.ok} onClick={() => doIt(send) && open(null)}>
+                <Send disabled={!answer.ok} onClick={() => doIt(send) && open(null)}>
                   {text.launch(price(total))}
-                </MainButton>
+                </Send>
               </>
             )}
           </div>

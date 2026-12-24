@@ -14,7 +14,8 @@ import type { Company } from '../../game/company/state.ts';
 import { doIt, open } from '../../state/agencyStore.ts';
 import { agencyText, missionText, technologyText } from '../../text/agency.ts';
 import { researchText as words } from '../../text/screens.ts';
-import { pay } from '../format.ts';
+import { missionOfReport } from '../../game/company/records.ts';
+import { pay, percent } from '../format.ts';
 import { MainButton } from '../MainButton.tsx';
 import { Sign } from '../workshop/pieces.tsx';
 import { Patch, patchOf } from './Patch.tsx';
@@ -101,6 +102,9 @@ function Idea({
   const days = Math.ceil((info.work * (1 - done)) / (4 * strength(company, 'research')));
   const picture = info.unlocks.map((one) => pictures.get(one)).find((one) => one !== undefined);
   const jobs = jobsWith(key);
+  const fromFlight = company.reports.some((report) =>
+    info.helpedBy.includes(missionOfReport(company, report)),
+  );
   const start = () => doIt(startResearch(key)) && open(null);
   return (
     <li className="idea" data-state={known ? 'known' : running ? 'running' : 'open'}>
@@ -128,6 +132,9 @@ function Idea({
                 ? words.few(info.scientists)
                 : words.asks(info.scientists, days, pay(info.monthly))}
         </p>
+        {!known && done > 0 && fromFlight && (
+          <p className="idea-start">{words.begun(percent(Math.round(done * 100) / 100))}</p>
+        )}
         {jobs.length > 0 && (
           <p className="idea-jobs">
             <span>{words.opens}</span>

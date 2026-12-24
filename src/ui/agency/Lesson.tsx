@@ -66,8 +66,6 @@ export function Steps({ step }: { step: LessonStep }) {
 
 function Task({ step, company }: { step: LessonStep; company: Company }) {
   const [craft] = company.crafts.filter((one) => one.stage !== 'gone');
-  const left = (until: number | null | undefined) =>
-    Math.max(0, (until ?? company.day) - company.day);
   switch (step) {
     case 'hall':
       return (
@@ -79,7 +77,7 @@ function Task({ step, company }: { step: LessonStep; company: Company }) {
       );
     case 'works': {
       const works = company.buildings.find((one) => one.kind === 'hall')?.works;
-      return <Wait name={text.works} left={left(works?.ready)} />;
+      return <Wait name={text.works} until={works?.ready ?? company.day} />;
     }
     case 'job': {
       const offer = openOffers(company).find((one) => one.mission === FIRST_MISSION);
@@ -121,7 +119,7 @@ function Task({ step, company }: { step: LessonStep; company: Company }) {
         craft?.stage === 'parts' || !leader
           ? text.parts
           : text.assembly(leaderName(leader).split(' ')[0] ?? '');
-      return <Wait name={name} left={left(craft?.until)} />;
+      return <Wait name={name} until={craft?.until ?? company.day} />;
     }
     case 'send': {
       if (!craft) return null;
@@ -135,7 +133,7 @@ function Task({ step, company }: { step: LessonStep; company: Company }) {
       );
     }
     case 'rocket':
-      return <Wait name={text.rocket} left={left(craft?.until)} />;
+      return <Wait name={text.rocket} until={craft?.until ?? company.day} />;
   }
 }
 
@@ -155,10 +153,10 @@ function Ask({
   );
 }
 
-function Wait({ name, left }: { name: string; left: number }) {
+function Wait({ name, until }: { name: string; until: number }) {
   return (
     <Talk title={name}>
-      <WorkBar name={name} left={left} />
+      <WorkBar name={name} until={until} />
     </Talk>
   );
 }

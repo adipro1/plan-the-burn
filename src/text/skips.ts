@@ -1,10 +1,10 @@
 /** The button that skips time, and what stands in for an advertisement. */
 export const skipText = {
-  skip: 'Skip ahead',
+  skip: (days: number) => `Skip ${String(days)} days`,
   running: 'Skipping',
-  about: 'Goes to the next thing that happens. Every flight brings a skip back.',
+  about: 'Every flight brings a skip back.',
   left: (n: number) => (n === 1 ? '1 skip left' : `${String(n)} skips left`),
-  more: (n: number) => `Get ${String(n)} skips`,
+  more: (n: number) => `Watch an ad, ${String(n)} skips`,
   moreAbout: (seconds: number) =>
     `Watch ${String(seconds)} seconds of advertising, or fly: every flight brings a skip back.`,
 } as const;
@@ -14,7 +14,8 @@ export const advertText = {
   about: 'A stand-in for the test version. Nothing is loaded and nobody is tracked.',
   corner: 'Stand-in',
   wait: 'Your skips come at the end.',
-  done: 'Thank you. That was all.',
+  done: (kept: number) =>
+    `Thank you. ${kept === 2 ? 'Two more are' : `${String(kept)} more are`} yours for later.`,
   close: 'Close without skips',
   take: (n: number) => `Take ${String(n)} skips`,
   poster: {
