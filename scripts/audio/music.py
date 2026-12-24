@@ -592,7 +592,12 @@ def still():
     p.play("piano", piano, """r:2 E4+F#4:2~ | r:2 A4:2 | r:2 F#4+B4:2~ | r:4 | r:1 D5:1 C#5:2~ | F#4:4 | r:2 B4:2 | G4:4
               r:2 E4+F#4:2~ | r:1 A4:1 E5:2 | r:2 D5:2 | B4:4 | r:2 F#4:1 G4:1 | D5:4 | r:2 B4:2 | G4:4 | r:2 E4+F#4:2~ | A4:4~""", 0, 0.3, pedal=True, loose=0.02)
     p.play("vibes", vibes, "r:15 D5:1 | r:15 E5:1 | r:15 D5:1 | r:14 E5:2", 0, 0.26, pan=0.3, ring=6)
-    x = p.mix({"piano": (0, 0.5, felt), "left": (-3.5, 0.4, felt), "vibes": (-10, 0.7, dark(2200, -6))}, room=dict(seconds=2.6, size=(16.0, 11.0, 6.0), damp=0.4, seed=29))
+    # So soft that it is noticed only when it stops.
+    violas = Instrument("violas", r, layers=[1], release=1.6, bright=(1700, 4800))
+    cellos = Instrument("cellos", r, layers=[1], release=1.6, bright=(1500, 4400))
+    p.play("strings", cellos, "D3+A3:8 | D3+B3:8 | F#3:8 | D3+B3:4 | E3+B3:4 | D3+A3:8 | D3+B3:8 | E3+B3:8 | E3+G3:8 | D3+A3:12", 0, 0.24, legato=1.12, attack=2.2, pan=0.2, loose=0.05, last=4)
+    p.play("strings", violas, "F#4:8 | F#4:8 | D4:8 | D4:8 | F#4:8 | F#4:8 | D4:8 | D4:8 | E4:12", 0, 0.22, legato=1.12, attack=2.6, pan=-0.2, loose=0.05, last=4)
+    x = p.mix({"strings": (-10, 0.6, lambda x: low_mono(shelf(cut(x, 110, 4200, 1), 2000, -5, True))), "piano": (0, 0.5, felt), "left": (-3.5, 0.4, felt), "vibes": (-10, 0.7, dark(2200, -6))}, room=dict(seconds=2.6, size=(16.0, 11.0, 6.0), damp=0.4, seed=29))
     return finish(cut(x, None, 5200, 1), -22, fade=5)
 
 

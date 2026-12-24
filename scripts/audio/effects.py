@@ -210,7 +210,10 @@ def crackle(seconds, rate=19.0):
         to = (int(at * SR) + np.arange(len(x))) % n
         out[to, 0] += x * (1 - max(0, pan))
         out[to, 1] += x * (1 + min(0, pan))
-    return limit(cut(np.vstack([out, out, out]), 900, 11000, 1) * 2.6, 0)[n : 2 * n]
+    x = cut(np.vstack([out, out, out]), 900, 11000, 1)
+    # The filter evens out what makes a shock wave a shock wave: steep pushes, shallow pulls.
+    x = cut(np.where(x > 0, x, 0.2 * x), 400, None, 1)
+    return limit(x * 2.6, 0)[n : 2 * n]
 
 
 def spread(x, late=0.011):
@@ -224,6 +227,11 @@ def spread_a_little(x, late=0.0007, much=0.35):
     """Two ears a hand apart."""
     n = int(late * SR)
     return np.stack([x[:, 0] + much * np.roll(x[:, 1], n), x[:, 1] + much * np.roll(x[:, 0], n)], 1) / (1 + much)
+
+
+def a_place(x, much=0.45):
+    """A bang from one microphone gets a little width, and stays whole in mono."""
+    return x * (1 - much) + spread(x, 0.007) * much
 
 
 def rattle(names, seconds, beat, shift=0):
@@ -323,11 +331,6 @@ def tame(x, db):
     return x / np.abs(x).max()
 
 
-def rustle(k):
-    """Thin foil in a hand."""
-    return tame(clip("household-plastic-01", 0.02 + 0.05 * k, 0.6, lo=900, hi=7000, first=0.05, last=0.25, onset=False), 8) * 0.55
-
-
 def bell_note(_, db):
     return clip("318687", lo=1500, hi=9000, db=db, last=0.5)
 
@@ -337,8 +340,8 @@ def workshop_sounds():
     k = "kenney-impact-impact-"
     # Taking a part from its tray, and letting it lock in, by what it is made of.
     s["grab-metal"] = (-30, [hall(end(clip(n, hi=6500), 0.3, 0.2), 0.08) for n in ("equipment-handcuffs-metal-open-01", "metal-metal-interaction-1", "hardware-metal-hit-03")])
-    s["grab-panel"] = (-31, [hall(end(tame(clip(n, hi=7000, first=f), d), 0.35, 0.2), 0.08) for n, d, f in (("household-plastic-02", 0, 0.002), ("household-plastic-05", 0, 0.002), ("household-plastic-09", 9, 0.006))])
-    s["grab-foil"] = (-31, [hall(end(mix((0, tame(clip(n, lo=300, hi=h, first=f), d)), (0.03, rustle(k))), 0.5, 0.25), 0.08) for k, (n, d, f, h) in enumerate((("equipment-plastic-bag-pickup-01", 9, 0.02, 6500), ("equipment-plastic-bag-pickup-02", 9, 0.02, 6500), ("household-plastic-01", 3, 0.004, 9000)))])
+    s["grab-panel"] = (-31, [hall(end(clip(n, hi=7000, semis=t), 0.35, 0.2), 0.08) for n, t in (("household-plastic-02", 0), ("household-plastic-05", 0), ("household-plastic-11", -4))])
+    s["grab-foil"] = (-31, [hall(end(tame(clip(n, lo=300, hi=7500, first=0.012), 3), 0.5, 0.25), 0.08) for n in ("household-plastic-20", "household-plastic-04", "household-plastic-01")])
     bolts = lambda j: [(0.09 + i * 0.062 + rng.normal(0, 0.006), end(clip("hardware-tools-0" + str(1 + (i + j) % 3), lo=700, hi=8000, db=-15 - i, semis=-3 + rng.uniform(-1, 1)), 0.09, 0.05)) for i in range(3)]
     s["snap-metal"] = (-22, [hall(mix((0, clip(a, hi=6000, last=0.12)), (0.002, clip(f"{k}plate-heavy-00{j}", hi=1200, db=-4)), *bolts(j))) for j, a in ((1, "equipment-handcuffs-metal-lock-01"), (3, "equipment-handcuffs-metal-lock-02"), (4, "metal-metal-interaction-2"))])
     s["snap-panel"] = (-23, [hall(mix((0, clip(f"{k}plate-light-00{j}", hi=5000, last=0.15)), (0.03, clip(f"kenney-ui-switch-{n}", hi=6000, db=-5)), *bolts(j))) for j, n in ((0, 15), (2, 16), (3, 18))])
@@ -355,7 +358,7 @@ def workshop_sounds():
     fire = even(cut(raw("395883")[: int(12.5 * SR)], 90, 3200, 1))
     n = min(len(pump), len(fire))
     s["heat"] = (-27, [("loop", loop(spread(0.5 * pump[:n] / np.std(pump) + fire[:n] / np.std(fire)), 9.0))])
-    s["ping"] = (-33, [hall(end(clip(n, lo=lo, hi=hi, semis=t), 0.3, 0.2), 0.25) for n, lo, hi, t in (("workshop-workshop-dull-ping", 500, 7000, -7), ("workshop-workshop-metal-drop-2", 350, 4000, -12), ("workshop-workshop-ping", 350, 4000, -12), ("workshop-workshop-clink-3", 500, 7000, -7))])
+    s["ping"] = (-33, [hall(end(clip(n, lo=lo, hi=hi, semis=t), 0.3, 0.2), 0.25) for n, lo, hi, t in (("workshop-workshop-dull-ping", 500, 7000, -7), ("hardware-metal-hit-02", 350, 4000, -9), ("metal-metal-interaction-1", 350, 4000, -9), ("workshop-workshop-clink-3", 500, 7000, -7))])
     # Something gives way: the crack, the sheet, and small things that run over the floor.
     cracks = (("break-breaking-02", "hardware-metal-sheet-03", "break-metal-falling-01"), ("break-misc-03", "hardware-metal-sheet-06", "hardware-metal-falling-02"), ("break-hit-03", "hardware-metal-slam-01", "break-metal-falling-02"), ("hardware-misc-11", "hardware-metal-sheet-02", "hardware-metal-falling-01"))
     s["crack"] = (-17, [hall(mix((0, clip(a, hi=7500)), (0.015, clip(b, hi=5000, db=-3)), (0.0, clip(f"{k}plate-heavy-004", hi=500, db=-4)), (0.38, clip(c, lo=200, hi=8500, db=-9, last=0.2))), 0.2) for a, b, c in cracks])
@@ -431,7 +434,7 @@ def launch_sounds():
     s["valves"] = (-27, [open_air(mix((0, clip("equipment-compressed-air-spray-02", lo=300, semis=-5, last=0.8)), (0.5, clip("395042", 0, 0.6, hi=3000, db=-12))), 5000, 0.12, 1.0)])
     s["ignite"] = (-14, [mix((0, fades(cut(clip("392997", hi=5000, semis=-5, last=1.2), 28, None), 0.05, 1.4)), (0.02, clip("343452", lo=26, db=-2, semis=-3, last=0.8)), (0.1, fades(roar[: int(2.6 * SR)] / np.abs(roar).max(), 0.5, 1.2) * 0.8), (0.3, fades(crackle(2.2, 20), 0.6, 1.2) * 0.5))])
     # Close, from the hull: the bang, the tanks, the pieces.
-    s["blast"] = (-10, [spread_a_little(mix((0, clip(a, lo=26, semis=-4, last=0.8)), (0.01, clip("343452", lo=24, db=-1, semis=-5, last=0.9)), (0.12, clip(b, lo=30, semis=-3, db=-5, last=1.0)), (1.5, clip("367622", 2.4, 5.0, lo=200, hi=6000, semis=-4, db=-13, last=0.8))), 0.0045, 0.3) for a, b in (("268557", "353928"), ("268556", "265623"))])
+    s["blast"] = (-10, [a_place(mix((0, clip(a, lo=26, semis=-4, last=0.8)), (0.01, clip("343452", lo=24, db=-1, semis=-5, last=0.9)), (0.12, clip(b, lo=30, semis=-3, db=-5, last=1.0)), (1.5, clip("367622", 2.4, 5.0, lo=200, hi=6000, semis=-4, db=-13, last=0.8)))) for a, b in (("268557", "353928"), ("268556", "265623"))])
     s["blast-slow"] = (-14, [cut(mix((0, clip("268557", lo=22, hi=1400, semis=-14, last=2.0, first=0.03)), (0.02, clip("394959", 0.5, 9, lo=22, hi=700, semis=-7, db=-3, last=3.0))), 22, 1800, 1)])
     s["blast-far"] = (-16, [open_air(mix((0, clip("132861", lo=24, last=1.5)), (0.05, clip("264031", lo=26, hi=700, semis=-3, db=-3, last=1.5)), (0.5, clip("394959", 0.5, 8, lo=26, hi=500, db=-8, semis=-4, last=2.5))), 700, 0.25, 3.0)])
     s["parting"] = (-24, [cut(mix((0, clip("props-metal-07", hi=900, semis=-7)), (0.02, clip("kenney-impact-impact-plate-heavy-004", hi=700, semis=-5)), (0.05, clip("equipment-compressed-air-spray-01", lo=200, hi=1500, db=-10, semis=-5))), 40, 1100, 1)])

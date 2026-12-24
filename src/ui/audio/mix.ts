@@ -133,7 +133,7 @@ export const isNight = (hour: number): boolean => hour < 6 || hour >= 19;
 /** Surf, insects and birds are almost nothing. They come and go, and the night is quieter. */
 export function around(hour: number, scene: Scene): { surf: number; crickets: number } {
   // The window of the office is open while the papers are read.
-  if (scene === 'after') return { surf: 0.05, crickets: 0 };
+  if (scene === 'after') return { surf: 0.1, crickets: 0 };
   const outside = scene === 'day' || scene === 'night' || scene === 'party' || scene === 'title';
   if (!outside) return { surf: 0, crickets: 0 };
   const night = isNight(hour);
@@ -178,8 +178,8 @@ export function engines(
   else if (t < boosterCutoff) near = power(t) * (0.06 + 0.5 * Math.sqrt(Math.max(0, air)));
   const space = t >= 33 ? air : 1;
   return {
-    roar: near * 0.74,
-    crackle: near * 1.35 * space + far * 0.18,
+    roar: near * 0.8,
+    crackle: near * 1.5 * space + far * 0.18,
     flame: near * 0.42,
     deep: near * 0.45 + far * 0.5,
     far: far * 0.95,
