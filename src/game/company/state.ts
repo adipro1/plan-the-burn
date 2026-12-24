@@ -87,6 +87,9 @@ export interface TestResult {
   readonly found: readonly { readonly kind: string; readonly part: string }[];
   /** A good part that was too weak for a hard test. */
   readonly broke: string | null;
+  /** M that the new parts have cost, and which parts are new. Older saves have neither. */
+  readonly bill?: number;
+  readonly replaced?: readonly string[];
 }
 /** A fault that a craft could have. This is what the player's estimate is made of. */
 export interface Risk {
@@ -198,6 +201,8 @@ export interface FlightReport {
   readonly mission?: string;
   /** Every part of it was second-hand. */
   readonly scrap?: boolean;
+  /** It was lost, and nobody had tested it. The clients have heard of that. */
+  readonly untested?: boolean;
   /** The fault that decided it, if one did. */
   readonly fault: Fault | null;
   /** The test that would have found it. */
@@ -255,7 +260,8 @@ export type MoneyKind =
   | 'land'
   | 'operations'
   | 'extras'
-  | 'goals';
+  | 'goals'
+  | 'tax';
 export interface Booking {
   readonly day: number;
   readonly kind: MoneyKind;

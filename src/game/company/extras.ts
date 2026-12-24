@@ -4,7 +4,7 @@ import { book } from './engine.ts';
 import type { Change } from './engine.ts';
 import type { Company } from './state.ts';
 
-export const owns = (company: Company, key: ExtraKey): boolean =>
+export const owns = (company: Pick<Company, 'extras'>, key: ExtraKey): boolean =>
   company.extras?.includes(key) ?? false;
 
 /** What the agency could buy now, and what it has already. */

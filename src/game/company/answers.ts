@@ -4,6 +4,8 @@ import { PARTS } from '../../data/company/parts.ts';
 import type { PartFunction } from '../../data/company/parts.ts';
 import { needsOf, works } from './design.ts';
 import type { Needs, Plan } from './design.ts';
+import { TWISTS } from '../../data/company/twists.ts';
+import { roll } from './engine.ts';
 import { cannotBuy } from './shop.ts';
 import type { Company, Draft } from './state.ts';
 
@@ -143,22 +145,67 @@ export function freshTwists(
   names: readonly string[],
   with_: readonly string[] = [],
 ): string[] {
-  const lately = company.crafts
-    .filter(({ stage }) => stage === 'gone' || stage === 'waiting')
-    .slice(-3)
-    .flatMap(({ design }) => company.designs.find((one) => one.id === design) ?? []);
   const possible = names.filter((name) => {
     const needs = needsOf(mission, [...with_, name]);
     return !with_.includes(name) && ways(company, needs, 2) >= 2;
   });
   const last = company.contracts.flatMap((one) => one.twists ?? []).slice(-8);
-  const breaks = possible.filter((name) => {
-    const needs = needsOf(mission, [...with_, name]);
-    return !lately.some((design) => works(design, needs, company));
-  });
+  const breaks = possible.filter((name) => !madeEasy(company, mission, [...with_, name]));
   const unused = breaks.filter((name) => !last.includes(name));
   if (unused.length > 0) return unused;
   return breaks.length > 0 ? breaks : possible;
+}
+
+/** Whether something that was built lately, or the place to start from, does a job as it is. */
+export function madeEasy(company: Company, mission: string, twists?: readonly string[]): boolean {
+  const lately = company.crafts
+    .slice(-3)
+    .flatMap(({ design }) => company.designs.find((one) => one.id === design) ?? []);
+  return (findMission(mission).legs ?? [null]).some((_, leg) => {
+    const needs = needsOf(mission, twists, leg);
+    const start = startingPoint(company, mission, needs);
+    return [...lately, ...(start ? [start] : [])].some((plan) => works(plan, needs, company));
+  });
+}
+
+/** Which wishes of small clients fit to a job of any kind. */
+function namesFor(mission: string): string[] {
+  const { equipment, cargo } = findMission(mission);
+  const [, small = ''] = mission.split('-');
+  const job = mission.startsWith('small-')
+    ? small
+    : equipment.includes('camera')
+      ? 'photo'
+      : equipment.includes('receiver')
+        ? 'signal'
+        : cargo
+          ? 'load'
+          : 'message';
+  return Object.keys(TWISTS[job] ?? {}).map((name) => `${job}-${name}`);
+}
+
+/** One more wish for a job that the last satellite could do as it is, and none for any other. */
+export function extraTwist(
+  company: Company,
+  mission: string,
+  with_: readonly string[] = [],
+): string[] {
+  if (company.crafts.length === 0 || findMission(mission).legs) return [...with_];
+  if (!madeEasy(company, mission, with_)) return [...with_];
+  const breaks = (name: string) => !madeEasy(company, mission, [...with_, name]);
+  const fresh = freshTwists(company, mission, namesFor(mission), with_).filter(breaks);
+  // Where the job is a narrow one already, a wish with a single good answer has to do.
+  const names =
+    fresh.length > 0
+      ? fresh
+      : namesFor(mission).filter(
+          (name) =>
+            !with_.includes(name) &&
+            breaks(name) &&
+            ways(company, needsOf(mission, [...with_, name]), 1) > 0,
+        );
+  const name = names[Math.floor(roll(company) * names.length)];
+  return name === undefined ? [...with_] : [...with_, name];
 }
 
 const kindsOf = (plan: Plan) => Object.values(plan.parts).map((key) => PARTS[key]?.function);

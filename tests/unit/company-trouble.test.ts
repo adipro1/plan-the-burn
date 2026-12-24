@@ -109,9 +109,9 @@ describe('trouble on the way', () => {
     expect(often('standard')).toBeGreaterThan(often('premium') + 0.04);
     expect(often('budget')).toBeGreaterThan(often('standard') + 0.04);
     expect(often('surplus')).toBeGreaterThan(often('budget') + 0.03);
-    expect(often('surplus')).toBeLessThan(0.8);
+    expect(often('surplus')).toBeLessThan(0.95);
     // Whoever tests sleeps better.
-    expect(often('standard', ['shaking', 'vacuum'])).toBeLessThan(often('standard') - 0.05);
+    expect(often('standard', ['shaking', 'vacuum'])).toBeLessThan(often('standard') - 0.2);
   });
 
   it('is only ever about something that is on board', () => {

@@ -45,7 +45,7 @@ describe('when money is short', () => {
     const { launch: price, control } = launchOffer(poor, craft);
     const paid = (one: Company) => one.contracts.find(({ id }) => id === craft.contract)!.paid;
     expect(after.money).toBeGreaterThanOrEqual(0);
-    expect(after.money).toBeLessThan(0.02);
+    expect(after.money).toBeLessThan(0.1001);
     // Nothing is a present. The same money is missing after the flight.
     expect(paid(after) - paid(poor)).toBeCloseTo(price + control - 0.1, 1);
   });

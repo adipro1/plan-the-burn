@@ -162,7 +162,9 @@ describe('signing', () => {
   it('pays 30% at once', () => {
     const state = company();
     const contract = signed(state, 'university-radio');
-    expect(state.money).toBeCloseTo(12 + 0.3 * contract.pay);
+    // Everything that a client pays is a whole number of tenths.
+    expect(contract.paid).toBe(Math.round(3 * contract.pay) / 10);
+    expect(state.money).toBeCloseTo(12 + contract.paid);
     expect(contract.deadline).toBe(contract.days);
     expect(sign(contract.id)(state)).toBe('offer-gone');
   });
@@ -213,7 +215,7 @@ describe('the pay after a flight', () => {
     const { state, contract, share, paid, id } = flown('success');
     expect(share).toBeCloseTo(1);
     expect(state.money).toBeCloseTo(12 + (contract?.pay ?? 0));
-    expect(paid).toBeCloseTo(0.7 * (contract?.pay ?? 0));
+    expect(Math.abs(paid - 0.7 * (contract?.pay ?? 0))).toBeLessThan(0.0501);
     expect(contract?.stage).toBe('done');
     expect(state.achieved).toEqual(['university-radio']);
     expect(settle(state, id, 'success')).toBe(0);
@@ -222,9 +224,9 @@ describe('the pay after a flight', () => {
   it('is a third to two thirds of the rest after a partial success', () => {
     const shares = Array.from({ length: 40 }, (_, i) => flown('partial', 10, i * 977).share);
     // The advance of 30% stays, and the client pays a part of the other 70%.
-    expect(Math.min(...shares)).toBeGreaterThanOrEqual(0.3 + 0.7 * 0.35 - 1e-9);
-    expect(Math.max(...shares)).toBeLessThanOrEqual(0.3 + 0.7 * 0.65 + 1e-9);
-    expect(new Set(shares).size).toBeGreaterThan(10);
+    expect(Math.min(...shares)).toBeGreaterThanOrEqual(0.3 + 0.7 * 0.35 - 0.012);
+    expect(Math.max(...shares)).toBeLessThanOrEqual(0.3 + 0.7 * 0.65 + 0.012);
+    expect(new Set(shares).size).toBeGreaterThan(8);
     expect(flown('partial').state.achieved).toEqual([]);
   });
 
@@ -232,7 +234,7 @@ describe('the pay after a flight', () => {
     const { state, contract, paid } = flown('lost');
     expect(paid).toBe(0);
     expect(contract?.stage).toBe('failed');
-    expect(state.money).toBeCloseTo(12 + 0.3 * (contract?.pay ?? 0));
+    expect(Math.abs(state.money - 12 - 0.3 * (contract?.pay ?? 0))).toBeLessThan(0.0501);
   });
 
   it('falls in steps after the deadline, but the job can still be done', () => {

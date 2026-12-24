@@ -20,10 +20,10 @@ const SEEN_COMING = 0.85;
 /** Without a fault of the satellite: trouble with the rented rocket. */
 const ROCKET_TROUBLE = 0.15;
 /**
- * Chance of trouble that may be nothing: a little always, more with every part that could be bad,
- * and less with every test.
+ * Chance of trouble that may be nothing: a little always, more with every part that could be bad.
+ * Without a test nearly every flight asks a question, and every test makes the next one calmer.
  */
-const SCARE = { least: 0.14, each: 0.13, most: 0.5, tested: 0.85 } as const;
+const SCARE = { least: 0.34, each: 0.14, most: 0.78, tested: 0.6 } as const;
 /** How far the luck of the day moves a chance, both ways. */
 const LUCK = 0.05;
 /** What people in mission control, a passed test and a solved case add to a chance. */
@@ -150,6 +150,12 @@ const scareOf = (craft: Craft, board: readonly Suspect[]): number =>
       SCARE.tested ** craft.tests.length *
       (craft.care ?? 1),
   );
+
+/** Chance that somebody has to decide something on the way. */
+export function troubleChance(company: Company, craft: Craft): number {
+  if (company.reports.length === 0) return 0;
+  return Math.min(1, ROCKET_TROUBLE + scareOf(craft, onBoard(company, craft)));
+}
 
 /** Share of all trouble with the rocket, and of all scares, that a sensible crew does not solve. */
 const UNSOLVED = { rocket: 0.3, scare: 0.12 } as const;

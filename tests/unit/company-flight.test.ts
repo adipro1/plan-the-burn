@@ -34,6 +34,7 @@ vi.mock('../../src/game/company/contracts.ts', () => ({
   stakeOf: () => 0,
   clientLends: (state: Company, _: number, price: number) => (state.money >= price ? 0 : null),
   borrow: () => undefined,
+  rethinkOffers: () => undefined,
 }));
 vi.mock('../../src/game/company/research.ts', () => ({
   useData: calls.useData,

@@ -5,9 +5,9 @@ import type { FaultInfo } from '../../data/company/faults.ts';
 import { findMission } from '../../data/company/missions.ts';
 import { PARTS } from '../../data/company/parts.ts';
 import type { PartFunction } from '../../data/company/parts.ts';
-import { findDesign, needsFor, works } from './design.ts';
+import { findDesign, needsFor, sameDesign, works } from './design.ts';
 import type { Plan } from './design.ts';
-import { borrow, clientLends, legOf, progress } from './contracts.ts';
+import { borrow, clientLends, legOf, progress, rethinkOffers } from './contracts.ts';
 import { book, newId, roll, schedule, tell } from './engine.ts';
 import type { Change, Handlers, Refusal } from './engine.ts';
 import { owns } from './extras.ts';
@@ -54,6 +54,8 @@ export const HARD = {
   /** Days and share of the normal price for a new one. */
   days: 5,
   price: 0.5,
+  /** M that new parts cost at the most after one test, whatever has come loose. */
+  most: 0.6,
 } as const;
 
 /** Factor on hidden faults for a design that has flown. */
@@ -140,6 +142,7 @@ export function startCraft(
       cost: cents(items.reduce((sum, item) => sum + item.paid, 0)),
     });
     partsArrived(company, id);
+    rethinkOffers(company);
     return null;
   };
 }
@@ -202,9 +205,18 @@ export function partsArrived(company: Company, craftId: number): void {
   );
 }
 
-/** Starts the oldest craft that has all its parts, as long as a hall is free. */
+/** Day by which a craft should have flown. */
+const dueOf = (company: Company, craft: Craft): number =>
+  company.contracts.find((one) => one.id === craft.contract)?.deadline ?? Infinity;
+
+/** Whoever came first goes first if both have the same day, or none. */
+const sooner = (a: number, b: number): number => (a === b ? 0 : a < b ? -1 : 1);
+
+/** Starts the craft with the nearest deadline that has all its parts, as long as a hall is free. */
 function beginAssembly(company: Company): void {
-  const ready = company.crafts.filter((c) => c.stage === 'parts' && hasAllParts(company, c));
+  const ready = company.crafts
+    .filter((c) => c.stage === 'parts' && hasAllParts(company, c))
+    .toSorted((a, b) => sooner(dueOf(company, a), dueOf(company, b)));
   const places = levelOf(company, 'hall') === 0 ? 0 : Math.max(1, hallCount(company));
   const busy = company.crafts.filter((craft) => craft.stage === 'assembly').length;
   const free = Math.max(0, places - busy);
@@ -228,10 +240,57 @@ const hallCount = (company: Company) =>
 /** Whole days that the team needs for a craft if it starts now. */
 export function assemblyDays(company: Company, craft: Craft): number {
   const design = findDesign(company, craft.design);
-  if (!design) return 1;
+  return design ? buildDays(company, design) : 1;
+}
+
+/** The same for a plan that nobody has ordered yet. */
+export function buildDays(company: Company, design: Plan): number {
+  const flown = company.designs.some((one) => one.flown > 0 && sameDesign(one, design));
   const work = (BODIES[design.body]?.work ?? 0) + Object.keys(design.parts).length * DAYS_PER_PART;
-  const news = design.flown > 0 ? 0 : DAYS_NEW_DESIGN;
+  const news = flown ? 0 : DAYS_NEW_DESIGN;
   return Math.ceil(work / pace(company, 'assembly') + news / pace(company, 'engineering'));
+}
+
+/**
+ * Day on which a satellite that is ordered today comes out of the hall, if nothing is delayed. What
+ * is in the making already keeps the hall busy, and the nearest deadline goes first.
+ */
+export function readyDay(
+  company: Company,
+  plan: Plan,
+  deliveryDays: number,
+  deadline: number | null,
+): number {
+  const { day, crafts } = company;
+  const halls = Array.from({ length: Math.max(1, hallCount(company)) }, () => day);
+  const inHall = crafts.filter(({ stage }) => stage === 'assembly');
+  inHall.forEach(({ until }, i) => (halls[i % halls.length] = Math.max(day, until ?? day)));
+  let queue = [
+    ...crafts
+      .filter(({ stage }) => stage === 'parts')
+      .map((craft) => ({
+        own: false,
+        from: craft.until ?? day,
+        due: dueOf(company, craft),
+        days: assemblyDays(company, craft),
+      })),
+    {
+      own: true,
+      from: day + deliveryDays,
+      due: deadline ?? Infinity,
+      days: buildDays(company, plan),
+    },
+  ];
+  while (queue.length > 0) {
+    const free = halls.indexOf(Math.min(...halls));
+    const now = Math.max(halls[free] ?? day, Math.min(...queue.map(({ from }) => from)));
+    const [next] = queue.filter(({ from }) => from <= now).toSorted((a, b) => sooner(a.due, b.due));
+    if (!next) break;
+    if (next.own) return now + next.days;
+    halls[free] = now + next.days;
+    queue = queue.filter((one) => one !== next);
+  }
+  return day;
 }
 
 const pace = (company: Company, team: TeamName) =>
@@ -305,15 +364,24 @@ function shake(company: Company, craft: Craft, test: TestKind, how: TestStrength
   craft.tests.push(test);
   if (how === 'hard') craft.hard = [...(craft.hard ?? []), test];
   const found: { kind: string; part: string }[] = [];
+  const before = company.money;
   const items = itemsOf(company, craft);
+  const replaced = new Set<string>();
+  const left = () => HARD.most - (before - company.money);
   for (const fault of craft.faults) {
     if (fault.found || FAULTS[fault.kind]?.test !== test || roll(company) >= finds(craft, test))
       continue;
     fault.found = true;
     found.push({ kind: fault.kind, part: fault.part });
-    // Nobody repairs junk. A new one is bought at half price, as far as there is money.
-    if (items.find(({ part }) => part === fault.part)?.supplier === 'surplus')
-      replace(company, craft, fault.part);
+    // Nobody repairs junk. A new one is bought at half price, as far as there is money. One new
+    // part is enough, however many things were wrong with the old one.
+    if (
+      !replaced.has(fault.part) &&
+      items.find(({ part }) => part === fault.part)?.supplier === 'surplus'
+    ) {
+      replace(company, craft, fault.part, left());
+      replaced.add(fault.part);
+    }
   }
   const broke =
     how === 'hard' && roll(company) < breaks(company, craft)
@@ -321,9 +389,12 @@ function shake(company: Company, craft: Craft, test: TestKind, how: TestStrength
           company,
           craft,
           found.map(({ part }) => part),
+          left(),
         )
       : null;
-  craft.lastTest = { test, strength: how, found, broke };
+  if (broke !== null) replaced.add(broke);
+  const bill = cents(before - company.money);
+  craft.lastTest = { test, strength: how, found, broke, bill, replaced: [...replaced] };
   return broke;
 }
 
@@ -336,19 +407,49 @@ export const breaks = (company: Company, craft: Craft): number =>
   );
 
 /** A part that was fine did not stand the test. A new one costs a little. */
-function breakOne(company: Company, craft: Craft, spared: readonly string[]): string | null {
+function breakOne(
+  company: Company,
+  craft: Craft,
+  spared: readonly string[],
+  most: number,
+): string | null {
   const parts = itemsOf(company, craft)
     .map((item) => item.part)
     .filter((part) => PARTS[part] !== undefined && !spared.includes(part));
   const broke = parts[Math.floor(roll(company) * parts.length)];
   if (broke === undefined) return null;
-  replace(company, craft, broke);
+  replace(company, craft, broke, most);
   return broke;
 }
 
+/** M for a new part after a test. */
+const newOne = (part: string): number => cents(priceOf(part, 'standard') * HARD.price);
+
+/** M that a test can cost on top of its price at the most, for new parts. The player is told before. */
+export function testRisk(
+  company: Company,
+  craft: Craft,
+  test: TestKind,
+  how: TestStrength,
+): number {
+  const items = itemsOf(company, craft);
+  const functions = new Set(items.map(({ part }) => PARTS[part]?.function));
+  const old = items.filter(
+    ({ part, supplier }) =>
+      supplier === 'surplus' &&
+      sources(part, functions).some(({ place, faults }) =>
+        Object.values(FAULTS).some((one) => faults > 0 && one.in === place && one.test === test),
+      ),
+  );
+  const good = items.filter((item) => PARTS[item.part] !== undefined && !old.includes(item));
+  const sum = old.reduce((all, { part }) => all + newOne(part), 0);
+  const dearest = how === 'hard' ? Math.max(0, ...good.map(({ part }) => newOne(part))) : 0;
+  return cents(Math.min(HARD.most, sum + dearest));
+}
+
 /** The spare part is on credit if the last money went into the test, so nobody gets stuck here. */
-function replace(company: Company, craft: Craft, part: string): void {
-  const price = Math.min(company.money, cents(priceOf(part, 'standard') * HARD.price));
+function replace(company: Company, craft: Craft, part: string, most: number): void {
+  const price = Math.max(0, Math.min(company.money, most, newOne(part)));
   book(company, 'tests', -price);
   craft.cost = cents(craft.cost + price);
 }
