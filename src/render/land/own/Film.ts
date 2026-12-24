@@ -646,7 +646,11 @@ export class Film {
       set(
         glare,
         'power',
-        power * (0.62 - 0.5 * Math.min(1, thin * 1.25)) * (0.94 + 0.06 * Math.sin(time * 47)),
+        power *
+          (0.62 - 0.5 * Math.min(1, thin * 1.25)) *
+          (0.94 + 0.06 * Math.sin(time * 47)) *
+          // The long lens from the ground looks straight into the fire.
+          (moment.beat.key === 'wobble' ? 0.45 : 1),
       );
       set(glare, 'size', 7.5 * (this.#pad.wide / 0.6));
       set(glare, 'least', 0.012);

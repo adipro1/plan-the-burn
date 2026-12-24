@@ -452,9 +452,9 @@ export class LandStage {
     return this.#ownLoads;
   }
 
-  #showPad(view: PadView | null): void {
-    this.#padView = view;
-    if (view && !this.#own) void this.#loadOwn();
+  #showPad(pad: PadView | null): void {
+    this.#padView = pad;
+    if (pad && !this.#own) void this.#loadOwn();
     else this.#dressPad();
   }
 

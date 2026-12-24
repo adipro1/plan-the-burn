@@ -45,7 +45,7 @@ function causeOf(report: RocketReport) {
 /** What came of a flight of an own rocket. */
 export function OwnResult({ report, stage }: { report: RocketReport; stage: LandStage }) {
   const { title, good, record } = verdictOf(report);
-  const cause = good ? null : causeOf(report);
+  const cause = good && report.failures.length === 0 ? null : causeOf(report);
   const { highest, pay, job, end } = report;
   useEffect(() => {
     stage.cover(400 * enlarged(), 0);

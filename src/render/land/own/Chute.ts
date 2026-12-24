@@ -99,20 +99,21 @@ export class Chute {
 const ROWS = 7;
 const CORNERS = ROWS * 3 * 6;
 
+const point = (gore: number, side: number, row: number): readonly number[] => {
+  const up = (row / ROWS) * 1.38;
+  const bulge = 1 + 0.07 * Math.sin(side * Math.PI) * Math.cos(up);
+  const a = ((gore + side) / GORES) * Math.PI * 2;
+  const r = Math.cos(up) * RADIUS * bulge;
+  return [
+    Math.sin(a) * r,
+    LINES + Math.sin(up) * RADIUS * 0.82 - 0.16 * Math.sin(side * Math.PI) * (row === 0 ? -1 : 0),
+    Math.cos(a) * r,
+  ];
+};
+
 /** Gores that bulge between their seams, with a hole at the top. */
 function canopy(): BufferGeometry {
   const places: number[] = [];
-  const point = (gore: number, side: number, row: number): readonly number[] => {
-    const up = (row / ROWS) * 1.38;
-    const bulge = 1 + 0.07 * Math.sin(side * Math.PI) * Math.cos(up);
-    const a = ((gore + side) / GORES) * Math.PI * 2;
-    const r = Math.cos(up) * RADIUS * bulge;
-    return [
-      Math.sin(a) * r,
-      LINES + Math.sin(up) * RADIUS * 0.82 - 0.16 * Math.sin(side * Math.PI) * (row === 0 ? -1 : 0),
-      Math.cos(a) * r,
-    ];
-  };
   for (let g = 0; g < GORES; g++)
     for (let row = 0; row < ROWS; row++)
       for (let k = 0; k < 3; k++) {

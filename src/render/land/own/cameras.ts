@@ -115,7 +115,8 @@ export function aimAt(key: BeatKey, camera: PerspectiveCamera, seen: Seen): void
     case 'line':
       // The nose points into the black, and the blue line of the air lies below.
       fly(seen, mix(2.1, 2.9, s), mix(-0.6, -0.95, s), mix(0.06, 0.16, s));
-      LOOK.y += long * 0.06;
+      // It leaves the upper part of the picture to the words.
+      LOOK.y += long * 0.34;
       put(camera, 44);
       return;
     case 'up':
@@ -169,7 +170,8 @@ export function aimAt(key: BeatKey, camera: PerspectiveCamera, seen: Seen): void
         LOOK.copy(middle);
         LOOK.y = Math.max(LOOK.y, foot.y + 2);
       }
-      put(camera, mix(44, 50, s), 0.012 * Math.exp(-left * 3.2), time);
+      const wide = (360 / Math.PI) * Math.atan((33 * big) / EYE.distanceTo(LOOK));
+      put(camera, Math.min(mix(44, 50, s), wide), 0.012 * Math.exp(-left * 3.2), time);
       return;
     case 'again':
       if (at.lengthSq() < 1) fly(seen, 3.4, -0.5, 0.05);

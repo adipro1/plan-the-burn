@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { HEADLAND } from '../../src/data/company/buildings.ts';
 import type { RocketPlan } from '../../src/game/company/rocket/design.ts';
 import { goalOf } from '../../src/game/company/rocket/design.ts';
-import { flightOfReport } from '../../src/game/company/rocket/agency.ts';
 import { bodyOf } from '../../src/game/company/rocket/design.ts';
 import type { BuiltRocket } from '../../src/game/company/rocket/hangar.ts';
 import { hangarOf } from '../../src/game/company/rocket/hangar.ts';
@@ -191,17 +190,37 @@ describe('the film of an own rocket', () => {
       expect(keys(flight).slice(-2)).toEqual(['chute', 'splash']);
   });
 
+  it('lets a rocket that sinks with burning engines fall until it meets the ground', () => {
+    const flight = fly(space, [{ kind: 'engine-stop', stage: 0, after: 12 }]);
+    expect(flight.end).toBe('fell-back');
+    const film = ownFilm(flight);
+    const views = film.beats.map(({ key }) => key);
+    expect(views.slice(-3)).toEqual(['highest', 'impact', 'loss']);
+    expect(views).not.toContain('cutoff');
+    const last = film.beats.at(-1);
+    expect(momentAt(film, flight, goal, last?.start ?? 0).altitude).toBeCloseTo(0, 1);
+    expect(film.lossAt).toBeLessThanOrEqual(flight.time);
+  });
+
+  it('keeps a rocket that is too heavy on its pad', () => {
+    const flight = cases['too heavy'];
+    const film = ownFilm(flight);
+    const { state } = momentAt(film, flight, goal, film.lasts - 1);
+    expect(state.downrange).toBeCloseTo(0, 6);
+    expect(state.altitude).toBeCloseTo(0, 6);
+  });
+
   for (const [name, flight] of Object.entries(cases))
     it(`runs without a gap in the film: ${name}`, () => {
       const film = ownFilm(flight);
-      let start = 0;
+      let begins = 0;
       for (const beat of film.beats) {
-        expect(beat.start).toBeCloseTo(start, 6);
+        expect(beat.start).toBeCloseTo(begins, 6);
         expect(beat.lasts).toBeGreaterThan(0.5);
         expect(beat.to).toBeGreaterThanOrEqual(beat.from);
-        start += beat.lasts;
+        begins += beat.lasts;
       }
-      expect(film.lasts).toBeCloseTo(start, 6);
+      expect(film.lasts).toBeCloseTo(begins, 6);
       expect(film.lasts).toBeLessThan(60);
       let [last, key] = [-Infinity, ''];
       for (let s = 0; s <= film.lasts; s += 0.05) {

@@ -41,7 +41,7 @@ export function useOwn(stage: LandStage | null, company: Company | null, loaded:
   const mode = useLand((s) => s.mode);
   useEffect(() => {
     const { own, company: before } = useAgency.getState();
-    if (loaded && stage && before && own?.step === 'film')
+    if (loaded && stage && before && step === 'film' && own)
       void stage.playOwn(own.report, liveryOf(before));
   }, [stage, loaded, step]);
   useEffect(() => {
