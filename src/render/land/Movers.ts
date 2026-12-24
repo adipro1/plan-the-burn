@@ -426,7 +426,7 @@ export class Movers {
       0,
       1,
     );
-    const opacity = 0.5 * Math.min(1, Math.max(0, (sun.y - 0.02) / 0.1));
+    const opacity = outdoor.shade.value;
     for (const material of this.#shadeMaterials) material.opacity = opacity;
 
     this.#walkers.forEach((w, i) => {

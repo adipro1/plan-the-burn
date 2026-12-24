@@ -163,6 +163,7 @@ export class Puffs {
         uniforms: {
           skyMap: outdoor.sky,
           sunDirection: outdoor.sun,
+          trueSun: outdoor.trueSun,
           hazeAmount: outdoor.haze,
           detailMap: outdoor.detail,
           sheetA: { value: pictures.a },

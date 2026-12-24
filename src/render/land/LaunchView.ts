@@ -362,7 +362,7 @@ export class LaunchView {
     gl.toneMappingExposure = shot.exposure;
 
     if (space) {
-      this.#sunHere.copy(outdoor.sun.value).applyAxisAngle(SOUTH, state.downrange);
+      this.#sunHere.copy(outdoor.trueSun.value).applyAxisAngle(SOUTH, state.downrange);
       camera.updateProjectionMatrix();
       camera.updateMatrixWorld();
       this.planet.draw(gl, camera, state.altitude, state.downrange, this.#sunHere);
@@ -509,7 +509,7 @@ export class LaunchView {
 
   #makeMirror(gl: WebGLRenderer): void {
     const scene = new Scene();
-    const sun = outdoor.sun.value.clone();
+    const sun = outdoor.trueSun.value.clone();
     scene.add(
       new Mesh(
         new SphereGeometry(1, 32, 24),

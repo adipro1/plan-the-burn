@@ -396,7 +396,7 @@ export function setCrowd(now: number, before: number, since: number, left: numbe
 /** Shadows of people grow long and pale in the evening. */
 export function lightPeople(against: number): void {
   shared.against.value = against;
-  shared.shade.value = 0.5 * Math.min(1, Math.max(0, (outdoor.sun.value.y - 0.02) / 0.1));
+  shared.shade.value = outdoor.shade.value;
 }
 
 const UP = new Vector3(0, 1, 0);

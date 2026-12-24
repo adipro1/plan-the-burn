@@ -4,7 +4,7 @@ import { Screen } from './Screen.ts';
 import type { PlotView } from './Site.ts';
 import { NOTHING } from './Life.ts';
 import { World } from './World.ts';
-import { sunAt } from './light.ts';
+import { exposureAt, sunAt } from './light.ts';
 
 type Point = readonly [x: number, y: number, z: number];
 
@@ -55,8 +55,7 @@ export class LandPhotos {
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
     const height = sunAt(hour).y;
-    const day = Math.min(1, Math.max(0, (height + 0.08) / 0.45));
-    gl.toneMappingExposure = (0.5 + 1.8 * (1 - day) ** 2) * dim;
+    gl.toneMappingExposure = exposureAt(height) * dim;
     world.setHour(hour);
     world.setShadowPlace(camera.position.clone().set(...look), reach);
     world.update(gl, time, camera.position);

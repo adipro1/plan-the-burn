@@ -450,6 +450,7 @@ export function createGround(pictures: GroundPictures) {
         skyMap: outdoor.sky,
         detailMap: outdoor.detail,
         sunDirection: outdoor.sun,
+        trueSun: outdoor.trueSun,
         windTime: outdoor.time,
         hazeAmount: outdoor.haze,
         islandMap: { value: pictures.island },

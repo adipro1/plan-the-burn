@@ -20,7 +20,7 @@ import { viewOfAll } from './Placing.ts';
 import { Screen } from './Screen.ts';
 import type { PlotView } from './Site.ts';
 import { World } from './World.ts';
-import { sunAt } from './light.ts';
+import { exposureAt, sunAt } from './light.ts';
 import { Workshop } from '../workshop/Workshop.ts';
 
 interface View {
@@ -645,11 +645,10 @@ export class LandStage {
     camera.updateMatrixWorld();
     // Eyes and cameras open up when it gets dark.
     const height = sunAt(this.#hour, SUN).y;
-    const day = clamp((height + 0.08) / 0.45, 0, 1);
     // For a party the evening stays a little darker, so that fire and lights can shine.
     const darker = this.#party ? DIM[this.#party.kind] : this.#morning ? this.#dim : 0;
     this.#dim += (darker - this.#dim) * (seconds > 0 ? 1 - Math.exp(-seconds * 2) : 0);
-    gl.toneMappingExposure = (0.5 + 1.8 * (1 - day) ** 2) * (1 - this.#dim);
+    gl.toneMappingExposure = exposureAt(height) * (1 - this.#dim);
     this.#world.setHour(this.#hour);
     this.#aimShadows();
     this.#launch.rest(camera);

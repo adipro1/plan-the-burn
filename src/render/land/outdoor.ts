@@ -14,7 +14,16 @@ export const outdoor = {
   detail: { value: null as Texture | null },
   /** What the lamps shine on, seen from above. */
   stain: { value: null as Texture | null },
+  /** Where the light on the land comes from: the Sun, or the Moon at night. */
   sun: { value: new Vector3(0, 1, 0) },
+  /** Where the Sun really is, also below the horizon. The sky and everything in space need it. */
+  trueSun: { value: new Vector3(0, 1, 0) },
+  /** 0 by day, 1 when it is really dark. */
+  night: { value: 0 },
+  /** The share of windows with light behind them. */
+  windows: { value: 0 },
+  /** How dark the flat shadows of people and trucks are. */
+  shade: { value: 0.5 },
   /** How fast far things fade into the air, per metre. */
   haze: { value: 0.000055 },
   /** How bright the lamps are: inside, outside. */
@@ -32,9 +41,10 @@ export const outdoor = {
 export const SKY_LOOKUP = /* glsl */ `
   uniform sampler2D skyMap;
   uniform vec3 sunDirection;
+  uniform vec3 trueSun;
   vec2 skyPlace(vec3 ray) {
     vec2 a = normalize(ray.xz + vec2(1e-5, 0.0));
-    vec2 b = normalize(sunDirection.xz + vec2(1e-5, 0.0));
+    vec2 b = normalize(trueSun.xz + vec2(1e-5, 0.0));
     float turn = acos(clamp(dot(a, b), -1.0, 1.0)) / 3.14159265;
     float up = asin(clamp(ray.y, -1.0, 1.0)) / 1.5707963;
     return vec2(turn, 0.5 + 0.5 * sign(up) * sqrt(abs(up)));
@@ -214,6 +224,7 @@ export function makeOutdoor<T extends Material>(material: T, options: OutdoorOpt
       skyMap: outdoor.sky,
       detailMap: outdoor.detail,
       sunDirection: outdoor.sun,
+      trueSun: outdoor.trueSun,
       hazeAmount: outdoor.haze,
       lampsInside: outdoor.lampsInside,
       lampsOutside: outdoor.lampsOutside,

@@ -21,7 +21,7 @@ import { detail } from './far.ts';
 import { Placing } from './Placing.ts';
 import { type PlotView, Site } from './Site.ts';
 import { Sky } from './Sky.ts';
-import { daylight, sunAt } from './light.ts';
+import { daylight, lightFrom, sunAt } from './light.ts';
 import { loadData, loadModel, loadPicture } from './load.ts';
 import { addGlow, outdoor } from './outdoor.ts';
 
@@ -229,8 +229,23 @@ export class World {
     const now = this.#hour.toFixed(2);
     if (now !== this.#lit) {
       this.#lit = now;
-      sunAt(this.#hour, outdoor.sun.value);
-      const height = outdoor.sun.value.y;
+      const { trueSun, sun } = outdoor;
+      const height = sunAt(this.#hour, trueSun.value).y;
+      BEFORE.copy(sun.value);
+      lightFrom(trueSun.value, sun.value);
+      outdoor.night.value = Math.min(1, Math.max(0, (-0.03 - height) / 0.17));
+      const evening = this.#hour > 12;
+      // Few get up before the Sun, but many still work after it has set.
+      outdoor.windows.value =
+        Math.min(1, Math.max(0, (0.16 - height) / 0.2)) *
+        (evening ? 0.72 - 0.4 * Math.min(1, Math.max(0, (this.#hour - 20) / 3)) : 0.2);
+      outdoor.shade.value =
+        0.5 *
+        Math.min(1, Math.max(0, (sun.value.y - 0.02) / 0.1)) *
+        (height < -0.05 ? 0.6 * outdoor.night.value : 1);
+      // Before sunrise mist lies over the fields.
+      outdoor.haze.value =
+        0.000055 * (1 + (evening ? 0.4 : 3.2) * Math.max(0, 1 - Math.abs(height) / 0.2));
       daylight(height, this.#sun.color, this.#skyColor);
       this.sky.sunColor.copy(this.#sun.color);
       this.#ambient.color.copy(this.#skyColor);
@@ -238,10 +253,15 @@ export class World {
       this.#ambient.groundColor
         .copy(this.#skyColor)
         .multiplyScalar(0.14)
-        .add(BOUNCE.copy(this.#sun.color).multiply(GROUND).multiplyScalar(Math.max(height, 0)));
+        .add(
+          BOUNCE.copy(this.#sun.color)
+            .multiply(GROUND)
+            .multiplyScalar(Math.max(outdoor.sun.value.y, 0)),
+        );
       outdoor.lampsOutside.value = Math.min(1, Math.max(0, (0.1 - height) / 0.12));
-      outdoor.lampsInside.value = 0.55;
-      this.#fineOld = this.#wideOld = true;
+      outdoor.lampsInside.value = 0.55 + 0.5 * outdoor.night.value;
+      // The Moon stands still, so its shadows do too.
+      if (!BEFORE.equals(sun.value)) this.#fineOld = this.#wideOld = true;
     }
     this.sky.update(gl, eye.y);
     const mirrorOld = !(Math.abs(this.#mirrored - this.#hour) < 0.12);
@@ -303,3 +323,4 @@ function shineOfLamps(part: Object3D): void {
 /** The colour of the land as a whole. */
 const GROUND = new Color(0.17, 0.155, 0.115);
 const BOUNCE = new Color();
+const BEFORE = new Vector3();
