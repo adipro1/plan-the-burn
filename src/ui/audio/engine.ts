@@ -129,14 +129,14 @@ export function wake(): void {
       out = made.createGain();
       // Catches peaks when much happens at once. Usually it does nothing.
       const limiter = made.createDynamicsCompressor();
-      limiter.threshold.value = -5;
-      limiter.knee.value = 4;
+      limiter.threshold.value = -1.2;
+      limiter.knee.value = 1.5;
       limiter.ratio.value = 16;
       limiter.attack.value = 0.002;
       limiter.release.value = 0.16;
       // Chrome makes a compressor louder by itself. This takes it back and keeps a little room.
       const ceiling = made.createGain();
-      ceiling.gain.value = 0.8;
+      ceiling.gain.value = 0.82;
       out.connect(limiter).connect(ceiling).connect(made.destination);
       const bus = () => {
         const gain = made.createGain();
@@ -184,7 +184,7 @@ export function duck(cause: 'voice' | 'bang' | 'sting', seconds: number): void {
   duckedUntil = now + seconds;
   room.gain.cancelScheduledValues(now);
   room.gain.setTargetAtTime(ducked(cause), now, cause === 'bang' ? 0.02 : 0.12);
-  room.gain.setTargetAtTime(1, now + seconds, 0.7);
+  room.gain.setTargetAtTime(1, now + seconds, cause === 'voice' ? 0.25 : 0.7);
 }
 
 export interface How {

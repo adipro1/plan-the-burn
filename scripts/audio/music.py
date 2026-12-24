@@ -11,7 +11,7 @@ import sys
 
 import numpy as np
 
-from band import SR, Drum, Instrument, Piece, bell, cut, felt, shelf, width
+from band import SR, Drum, Instrument, Piece, bell, cut, felt, low_mono, shelf, width
 from master import finish, loudness, peak, save
 
 OUT = "/tmp/sound/music"
@@ -44,6 +44,7 @@ def day():
     guitar = Instrument("guitar", r, layers=[1, 2], release=0.3, bright=(2550, 9600))
     bass = Instrument("bass", r, layers=[1, 2, 3], release=0.16, bright=(1190, 6720))
     harp = Instrument("harp", r, release=0.9, bright=(3060, 11200))
+    bay = Instrument("harp", r, release=2.2, bright=(3060, 11200))
     vibes = Instrument("vibes", r, release=0.7, bright=(2550, 9600))
     violas = Instrument("violas", r, layers=[1], release=0.6, bright=(2380, 7200))
     cellos = Instrument("cellos", r, layers=[1], release=0.6, bright=(2040, 6720))
@@ -108,7 +109,7 @@ def day():
     arps = ["A3:.5 D4:.5 E4:.5 A4:.5 C#5:.5 E5:.5 A4:1", "B3:.5 E4:.5 G#4:.5 B4:.5 E5:.5 G#5:.5 B4:1",
             "Bb3:.5 D4:.5 G4:.5 Bb4:.5 D5:.5 G5:.5 Bb4:1", "A3:.5 D4:.5 F#4:.5 A4:.5 E5:.5 A5:.5 F#5:1"]
     for i, bar in enumerate(arps * 2):
-        p.play("harp", harp, bar, 112 + i * 4, 0.34, pan=0.3, ring=3.4)
+        p.play("harp", bay, bar, 112 + i * 4, 0.34, pan=0.3, ring=3.4)
     p.play("vibes", vibes, "A4:2 D5:2 | E5:4 | r:4 | r:4 | A4:2 D5:2 | E5:2 B5:2 | Bb5:2 G5:2 | F#5:4", 112, 0.36, pan=-0.3, ring=3.6)
     p.play("strings", violas, "F#4:4 | G#4:4 | G4:4 | F#4:4 | F#4:4 | G#4:4 | G4:4 | F#4:4", 112, 0.3, legato=1.06, attack=0.45, pan=-0.2, loose=0.02)
     p.play("strings", cellos, "A3:4 | B3:4 | Bb3:4 | A3:4 | C#4:4 | B3:4 | Bb3:4 | A3:4", 112, 0.32, legato=1.06, attack=0.45, pan=0.28, loose=0.02)
@@ -162,8 +163,8 @@ def night():
     violas = Instrument("violas", r, layers=[1], release=0.8, bright=(2210, 6400))
     cellos = Instrument("cellos", r, layers=[1], release=0.8, bright=(1870, 5760))
     p.pedal(range(0, 199, 3))
-    chords = ["F2:1 A3+E4:2", "F2:1 C4+G3:2", "D2:1 F3+C4:2", "D2:1 E3+A3:2", "Bb1:1 A3+D4:2", "Bb1:1 F3+C4:2", "C2:1 Bb3+D4:2", "C2:1 G3+Bb3:2",
-              "F2:1 A3+E4:2", "F2:1 C4+G3:2", "Eb2:1 G3+D4:2", "Eb2:1 A3+Bb3:2", "Bb1:1 A3+D4:2", "C2:1 Bb3+D4:2", "F2:1 A3+C4:2", "F2:1 G3+C4:2"]
+    chords = ["F2:1 A3+C4:2", "F2:1 C4+G3:2", "D2:1 F3+C4:2", "D2:1 E3+A3:2", "Bb1:1 A3+D4:2", "Bb1:1 F3+C4:2", "C2:1 Bb3+D4:2", "C2:1 G3+Bb3:2",
+              "F2:1 A3+C4:2", "F2:1 C4+G3:2", "Eb2:1 G3+D4:2", "Eb2:1 A3+Bb3:2", "Bb1:1 A3+D4:2", "C2:1 Bb3+D4:2", "F2:1 A3+C4:2", "F2:1 G3+C4:2"]
     tune = """C4:1 F4:1 G4:1 | C5:3 | A4:3 | r:3 | G4:1 A4:1 F4:1 | D4:3 | D4:1 F4:1 G4:1 | G4:3
               C4:1 F4:1 G4:1 | D5:3 | Bb4:2 A4:1 | G4:3 | F4:1 G4:1 A4:1 | D5:1.5 C5:.5 G4:1 | A4:3 | r:3"""
     p.play("left", left, "F2:3 | F2:1 C4+G3:2 | Bb1:3 | C2:1 G3+Bb3:2", 0, 0.32, pedal=True)
@@ -247,10 +248,9 @@ def bench():
         for i, chord in enumerate(chords):
             on = at + i * 4
             last = part == "end" and i >= 2
-            if part != "air" and not last:
+            # The tune gets the first half of its second round for itself, the middle all of it.
+            if part not in ("air", "air2") and not (part == "tune2" and i < 4) and not last:
                 p.play("marimba", marimba, riff[chord], on, {"riff": 0.34, "end": 0.32}.get(part, 0.36), pan=-0.25, arch=0.03, loose=0.005)
-            if part == "air":
-                p.play("marimba", marimba, "r:.5 " + riff[chord].split(" ", 1)[1], on, 0.26, pan=-0.25, arch=0.02, loose=0.005)
             if part not in ("riff",) and not last:
                 p.play("bass", bass, roots[chord], on, 0.44 if "tune" in part or "air" in part else 0.4, legato=0.72, loose=0.005)
                 pad = pads[chord]
@@ -342,12 +342,14 @@ def tide():
         "piano": (-3, 0.36, felt),
         "bass": (-6, 0.06, lambda x: cut(x, 38, 2400, 1)),
     }, room=dict(seconds=1.8, damp=0.5, seed=7))
+    # While the cello speaks, everybody steps back.
+    x *= 10 ** (np.interp(np.arange(len(x)) / SR, [p.at(b) for b in (46, 50, 77, 82)], [0, -3.5, -3.5, 0]) / 20)[:, None]
     return finish(x, -21, fade=3.5)
 
 
 def orbit():
-    """Above the air: the motif in slow motion, with a raised fourth."""
-    p = Piece("orbit", 60, 44, 61, breath=0.01, tail=8)
+    """Above the air: the motif in slow motion, with a raised fourth, and a long way to look down."""
+    p = Piece("orbit", 60, 66, 61, breath=0.01, tail=8)
     r = p.rng
     violins = Instrument("violins", r, layers=[1, 2], release=1.2, bright=(2550, 8000))
     violas = Instrument("violas", r, layers=[1], release=1.2, bright=(2210, 7200))
@@ -355,19 +357,248 @@ def orbit():
     vibes = Instrument("vibes", r, layers=[1, 2], release=1.5, bright=(2550, 9600))
     piano = Instrument("piano", r, layers=[2], release=1.0, bright=(1700, 6720))
     horn = Instrument("horn", r, layers=[1], release=0.5, bright=(1360, 3840))
-    p.pedal(range(0, 41, 4))
-    p.play("strings", cellos, "D3+A3:8 | D3+B3:8 | D3+Bb3:8 | D3+A3:8 | G2+D3:4 | A2+E3:4 | D3+A3:6", 0, 0.3, legato=1.08, attack=1.4, pan=0.25, loose=0.05, last=3)
-    p.play("strings", violas, "E4+F#4:8 | E4+G#4:8 | D4+G4:8 | E4+F#4:8 | B3+F#4:4 | D4+G4:4 | F#4:6", 0, 0.28, legato=1.08, attack=1.6, pan=-0.1, loose=0.05, last=3)
-    p.play("strings", violins, "r:8 | B4+E5:8 | Bb4+D5:8 | A4+E5:8 | D5+A5:4 | B4+E5:4 | A4+E5:6", 0, 0.24, legato=1.08, attack=1.8, pan=-0.4, loose=0.05, last=3)
-    p.play("piano", piano, "r:2 A4:1 D5:1 | E5:4 | r:2 A5:2 | G#5:4 | r:2 Bb4:1 D5:1 | G5:4 | r:1 A4:1 D5:1 E5:1 | A5:4 | F#5:4 | E5:4 | D5+A5:4", 0, 0.42, pedal=True, loose=0.015)
-    p.play("vibes", vibes, "r:6 A5:1 C#6:1 | r:6 B5:1 E6:1 | r:6 Bb5:1 D6:1 | r:6 A5:1 E6:1 | r:12", 0, 0.34, pan=0.35, ring=6)
-    p.play("horn", horn, "r:24 A3:2 D4:2 | E4:4 | A4:4 | F#4:4 | D4:4", 0, 0.4, legato=1.02, attack=0.25, pan=0.1, last=3)
+    p.pedal(range(0, 65, 4))
+    p.play("strings", cellos, "D3+A3:8 | D3+B3:8 | D3+Bb3:8 | D3+A3:8 | G2+D3:4 | A2+E3:4 | B2+F#3:8 | G2+D3:8 | D3+A3:8", 0, 0.3, legato=1.08, attack=1.4, pan=0.25, loose=0.05, last=3)
+    p.play("strings", violas, "E4+F#4:8 | E4+G#4:8 | D4+G4:8 | E4+F#4:8 | B3+F#4:4 | D4+G4:4 | C#4+F#4:8 | B3+F#4:8 | E4+F#4:8", 0, 0.28, legato=1.08, attack=1.6, pan=-0.1, loose=0.05, last=3)
+    p.play("strings", violins, "r:8 | B4+E5:8 | Bb4+D5:8 | A4+E5:8 | D5+A5:4 | B4+E5:4 | A4+D5:8 | B4+D5:8 | A4+E5:8", 0, 0.24, legato=1.08, attack=1.8, pan=-0.4, loose=0.05, last=3)
+    p.play("piano", piano, """r:2 A4:1 D5:1 | E5:4 | r:2 A5:2 | G#5:4 | r:2 Bb4:1 D5:1 | G5:4 | r:1 A4:1 D5:1 E5:1 | A5:4 | F#5:4 | E5:4
+              r:2 F#5:1 E5:1 | D5:4 | r:2 D5:1 B4:1 | A5:4~ | r:1 A4:1 D5:1 E5:1 | A5:4~""", 0, 0.42, pedal=True, loose=0.015)
+    p.play("vibes", vibes, "r:6 A5:1 C#6:1 | r:6 B5:1 E6:1 | r:6 Bb5:1 D6:1 | r:6 A5:1 E6:1 | r:12 | r:2 A5:1 C#6:1 | r:6 B5:1 F#5:1 | r:6 E6:2", 0, 0.34, pan=0.35, ring=6)
+    p.play("horn", horn, "r:24 A3:2 D4:2 | E4:4 | A4:4 | G4:2 E4:2 | F#4:4 | D4:4 | r:4 B3:4 | A3:6", 0, 0.4, legato=1.02, attack=0.25, pan=0.1, last=3)
     x = p.mix({
-        "strings": (-3, 0.55, lambda x: shelf(cut(x, 90, 7000, 1), 2600, -3, True)),
+        "strings": (-3, 0.55, lambda x: low_mono(shelf(cut(x, 90, 7000, 1), 2600, -3, True))),
         "piano": (-1, 0.5, felt), "vibes": (-8, 0.6, dark(3500, -4)),
         "horn": (-9, 0.65, lambda x: width(cut(x, 100, 3500, 1), 0.5)),
     }, room=dict(seconds=2.9, size=(22.0, 14.0, 8.0), damp=0.5, seed=12))
-    return finish(x, -21, fade=4)
+    return finish(low_mono(x), -21, fade=4)
+
+
+def path():
+    """The way down to the water: a walk in three, picked on a guitar, sung by a piano and a clarinet."""
+    p = Piece("path", 98, 210, 211, bar=3, slows=[(57, 60, 0.07), (105, 108, 0.12), (129, 132, 0.12), (177, 180, 0.1), (195, 210, 0.28)], breath=0.016, tail=6)
+    r = p.rng
+    guitar = Instrument("guitar", r, layers=[1, 2], release=0.4, bright=(2380, 9000))
+    piano = Instrument("piano", r, layers=[2, 3], release=0.35, bright=(1870, 8320))
+    low = Instrument("piano", r, layers=[2], release=0.4, bright=(1530, 5760))
+    clarinet = Instrument("clarinet", r, layers=[1, 2], release=0.2, bright=(2040, 8000))
+    harp = Instrument("harp", r, release=1.6, bright=(2550, 10400))
+    bass = Instrument("bass", r, layers=[1, 2, 3], release=0.18, bright=(1190, 6000))
+    violas = Instrument("violas", r, layers=[1], release=0.7, bright=(2210, 6880))
+    cellos = Instrument("cellos", r, layers=[1], release=0.7, bright=(2040, 6720))
+    p.pedal(range(0, 207, 3))
+    pick = {
+        "G": "G2 D3 B3 D4 B3 D3", "G/B": "B2 D3 G3 D4 G3 D3", "C": "C3 G3 B3 E4 B3 G3", "D": "D3 A3 C4 E4 C4 A3",
+        "Em": "E2 B2 G3 D4 G3 B2", "Bm": "B2 F#3 A3 D4 A3 F#3", "Am": "A2 E3 G3 C4 G3 E3", "A7": "C#3 G3 A3 E4 A3 G3",
+        "Cm": "C3 G3 C4 Eb4 C4 G3", "G/D": "D3 G3 B3 D4 B3 G3",
+    }
+    roots = {"G": "G2:2 D2:1", "G/B": "B1:2 D2:1", "C": "C2:2 G2:1", "D": "D2:2 A2:1", "Em": "E2:2 B1:1", "Bm": "B1:2 F#2:1", "Am": "A2:2 E2:1", "A7": "C#2:2 E2:1", "Cm": "C2:2 G2:1", "G/D": "D2:2 G2:1"}
+    walk = ["G", "G/B", "C", "D", "Em", "Bm", "C", "D", "G", "G/B", "C", "D", "Em", "Am", "D", "G"]
+    turn = ["Em", "Em", "A7", "A7", "C", "G/B", "Am", "D", "Em", "Bm", "C", "Cm", "G/D", "D", "G", "G"]
+
+    def picked(chords, at, loud):
+        for i, chord in enumerate(chords):
+            p.play("guitar", guitar, " ".join(f"{n}:.5" for n in pick[chord].split()), at + i * 3, loud, pan=-0.3, ring=1.7, arch=0.05)
+
+    def below(chords, at, loud):
+        for i, chord in enumerate(chords):
+            p.play("bass", bass, roots[chord], at + i * 3, loud, legato=0.93, late=0.006)
+
+    tune = """B4:1.5 A4:.5 G4:1 | D4:2 G4:1 | E5:1.5 D5:.5 B4:1 | A4:3 | G4:1 A4:1 B4:1 | D5:2 F#4:1 | E4:1 G4:1 B4:1 | A4:2.5 r:.5
+              B4:1.5 A4:.5 G4:1 | D4:2 G4:1 | E5:1.5 F#5:.5 G5:1! | F#5:1 E5:2 | D5:1 B4:1 G4:1 | A4:1 B4:1 E4:1 | C5:1 A4:1 F#4:1 | G4:3"""
+    # The first steps: only the guitar.
+    picked(["G", "C", "G", "D"], 0, 0.33)
+    p.play("harp", harp, "r:3 | r:1 G5:1 B5:1 | r:3 | r:1 A5:1 E5:1", 0, 0.28, pan=0.35, ring=3)
+    picked(walk, 12, 0.34)
+    p.play("piano", piano, tune, 12, 0.42, pedal=True, late=0.012, arch=0.1)
+    below(walk[8:], 36, 0.36)
+    p.play("strings", violas, "D4:6 | E4:3 | C4:3 | B3:3 | C4:3 | C4:3 | B3:3", 36, 0.24, legato=1.05, attack=0.5, pan=-0.15, loose=0.03)
+
+    # The path turns, and somebody walks along.
+    picked(turn, 60, 0.32)
+    below(turn, 60, 0.38)
+    p.play("clarinet", clarinet, """E4:2 G4:1 | B4:2.5 r:.5 | A4:1 C#5:1 E5:1 | A4:2.5 r:.5 | G4:1 E4:1 G4:1 | D5:2 B4:1 | C5:1 B4:1 G4:1 | A4:2.5 r:.5
+              E5:2 D5:1 | B4:1 F#4:2 | E4:1 G4:1 B4:1 | Eb5:1.5 D5:.5 C5:1 | B4:1 D5:1 G4:1 | A4:1.5 G4:.5 F#4:1 | G4:3 | r:3""", 60, 0.42, legato=1.02, attack=0.04, late=0.016, arch=0.13, pan=0.12)
+    p.play("strings", violas, "G3:6 | G3:6 | G3:3 | G3:3 | E3:3 | A3:3 | B3:3 | A3:3 | G3:3 | G3:3 | B3:3 | A3:3 | B3:6", 60, 0.24, legato=1.05, attack=0.5, pan=-0.2, loose=0.03)
+    p.play("strings", cellos, "E3:6 | E3:6 | C3:3 | D3:3 | C3:3 | D3:3 | G3:3 | F#3:3 | E3:3 | Eb3:3 | D3:6 | D3:6", 60, 0.27, legato=1.05, attack=0.5, pan=0.28, loose=0.03)
+    p.play("harp", harp, "r:42 | r:1 B4:.5 D5:.5 G5:1 | r:3", 60, 0.34, pan=0.35, ring=3)
+
+    # A bench with a view. The guitar rests, the tune of the agency goes by once.
+    p.play("left", low, "C3+G3:3 | B2+G3:3 | A2+E3:3 | E2+B2:3 | C3+G3:3 | B2+F#3:3 | A2+E3:3 | D2+A2:3", 108, 0.28, pedal=True, roll=0.02)
+    p.play("piano", piano, "r:1 E4+B4:2 | r:1 D4+B4:2~ | D5:1 G5:1 A5:1 | D6:3 | B5:1.5 A5:.5 E5:1 | D5+A4:3~ | C5:1 B4:1 G4:1 | A4+E4:3~", 108, 0.36, pedal=True, late=0.01, arch=0.1)
+    p.play("strings", violas, "E4:3 | D4:3 | C4:3 | D4:3 | E4:3 | D4:3 | C4:3 | C4:3", 108, 0.24, legato=1.06, attack=0.7, pan=-0.15, loose=0.03)
+    p.play("strings", cellos, "G3:3 | G3:3 | G3:3 | G3:3 | G3:3 | F#3:3 | E3:3 | F#3:3", 108, 0.24, legato=1.06, attack=0.7, pan=0.28, loose=0.03)
+
+    # Back the same way, in company.
+    picked(walk, 132, 0.36)
+    below(walk, 132, 0.4)
+    p.play("piano", piano, tune, 132, 0.46, pedal=True, late=0.014, arch=0.1)
+    p.play("clarinet", clarinet, """r:3 | r:3 | G4:3 | F#4:2.5 r:.5 | r:3 | r:3 | G4:1 E4:1 D4:1 | E4:1 F#4:1.5 r:.5
+              r:3 | B3:1 D4:1 E4:1 | G4:3 | A4:2.5 r:.5 | G4:1 D4:1 E4:1 | C4:2.5 r:.5 | r:3 | r:3""", 132, 0.32, legato=1.02, attack=0.06, late=0.02, pan=0.15)
+    p.play("strings", violas, "D4:6 | E4:3 | E4:3 | D4:6 | E4:3 | C4:3 | D4:6 | E4:3 | C4:3 | D4:3 | C4:3 | C4:3 | B3:3", 132, 0.25, legato=1.05, attack=0.45, pan=-0.2, loose=0.03)
+    p.play("strings", cellos, "B3:3 | G3:3 | G3:3 | A3:3 | G3:3 | F#3:3 | G3:3 | A3:3 | B3:3 | G3:3 | G3:3 | A3:3 | G3:3 | G3:3 | F#3:3 | G3:3", 132, 0.27, legato=1.05, attack=0.45, pan=0.28, loose=0.03)
+    p.play("harp", harp, "r:9 | r:1 A5:.5 C6:.5 E6:1 | r:9 | r:1 E5:.5 A5:.5 C6:1", 132, 0.3, pan=0.35, ring=3)
+    # The last bend.
+    picked(["C", "Cm", "G", "C", "Cm"], 180, 0.29)
+    p.play("piano", piano, "r:1 E5:1 G5:1 | Eb5:3 | D5:1 B4:1 G4:1 | r:1 E4:1 G4:1 | Eb4:2 D4:1", 180, 0.33, pedal=True)
+    p.play("strings", cellos, "G3:3 | Eb3:3 | D3:3 | G3:3 | Eb3:3 | D3:9", 180, 0.24, legato=1.04, attack=0.7, pan=0.28, loose=0.03, last=2)
+    p.play("guitar", guitar, "G2+D3+B3+D4+A4:3", 195, 0.33, pan=-0.3, ring=6, roll=0.09)
+    p.play("harp", harp, "r:2 D5:1 | G5:1 B5:1 D6:1", 195, 0.28, pan=0.35, ring=5)
+    x = p.mix({
+        "guitar": (-1.5, 0.2, lambda x: bell(cut(x, 80, 5600, 1), 280, 0.8, -2)),
+        "piano": (0, 0.22, felt), "left": (-5, 0.2, felt),
+        "clarinet": (-4.5, 0.36, lambda x: shelf(width(cut(x, 130, 6800, 1), 0.6), 2800, -3.5, True)),
+        "harp": (-7, 0.38, dark(3800, -4)),
+        "bass": (-5, 0.06, lambda x: bell(cut(x, 38, 2600, 1), 90, 0.8, 1.5)),
+        "strings": (-9, 0.44, lambda x: low_mono(shelf(cut(x, 115, 6300, 1), 2500, -4, True))),
+    }, room=dict(seconds=1.6, damp=0.5, seed=17))
+    return finish(x, -20.5, fade=3.5)
+
+
+def lamps():
+    """The last lamps along the quay: a felt piano, a cello, and vibes for the lights on the water."""
+    p = Piece("lamps", 66, 152, 223, slows=[(38, 40, 0.1), (70, 72, 0.1), (102, 104, 0.14), (132, 152, 0.28)], breath=0.02, tail=7)
+    r = p.rng
+    piano = Instrument("piano", r, layers=[2], release=0.4, bright=(1700, 6900))
+    low = Instrument("piano", r, layers=[2], release=0.45, bright=(1450, 5200))
+    cello = Instrument("cellos", r, layers=[1, 3], release=0.6, bright=(1900, 6200))
+    vibes = Instrument("vibes", r, layers=[1, 2], release=1.2, bright=(2200, 8000))
+    violas = Instrument("violas", r, layers=[1], release=0.9, bright=(2100, 6000))
+    violins = Instrument("violins", r, layers=[1], release=0.9, bright=(2100, 6200))
+    bass = Instrument("bass", r, layers=[1, 2], release=0.25, bright=(1020, 4600))
+    p.pedal(range(0, 149, 4))
+    one = ["Eb2:1 Bb2:1 G3+D4:2", "C2:1 G2:1 Eb3+Bb3:2", "Ab2:1 Eb3:1 G3+C4:2", "Bb1:1 F2:1 Eb3+Ab3:2", "G2:1 D3:1 F3+Bb3:2", "C2:1 G2:1 Eb3+Bb3:2", "F2:1 C3:1 Eb3+Ab3:2", "Bb1:1 F2:1 D3+Ab3:2"]
+    two = ["Eb2:1 Bb2:1 G3+D4:2", "C2:1 G2:1 Eb3+Bb3:2", "Ab2:1 Eb3:1 G3+C4:2", "Bb1:1 F2:1 D3+Ab3:2", "G2:1 Eb3:1 Bb3:2", "F2:1 C3:1 Eb3+Ab3:2", "Bb1:1 F2:1 D3+Ab3:2", "Eb2:1 Bb2:1 G3:2"]
+    first = "Bb4:1.5 G4:.5 F4:2 | Eb5:1 D5:1 Bb4:2 | C5:1.5 Bb4:.5 G4:2 | F4:3 r:1 | D5:1 F5:1 D5:1 Bb4:1 | G4:1 Bb4:1 Eb5:2 | C5:1 Ab4:1 G4:2 | F4:3 r:1"
+    second = "Bb4:1.5 G4:.5 F4:2 | Eb5:1 D5:1 G5:2! | F5:1 Eb5:1 C5:2 | D5:1 C5:1 Bb4:2 | Eb5:1 Bb4:1 G4:2 | C5:1 Bb4:1 Ab4:2~ | G4:1 F4:1 D4:2 | Eb4:4"
+
+    def hand(chords, at, loud):
+        for i, bar in enumerate(chords):
+            p.play("left", low, bar, at + i * 4, loud, pedal=True, roll=0.018)
+
+    p.play("left", low, "Eb2+Bb2:4 | Ab2+Eb3:4", 0, 0.26, pedal=True, roll=0.03)
+    p.play("vibes", vibes, "r:2 D5:1 G5:1 | r:2 G5:1 C5:1", 0, 0.3, pan=0.3, ring=4)
+    hand(one, 8, 0.28)
+    p.play("piano", piano, first, 8, 0.4, pedal=True, late=0.014, arch=0.1)
+    hand(two, 40, 0.29)
+    p.play("piano", piano, second, 40, 0.43, pedal=True, late=0.014, arch=0.12)
+    p.play("bass", bass, "Eb2:4 | C2:4 | Ab2:4 | Bb1:4 | G2:4 | F2:4 | Bb1:4 | Eb2:4", 40, 0.34, legato=0.95)
+    p.play("strings", violas, "G3:4 | G3:4 | Eb4:4 | D4:4 | Bb3:4 | C4:4 | Ab3:4 | G3:4", 40, 0.22, legato=1.06, attack=0.7, pan=-0.2, loose=0.03)
+    p.play("vibes", vibes, "r:14 F5:1 Ab5:1 | r:14 Bb4:1 G5:1", 40, 0.26, pan=0.3, ring=4)
+
+    # The cello tells what the day was like. For two bars it gets warmer than anybody expects.
+    hand(["C2:1 G2:1 Eb3+Bb3:2", "Bb1:1 G2:1 Eb3+G3:2", "Ab2:1 Eb3:1 C3+G3:2", "G2:1 Bb2:1 Eb3+Bb3:2", "F2:1 C3:1 Eb3+Ab3:2", "Db2:1 Ab2:1 F3+C4:2", "Bb1:1 F2:1 Eb3+Ab3:2", "Bb1:1 F2:1 D3+Ab3:2"], 72, 0.27)
+    p.play("cello", cello, "G3:2 C4:1 D4:1 | Eb4:3 D4:1 | C4:2 Eb4:1 G4:1 | F4:1 Eb4:2.5 r:.5 | C4:1.5 Bb3:.5 C4:2 | F4:2 Eb4:1 C4:1 | Bb3:2 C4:1 Eb4:1 | D4:3.5 r:.5", 72, 0.44, pan=0.1, legato=1.03, attack=0.14, arch=0.15, loose=0.015)
+    p.play("vibes", vibes, "r:6 Bb5:1 G5:1 | r:6 G5:1 Bb5:1 | r:4 Ab5:1 F5:1 C6:2 | r:6 F5:1 Bb5:1", 72, 0.28, pan=0.35, ring=4.5)
+    p.play("bass", bass, "C2:4 | Bb1:4 | Ab2:4 | G2:4 | F2:4 | Db2:4 | Bb1:4 | Bb1:4", 72, 0.34, legato=0.95)
+    p.play("strings", violins, "r:20 | Ab4:4 | Ab4:4 | F4:4", 72, 0.2, legato=1.06, attack=0.9, pan=-0.35, loose=0.03)
+
+    hand(two, 104, 0.28)
+    p.play("piano", piano, second, 104, 0.4, pedal=True, late=0.014, arch=0.1)
+    p.play("vibes", vibes, "r:3 Bb5:1 | r:4 | r:4 | r:3 F5:1 | r:4 | r:3 F5:1 | r:8", 104, 0.24, pan=0.35, ring=4)
+    p.play("cello", cello, "Bb3:4 | G3:3 Bb3:1 | C4:4 | Bb3:4 | Bb3:4 | C4:3 Ab3:1 | F3:4 | G3:3.5 r:.5", 104, 0.3, pan=0.12, legato=1.04, attack=0.35, arch=0.08, loose=0.02)
+    p.play("bass", bass, "Eb2:4 | C2:4 | Ab2:4 | Bb1:4 | G2:4 | F2:4 | Bb1:4 | Eb2:4", 104, 0.34, legato=0.95)
+    # One lamp stays on.
+    p.play("left", low, "Ab2+Eb3:2 G3+C4:2 | Db2+Ab2:2 F3+C4:2 | Eb2+Bb2:8", 136, 0.25, pedal=True, roll=0.03)
+    p.play("piano", piano, "r:2 Eb5:1 C5:1 | r:2 Ab4:1 F4:1 | G4:2 D5:1 F5:1 | Bb5:4~", 136, 0.3, pedal=True)
+    p.play("strings", violas, "C4:4 | C4:4 | Bb3:8", 136, 0.2, legato=1.04, attack=0.9, pan=-0.2, loose=0.03, last=2.5)
+    x = p.mix({
+        "piano": (0, 0.26, felt), "left": (-4.5, 0.2, felt),
+        "cello": (-4.5, 0.4, lambda x: width(cut(x, 70, 5200, 1), 0.7)),
+        "vibes": (-9, 0.5, dark(2700, -5)),
+        "strings": (-10, 0.5, lambda x: low_mono(shelf(cut(x, 120, 5400, 1), 2300, -5, True))),
+        "bass": (-7, 0.06, lambda x: cut(x, 38, 2000, 1)),
+    }, room=dict(seconds=2.2, damp=0.45, seed=19))
+    return finish(x, -21.5, fade=4)
+
+
+def sketch():
+    """An idea on the back of an envelope: electric piano, bass and brushes, nobody in a hurry."""
+    p = Piece("sketch", 84, 176, 227, swing=0.16, slows=[(46, 48, 0.04), (110, 112, 0.06), (168, 176, 0.2)], breath=0.007, tail=5)
+    r = p.rng
+    rhodes = Instrument("rhodes", r, layers=[1, 2, 3], release=0.3, bright=(1700, 7200))
+    comp = Instrument("rhodes", r, layers=[1, 2], release=0.18, bright=(1360, 5200))
+    bass = Instrument("bass", r, layers=[1, 2, 3], release=0.13, bright=(1190, 6200))
+    guitar = Instrument("guitar", r, layers=[1, 2], release=0.25, bright=(2380, 8800))
+    vibes = Instrument("vibes", r, layers=[1], release=0.9, bright=(2300, 8400))
+    kit = brushes(p)
+    chords = {"Em": "G3+B3+D4", "A": "G3+C#4", "C": "G3+B3+E4", "Bm": "F#3+A3+D4", "Am": "G3+C4", "B": "F#3+A3+E4", "D": "F#3+B3"}
+    lines = {
+        "Em": "E2:1.5 E2:.5~ r:.5 B1:.5 D2:1", "A": "A1:1.5 A1:.5~ r:.5 E2:.5 G2:1", "C": "C2:1.5 C2:.5~ r:.5 G2:.5 E2:1", "Bm": "B1:1.5 B1:.5~ r:.5 F#2:.5 D2:1",
+        "Am": "A1:1.5 A1:.5~ r:.5 E2:.5 C2:1", "B": "B1:1.5 B1:.5~ r:.5 F#2:.5 A2:1", "D": "D2:1.5 D2:.5~ r:.5 A2:.5 F#2:1",
+    }
+    # Two ways to lay the chords, so that no bar is the copy of the one before it.
+    strokes = ["r:.5 {c}:1 r:1 {c}:.5~ r:1", "{c}:1.5 r:1 {c}:1~ r:.5", "r:.5 {c}:2 r:1.5", "{c}:.5~ r:1 {c}:1 r:1.5"]
+    line = ["Em", "A", "Em", "A", "C", "Bm", "Am", "B"]
+    bridge = ["C", "D", "Bm", "Em", "Am", "Bm", "C", "D"]
+    tune = """r:.5 F#4:.5 G4:.5 B4:1.5 A4:1 | C#5:1 B4:.5 G4:1.5 r:1 | r:.5 F#4:.5 G4:.5 B4:1 D5:1 B4:.5 | A4:2.5 r:1.5
+              r:.5 G4:.5 B4:.5 E5:1.5 D5:1 | B4:1 A4:.5 F#4:1.5 r:1 | r:.5 E4:.5 G4:.5 C5:1 B4:1 G4:.5 | A4:1 F#4:2 r:1"""
+    again = """r:.5 F#4:.5 G4:.5 B4:1.5 E5:1 | C#5:1.5 B4:.5 A4:1 r:1 | r:.5 F#4:.5 G4:.5 B4:1 D5:1 F#5:.5 | E5:2.5 r:1.5
+              r:.5 G4:.5 B4:.5 E5:1 F#5:1 E5:.5 | D5:1 B4:.5 F#4:1.5 r:1 | r:.5 E4:.5 G4:.5 C5:1 B4:1 G4:.5 | F#4:3 r:1"""
+    form = [("in", ["Em", "A", "Em", "A"]), ("one", line), ("two", line), ("bridge", bridge), ("rest", ["Em", "A", "C", "B"]), ("three", line), ("out", ["Em", "A", "Em", "Em"])]
+    at = 0
+    for part, bars in form:
+        for i, chord in enumerate(bars):
+            on = at + i * 4
+            last = part == "out" and i == 3
+            if last:
+                p.play("comp", comp, "E2+B2+G3+D4+F#4:4", on, 0.3, legato=1.3, roll=0.03, pan=-0.12)
+                continue
+            p.play("comp", comp, strokes[(i * 3 + len(part)) % 4].format(c=chords[chord]), on, 0.34, pan=-0.12, legato=0.95, loose=0.008, arch=0.03)
+            if part not in ("in", "rest"):
+                p.play("bass", bass, lines[chord], on, 0.44, legato=0.85, loose=0.006, late=0.008)
+            if part == "rest":
+                p.play("bass", bass, lines[chord].split()[0].split(":")[0] + ":3.5", on, 0.4, legato=0.95, late=0.008)
+            if part in ("one", "two", "bridge", "three"):
+                p.hit("brush", kit["tap"], [(1, 0), (3, 0.03)] + [(b, -0.13) for b in (1.5, 2.5, 3.5) if r.random() < 0.4], 0.2, 0.12, start=on)
+                p.hit("kick", kit["kick"], [0, (2.5, -0.06)], 0.26, start=on)
+            if part != "in":
+                p.hit("brush", kit["foot"], [1, 3], 0.2, -0.12, start=on, gain=0.5)
+            if part in ("bridge", "three") and i % 2 == 0:
+                p.hit("stir", kit["stir"], [0], 0.28, 0.15, start=on)
+        if part == "two":
+            p.play("lead", rhodes, tune, at, 0.46, late=0.016, legato=0.97, arch=0.08, pan=0.08)
+        if part == "three":
+            p.play("lead", rhodes, again, at, 0.48, late=0.016, legato=0.97, arch=0.08, pan=0.08)
+            p.play("vibes", vibes, "r:15 B5:1 | r:15 E5:1", at, 0.3, pan=0.35, ring=3)
+        if part == "one":
+            p.play("lead", rhodes, "r:14 B4:.5 D5:1.5 | r:14 E4:.5 F#4:1.5", at, 0.36, late=0.016, pan=0.08)
+        if part == "bridge":
+            p.play("guitar", guitar, """E4:2 G4:1 B4:1 | A4:3 r:1 | D4:1 F#4:1 A4:2 | G4:3 r:1
+                      E4:1 C5:1 B4:2 | F#4:1.5 A4:.5 D4:2 | E4:1 G4:1 E4:2 | F#4:3 r:1""", at, 0.46, pan=-0.24, late=0.014, legato=1.02)
+        if part == "rest":
+            p.play("vibes", vibes, "r:2 F#5:1 B5:1 | r:4 | r:2 G5:1 D5:1 | r:2 E5:1 F#5:1", at, 0.34, pan=0.35, ring=3.5)
+        if part == "out":
+            p.play("lead", rhodes, "r:.5 F#4:.5 G4:.5 B4:2.5 | r:4 | r:.5 F#4:.5 G4:.5 D5:2.5 | r:1 B4:3~", at, 0.36, late=0.016, pan=0.08)
+        at += len(bars) * 4
+    keys = lambda x: width(shelf(bell(cut(x, 60, None, 1), 350, 0.8, -2.5), 1800, 3, True), 0.8)
+    x = p.mix({
+        "lead": (0, 0.2, keys), "comp": (-4.5, 0.16, keys),
+        "bass": (-3.5, 0.05, lambda x: bell(cut(x, 38, 2600, 1), 85, 0.8, 1.5)),
+        "guitar": (-2.5, 0.24, lambda x: cut(x, 110, 5000, 1)),
+        "vibes": (-9, 0.42, dark(3000, -4)),
+        "stir": (-15, 0.12, None), "brush": (-11, 0.12, None), "kick": (-9, 0.06, None),
+    }, room=dict(seconds=1.0, size=(8.0, 6.5, 3.2), seed=4))
+    return finish(x, -20.5, fade=2.5)
+
+
+def still():
+    """After a flight: a few notes on a piano in the next room, and much time between them."""
+    p = Piece("still", 58, 72, 229, slows=[(60, 72, 0.2)], breath=0.02, tail=8)
+    r = p.rng
+    piano = Instrument("piano", r, layers=[2], release=0.7, bright=(1500, 5600))
+    vibes = Instrument("vibes", r, layers=[1], release=1.4, bright=(1900, 6400))
+    p.pedal(range(0, 69, 4))
+    p.play("left", piano, "D2+A2:4 | r:4 | G2+D3:4 | r:4 | B1+F#2:4 | r:4 | G2+D3:4 | A2+E3:4 | D2+A2:4 | r:4 | G2+D3:4 | r:4 | E2+B2:4 | r:4 | A2+E3:4 | r:4 | D2+A2:8", 0, 0.22, pedal=True, roll=0.04)
+    p.play("piano", piano, """r:2 E4+F#4:2~ | r:2 A4:2 | r:2 F#4+B4:2~ | r:4 | r:1 D5:1 C#5:2~ | F#4:4 | r:2 B4:2 | G4:4
+              r:2 E4+F#4:2~ | r:1 A4:1 E5:2 | r:2 D5:2 | B4:4 | r:2 F#4:1 G4:1 | D5:4 | r:2 B4:2 | G4:4 | r:2 E4+F#4:2~ | A4:4~""", 0, 0.3, pedal=True, loose=0.02)
+    p.play("vibes", vibes, "r:15 D5:1 | r:15 E5:1 | r:15 D5:1 | r:14 E5:2", 0, 0.26, pan=0.3, ring=6)
+    # So soft that it is noticed only when it stops.
+    violas = Instrument("violas", r, layers=[1], release=1.6, bright=(1700, 4800))
+    cellos = Instrument("cellos", r, layers=[1], release=1.6, bright=(1500, 4400))
+    p.play("strings", cellos, "D3+A3:8 | D3+B3:8 | F#3:8 | D3+B3:4 | E3+B3:4 | D3+A3:8 | D3+B3:8 | E3+B3:8 | E3+G3:8 | D3+A3:12", 0, 0.24, legato=1.12, attack=2.2, pan=0.2, loose=0.05, last=4)
+    p.play("strings", violas, "F#4:8 | F#4:8 | D4:8 | D4:8 | F#4:8 | F#4:8 | D4:8 | D4:8 | E4:12", 0, 0.22, legato=1.12, attack=2.6, pan=-0.2, loose=0.05, last=4)
+    x = p.mix({"strings": (-10, 0.6, lambda x: low_mono(shelf(cut(x, 110, 4200, 1), 2000, -5, True))), "piano": (0, 0.5, felt), "left": (-3.5, 0.4, felt), "vibes": (-10, 0.7, dark(2200, -6))}, room=dict(seconds=2.6, size=(16.0, 11.0, 6.0), damp=0.4, seed=29))
+    return finish(cut(x, None, 5200, 1), -22, fade=5)
 
 
 def hold():
@@ -498,6 +729,7 @@ def tail_off(x, lufs, fade=1.5):
 def win():
     """It flies: the whole motif, and a chord with all the windows open."""
     p, make = sting("win", 92, 10, 101, tail=5, slows=[(3.4, 4.2, 0.12)])
+    p.pedal([2, 4, 5, 6])
     piano, harp, glock = make("piano", [2, 3]), make("harp"), make("glock", [1, 2])
     violins, violas, cellos = make("violins"), make("violas"), make("cellos")
     horn, timpani, bass = make("horn", [2, 3], bright=(2040, 8000)), make("timpani", bright=(1020, 4800)), make("bass")
@@ -518,6 +750,7 @@ def win():
 def half():
     """Half a success: the same tune shrugs."""
     p, make = sting("half", 84, 6, 103, tail=4)
+    p.pedal([2, 4])
     piano, clarinet, bass, cpizz = make("piano", [2, 3]), make("clarinet", [1, 2]), make("bass"), make("cpizz")
     p.play("piano", piano, "D3+A3:2 E3+G#3+D4:2 | G3+B3+F#4:3", 0, 0.42, pedal=True)
     p.play("clarinet", clarinet, "A4:.5 D5:.5 E5:1 G#5:1.5 F#5:.5 | E5:.5 D5:2.5", 0, 0.45, legato=0.98, attack=0.03, last=0.9)
@@ -529,10 +762,11 @@ def half():
 def loss():
     """It does not fly: the motif upside down, and a bass that clears its throat."""
     p, make = sting("loss", 76, 8, 107, tail=4.5, slows=[(3, 4, 0.12), (5, 6.5, 0.15)])
+    p.pedal([2, 4])
     piano, clarinet, bass, cellos = make("piano", [2, 3]), make("clarinet", [1, 2]), make("bass"), make("cellos", [1])
     p.play("clarinet", clarinet, "E5:.5 B4:.5 A4:1 E4:1.5 r:.5 | F4:1.5 D4:1.5", 0, 0.42, legato=0.98, attack=0.035, last=0.9)
-    p.play("piano", piano, "G3+B3+F#4:2 Bb2+F3+D4:2 | A2+E3+G3:2 D2+A2:3", 0, 0.38, pedal=True, roll=0.03)
-    p.play("strings", cellos, "D3:2 F3:2 | E3:2 D3:3", 0, 0.32, legato=1.04, attack=0.2, pan=0.2, last=0.9)
+    p.play("piano", piano, "G3+B3+F#4:2 Bb2+F3+D4:2 | A2+D3+G3:2 D2+A2:3", 0, 0.38, pedal=True, roll=0.03)
+    p.play("strings", cellos, "D3:2 F3:2 | D3:2 D3:3", 0, 0.32, legato=1.04, attack=0.2, pan=0.2, last=0.9)
     p.play("bass", bass, "r:6 r:.5 D2:.5 r:.5 D2:1.5", 0, 0.55, legato=0.7, last=0.9)
     return tail_off(p.mix(STINGS, dict(seconds=1.5, seed=6)), -19)
 
@@ -571,6 +805,7 @@ def hired():
 def title():
     """The first page: the motif from a single felt piano, and the room around it."""
     p, make = sting("title", 72, 10, 127, tail=6, slows=[(6, 10, 0.12)])
+    p.pedal([4, 8])
     piano, violas, cellos, vibes = make("piano", [2, 3], bright=(1870, 8000)), make("violas", [1]), make("cellos", [1]), make("vibes", [1])
     p.play("piano", piano, "A4:.5 D5:.5 E5:1! A5:2 | F#5:2 E5:1 D5:1 | E5+A4:4~", 0, 0.45, pedal=True, loose=0.012)
     p.play("piano", piano, "D2+A2:1 E3+F#3:3 | G2+D3:1 B3:3 | D2+A2:1 F#3:3", 0, 0.32, pedal=True)
@@ -624,7 +859,7 @@ def count():
     return finish(x, -19, fade=0.4, start=0.05)
 
 
-PIECES = {f.__name__: f for f in (day, night, bench, tide, orbit, hold, trouble, bonfire, win, half, loss, mission, built, hired, title, chapter, count)}
+PIECES = {f.__name__: f for f in (day, path, night, lamps, bench, sketch, tide, orbit, still, hold, trouble, bonfire, win, half, loss, mission, built, hired, title, chapter, count)}
 
 LOOPS = {"hold", "trouble", "bonfire"}
 

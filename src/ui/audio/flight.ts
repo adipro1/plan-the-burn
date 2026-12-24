@@ -57,7 +57,9 @@ export function createFlightSound(stage: LandStage) {
           if (!made) continue;
           loops[name] = made;
           follow(made.gain, mix[name]);
-          if (name !== 'deep' && name !== 'far') follow(made.tone, mix.tone, 0.2);
+          // Snaps need their highest tones, or they turn into knocks.
+          const tone = name === 'crackle' ? Math.min(20000, mix.tone * 2.5) : mix.tone;
+          if (name !== 'deep' && name !== 'far') follow(made.tone, tone, 0.2);
         }
       } else quiet(0.4);
 
@@ -69,9 +71,9 @@ export function createFlightSound(stage: LandStage) {
           shot('control', { after: 2 });
         } else if (now === 'weak') shot('weak', { after: 0.2 });
         else if (now) {
-          // Somebody speaks on the radio.
+          // Only a click of the radio: the words are read, not heard. In space the music stays.
           shot('radio', { gain: t < IGNITION || t > boosterCutoff ? 1 : 0.7 });
-          duck('voice', 2.6);
+          if (t < boosterCutoff) duck('voice', 0.4);
         }
       }
       caption = now;

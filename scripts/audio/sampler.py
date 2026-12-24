@@ -62,6 +62,31 @@ BACKWARDS = {"rhodes"}
 BOWED = {"violins", "violas", "cellos", "cellotrem", "violintrem", "horn", "clarinet", "roll"}
 
 
+# Recordings whose two microphones work against each other. In mono half of the sound would be gone.
+CROSSED = {"marimba"}
+
+
+def one_side(x):
+    """The louder of two microphones, for both ears. The room makes it wide again."""
+    return np.repeat(x[:, [int((x[:, 1] ** 2).sum() > (x[:, 0] ** 2).sum())]], 2, 1)
+
+
+def low_mono(x, f=250):
+    """Low tones come from the middle, so nothing is lost on a small speaker."""
+    mid, side = x.mean(1, keepdims=True), (x[:, :1] - x[:, 1:]) / 2
+    side = cut(side, f, None)
+    return np.hstack([mid + side, mid - side])
+
+
+def mono_safe(x, most=1.2):
+    """On one speaker the sound may lose this many dB and no more: wide enough, but never hollow."""
+    x = low_mono(x, 200)
+    mid, side = x.mean(1, keepdims=True), (x[:, :1] - x[:, 1:]) / 2
+    share = (side**2).sum() / ((mid**2).sum() + 1e-12)
+    side = side * min(1, np.sqrt((10 ** (most / 10) - 1) / (share + 1e-12)))
+    return np.hstack([mid + side, mid - side])
+
+
 def longer(x, length):
     """Holds a note: the steady middle of the recording again and again, with long soft joints."""
     if len(x) >= length + SR // 5:
@@ -209,6 +234,8 @@ class Instrument:
         self.last[note] = row["path"]
         semis = note - row["note"] - row["cents"] / 100
         x = pitched(row["path"], row["start"], round(semis, 3))
+        if self.kit in CROSSED:
+            x = one_side(x)
         length = int((seconds + release * 3) * SR)
         if self.kit in BOWED:
             x = longer(x, length)

@@ -9,7 +9,7 @@ import soundfile as sf
 import soxr
 from scipy.ndimage import maximum_filter1d, uniform_filter1d
 
-from sampler import SR, bell, cut, shelf
+from sampler import SR, bell, cut, mono_safe, shelf
 
 
 def peak(x):
@@ -48,7 +48,7 @@ def finish(x, lufs, ceiling=-1.5, fade=1.2, warm=True, start=0.004):
     if warm:
         x = glue(x)
         x = np.tanh(x * 0.9) / 0.9
-    x = x - x.mean(0)
+    x = mono_safe(x - x.mean(0))
     x = x * 10 ** ((lufs - loudness(x)) / 20)
     x = limit(x, ceiling - 0.4)
     n = int(fade * SR)

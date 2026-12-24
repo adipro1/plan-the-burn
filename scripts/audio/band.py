@@ -4,7 +4,7 @@ import re
 
 import numpy as np
 
-from sampler import SR, Instrument, Track, bell, cut, midi, read, reverb, shelf, width, SAMPLES
+from sampler import SR, Instrument, Track, bell, cut, low_mono, midi, read, reverb, shelf, width, SAMPLES
 
 
 def score(text):
@@ -161,4 +161,4 @@ def felt(x):
     return bell(x, 900, 0.8, -1.5)
 
 
-__all__ = ["SR", "Drum", "Instrument", "Piece", "bell", "cut", "felt", "shelf", "width"]
+__all__ = ["SR", "Drum", "Instrument", "Piece", "bell", "cut", "felt", "low_mono", "shelf", "width"]
