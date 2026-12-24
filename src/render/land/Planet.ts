@@ -245,6 +245,11 @@ export class Planet {
           uniform vec2 size;
           varying vec2 at;
           ${GLOW}
+          // The Sun is so bright that the curve would swing below black around it.
+          vec3 seen(vec2 p) {
+            vec3 c = texture2D(picture, p).rgb;
+            return c / (1.0 + max(c.r, max(c.g, c.b)));
+          }
           // Enlarges with a smooth curve (Catmull-Rom) instead of straight lines, for sharper coasts.
           void main() {
             vec2 p = at * size, middle = floor(p - 0.5) + 0.5, f = p - middle;
@@ -252,13 +257,14 @@ export class Planet {
             vec2 w2 = f * (0.5 + f * (2.0 - 1.5 * f)), w3 = f * f * (-0.5 + 0.5 * f);
             vec2 w12 = w1 + w2;
             vec2 a = (middle - 1.0) / size, b = (middle + w2 / w12) / size, c = (middle + 2.0) / size;
-            vec3 color = texture2D(picture, vec2(b.x, a.y)).rgb * w12.x * w0.y;
-            color += texture2D(picture, vec2(a.x, b.y)).rgb * w0.x * w12.y;
-            color += texture2D(picture, b).rgb * w12.x * w12.y;
-            color += texture2D(picture, vec2(c.x, b.y)).rgb * w3.x * w12.y;
-            color += texture2D(picture, vec2(b.x, c.y)).rgb * w12.x * w3.y;
+            vec3 color = seen(vec2(b.x, a.y)) * w12.x * w0.y;
+            color += seen(vec2(a.x, b.y)) * w0.x * w12.y;
+            color += seen(b) * w12.x * w12.y;
+            color += seen(vec2(c.x, b.y)) * w3.x * w12.y;
+            color += seen(vec2(b.x, c.y)) * w12.x * w3.y;
             float all = w12.x * w0.y + w0.x * w12.y + w12.x * w12.y + w3.x * w12.y + w12.x * w3.y;
-            color = max(color / all, 0.0);
+            color = clamp(color / all, 0.0, 0.985);
+            color /= 1.0 - max(color.r, max(color.g, color.b));
             gl_FragColor = vec4(color, 1.0 - glowOf(color));
             #include <tonemapping_fragment>
             #include <colorspace_fragment>
@@ -322,7 +328,9 @@ export class Planet {
     // From the place of the rocket back to the pad, then onto the map.
     const from = over ? globeAt(over) : this.#padToGlobe;
     this.#toGlobe.setFromMatrix4(
-      TURN.makeRotationZ(-downrange).premultiply(HEAD.makeRotationY(this.heading)).premultiply(from),
+      TURN.makeRotationZ(-downrange)
+        .premultiply(HEAD.makeRotationY(this.heading))
+        .premultiply(from),
     );
     const view = this.#camera;
     view.position.copy(camera.position).multiplyScalar(1e-6);

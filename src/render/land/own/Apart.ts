@@ -58,7 +58,7 @@ export function partingsOf(flight: RocketFlight, release = Infinity): Partings {
   };
 }
 
-const HELD = 0.045;
+const HELD = 0.1;
 /** How far the free side of the joint has jumped open, rad. It shakes for a moment. */
 export const gapeOf = (since: number): number =>
   since <= 0 ? 0 : HELD * (1 - Math.exp(-3.4 * since) * Math.cos(17 * since));
@@ -125,7 +125,7 @@ export function letGo(part: Part, t: number, when: Partings, joint: number, wide
   if (t > when.stiff) {
     // The locks of one half open, the ones of the other do not.
     const gape = gapeOf(t - when.stiff);
-    swing(group, part, HINGE, AXIS, gape * (shell > 0 ? 2.1 : 0.12));
+    swing(group, part, HINGE, AXIS, gape * (shell > 0 ? 1.2 : 0.06));
     return true;
   }
   const since = t - when.shell;

@@ -521,6 +521,9 @@ export class LandStage {
       useLand.setState({ dark: false, mode: 'done' });
       return;
     }
+    // Whoever launches in the evening of a party still flies at the chosen hour.
+    this.#hour = useLand.getState().hour;
+    this.#world.setHour(this.#hour);
     const { lasts, lossAt, cutoff, opens } = own.film.prepare(report, livery);
     this.#playing = true;
     this.inWorkshop = this.workshop.on = false;

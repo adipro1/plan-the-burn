@@ -25,7 +25,47 @@ const captions: Readonly<Record<string, string>> = {
   stuck: 'Full fire, and it does not move.',
   still: 'Engine off. It stands where it stood.',
   impact: 'It comes straight back down.',
+  thin: 'The air is almost behind it.',
+  strap: 'Boosters away.',
+  split: 'The first stage is done. The next one takes over.',
+  jam: 'The stages should part now.',
+  shell: 'The nose opens. No air left to hide from.',
+  stiff: 'The nose should open now.',
+  leak: 'Something runs out of the tank.',
+  proud: 'Eight still burn, and that is enough.',
+  push: 'Faster now, not higher.',
+  coast: 'It coasts up to the top of its path.',
+  relight: 'The engine lights once more.',
+  stop: 'Almost fast enough.',
+  dry: 'Out of fuel, and still too slow.',
+  release: 'A gentle push, and it flies on its own.',
+  sunrise: 'The first morning up there.',
+  glow: 'The air catches it again.',
 };
+
+/** What the slow replay shows, by what decided the flight. */
+const why: Readonly<Record<string, string>> = {
+  explosion: 'A hidden flaw near the engine. Then everything at once.',
+  'booster-explosion': 'Fire comes out of the side of a booster, not the end.',
+  'engine-stop': 'The engine dies, and there is no other.',
+  'weak-engine': 'This engine never got its full strength.',
+  leak: 'A valve leaks. That fuel is missing later.',
+  'stuck-joint': 'One bolt holds. The next engine cannot light.',
+  'stuck-fairing': 'One lock holds, and the nose stays shut.',
+  drift: 'It lost its sense of direction.',
+  air: 'Too fast, too low. The air was stronger.',
+};
+/** Said instead of the usual words, where a flight went another way. */
+const instead = {
+  /** With this many engines still burning, in words. */
+  proud: (left: number) => `${COUNTS[left] ?? String(left)} still burn, and that is enough.`,
+  cutoff: 'Engine off. Now it coasts up.',
+  drift: 'It believes that it is fast enough. It is not.',
+  stray: 'It goes round the Earth, but not where it should.',
+  shut: 'In orbit, but the nose never opened.',
+  end: 'It was too slow to stay up.',
+} as const;
+const COUNTS = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight'] as const;
 
 /**
  * What helps against a fault that only a test finds. The stand fires engines, but nobody can shake a
@@ -95,6 +135,8 @@ const stand = {
 
 export const ownFlightText = {
   captions,
+  why,
+  instead,
   road,
   stand,
   problems: rocketText.problems,
@@ -104,6 +146,8 @@ export const ownFlightText = {
   skip: 'Skip',
   /** The moment of its own. */
   space: { line: '100 km', name: 'This is space' },
+  orbit: { line: 'Orbit', name: 'It falls round the Earth and never lands' },
+  way: 'Its way round the Earth',
   peak: (height: string) => `${height}, the highest point`,
   title: {
     orbit: 'It is in orbit',

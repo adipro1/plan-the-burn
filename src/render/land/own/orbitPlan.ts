@@ -58,7 +58,7 @@ type Draft = Omit<Beat, 'start'>;
 export const filmOf = (flight: RocketFlight, goal: RocketGoal, dawn = DAWN): OwnFilm =>
   goal.kind === 'height' || flight.end === 'no-liftoff' || flight.end === 'tipped-over'
     ? ownFilm(flight)
-    : orbitFilm(flight, dawn);
+    : orbitFilm(flight, goal, dawn);
 
 /** The failures with their times, in the order of the flight. */
 export const failuresOf = ({ failures, events }: RocketFlight) => {
@@ -73,7 +73,7 @@ export function reasonOf(flight: RocketFlight): Reason | null {
   return flight.failures.at(-1)?.kind ?? 'fuel';
 }
 
-function orbitFilm(flight: RocketFlight, dawn: number): OwnFilm {
+function orbitFilm(flight: RocketFlight, goal: RocketGoal, dawn: number): OwnFilm {
   const { end, time, events, orbit } = flight;
   const lost: Loss | null = end === 'exploded' || end === 'broke-up' ? end : null;
   const drafts: Draft[] = [];
@@ -112,7 +112,8 @@ function orbitFilm(flight: RocketFlight, dawn: number): OwnFilm {
   };
 
   const high = when(flight, 0, (altitude) => altitude >= HIGH);
-  const spaceAt = flight.highest > EDGE ? when(flight, 0, (altitude) => altitude >= EDGE) : Infinity;
+  const spaceAt =
+    flight.highest > EDGE ? when(flight, 0, (altitude) => altitude >= EDGE) : Infinity;
   /** The last time that an engine stops. */
   const stops = events.filter(({ kind }) => kind === 'burnout' || kind === 'cutoff');
   const last = lost ? time : (stops.at(-1)?.t ?? time);
@@ -162,7 +163,14 @@ function orbitFilm(flight: RocketFlight, dawn: number): OwnFilm {
     now = time;
     const space = heightAt(flight, time) > HIGH;
     go('loss', 6, time + 6, space);
-    drafts.push({ key: 'again', lasts: 6, from: Math.max(0, time - 1.3), to: time + 1.1, space, bend: 0 });
+    drafts.push({
+      key: 'again',
+      lasts: 6,
+      from: Math.max(0, time - 1.3),
+      to: time + 1.1,
+      space,
+      bend: 0,
+    });
     return done({ lossAt: time, loss: lost });
   }
 
@@ -179,9 +187,9 @@ function orbitFilm(flight: RocketFlight, dawn: number): OwnFilm {
       return done({ release });
     }
     // On to the first morning, half a round further.
-    const rises = whenAt(flight, dawn);
-    go('round', 4.2, rises - 75, true, 0.35);
-    go('sunrise', 7.8, rises + 95);
+    const rises = whenAt(flight, goal, dawn);
+    go('round', 4.2, rises - 45, true, 0.35);
+    go('sunrise', 7.8, rises + 125);
     return done({ release });
   }
 
@@ -202,7 +210,10 @@ function orbitFilm(flight: RocketFlight, dawn: number): OwnFilm {
   }
   if (cause < Infinity && failures.at(-1)?.kind !== 'drift')
     back('why', 5.2, Math.max(0, cause - 0.8), cause + 1.8);
-  return done({ lossAt: burns ? time : (drafts.find(({ key }) => key === 'loss')?.from ?? time), loss: burns ? 'broke-up' : 'impact' });
+  return done({
+    lossAt: burns ? time : (drafts.find(({ key }) => key === 'loss')?.from ?? time),
+    loss: burns ? 'broke-up' : 'impact',
+  });
 }
 
 /** Every event that is worth a view of its own, with the seconds around it. */
@@ -247,19 +258,20 @@ function scenesOf(
   return scenes.toSorted((a, b) => a.from - b.from);
 }
 
-/** When it is this far round the Earth from where the engine stopped, for the first time, s. */
-function whenAt(flight: RocketFlight, angle: number): number {
+/** When it is this far from the pad, which turns along with the Earth, for the first time, s. */
+function whenAt(flight: RocketFlight, { latitude, polar }: RocketGoal, angle: number): number {
   const { samples, time, orbit } = flight;
   const end = samples.at(-1);
   if (!end || !orbit) return time;
   const full = 2 * Math.PI;
-  const here = Math.atan2(end.y, end.x);
+  const spin = polar === true ? 0 : (full / 86164.1) * Math.cos((latitude * Math.PI) / 180);
+  const here = Math.atan2(end.y, end.x) - spin * time;
   const size = EARTH.radius + (orbit.perigee + orbit.apogee) / 2;
   const rate = Math.sqrt(EARTH.mu / size ** 3);
   let way = (((angle - here) % full) + full) % full;
   // It needs some night first, or there is nothing to rise from.
   if (way < 0.6) way += full;
-  return time + way / rate;
+  return time + way / (rate - spin);
 }
 
 /** Points of the way that lies ahead if no engine burns any more, one for each few degrees. */

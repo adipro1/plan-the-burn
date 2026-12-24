@@ -1,11 +1,38 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { flightOfReport } from '../../game/company/rocket/agency.ts';
+import { goalOf } from '../../game/company/rocket/design.ts';
+import type { RocketReport } from '../../game/company/rocket/hangar.ts';
 import type { LandStage } from '../../render/land/LandStage.ts';
+import { failuresOf, filmOf } from '../../render/land/own/orbitPlan.ts';
 import { EDGE } from '../../render/land/own/schedule.ts';
 import { useAgency } from '../../state/agencyStore.ts';
 import { ownNow, useLand } from '../../state/landStore.ts';
 import { ownFlightText as text } from '../../text/own-flight.ts';
 import { SideButton } from '../MainButton.tsx';
 import { climbed, countdown, kmPerHour } from '../format.ts';
+import { OwnWay } from './OwnWay.tsx';
+
+/** The words of a flight that went another way than planned, by the name of the view. */
+function wordsOf(report: RocketReport): Readonly<Record<string, string>> {
+  const flight = flightOfReport(report);
+  const goal = goalOf(report.goal);
+  if (goal.kind === 'height') return {};
+  const { why } = filmOf(flight, goal);
+  const reason = why ? (text.why[why] ?? '') : '';
+  const quiet = failuresOf(flight).filter(({ kind }) => kind === 'engine-stop').length;
+  const engines = report.plan.stages[0]?.count ?? 1;
+  const { instead } = text;
+  return {
+    cutoff: instead.cutoff,
+    proud: instead.proud(engines - quiet),
+    stray: flight.end === 'orbit' ? instead.shut : instead.stray,
+    loss: flight.events.some(({ kind }) => kind === 'burns-up')
+      ? instead.end
+      : (text.captions['loss'] ?? ''),
+    ...(why === 'drift' && { dry: instead.drift }),
+    ...(reason && { again: reason, why: reason }),
+  };
+}
 
 /** Height and speed of an own rocket, straight from its calculated flight, without React. */
 export function OwnNumbers({ stage }: { stage: LandStage }) {
@@ -19,7 +46,10 @@ export function OwnNumbers({ stage }: { stage: LandStage }) {
     before: [],
   });
   const dark = useLand((s) => s.dark);
-  const highest = useAgency((s) => s.own?.report.highest ?? 0);
+  const report = useAgency((s) => s.own?.report);
+  const highest = report?.highest ?? 0;
+  const special = useMemo(() => (report ? wordsOf(report) : {}), [report]);
+  const orbits = report !== undefined && goalOf(report.goal).kind === 'orbit';
 
   useEffect(() => {
     const write = () => {
@@ -51,7 +81,7 @@ export function OwnNumbers({ stage }: { stage: LandStage }) {
       ? ''
       : beat === 'highest'
         ? text.peak(climbed(highest))
-        : (text.captions[beat] ?? '');
+        : (special[beat] ?? text.captions[beat] ?? '');
   return (
     <>
       <section className="land-panel flight-bar">
@@ -69,10 +99,11 @@ export function OwnNumbers({ stage }: { stage: LandStage }) {
           </div>
         </dl>
       </section>
-      {beat === 'line' ? (
-        <output className="own-edge">
-          <strong>{text.space.line}</strong>
-          <span>{text.space.name}</span>
+      {orbits && <OwnWay />}
+      {beat === 'line' || beat === 'orbit' ? (
+        <output key={beat} className="own-edge">
+          <strong>{(beat === 'line' ? text.space : text.orbit).line}</strong>
+          <span>{(beat === 'line' ? text.space : text.orbit).name}</span>
         </output>
       ) : (
         <output
@@ -82,7 +113,7 @@ export function OwnNumbers({ stage }: { stage: LandStage }) {
           {words}
         </output>
       )}
-      {beat === 'again' && <p className="replay-mark">{text.replay}</p>}
+      {(beat === 'again' || beat === 'why') && <p className="replay-mark">{text.replay}</p>}
       <div className="absolute right-4 bottom-4">
         <SideButton onClick={() => stage.skipOwn()}>{text.skip}</SideButton>
       </div>

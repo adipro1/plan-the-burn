@@ -36,14 +36,7 @@ import { BURST, type Emit, type Vents, vent } from './Vapour.ts';
 import type { OwnPad } from './OwnPad.ts';
 import { type Part, type Partings, letGo, partingsOf, partsOf } from './Apart.ts';
 import { failuresOf, filmOf } from './orbitPlan.ts';
-import {
-  type OwnFilm,
-  type OwnMoment,
-  momentAt,
-  skipTo,
-  stateOf,
-  touchesAt,
-} from './schedule.ts';
+import { type OwnFilm, type OwnMoment, momentAt, skipTo, stateOf, touchesAt } from './schedule.ts';
 
 /** Where the nose comes down: open water with nothing but the horizon behind it, m. */
 const SEA = new Vector3(3500, 0, -4600);
@@ -351,12 +344,10 @@ export class Film {
     if (!orbit || !last) return undefined;
     const sun = this.#sunAt(0);
     const dip = Math.acos(EARTH.radius / (EARTH.radius + orbit.perigee));
-    // The pad has turned on by then, and the light at the pad with it.
     const from = Math.atan2(last.y, last.x) + 0.4;
     const height = (angle: number) => sun.x * Math.sin(angle) + sun.y * Math.cos(angle);
     for (let a = from; a < from + 2 * Math.PI; a += 0.02)
-      if (height(a) < -Math.sin(dip) && height(a + 0.02) >= -Math.sin(dip))
-        return a;
+      if (height(a) < -Math.sin(dip) && height(a + 0.02) >= -Math.sin(dip)) return a;
     return undefined;
   }
 
@@ -442,14 +433,7 @@ export class Film {
       const [first] = nozzles;
       if (!holder || !first) continue;
       const upper = stage > 0;
-      const make = (
-        radius: number,
-        x: number,
-        y: number,
-        z: number,
-        engine: number,
-        crowd = 0,
-      ) => {
+      const make = (radius: number, x: number, y: number, z: number, engine: number, crowd = 0) => {
         const flame = new Flame(this.#launch.noise, radius, upper, upper ? 1.5 : 5);
         flame.mesh.position.set(x, y, z);
         holder.add(flame.mesh);
@@ -1234,7 +1218,7 @@ export class Film {
     const { space } = moment.beat;
     const sun = this.#sunHere;
     // Over the dark side of the Earth there is nothing left to mirror.
-    const day = space ? 0.03 + 0.97 * smooth(-0.32, 0.12, sun.y) : 1;
+    const day = space ? 0.08 + 0.92 * smooth(-0.32, 0.12, sun.y) : 1;
     this.#front.environmentIntensity = day;
     if (space) {
       this.#sun.color

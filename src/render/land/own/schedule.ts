@@ -123,7 +123,11 @@ export const at = (flight: RocketFlight, kind: string) =>
   flight.events.find((one) => one.kind === kind)?.t ?? Infinity;
 
 /** The first moment after `from` at which `yes` is true, to a tenth of a second. */
-export function when(flight: RocketFlight, from: number, yes: (altitude: number) => boolean): number {
+export function when(
+  flight: RocketFlight,
+  from: number,
+  yes: (altitude: number) => boolean,
+): number {
   const { samples } = flight;
   for (let i = 1; i < samples.length; i++) {
     const a = samples[i - 1];
@@ -386,7 +390,11 @@ export const stateOf = (
 ): RocketState =>
   t > flight.time && flight.orbit !== null
     ? afterwards(flight, goal, t)
-    : rocketAt(flight, flight.end === 'no-liftoff' ? 0 : Math.min(Math.max(0, t), flight.time), goal);
+    : rocketAt(
+        flight,
+        flight.end === 'no-liftoff' ? 0 : Math.min(Math.max(0, t), flight.time),
+        goal,
+      );
 
 /** What is shown after so many seconds of the film. `made` is filled and returned. */
 export function momentAt(
@@ -427,7 +435,9 @@ export const touchesAt = (beat: Beat): number => TOUCH / beat.lasts;
 /** Where the button for the impatient leads: to the moment that decides, and from there to the end. */
 export function skipTo(film: OwnFilm, seconds: number): number {
   const last = film.beats.find(({ key }) =>
-    film.loss ? key === 'loss' : key === 'splash' || key === 'orbit' || key === 'stray' || key === 'still',
+    film.loss
+      ? key === 'loss'
+      : key === 'splash' || key === 'orbit' || key === 'stray' || key === 'still',
   );
   const wanted = last ? last.start - (film.loss ? 1 : 0) : film.lasts;
   return seconds < wanted - 0.5 ? wanted : film.lasts;
