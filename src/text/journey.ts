@@ -78,6 +78,10 @@ export const journeyText = {
     lab: 'A research lab',
     eyes: 'Better eyes',
     'whole-earth': 'Three photo satellites',
+    'launch-pad': 'Your own launch pad',
+    'edge-of-space': 'The edge of space',
+    'own-orbit': 'Your rocket in orbit',
+    station: 'A small station',
   } satisfies Readonly<Record<ChapterGoal, string>>,
   /** Leads to the screen on which a goal is reached. */
   go: {
@@ -97,6 +101,10 @@ export const journeyText = {
     eyes: (have: number, needed: number) => `${String(have)} of ${String(needed)} researched`,
     'whole-earth': (have: number, needed: number) =>
       `${String(have)} of ${String(needed)} in orbit`,
+    'launch-pad': () => 'Not yet',
+    'edge-of-space': (have: number, needed: number) => `${String(have)} of ${String(needed)} km up`,
+    'own-orbit': () => 'Not yet',
+    station: (have: number, needed: number) => `${String(have)} of ${String(needed)} launches`,
   } satisfies Readonly<Record<ChapterGoal, (have: number, needed: number) => string>>,
   reached: 'Done',
   share: (done: number, all: number) => `${String(done)} of ${String(all)} goals reached`,

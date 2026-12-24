@@ -1,4 +1,6 @@
 import type { Ending } from '../../data/company/troubles.ts';
+import type { Chapter } from '../../data/company/technologies.ts';
+import type { Hangar } from './rocket/hangar.ts';
 
 /**
  * The whole agency as plain data. It can be saved as text at any moment, and the same state with
@@ -266,6 +268,7 @@ export type MoneyKind =
   | 'operations'
   | 'extras'
   | 'goals'
+  | 'rockets'
   | 'tax';
 export interface Booking {
   readonly day: number;
@@ -353,4 +356,8 @@ export interface Company {
   hadLab?: boolean;
   /** Time skips that are left. Older saves have none, which means all of them. */
   skips?: number;
+  /** The chapter that the player has begun. Missing means the first one. Read it with `chapterOf`. */
+  chapter?: Chapter;
+  /** Everything about rockets of its own. Missing before chapter 2. Read it with `hangarOf`. */
+  hangar?: Hangar;
 }

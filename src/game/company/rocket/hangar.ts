@@ -1,0 +1,82 @@
+import type { RocketGoalKey } from '../../../data/company/rockets.ts';
+import type { Chapter } from '../../../data/company/technologies.ts';
+import type { RocketEnd, RocketFailure } from '../../../sim/rocketAscent.ts';
+import type { Company } from '../state.ts';
+import type { RocketPlan } from './design.ts';
+import type { EngineLessons, RocketFault, RocketRisk } from './faults.ts';
+
+/** A rocket that is being built, stands ready, or is on its way to the pad. */
+export interface BuiltRocket {
+  readonly id: number;
+  readonly name: string;
+  readonly plan: RocketPlan;
+  readonly goal: RocketGoalKey;
+  /** kg */
+  readonly payload: number;
+  /** Key in the list of rocket jobs, or null for a test flight. */
+  readonly job: string | null;
+  stage: 'building' | 'ready' | 'rolling' | 'pad';
+  /** Day on which the present stage ends, where that is known. */
+  until: number | null;
+  risks: RocketRisk[];
+  /** The player does not see faults that are not found. */
+  faults: RocketFault[];
+  /** M so far. */
+  cost: number;
+}
+
+/** One flight of an own rocket, with everything that is needed to fly exactly the same one again. */
+export interface RocketReport {
+  readonly id: number;
+  readonly day: number;
+  readonly name: string;
+  readonly plan: RocketPlan;
+  readonly goal: RocketGoalKey;
+  readonly payload: number;
+  readonly job: string | null;
+  readonly lean: number;
+  /** The faults that showed. The calculation makes everything else from them. */
+  readonly failures: readonly RocketFailure[];
+  readonly end: RocketEnd;
+  /** km */
+  readonly highest: number;
+  /** It did what it was sent for. */
+  readonly success: boolean;
+  /** Higher than any own rocket before. */
+  readonly record: boolean;
+  readonly pay: number;
+  readonly cost: number;
+}
+
+export interface Hangar {
+  /** The rocket on the drawing board, so that nothing is lost when the workshop is closed. */
+  draft: { name: string; plan: RocketPlan; job: string | null } | null;
+  /** One at a time. */
+  rocket: BuiltRocket | null;
+  /** The last ones, oldest first. */
+  reports: RocketReport[];
+  /** What has been learned about each type of engine. */
+  engines: Record<string, EngineLessons>;
+  /** Successful flights by rocket: its plan as text. */
+  flown: Record<string, number>;
+  /** km */
+  highest: number;
+  /** Own rockets that reached an orbit. */
+  orbits: number;
+  /** Rocket jobs that have been done, by key. */
+  jobs: Record<string, number>;
+}
+
+export const chapterOf = (company: Company): Chapter => company.chapter ?? 1;
+
+export const hangarOf = (company: Company): Hangar =>
+  company.hangar ?? {
+    draft: null,
+    rocket: null,
+    reports: [],
+    engines: {},
+    flown: {},
+    highest: 0,
+    orbits: 0,
+    jobs: {},
+  };

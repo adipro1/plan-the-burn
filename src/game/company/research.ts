@@ -1,6 +1,7 @@
 import { PERKS } from '../../data/company/buildings.ts';
-import { LAST_CHAPTER, TECHNOLOGIES } from '../../data/company/technologies.ts';
+import { TECHNOLOGIES } from '../../data/company/technologies.ts';
 import type { Technology } from '../../data/company/technologies.ts';
+import { chapterOf } from './rocket/hangar.ts';
 import { cancel, schedule, tell } from './engine.ts';
 import type { Change, Handlers, Refusal } from './engine.ts';
 import { labRoom, perk } from './land.ts';
@@ -37,7 +38,7 @@ export function canStart(company: Company, technology: string): Refusal | null {
   if (!info) return 'unknown-technology';
   if (knows(company, technology)) return 'already-known';
   if (isRunning(company, technology)) return 'already-researching';
-  if (info.chapter > LAST_CHAPTER) return 'chapter-not-open';
+  if (info.chapter > chapterOf(company)) return 'chapter-not-open';
   if (info.needs.some((needed) => !knows(company, needed))) return 'needs-other-technology';
   const room = labRoom(company);
   if (room === 0) return 'needs-lab';

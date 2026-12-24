@@ -40,6 +40,12 @@ export function placeOfGoal(company: Company, goal: ChapterGoal): Area {
     }
     case 'first-signal':
       return company.achieved.includes(FIRST_MISSION) ? 'wall' : 'jobs';
+    case 'launch-pad':
+      return 'build';
+    case 'edge-of-space':
+    case 'own-orbit':
+    case 'station':
+      return 'craft';
   }
 }
 

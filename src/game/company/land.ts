@@ -1,6 +1,7 @@
 import {
   BUILDINGS,
   FIRST_PLOTS,
+  HEADLAND,
   LEVEL_NEEDS,
   type Neighbour,
   NEIGHBOURS,
@@ -9,7 +10,7 @@ import {
   type Perks,
   PLOT_ORDER,
 } from '../../data/company/buildings.ts';
-import { LAST_CHAPTER } from '../../data/company/technologies.ts';
+import { chapterOf } from './rocket/hangar.ts';
 import { book, cancel, newId, schedule, tell } from './engine.ts';
 import type { Change, Handlers } from './engine.ts';
 import { findDesign, massOf, needsFor } from './design.ts';
@@ -80,8 +81,10 @@ export function upkeep(company: Company): number {
 
 export function placeBuilding(kind: BuildingKind, plot: number): Change {
   return (company) => {
-    if ((OPENS[kind] ?? 1) > LAST_CHAPTER) return 'chapter-not-open';
-    if (!ownPlots(company).includes(plot)) return 'plot-not-yours';
+    if ((OPENS[kind] ?? 1) > chapterOf(company)) return 'chapter-not-open';
+    // The launch pad has its own place by the sea, and nothing else fits there.
+    if (kind === 'pad' ? plot !== HEADLAND : !ownPlots(company).includes(plot))
+      return 'plot-not-yours';
     if (company.buildings.some((b) => b.plot === plot)) return 'plot-taken';
     if (company.money < BUILDINGS[kind][1].cost) return 'not-enough-money';
     const building: Building = { id: newId(company), kind, plot, level: 0, works: null };
@@ -97,7 +100,7 @@ export function levelLocked(
   level: Level,
 ): 'chapter-not-open' | 'more-wins' | null {
   const { chapter, wins } = LEVEL_NEEDS[level];
-  if (chapter > LAST_CHAPTER) return 'chapter-not-open';
+  if (chapter > chapterOf(company)) return 'chapter-not-open';
   return winsOf(company) < wins ? 'more-wins' : null;
 }
 
@@ -232,7 +235,7 @@ function counted(company: Company, what: Neighbour['needs']['kind']): number {
     case 'upgrades':
       return company.buildings.filter(({ level }) => level > 1).length;
     case 'chapter':
-      return LAST_CHAPTER;
+      return chapterOf(company);
   }
 }
 

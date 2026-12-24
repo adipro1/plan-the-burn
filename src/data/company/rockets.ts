@@ -562,3 +562,35 @@ export const STAND = {
   /** Every firing and every flight of a type teaches how to build it better, down to `least`. */
   lesson: { fired: 0.88, exploded: 0.72, flown: 0.8, least: 0.18 },
 } as const;
+
+/** What a client pays for a flight of the player's own rocket. */
+export interface RocketJobInfo {
+  readonly goal: RocketGoalKey;
+  /** km that it has to reach. Only for jobs that go straight up. */
+  readonly height: number;
+  /** kg */
+  readonly payload: number;
+  /** M, the first time and every time after that. */
+  readonly pay: number;
+  readonly again: number;
+  /** Flights of own rockets, good or bad, before anybody asks. */
+  readonly after: number;
+}
+export const ROCKET_JOBS: Readonly<Record<string, RocketJobInfo>> = {
+  'weather-balloon': { goal: 'height', height: 100, payload: 60, pay: 2.5, again: 1.2, after: 1 },
+};
+/** kg of instruments in a test flight without a client. */
+export const TEST_PAYLOAD = 60;
+/** Where space begins, km. */
+export const SPACE = 100;
+
+/** How long a rocket takes. */
+export const ROCKET_WORK = {
+  /** Days for a team of normal strength: for every rocket, for each stage and for each engine. */
+  base: 6,
+  stage: 5,
+  engine: 1.5,
+  least: 5,
+  /** Days from the hall to the pad. */
+  roll: 2,
+} as const;

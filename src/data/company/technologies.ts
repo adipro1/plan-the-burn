@@ -9,7 +9,7 @@ export type Branch =
   | 'deep-space';
 export type Chapter = 1 | 2 | 3 | 4 | 5;
 
-/** The first version of the game ends with chapter 1. Nothing of later chapters is open. */
+/** The last chapter that every player can begin. The next one is built, but only opens for tests. */
 export const LAST_CHAPTER: Chapter = 1;
 
 export interface Technology {

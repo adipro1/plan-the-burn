@@ -121,6 +121,12 @@ export interface Neighbour {
   readonly needs: PlotNeed;
 }
 
+/**
+ * The headland by the sea. Only the launch pad stands there, and it comes with chapter 2, so nobody
+ * has to tear something down for it. It is not one of the plots that neighbours sell.
+ */
+export const HEADLAND = 100;
+
 /** So the agency starts with a hall and one more place, and has to choose. */
 export const FIRST_PLOTS = 2;
 /**

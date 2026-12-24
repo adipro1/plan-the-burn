@@ -1,0 +1,263 @@
+import {
+  PADS,
+  ROCKET_JOBS,
+  ROCKET_WORK,
+  SPACE,
+  TEST_PAYLOAD,
+} from '../../../data/company/rockets.ts';
+import type { RocketGoalKey } from '../../../data/company/rockets.ts';
+import type { RocketFlight } from '../../../sim/rocketAscent.ts';
+import { flyRocket } from '../../../sim/rocketAscent.ts';
+import { planLean } from '../../../sim/rocketSearch.ts';
+import { chaptersOf } from '../chapters.ts';
+import { book, newId, roll, schedule, tell, tenth } from '../engine.ts';
+import type { Change, Handlers } from '../engine.ts';
+import { hallLimit, levelOf } from '../land.ts';
+import { relieve } from '../money.ts';
+import { careful, strength } from '../people.ts';
+import { knows } from '../research.ts';
+import type { Company } from '../state.ts';
+import { bodyOf, checkRocket, goalOf, priceOfRocket } from './design.ts';
+import type { RocketMeans, RocketPlan, RocketProblem } from './design.ts';
+import { rocketChance, rocketRisks, showFaults, throwFaults } from './faults.ts';
+import type { RocketExperience } from './faults.ts';
+import { chapterOf, hangarOf } from './hangar.ts';
+import type { Hangar, RocketReport } from './hangar.ts';
+
+/** Joins the rockets with the money, the calendar and the people of the agency. */
+
+const KEPT_REPORTS = 20;
+
+/** The hangar of a copy that may be changed. */
+function open(company: Company): Hangar {
+  company.hangar = hangarOf(company);
+  return company.hangar;
+}
+
+/** Whether chapter 1 has ended, so that the next one can begin. */
+export const canBeginRockets = (company: Company): boolean =>
+  chapterOf(company) === 1 && chaptersOf(company)[0]?.state === 'done';
+
+/** The player turns the page. Until then nothing of chapter 2 is in the way. */
+export const beginRockets = (): Change => (company) => {
+  if (chapterOf(company) !== 1) return 'chapter-already-open';
+  if (!canBeginRockets(company)) return 'chapter-not-open';
+  company.chapter = 2;
+  open(company);
+  return null;
+};
+
+export const meansOf = (company: Company): RocketMeans => ({
+  knows: (technology) => knows(company, technology),
+  pad: levelOf(company, 'pad'),
+  hall: hallLimit(company),
+});
+
+const keyOf = (plan: RocketPlan): string => JSON.stringify(plan);
+
+export const experienceOf = (company: Company, plan: RocketPlan): RocketExperience => {
+  const { engines, flown } = hangarOf(company);
+  return { engines, flown: flown[keyOf(plan)] ?? 0 };
+};
+
+/** What a flight is for: a job, or a test flight that only wants to know how high it gets. */
+export interface RocketTask {
+  readonly goal: RocketGoalKey;
+  /** km, or 0 if every height is a success. */
+  readonly height: number;
+  readonly payload: number;
+  readonly pay: number;
+}
+export function taskOf(company: Company, job: string | null): RocketTask {
+  const info = job === null ? undefined : ROCKET_JOBS[job];
+  if (job === null || !info) return { goal: 'height', height: 0, payload: TEST_PAYLOAD, pay: 0 };
+  const { goal, height, payload, pay, again } = info;
+  return { goal, height, payload, pay: (hangarOf(company).jobs[job] ?? 0) > 0 ? again : pay };
+}
+
+/** The jobs that somebody would give the agency now. */
+export const rocketJobs = (company: Company): string[] =>
+  chapterOf(company) < 2
+    ? []
+    : Object.keys(ROCKET_JOBS).filter(
+        (key) => hangarOf(company).reports.length >= (ROCKET_JOBS[key]?.after ?? Infinity),
+      );
+
+/** The first flight of all is quiet: nothing breaks by chance. A wrong design still fails. */
+const isFirst = (company: Company): boolean => hangarOf(company).reports.length === 0;
+
+const risksOf = (company: Company, plan: RocketPlan) =>
+  isFirst(company) ? [] : rocketRisks(plan, experienceOf(company, plan), careful(company));
+
+/** The chance of a design before it is built, as a range. */
+export function designChance(
+  company: Company,
+  plan: RocketPlan,
+  job: string | null,
+): readonly [low: number, high: number] {
+  const { goal, payload, height } = taskOf(company, job);
+  if (flightOf(plan, payload, goal).flight.highest < height) return [0, 0];
+  return rocketChance(plan, payload, goal, risksOf(company, plan));
+}
+
+export function buildingDays(company: Company, plan: RocketPlan): number {
+  const engines = plan.stages.reduce((sum, { count }) => sum + count, 0);
+  const { base, stage, engine, least } = ROCKET_WORK;
+  const work = base + stage * plan.stages.length + engine * engines;
+  return Math.max(least, Math.ceil(work / Math.max(0.3, strength(company, 'assembly'))));
+}
+
+/** What keeps the agency from building this rocket, the first thing to solve in front. */
+export const problemsOf = (
+  company: Company,
+  plan: RocketPlan,
+  job: string | null,
+): RocketProblem[] => {
+  const { goal, payload } = taskOf(company, job);
+  return checkRocket(plan, payload, goal, meansOf(company));
+};
+
+export const saveRocketDraft =
+  (draft: Hangar['draft']): Change =>
+  (company) => {
+    if (chapterOf(company) < 2) return 'chapter-not-open';
+    open(company).draft = draft;
+    return null;
+  };
+
+export function buildRocket(name: string, plan: RocketPlan, job: string | null): Change {
+  return (company) => {
+    if (chapterOf(company) < 2) return 'chapter-not-open';
+    const hangar = open(company);
+    if (hangar.rocket) return 'rocket-in-hall';
+    if (job !== null && !rocketJobs(company).includes(job)) return 'no-such-job';
+    if (levelOf(company, 'hall') === 0) return 'needs-hall';
+    const [problem] = problemsOf(company, plan, job);
+    if (problem) return `rocket-${problem.problem}`;
+    const price = priceOfRocket(plan).total;
+    if (company.money < price) return 'not-enough-money';
+    const { goal, payload } = taskOf(company, job);
+    const until = company.day + buildingDays(company, plan);
+    const id = newId(company);
+    hangar.rocket = {
+      id,
+      name: name.trim(),
+      plan,
+      goal,
+      payload,
+      job,
+      stage: 'building',
+      until,
+      risks: risksOf(company, plan),
+      faults: [],
+      cost: price,
+    };
+    hangar.draft = { name: name.trim(), plan, job };
+    book(company, 'rockets', -price);
+    schedule(company, until, 'rocket-built', id);
+    return null;
+  };
+}
+
+/** Brings the finished rocket to the pad. */
+export const rollOut = (): Change => (company) => {
+  const { rocket } = open(company);
+  if (rocket?.stage !== 'ready') return 'rocket-not-ready';
+  rocket.stage = 'rolling';
+  rocket.until = company.day + ROCKET_WORK.roll;
+  schedule(company, rocket.until, 'rocket-on-pad', rocket.id);
+  return null;
+};
+
+/** What the people at the pad cost for one launch, M. */
+export const crewPrice = (company: Company): number => {
+  const level = levelOf(company, 'pad');
+  return level === 0 ? 0 : PADS[level].crew;
+};
+
+function flightOf(plan: RocketPlan, payload: number, goal: RocketGoalKey) {
+  return planLean(bodyOf(plan, payload), goalOf(goal));
+}
+
+/**
+ * The player says go. All dice are thrown here, and the calculated flight decides everything else.
+ * The interface shows it first with `flightOfReport` and lets the result count afterwards.
+ */
+export const launchRocket = (): Change => (company) => {
+  const hangar = open(company);
+  const { rocket } = hangar;
+  if (rocket?.stage !== 'pad') return 'rocket-not-on-pad';
+  if (company.money < crewPrice(company)) return 'not-enough-money';
+  const { id, name, plan, goal, payload, job } = rocket;
+  const body = bodyOf(plan, payload);
+  const { lean } = flightOf(plan, payload, goal);
+  const failures = showFaults(rocket.faults, () => roll(company));
+  const flight = flyRocket(body, goalOf(goal), lean, { failures });
+  const task = taskOf(company, job);
+  const success = flight.delivered && flight.highest >= task.height;
+  const pay = success ? tenth(task.pay) : 0;
+  const crew = crewPrice(company);
+  const report: RocketReport = {
+    id,
+    day: company.day,
+    name,
+    plan,
+    goal,
+    payload,
+    job,
+    lean,
+    failures,
+    end: flight.end,
+    highest: flight.highest,
+    success,
+    record: flight.highest > hangar.highest,
+    pay,
+    cost: rocket.cost + crew,
+  };
+  hangar.rocket = null;
+  hangar.reports = [...hangar.reports, report].slice(-KEPT_REPORTS);
+  hangar.highest = Math.max(hangar.highest, flight.highest);
+  if (flight.end === 'orbit') hangar.orbits += 1;
+  for (const engine of new Set(plan.stages.map((one) => one.engine))) {
+    const known = hangar.engines[engine] ?? { fired: 0, exploded: 0, flown: 0 };
+    hangar.engines[engine] = { ...known, flown: known.flown + 1 };
+  }
+  if (success) {
+    hangar.flown[keyOf(plan)] = (hangar.flown[keyOf(plan)] ?? 0) + 1;
+    if (job !== null) hangar.jobs[job] = (hangar.jobs[job] ?? 0) + 1;
+  }
+  book(company, 'rockets', -crew);
+  book(company, 'contract', pay);
+  relieve(company);
+  return null;
+};
+
+/** The same flight once more, with its whole path, for the picture. */
+export const flightOfReport = ({
+  plan,
+  payload,
+  goal,
+  lean,
+  failures,
+}: RocketReport): RocketFlight =>
+  flyRocket(bodyOf(plan, payload), goalOf(goal), lean, { failures, record: true });
+
+export const reachedSpace = (company: Company): boolean => hangarOf(company).highest >= SPACE;
+
+export const rocketHandlers: Handlers = {
+  'rocket-built'(company, id) {
+    const { rocket } = open(company);
+    if (rocket?.id !== id) return;
+    rocket.stage = 'ready';
+    rocket.until = null;
+    rocket.faults = throwFaults(rocket.risks, () => roll(company));
+    tell(company, 'rocket-built', { name: rocket.name }, true);
+  },
+  'rocket-on-pad'(company, id) {
+    const { rocket } = open(company);
+    if (rocket?.id !== id) return;
+    rocket.stage = 'pad';
+    rocket.until = null;
+    tell(company, 'rocket-on-pad', { name: rocket.name }, true);
+  },
+};

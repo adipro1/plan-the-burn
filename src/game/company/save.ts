@@ -4,6 +4,7 @@ import { MISSIONS } from '../../data/company/missions.ts';
 import { MOMENTS } from '../../data/company/moments.ts';
 import { PARTS } from '../../data/company/parts.ts';
 import { handlers } from './company.ts';
+import { ENGINES, NOSES, WIDTHS } from '../../data/company/rockets.ts';
 import type { Company } from './state.ts';
 
 /** Changes whenever an older save could no longer be read as it is. */
@@ -31,6 +32,13 @@ export function readSave(text: string | null): Save | null {
       delete company.aunt;
     if (company.skips !== undefined && !(isNumber(company.skips) && company.skips >= 0))
       delete company.skips;
+    if (company.chapter !== undefined && ![1, 2, 3, 4, 5].includes(company.chapter))
+      delete company.chapter;
+    // A broken hangar costs the rockets, not the whole agency.
+    if (company.hangar !== undefined && !isHangar(company.hangar)) {
+      delete company.hangar;
+      company.calendar = company.calendar.filter(({ type }) => !type.startsWith('rocket-'));
+    }
     return { company, seen };
   } catch {
     return null;
@@ -41,6 +49,40 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 const isNumber = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value);
+
+const isPlan = (value: unknown): boolean =>
+  isRecord(value) &&
+  typeof value['nose'] === 'string' &&
+  value['nose'] in NOSES &&
+  Array.isArray(value['stages']) &&
+  value['stages'].length > 0 &&
+  value['stages'].every(
+    (one: unknown) =>
+      isRecord(one) &&
+      String(one['engine']) in ENGINES &&
+      String(one['width']) in WIDTHS &&
+      isNumber(one['count']) &&
+      isNumber(one['tank']),
+  );
+
+function isHangar(value: unknown): boolean {
+  if (!isRecord(value)) return false;
+  const { draft, rocket, reports, engines, flown, highest, orbits, jobs } = value;
+  const holds = (one: unknown) => isRecord(one) && isPlan(one['plan']);
+  return (
+    (draft === null || holds(draft)) &&
+    (rocket === null ||
+      (holds(rocket) &&
+        isRecord(rocket) &&
+        Array.isArray(rocket['faults']) &&
+        Array.isArray(rocket['risks']))) &&
+    Array.isArray(reports) &&
+    reports.every(holds) &&
+    [engines, flown, jobs].every(isRecord) &&
+    isNumber(highest) &&
+    isNumber(orbits)
+  );
+}
 
 const LISTS = [
   'bookings',

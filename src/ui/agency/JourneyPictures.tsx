@@ -66,6 +66,40 @@ const earth = (
 );
 
 const PICTURES: Readonly<Record<PictureName, Picture>> = {
+  // The goals of chapter 2.
+  'launch-pad': {
+    cloth: '#1d5f7a',
+    art: (
+      <>
+        <path d="M0 74h100v26H0z" fill="#4fae6a" />
+        <path d="M22 74h56l6 10H16z" fill="#8d97a8" />
+        <path d="M64 24h7v50h-7zM50 30h15v4H50z" fill={RED} />
+        {rocket('translate(44 74) scale(.75)')}
+      </>
+    ),
+  },
+  'edge-of-space': {
+    cloth: '#123a6b',
+    art: (
+      <>
+        {stars([20, 26], [78, 20, 2], [84, 44], [28, 44])}
+        {earth}
+        {rocket('translate(50 60) scale(.7)')}
+        {flame('translate(50 61) scale(.7)')}
+      </>
+    ),
+  },
+  'own-orbit': {
+    cloth: '#24306b',
+    art: (
+      <>
+        {stars([20, 26], [82, 24, 2], [70, 14])}
+        <circle cx="50" cy="56" r="22" fill="#2f86c9" />
+        <path d="M16 66a38 14 -18 0 0 70-22" fill="none" stroke={GOLD} strokeWidth="2.500" />
+        {rocket('translate(84 52) rotate(48) scale(.45)')}
+      </>
+    ),
+  },
   // The chapters.
   orbit: {
     cloth: '#123a6b',

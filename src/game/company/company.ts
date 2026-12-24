@@ -8,6 +8,7 @@ import { landHandlers } from './land.ts';
 import { moneyHandlers, startMoney, startMonths } from './money.ts';
 import { peopleHandlers, startPeople } from './people.ts';
 import { researchHandlers } from './research.ts';
+import { rocketHandlers } from './rocket/agency.ts';
 import { shopHandlers } from './shop.ts';
 import type { Company, Difficulty, Team } from './state.ts';
 import { taxHandlers } from './tax.ts';
@@ -23,6 +24,7 @@ export const handlers: Handlers = {
   ...shopHandlers,
   ...workshopHandlers,
   ...flightHandlers,
+  ...rocketHandlers,
   ...crewHandlers,
   ...taxHandlers,
   week(company, about) {

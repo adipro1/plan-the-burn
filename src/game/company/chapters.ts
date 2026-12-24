@@ -4,6 +4,8 @@ import { progress } from './contracts.ts';
 import { MILESTONE } from './guide.ts';
 import { levelOf } from './land.ts';
 import { knows } from './research.ts';
+import { SPACE } from '../../data/company/rockets.ts';
+import { chapterOf, hangarOf } from './rocket/hangar.ts';
 import type { Company } from './state.ts';
 
 export interface GoalState {
@@ -49,6 +51,15 @@ function goalState(company: Company, key: ChapterGoal): GoalState {
       const { done, needed } = progress(company, findMission(MILESTONE));
       return step(key, done, needed);
     }
+    case 'launch-pad':
+      return step(key, levelOf(company, 'pad') > 0 ? 1 : 0, 1);
+    case 'edge-of-space':
+      return step(key, Math.floor(hangarOf(company).highest), SPACE);
+    case 'own-orbit':
+      return step(key, hangarOf(company).orbits, 1);
+    // Its two flights are not built yet.
+    case 'station':
+      return step(key, 0, 2);
   }
 }
 
@@ -56,10 +67,11 @@ function goalState(company: Company, key: ChapterGoal): GoalState {
 export function chaptersOf(company: Company): ChapterState[] {
   let found = false;
   return CHAPTERS.map((chapter) => {
-    const steps = chapter.goals.map((key) => goalState(company, key));
+    const goals = chapter.number <= chapterOf(company) ? chapter.goals : [];
+    const steps = goals.map((key) => goalState(company, key));
     const done = steps.length > 0 && steps.every((one) => one.done);
     const state = done ? 'done' : found ? 'later' : 'now';
     if (!done) found = true;
-    return { ...chapter, steps, state };
+    return { ...chapter, goals, steps, state };
   });
 }
