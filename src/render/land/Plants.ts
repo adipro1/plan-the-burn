@@ -17,6 +17,7 @@ import {
   Vector3,
   ZeroFactor,
 } from 'three';
+import { PLOTS, PLOT_SIZE } from '../../data/land.ts';
 import { createRandom } from '../../sim/rng.ts';
 import { PATHS } from './LifeProps.ts';
 import { makeOutdoor, outdoor } from './outdoor.ts';
@@ -404,7 +405,12 @@ export function createPlants(
         grass.push(i);
       continue;
     }
-    const name = [data[i] ?? 0, data[i + 2] ?? 0].map((v) => Math.round(v / FIELD)).join(' ');
+    // No tree stands where a building could stand.
+    const [x, z] = [data[i] ?? 0, data[i + 2] ?? 0];
+    const [wide, deep] = PLOT_SIZE;
+    if (PLOTS.some(([px, pz]) => Math.abs(x - px) < wide / 2 && Math.abs(z - pz) < deep / 2))
+      continue;
+    const name = [x, z].map((v) => Math.round(v / FIELD)).join(' ');
     const field = fields.get(name);
     if (field) field.push(i);
     else fields.set(name, [i]);

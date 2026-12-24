@@ -1,4 +1,4 @@
-import { BoxGeometry, type Mesh, SphereGeometry } from 'three';
+import { BoxGeometry, type Mesh, PlaneGeometry, SphereGeometry } from 'three';
 import type { BuildingKind } from '../../game/company/state.ts';
 import { Kit, type Spot } from './Kit.ts';
 import { hallMore, officeMore } from './Extensions.ts';
@@ -105,7 +105,7 @@ const lab: Maker = (kit, level) => {
     kit.box([gx, roof, gz], [gw, 0.5, gd], 'white');
     for (const row of [-2, 0, 2])
       for (let k = -4.4; k <= 4.4; k += 0.88)
-        kit.bush([gx + k, roof + 0.5, gz + row], 0.5, k % 1.7 > 0.4 ? 'leaf' : 'green');
+        kit.clump([gx + k, roof + 0.8, gz + row], 0.56, k % 1.7 > 0.4 ? 'leaf' : 'hedge', k);
     for (let k = -gw / 2; k <= gw / 2 + 0.01; k += gw / 8) {
       for (const side of [-1, 1]) {
         kit.beam(
@@ -317,8 +317,8 @@ const tests: Maker = (kit, level) => {
       y,
       cz + Math.sin(a) * out,
     ];
-    for (let k = 0; k < 28; k++) {
-      const [a, b] = [(k / 28) * Math.PI * 2, ((k + 1) / 28) * Math.PI * 2];
+    for (let k = 0; k < 20; k++) {
+      const [a, b] = [(k / 20) * Math.PI * 2, ((k + 1) / 20) * Math.PI * 2];
       for (const up of [0, 0.55, 1.1])
         kit.beam(round(a, floor + up), round(b, floor + up), up ? 0.07 : 0.2, 'yellow', 5);
       kit.beam(round(a, floor), round(a, floor + 1.1), 0.07, 'yellow', 5);
@@ -403,23 +403,28 @@ function store(kit: Kit, [x, y, z]: Spot, [w, h, d]: Spot): void {
     const share = (j / (rows - 1)) * 8.4 - 4.1 + (chance - 0.5) * 2;
     return fade[Math.min(4, Math.max(0, Math.round(share)))] ?? 'gloss';
   };
-  kit.box([x, y, z], [w, h, d], 'gloss');
+  kit.box([x, y, z], [w, h, d], 'sheet');
+  const wide = w / columns;
+  const deep = d / 6;
   for (let j = 0; j < rows; j++) {
-    const [up, tall] = [y + (j * h) / rows, h / rows - 0.07];
-    // What the low roof in front hides is left out.
-    for (let i = 0; i < columns; i++) {
-      const wide = w / columns;
-      kit.box(
-        [x - w / 2 + (i + 0.5) * wide, up, z + d / 2],
-        [wide - 0.07, tall, 0.12],
-        plate(i, j),
-      );
-    }
-    for (let i = 0; i < 7; i++)
+    const [middle, tall] = [y + ((j + 0.5) * h) / rows, h / rows - 0.08];
+    // The low roof in front hides the lower ones.
+    if (middle > 7)
+      for (let i = 0; i < columns; i++)
+        kit.add(
+          new PlaneGeometry(wide - 0.08, tall).translate(
+            x - w / 2 + (i + 0.5) * wide,
+            middle,
+            z + d / 2 + 0.06,
+          ),
+          plate(i, j),
+        );
+    for (let i = 0; i < 6; i++)
       for (const side of [-1, 1])
-        kit.box(
-          [x + (side * w) / 2, up, z - d / 2 + ((i + 0.5) * d) / 7],
-          [0.12, tall, d / 7 - 0.07],
+        kit.add(
+          new PlaneGeometry(deep - 0.08, tall)
+            .rotateY((side * Math.PI) / 2)
+            .translate(x + side * (w / 2 + 0.06), middle, z - d / 2 + (i + 0.5) * deep),
           plate(i + side * 9, j),
         );
   }

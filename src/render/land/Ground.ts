@@ -207,8 +207,8 @@ const GROUND_COLOR = /* glsl */ `
     free = min(free, 1.0) - theirs;
     float mown = smoothstep(-0.12, 0.12, sin(spot.x * 0.6283));
     // Outside the line the turf runs out softly into the meadow.
-    float turf = free * (1.0 - smoothstep(0.0, 4.0, plotEdge));
-    vec3 lawn = mix(vec3(0.104, 0.134, 0.030), vec3(0.124, 0.154, 0.038), plotEdge < 0.0 ? mown : 0.5);
+    float turf = (free + theirs) * (1.0 - smoothstep(0.0, 4.0, plotEdge));
+    vec3 lawn = mix(vec3(0.104, 0.134, 0.030), vec3(0.124, 0.154, 0.038), plotEdge < 0.0 && theirs < 0.5 ? mown : 0.5);
     earth = mix(earth, lawn, turf);
     grassy = mix(grassy, 1.0, turf);
     clean = mix(clean, 1.0, turf);

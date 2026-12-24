@@ -110,17 +110,20 @@ function hut(
 function fruit(field: Field, x: number, z: number, look: 'red' | 'yellow' | 'orange'): void {
   const kit = field.at(x, z, x);
   kit.beam([0, -0.2, 0], [0.1, 2, 0], 0.26, 'plank', 6);
-  const crown = [
-    [0, 2.5, 0, 1.25],
-    [0.8, 2.2, 0.3, 0.8],
-    [-0.7, 2.3, -0.4, 0.85],
-    [0.1, 3.1, -0.3, 0.8],
-  ] as const;
-  for (const [a, b, c, r] of crown) kit.bush([a, b - r * 0.55, c], r, 'leaf');
+  for (let k = 0; k < 13; k++) {
+    // Lumps around the middle, smaller and lighter further up.
+    const [a, up] = [k * 2.4, k / 12];
+    const out = 0.95 * Math.sqrt(1 - (up * 1.7 - 0.7) ** 2 * 0.9);
+    kit.bush(
+      [Math.cos(a) * out, 1.35 + up * 1.7, Math.sin(a) * out],
+      0.72 - 0.22 * up,
+      k % 3 ? 'leaf' : 'hedge',
+    );
+  }
   for (let k = 0; k < 16; k++) {
     const a = k * 2.4;
     const up = 1.8 + ((k * 0.37) % 1.6);
-    const r = 1.32 - Math.abs(up - 2.4) * 0.55;
+    const r = 1.5 - Math.abs(up - 2.2) * 0.6;
     kit.ball([Math.cos(a) * r, up, Math.sin(a) * r], 0.13, look, { sides: 6 });
   }
 }
@@ -130,7 +133,18 @@ function rows(
   field: Field,
   [x, z]: readonly [number, number],
   [w, d]: readonly [number, number],
-  looks: readonly ('leaf' | 'green' | 'violet' | 'yellow' | 'red' | 'hedge' | 'orange' | 'pink')[],
+  looks: readonly (
+    | 'leaf'
+    | 'green'
+    | 'violet'
+    | 'yellow'
+    | 'red'
+    | 'hedge'
+    | 'orange'
+    | 'pink'
+    | 'lavender'
+    | 'petal'
+  )[],
   { step = 1.15, r = 0.42, apart = 1.5 } = {},
 ): void {
   const lines = Math.max(1, Math.round(d / apart));
@@ -142,9 +156,12 @@ function rows(
       field
         .at(x - w / 2 + ((k + 0.5) * w) / 4, at)
         .box([0, -0.12, 0], [w / 4 + 0.1, 0.24, apart * 0.62], 'soot', { open: 1.4 });
-    for (let k = -w / 2 + step / 2; k < w / 2; k += step) {
-      const grown = r * (0.85 + 0.3 * Math.abs(Math.sin(k * 5.1 + j * 2.3)));
-      field.at(x + k, at).bush([0, 0.1, 0], grown, look);
+    for (let k = -w / 2 + step / 3, i = 0; k < w / 2; k += step * 0.75, i++) {
+      const chance = Math.abs(Math.sin(i * 12.99 + j * 78.23) * 43758.5) % 1;
+      const grown = r * (0.72 + 0.5 * chance);
+      field
+        .at(x + k, at + (chance - 0.5) * 0.3)
+        .clump([0, grown * 0.55, 0], grown, chance < 0.16 ? 'leaf' : look, chance * 6);
     }
   }
 }
@@ -189,7 +206,7 @@ const shepherd: Owner = (field) => {
 };
 
 const beekeeper: Owner = (field) => {
-  rows(field, [-12.6, -1.5], [23, 25], ['violet', 'violet', 'violet', 'pink'], {
+  rows(field, [-12.6, -1.5], [23, 25], ['lavender', 'lavender', 'lavender', 'petal'], {
     step: 0.95,
     r: 0.46,
     apart: 1.9,
@@ -373,7 +390,7 @@ const mayor: Owner = (field) => {
   hut(field, 0, -9, 0, { w: 12, d: 7, h: 4.2, wall: 'gloss', roof: 'dark', door: 'blue' });
   for (const side of [-1, 1]) {
     for (let k = 0; k < 9; k++) field.at(side * 3, 14 - k * 1.8).bush([0, 0, 0], 0.7, 'hedge');
-    rows(field, [side * 14, 4], [14, 6], ['red', 'yellow', 'gloss' as 'yellow'], {
+    rows(field, [side * 14, 4], [14, 6], ['red', 'yellow', 'petal'], {
       step: 0.9,
       r: 0.36,
       apart: 1.4,
@@ -486,7 +503,7 @@ function sheep(): Kit {
     [0.02, 1.02, 0.12, 0.4],
     [-0.16, 0.98, -0.16, 0.38],
   ] as const)
-    kit.ball([x, y, z], r, 'cream', { sides: 9 });
+    kit.ball([x, y, z], r, 'cream', { sides: 8 });
   kit
     .ball([0.86, 0.94, 0], 0.2, 'black', { long: 1.45, sides: 8 })
     .ball([0.72, 1.12, 0], 0.2, 'cream', { sides: 7 });
@@ -497,7 +514,7 @@ function sheep(): Kit {
   return kit;
 }
 
-const FLOCK = 11;
+const FLOCK = 9;
 
 /** The sheep. Each grazes for a while, walks a few steps, and grazes again. */
 export class Flock {

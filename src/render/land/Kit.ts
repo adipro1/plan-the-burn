@@ -57,6 +57,9 @@ const LOOKS = {
   orange: { color: 0xc9561f, rough: 0.6 },
   red: { color: 0xb23428, rough: 0.55 },
   green: { color: 0x3f8f5f, rough: 0.6 },
+  net: { color: 0x54806b, rough: 0.95 },
+  lavender: { color: 0x7f6cae, rough: 0.95 },
+  petal: { color: 0xb87a9c, rough: 0.95 },
   pink: { color: 0xc9628c, rough: 0.8 },
   violet: { color: 0x7a55a8, rough: 0.8 },
   wood: { color: 0x9a7448, rough: 0.85 },
@@ -204,6 +207,17 @@ export class Kit {
       look,
       { open: 0.85 },
     );
+  }
+
+  /** A soft lump of a row of plants, with few corners, because there are hundreds of them. */
+  clump([x, y, z]: Spot, r: number, look: LookName, turn = 0): this {
+    const shape = new IcosahedronGeometry(r, 0);
+    // Round light, although it is not round.
+    shape.setAttribute('normal', shape.getAttribute('position').clone());
+    shape.normalizeNormals();
+    return this.add(shape.rotateY(turn).scale(1.15, 0.85, 1).translate(x, y, z), look, {
+      open: 0.9,
+    });
   }
 
   /** A dish that looks up into the sky at an angle. */

@@ -110,11 +110,11 @@ export function works(kind: BuildingKind, level: number): Kit {
         if (chance === 1 || chance === 6)
           kit.beam(spot(from, j * lift, 1.12), spot(to, (j + 1) * lift, 1.12), 0.06, 'yellow', 4);
         // Nets hang on some of the bays, so that nothing falls down.
-        if (chance < 5) continue;
+        if (chance < 3) continue;
         const [nx, , nz] = spot((from + to) / 2, 0, 1.18);
         const net: Spot =
           side === 0 ? [to - from - 0.1, lift - 0.1, 0.03] : [0.03, lift - 0.1, to - from - 0.1];
-        kit.box([nx, j * lift + 0.08, nz], net, chance % 2 ? 'green' : 'sky', { open: 0.9 });
+        kit.box([nx, j * lift + 0.08, nz], net, 'net', { open: 0.9 });
       }
   });
   // The mast of the crane.
