@@ -407,13 +407,21 @@
 
 /* A word for each of them, for whoever comes closer. */
 .journey-treats > span {
-  display: grid;
-  justify-items: center;
+  position: relative;
   width: calc(var(--u) * 50);
   transition: width 0.22s var(--land);
 }
+.journey-treats .jp {
+  margin-inline: auto;
+}
 .journey-treats small {
-  height: 0;
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 50%;
+  padding: 1px 7px 2px;
+  border-radius: 5px;
+  translate: -50% 0;
+  background: var(--night);
   color: var(--white);
   font-size: 12px;
   font-weight: 600;
@@ -423,7 +431,7 @@
 }
 .journey-map li > button:is(:hover, :focus-visible) .journey-treats > span,
 .journey-map li[data-chosen] .journey-treats > span {
-  width: 74px;
+  width: 82px;
 }
 .journey-map li > button:is(:hover, :focus-visible) small,
 .journey-map li[data-chosen] small {

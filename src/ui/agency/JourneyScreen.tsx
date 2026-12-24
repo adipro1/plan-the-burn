@@ -32,6 +32,8 @@ export function JourneyScreen({ stage }: { stage: LandStage }) {
     };
   }, []);
   const chapter = chapters.find(({ number }) => number === chosen);
+  // The next goal stands out only if the golden button leads to it.
+  const to = SCREENS[nextStep(company).kind];
   const left = chapter?.number === now ? leftOf(chapters, chapter) : null;
   return (
     <dialog
@@ -71,7 +73,11 @@ export function JourneyScreen({ stage }: { stage: LandStage }) {
           {chapter.steps.length > 0 ? (
             <ul>
               {chapter.steps.map((goal) => (
-                <Goal key={goal.key} goal={goal} next={goal === nextGoal(chapter)} />
+                <Goal
+                  key={goal.key}
+                  goal={goal}
+                  next={goal === nextGoal(chapter) && placeOfGoal(company, goal.key) === to}
+                />
               ))}
             </ul>
           ) : (

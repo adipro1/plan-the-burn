@@ -4,13 +4,17 @@ import { chaptersOf } from '../../src/game/company/chapters.ts';
 import {
   chapterNow,
   freshMarks,
+  goalOfFlight,
+  goalOfNotice,
   marksOf,
   nextGoal,
   placeOfGoal,
   shareOf,
 } from '../../src/game/company/journey.ts';
-import type { Company } from '../../src/game/company/state.ts';
+import type { Company, Notice } from '../../src/game/company/state.ts';
 import { chapterName, journeyText } from '../../src/text/journey.ts';
+import { flyNext, nextFlight, play } from '../../src/game/company/company.ts';
+import { toTheLaunch } from '../first-launch.ts';
 import { firstFlight, signed, start } from './company-c-help.ts';
 
 const flights = (n: number) => Array.from({ length: n }, (_, i) => ({ ...firstFlight, craft: -i }));
@@ -79,7 +83,46 @@ describe('what is celebrated', () => {
   });
 });
 
+const notice = (id: number, kind: string, values: Notice['values']): Notice => ({
+  id,
+  day: 9,
+  kind,
+  values,
+  stop: true,
+});
+
+describe('the card that tells of a goal', () => {
+  it('is the one about the lab, and only about the first', () => {
+    const lab = notice(1, 'building-ready', { building: 'lab', level: 1 });
+    expect(goalOfNotice(begun(), lab)).toBe('lab');
+    expect(goalOfNotice(begun({ technologies: ['earth-camera'] }), lab)).toBeNull();
+    const office = notice(1, 'building-ready', { building: 'office', level: 1 });
+    expect(goalOfNotice(begun(), office)).toBeNull();
+  });
+
+  it('is the one about the last idea that the goal needs', () => {
+    const notices = eyes.map((technology, i) => notice(i, 'research-done', { technology }));
+    const goals = (technologies: string[]) =>
+      notices.map((one) => goalOfNotice(begun({ technologies, notices }), one));
+    expect(goals(eyes)).toEqual([null, null, 'eyes']);
+    expect(goals(eyes.slice(1))).toEqual([null, null, null]);
+  });
+
+  it('is the result of the first flight that sends a signal', () => {
+    const { company } = toTheLaunch(7);
+    const flown = flyNext(play(company, nextFlight(company)!.day - 1))!;
+    const [report] = flown.reports;
+    expect(report && goalOfFlight(flown, report)).toBe('first-signal');
+    expect(report && goalOfFlight(flown, { ...report, outcome: 'lost' })).toBeNull();
+  });
+});
+
 describe('the words of the journey', () => {
+  it('say how close the next chapter is', () => {
+    expect(journeyText.left(1, 'rocket')).toBe('One goal left until your own rocket');
+    expect(journeyText.left(3, 'moon')).toBe('Three goals left until the Moon');
+  });
+
   it('name every chapter, and promise three things for each that is still to come', () => {
     expect(chapterName(CHAPTERS[0] ?? { number: 1, key: 'orbit' })).toBe('Chapter 1: First light');
     for (const { key, steps } of chaptersOf(begun())) {
