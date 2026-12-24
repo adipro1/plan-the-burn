@@ -109,6 +109,8 @@ export function noticeText({ kind, values }: Notice): { title: string; text: str
       return { title: 'Your team is building the satellite', text: '' };
     case 'rocket-built':
       return { title: two.rollOut.text(String(values['name'])), text: two.rollOut.about };
+    case 'rocket-fired':
+      return { title: two.fire.done(String(values['name'])), text: '' };
     case 'rocket-on-pad':
       return { title: two.launch.text(String(values['name'])), text: '' };
     case 'delivery-late':
@@ -179,6 +181,7 @@ const waits = {
   test: 'The test is running',
   rocket: 'The satellite is on its way to the rocket',
   'own-rocket': two.waits.building(two.nameless),
+  firing: two.waits.firing(two.nameless),
   rolling: two.waits.rolling(two.nameless),
 } as const;
 
@@ -210,6 +213,7 @@ export const waitText = {
     testing: (day: string) => `Done on ${day}`,
     rocket: (day: string) => `Flies on ${day}`,
     'own-rocket': two.waits.built,
+    firing: two.waits.fired,
     rolling: two.waits.there,
     research: (day: string) => `Done on ${day}`,
     works: (day: string) => `Ready on ${day}`,
@@ -279,6 +283,8 @@ export function stepText(step: Step): { text: string; about?: string; button: st
       return { text: two.pad.text, about: two.pad.about, button: agencyText.build.place };
     case 'rocket':
       return { text: two.rocket[step.why].text, button: two.rocket.button };
+    case 'fire':
+      return { text: two.rollOut.text(two.nameless), button: two.fire.button };
     case 'roll-out': {
       const { text, about, button } = two.rollOut;
       return { text: text(two.nameless), about, button };

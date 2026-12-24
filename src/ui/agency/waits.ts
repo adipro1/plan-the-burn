@@ -44,6 +44,8 @@ export function waitWords(
         return text.rocket(satellite);
       case 'own-rocket':
         return chapterTwoText.waits.building(rocketName(company));
+      case 'firing':
+        return chapterTwoText.waits.firing(rocketName(company));
       case 'rolling':
         return chapterTwoText.waits.rolling(rocketName(company));
       case 'research':

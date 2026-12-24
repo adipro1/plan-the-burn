@@ -378,6 +378,7 @@ export const allOf =
 /** Flights, empty accounts and tests show themselves, and the guide speaks of finished things. */
 const QUIET = [
   'rocket-built',
+  'rocket-fired',
   'rocket-on-pad',
   'money-gone',
   'craft-ready',

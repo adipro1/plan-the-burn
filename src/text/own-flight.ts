@@ -28,11 +28,10 @@ const captions: Readonly<Record<string, string>> = {
 };
 
 /**
- * What helps against a fault that only a test finds. There is no test stand for rockets yet, so the
- * card says what the player can really do.
+ * What helps against a fault that only a test finds. The stand fires engines, but nobody can shake a
+ * rocket or take its air away yet, so the card says what the player can really do.
  */
 const NOT_YET: Readonly<Record<string, string>> = {
-  'fire-on-the-stand': 'Fly again. Every flight makes this engine better',
   'shake-it': 'Build another one. This was bad luck',
   'test-in-vacuum': 'Build another one. This was bad luck',
 };

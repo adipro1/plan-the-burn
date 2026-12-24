@@ -6,11 +6,12 @@ import { chapterOf, hangarOf } from '../../game/company/rocket/hangar.ts';
 import { doIt, open } from '../../state/agencyStore.ts';
 import { agencyText, buildingText } from '../../text/agency.ts';
 import { levelText as text } from '../../text/levels.ts';
+import { chapterTwoText } from '../../text/chapter-two.ts';
 import { MainButton } from '../MainButton.tsx';
-import { million } from '../format.ts';
-import { rocketAction, rocketWords } from './rocketSteps.ts';
+import { million, monthDay } from '../format.ts';
+import { rocketAction, rocketName, rocketWords } from './rocketSteps.ts';
 import { bestOf, gains, type Growth, growthOf } from './growth.ts';
-import { Sheet, Small, useCompany } from './parts.tsx';
+import { Sheet, Small, useCompany, WorkBar } from './parts.tsx';
 
 /** The building as it stands on the land, taken with `scripts/photograph-buildings.mjs`. */
 export function BuildingPicture({ kind, level }: { kind: BuildingKind; level: number }) {
@@ -111,10 +112,19 @@ export function Standing({ building }: { building: Building }) {
   );
 }
 
-/** A rocket that stands on the pad can fly right from here. */
+/** A rocket that stands on the pad can fly right from here. Its engines may be on the stand. */
 function OnPad() {
   const company = useCompany();
   const { rocket } = hangarOf(company);
+  if (rocket?.stage === 'firing' && rocket.until !== null)
+    return (
+      <div className="mt-4">
+        <p className="font-bold">{chapterTwoText.waits.firing(rocketName(company))}</p>
+        <WorkBar name={`wait firing ${String(rocket.id)}`} until={rocket.until}>
+          {chapterTwoText.waits.fired(monthDay(rocket.until))}
+        </WorkBar>
+      </div>
+    );
   if (rocket?.stage !== 'pad') return null;
   const words = rocketWords({ kind: 'launch' }, company);
   const go = rocketAction({ kind: 'launch' }, company);

@@ -1,7 +1,7 @@
 import { act } from '../game/company/engine.ts';
 import { nextFlight, play } from '../game/company/company.ts';
-import { launchRocket, readReport, rollOut } from '../game/company/rocket/agency.ts';
-import type { Company } from '../game/company/state.ts';
+import { fireEngines, launchRocket, readReport, rollOut } from '../game/company/rocket/agency.ts';
+import type { Company, TestStrength } from '../game/company/state.ts';
 import { save, useAgency } from './agencyStore.ts';
 import { useLand } from './landStore.ts';
 
@@ -51,6 +51,20 @@ export function rollOutOwn(): boolean {
   // With something in the way the calendar goes on day by day, and the rocket is on the road.
   if (arrival) useAgency.setState({ arrival, ...quiet });
   else useAgency.setState({ company: gone.company, ...quiet });
+  save();
+  return true;
+}
+
+/** Stand-in, replaced on joining: the firing without its film. The days go by on the land. */
+export function fireOwn(how: TestStrength): boolean {
+  const company = freeNow();
+  if (!company) return false;
+  const fired = act(company, fireEngines(how));
+  if (!fired.ok) {
+    useAgency.setState({ why: fired.why });
+    return false;
+  }
+  useAgency.setState({ company: fired.company, screen: null, placing: null, why: null });
   save();
   return true;
 }

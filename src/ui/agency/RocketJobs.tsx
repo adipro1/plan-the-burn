@@ -45,7 +45,9 @@ export function RocketJobs() {
               <div className="mt-3 flex items-center justify-between gap-4">
                 <p className="text-sm text-muted">{times > 0 && text.job.done(times)}</p>
                 {rocket ? (
-                  <p className="text-muted">{text.job.making}</p>
+                  <p className="text-muted">
+                    {rocket.stage === 'firing' ? text.job.firing : text.job.making}
+                  </p>
                 ) : best ? (
                   <MainButton onClick={build}>{text.job.build}</MainButton>
                 ) : (

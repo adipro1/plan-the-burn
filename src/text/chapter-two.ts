@@ -101,6 +101,37 @@ export const chapterTwoText = {
     about: 'It goes to the pad at walking pace. Everybody will want to walk along.',
     button: 'Bring it to the pad',
   },
+  /** The stand beside the pad, for a rocket that is finished. */
+  fire: {
+    /** As long as nobody has used it. */
+    first: 'This time we could ask the engine before we ask the sky.',
+    button: 'Fire the engines first',
+    harder: 'Fire them once more, harder',
+    chance: 'Chance that it works',
+    /** The same bar after the firing. */
+    then: (chance: string) => `${chance} after a firing`,
+    price: (price: string, days: number) => `${price}, ${String(days)} days`,
+    more: (price: string, days: number) => `${price} and ${String(days)} days more`,
+    risk: (more: string) => `If one blows up: ${more}. The rocket stays whole.`,
+    hardTerms: (costs: string, chance: string) => `${costs}, then ${chance}.`,
+    hardRisk: (often: number, more: string) =>
+      `Even good engines break in ${String(often)} of 100 tries: ${more}.`,
+    done: (name: string) => `The engines of ${name} are off the stand`,
+    /** What the last firing has shown, for the card of the finished rocket. */
+    known: {
+      clean: 'The engines ran on the stand, and nothing broke.',
+      exploded: 'One engine blew up on the stand and not in the sky. The new one is in.',
+      broke: 'We pushed a good engine too hard. The new one is in.',
+      found: (what: string) => `The stand found ${what}. Mended.`,
+    },
+    faults: {
+      'cracked-chamber': 'a cracked chamber',
+      'worn-pump': 'a worn pump',
+      'dirty-injector': 'a dirty injector',
+      'thin-seam': 'a thin seam in the tank',
+    } as Readonly<Record<string, string>>,
+    fault: 'a fault',
+  },
   launch: {
     text: (name: string) => `${name} is on the pad`,
     about: (price: string) => `Your rocket, your countdown. The crew at the pad costs ${price}.`,
@@ -110,6 +141,8 @@ export const chapterTwoText = {
   nameless: 'Your rocket',
   waits: {
     building: (name: string) => `Your crew is building ${name}`,
+    firing: (name: string) => `The engines of ${name} are on the stand`,
+    fired: (day: string) => `Done on ${day}`,
     rolling: (name: string) => `${name} is on its way to the pad`,
     built: (day: string) => `Ready on ${day}`,
     there: (day: string) => `On the pad on ${day}`,
@@ -125,6 +158,7 @@ export const chapterTwoText = {
     heading: 'For your own rocket',
     build: 'Build a rocket',
     making: 'A rocket is in the making',
+    firing: 'Its engines are on the stand',
     done: (n: number) => (n === 1 ? 'Done once' : `Done ${String(n)} times`),
   },
   /** On the wall. */
@@ -156,6 +190,9 @@ export const chapterTwoText = {
     'rocket-hall-too-small': 'This rocket is too heavy for your hall.',
     'rocket-pad-too-small': 'This rocket is too heavy for your pad.',
     'rocket-too-weak': 'This rocket is too heavy to leave the ground.',
+    'no-stand': 'The stand comes with the launch pad.',
+    'first-flight': 'The first rocket flies without it.',
+    'fired-enough': 'These engines have shown all they can.',
     'pad-in-use': 'Your rocket needs the pad.',
     'no-such-job': 'Nobody has this job for you.',
   } as Readonly<Record<string, string>>,
