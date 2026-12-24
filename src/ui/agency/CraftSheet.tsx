@@ -10,6 +10,7 @@ import { workshopText } from '../../text/workshop.ts';
 import { percent } from '../format.ts';
 import { craftName, jobName } from './names.ts';
 import { Patch } from './Patch.tsx';
+import { LevelTag } from './Standing.tsx';
 import { Heading, Row, Sheet, Small, useCompany, WorkBar } from './parts.tsx';
 
 const text = agencyText.craft;
@@ -24,7 +25,7 @@ export function CraftSheet() {
     .filter((craft) => craft.stage !== 'gone')
     .toSorted((x, y) => Number(y.stage === 'ready') - Number(x.stage === 'ready'));
   return (
-    <Sheet icon="craft" title={agencyText.screens.craft}>
+    <Sheet icon="craft" beside={<LevelTag kind="hall" />} title={agencyText.screens.craft}>
       {jobs.length === 0 && crafts.length === 0 && <p>{text.none}</p>}
       <ul>
         {crafts.map((craft) => (

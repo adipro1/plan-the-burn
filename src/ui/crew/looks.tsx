@@ -26,9 +26,11 @@ export interface Look {
   readonly glasses?: ReactNode;
   /** Hair in front, hats, headsets. */
   readonly top: ReactNode;
+  /** For people who are not in the crew. The others have theirs in the data of the leaders. */
+  readonly nature?: Nature;
 }
 
-const HEADS = {
+export const HEADS = {
   oval: 'M27 44C27 26 37 18 50 18S73 26 73 44C74 64 64 80 50 80S26 64 27 44Z',
   long: 'M29 42C29 25 38 17 50 17S71 25 71 42C72 66 64 84 50 84S28 66 29 42Z',
   square: 'M26 42C26 26 36 18 50 18S74 26 74 42V60C74 73 64 80 50 80S26 73 26 60Z',
@@ -37,11 +39,11 @@ const HEADS = {
 } as const;
 
 const NAVY = '#16253d';
-const line = { fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
-const SHOULDERS = 'M4 112C5 93 20 86 38 83H62C80 86 95 93 96 112Z';
+export const line = { fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
+export const SHOULDERS = 'M4 112C5 93 20 86 38 83H62C80 86 95 93 96 112Z';
 
 /** An overall with straps and brass buttons over a shirt. */
-const overall = (shirt: string, cloth: string) => (
+export const overall = (shirt: string, cloth: string) => (
   <>
     <path d={SHOULDERS} fill={shirt} />
     <path d="M38 83C42 92 58 92 62 83L66 85C61 98 39 98 34 85Z" fill="#000" opacity=".2" />
@@ -51,7 +53,7 @@ const overall = (shirt: string, cloth: string) => (
   </>
 );
 /** An open white coat over something of its own colour. */
-const labCoat = (under: string) => (
+export const labCoat = (under: string) => (
   <>
     <path d={SHOULDERS} fill="#eef3f8" />
     <path d="M36 83L50 112 64 83 58 82H42Z" fill={under} />
@@ -65,14 +67,14 @@ const labCoat = (under: string) => (
   </>
 );
 /** A shirt with a collar, and a badge on a band for those who sit in mission control. */
-const shirt = (cloth: string, collar: string, extra?: ReactNode) => (
+export const shirt = (cloth: string, collar: string, extra?: ReactNode) => (
   <>
     <path d={SHOULDERS} fill={cloth} />
     <path d="M38 82L50 95 41 104 31 87ZM62 82L50 95 59 104 69 87Z" fill={collar} />
     {extra}
   </>
 );
-const jumper = (cloth: string, stripe?: string) => (
+export const jumper = (cloth: string, stripe?: string) => (
   <>
     <path d={SHOULDERS} fill={cloth} />
     {stripe && <path d="M7 101C30 95 70 95 93 101l2 7C70 102 30 102 5 108Z" fill={stripe} />}
@@ -87,7 +89,7 @@ const jumper = (cloth: string, stripe?: string) => (
   </>
 );
 
-const helmet = (color: string, shade: string) => (
+export const helmet = (color: string, shade: string) => (
   <>
     <path d="M23 35C22 12 36 4 50 4S78 12 77 35Z" fill={color} />
     <path d="M58 5C71 8 78 17 77 35H67C68 22 65 12 58 5Z" fill={shade} />
@@ -126,7 +128,7 @@ const pencil = (
     <path d="M-17-2.600h4V2.600h-4Z" fill="#ef7d72" />
   </g>
 );
-const roundGlasses = (color: string, r = 8.5) => (
+export const roundGlasses = (color: string, r = 8.5) => (
   <g stroke={color} strokeWidth="2.600" {...line}>
     <circle cx="40.500" cy="49" r={r} fill="#fff" fillOpacity=".14" />
     <circle cx="59.500" cy="49" r={r} fill="#fff" fillOpacity=".14" />
@@ -140,7 +142,7 @@ const squareGlasses = (color: string) => (
     <path d="M48 46.500h4" />
   </g>
 );
-const freckles = (color: string) => (
+export const freckles = (color: string) => (
   <g fill={color}>
     {[
       [32, 57],

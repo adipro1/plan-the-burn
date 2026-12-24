@@ -12,6 +12,7 @@ import {
 import { doIt } from '../../state/agencyStore.ts';
 import { agencyText, partText } from '../../text/agency.ts';
 import { million } from '../format.ts';
+import { LevelTag } from './Standing.tsx';
 import { Heading, Row, Sheet, Small, useCompany } from './parts.tsx';
 
 const text = agencyText.store;
@@ -23,7 +24,7 @@ export function StoreSheet() {
     (key) => cannotBuy(company, key) === null,
   );
   return (
-    <Sheet icon="store" title={agencyText.screens.store}>
+    <Sheet icon="store" beside={<LevelTag kind="warehouse" />} title={agencyText.screens.store}>
       <p>{text.room(storeUsed(company), storeRoom(company))}</p>
       {loose.length === 0 && <p className="mt-1 text-muted">{text.empty}</p>}
       <ul className="mt-3">

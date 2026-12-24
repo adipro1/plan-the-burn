@@ -1,0 +1,453 @@
+/* Growing: levels of buildings, neighbours and their land, skips, and the stand-in for adverts. */
+
+/* The level of a building. */
+.pips {
+  display: inline-flex;
+  gap: 3px;
+}
+.pips i {
+  width: 9px;
+  height: 15px;
+  border-radius: 3px;
+  background: var(--night-3);
+}
+.pips i[data-on] {
+  background: var(--sky);
+}
+.pips i[data-working] {
+  background: var(--foil);
+  animation: blinks 1.4s ease-in-out infinite;
+}
+@keyframes blinks {
+  50% {
+    opacity: 0.3;
+  }
+}
+.level-tag {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 0 11px;
+  border-radius: 8px;
+  color: var(--mist);
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--night-2);
+}
+.level-tag:hover {
+  color: var(--white);
+  background: var(--night-3);
+}
+.level-tag:hover .pips i:not([data-on]) {
+  background: var(--night);
+}
+.level-tag b {
+  color: var(--sky);
+  font-weight: 650;
+}
+.growth-mark {
+  width: 20px;
+  height: 20px;
+}
+.growth-mark circle {
+  fill: var(--sky);
+}
+.growth-mark path {
+  fill: none;
+  stroke: var(--night);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Two levels beside each other. */
+.levels {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+  text-align: left;
+}
+.levels thead th {
+  position: relative;
+  padding: 0 0 6px;
+}
+.levels tr > :first-child:not([colspan]) {
+  padding-right: 10px;
+}
+.levels tr > :last-child:not([colspan]) {
+  padding-left: 10px;
+}
+.levels .building-picture {
+  aspect-ratio: 1.7;
+}
+.levels-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 9px;
+  font-weight: 700;
+}
+.levels tbody th {
+  padding-top: 7px;
+  border-top: 1px solid var(--night-2);
+  color: var(--mist);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+.levels td {
+  padding-bottom: 7px;
+  color: var(--mist);
+  font-weight: 600;
+  line-height: 1.3;
+}
+.levels td:last-child {
+  color: var(--white);
+}
+.levels td[data-better] {
+  color: var(--go);
+  font-weight: 700;
+}
+.levels[data-later] td[data-better] {
+  color: var(--white);
+}
+.levels[data-later] thead th:last-child .building-picture {
+  filter: brightness(0.42) saturate(0.6);
+}
+.levels-later {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 10px;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1.7;
+  font-size: 17px;
+  font-stretch: 112%;
+  font-weight: 750;
+}
+
+/* Marks for things that somebody wants to see. */
+.seen-marks {
+  display: inline-flex;
+  flex: none;
+  gap: 4px;
+}
+.seen-marks svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.seen-marks circle {
+  stroke: var(--mist);
+  stroke-width: 1.6;
+  stroke-dasharray: 3.4 3.3;
+}
+.seen-marks [data-on] circle {
+  fill: var(--go);
+  stroke: var(--go);
+  stroke-dasharray: none;
+}
+.seen-marks path {
+  stroke: #06281a;
+  stroke-width: 2.6;
+}
+
+/* The list of buildings. */
+.plot-strip {
+  margin-bottom: 18px;
+}
+.plot-strip > div {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: 5px;
+}
+.plot-strip i {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border-radius: 6px;
+  background: rgb(5 12 24 / 0.45);
+}
+.plot-strip [data-state='used'] {
+  color: var(--night);
+  background: var(--sky);
+}
+.plot-strip [data-state='free'] {
+  background: none;
+  outline: 2px dashed var(--sky);
+  outline-offset: -2px;
+}
+.plot-strip p {
+  margin-top: 8px;
+}
+.agency .card.own-building {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 0 14px 0 0;
+  overflow: hidden;
+  text-align: left;
+}
+.agency .card.own-building:hover {
+  background: var(--night-3);
+}
+.own-building:hover .pips i:not([data-on], [data-working]) {
+  background: var(--night-2);
+}
+.own-building .building-picture {
+  flex: none;
+  aspect-ratio: 1.55;
+  width: 104px;
+  border-radius: 0;
+}
+.own-building-grow {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--mist);
+  font-weight: 650;
+}
+.own-building-grow[data-ready] {
+  color: var(--sky);
+}
+.waiting-buildings {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  color: var(--mist);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.waiting-buildings .building-picture {
+  margin-bottom: 5px;
+  filter: saturate(0.35) brightness(0.62);
+}
+
+/* The neighbours. */
+.agency .offer-card {
+  display: flex;
+  gap: 14px;
+}
+.offer-face {
+  flex: none;
+  align-self: flex-start;
+  width: 72px;
+  height: 72px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: #86b8d6;
+}
+.neighbour {
+  display: flex;
+  align-items: flex-end;
+  gap: 18px;
+}
+/* Everybody stands in front of the same sky and meadow. */
+.neighbour-face {
+  flex: none;
+  width: 148px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: linear-gradient(#86b8d6 72%, #7d9e5c 0);
+}
+.neighbour-face svg {
+  display: block;
+  margin: 10px 0 0;
+}
+.neighbour[data-glad] .neighbour-face svg {
+  animation: nods 0.5s 0.15s ease-in-out 2;
+}
+@keyframes nods {
+  40% {
+    translate: 0 6px;
+  }
+}
+.neighbour blockquote {
+  align-self: center;
+  min-width: 0;
+}
+.around {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 5px;
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid var(--night-3);
+}
+.around li {
+  overflow: hidden;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--night-2);
+}
+.around li[data-state='sold'] {
+  background: #7d9e5c;
+}
+.around li[data-state='next'] {
+  background: #86b8d6;
+  box-shadow: 0 0 0 2.5px var(--foil);
+}
+/* Whoever is not next yet is only a shadow. */
+.around li[data-state='later'] svg {
+  scale: 0.8;
+  translate: 0 3px;
+  filter: brightness(0);
+  opacity: 0.55;
+}
+.around li[data-state='later'] {
+  background: var(--night-3);
+}
+.neighbour[data-shadow] .neighbour-face {
+  width: 112px;
+  background: linear-gradient(#456a86 72%, #46593a 0);
+}
+.neighbour[data-shadow] .neighbour-face svg {
+  filter: brightness(0);
+  opacity: 0.6;
+}
+
+/* Skipping time. */
+.agency .skip-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 12px;
+  white-space: nowrap;
+}
+.agency .skip-button[data-running] {
+  color: var(--sky);
+}
+.skip-marks {
+  display: inline-flex;
+  gap: 4px;
+}
+.skip-marks i {
+  width: 7px;
+  height: 14px;
+  border-radius: 2.5px;
+  background: rgb(5 12 24 / 0.5);
+  transition: background-color 0.3s;
+}
+.skip-marks i[data-on] {
+  background: var(--sky);
+}
+
+/* The stand-in for an advertisement. */
+.agency .advert {
+  width: 640px;
+  max-width: calc(100vw / var(--big) - 32px);
+  max-height: calc(100dvh / var(--big) - 32px);
+  margin: auto;
+  padding: 0;
+  overflow: hidden auto;
+  color: var(--white);
+}
+.advert[open] {
+  animation: pops 0.32s var(--bounce);
+}
+.advert::backdrop {
+  background: rgb(5 12 24 / 0.72);
+}
+.advert header {
+  padding: 18px 24px 14px;
+}
+.advert header h1 {
+  font-size: 22px;
+}
+.advert header p {
+  margin-top: 3px;
+  color: var(--mist);
+}
+.advert-frame {
+  position: relative;
+  overflow: hidden;
+}
+.advert-corner {
+  position: absolute;
+  top: 34px;
+  right: -52px;
+  width: 210px;
+  padding: 5px 0;
+  color: var(--white);
+  font-weight: 700;
+  text-align: center;
+  background: var(--night);
+  rotate: 45deg;
+}
+.advert footer {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 80px;
+  padding: 12px 24px 14px;
+}
+.advert-ring {
+  width: 48px;
+  height: 48px;
+  fill: none;
+}
+.advert-ring circle {
+  stroke: var(--night-3);
+  stroke-width: 5;
+}
+.advert-ring circle + circle {
+  stroke: var(--sky);
+  rotate: -90deg;
+  transform-origin: center;
+  transition: stroke-dashoffset 1s linear;
+}
+.advert-ring path {
+  stroke: var(--go);
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.advert-ring path ~ circle,
+.advert-ring:has(path) circle + circle {
+  stroke: var(--go);
+}
+.advert-ring text {
+  fill: var(--white);
+  font-size: 18px;
+  font-weight: 700;
+  text-anchor: middle;
+}
+.poster {
+  display: block;
+  width: 100%;
+}
+.poster-name {
+  font-size: 37px;
+  font-stretch: 118%;
+  font-weight: 850;
+  letter-spacing: -0.02em;
+}
+.poster-line {
+  font-size: 19px;
+  font-weight: 600;
+}
+.poster-small {
+  font-size: 16px;
+  font-weight: 600;
+}
+.poster-steam path {
+  opacity: 0.6;
+  animation: steams 2.6s ease-in-out infinite alternate;
+}
+.poster-steam path + path {
+  animation-delay: -1.3s;
+}
+@keyframes steams {
+  to {
+    opacity: 0.15;
+    translate: 0 -14px;
+  }
+}
