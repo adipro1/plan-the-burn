@@ -4,6 +4,7 @@
  * the money and the time of chapter 1 work out.
  */
 import { pathToFileURL } from 'node:url';
+import { BUILDINGS } from '../src/data/company/buildings.ts';
 import { EXTRAS_FOR_SALE } from '../src/data/company/extras.ts';
 import type { ExtraKey } from '../src/data/company/extras.ts';
 import { LEADERS } from '../src/data/company/leaders.ts';
@@ -36,7 +37,16 @@ import { act } from '../src/game/company/engine.ts';
 import type { Change } from '../src/game/company/engine.ts';
 import { launch } from '../src/game/company/flight.ts';
 import { answerTrouble, prepareFlight } from '../src/game/company/flightPlan.ts';
-import { levelOf, officeRoom, placeBuilding, upgrade } from '../src/game/company/land.ts';
+import {
+  buyPlot,
+  landForSale,
+  levelLocked,
+  levelOf,
+  officeRoom,
+  ownPlots,
+  placeBuilding,
+  upgrade,
+} from '../src/game/company/land.ts';
 import { fixedCosts, monthlyIncome, takeRescue } from '../src/game/company/money.ts';
 import { rankedRescues } from '../src/game/company/rescue.ts';
 import { headcount, hireLeader, setTeamSize, TEAMS } from '../src/game/company/people.ts';
@@ -48,6 +58,7 @@ import type {
   Contract,
   Craft,
   Difficulty,
+  Level,
   Supplier,
   TeamName,
   TestKind,
@@ -68,8 +79,10 @@ export interface Style {
   readonly teams: Readonly<Record<TeamName, number>>;
   /** Trait that a leader of engineering should have. */
   readonly engineer: string;
-  /** Buildings besides hall, office and lab, in this order. */
+  /** Buildings besides hall, office and lab, in this order. Land is scarce, so the last ones lose. */
   readonly extras: readonly BuildingKind[];
+  /** What is made larger, in this order. */
+  readonly larger: readonly BuildingKind[];
   /** Who is right when two people of the crew disagree. */
   readonly listens: 'to the wild one' | 'to the wary one' | 'to both in turn';
   /** Whether crazy contracts are taken. */
@@ -95,7 +108,8 @@ export const STYLES = {
     crafts: 1,
     teams: { engineering: 3, assembly: 2, research: 2, operations: 0 },
     engineer: 'careful',
-    extras: ['tests'],
+    extras: ['tests', 'control', 'warehouse'],
+    larger: ['tests', 'lab', 'office', 'hall', 'control'],
     listens: 'to the wary one',
     bets: false,
     safety: 0.9,
@@ -109,7 +123,8 @@ export const STYLES = {
     crafts: 2,
     teams: { engineering: 2, assembly: 2, research: 2, operations: 0 },
     engineer: 'tireless',
-    extras: ['control', 'tests'],
+    extras: ['control', 'tests', 'warehouse'],
+    larger: ['lab', 'hall', 'control', 'office', 'tests'],
     listens: 'to both in turn',
     bets: true,
     safety: 0.4,
@@ -123,7 +138,8 @@ export const STYLES = {
     crafts: 3,
     teams: { engineering: 1, assembly: 2, research: 2, operations: 1 },
     engineer: 'quick',
-    extras: ['control', 'warehouse'],
+    extras: ['control', 'warehouse', 'tests'],
+    larger: ['hall', 'warehouse', 'office', 'control', 'lab'],
     listens: 'to the wild one',
     bets: true,
     safety: 0.1,
@@ -138,7 +154,8 @@ export const STYLES = {
     crafts: 2,
     teams: { engineering: 2, assembly: 2, research: 2, operations: 0 },
     engineer: 'quick',
-    extras: ['control'],
+    extras: ['control', 'tests', 'warehouse'],
+    larger: ['hall', 'control', 'lab', 'tests', 'office'],
     listens: 'to both in turn',
     bets: true,
     safety: 0.2,
@@ -153,7 +170,8 @@ export const STYLES = {
     crafts: 2,
     teams: { engineering: 3, assembly: 3, research: 3, operations: 1 },
     engineer: 'careful',
-    extras: ['tests'],
+    extras: ['tests', 'warehouse', 'control'],
+    larger: ['tests', 'office', 'lab', 'hall', 'warehouse'],
     listens: 'to both in turn',
     bets: true,
     safety: 0.3,
@@ -192,6 +210,9 @@ export interface Game {
   readonly contracts: number;
   readonly technologies: number;
   readonly money: number;
+  readonly plots: number;
+  /** The buildings at the end, with their levels. */
+  readonly buildings: Readonly<Partial<Record<BuildingKind, 0 | Level>>>;
   /** M that came and went for each kind of booking, over the whole game. */
   readonly flows: Readonly<Record<string, number>>;
   /** Money at the end of every quarter. */
@@ -262,6 +283,8 @@ export function playGame(
     contracts: company.contracts.filter(({ stage }) => stage === 'done').length,
     technologies: company.technologies.length,
     money: company.money,
+    plots: company.plots,
+    buildings: Object.fromEntries(company.buildings.map(({ kind, level }) => [kind, level])),
     curve,
   };
 }
@@ -470,20 +493,40 @@ function planFor(company: Company, mission: string, needs: Needs, style: Style):
 
 function build(now: Now, style: Style, attempt: Attempt): void {
   const has = (kind: BuildingKind) => now().buildings.some((one) => one.kind === kind);
+  /** Puts it on free land, or buys land for it from the next neighbour, or waits for one of both. */
   const place = (kind: BuildingKind) => {
-    const plot = [0, 1, 2, 3].find((at) => !now().buildings.some((one) => one.plot === at));
-    if (plot !== undefined && !has(kind)) attempt(placeBuilding(kind, plot));
+    if (has(kind)) return;
+    const free = () =>
+      ownPlots(now()).find((plot) => !now().buildings.some((one) => one.plot === plot));
+    const [offer] = landForSale(now());
+    if (
+      free() === undefined &&
+      offer?.ready &&
+      spare(now(), style) > offer.price + BUILDINGS[kind][1].cost + 0.5
+    )
+      attempt(buyPlot());
+    const plot = free();
+    if (plot !== undefined) attempt(placeBuilding(kind, plot));
   };
   place('hall');
   if (now().crafts.length > 0 && now().money > 3) place('office');
+  if (now().reports.length === 0) return;
   // The story leads to research after the first flight, so nobody has a lab before that.
-  if (now().reports.length > 0 && spare(now(), style) > 1.5 && now().money > 3) place('lab');
+  if (spare(now(), style) > 1.5 && now().money > 3) place('lab');
+  if (!has('lab')) return;
+  // A larger building needs no land, so it can come before the next neighbour is ready to sell.
+  const large = style.larger
+    .map((kind) => now().buildings.find((one) => one.kind === kind && one.level === 1))
+    .find((one) => one !== undefined && one.works === null);
+  if (
+    large &&
+    !levelLocked(now(), 2) &&
+    now().buildings.every(({ works }) => works === null) &&
+    spare(now(), style) > BUILDINGS[large.kind][2].cost + 1.5
+  )
+    attempt(upgrade(large.id));
   const next = style.extras.find((kind) => !has(kind));
-  if (next && now().reports.length > 0 && spare(now(), style) > 2) place(next);
-  // The bigger machines look good, and there is always a reason.
-  const centre = now().buildings.find((one) => one.kind === 'tests' && one.level === 1);
-  if (style.curious && centre && now().technologies.length >= 2 && spare(now(), style) > 4)
-    attempt(upgrade(centre.id));
+  if (next && spare(now(), style) > 2) place(next);
 }
 
 function hire(now: Now, style: Style, attempt: Attempt): void {
@@ -515,6 +558,23 @@ export function level(numbers: readonly number[], share: number): number {
 export const average = (numbers: readonly number[]): number =>
   numbers.reduce((sum, one) => sum + one, 0) / Math.max(1, numbers.length);
 
+/** Buildings that were made larger. */
+export const largerOf = ({ buildings }: Game): number =>
+  Object.values(buildings).filter((level) => level > 1).length;
+
+/** Share of the games that end with each building, and with a larger one. */
+const builtIn = (all: readonly Game[]): string =>
+  (Object.keys(BUILDINGS) as BuildingKind[])
+    .map((kind) => {
+      const share = (level: number) =>
+        Math.round(
+          (100 * all.filter(({ buildings }) => (buildings[kind] ?? 0) >= level).length) /
+            all.length,
+        );
+      return `${kind} ${String(share(1))}/${String(share(2))}`;
+    })
+    .join(', ');
+
 /** Where the money of the middle game came from and went to, M. */
 function flowsOf(all: readonly Game[]): string {
   const kinds = new Set(all.flatMap(({ flows }) => Object.keys(flows)));
@@ -532,10 +592,11 @@ function report(games: number, only?: string, at?: string): void {
   );
   console.log(`${games} games each. Days and money are the middle game, with 10 and 90 percent.\n`);
   console.log(
-    'style    level   first launch   milestone          lowest money       in need  success  jobs  known  money left        stuck  lost  bought  same trouble',
+    'style    level   first launch   milestone          lowest money       in need  success  jobs  known  money left        stuck  lost  bought  plots  larger  same trouble',
   );
   const curves: string[] = [];
   const flows: string[] = [];
+  const built: string[] = [];
   for (const [name, style] of Object.entries(STYLES))
     for (const difficulty of ['easy', 'normal', 'hard'] as const) {
       if ((only && only !== name) || (at && at !== difficulty)) continue;
@@ -565,9 +626,12 @@ function report(games: number, only?: string, at?: string): void {
         String(all.filter(({ milestone }) => milestone === null).length).padEnd(6),
         `${Math.round((100 * all.reduce((sum, game) => sum + game.lost, 0)) / flights)}%`.padEnd(5),
         mean((game) => game.bought).padEnd(7),
+        mean((game) => game.plots).padEnd(6),
+        mean((game) => largerOf(game)).padEnd(7),
         mean((game) => game.repeats),
       );
       flows.push(`${name.padEnd(8)} ${difficulty.padEnd(7)} ${flowsOf(all)}`);
+      built.push(`${name.padEnd(8)} ${difficulty.padEnd(7)} ${builtIn(all)}`);
       const quarters = Array.from({ length: 12 }, (_, quarter) =>
         middle(all.flatMap(({ curve }) => curve[quarter] ?? []))
           .toFixed(1)
@@ -577,6 +641,7 @@ function report(games: number, only?: string, at?: string): void {
     }
   console.log(`\nMoney at the end of each quarter, middle game\n${curves.join('\n')}`);
   console.log(`\nWhere the money came from and went to, average game\n${flows.join('\n')}`);
+  console.log(`\nPercent of games with each building / a larger one\n${built.join('\n')}`);
   console.log(
     `\nTechnologies of chapter 1: ${Object.values(TECHNOLOGIES).filter((t) => t.chapter === 1).length}`,
   );
