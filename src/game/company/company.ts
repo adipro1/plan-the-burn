@@ -10,6 +10,7 @@ import { peopleHandlers, startPeople } from './people.ts';
 import { researchHandlers } from './research.ts';
 import { shopHandlers } from './shop.ts';
 import type { Company, Difficulty, Team } from './state.ts';
+import { taxHandlers } from './tax.ts';
 import { workshopHandlers } from './workshop.ts';
 
 /** Everything that can happen in the calendar. */
@@ -23,6 +24,7 @@ export const handlers: Handlers = {
   ...workshopHandlers,
   ...flightHandlers,
   ...crewHandlers,
+  ...taxHandlers,
   week(company, about) {
     peopleHandlers['week']?.(company, about);
     passCrewWeek(company);

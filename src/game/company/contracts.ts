@@ -10,14 +10,15 @@ import {
 import type { Mission } from '../../data/company/missions.ts';
 import { EFFECTS } from '../../data/company/extras.ts';
 import { TWISTS } from '../../data/company/twists.ts';
-import { freshTwists } from './answers.ts';
-import { book, cancel, newId, roll, schedule, tell } from './engine.ts';
+import { extraTwist, freshTwists, madeEasy } from './answers.ts';
+import { book, cancel, newId, roll, schedule, tell, tenth } from './engine.ts';
 import type { Change, Handlers, Refusal } from './engine.ts';
 import { owns } from './extras.ts';
 import { addFame, fame } from './fame.ts';
 import { checkMoney, relieve } from './money.ts';
 import { run } from './records.ts';
 import { knows } from './research.ts';
+import { cents } from './shop.ts';
 import type { Company, Contract, Outcome } from './state.ts';
 
 /** Share of the pay that comes with the signature. */
@@ -72,7 +73,7 @@ export function sign(id: number): Change {
     if (mission.type !== 'milestone' && ordinaryContracts(company) >= MOST_CONTRACTS)
       return 'too-many-contracts';
     cancel(company, 'offer-ends', id);
-    begin(company, contract, contract.pay * advanceOf(mission));
+    begin(company, contract, payOf(contract).now);
     if (hasFlown(company)) fillOffers(company);
     return null;
   };
@@ -88,6 +89,13 @@ export const ordinaryContracts = (company: Company) =>
 const isOrdinary = (mission: Mission) => mission.type !== 'milestone' && mission.type !== 'rescue';
 /** Share of the pay that comes with the signature. Rich clients pay only when it has worked. */
 export const advanceOf = (mission: Mission) => mission.advance ?? ADVANCE;
+
+/** What a job pays with the signature, and for each satellite that works. Every screen asks here. */
+export function payOf({ mission, pay }: Pick<Contract, 'mission' | 'pay'>) {
+  const info = findMission(mission);
+  const now = tenth(pay * advanceOf(info));
+  return { now, later: tenth((pay - now) / info.flights) };
+}
 
 function begin(company: Company, contract: Contract, advance: number): void {
   contract.stage = 'signed';
@@ -193,19 +201,19 @@ export function clientLends(
   price: number,
   what: 'parts' | 'launch',
 ): number | null {
-  const missing = Math.ceil((price - Math.max(0, company.money)) * 100 - 1e-6) / 100;
+  const missing = Math.ceil((price - Math.max(0, company.money)) * 10 - 1e-6) / 10;
   if (missing <= 0) return 0;
   const contract = company.contracts.find((c) => c.id === id && c.stage === 'signed');
   if (!contract) return null;
   const most = restOf(company, contract) * (what === 'parts' ? FOR_PARTS : 1);
-  return missing <= most ? missing : null;
+  return missing <= most + 1e-6 ? missing : null;
 }
 
 /** Takes money from the client that would have come after the flight. */
 export function borrow(company: Company, id: number | null, amount: number): void {
   const contract = company.contracts.find((c) => c.id === id);
   if (!contract || amount <= 0) return;
-  contract.paid += amount;
+  contract.paid = cents(contract.paid + amount);
   book(company, 'contract', amount);
 }
 
@@ -227,7 +235,7 @@ export function extend(id: number): Change {
     const pay = contract.paid + (contract.pay - contract.paid) * (1 - LATER.less);
     company.contracts[at] = {
       ...contract,
-      pay: Math.round(pay * 10) / 10,
+      pay: tenth(pay),
       deadline,
       extended: true,
     };
@@ -272,11 +280,12 @@ export function settle(company: Company, id: number, outcome: Outcome, leg?: num
   const contract = company.contracts.find((c) => c.id === id);
   if (contract?.stage !== 'signed') return 0;
   const mission = findMission(contract.mission);
-  const due =
+  const due = tenth(
     mission.flights > 1
       ? settleFlight(company, contract, mission, outcome, leg)
-      : settleWhole(company, contract, mission, outcome);
-  contract.paid += due;
+      : settleWhole(company, contract, mission, outcome),
+  );
+  contract.paid = cents(contract.paid + due);
   book(company, 'contract', due);
   payAunt(company, due);
   relieve(company);
@@ -549,21 +558,38 @@ export function offer(
   until: number,
   more: Pick<Contract, 'twists' | 'penalty'> = {},
 ): void {
+  // A job whose own rules are no question any more after the last satellite gets one more.
+  const own = more.twists || mission.key === FIRST_MISSION ? [] : extraTwist(company, mission.key);
   const contract: Contract = {
     id: newId(company),
     mission: mission.key,
     client,
-    pay: Math.round(pay * 10) / 10,
+    pay: tenth(pay),
     days: Math.round(days * DEADLINES[company.difficulty]),
     deadline: null,
     offeredUntil: until,
     stage: 'offered',
     paid: 0,
+    ...(own.length > 0 && { twists: own }),
     ...more,
   };
   company.contracts.push(contract);
   if (until < NEVER) schedule(company, until, 'offer-ends', contract.id);
   tell(company, 'new-offer', { mission: mission.key, client });
+}
+
+/**
+ * A new satellite may do what an open offer asks for without any change. Then the client thinks of
+ * something else, so that no job is ever done by building the last satellite again.
+ */
+export function rethinkOffers(company: Company): void {
+  for (const [at, contract] of company.contracts.entries()) {
+    if (contract.stage !== 'offered' || contract.mission === FIRST_MISSION) continue;
+    if (!madeEasy(company, contract.mission, contract.twists)) continue;
+    const keep = (contract.twists ?? []).slice(1);
+    const twists = extraTwist(company, contract.mission, keep);
+    if (twists.length > keep.length) company.contracts[at] = { ...contract, twists };
+  }
 }
 
 export const pick = <T>(company: Company, list: readonly T[]): T | undefined =>

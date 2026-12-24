@@ -4,6 +4,7 @@ import { isBlast } from '../../render/land/fate.ts';
 import { BANG_LATE } from '../../render/land/shots.ts';
 import { agencyText } from '../../text/agency.ts';
 import { flightText } from '../../text/flight.ts';
+import { filmLines } from '../../text/play.ts';
 import { landText } from '../../text/land.ts';
 
 const lines = {
@@ -14,8 +15,12 @@ const lines = {
   tumble: flightText.tumble,
 };
 export type Caption = keyof typeof lines;
-export const captionLine = (caption: string | null): string =>
-  caption !== null && caption in lines ? lines[caption as Caption] : '';
+/** The first flight explains itself. Every later one has something else to say. */
+export function captionLine(caption: string | null, flight = 0): string {
+  if (caption === null || !(caption in lines)) return '';
+  const more = flight > 0 ? filmLines[caption] : undefined;
+  return more?.[(flight - 1) % more.length] ?? lines[caption as Caption];
+}
 
 /** What is said, from when, and until when. */
 export function captionsOf(

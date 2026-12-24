@@ -36,6 +36,7 @@ export function AlertCard({ notice }: { notice: Notice }) {
     'test-done': 'craft',
     'research-done': 'research',
     'deadline-missed': 'jobs',
+    'tax-letter': 'extras',
   } as const;
   const screen = look[notice.kind as keyof typeof look];
   return (

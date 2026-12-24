@@ -241,6 +241,11 @@ function orbit(altitude: number): { sunlit: number; darkHours: number } {
   return { sunlit: 1 - dark, darkHours: dark * hours };
 }
 
+/** What a part really gives on its orbit: W averaged over day and night, and Wh for each night. */
+export function usable({ makes = 0, stores = 0 }: PartInfo, altitude: number) {
+  return { makes: makes * orbit(altitude).sunlit, stores: stores * BATTERY_USE };
+}
+
 /** Everything that is wrong with a plan, by name. The one to solve first is the first. */
 function gapsOf(plan: Plan, needs: Needs | null, company: Company): string[] {
   const body = BODIES[plan.body];

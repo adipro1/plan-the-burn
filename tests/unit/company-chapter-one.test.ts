@@ -28,7 +28,8 @@ describe('chapter 1', () => {
     const late = curious.filter(({ milestone }) => (milestone ?? Infinity) > 1000);
     expect(days(curious)).toBeLessThan(900);
     expect(late.length).toBeLessThanOrEqual(GAMES * 0.15);
-    expect(middle(curious.map(({ lowestMoney }) => lowestMoney))).toBeGreaterThan(1.4);
+    // Once or twice the money gets tight, on purpose, but nobody sits in front of nothing.
+    expect(middle(curious.map(({ lowestMoney }) => lowestMoney))).toBeGreaterThan(0.8);
     expect(curious.filter(({ rescues }) => rescues > 0).length).toBeLessThan(GAMES * 0.13);
   });
 
@@ -74,8 +75,10 @@ describe('chapter 1', () => {
   });
 
   it('brings hardly any trouble twice', () => {
-    for (const list of [careful, normal, hasty])
-      expect(average(list.map(({ repeats }) => repeats))).toBeLessThan(0.6);
+    for (const list of [careful, normal])
+      expect(average(list.map(({ repeats }) => repeats))).toBeLessThan(0.3);
+    // Whoever never tests is asked on nearly every flight, so something comes back at times.
+    expect(average(hasty.map(({ repeats }) => repeats))).toBeLessThan(1.2);
   });
 
   it('is never won in half the time by one simple trick', () => {

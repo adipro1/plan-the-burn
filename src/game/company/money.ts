@@ -10,7 +10,7 @@ import {
   takeBet,
   takeRescueContract,
 } from './contracts.ts';
-import { book, clone, schedule, tell } from './engine.ts';
+import { book, clone, schedule, tell, tenth } from './engine.ts';
 import type { Change, Handlers } from './engine.ts';
 import { crewOf } from './fame.ts';
 import { inUse, saleValue, sellBuilding, upkeep } from './land.ts';
@@ -178,7 +178,7 @@ export function rescueOptions(company: Company): RescueOption[] {
   return [...options, ...friends];
 }
 
-const round = (amount: number) => Math.round(amount * 100) / 100;
+const round = tenth;
 
 /** Everybody who would give money for something that is still to come. */
 function helpers(company: Company): RescueOption[] {
@@ -230,7 +230,7 @@ function letGo(company: Company, name: TeamName): void {
 /** Enough to pay the debt and to build one small satellite, with a hall if there is none. */
 function advance(company: Company): number {
   const hall = company.buildings.some((b) => b.kind === 'hall') ? 0 : BUILDINGS.hall[1].cost;
-  return FRESH_START + hall - company.money;
+  return Math.ceil((FRESH_START + hall - company.money) * 10 - 1e-6) / 10;
 }
 
 export function takeRescue(option: RescueOption): Change {

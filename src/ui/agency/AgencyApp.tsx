@@ -527,7 +527,13 @@ function SpeedButton({
 /** The last thing worth knowing that did not stop the clock. */
 /** From so many days before a deadline on, the player is reminded of it. */
 const DUE_SOON = 30;
-const NEWS: readonly string[] = ['new-offer', 'delivery-late', 'team-tired', 'satellite-retired'];
+const NEWS: readonly string[] = [
+  'new-offer',
+  'delivery-late',
+  'team-tired',
+  'satellite-retired',
+  'tax-none',
+];
 
 /** The one thing to do next, or what everybody is waiting for. */
 function Next({ company, stage }: { company: Company; stage: LandStage }) {

@@ -4,13 +4,15 @@ import { act } from '../../game/company/engine.ts';
 import { clientLends } from '../../game/company/contracts.ts';
 import { launch, launchOffer } from '../../game/company/flight.ts';
 import type { Craft, TestKind, TestResult, TestStrength } from '../../game/company/state.ts';
-import { runTest, successRange, testOffer, TESTS } from '../../game/company/workshop.ts';
+import { runTest, successRange, testOffer, testRisk, TESTS } from '../../game/company/workshop.ts';
 import type { LandStage } from '../../render/land/LandStage.ts';
 import { doIt, open, useAgency, runTime } from '../../state/agencyStore.ts';
 import { partText, refusalText } from '../../text/agency.ts';
 import { workshopText } from '../../text/workshop.ts';
 import { shortText } from '../../text/money.ts';
-import { million, percent } from '../format.ts';
+import { playText } from '../../text/play.ts';
+import { troubleChance } from '../../game/company/flightPlan.ts';
+import { million, percent, price } from '../format.ts';
 import { MainButton, SideButton } from '../MainButton.tsx';
 import { play } from '../agency/effects.ts';
 import { craftName } from '../agency/names.ts';
@@ -20,6 +22,7 @@ import { Dial, Says, Sign } from './pieces.tsx';
 import { Corner, Label, usePatchOnCrate } from './WorkshopScreen.tsx';
 
 const text = workshopText.bench;
+const words = playText.bench;
 const whole = (share: number) => percent(Math.round(share * 100) / 100);
 /** Milliseconds between two parts that come loose, and before the crew picks everything up. */
 const NEXT_CRACK = 420;
@@ -105,24 +108,26 @@ export function Bench({ stage, craft }: { stage: LandStage; craft: Craft }) {
   const [low, high] = successRange(company, craft);
   const last = company.reports.findLast((report) => report.outcome === 'lost')?.test;
   const costs = launchOffer(company, craft);
-  const price = costs.launch + costs.control + (insured ? costs.insurance : 0);
+  const total = costs.launch + costs.control + (insured ? costs.insurance : 0);
+  const risk = (how: TestStrength) => testRisk(company, craft, test, how);
+  const surprise = troubleChance(company, craft);
   const send = useMemo(() => launch(craft.id, { insured }), [craft.id, insured]);
   const answer = act(company, send);
   const repairing = craft.stage === 'testing';
   const left = Math.max(1, (craft.until ?? company.day) - company.day);
   const paid = typeof offer !== 'string' && offer.price <= company.money;
 
-  let says: string = craft.tests.length === tests.length ? text.allDone : text.ready;
+  let says: string = craft.tests.length === tests.length ? text.allDone : words.untested;
   if (craft.lastTest && done) says = tell(craft.lastTest);
   else if (!done && craft.tests.length > 0) says = text.finds[test];
   if (why) says = refusalText(why);
   else if (!repairing && !answer.ok) {
     says =
       answer.why === 'not-enough-money'
-        ? workshopText.short(million(price), million(company.money))
+        ? workshopText.short(price(total), price(company.money))
         : refusalText(answer.why);
   }
-  const lent = clientLends(company, craft.contract, price, 'launch') ?? 0;
+  const lent = clientLends(company, craft.contract, total, 'launch') ?? 0;
   if (!why && !repairing && answer.ok && lent > 0 && !craft.lastTest)
     says = shortText.lentLaunch(million(lent));
   const bad = why !== null || (!repairing && !answer.ok);
@@ -133,6 +138,11 @@ export function Bench({ stage, craft }: { stage: LandStage; craft: Craft }) {
         <Dial low={low} high={high} label={whole((low + high) / 2)} />
         <p className="text-center">{text.chance}</p>
         <p className="text-center text-sm text-muted">{text.between(whole(low), whole(high))}</p>
+        {surprise > 0 && (
+          <p className="ws-surprise" data-high={surprise > 0.6 ? '' : undefined}>
+            {words.surprise(whole(surprise))}
+          </p>
+        )}
       </Label>
       <Corner />
       <div className="ws-bottom">
@@ -182,17 +192,15 @@ export function Bench({ stage, craft }: { stage: LandStage; craft: Craft }) {
                   <span className="font-medium">{text.pull[test]}</span>
                   {typeof offer !== 'string' && (
                     <span className="text-muted">
-                      {text.price(million(offer.price), workshopText.days(offer.days))}
+                      {text.price(price(offer.price), workshopText.days(offer.days))}
                     </span>
                   )}
                 </p>
                 <Lever key={test} stage={stage} test={test} disabled={!paid || mess} onDone={run} />
                 <p className="text-sm text-muted">
                   {!paid && typeof offer !== 'string'
-                    ? text.tooDear(million(offer.price))
-                    : last === test
-                      ? text.lastTime
-                      : text.hard}
+                    ? text.tooDear(price(offer.price))
+                    : `${last === test ? `${text.lastTime} ` : ''}${words.risk(risk('normal') > 0 ? price(risk('normal')) : null, price(risk('hard')))}`}
                 </p>
               </>
             )}
@@ -221,14 +229,14 @@ export function Bench({ stage, craft }: { stage: LandStage; craft: Craft }) {
                     onChange={(event) => setInsured(event.target.checked)}
                   />
                   <span>
-                    {text.insure(million(costs.insurance))}
+                    {text.insure(price(costs.insurance))}
                     <span className="block text-sm text-muted">
-                      {text.payout(million(costs.payout))}
+                      {text.payout(price(costs.payout))}
                     </span>
                   </span>
                 </label>
                 <MainButton disabled={!answer.ok} onClick={() => doIt(send) && open(null)}>
-                  {text.launch(million(price))}
+                  {text.launch(price(total))}
                 </MainButton>
               </>
             )}
@@ -239,11 +247,19 @@ export function Bench({ stage, craft }: { stage: LandStage; craft: Craft }) {
   );
 }
 
+const name = (part: string) => partText(part).name;
+
 /** What the last test has shown, in one breath. */
-function tell({ found, broke, test }: TestResult): string {
+function tell({ found, broke, bill, replaced }: TestResult): string {
   const lines: string[] = [];
   if (found.length > 0)
     lines.push(text.fixed(found.map(({ kind }) => workshopText.found[kind] ?? kind)));
-  if (broke) lines.push((test === 'shaking' ? text.broke : text.brokeHeat)(partText(broke).name));
+  // An older save does not know what it cost.
+  if (broke && bill === undefined) lines.push(words.broken([name(broke)], price(0)));
+  const parts = replaced ?? [];
+  if (parts.length > 0 && bill) {
+    const say = parts.every((part) => part === broke) ? words.broken : words.replaced;
+    lines.push(say(parts.map(name), price(bill)));
+  }
   return lines.length > 0 ? lines.join(' ') : text.nothing;
 }

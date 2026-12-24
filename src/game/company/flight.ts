@@ -4,6 +4,7 @@ import { findMission } from '../../data/company/missions.ts';
 import { PARTS } from '../../data/company/parts.ts';
 import { borrow, clientLends, settle } from './contracts.ts';
 import { findDesign, sameDesign } from './design.ts';
+import type { Plan } from './design.ts';
 import { book, newId, schedule, tell } from './engine.ts';
 import type { Change, Handlers } from './engine.ts';
 import { owns } from './extras.ts';
@@ -16,7 +17,8 @@ import { checkGoals } from './records.ts';
 import { useData as shareData } from './research.ts';
 import { cents } from './shop.ts';
 import type { Company, Craft, Design, FlightPlan, FlightReport, Outcome } from './state.ts';
-import { findCraft, nameOf } from './workshop.ts';
+import { callMayor } from './tax.ts';
+import { findCraft, nameOf, readyDay } from './workshop.ts';
 
 /** M for a place on another company's rocket. */
 export const LAUNCH_PRICE = 0.8;
@@ -35,12 +37,26 @@ const LOST_DATA = 0.4;
 /** Everybody heard that nobody in mission control said a word. */
 export const SILENCE_FAME = -0.05;
 
+/** Everybody also heard when nobody had tested what was lost. */
+export const UNTESTED_FAME = -0.04;
+
 /** Day of the next shared rocket that a craft can still catch. */
-export function nextRocket(company: Company): number {
+export function nextRocket(company: Pick<Company, 'day' | 'extras'>): number {
   const [every, load] = owns(company, 'seat')
     ? [EFFECTS.seat.every, EFFECTS.seat.load]
     : [ROCKET_EVERY, DAYS_TO_LOAD];
   return Math.ceil((company.day + load) / every) * every;
+}
+
+/** Day on which a satellite that is ordered today flies, without a test and without bad luck. */
+export function flightDay(
+  company: Company,
+  plan: Plan,
+  deliveryDays: number,
+  deadline: number | null,
+): number {
+  const day = readyDay(company, plan, deliveryDays, deadline);
+  return nextRocket({ ...company, day });
 }
 
 export interface LaunchOffer {
@@ -132,6 +148,8 @@ function land(company: Company, craft: Craft, plan: FlightPlan, answer: string):
   // Overtime is paid even with the last money, so that no answer is ever closed.
   if (money > 0) book(company, 'operations', -Math.min(money, Math.max(0, company.money)));
   if (plan.trouble !== null && answer === IDLE) addFame(company, SILENCE_FAME);
+  const untested = outcome === 'lost' && craft.tests.length === 0 && company.reports.length > 0;
+  if (untested) addFame(company, UNTESTED_FAME);
   if (owns(company, 'lookout')) book(company, 'extras', EFFECTS.lookout.tickets);
   learn(company, outcome);
   const items = company.stock.filter((item) => item.craft === craft.id);
@@ -147,6 +165,7 @@ function land(company: Company, craft: Craft, plan: FlightPlan, answer: string):
     ...(saved && { saved }),
     ...(mission !== undefined && { mission }),
     ...(scrap && { scrap }),
+    ...(untested && { untested }),
     ...(plan.part !== undefined && { part: plan.part }),
     ...(plan.supplier !== undefined && { supplier: plan.supplier }),
   };
@@ -155,6 +174,7 @@ function land(company: Company, craft: Craft, plan: FlightPlan, answer: string):
   const values = { craft: craft.id, design: nameOf(company, craft), pay, ...cause };
   tell(company, `flight-${outcome}`, values, true);
   checkGoals(company);
+  callMayor(company);
   checkMoney(company);
 }
 

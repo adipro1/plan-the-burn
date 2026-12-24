@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { FlightReport } from '../../game/company/state.ts';
 import type { LandStage } from '../../render/land/LandStage.ts';
 import type { PhotoOrder } from '../../render/land/Postcard.ts';
+import { missionText } from '../../text/agency.ts';
 import { photoText } from '../../text/jobs.ts';
 import { MainButton } from '../MainButton.tsx';
 import { play } from '../agency/effects.ts';
@@ -54,6 +55,10 @@ export function Photo({
       {picture && (
         <figure data-half={half || undefined}>
           <Snapshot from={picture} />
+          <figcaption>
+            <span>{missionText(mission).name}</span>
+            <span>{photoText.from(km(altitude), date(report.day))}</span>
+          </figcaption>
           <span className="photo-flash" aria-hidden="true" />
         </figure>
       )}
@@ -61,9 +66,6 @@ export function Photo({
         <div className="min-w-0 flex-1">
           <h1 className="text-2xl">{title}</h1>
           <p className="mt-1">{line}</p>
-          <p className="mt-1 text-sm text-muted">
-            {photoText.from(km(altitude), date(report.day))}
-          </p>
         </div>
         <MainButton onClick={onClose}>{photoText.keep}</MainButton>
       </div>

@@ -51,6 +51,19 @@ export function duration(seconds: number): string {
 /** Millions of credits, with a real minus sign. */
 export const million = (value: number) =>
   `${Number(value.toFixed(Math.abs(value) < 1 ? 2 : 1))} M`.replace('-', '\u2212');
+/** A price down to the last ten thousand, for bills that people add up. */
+export const price = (value: number) => `${String(Number(value.toFixed(2)))} M`.replace('-', '−');
+/**
+ * A value and its limit with as many decimals as it takes to see which one is larger. So nobody
+ * ever reads 66 of 66 beside a red bar, or 1.15 of 1.1 beside a green one.
+ */
+export function against(value: number, limit: number, digits = 0): readonly [string, string] {
+  for (let n = digits; n < 4; n++) {
+    const [a, b] = [Number(value.toFixed(n)), Number(limit.toFixed(n))];
+    if (a > b === value > limit) return [String(a), String(b)];
+  }
+  return [String(value), String(limit)];
+}
 /** Pay of a person: thousands are easier to read than 0.02 M. */
 export const pay = (value: number) =>
   Math.abs(value) < 0.1
@@ -64,3 +77,6 @@ const dates = new Intl.DateTimeFormat('en', {
 });
 /** The agency opens on the first of March 2027. */
 export const date = (day: number) => dates.format(Date.UTC(2027, 2, 1 + day));
+const soon = new Intl.DateTimeFormat('en', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+/** Without the year, for something that is near. */
+export const monthDay = (day: number) => soon.format(Date.UTC(2027, 2, 1 + day));

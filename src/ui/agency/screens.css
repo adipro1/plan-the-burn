@@ -97,6 +97,7 @@
   align-items: center;
   gap: 14px;
   min-height: 96px;
+  padding-block: 5px;
 }
 /* The piece of thread from one window to the next. */
 .thread .idea::before {
@@ -173,7 +174,11 @@
 }
 .idea-jobs {
   display: flex;
-  gap: 4px;
+  align-items: center;
+  gap: 5px;
+  margin-top: 7px;
+  color: var(--mist);
+  font-size: 13px;
 }
 .thread-end {
   grid-template-columns: 92px minmax(0, 1fr);

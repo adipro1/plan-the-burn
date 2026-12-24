@@ -771,6 +771,9 @@ export class LandStage {
     flightNow.fromOrbit = t > ascent.events.upperIgnition;
     flightNow.speed = flightNow.fromOrbit ? state.orbitalSpeed : state.speed;
     this.#screen.begin(this.#gl, this.#launch.shot(t).shot.place === 'space');
+    const { right } = this.#shifted;
+    this.#shifted.right += (this.#covered.right - right) * 0.08;
+    this.#launch.aside = this.#shifted.right / Math.max(this.#width, 1);
     this.#launch.draw(this.#gl, t, this.#clock, this.#width / Math.max(this.#height, 1) || 16 / 9);
     this.#screen.end(this.#gl);
     this.#snap(t);

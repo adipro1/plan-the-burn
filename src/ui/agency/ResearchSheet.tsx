@@ -127,19 +127,19 @@ function Idea({
                 ? words.few(info.scientists)
                 : words.asks(info.scientists, days, pay(info.monthly))}
         </p>
-      </div>
-      <div className="idea-side">
         {jobs.length > 0 && (
-          <span className="idea-jobs">
-            <span className="sr-only">{words.opens}</span>
+          <p className="idea-jobs">
+            <span>{words.opens}</span>
             {jobs.map((job) => (
               <span key={job} title={missionText(job).name}>
-                <Patch mission={job} size={30} />
+                <Patch mission={job} size={28} />
                 <span className="sr-only">{missionText(job).name}</span>
               </span>
             ))}
-          </span>
+          </p>
         )}
+      </div>
+      <div className="idea-side">
         {running ? (
           <Small onClick={() => doIt(stopResearch(key))}>{text.stop}</Small>
         ) : known || few ? null : gold ? (

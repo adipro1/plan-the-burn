@@ -3,13 +3,18 @@ import type { Quality } from '../../data/company/parts.ts';
 import type { Contract } from '../../game/company/state.ts';
 import { clientName, problemText } from '../../text/agency.ts';
 import { adviceText as text, legText, wishText } from '../../text/jobs.ts';
-import { million, watts } from '../format.ts';
+import { against } from '../format.ts';
+import { playText } from '../../text/play.ts';
 import { Face } from '../agency/Face.tsx';
 import { Gauge, Sign } from './pieces.tsx';
 
 /** What the client said about this job, with everything that makes it different. */
-export function wishesOf({ mission, twists }: Pick<Contract, 'mission' | 'twists'>): string[] {
-  return [mission, ...(twists ?? [])].map(wishText).filter(Boolean);
+export function wishesOf({
+  mission,
+  twists,
+  client,
+}: Pick<Contract, 'mission' | 'twists' | 'client'>): string[] {
+  return [mission, ...(twists ?? [])].map((key) => wishText(key, client)).filter(Boolean);
 }
 
 /** The wish of the client, in their own words, and which of the three places this one is for. */
@@ -60,7 +65,7 @@ export function WishGauges({ numbers, needs }: { numbers: Check; needs: Needs })
         <Gauge
           sign="day"
           name={words.watts}
-          value={`${String(Math.round(power.uses))} / ${watts(needs.watts)}`}
+          value={`${against(power.uses, needs.watts).join(' / ')} W`}
           share={power.uses / needs.watts}
           state={power.uses > needs.watts ? 'bad' : 'good'}
         />
@@ -69,7 +74,7 @@ export function WishGauges({ numbers, needs }: { numbers: Check; needs: Needs })
         <Gauge
           sign="lock"
           name={words.budget}
-          value={`${bill.toFixed(2)} / ${million(needs.budget)}`}
+          value={`${against(bill, needs.budget, 2).join(' / ')} M`}
           share={bill / needs.budget}
           state={bill > needs.budget ? 'bad' : 'good'}
         />
@@ -93,12 +98,15 @@ export function WishGauges({ numbers, needs }: { numbers: Check; needs: Needs })
 export function Advice({
   problem,
   hint,
+  more,
   first,
   onAsk,
 }: {
   problem: string;
   /** The idea, once the player has asked for it. */
   hint: string | null;
+  /** There is still something that he has not said. */
+  more: boolean;
   /** This is the last satellite, and nothing has been changed yet. */
   first: boolean;
   onAsk: () => void;
@@ -109,9 +117,9 @@ export function Advice({
         <Face portrait="toni" mood={hint === null ? 'worried' : 'happy'} />
       </span>
       <p>{hint ?? `${first ? `${text.startsFrom} ` : ''}${problemText(problem)}`}</p>
-      {hint === null && (
+      {(hint === null || more) && (
         <button type="button" className="advice-ask" onClick={onAsk}>
-          {text.ask}
+          {hint === null ? text.ask : playText.which}
         </button>
       )}
     </div>

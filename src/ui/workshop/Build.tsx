@@ -3,7 +3,7 @@ import type { RefObject } from 'react';
 import { BODIES } from '../../data/company/bodies.ts';
 import { findMission } from '../../data/company/missions.ts';
 import { idea } from '../../game/company/answers.ts';
-import { clientLends, legOf, progress } from '../../game/company/contracts.ts';
+import { clientLends, legOf, restOf } from '../../game/company/contracts.ts';
 import { check, needsFor, type Check, type Needs } from '../../game/company/design.ts';
 import {
   choicesFor,
@@ -13,6 +13,7 @@ import {
   withPart,
   withSupplier,
 } from '../../game/company/draft.ts';
+import { flightDay } from '../../game/company/flight.ts';
 import { hallLimit } from '../../game/company/land.ts';
 import { supplierOf } from '../../game/company/shop.ts';
 import type { Contract, Draft } from '../../game/company/state.ts';
@@ -22,7 +23,8 @@ import { changeText, lessonText, partText, refusalText } from '../../text/agency
 import { adviceText } from '../../text/jobs.ts';
 import { workshopText as text } from '../../text/workshop.ts';
 import { shortText } from '../../text/money.ts';
-import { kg, metresPerSecond, million, watts } from '../format.ts';
+import { playText } from '../../text/play.ts';
+import { against, kg, metresPerSecond, million, monthDay, price, watts } from '../format.ts';
 import { MainButton } from '../MainButton.tsx';
 import { Steps } from '../agency/Lesson.tsx';
 import { play } from '../agency/effects.ts';
@@ -52,9 +54,12 @@ export function Build({ stage, contract }: { stage: LandStage; contract: Contrac
   const needs = useMemo(() => needsFor(contract, leg), [contract, leg]);
   const draft = draftOf(company, contract);
   /** What stood here when the player asked Toni for an idea. Another change needs another question. */
-  const [asked, setAsked] = useState<{ standing: string; help: ReturnType<typeof idea> } | null>(
-    null,
-  );
+  const [asked, setAsked] = useState<{
+    standing: string;
+    help: ReturnType<typeof idea>;
+    /** First he only says which side the trouble comes from, and then which parts he means. */
+    parts: boolean;
+  } | null>(null);
   const [chosen, setChosen] = useState<string | null>(null);
   const { workshop } = stage;
 
@@ -65,9 +70,14 @@ export function Build({ stage, contract }: { stage: LandStage; contract: Contrac
   const numbers = check(draft, needs, company);
   const [problem] = numbers.problems;
   const standing = JSON.stringify([draft.body, draft.parts, draft.suppliers]);
-  const help = asked?.standing === standing ? asked.help : null;
+  const told = asked?.standing === standing ? asked : null;
+  const help = told?.parts ? told.help : null;
   const hint =
-    problem && !lesson && asked?.standing === standing ? hintOf(help, problem.problem) : null;
+    problem && !lesson && told
+      ? told.parts
+        ? hintOf(help, problem.problem)
+        : sideOf(told.help, problem.problem)
+      : null;
   const marked = next
     ? [next.key]
     : (help?.parts.filter((key) => choices.some((one) => one.key === key)) ?? []);
@@ -182,7 +192,7 @@ export function Build({ stage, contract }: { stage: LandStage; contract: Contrac
   if (lesson) {
     const [line, button] = next
       ? (lessonText.design.parts[next.spot] ?? ['', ''])
-      : [lessonText.design.done, lessonText.design.order(million(bill.total))];
+      : [lessonText.design.done, lessonText.design.order(price(bill.total))];
     return (
       <>
         <div className="ws-corner-only">
@@ -194,7 +204,11 @@ export function Build({ stage, contract }: { stage: LandStage; contract: Contrac
             {tray}
             <div className="ws-order">
               <h1 className="text-xl">{line}</h1>
-              <p className="text-muted">{text.lesson[next?.spot ?? 'done']}</p>
+              <p className="text-muted">
+                {next
+                  ? text.lesson[next.spot]
+                  : playText.frame(price(BODIES[draft.body]?.price ?? 0))}
+              </p>
               {why && <p className="text-danger">{refusalText(why)}</p>}
               <div className="mt-3">
                 <MainButton onClick={next ? () => fit(next) : order}>{button}</MainButton>
@@ -208,8 +222,8 @@ export function Build({ stage, contract }: { stage: LandStage; contract: Contrac
     );
   }
 
-  const { done, needed } = progress(company, findMission(contract.mission));
-  const rest = (contract.pay - contract.paid) / Math.max(1, needed - done);
+  const rest = restOf(company, contract);
+  const flies = flightDay(company, draft, bill.days, contract.deadline);
   const again = isKnown(company, contract, draft);
   const left = contract.deadline === null ? '' : text.job.left(contract.deadline - company.day);
   return (
@@ -231,6 +245,7 @@ export function Build({ stage, contract }: { stage: LandStage; contract: Contrac
         <PartPanel
           draft={draft}
           spot={chosen}
+          altitude={needs.altitude}
           pictures={workshop.pictures}
           onSupplier={(supplier) => keep((now) => withSupplier(now, chosen, supplier))}
           onAll={() =>
@@ -262,14 +277,19 @@ export function Build({ stage, contract }: { stage: LandStage; contract: Contrac
             problem={problem.problem}
             hint={hint}
             first={company.drafts?.[String(contract.id)] === undefined}
+            more={told !== null && !told.parts && told.help !== null}
             onAsk={() => {
               play('tap');
-              setAsked({ standing, help: idea(company, needs, draft) });
+              setAsked({
+                standing,
+                help: told?.help ?? idea(company, needs, draft),
+                parts: told !== null,
+              });
             }}
           />
         ) : poor ? (
           <Says mood="worried" bad>
-            {text.short(million(bill.total), million(company.money))}
+            {text.short(price(bill.total), price(company.money))}
           </Says>
         ) : (
           <Says mood="happy">
@@ -279,8 +299,11 @@ export function Build({ stage, contract }: { stage: LandStage; contract: Contrac
         <div className="ws-row land-sheet">
           {tray}
           <div className="ws-order">
+            {Object.keys(draft.parts).length > 0 && (
+              <Flies day={flies} deadline={contract.deadline} />
+            )}
             <MainButton onClick={order} disabled={problem !== undefined || poor}>
-              {(again ? text.buildAgain : text.build)(million(bill.total))}
+              {(again ? text.buildAgain : text.build)(price(bill.total))}
             </MainButton>
           </div>
         </div>
@@ -290,6 +313,10 @@ export function Build({ stage, contract }: { stage: LandStage; contract: Contrac
   );
 }
 
+/** Where the trouble comes from, in one sentence. Whoever wants to think goes on from here. */
+const sideOf = (help: ReturnType<typeof idea>, problem: string): string =>
+  help === null ? adviceText.none : (playText.hints[problem] ?? playText.hints['missing'] ?? '');
+
 /** Toni's idea in one sentence. The parts that he means light up in the tray as well. */
 function hintOf(help: ReturnType<typeof idea>, problem: string): string {
   if (problem === 'second-hand') return changeText('new-parts');
@@ -298,6 +325,17 @@ function hintOf(help: ReturnType<typeof idea>, problem: string): string {
   return help.parts.length > 0
     ? adviceText.use(help.parts.map((key) => partText(key).name))
     : adviceText.less;
+}
+
+/** When it would fly, and whether the client can wait that long. */
+function Flies({ day, deadline }: { day: number; deadline: number | null }) {
+  const spare = deadline === null ? null : deadline - day;
+  return (
+    <p className="ws-flies" data-late={spare !== null && spare < 0 ? '' : undefined}>
+      {playText.flies(monthDay(day))}
+      {spare !== null && <b>{playText.spare(spare)}</b>}
+    </p>
+  );
 }
 
 function Gauges({
@@ -314,24 +352,23 @@ function Gauges({
 }) {
   const { mass, power, battery, deltaV } = numbers;
   const limit = Math.min(BODIES[draft.body]?.limit ?? 0, most, needs.most ?? Infinity);
+  const over = against(mass, limit);
+  const used = against(power.uses, power.makes);
+  const drained = against(battery.needs, battery.has);
   const { of, needs: asks, weight, day, night, fuel } = text.gauges;
   return (
     <div className="ws-gauges">
       <Gauge
         sign="weight"
         name={limit === needs.most ? adviceText.gauges.seat : weight}
-        value={of(String(Math.round(mass)), kg(limit))}
+        value={of(over[0], `${over[1]} kg`)}
         share={mass / limit}
         state={mass > limit ? 'bad' : 'good'}
       />
       <Gauge
         sign="day"
         name={day}
-        value={
-          power.makes > 0
-            ? of(String(Math.round(power.uses)), watts(Math.round(power.makes)))
-            : asks(watts(Math.round(power.uses)))
-        }
+        value={power.makes > 0 ? of(used[0], `${used[1]} W`) : asks(watts(Math.round(power.uses)))}
         share={power.makes > 0 ? power.uses / power.makes : 0}
         state={power.makes === 0 ? 'open' : power.uses > power.makes ? 'bad' : 'good'}
       />
@@ -340,7 +377,7 @@ function Gauges({
         name={needs.dark ? adviceText.hours(String(needs.dark)) : night}
         value={
           battery.has > 0
-            ? of(String(Math.round(battery.needs)), `${String(Math.round(battery.has))} Wh`)
+            ? of(drained[0], `${drained[1]} Wh`)
             : asks(`${String(Math.round(battery.needs))} Wh`)
         }
         share={battery.has > 0 ? battery.needs / battery.has : 0}

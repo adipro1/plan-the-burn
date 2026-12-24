@@ -34,6 +34,7 @@ vi.mock('../../src/game/company/contracts.ts', () => ({
   stakeOf: () => 0,
   clientLends: (state: Company, _: number, price: number) => (state.money >= price ? 0 : null),
   borrow: () => undefined,
+  rethinkOffers: () => undefined,
 }));
 vi.mock('../../src/game/company/research.ts', () => ({
   useData: calls.useData,
@@ -257,11 +258,11 @@ describe('the chance of success', () => {
   }
 
   for (const [name, parts, mission, tests] of designs)
-    it(`of a ${name} is about 80, 90 and 94 percent, and the estimate is honest`, () => {
+    it(`of a ${name} is about 75, 90 and 94 percent, and the estimate is honest`, () => {
       const untested = measure(parts, mission, []);
       const tested = measure(parts, mission, tests);
       const proven = measure(parts, mission, tests, 1);
-      expect(Math.abs(untested.rate - 0.8)).toBeLessThan(0.06);
+      expect(Math.abs(untested.rate - 0.75)).toBeLessThan(0.06);
       expect(Math.abs(tested.rate - 0.9)).toBeLessThan(0.04);
       expect(Math.abs(proven.rate - 0.94)).toBeLessThan(0.025);
       for (const { rate, low, high } of [untested, tested, proven]) {

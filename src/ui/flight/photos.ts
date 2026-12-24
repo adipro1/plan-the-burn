@@ -26,14 +26,14 @@ const VIEWS: readonly View[] = [
 ];
 const PLACES: Readonly<Record<string, View>> = {
   'ice-report': { latitude: 72, longitude: -40, sun: 0.35, down: 0.2, fov: 55 },
-  'city-lights': { latitude: 46, longitude: 9, sun: -0.35, down: 0.15, fov: 55 },
+  'city-lights': { latitude: 46, longitude: 9, sun: -0.4, down: 0.3, fov: 46 },
   'eclipse-hunt': { latitude: 12, longitude: -30, sun: 0.4, down: 0.1, fov: 58 },
 };
 /** The finale: by day, over the ice, and at night. */
 const LEGS: readonly View[] = [
   { latitude: 48, longitude: 8, sun: 0.6, down: 0.15, fov: 58 },
   { latitude: 76, longitude: -42, sun: 0.3, down: 0.12, fov: 55 },
-  { latitude: 41, longitude: 13, sun: -0.35, down: 0.1, fov: 58 },
+  { latitude: 41, longitude: 13, sun: -0.4, down: 0.28, fov: 48 },
 ];
 
 /** The picture that a satellite sends home, or null if nobody asked for one. */

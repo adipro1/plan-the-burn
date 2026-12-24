@@ -1,10 +1,10 @@
 import type { Growth } from '../game/company/life.ts';
 
-/** What success brings to the land. Used in "New: a coffee cart" and "Next win: a playground". */
+/** What success brings to the land. Used in "New: a kiosk" and "Next win: a playground". */
 const things: Readonly<Record<Growth, string>> = {
   camp: 'a caravan',
   wall: 'a wall for your patches',
-  coffee: 'a coffee cart',
+  coffee: 'a kiosk with terrible coffee',
   garden: 'flower beds and benches',
   dish: 'a dish that listens to the sky',
   rocket: 'your own rocket, sort of',
