@@ -50,7 +50,11 @@ export function createMusic() {
     const again = old !== undefined && performance.now() - old.since < 240000;
     if (!again || player.element.ended) player.element.currentTime = 0;
     player.element.play().catch(() => {
-      // The file is missing or the browser says no: the land is quiet then.
+      // The browser wants a real click first, or the net is slow. It tries again a little later.
+      if (current?.player !== player) return;
+      current = null;
+      rests.set(name, { player, since: performance.now() });
+      quietUntil = performance.now() + 3000;
     });
     follow(player.gain.gain, level, again ? seconds / 3 : 0.05);
     const over = () => {
