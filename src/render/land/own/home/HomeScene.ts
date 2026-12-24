@@ -208,8 +208,11 @@ export class HomeScene implements Room {
       for (const { start, lasts } of scene.#film?.beats ?? []) {
         // The page keeps moving between two of them.
         await new Promise((resolve) => setTimeout(resolve, 0));
-        scene.#seconds = start + lasts * 0.7;
-        scene.#paint(gl, screen, 16 / 9);
+        // Early enough for the water that jumps up, and late enough for all that comes after it.
+        for (const share of [0.45, 0.7]) {
+          scene.#seconds = start + lasts * share;
+          scene.#paint(gl, screen, 16 / 9);
+        }
       }
     }
     scene.#leave();
@@ -228,6 +231,8 @@ export class HomeScene implements Room {
       if (beat) this.#seconds = beat.start;
     }
     this.#asked = this.#ended = false;
+    // Until the first picture stands, nobody should see or hear the end of the last film.
+    Object.assign(this.now, { beat: 'night', push: 0, heat: 0, worn: 0, seconds: this.#seconds });
   }
 
   /** The player has decided, and the film goes on. */
@@ -563,8 +568,8 @@ export class HomeScene implements Room {
     if (!plan) return;
     const [main, spare] = [this.#main, this.#spare];
     const { events } = film.flight;
-    const time_ = (kind: string) => events.find((one) => one.kind === kind)?.t ?? Infinity;
-    const [out, cut, next] = [time_('parachute'), time_('cut'), time_('spare')];
+    const moment = (kind: string) => events.find((one) => one.kind === kind)?.t ?? Infinity;
+    const [out, cut, next] = [moment('parachute'), moment('cut'), moment('spare')];
     const at = this.#body.position;
     main.group.visible = t > out && t < cut + 6;
     spare.group.visible = t > next;

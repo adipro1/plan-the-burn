@@ -115,6 +115,7 @@ export const homeText = {
   soon: 'There is the boat.',
   alone: 'No boat anywhere.',
   field: (land: keyof typeof lands) => `A field ${lands[land]}. Nobody there had asked for him.`,
-  hits: { hard: 'That was hard.', sunk: 'He has the deep sea to himself now.' },
+  hits: { hard: 'That was hard.', sunk: 'It lies too deep in the water.' },
+  sunk: 'He has the deep sea to himself now.',
   story,
 } as const;

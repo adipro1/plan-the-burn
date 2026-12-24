@@ -986,10 +986,10 @@ export class LandStage {
         this.#clearAt = now + 1000;
       });
     if (this.#guest) {
-      const own = this.#room;
+      const room = this.#room;
       this.#room = this.#guest;
       this.#drawWorkshop(ms, seconds);
-      this.#room = own;
+      this.#room = room;
       return;
     }
     if (rests) {

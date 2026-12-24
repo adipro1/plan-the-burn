@@ -82,6 +82,9 @@ export function OwnHome({
   const [scene, setScene] = useState<HomeScene | null>(null);
   const [choice, setChoice] = useState<HomeChoice>(before);
   const [question, setQuestion] = useState<HomeQuestion | null>(null);
+  const begin = useEffectEvent((film: HomeScene) => {
+    if (plan) film.start(plan, before);
+  });
   const ask = useEffectEvent((film: HomeScene) => {
     if (!plan) return;
     const next = homeChoices(plan, choice);
@@ -102,7 +105,7 @@ export function OwnHome({
           sound.quiet(1.2);
           end();
         };
-        film.start(plan, before);
+        begin(film);
         stage.host(film, () => setScene(film));
         timer = window.setInterval(() => {
           if (film.on) sound.follow(film.now, film.film?.lands ?? Infinity);
@@ -119,7 +122,6 @@ export function OwnHome({
       sound.quiet(0.4);
     };
     // The film belongs to one report. Its answers do not begin it again.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stage, plan]);
 
   if (!plan || !scene) return null;
@@ -147,6 +149,10 @@ export function OwnHome({
   );
 }
 
+const say = (to: HTMLElement | null, words: string) => {
+  if (to && to.textContent !== words) to.textContent = words;
+};
+
 /** Height, push and heat, without React for every picture. */
 function Numbers({ scene }: { scene: HomeScene }) {
   const bar = useRef<HTMLElement>(null);
@@ -159,9 +165,6 @@ function Numbers({ scene }: { scene: HomeScene }) {
       frame = requestAnimationFrame(write);
       const { altitude, push: g, heat: hot, beat } = scene.now;
       const silent = beat === 'silence' || beat === 'gone';
-      const say = (to: HTMLElement | null, words: string) => {
-        if (to && to.textContent !== words) to.textContent = words;
-      };
       if (bar.current) bar.current.dataset['silent'] = String(silent);
       if (silent) return;
       say(height.current, climbed(altitude));
@@ -202,12 +205,16 @@ function Words({ scene, plan, choice }: { scene: HomeScene; plan: HomePlan; choi
   const [hole, setHole] = useState(false);
   /** The capsule has broken up, and nobody talks before that. */
   const [late, setLate] = useState(false);
+  /** Long enough in this view to have read how many days it took. */
+  const [read, setRead] = useState(false);
   useEffect(() => {
     const timer = setInterval(() => {
       const { beat: now, seconds, worn } = scene.now;
       setBeat(now);
       setHole(worn >= 1);
       setLate(scene.now.heat === 0);
+      const cheers = scene.film?.beats.find((one) => one.key === 'cheer');
+      setRead(seconds > (cheers?.start ?? Infinity) + 2.4);
       setLanded(seconds > (scene.film?.lands ?? Infinity) + 1.2);
     }, 80);
     return () => clearInterval(timer);
@@ -232,9 +239,11 @@ function Words({ scene, plan, choice }: { scene: HomeScene; plan: HomePlan; choi
     if (beat === 'visit') [line, own] = [dummy['field'] ?? '', true];
     if (beat === 'cheer')
       [line, own] =
-        end.story === 'sunk'
-          ? [text.hits.sunk, false]
-          : [(end.story === 'hole' ? dummy['leak'] : dummy[end.story]) ?? '', true];
+        end.days > 0 && !read
+          ? [text.days(end.days), false]
+          : end.story === 'sunk'
+            ? [text.sunk, false]
+            : [(end.story === 'hole' ? dummy['leak'] : dummy[end.story]) ?? '', true];
   }
   if (!line) return null;
   if (own)
@@ -281,12 +290,13 @@ function Question({
   const time: number = TIME[question.ask];
   const ring = useRef<SVGCircleElement>(null);
   const seconds = useRef<HTMLSpanElement>(null);
-  const send = useEffectEvent((key: string | null) => {
+  const pick = (key: string | null) => {
     play(key === null ? 'close' : 'confirm');
     if (question.ask === 'way')
       onAnswer({ way: question.options.find((one) => one.key === key)?.key ?? 'middle' });
     else onAnswer({ line: question.options.find((one) => one.key === key)?.key ?? 'wait' });
-  });
+  };
+  const send = useEffectEvent(pick);
   useEffect(() => {
     play(question.ask === 'line' ? 'alarm' : 'open');
     let left = time;
@@ -361,7 +371,7 @@ function Question({
                 key={key}
                 type="button"
                 className="trouble-choice"
-                onClick={() => send(key)}
+                onClick={() => pick(key)}
                 data-silent
               >
                 <Path way={key} />
@@ -378,7 +388,7 @@ function Question({
                 key={key}
                 type="button"
                 className="trouble-choice"
-                onClick={() => send(key)}
+                onClick={() => pick(key)}
                 data-silent
               >
                 <span className="title text-lg">{text.line.choices[key][0]}</span>

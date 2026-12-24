@@ -161,16 +161,6 @@ export class Cabin {
   }
 
   #sign({ name, note }: CabinWords): { name: CanvasTexture; note: CanvasTexture } {
-    const draw = (wide: number, high: number, make: (page: CanvasRenderingContext2D) => void) => {
-      const canvas = document.createElement('canvas');
-      [canvas.width, canvas.height] = [wide, high];
-      const page = canvas.getContext('2d');
-      if (page) make(page);
-      const picture = new CanvasTexture(canvas);
-      picture.colorSpace = SRGBColorSpace;
-      picture.anisotropy = 4;
-      return picture;
-    };
     return {
       name: draw(384, 136, (page) => {
         page.fillStyle = '#13233b';
@@ -284,6 +274,21 @@ const smooth = (from: number, to: number, x: number) => {
   return s * s * (3 - 2 * s);
 };
 
+/** A small picture with words on it. */
+const draw = (wide: number, high: number, make: (page: CanvasRenderingContext2D) => void) => {
+  const canvas = document.createElement('canvas');
+  [canvas.width, canvas.height] = [wide, high];
+  const page = canvas.getContext('2d');
+  if (page) make(page);
+  const picture = new CanvasTexture(canvas);
+  picture.colorSpace = SRGBColorSpace;
+  picture.anisotropy = 4;
+  return picture;
+};
+
+const skin = () => [SKIN.r, SKIN.g, SKIN.b] as const;
+const suit = () => [0.76, 0.2, 0.045] as const;
+
 function plate(picture: Texture, wide: number, high: number): Mesh {
   const paint = new MeshStandardMaterial({ map: picture, roughness: 0.8 });
   // A little light of its own, so that it can be read before the fire comes.
@@ -294,7 +299,6 @@ function plate(picture: Texture, wide: number, high: number): Mesh {
 
 /** A head as test dummies have: smooth, the colour of sand, with yellow and black marks. */
 function addHead(s: Shape): void {
-  const skin = () => [SKIN.r, SKIN.g, SKIN.b] as const;
   const outline: Corner[] = [
     [0, -0.128],
     [0.034, -0.125],
@@ -373,7 +377,6 @@ function addHead(s: Shape): void {
 /** An orange suit with belts, from the collar down to where the picture ends. */
 function addSuit(s: Shape): void {
   const [x, , z] = HEAD;
-  const suit = () => [0.76, 0.2, 0.045] as const;
   const back = z + 0.0;
   s.put(new Matrix4().makeScale(1, 1, 0.62).setPosition(x, -0.13, back), () => {
     s.lathe(

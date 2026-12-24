@@ -19,6 +19,8 @@ const CORNERS = (ACROSS + 1) * (ROWS + 1);
 /** The top of the cloth has a hole. */
 const TOP = 1.4;
 
+const at = (i: number, j: number) => (i * (ROWS + 1) + j) * 3;
+
 /**
  * A parachute whose cloth is worked out anew for every picture: a streamer at first, a tight bulb
  * while a line holds its rim, two lobes when a line lies across it, and a full round roof.
@@ -157,7 +159,6 @@ export class Canopy {
   /** Which way the cloth faces, from the corners next to each. */
   #turn(place: Float32Array): void {
     const normal = this.#normal.array as Float32Array;
-    const at = (i: number, j: number) => (i * (ROWS + 1) + j) * 3;
     for (let i = 0; i <= ACROSS; i++) {
       const [left, right] = [i === 0 ? ACROSS - 1 : i - 1, i === ACROSS ? 1 : i + 1];
       for (let j = 0; j <= ROWS; j++) {
