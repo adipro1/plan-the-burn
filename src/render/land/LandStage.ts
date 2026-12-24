@@ -165,6 +165,10 @@ export class LandStage {
   /** A room of a later chapter loads its things here while the land goes on. */
   readonly furnish = <T>(load: (gl: WebGLRenderer, screen: Screen) => Promise<T>): Promise<T> =>
     load(this.#gl, this.#screen);
+  /** The Earth as it is seen from an orbit, for rooms that lie outside of the air. */
+  get space(): Pick<LaunchView, 'planet' | 'noise'> {
+    return this.#launch;
+  }
   /** Such a room listens to the same canvas until the page goes. */
   readonly lend = (room: { listen(canvas: HTMLCanvasElement, signal: AbortSignal): void }): void =>
     room.listen(this.#gl.domElement, this.#stop.signal);
