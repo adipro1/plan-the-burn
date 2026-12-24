@@ -1,18 +1,14 @@
 import {
-  BoxGeometry,
-  type BufferAttribute,
-  type BufferGeometry,
-  CylinderGeometry,
+  BufferGeometry,
+  Float32BufferAttribute,
   Group,
   InstancedBufferAttribute,
   InstancedMesh,
-  LatheGeometry,
+  type Material,
   Matrix4,
   MeshLambertMaterial,
   Quaternion,
   ShaderMaterial,
-  SphereGeometry,
-  Vector2,
   Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -48,72 +44,178 @@ export interface Somebody {
 }
 
 const LIMB = { body: 0, leftLeg: 1, rightLeg: 2, leftArm: 3, rightArm: 4, head: 5 } as const;
-const PAINT = { jacket: 1, trousers: 2, skin: 3, hair: 4, shoes: 5, phone: 6 } as const;
+const PAINT = {
+  jacket: 1,
+  trousers: 2,
+  skin: 3,
+  hair: 4,
+  shoes: 5,
+  phone: 6,
+  hat: 7,
+  bag: 8,
+} as const;
 
-/** A round limb without its ends. */
-const rod = (top: number, low: number, y0: number, y1: number, z: number, sides = 6) =>
-  new CylinderGeometry(top, low, y1 - y0, sides, 1, true).translate(0, (y0 + y1) / 2, z);
+/** One ring of a body: height, half its depth and width, its middle, and how far it bends. */
+type Ring = readonly [
+  y: number,
+  deep: number,
+  wide: number,
+  ahead?: number,
+  bends?: number,
+  aside?: number,
+];
 
-/** A person from few triangles. Each corner knows its limb and its paint. Looks along x. */
-function person(): BufferGeometry {
-  const parts: BufferGeometry[] = [];
-  const add = (shape: BufferGeometry, limb: number, paint: number, lower = false) => {
-    const plain = shape.index ? shape.toNonIndexed() : shape;
-    const uv = plain.getAttribute('uv') as BufferAttribute;
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, limb + (lower ? 10 : 0), paint);
-    parts.push(plain);
-  };
+/** A soft skin around rings. Knees and elbows are part of it, so nobody has joints like a doll. */
+function skin(
+  rings: readonly Ring[],
+  sides: number,
+  limb: number,
+  paint: number,
+  z = 0,
+): BufferGeometry {
+  const places: number[] = [];
+  const marks: number[] = [];
+  const index: number[] = [];
+  rings.forEach(([y, deep, wide, ahead = 0, bends = 0, aside = 0], j) => {
+    for (let i = 0; i < sides; i++) {
+      const a = (i / sides) * Math.PI * 2;
+      places.push(ahead + Math.cos(a) * deep, y, z + Math.sign(z) * aside + Math.sin(a) * wide);
+      marks.push(limb + bends * 0.9, paint);
+      if (j === 0) continue;
+      const [here, next] = [j * sides + i, j * sides + ((i + 1) % sides)];
+      // The rings run from the top down.
+      index.push(here - sides, next, here, here - sides, next - sides, next);
+    }
+  });
+  const shape = new BufferGeometry();
+  shape.setAttribute('position', new Float32BufferAttribute(places, 3));
+  shape.setAttribute('uv', new Float32BufferAttribute(marks, 2));
+  shape.setIndex(index);
+  shape.computeVertexNormals();
+  return shape;
+}
+
+/** Only the rings that matter from far away. */
+const some = (rings: readonly Ring[], fine: boolean, keep: readonly number[]) =>
+  fine ? rings : rings.filter((_, i) => keep.includes(i));
+
+const TORSO: readonly Ring[] = [
+  [1.475, 0.045, 0.05],
+  [1.445, 0.072, 0.1],
+  [1.405, 0.098, 0.172],
+  [1.31, 0.118, 0.182],
+  [1.18, 0.114, 0.168],
+  [1.04, 0.103, 0.146],
+  [0.92, 0.12, 0.172],
+  [0.8, 0.108, 0.168],
+];
+const LEG: readonly Ring[] = [
+  [0.93, 0.05, 0.05],
+  [0.8, 0.084, 0.072],
+  [0.62, 0.072, 0.07],
+  [0.52, 0.063, 0.06, 0, 0.2],
+  [0.47, 0.06, 0.058, 0, 0.5],
+  [0.42, 0.057, 0.055, 0, 0.8],
+  [0.3, 0.058, 0.055, -0.008, 1],
+  [0.06, 0.044, 0.044, 0, 1],
+];
+const SHOE: readonly Ring[] = [
+  [0.1, 0.05, 0.042, 0, 1],
+  [0.065, 0.1, 0.045, 0.045, 1],
+  [0.0, 0.13, 0.05, 0.055, 1],
+];
+const ARM: readonly Ring[] = [
+  [1.448, 0.03, 0.045, 0, 0, -0.09],
+  [1.43, 0.055, 0.062, 0, 0, -0.045],
+  [1.38, 0.068, 0.068, 0, 0, -0.018],
+  [1.25, 0.052, 0.05],
+  [1.16, 0.046, 0.044, 0, 0.2],
+  [1.11, 0.045, 0.043, 0, 0.5],
+  [1.06, 0.043, 0.041, 0, 0.8],
+  [0.96, 0.039, 0.037, 0, 1],
+  [0.865, 0.033, 0.03, 0, 1],
+];
+const HAND: readonly Ring[] = [
+  [0.885, 0.023, 0.02, 0, 1],
+  [0.84, 0.037, 0.022, 0.004, 1],
+  [0.785, 0.034, 0.02, 0.01, 1],
+  [0.74, 0.012, 0.01, 0.012, 1],
+];
+const NECK: readonly Ring[] = [
+  [1.57, 0.046, 0.045, 0.004],
+  [1.44, 0.056, 0.058, -0.006],
+];
+const SKULL: readonly Ring[] = [
+  [1.765, 0.02, 0.02, 0.01],
+  [1.75, 0.056, 0.05, 0.01],
+  [1.71, 0.09, 0.072, 0.012],
+  [1.645, 0.1, 0.077, 0.012],
+  [1.585, 0.086, 0.068, 0.02],
+  [1.535, 0.058, 0.05, 0.034],
+  [1.51, 0.02, 0.02, 0.045],
+];
+const HAIR: readonly Ring[] = [
+  [1.795, 0.015, 0.015, -0.005],
+  [1.782, 0.056, 0.05, -0.006],
+  [1.74, 0.095, 0.08, -0.008],
+  [1.685, 0.108, 0.087, -0.012],
+  [1.63, 0.082, 0.082, -0.045],
+  [1.575, 0.052, 0.058, -0.058],
+  [1.555, 0.02, 0.03, -0.05],
+];
+const EAR: readonly Ring[] = [
+  [1.678, 0.008, 0.006],
+  [1.66, 0.021, 0.013],
+  [1.625, 0.016, 0.011],
+  [1.6, 0.006, 0.005],
+];
+const HAT: readonly Ring[] = [
+  [1.822, 0.02, 0.02, 0.0],
+  [1.812, 0.075, 0.065, 0.0],
+  [1.735, 0.108, 0.093, 0.0],
+  [1.725, 0.185, 0.155, 0.03],
+  [1.715, 0.105, 0.09, 0.0],
+];
+const BAG: readonly Ring[] = [
+  [1.42, 0.03, 0.08, -0.13],
+  [1.38, 0.075, 0.125, -0.165],
+  [1.08, 0.085, 0.13, -0.175],
+  [1.02, 0.03, 0.09, -0.14],
+];
+
+/** A person. Each corner knows its limb and its paint. Looks along x. */
+function person(fine: boolean): BufferGeometry {
+  const [round, thin] = fine ? [12, 8] : [6, 4];
+  const parts = [
+    skin(some(TORSO, fine, [0, 2, 3, 5, 7]), round, LIMB.body, PAINT.jacket),
+    skin(some(SKULL, fine, [0, 2, 4, 6]), fine ? 10 : 6, LIMB.head, PAINT.skin),
+    skin(some(HAIR, fine, [0, 1, 3, 5, 6]), fine ? 10 : 6, LIMB.head, PAINT.hair),
+    skin(some(HAT, fine, [0, 1, 2, 3]), round, LIMB.head, PAINT.hat),
+    skin(NECK, thin, LIMB.body, PAINT.skin),
+  ];
   for (const [limb, z] of [
-    [LIMB.leftLeg, -0.095],
-    [LIMB.rightLeg, 0.095],
+    [LIMB.leftLeg, -0.084],
+    [LIMB.rightLeg, 0.084],
   ] as const) {
-    add(rod(0.095, 0.07, 0.46, 0.95, z), limb, PAINT.trousers);
-    add(rod(0.07, 0.05, 0.06, 0.48, z), limb, PAINT.trousers, true);
-    add(new BoxGeometry(0.25, 0.09, 0.1).translate(0.05, 0.045, z), limb, PAINT.shoes, true);
+    parts.push(skin(some(LEG, fine, [0, 1, 4, 7]), thin, limb, PAINT.trousers, z));
+    parts.push(skin(some(SHOE, fine, [0, 2]), thin, limb, PAINT.shoes, z));
   }
-  const torso = [
-    [0.128, 0.86],
-    [0.132, 1.0],
-    [0.165, 1.22],
-    [0.172, 1.34],
-    [0.14, 1.42],
-    [0.06, 1.475],
-  ].map(([r, y]) => new Vector2(r, y));
-  add(new LatheGeometry(torso, 9).scale(0.68, 1, 1.08), LIMB.body, PAINT.jacket);
-  add(rod(0.05, 0.055, 1.44, 1.56, 0, 6), LIMB.body, PAINT.skin);
   for (const [limb, z] of [
-    [LIMB.leftArm, -0.205],
-    [LIMB.rightArm, 0.205],
+    [LIMB.leftArm, -0.178],
+    [LIMB.rightArm, 0.178],
   ] as const) {
-    add(rod(0.05, 0.043, 1.1, 1.39, z), limb, PAINT.jacket);
-    add(new SphereGeometry(0.056, 6, 4).translate(0, 1.385, z), limb, PAINT.jacket);
-    add(rod(0.044, 0.03, 0.86, 1.13, z), limb, PAINT.jacket, true);
-    add(
-      new SphereGeometry(0.043, 5, 4).scale(0.9, 1.35, 0.7).translate(0, 0.82, z),
-      limb,
-      PAINT.skin,
-      true,
-    );
+    parts.push(skin(some(ARM, fine, [0, 2, 5, 8]), thin, limb, PAINT.jacket, z));
+    parts.push(skin(some(HAND, fine, [0, 2]), thin, limb, PAINT.skin, z));
   }
-  add(
-    new BoxGeometry(0.02, 0.145, 0.07).translate(0.03, 0.73, 0.205),
-    LIMB.rightArm,
-    PAINT.phone,
-    true,
-  );
-  add(
-    new SphereGeometry(0.108, 8, 6).scale(1, 1.18, 0.88).translate(0.015, 1.63, 0),
-    LIMB.head,
-    PAINT.skin,
-  );
-  add(
-    new SphereGeometry(0.122, 8, 4, 0, Math.PI * 2, 0, Math.PI * 0.52)
-      .rotateZ(0.35)
-      .scale(1, 1.12, 0.94)
-      .translate(-0.012, 1.645, 0),
-    LIMB.head,
-    PAINT.hair,
-  );
+  const phone: readonly Ring[] = [
+    [0.81, 0.012, 0.05, 0.035, 1],
+    [0.65, 0.012, 0.05, 0.035, 1],
+  ];
+  parts.push(skin(phone, 4, LIMB.rightArm, PAINT.phone, 0.178));
+  if (fine) {
+    parts.push(skin(BAG, 8, LIMB.body, PAINT.bag));
+    for (const z of [-0.082, 0.082]) parts.push(skin(EAR, 5, LIMB.head, PAINT.skin, z));
+  }
   return mergeGeometries(parts);
 }
 
@@ -195,8 +297,8 @@ const HEAD = /* glsl */ `
     n.zy = vec2(c * n.z - s * n.y, s * n.z + c * n.y);
   }
   vec3 posed(vec3 p, inout vec3 n, out float leaving) {
-    float limb = mod(uv.x, 10.0);
-    bool low = uv.x > 9.5;
+    float limb = floor(uv.x + 0.01);
+    float low = (uv.x - limb) / 0.9;
     float act = who.y;
     leaving = 0.0;
     Pose pose;
@@ -213,21 +315,40 @@ const HEAD = /* glsl */ `
         pose = blend(pose, walk, min(1.0, leaving * 12.0));
       }
     } else pose = poseOf(act);
-    if (uv.y > 5.5 && !(pose.arm.y > 1.95 && pose.arm.y < 2.2)) return vec3(0.0, 0.9, 0.0);
-    // Long hair falls to the shoulders.
-    if (uv.y > 3.5 && uv.y < 4.5 && p.x < 0.05 && p.y < 1.66 && dice(15.0) > 0.55) p.y -= 0.17;
+    bool hat = dice(16.0) > 0.80;
+    bool gone_ = uv.y > 7.5 ? dice(18.0) < 0.84 : uv.y > 6.5 ? !hat : uv.y > 5.5 && !(pose.arm.y > 1.95 && pose.arm.y < 2.2);
+    if (gone_) return vec3(0.0, 0.9, 0.0);
+    // Long hair falls to the shoulders. Under a hat there is less of it.
+    if (uv.y > 3.5 && uv.y < 4.5) {
+      if (p.y < 1.66) {
+        if (dice(15.0) > 0.55) {
+          p.z *= 1.0 + (1.66 - p.y) * 5.5;
+          p.y -= 0.01 + (1.66 - p.y) * 1.25;
+        }
+      }
+      if (hat && p.y > 1.66) p.y -= (p.y - 1.66) * 0.25;
+    }
+    // Nobody is built like the next one, and children have big heads.
+    if (limb < 4.5) p.xz *= 0.92 + 0.24 * dice(19.0);
+    else {
+      if (who.z < 0.8) p = (p - vec3(0.0, 1.48, 0.0)) * 1.22 + vec3(0.0, 1.48, 0.0);
+      else p = (p - vec3(0.0, 1.48, 0.0)) * 0.95 + vec3(0.0, 1.48, 0.0);
+      float look = 0.35 * sin(lifeTime * 0.23 + who.x * 71.0) * sin(lifeTime * 0.61 + who.x * 19.0);
+      float c = cos(look), s = sin(look);
+      p.xz = mat2(c, s, -s, c) * p.xz; n.xz = mat2(c, s, -s, c) * n.xz;
+    }
     bool left = limb < 1.5 || (limb > 2.5 && limb < 3.5);
     if (limb > 0.5 && limb < 2.5) {
       float hip = left ? pose.hip.x : pose.hip.y, knee = left ? pose.knee.x : pose.knee.y;
-      if (low) bend(p, n, 0.47, -knee);
+      bend(p, n, 0.47, -knee * low);
       bend(p, n, 0.92, hip);
     } else {
       if (limb > 2.5 && limb < 4.5) {
         float arm = left ? pose.arm.x : pose.arm.y, elbow = left ? pose.elbow.x : pose.elbow.y;
         float side = left ? -pose.side.x : pose.side.y;
-        if (low) bend(p, n, 1.11, elbow);
+        bend(p, n, 1.11, elbow * low);
         bend(p, n, 1.40, arm);
-        spread(p, n, vec2(left ? -0.205 : 0.205, 1.40), arm > 1.57 ? -side : side);
+        spread(p, n, vec2(left ? -0.178 : 0.178, 1.40), arm > 1.57 ? -side : side);
       } else if (limb > 4.5) bend(p, n, 1.48, pose.nod);
       bend(p, n, 0.92, -pose.lean);
     }
@@ -270,14 +391,19 @@ const clothes = () =>
         transformed = posed(position, n, leaving);
         vNormal = normalize(normalMatrix * mat3(instanceMatrix) * n);
         gone = wayHome(leaving);
-        bright = uv.y > 5.5 ? 1.0 : 0.0;
+        bright = uv.y > 5.5 && uv.y < 6.5 ? 1.0 : 0.0;
         worn = uv.y < 1.5 ? jacketOf(dice(11.0)) : uv.y < 2.5 ? trousersOf(dice(12.0)) : uv.y < 3.5 ? skinOf(dice(13.0))
-          : uv.y < 4.5 ? hairOf(dice(14.0)) : uv.y < 5.5 ? vec3(0.03) : vec3(0.02);
+          : uv.y < 4.5 ? hairOf(dice(14.0)) * (1.0 + 0.45 * sin(atan(position.z, position.x) * 15.0)) + 0.012 : uv.y < 5.5 ? vec3(0.03) : uv.y < 6.5 ? vec3(0.02) : jacketOf(dice(uv.y * 3.0)) * 0.8 + 0.03;
       }`,
       head: 'varying vec3 worn; varying float bright; uniform float against;',
       color:
-        'diffuseColor.rgb = mix(worn, vec3(dot(worn, vec3(0.3, 0.5, 0.2))), 0.18 + 0.5 * against) * mix(0.8, 0.10, against); openSky = mix(1.0, 0.5, against);',
-      glow: 'outgoingLight += bright * vec3(0.16, 0.24, 0.36);',
+        'diffuseColor.rgb = mix(worn, vec3(dot(worn, vec3(0.3, 0.5, 0.2))), 0.18 + 0.5 * against) * mix(0.8, 0.16, against); openSky = mix(1.0, 0.5, against);',
+      glow: `outgoingLight += bright * vec3(0.16, 0.24, 0.36);
+        if (against > 0.0) {
+          // The bright sky and the Sun draw a thin line of light around heads and shoulders.
+          float rim = 1.0 - abs(dot(normal, normalize(vViewPosition)));
+          outgoingLight += against * rim * rim * rim * rim * (0.35 + 0.65 * max(normal.y, 0.0)) * vec3(1.1, 0.90, 0.66) * (1.0 - bright);
+        }`,
     }),
     'life person',
     (shader) => {
@@ -326,62 +452,76 @@ const shadow = () =>
     polygonOffsetUnits: -2,
   });
 
-let body: BufferGeometry | null = null;
+let bodies: { fine: BufferGeometry; plain: BufferGeometry } | null = null;
 let paints: { clothes: ReturnType<typeof clothes>; shadow: ShaderMaterial } | null = null;
 
-/** A group of people. The graphics chip moves them, so they cost nothing but their triangles. */
+/**
+ * A group of people. The graphics chip moves them, so they cost nothing but their triangles. The
+ * first `near` of them are round, all others and all shadows are plain.
+ */
 export class LifePeople {
   readonly group = new Group();
   readonly #most: number;
+  readonly #near: number;
   readonly #meshes: readonly InstancedMesh[];
-  readonly #who: InstancedBufferAttribute;
 
-  constructor(most: number) {
+  constructor(most: number, near = most) {
     this.#most = most;
-    body ??= person();
+    this.#near = near;
+    bodies ??= { fine: person(true), plain: person(false) };
     paints ??= { clothes: clothes(), shadow: shadow() };
-    this.#who = new InstancedBufferAttribute(new Float32Array(most * 4), 4);
-    const shape = body.clone();
-    shape.setAttribute('who', this.#who);
-    const matrices = new InstancedBufferAttribute(new Float32Array(most * 16), 16);
-    this.#meshes = [paints.clothes, paints.shadow].map((material) => {
-      const mesh = new InstancedMesh(shape, material, 0);
-      mesh.instanceMatrix = matrices;
+    const make = (shape: BufferGeometry, material: Material, count: number) => {
+      const own = shape.clone();
+      own.setAttribute('who', new InstancedBufferAttribute(new Float32Array(count * 4), 4));
+      const mesh = new InstancedMesh(own, material, count);
+      mesh.count = 0;
       mesh.frustumCulled = false;
+      mesh.receiveShadow = material === paints?.clothes;
       this.group.add(mesh);
       return mesh;
-    });
-    const [people] = this.#meshes;
-    if (people) people.receiveShadow = true;
+    };
+    this.#meshes = [
+      make(bodies.fine, paints.clothes, near),
+      ...(most > near ? [make(bodies.plain, paints.clothes, most - near)] : []),
+      make(bodies.plain, paints.shadow, most),
+    ];
     this.group.visible = false;
   }
 
   show(people: readonly Somebody[]): void {
     const count = Math.min(people.length, this.#most);
-    const [first] = this.#meshes;
-    if (!first) return;
+    const [fine, plain] = this.#meshes;
+    const shadows = this.#meshes.at(-1);
+    if (!fine || !plain || !shadows) return;
     for (let i = 0; i < count; i++) {
       const one = people[i];
       if (!one) continue;
       TURN.setFromAxisAngle(UP, one.turn);
-      first.setMatrixAt(i, MATRIX.compose(AT.set(...one.at), TURN, ONE));
+      MATRIX.compose(AT.set(...one.at), TURN, ONE);
       const own = (i * 0.61803) % 1;
       const tall = (one.size ?? 1) * (0.93 + ((i * 0.37) % 1) * 0.12);
-      this.#who.setXYZW(
-        i,
-        own,
-        one.act === 'guest' ? 99 : ACTS[one.act],
-        tall,
-        ((i * 0.77) % 2) - 1,
-      );
+      const act = one.act === 'guest' ? 99 : ACTS[one.act];
+      const put = (mesh: InstancedMesh, k: number) => {
+        mesh.setMatrixAt(k, MATRIX);
+        mesh.geometry.getAttribute('who').setXYZW(k, own, act, tall, ((i * 0.77) % 2) - 1);
+      };
+      put(shadows, i);
+      if (i < this.#near) put(fine, i);
+      else put(plain, i - this.#near);
     }
-    first.instanceMatrix.needsUpdate = this.#who.needsUpdate = true;
-    for (const mesh of this.#meshes) mesh.count = count;
+    fine.count = Math.min(count, this.#near);
+    if (plain !== shadows) plain.count = Math.max(0, count - this.#near);
+    shadows.count = count;
+    for (const mesh of this.#meshes) {
+      mesh.visible = mesh.count > 0;
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.geometry.getAttribute('who').needsUpdate = true;
+    }
     this.group.visible = count > 0;
   }
 
   get count(): number {
-    return this.#meshes[0]?.count ?? 0;
+    return this.#meshes.at(-1)?.count ?? 0;
   }
 }
 
