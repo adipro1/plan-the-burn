@@ -2,6 +2,7 @@
 export const skipText = {
   skip: (days: number) => `Skip ${String(days)} days`,
   running: 'Skipping',
+  kept: 'That was short. Skip kept.',
   about: 'Every flight brings a skip back.',
   left: (n: number) => (n === 1 ? '1 skip left' : `${String(n)} skips left`),
   more: (n: number) => `Watch an ad, ${String(n)} skips`,

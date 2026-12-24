@@ -137,12 +137,48 @@ export function noticeText({ kind, values }: Notice): { title: string; text: str
   }
 }
 
+const sentence = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
+
 const waits = {
   works: 'The builders are at work',
   parts: 'The parts are on their way',
   assembly: 'Your crew is building the satellite',
   test: 'The test is running',
   rocket: 'The satellite is on its way to the rocket',
+} as const;
+
+/** What everybody waits for, when it is known which thing that is. */
+export const waitText = {
+  satellite: 'the satellite',
+  satelliteFor: (whom: string) => `the satellite for ${whom}`,
+  /** Whoever was "a radio club" on the list is "the radio club" from then on. */
+  client: (name: string) =>
+    /^(A|An|The) /.test(name)
+      ? name.replace(/^\S+/, 'the')
+      : /^\S+ [a-z]/.test(name)
+        ? `${name.charAt(0).toLowerCase()}${name.slice(1)}`
+        : name,
+  parts: (satellite: string) => `The parts for ${satellite} are on their way`,
+  making: (satellite: string) => `Your crew is building ${satellite}`,
+  testing: (satellite: string) => `The test of ${satellite} is running`,
+  rocket: (satellite: string) => `${sentence(satellite)} is on its way to the rocket`,
+  ready: (satellite: string) => `${sentence(satellite)} is ready`,
+  research: (idea: string) => `In the lab: ${idea.toLowerCase().replace('earth', 'Earth')}`,
+  works: (building: string) => `The builders work on the ${building.toLowerCase()}`,
+  deadline: 'All is running',
+  money: 'Waiting for the end of the month',
+  moneyAbout: 'Then bills and income are settled.',
+  mayor: 'The mayor is coming',
+  days: {
+    making: (day: string) => `Ready on ${day}`,
+    testing: (day: string) => `Done on ${day}`,
+    rocket: (day: string) => `Flies on ${day}`,
+    research: (day: string) => `Done on ${day}`,
+    works: (day: string) => `Ready on ${day}`,
+    deadline: (day: string) => `Deadline on ${day}`,
+    money: (day: string) => `On ${day}`,
+    mayor: (day: string) => `Here on ${day}`,
+  },
 } as const;
 
 /** What a larger building would change now, and why. */
@@ -288,8 +324,6 @@ export const agencyText = {
   close: 'Close',
   back: 'Back',
   goOn: 'Go on',
-  /** Beside the bar of a wait. */
-  readyOn: (day: string, flies: boolean) => `${flies ? 'Flies' : 'Ready'} on ${day}`,
   run: 'Let time run',
   look: 'Take a look',
   more: 'More',

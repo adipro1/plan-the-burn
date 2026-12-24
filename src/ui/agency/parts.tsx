@@ -4,12 +4,13 @@ import type { Step } from '../../game/company/guide.ts';
 import { landForSale } from '../../game/company/land.ts';
 import type { Company } from '../../game/company/state.ts';
 import { open, runTime, useAgency } from '../../state/agencyStore.ts';
-import { agencyText as text, refusalText, stepText } from '../../text/agency.ts';
+import { agencyText as text, refusalText, stepText, waitText } from '../../text/agency.ts';
 import { levelText } from '../../text/levels.ts';
 import { MainButton, SideButton } from '../MainButton.tsx';
 import { Scrolls, Sign } from '../workshop/pieces.tsx';
 import { noDesk } from './growth.ts';
 import { Icon, type IconName } from './Icon.tsx';
+import { satelliteFor } from './waits.ts';
 import { progressOf } from './progress.ts';
 import { SkipButton } from './SkipButton.tsx';
 
@@ -35,6 +36,12 @@ export const SCREENS: Partial<Record<Step['kind'], Area>> = {
 /** The words for a step. Without a free desk the office comes before the people. */
 export function wordsOf(step: Step, company: Company): ReturnType<typeof stepText> {
   const hires = step.kind === 'hire-scientists' || step.kind === 'hire-builders';
+  // With more than one around, the player has to know which of them is meant.
+  if (step.kind === 'finish') {
+    const satellite = satelliteFor(company, step.craft);
+    if (satellite !== waitText.satellite)
+      return { ...stepText(step), text: waitText.ready(satellite) };
+  }
   return hires && noDesk(company)
     ? { ...text.people.crowded, text: stepText(step).text }
     : stepText(step);
