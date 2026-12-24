@@ -209,3 +209,18 @@ export function takeOf(count: number, last: number, dice: number): number {
   const step = 1 + Math.floor(dice * (count - 1));
   return last < 0 ? Math.floor(dice * count) % count : (last + step) % count;
 }
+
+const STRAIGHT = 0.8;
+const TOP = 0.97;
+/** Leaves everything up to `STRAIGHT` as it is and never goes over `TOP`. Made for half the signal. */
+export function softTop(points = 4097): Float32Array<ArrayBuffer> {
+  const curve = new Float32Array(points);
+  const room = TOP - STRAIGHT;
+  for (let i = 0; i < points; i++) {
+    const x = ((i / (points - 1)) * 2 - 1) * 2;
+    const size = Math.abs(x);
+    curve[i] =
+      size <= STRAIGHT ? x : Math.sign(x) * (STRAIGHT + room * Math.tanh((size - STRAIGHT) / room));
+  }
+  return curve;
+}

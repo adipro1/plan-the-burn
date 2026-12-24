@@ -284,7 +284,7 @@ def desk_sounds():
     s["wrong"] = (-28, [desk(mix((0, end(clip(f"kenney-impact-impact-soft-medium-00{k}", hi=1500), 0.22, 0.12)), (0.10, end(clip(f"kenney-impact-impact-soft-medium-00{k + 1}", hi=1200, semis=-3, db=-1), 0.25, 0.16)), (0.0, knock(w, -1)), (0.10, knock(w, 0, -3))), 0.12) for k, w in ((0, "hardware-wood-hit-05"), (1, "hardware-wood-hit-08"), (2, "hardware-wood-hit-05"))])
     # Panels slide like good cards on a table.
     s["open"] = (-34, [desk(end(clip(f"kenney-casino-card-slide-{k}", hi=5200, semis=-3, first=0.02), 0.24, 0.16), 0.08) for k in (1, 3, 6)])
-    s["close"] = (-36, [desk(end(clip(f"kenney-casino-card-slide-{k}", hi=3400, semis=-6, first=0.02), 0.2, 0.14), 0.08) for k in (4, 5, 7)])
+    s["close"] = (-36, [desk(end(late(clip(f"kenney-casino-card-slide-{k}", hi=3400, semis=-6), skip), 0.2, 0.14), 0.08) for k, skip in ((4, 0.08), (5, 0.0), (7, 0.0))])
     s["paper"] = (-28, [desk(end(late(clip(n, hi=9000, first=0.01), a), 0.8, 0.3), 0.08) for n, a in (("equipment-book-page-02", 0.03), ("fantasy-book-02", 0.265), ("kenney-rpg-book-flip-1", 0.25))])
     s["sign"] = (-29, [desk(end(late(cut(clip(n, hi=h), None, h), a), 0.6, 0.2), 0.08) for n, h, a in (("household-paper-stationery-04", 5400, 0.43), ("household-paper-stationery-07", 7000, 0.1))])
     # A stamp: wood and rubber on paper on a table.
@@ -360,8 +360,8 @@ def workshop_sounds():
     k = "kenney-impact-impact-"
     # Taking a part from its tray, and letting it lock in, by what it is made of.
     s["grab-metal"] = (-30, [hall(end(clip(n, hi=6500), 0.3, 0.2), 0.08) for n in ("hardware-metal-hit-01", "metal-metal-interaction-1", "hardware-metal-hit-03")])
-    s["grab-panel"] = (-31, [hall(end(clip(n, hi=7000, semis=t), 0.35, 0.2), 0.08) for n, t in (("household-plastic-02", 0), ("household-plastic-05", 0), ("household-plastic-11", -4))])
-    s["grab-foil"] = (-31, [hall(end(tame(clip(n, lo=300, hi=7500, first=0.012), 3), 0.5, 0.25), 0.08) for n in ("household-plastic-20", "household-plastic-04", "household-plastic-01")])
+    s["grab-panel"] = (-31, [hall(end(late(clip(n, hi=7000, semis=t), skip), 0.35, 0.2), 0.08) for n, t, skip in (("household-plastic-02", 0, 0.04), ("household-plastic-05", 0, 0.07), ("household-plastic-11", -4, 0.0))])
+    s["grab-foil"] = (-31, [hall(end(tame(late(clip(n, lo=300, hi=7500), skip), 3), 0.5, 0.25), 0.08) for n, skip in (("household-plastic-20", 0.04), ("household-plastic-04", 0.13), ("household-plastic-01", 0.0))])
     bolts = lambda j: [(0.09 + i * 0.062 + rng.normal(0, 0.006), end(clip("hardware-tools-0" + str(1 + (i + j) % 3), lo=700, hi=8000, db=-15 - i, semis=-3 + rng.uniform(-1, 1)), 0.09, 0.05)) for i in range(3)]
     s["snap-metal"] = (-22, [hall(mix((0, clip(a, hi=6000, last=0.12)), (0.002, clip(f"{k}plate-heavy-00{j}", hi=1200, db=-4)), *bolts(j))) for j, a in ((1, "equipment-handcuffs-metal-lock-01"), (3, "equipment-handcuffs-metal-lock-02"), (4, "metal-metal-interaction-2"))])
     s["snap-panel"] = (-23, [hall(mix((0, clip(f"{k}plate-light-00{j}", hi=5000, last=0.15)), (0.03, clip(f"kenney-ui-switch-{n}", hi=6000, db=-5)), *bolts(j))) for j, n in ((0, 15), (2, 16), (3, 18))])

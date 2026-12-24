@@ -1,5 +1,5 @@
 import { useLand } from '../../state/landStore.ts';
-import { type Bus, busGain, ducked, master, mayPlay, takeOf } from './mix.ts';
+import { type Bus, busGain, ducked, master, mayPlay, softTop, takeOf } from './mix.ts';
 import { useMix } from './settings.ts';
 import { SOUNDS } from './sounds.ts';
 
@@ -137,7 +137,13 @@ export function wake(): void {
       // Chrome makes a compressor louder by itself. This takes it back and keeps a little room.
       const ceiling = made.createGain();
       ceiling.gain.value = 0.82;
-      out.connect(limiter).connect(ceiling).connect(made.destination);
+      // With the sliders far up, the launch would still be cut off hard. This bends its peaks instead.
+      // The curve reads only -1 to 1, so the signal goes in at half its size.
+      const half = made.createGain();
+      half.gain.value = 0.5;
+      const bend = made.createWaveShaper();
+      bend.curve = softTop();
+      out.connect(limiter).connect(ceiling).connect(half).connect(bend).connect(made.destination);
       const bus = () => {
         const gain = made.createGain();
         if (out) gain.connect(out);

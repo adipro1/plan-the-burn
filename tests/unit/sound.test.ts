@@ -13,6 +13,7 @@ import {
   pause,
   staysOn,
   sceneOf,
+  softTop,
   takeOf,
 } from '../../src/ui/audio/mix.ts';
 import { SOUNDS } from '../../src/ui/audio/sounds.ts';
@@ -159,5 +160,21 @@ describe('the files', () => {
     );
     const total = sizes.reduce((sum, one) => sum + (one.isFile() ? one.size : 0), 0);
     expect(total).toBeLessThan(14 * 1024 * 1024);
+  });
+});
+
+describe('the last stage of the mix', () => {
+  // The curve is read with half the signal: its ends stand for twice full scale.
+  const curve = softTop();
+  const through = (x: number) => curve[Math.round(((x / 2 + 1) / 2) * (curve.length - 1))] ?? NaN;
+
+  it('leaves everything at the usual volume as it is', () => {
+    for (const x of [-0.79, -0.3, 0, 0.1, 0.5, 0.79]) expect(through(x)).toBeCloseTo(x, 3);
+  });
+  it('never cuts off hard, however far the sliders are up', () => {
+    for (const x of [0.9, 1.3, 2]) {
+      expect(through(x)).toBeLessThanOrEqual(0.97);
+      expect(through(-x)).toBeCloseTo(-through(x), 5);
+    }
   });
 });
