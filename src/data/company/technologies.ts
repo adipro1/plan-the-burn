@@ -9,8 +9,8 @@ export type Branch =
   | 'deep-space';
 export type Chapter = 1 | 2 | 3 | 4 | 5;
 
-/** The last chapter that every player can begin. The next one is built, but only opens for tests. */
-export const LAST_CHAPTER: Chapter = 1;
+/** The last chapter that every player can begin. Its later parts may still be missing. */
+export const LAST_CHAPTER: Chapter = 2;
 
 /**
  * Technologies of an open chapter whose parts and missions are not in the game yet. Nobody can

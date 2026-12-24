@@ -195,6 +195,8 @@ export const rocketText = {
   says: {
     space: (km: string) => `${km} up. That is space.`,
     good: (km: string) => `${km} up, and back on a parachute.`,
+    higher: (km: string) => `${km} up. The space station will look small from there.`,
+    lower: (km: string) => `${km} up. The space station flies at 400.`,
     job: 'High enough for this job.',
     crane: (weight: string, most: string) =>
       `Too heavy for this hall: ${weight} empty. The crane lifts ${most}.`,

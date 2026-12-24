@@ -12,6 +12,7 @@ import { rocketText } from '../../text/rocket.ts';
 import { ownFlightText as text } from '../../text/own-flight.ts';
 import { play } from '../agency/effects.ts';
 import { climbed, climbedOf, million } from '../format.ts';
+import { FreshPatches } from './FreshPatches.tsx';
 import { enlarged } from '../land/scale.ts';
 import { MainButton } from '../MainButton.tsx';
 
@@ -100,6 +101,7 @@ export function OwnResult({ report, stage }: { report: RocketReport; stage: Land
           )}
         </p>
       )}
+      <FreshPatches report={report} />
       {cause && (
         <div className="own-cause">
           <p>{text.problems[cause.problem]}</p>

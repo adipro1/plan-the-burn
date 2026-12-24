@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ROCKET_JOBS, SPACE } from '../../data/company/rockets.ts';
+import { ABOVE_STATIONS, ROCKET_JOBS, SPACE } from '../../data/company/rockets.ts';
 import {
   buildRocket,
   buildingDays,
@@ -246,10 +246,20 @@ function Table({ stage, hall }: { stage: LandStage; hall: RocketHall }) {
   } else if (busy) [says, mood] = [text.says.next, 'calm'];
   else if (poor) [says, mood] = [text.short(price(cost), price(company.money)), 'worried'];
   else if (height > 0) says = text.says.job;
-  else
-    says = ((flight?.highest ?? 0) >= SPACE ? text.says.space : text.says.good)(
-      km(flight?.highest ?? 0),
-    );
+  else {
+    const highest = flight?.highest ?? 0;
+    // Whoever has been in space looks further up.
+    const dreams = hangarOf(now).highest >= SPACE && hangarOf(now).highest <= ABOVE_STATIONS;
+    says = (
+      highest < SPACE
+        ? text.says.good
+        : !dreams
+          ? text.says.space
+          : highest > ABOVE_STATIONS
+            ? text.says.higher
+            : text.says.lower
+    )(km(highest));
+  }
 
   return (
     <div ref={room} className="ws rk">

@@ -95,6 +95,63 @@ export const JOB_LOOKS = {
       </>
     ),
   },
+  /** Own rockets have patches with the curve of the Earth. */
+  'weather-balloon': {
+    cloth: '#2f7fd0',
+    edge: CREAM,
+    shape: 'shield',
+    picture: (
+      <>
+        <path d="M0 74q50-22 100 0v26H0z" fill="#fff" opacity="0.9" />
+        <circle cx="34" cy="38" r="16" fill={CREAM} />
+        <path d="M34 22a16 16 0 010 32c7-9 7-23 0-32z" fill="#d8cfb6" />
+        <path d="M30 53h8l-2 5h-4zM34 58v12" stroke={CREAM} strokeWidth="2" {...line} />
+        <path d="M29 69h10v8H29z" fill={GOLD} />
+        <path d="M66 18c7 7 9 16 9 25v23H57V43c0-9 2-18 9-25z" fill={CREAM} />
+        <path d="M66 18c4 4 7 9 8 15H58c1-6 4-11 8-15z" fill="#d8432f" />
+        <path d="M57 54l-8 10v8l8-4zM75 54l8 10v8l-8-4z" fill="#d8432f" />
+        <path d="M61 68h10l-5 17z" fill={GOLD} />
+      </>
+    ),
+  },
+  'edge-of-space': {
+    cloth: '#0b1a33',
+    edge: '#5cc0ff',
+    shape: 'triangle',
+    picture: (
+      <>
+        <path d="M0 72q50-20 100 0v28H0z" fill="#5cc0ff" />
+        <path d="M0 80q50-20 100 0v20H0z" fill="#2f7f56" />
+        {dot(34, 46, 2, CREAM)}
+        {dot(66, 40, 2.4, CREAM)}
+        {dot(68, 60, 1.6, CREAM)}
+        <path d="M50 20c6 6 8 14 8 22v18H42V42c0-8 2-16 8-22z" fill={CREAM} />
+        <path d="M50 20c4 4 6 8 7 13H43c1-5 3-9 7-13z" fill={GOLD} />
+        <path d="M42 50l-8 9v8l8-4zM58 50l8 9v8l-8-4z" fill={GOLD} />
+        <path d="M45 62h10l-5 20z" fill="#ff8a3d" />
+      </>
+    ),
+  },
+  'above-stations': {
+    cloth: '#20103a',
+    edge: GOLD,
+    shape: 'round',
+    picture: (
+      <>
+        <path d="M0 84q50-16 100 0v16H0z" fill="#5cc0ff" />
+        {dot(24, 34, 2, CREAM)}
+        {dot(78, 26, 2.4, CREAM)}
+        {dot(80, 50, 1.8, CREAM)}
+        <path d="M10 66h12v12H10zM40 66h12v12H40z" fill="#5b8fd6" />
+        <path d="M22 70h18v5H22z" fill={CREAM} />
+        <path d="M27 66h8v13h-8z" fill={CREAM} />
+        <path d="M60 12c7 7 9 16 9 25v17H51V37c0-9 2-18 9-25z" fill={CREAM} />
+        <path d="M60 12c4 4 7 9 8 15H52c1-6 4-11 8-15z" fill="#d8432f" />
+        <path d="M51 45l-8 9v7l8-3zM69 45l8 9v7l-8-3z" fill="#d8432f" />
+        <path d="M54 56h12l-6 24z" fill={GOLD} />
+      </>
+    ),
+  },
   'chess-link': {
     cloth: '#0f6f8c',
     edge: CREAM,

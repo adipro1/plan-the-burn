@@ -48,6 +48,8 @@ export const chapterTwoText = {
     about: 'Flat, windy, and only gulls for neighbours. Your launch pad belongs there.',
     button: (price: string) => `Build the pad for ${price}`,
     place: 'On the headland by the sea. It takes no plot.',
+    /** Under the next job, as long as the money is not there. */
+    job: 'Every job brings your launch pad closer.',
     saving: (keep: string) => `Launch pad, and ${keep} to live on`,
     amount: (have: string, needed: string) => `${have} of ${needed}`,
   },
@@ -63,8 +65,26 @@ export const chapterTwoText = {
       about: (pay: string) =>
         `The weather service has 60 kg of instruments and ${pay}. It has to be above 100 km.`,
     },
+    higher: {
+      text: 'Higher than the space station?',
+      about: 'It flies 400 km up. The large hall can lift a rocket that gets there.',
+      /** After a try that did not get there. */
+      tried: (km: string) =>
+        `The station flies 400 km up, and you got to ${km}. More tank, more engines.`,
+    },
     button: 'Open the workshop',
   },
+  /** The bonus after the first job. It needs the larger hall first. */
+  dream: {
+    title: 'Higher than the space station?',
+    text: 'It flies 400 km up. A rocket that gets there needs a larger hall.',
+    button: 'See the hall',
+    saving: (keep: string) => `Larger hall, and ${keep} to live on`,
+  },
+  /** When everything has been done that there is for own rockets. */
+  done: 'We are still building the next part of this chapter. Until then, your satellites go on.',
+  /** On the page of the chapter, when its next step has to wait for the usual work. */
+  meanwhile: (what: string) => `Meanwhile: ${what.charAt(0).toLowerCase()}${what.slice(1)}`,
   /** What the last flight has taught, in front of the next rocket. */
   lessons: {
     'no-liftoff': 'The last one was too heavy to leave. More engine, or less tank.',
@@ -108,9 +128,24 @@ export const chapterTwoText = {
     done: (n: number) => (n === 1 ? 'Done once' : `Done ${String(n)} times`),
   },
   /** On the wall. */
+  patches: {
+    'edge-of-space': 'The edge of space',
+    'above-stations': 'Higher than the station',
+  } as Readonly<Record<string, string>>,
+  /** On the card after the flight. */
+  fresh: {
+    wall: (n: number) => (n === 1 ? 'A new patch for the wall' : 'New patches for the wall'),
+    brings: (money: string) => `Admirers send ${money}`,
+  },
+  photo: {
+    first: 'First in space',
+    highest: 'Highest so far',
+  },
   highest: 'Highest own rocket',
   /** In the lab, once everything is known that the game has a use for. */
   lab: 'New ideas come with bigger rockets. We are still making those.',
+  /** An idea that can be seen in the lab, but not begun yet. */
+  locked: (after: readonly string[]) => `Still to come, after ${after.join(' and ')}.`,
   refusals: {
     'chapter-not-open': 'This belongs to a later chapter.',
     'chapter-already-open': 'You are in the middle of it already.',

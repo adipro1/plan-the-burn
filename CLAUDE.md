@@ -2,7 +2,7 @@
 
 A browser game about building a private space agency, from an empty field to Europa. Docs: [SPEC](docs/SPEC.md), [PLAY](docs/PLAY.md) (how it should feel and look), [SOUND](docs/SOUND.md), [ROADMAP](docs/ROADMAP.md), [DECISIONS](docs/DECISIONS.md).
 
-Now: step 2, the rough game, reworked in the night of 24 December 2026: chapter 1 playable. It waits for Adi's verdict. `index.html` is the new game, `old.html` the older one.
+Now: chapter 1 is playable with levels, scarce land and limited skips, and so is the first part of chapter 2 ([CHAPTER2](docs/CHAPTER2.md)): workshop, launch pad, own rockets straight up into space. Both wait for Adi's verdict. Next: engine test stand, then orbit and seats. `index.html` is the new game, `old.html` the older one.
 
 ## Commands
 

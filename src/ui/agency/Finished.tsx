@@ -4,6 +4,7 @@ import { finishedRocket, nextRocketStep, openJobs } from '../../game/company/gui
 import { goalOfNotice } from '../../game/company/journey.ts';
 import { people } from '../../game/company/people.ts';
 import { canStart, runningProjects } from '../../game/company/research.ts';
+import { chapterOf } from '../../game/company/rocket/hangar.ts';
 import type { BuildingKind, Company, Level, Notice } from '../../game/company/state.ts';
 import { open } from '../../state/agencyStore.ts';
 import { agencyText, buildingText, stepText } from '../../text/agency.ts';
@@ -71,7 +72,7 @@ export function Finished({
           <p className="mt-2">{about}</p>
         ) : (
           <ul className="finished-wins">
-            {winsOfLevel(kind, level).map((win) => (
+            {winsOfLevel(kind, level, chapterOf(company)).map((win) => (
               <li key={win}>
                 <Sign name="tick" />
                 {win}
@@ -126,6 +127,11 @@ export function useOf(
     case 'office':
       return { name: text.use.office, go: () => open('people') };
     case 'hall': {
+      const higher = nextRocketStep(company);
+      if (higher?.kind === 'rocket' && higher.why === 'higher') {
+        const action = actionOf(higher, company);
+        if (action?.name) return { name: action.name, go: action.go };
+      }
       const [job] = openJobs(company);
       return job
         ? { name: text.use.hall, go: () => open('craft', { designing: job.id }) }

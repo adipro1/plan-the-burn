@@ -1,14 +1,21 @@
 /**
  * npm run chapter-two: automatic players go on from the end of chapter 1. They turn the page, save
- * for the launch pad, build rockets beside their satellites and fly the first job above 100 km.
+ * for the launch pad, build rockets beside their satellites, fly the first job above 100 km and then
+ * go for the bonus: above 400 km, with a larger hall.
  * It shows whether anybody gets stuck, and how long each part takes.
  */
 import { HEADLAND } from '../src/data/company/buildings.ts';
 import { nextFlight, play } from '../src/game/company/company.ts';
 import { act } from '../src/game/company/engine.ts';
 import type { Change } from '../src/game/company/engine.ts';
-import { FIRST_ROCKET_JOB, isWaiting, nextStep, savingsForPad } from '../src/game/company/guide.ts';
-import { placeBuilding } from '../src/game/company/land.ts';
+import {
+  FIRST_ROCKET_JOB,
+  isWaiting,
+  nextStep,
+  rocketsDone,
+  savingsForPad,
+} from '../src/game/company/guide.ts';
+import { placeBuilding, upgrade } from '../src/game/company/land.ts';
 import { rankedRescues } from '../src/game/company/rescue.ts';
 import { takeRescue } from '../src/game/company/money.ts';
 import {
@@ -32,6 +39,11 @@ const planOf = (key: string): RocketPlan => {
 };
 const jump = planOf('first-jump');
 const space = planOf('edge-of-space');
+/** Four engines and 3 m of tank, for the bonus. */
+const high: RocketPlan = {
+  ...space,
+  stages: [{ engine: 'wren', count: 4, width: 'slim', tank: 3 }],
+};
 const bare = (plan: RocketPlan): RocketPlan => ({ ...plan, fins: false });
 
 /** What each of them draws, one rocket after the other. The last one is built until it works. */
@@ -52,6 +64,8 @@ interface Slice {
   readonly pad: number;
   readonly first: number;
   readonly space: number;
+  /** The same for 400 km. */
+  readonly above: number;
   readonly lowest: number;
   readonly end: number;
   readonly rescues: number;
@@ -84,7 +98,9 @@ function playSlice(name: string, difficulty: Difficulty, seed: number): Slice | 
   let rockets = 0;
   let lost = 0;
   const done = () => (hangarOf(now).jobs[FIRST_ROCKET_JOB] ?? 0) > 0;
-  while (!done() && now.day < start + LONGEST) {
+  let above = LONGEST;
+  let spaced = LONGEST;
+  while (!rocketsDone(now) && now.day < start + LONGEST) {
     if (now.rescue) {
       rescues += 1;
       const [option] = rankedRescues(now).best;
@@ -101,8 +117,9 @@ function playSlice(name: string, difficulty: Difficulty, seed: number): Slice | 
     const step = nextStep(now);
     if (step.kind === 'pad' || (name === 'reckless' && saving))
       if (attempt(placeBuilding('pad', HEADLAND))) pad = Math.min(pad, now.day - start);
-    if (step.kind === 'rocket' || (name === 'reckless' && !hangarOf(now).rocket)) {
-      const plan = plans[Math.min(rockets, plans.length - 1)] ?? space;
+    if (step.kind === 'enlarge' && step.why) attempt(upgrade(step.id));
+    if (step.kind === 'rocket' || (name === 'reckless' && !done() && !hangarOf(now).rocket)) {
+      const plan = done() ? high : (plans[Math.min(rockets, plans.length - 1)] ?? space);
       const job = plan === space && rocketJobs(now).includes(FIRST_ROCKET_JOB);
       attempt(buildRocket('Skylark', plan, job ? FIRST_ROCKET_JOB : null));
     }
@@ -112,6 +129,8 @@ function playSlice(name: string, difficulty: Difficulty, seed: number): Slice | 
       rockets += 1;
       if (!hangarOf(now).reports.at(-1)?.success) lost += 1;
     }
+    if (done()) spaced = Math.min(spaced, now.day - start);
+    if (rocketsDone(now)) above = now.day - start;
     lowest = Math.min(lowest, now.money);
     // Nobody may stand there with neither work nor anything to wait for.
     const calendar = now.calendar.length > 0 || nextFlight(now);
@@ -124,7 +143,8 @@ function playSlice(name: string, difficulty: Difficulty, seed: number): Slice | 
     begin,
     pad,
     first,
-    space: done() ? now.day - start : LONGEST,
+    space: spaced,
+    above,
     lowest,
     end: now.money,
     rescues,
@@ -148,7 +168,16 @@ console.log(
   `${String(games)} games each. Middle game, with 10 and 90 percent. Days since chapter 1.`,
 );
 const head = ['player', 'level', 'M at start', 'pad paid', 'first launch', 'above 100 km'];
-const more = ['lowest M', 'M at end', 'rockets', 'lost', 'satellites', 'rescues', 'stuck'];
+const more = [
+  'above 400 km',
+  'lowest M',
+  'M at end',
+  'rockets',
+  'lost',
+  'satellites',
+  'rescues',
+  'stuck',
+];
 const show = (cells: readonly string[]) =>
   console.log(cells.map((cell, i) => cell.padEnd(i < 2 ? 9 : 17)).join(''));
 show([...head, ...more]);
@@ -166,6 +195,7 @@ for (const name of Object.keys(PLAYERS))
       of((s) => s.pad),
       of((s) => s.first),
       of((s) => s.space),
+      of((s) => s.above),
       of((s) => s.lowest, 1),
       of((s) => s.end, 1),
       of((s) => s.rockets),

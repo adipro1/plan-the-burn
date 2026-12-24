@@ -9,6 +9,8 @@ const big = (n: number) => {
 export const levelText = {
   names: {
     weight: 'Heaviest spacecraft',
+    /** From chapter 2 on the same crane lifts the player's own rockets. */
+    rockets: 'Heaviest spacecraft or empty rocket',
     crafts: 'On the bench',
     building: 'Building speed',
     people: 'Desks',
@@ -41,6 +43,9 @@ export const levelText = {
   thousands: (n: number) => `${String(n)} K`,
   machines: ['', 'Shaking', 'Shaking and heat', 'All, engines too'],
 
+  /** What the hall is for once the player builds rockets, too. */
+  hallAbout: 'Its crane lifts satellites and your own rockets. A larger hall lifts bigger rockets.',
+
   enlarge: 'Enlarge',
   /** In the list of buildings: what the next level brings first, and its price. */
   grow: (win: string, price: string) => `${win}, ${price}`,
@@ -66,6 +71,8 @@ export const levelText = {
   chapter: (n: number) => `Chapter ${String(n)}`,
   chapterText: (n: number) => `The big cranes come in chapter ${String(n)}.`,
   highest: 'It does not get any bigger than this.',
+  /** For the launch pad, which the larger rockets of this chapter will need. */
+  padLater: 'A larger pad for larger rockets comes later in this chapter.',
   opens: (days: number) => (days === 1 ? 'Ready tomorrow' : `Ready in ${String(days)} days`),
   yours: 'Your buildings',
   all: 'All buildings',
@@ -73,6 +80,7 @@ export const levelText = {
   better: {
     crafts: (n: number) => `${big(n)} satellites at once`,
     weight: (kg: string) => `Room for ${kg}`,
+    rockets: 'Lifts bigger rockets of your own',
     building: (share: string) => `Building ${share} faster`,
     desks: (n: number) => `Desks for ${String(n)} people`,
     strain: (share: string) => `People tire ${share} slower`,

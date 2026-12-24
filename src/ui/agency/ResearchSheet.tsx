@@ -69,13 +69,47 @@ export function ResearchSheet({ pictures }: { pictures: ReadonlyMap<string, stri
         </li>
       </ol>
       <Heading>{words.others}</Heading>
-      <ul className="thread thread-loose">{list(others)}</ul>
+      <ul className="thread thread-loose">
+        {list(others)}
+        {chapterOf(company) > 1 && <Locked technology="rocket-engine" />}
+      </ul>
       {chapterOf(company) > 1 && all.every((key) => knows(company, key)) && (
         <p className="mt-3 text-muted">{chapterTwoText.lab}</p>
       )}
     </Sheet>
   );
 }
+
+/** An idea of this chapter whose parts are not built yet: everybody sees it, and it costs nothing. */
+function Locked({ technology }: { technology: string }) {
+  const { name, text: about } = technologyText(technology);
+  return (
+    <li className="idea" data-state="locked">
+      <span className="idea-window">
+        <svg viewBox="0 0 100 100" aria-hidden="true">
+          <circle cx="50" cy="50" r="46" />
+        </svg>
+        <svg viewBox="0 0 100 100" aria-hidden="true" className="idea-engine">
+          <path d="M42 20h16v14H42zM38 34h24l4 12-5 6H39l-5-6z" />
+          <path d="M43 52h14c1 12 7 18 11 28H32c4-10 10-16 11-28z" />
+        </svg>
+      </span>
+      <div className="min-w-0">
+        <h3 className="text-base leading-tight">{name}</h3>
+        <p className="text-sm leading-snug">{about}</p>
+        <p className="text-sm text-muted">{needsOf(technology)}</p>
+      </div>
+      <div className="idea-side">
+        <Sign name="lock" className="size-5 text-muted" />
+      </div>
+    </li>
+  );
+}
+
+const needsOf = (technology: string): string =>
+  chapterTwoText.locked(
+    (TECHNOLOGIES[technology]?.needs ?? []).map((key) => technologyText(key).name.toLowerCase()),
+  );
 
 const tooFew = (company: Company, key: string) =>
   !knows(company, key) && people(company, 'research') < (TECHNOLOGIES[key]?.scientists ?? Infinity);

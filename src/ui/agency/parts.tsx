@@ -1,10 +1,12 @@
 import type { ReactNode } from 'react';
 import { type Area, areasOf } from '../../game/company/guide.ts';
 import type { Step } from '../../game/company/guide.ts';
+import { savesForPad } from '../../game/company/rocket/hangar.ts';
 import { landForSale } from '../../game/company/land.ts';
 import type { Company } from '../../game/company/state.ts';
 import { open, runTime, useAgency } from '../../state/agencyStore.ts';
 import { agencyText as text, refusalText, stepText, waitText } from '../../text/agency.ts';
+import { chapterTwoText } from '../../text/chapter-two.ts';
 import { levelText } from '../../text/levels.ts';
 import { MainButton, SideButton } from '../MainButton.tsx';
 import { Scrolls, Sign } from '../workshop/pieces.tsx';
@@ -40,6 +42,8 @@ export const SCREENS: Partial<Record<Step['kind'], Area>> = {
 export function wordsOf(step: Step, company: Company): ReturnType<typeof stepText> {
   const rocket = rocketWords(step, company);
   if (rocket) return rocket;
+  if (step.kind === 'sign' && savesForPad(company))
+    return { ...stepText(step), about: chapterTwoText.pad.job };
   const hires = step.kind === 'hire-scientists' || step.kind === 'hire-builders';
   // With more than one around, the player has to know which of them is meant.
   if (step.kind === 'finish') {

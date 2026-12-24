@@ -8,6 +8,7 @@ import {
   type PlotOffer,
 } from '../../game/company/land.ts';
 import { nextStep } from '../../game/company/guide.ts';
+import { chapterOf } from '../../game/company/rocket/hangar.ts';
 import type { Building, BuildingKind } from '../../game/company/state.ts';
 import { doIt, open, useAgency } from '../../state/agencyStore.ts';
 import { useLand } from '../../state/landStore.ts';
@@ -197,7 +198,8 @@ function Mine({ building, best }: { building: Building; best: boolean }) {
   const { kind, level, works } = building;
   const growth = works ? null : growthOf(company, building);
   const grows = growth?.locked === null ? growth : null;
-  const [win] = grows && grows.level > 1 ? winsOfLevel(kind, grows.level as 2 | 3) : [];
+  const [win] =
+    grows && grows.level > 1 ? winsOfLevel(kind, grows.level as 2 | 3, chapterOf(company)) : [];
   return (
     <button
       type="button"

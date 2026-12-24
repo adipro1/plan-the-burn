@@ -1,8 +1,9 @@
-import { useMemo } from 'react';
+import { lazy, Suspense, useMemo } from 'react';
 import { GOALS } from '../../data/company/goals.ts';
 import { findMission } from '../../data/company/missions.ts';
 import {
-  ALL_PATCHES,
+  allPatches,
+  famousRockets,
   missionOfReport,
   openGoals,
   patches,
@@ -19,9 +20,13 @@ import { hangarOf } from '../../game/company/rocket/hangar.ts';
 import { usePhoto } from '../flight/Photo.tsx';
 import { photoOf } from '../flight/photos.ts';
 import { Snapshot } from '../flight/Snapshot.tsx';
-import { kg, km, million } from '../format.ts';
+import { climbed, kg, million } from '../format.ts';
 import { Patch } from '../agency/Patch.tsx';
 import { Heading, Sheet, useCompany } from '../agency/parts.tsx';
+
+const RocketPhoto = lazy(() =>
+  import('./RocketPhoto.tsx').then((all) => ({ default: all.RocketPhoto })),
+);
 
 /** The newest pictures. More would take too long to develop at once. */
 const ALBUM = 6;
@@ -32,6 +37,8 @@ const NEAREST = 5;
 export function WallSheet({ stage }: { stage: LandStage }) {
   const company = useCompany();
   const has = patches(company);
+  const all = allPatches(company);
+  const rockets = famousRockets(company);
   const goals = openGoals(company);
   const { heaviest, cheapest, dearest, longestRun } = recordsOf(company);
   const photos = useMemo(
@@ -47,9 +54,7 @@ export function WallSheet({ stage }: { stage: LandStage }) {
   );
   const { highest } = hangarOf(company);
   const records = [
-    ...(highest >= 1
-      ? [[chapterTwoText.highest, km(Math.floor(highest)), undefined] as const]
-      : []),
+    ...(highest >= 1 ? [[chapterTwoText.highest, climbed(highest), undefined] as const] : []),
     [text.record.heaviest, heaviest && kg(heaviest.value), heaviest?.mission],
     [text.record.cheapest, cheapest && million(cheapest.value), cheapest?.mission],
     [text.record.dearest, dearest && million(dearest.value), dearest?.mission],
@@ -59,9 +64,9 @@ export function WallSheet({ stage }: { stage: LandStage }) {
     <Sheet icon="wall" title={agencyText.screens.wall} wide>
       <div className="wall">
         <section>
-          <Heading>{text.text(has.length, ALL_PATCHES.length)}</Heading>
+          <Heading>{text.text(has.length, all.length)}</Heading>
           <ul className="wall-patches">
-            {[...ALL_PATCHES]
+            {[...all]
               .toSorted((a, b) => Number(has.includes(b)) - Number(has.includes(a)))
               .map((key) => {
                 const mine = has.includes(key);
@@ -76,6 +81,13 @@ export function WallSheet({ stage }: { stage: LandStage }) {
           </ul>
           <Heading>{text.photos}</Heading>
           <ul className="wall-photos">
+            {rockets.length > 0 && (
+              <Suspense>
+                {rockets.toReversed().map((report) => (
+                  <RocketPhoto key={report.id} report={report} first={report === rockets[0]} />
+                ))}
+              </Suspense>
+            )}
             {photos.map(({ report, order }) => (
               <Print
                 key={report.craft}
@@ -85,7 +97,7 @@ export function WallSheet({ stage }: { stage: LandStage }) {
                 mission={missionOfReport(company, report)}
               />
             ))}
-            {Array.from({ length: Math.max(0, 3 - photos.length) }, (_, i) => (
+            {Array.from({ length: Math.max(0, 3 - photos.length - rockets.length) }, (_, i) => (
               <li key={i} data-open aria-hidden="true">
                 <span className="wall-blank" />
               </li>
@@ -140,7 +152,10 @@ export function WallSheet({ stage }: { stage: LandStage }) {
 }
 
 /** Small jobs share one patch and are named after the first of their kind. */
-const nameOf = (key: string) => missionText(key.startsWith('small-') ? `${key}-low` : key);
+const nameOf = (key: string): { readonly name: string } =>
+  chapterTwoText.jobs[key] ??
+  (key in chapterTwoText.patches ? { name: chapterTwoText.patches[key] ?? '' } : null) ??
+  missionText(key.startsWith('small-') ? `${key}-low` : key);
 
 function prize(key: string): string {
   const { money = 0, fame = 0 } = GOALS[key] ?? {};

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { BUILDINGS } from '../../data/company/buildings.ts';
 import { saleValue, sellBuilding, upgrade, winsOf } from '../../game/company/land.ts';
 import type { Building, BuildingKind, Level } from '../../game/company/state.ts';
-import { hangarOf } from '../../game/company/rocket/hangar.ts';
+import { chapterOf, hangarOf } from '../../game/company/rocket/hangar.ts';
 import { doIt, open } from '../../state/agencyStore.ts';
 import { agencyText, buildingText } from '../../text/agency.ts';
 import { levelText as text } from '../../text/levels.ts';
@@ -86,7 +86,9 @@ export function Standing({ building }: { building: Building }) {
     kind === 'hall' && company.buildings.filter((one) => one.kind === kind).length < 2;
   return (
     <Sheet back title={name}>
-      <p className="-mt-1 mb-4 text-muted">{about}</p>
+      <p className="-mt-1 mb-4 text-muted">
+        {kind === 'hall' && chapterOf(company) > 1 ? text.hallAbout : about}
+      </p>
       {level === 0 || !growth ? (
         <Alone kind={kind} level={level || 1} working={works !== null} />
       ) : (
@@ -100,7 +102,9 @@ export function Standing({ building }: { building: Building }) {
         />
       )}
       {kind === 'pad' && <OnPad />}
-      {!works && !growth && <p className="mt-4 text-muted">{text.highest}</p>}
+      {!works && !growth && (
+        <p className="mt-4 text-muted">{kind === 'pad' ? text.padLater : text.highest}</p>
+      )}
       {!works && growth && <Offer building={building} growth={growth} />}
       {!onlyHall && <Sell building={building} />}
     </Sheet>
@@ -154,7 +158,7 @@ function Alone({ kind, level, working }: { kind: BuildingKind; level: Level; wor
         {text.tag(level)}
       </p>
       <dl className="mt-2 grid gap-1.5">
-        {gains(kind, level).map(({ name, value }) => (
+        {gains(kind, level, chapterOf(useCompany())).map(({ name, value }) => (
           <div key={name} className="flex justify-between gap-4">
             <dt className="text-muted">{name}</dt>
             <dd className="font-semibold">{value}</dd>
@@ -177,8 +181,9 @@ function Compared({
   growth: Growth;
   working: boolean;
 }) {
-  const now = gains(kind, level);
-  const then = gains(kind, growth.level);
+  const chapter = chapterOf(useCompany());
+  const now = gains(kind, level, chapter);
+  const then = gains(kind, growth.level, chapter);
   const later = growth.locked === 'chapter-not-open';
   return (
     <table className="levels" data-later={later || undefined}>

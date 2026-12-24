@@ -1,6 +1,6 @@
 # Chapter 2: your own rocket
 
-The plan for step 4 of the [ROADMAP](ROADMAP.md). Nothing here is in the game yet. The rules for the rockets are written and tested, but no screen uses them. All prices are in millions of credits (M) and are starting values that testing will change.
+The plan for step 4 of the [ROADMAP](ROADMAP.md). The first 22 minutes of the first hour are in the game: launch pad, workshop and own rockets that fly straight up. The rest is a plan. All prices are in millions of credits (M) and are starting values that testing will change.
 
 **In one sentence:** you stop renting a seat, build rockets that first blow up and then don't, and end with a small robot station that two of your own launches put together.
 
