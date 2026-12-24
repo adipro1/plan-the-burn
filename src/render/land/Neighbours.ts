@@ -1,17 +1,9 @@
-import {
-  Box3,
-  type BufferGeometry,
-  InstancedMesh,
-  Matrix4,
-  Mesh,
-  Quaternion,
-  Vector3,
-} from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { type BufferGeometry, InstancedMesh, Matrix4, type Mesh, Quaternion, Vector3 } from 'three';
 import { PLOT_SIZE } from '../../data/land.ts';
 import type { Steps } from './Ahead.ts';
-import { Kit, type Spot, kitMaterial } from './Kit.ts';
+import { Kit, type Spot, kitMaterial, standing } from './Kit.ts';
 import { detail } from './far.ts';
+import { upload } from './Upload.ts';
 
 /**
  * The land of the neighbours: a fence of wood, and what each of them loves. Everything is placed
@@ -39,10 +31,8 @@ export interface Piece {
 
 class Field {
   readonly kit = new Kit();
-  readonly pieces: Piece[] = [];
-  readonly #parts: BufferGeometry[] = [];
-  #from = 0;
-  #count = 0;
+  /** After how many blocks each piece ends. */
+  readonly #ends: number[] = [];
   readonly ground: Ground;
   constructor(ground: Ground) {
     this.ground = ground;
@@ -51,36 +41,37 @@ class Field {
   at(x: number, z: number, turn = 0, size = 1): Kit {
     return this.kit.at(x, z, turn, size, this.ground(x, z));
   }
-  /** Puts everything since the last time together, so that no step takes long. */
-  gather(): void {
-    if (this.kit.empty) return;
-    const part = this.kit.shape();
-    this.#count += part.getAttribute('position').count;
-    this.#parts.push(part);
-  }
   /** What has been built since the last piece is a piece of its own. */
   piece(): void {
-    this.gather();
-    if (this.#count === this.#from) return;
-    const box = new Box3();
-    for (const part of this.#parts.slice(this.#begun)) {
-      part.computeBoundingBox();
-      if (part.boundingBox) box.union(part.boundingBox);
-    }
-    this.#begun = this.#parts.length;
-    const { min, max } = box;
-    this.pieces.push({
-      from: this.#from,
-      count: this.#count - this.#from,
-      foot: [(min.x + max.x) / 2, Math.max(min.y, -4), (min.z + max.z) / 2],
-    });
-    this.#from = this.#count;
+    const { blocks } = this.kit;
+    if (blocks > (this.#ends.at(-1) ?? 0)) this.#ends.push(blocks);
   }
-  #begun = 0;
-  shape(): BufferGeometry {
-    const shape = mergeGeometries(this.#parts);
-    for (const part of this.#parts) part.dispose();
-    return shape;
+  /** Works everything out: one shape, and where each piece lies in it. */
+  *steps(): Steps<{ shape: BufferGeometry; pieces: Piece[] }> {
+    const corners: number[] = [];
+    const shape = yield* this.kit.steps(corners);
+    const { array } = shape.getAttribute('position');
+    const pieces: Piece[] = [];
+    let from = 0;
+    for (const end of this.#ends) {
+      const to = corners[end - 1] ?? from;
+      const min = [1e9, 1e9, 1e9] as [number, number, number];
+      const max = [-1e9, -1e9, -1e9] as [number, number, number];
+      for (let i = from * 3; i < to * 3; i++) {
+        const value = array[i] ?? 0;
+        const axis = (i % 3) as 0 | 1 | 2;
+        if (value < min[axis]) min[axis] = value;
+        if (value > max[axis]) max[axis] = value;
+      }
+      pieces.push({
+        from,
+        count: to - from,
+        foot: [(min[0] + max[0]) / 2, Math.max(min[1], -4), (min[2] + max[2]) / 2],
+      });
+      from = to;
+      yield;
+    }
+    return { shape, pieces };
   }
 }
 
@@ -108,13 +99,10 @@ function* fence(field: Field): Steps {
   kit.at(0, 0);
   run([-RIGHT, FRONT], [-GATE, FRONT]);
   run([GATE, FRONT], [RIGHT, FRONT]);
-  field.gather();
   yield;
   run([-RIGHT, FRONT], [-RIGHT, -FRONT]);
-  field.gather();
   yield;
   run([RIGHT, FRONT], [RIGHT, -FRONT]);
-  field.gather();
   yield;
   run([-RIGHT, -FRONT], [RIGHT, -FRONT]);
   field.piece();
@@ -236,7 +224,6 @@ function* rows(
     }
     // A few rows at a time leave together.
     if (j % 3 === 2) field.piece();
-    else field.gather();
     yield;
   }
   field.piece();
@@ -573,12 +560,10 @@ export function* neighbourLand(plot: number, ground: Ground): Steps<NeighbourLan
   yield* (OWNERS[plot] ?? shepherd)(field);
   field.piece();
   yield;
-  const mesh = new Mesh(field.shape(), kitMaterial());
-  mesh.name = 'neighbour';
-  mesh.castShadow = mesh.receiveShadow = true;
-  yield;
-  yield* detail.prepare(mesh.geometry);
-  return { mesh, pieces: field.pieces };
+  const { shape, pieces } = yield* field.steps();
+  yield* detail.prepare(shape);
+  upload.add(shape);
+  return { mesh: standing(shape, 'neighbour'), pieces };
 }
 
 /** The board at the gate: small and brown at first, larger and golden once the land is for sale. */

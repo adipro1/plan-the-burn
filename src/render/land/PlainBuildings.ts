@@ -1,10 +1,11 @@
 import { BoxGeometry, type Mesh, PlaneGeometry, SphereGeometry } from 'three';
 import type { BuildingKind } from '../../game/company/state.ts';
-import { Kit, type Spot } from './Kit.ts';
+import { Kit, type Spot, standing } from './Kit.ts';
 import { hallMore, officeMore } from './Extensions.ts';
 import { type Steps } from './Ahead.ts';
 import { WORK_STEPS, jib, jibAt, mast, works } from './Works.ts';
 import { detail } from './far.ts';
+import { upload } from './Upload.ts';
 import { mark, observatory, panels, roofThings, roundGlass, solar } from './Walls.ts';
 
 /**
@@ -774,8 +775,22 @@ function once(name: string, make: () => Kit): Mesh {
   return mesh.clone();
 }
 
-export const buildingSite = (stage: number): Mesh =>
-  once(`site ${String(stage)}`, () => site(stage));
+/** Makes the same in small steps, before it is needed. */
+function* soon([name, make]: Recipe): Steps {
+  if (made.has(name)) return;
+  const shape = yield* make().steps();
+  if (detail.worth(shape)) yield* detail.prepare(shape);
+  // Somebody may have needed it at once in the meantime.
+  if (made.has(name)) return;
+  made.set(name, standing(shape, name));
+  upload.add(shape);
+}
+
+/** The name of a model, and how it is made. */
+type Recipe = readonly [name: string, make: () => Kit];
+
+const siteRecipe = (stage: number): Recipe => [`site ${String(stage)}`, () => site(stage)];
+export const buildingSite = (stage: number): Mesh => once(...siteRecipe(stage));
 
 const build = (make: Maker, level: number) => {
   const kit = new Kit();
@@ -785,15 +800,21 @@ const build = (make: Maker, level: number) => {
 
 /** Null for buildings that have a finished model. */
 export function plainBuilding(kind: BuildingKind, level: number): Mesh | null {
+  const recipe = plainRecipe(kind, level);
+  return recipe && once(...recipe);
+}
+function plainRecipe(kind: BuildingKind, level: number): Recipe | null {
   const make = MODELS[kind];
-  return make ? once(`${kind} ${String(level)}`, () => build(make, level)) : null;
+  return make ? [`${kind} ${String(level)}`, () => build(make, level)] : null;
 }
 
 /** What the finished hall and office get with their second and third level. */
 export function extension(kind: 'hall' | 'office', level: number): Mesh | null {
-  if (level < 2) return null;
+  return level < 2 ? null : once(...extensionRecipe(kind, level));
+}
+function extensionRecipe(kind: 'hall' | 'office', level: number): Recipe {
   const make = kind === 'hall' ? hallMore : officeMore;
-  return once(`more ${kind} ${String(level)}`, () => build(make, level));
+  return [`more ${kind} ${String(level)}`, () => build(make, level)];
 }
 
 /** The builders' things around a finished building that grows, and the turning part of the crane. */
@@ -802,15 +823,18 @@ export function worksOf(
   level: number,
   step: number = WORK_STEPS,
 ): { site: Mesh; jib: Mesh | null } {
-  const yard = once(`works ${kind} ${String(level)} ${String(step)}`, () =>
-    works(kind, level, step),
-  );
+  const yard = once(...worksRecipe(kind, level, step));
   return { site: yard, jib: jibOn(jibAt(kind, level, step)) };
 }
 
+const worksRecipe = (kind: BuildingKind, level: number, step: number): Recipe => [
+  `works ${kind} ${String(level)} ${String(step)}`,
+  () => works(kind, level, step),
+];
+
 function jibOn(at: Spot | null): Mesh | null {
   if (!at) return null;
-  const turning = once('jib', jib);
+  const turning = once(...JIB);
   // It turns all the time, and shadows are drawn only when something has changed.
   turning.castShadow = false;
   turning.position.set(...at);
@@ -819,18 +843,22 @@ function jibOn(at: Spot | null): Mesh | null {
 /** The crane beside a new building, as soon as there is one. */
 export const siteJib = (stage: number): Mesh | null => jibOn(stage > 1 ? SITE_CRANE : null);
 
+const JIB: Recipe = ['jib', jib];
+const DOOR: Recipe = ['roller', roller];
+const TABLE: Recipe = ['shaken', shaken];
+
 /** Makes the pictures of the works, and what the builders will have finished, before it is seen. */
 export function* prepareLevel(kind: BuildingKind, level: number): Steps {
-  // A new building has a site of its own, so there are none of these.
-  const steps = level > 1 ? WORK_STEPS : 0;
-  for (let step = 1; step <= steps; step++) {
-    worksOf(kind, level - 1, step);
-    yield;
-  }
+  yield* soon(JIB);
+  // A new building has a site of its own.
+  const steps = level > 1 ? WORK_STEPS : STAGES;
+  for (let step = 1; step <= steps; step++)
+    yield* soon(level > 1 ? worksRecipe(kind, level - 1, step) : siteRecipe(step));
+  if (kind === 'warehouse') yield* soon(DOOR);
+  if (kind === 'tests') yield* soon(TABLE);
   const own = kind === 'hall' || kind === 'office';
-  const model = own ? extension(kind, level) : plainBuilding(kind, level);
-  yield;
-  if (model) yield* detail.prepare(model.geometry);
+  const model = own ? (level > 1 ? extensionRecipe(kind, level) : null) : plainRecipe(kind, level);
+  if (model) yield* soon(model);
 }
 
 /** A piece of a building that moves, placed around the middle of its plot. */
@@ -843,7 +871,7 @@ export function movingPart(kind: BuildingKind): MovingPart | null {
   if (kind !== 'tests' && kind !== 'warehouse') return null;
   const door = kind === 'warehouse';
   const { x, y, z } = door ? ROLLER : SHAKEN;
-  const mesh = once(door ? 'roller' : 'shaken', door ? roller : shaken);
+  const mesh = once(...(door ? DOOR : TABLE));
   mesh.position.set(x, y, z);
   return { kind: door ? 'door' : 'shaker', mesh, rest: [x, y, z] };
 }

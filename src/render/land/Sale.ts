@@ -132,6 +132,12 @@ export class Sale {
     return true;
   }
 
+  /** Prepares the land of the first two, for whoever begins a new game. */
+  prepareFirst(): void {
+    const first = PLOT_ORDER.length - NEIGHBOURS.length;
+    for (const plot of PLOT_ORDER.slice(first, first + 2)) this.#ahead.add(this.#prepare(plot));
+  }
+
   /** Takes everything down that is there now. */
   #clear(): boolean {
     const was = this.group.visible;

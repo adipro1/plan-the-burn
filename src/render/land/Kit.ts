@@ -1,7 +1,7 @@
 import {
   BoxGeometry,
   BufferAttribute,
-  type BufferGeometry,
+  BufferGeometry,
   Color,
   ConeGeometry,
   CylinderGeometry,
@@ -14,7 +14,7 @@ import {
   Vector2,
   Vector3,
 } from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { type Steps, finish } from './Ahead.ts';
 import { partsMaterial } from './Buildings.ts';
 
 /**
@@ -81,15 +81,41 @@ interface Light {
 const FOOT = 1.6;
 const UP = new Vector3(0, 1, 0);
 
+/** One block that waits to be made: its shape, its look and where it goes. */
+interface Block {
+  readonly shape: BufferGeometry | (() => BufferGeometry);
+  readonly look: Look;
+  readonly open: number;
+  readonly lamp: number;
+  readonly at: Matrix4;
+  readonly floor: number;
+  readonly size: number;
+}
+
+/** What the material for small parts reads from each corner, and how many numbers that takes. */
+const LISTS = [
+  ['position', 3],
+  ['normal', 3],
+  ['color', 3],
+  ['color_1', 3],
+  ['uv', 2],
+] as const;
+type Lists = Record<(typeof LISTS)[number][0], Float32Array<ArrayBuffer>>;
+const listsFor = (corners: number) =>
+  Object.fromEntries(LISTS.map(([name, n]) => [name, new Float32Array(corners * n)])) as Lists;
+/** About so many corners are made in one step. That takes less than half a millisecond. */
+const CORNERS_AT_ONCE = 1500;
+
 export class Kit {
-  readonly #parts: BufferGeometry[] = [];
-  readonly #at = new Matrix4();
+  /** Nothing is worked out before the whole is needed, so a kit costs little until then. */
+  readonly #blocks: Block[] = [];
+  #at = new Matrix4();
   #floor = 0;
   #size = 1;
 
   /** Everything after this is placed around a new middle, turned and scaled. */
   at(x: number, z: number, turn = 0, size = 1, y = 0): this {
-    this.#at.compose(
+    this.#at = new Matrix4().compose(
       new Vector3(x, y, z),
       new Quaternion().setFromAxisAngle(UP, turn),
       new Vector3(size, size, size),
@@ -99,41 +125,35 @@ export class Kit {
     return this;
   }
 
-  /** Adds a shape with everything that the material for small parts reads from the corners. */
-  add(shape: BufferGeometry, look: LookName, { open = 1, lamp = 0 }: Light = {}): this {
-    const { color, rough, metal = 0 }: Look = LOOKS[look];
-    const lit = look === 'room' ? lamp * 1.9 : lamp;
-    const plain = shape.index ? shape.toNonIndexed() : shape;
-    plain.applyMatrix4(this.#at);
-    const place = plain.getAttribute('position');
-    const { count } = place;
-    const paint = new Color(color);
-    const colors = new Float32Array(count * 3);
-    const light = new Float32Array(count * 3);
-    const surface = new Float32Array(count * 2);
-    const roots = [paint.r, paint.g, paint.b].map(Math.sqrt);
-    for (let i = 0; i < count; i++) {
-      const high = Math.max(0, place.getY(i) - this.#floor) / (FOOT * this.#size);
-      const seen = open * (0.58 + 0.42 * Math.min(1, high));
-      colors.set(roots, i * 3);
-      light.set([Math.sqrt(seen), lit, 0], i * 3);
-      surface.set([rough, metal], i * 2);
-    }
-    plain.setAttribute('color', new BufferAttribute(colors, 3));
-    plain.setAttribute('color_1', new BufferAttribute(light, 3));
-    plain.setAttribute('uv', new BufferAttribute(surface, 2));
-    this.#parts.push(plain);
+  /** Adds a shape, or a function that makes it later. */
+  add(
+    shape: BufferGeometry | (() => BufferGeometry),
+    look: LookName,
+    { open = 1, lamp = 0 }: Light = {},
+  ): this {
+    this.#blocks.push({
+      shape,
+      look: LOOKS[look],
+      open,
+      lamp: look === 'room' ? lamp * 1.9 : lamp,
+      at: this.#at,
+      floor: this.#floor,
+      size: this.#size,
+    });
     return this;
   }
 
   /** A box that stands on `y`. */
   box([x, y, z]: Spot, [w, h, d]: Spot, look: LookName, light?: Light): this {
-    return this.add(new BoxGeometry(w, h, d).translate(x, y + h / 2, z), look, light);
+    return this.add(() => new BoxGeometry(w, h, d).translate(x, y + h / 2, z), look, light);
   }
 
   /** A box that is turned around its own middle: `turn` around the upright, `lean` to the front. */
   tilted([x, y, z]: Spot, [w, h, d]: Spot, look: LookName, lean: number, turn = 0): this {
-    return this.add(new BoxGeometry(w, h, d).rotateX(lean).rotateY(turn).translate(x, y, z), look);
+    return this.add(
+      () => new BoxGeometry(w, h, d).rotateX(lean).rotateY(turn).translate(x, y, z),
+      look,
+    );
   }
 
   tube(
@@ -143,20 +163,24 @@ export class Kit {
     look: LookName,
     { lying, top = r, sides = 18 }: { lying?: 'x' | 'z'; top?: number; sides?: number } = {},
   ): this {
-    const shape = new CylinderGeometry(top, r, h, sides);
-    if (lying === 'x') shape.rotateZ(Math.PI / 2).translate(x, y, z);
-    else if (lying === 'z') shape.rotateX(Math.PI / 2).translate(x, y, z);
-    else shape.translate(x, y + h / 2, z);
-    return this.add(shape, look);
+    return this.add(() => {
+      const shape = new CylinderGeometry(top, r, h, sides);
+      if (lying === 'x') return shape.rotateZ(Math.PI / 2).translate(x, y, z);
+      if (lying === 'z') return shape.rotateX(Math.PI / 2).translate(x, y, z);
+      return shape.translate(x, y + h / 2, z);
+    }, look);
   }
 
   cone([x, y, z]: Spot, r: number, h: number, look: LookName, sides = 16): this {
-    return this.add(new ConeGeometry(r, h, sides).translate(x, y + h / 2, z), look);
+    return this.add(() => new ConeGeometry(r, h, sides).translate(x, y + h / 2, z), look);
   }
 
   ball([x, y, z]: Spot, r: number, look: LookName, { flat = 1, long = 1, sides = 16 } = {}): this {
     return this.add(
-      new SphereGeometry(r, sides, Math.ceil(sides * 0.6)).scale(long, flat, 1).translate(x, y, z),
+      () =>
+        new SphereGeometry(r, sides, Math.ceil(sides * 0.6))
+          .scale(long, flat, 1)
+          .translate(x, y, z),
       look,
     );
   }
@@ -164,7 +188,7 @@ export class Kit {
   /** The upper half of a ball. */
   dome([x, y, z]: Spot, r: number, look: LookName, sides = 24): this {
     return this.add(
-      new SphereGeometry(r, sides, 9, 0, Math.PI * 2, 0, Math.PI / 2).translate(x, y, z),
+      () => new SphereGeometry(r, sides, 9, 0, Math.PI * 2, 0, Math.PI / 2).translate(x, y, z),
       look,
     );
   }
@@ -177,18 +201,20 @@ export class Kit {
     sides = 20,
   ): this {
     const points = profile.map(([r, h]) => new Vector2(r, h));
-    return this.add(new LatheGeometry(points, sides).translate(x, y, z), look);
+    return this.add(() => new LatheGeometry(points, sides).translate(x, y, z), look);
   }
 
   /** A straight bar from one place to another. */
   beam(from: Spot, to: Spot, wide: number, look: LookName, sides = 6): this {
-    const a = new Vector3(...from);
-    const b = new Vector3(...to);
-    const way = b.clone().sub(a);
-    const shape = new CylinderGeometry(wide / 2, wide / 2, way.length(), sides, 1, sides < 5);
-    shape.applyQuaternion(new Quaternion().setFromUnitVectors(UP, way.clone().normalize()));
-    const middle = a.add(b).multiplyScalar(0.5);
-    return this.add(shape.translate(middle.x, middle.y, middle.z), look);
+    return this.add(() => {
+      const a = new Vector3(...from);
+      const b = new Vector3(...to);
+      const way = b.clone().sub(a);
+      const shape = new CylinderGeometry(wide / 2, wide / 2, way.length(), sides, 1, sides < 5);
+      shape.applyQuaternion(new Quaternion().setFromUnitVectors(UP, way.clone().normalize()));
+      const middle = a.add(b).multiplyScalar(0.5);
+      return shape.translate(middle.x, middle.y, middle.z);
+    }, look);
   }
 
   /** A pipe along several places, with round knees. */
@@ -203,7 +229,7 @@ export class Kit {
 
   bush([x, y, z]: Spot, r: number, look: LookName = 'hedge'): this {
     return this.add(
-      new IcosahedronGeometry(r, 1).scale(1, 0.8, 1).translate(x, y + r * 0.55, z),
+      () => new IcosahedronGeometry(r, 1).scale(1, 0.8, 1).translate(x, y + r * 0.55, z),
       look,
       { open: 0.85 },
     );
@@ -211,13 +237,14 @@ export class Kit {
 
   /** A soft lump of a row of plants, with few corners, because there are hundreds of them. */
   clump([x, y, z]: Spot, r: number, look: LookName, turn = 0): this {
-    const shape = new IcosahedronGeometry(r, 0);
-    // Round light, although it is not round.
-    shape.setAttribute('normal', shape.getAttribute('position').clone());
-    shape.normalizeNormals();
-    return this.add(shape.rotateY(turn).scale(1.15, 0.85, 1).translate(x, y, z), look, {
-      open: 0.9,
-    });
+    const lump = () => {
+      const shape = new IcosahedronGeometry(r, 0);
+      // Round light, although it is not round.
+      shape.setAttribute('normal', shape.getAttribute('position').clone());
+      shape.normalizeNormals();
+      return shape.rotateY(turn).scale(1.15, 0.85, 1).translate(x, y, z);
+    };
+    return this.add(lump, look, { open: 0.9 });
   }
 
   /** A dish that looks up into the sky at an angle. */
@@ -228,7 +255,7 @@ export class Kit {
     );
     const rim = bowl.toReversed().map((p) => new Vector2(p.x, p.y - 0.06));
     const turned = new Matrix4().makeRotationX(tilt).setPosition(x, y, z);
-    this.add(new LatheGeometry([...bowl, ...rim], 32).applyMatrix4(turned), look);
+    this.add(() => new LatheGeometry([...bowl, ...rim], 32).applyMatrix4(turned), look);
     const head = new Vector3(0, 0.62 * r, 0).applyMatrix4(turned);
     for (const angle of [0.5, 2.6, 4.7]) {
       const foot = new Vector3(Math.cos(angle) * 0.72 * r, 0.11 * r, Math.sin(angle) * 0.72 * r);
@@ -415,25 +442,28 @@ export class Kit {
     const angle = Math.atan2(h, d / 2);
     for (const side of [-1, 1]) {
       this.add(
-        new BoxGeometry(w + 0.9, 0.18, slope)
-          .rotateX(side * angle)
-          .translate(0, y + h / 2 + 0.05, z + (side * d) / 4),
+        () =>
+          new BoxGeometry(w + 0.9, 0.18, slope)
+            .rotateX(side * angle)
+            .translate(0, y + h / 2 + 0.05, z + (side * d) / 4),
         look,
       );
       for (let x = -w / 2; x <= w / 2 + 0.01; x += 1.2)
         this.add(
-          new BoxGeometry(0.1, 0.1, slope)
-            .rotateX(side * angle)
-            .translate(x, y + h / 2 + 0.17, z + (side * d) / 4),
+          () =>
+            new BoxGeometry(0.1, 0.1, slope)
+              .rotateX(side * angle)
+              .translate(x, y + h / 2 + 0.17, z + (side * d) / 4),
           look,
         );
     }
     this.box([0, y + h + 0.02, z], [w + 1, 0.18, 0.7], 'dark');
     return this.add(
-      new CylinderGeometry(0.02, 1, 1, 4)
-        .rotateY(Math.PI / 4)
-        .scale(w / 1.42, h, d / 1.42)
-        .translate(0, y + h / 2, z),
+      () =>
+        new CylinderGeometry(0.02, 1, 1, 4)
+          .rotateY(Math.PI / 4)
+          .scale(w / 1.42, h, d / 1.42)
+          .translate(0, y + h / 2, z),
       wall,
     );
   }
@@ -449,24 +479,108 @@ export class Kit {
   }
 
   get empty(): boolean {
-    return this.#parts.length === 0;
+    return this.#blocks.length === 0;
+  }
+  /** How many blocks there are so far. */
+  get blocks(): number {
+    return this.#blocks.length;
   }
 
   /** Everything so far as one shape. The kit is empty afterwards. */
   shape(): BufferGeometry {
-    const parts = this.#parts.splice(0);
-    const shape = mergeGeometries(parts);
-    for (const part of parts) part.dispose();
-    return shape;
+    return finish(this.steps());
+  }
+
+  /** The same in small steps. `ends` learns after how many corners each block ends. */
+  *steps(ends: number[] = []): Steps<BufferGeometry> {
+    const chunks: { lists: Lists; corners: number }[] = [];
+    let made: { shape: BufferGeometry; block: Block; corners: number }[] = [];
+    let [waiting, all] = [0, 0];
+    const blocks = this.#blocks.splice(0);
+    for (const [i, block] of blocks.entries()) {
+      const shape = typeof block.shape === 'function' ? block.shape() : block.shape;
+      const corners = shape.index?.count ?? shape.getAttribute('position').count;
+      made.push({ shape, block, corners });
+      waiting += corners;
+      ends.push((all += corners));
+      if (waiting < CORNERS_AT_ONCE && i < blocks.length - 1) continue;
+      yield;
+      const lists = listsFor(waiting);
+      let from = 0;
+      for (const one of made) {
+        paint(one.shape, one.block, lists, from);
+        from += one.corners;
+      }
+      chunks.push({ lists, corners: waiting });
+      [made, waiting] = [[], 0];
+      yield;
+    }
+    const whole = new BufferGeometry();
+    for (const [name, n] of LISTS) {
+      const list = new Float32Array(all * n);
+      let from = 0;
+      for (const { lists, corners } of chunks) {
+        list.set(lists[name], from);
+        from += corners * n;
+      }
+      whole.setAttribute(name, new BufferAttribute(list, n));
+      yield;
+    }
+    return whole;
   }
 
   mesh(name: string): Mesh {
-    const mesh = new Mesh(this.shape(), kitMaterial());
-    mesh.name = name;
-    mesh.castShadow = mesh.receiveShadow = true;
-    return mesh;
+    return standing(this.shape(), name);
   }
 }
+
+/** A shape from a kit as something that stands on the land. */
+export function standing(shape: BufferGeometry, name: string): Mesh {
+  const mesh = new Mesh(shape, kitMaterial());
+  mesh.name = name;
+  mesh.castShadow = mesh.receiveShadow = true;
+  return mesh;
+}
+
+/** Writes the corners of a block, with everything that the material for small parts reads. */
+function paint(shape: BufferGeometry, block: Block, to: Lists, from: number): void {
+  const { look, open, lamp, floor, size } = block;
+  const m = block.at.elements;
+  const place = shape.getAttribute('position').array;
+  const normal = shape.getAttribute('normal').array;
+  const index = shape.index?.array;
+  const count = index?.length ?? place.length / 3;
+  PAINT.set(look.color);
+  const [red, green, blue] = [PAINT.r, PAINT.g, PAINT.b].map(Math.sqrt) as [number, number, number];
+  const metal = look.metal ?? 0;
+  const { position, normal: side, color, color_1: light, uv } = to;
+  const [m0 = 0, m1 = 0, m2 = 0, , m4 = 0, m5 = 0, m6 = 0, , m8 = 0, m9 = 0, m10 = 0] = m;
+  const [m12 = 0, m13 = 0, m14 = 0] = m.slice(12);
+  for (let i = 0; i < count; i++) {
+    const own = (index ? (index[i] ?? 0) : i) * 3;
+    const [x, y, z] = [place[own] ?? 0, place[own + 1] ?? 0, place[own + 2] ?? 0];
+    const [u, v, w] = [normal[own] ?? 0, normal[own + 1] ?? 0, normal[own + 2] ?? 0];
+    const p = (from + i) * 3;
+    const high = m1 * x + m5 * y + m9 * z + m13;
+    position[p] = m0 * x + m4 * y + m8 * z + m12;
+    position[p + 1] = high;
+    position[p + 2] = m2 * x + m6 * y + m10 * z + m14;
+    // Kits are only turned and scaled as a whole, so sides turn along with the corners.
+    side[p] = (m0 * u + m4 * v + m8 * w) / size;
+    side[p + 1] = (m1 * u + m5 * v + m9 * w) / size;
+    side[p + 2] = (m2 * u + m6 * v + m10 * w) / size;
+    color[p] = red;
+    color[p + 1] = green;
+    color[p + 2] = blue;
+    const up = Math.min(1, Math.max(0, high - floor) / (FOOT * size));
+    light[p] = Math.sqrt(open * (0.58 + 0.42 * up));
+    light[p + 1] = lamp;
+    const q = (from + i) * 2;
+    uv[q] = look.rough;
+    uv[q + 1] = metal;
+  }
+}
+const PAINT = new Color();
 
 let shared: ReturnType<typeof partsMaterial> | null = null;
 /** One material for everything that is made with a kit. */

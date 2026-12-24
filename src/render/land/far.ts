@@ -201,7 +201,7 @@ export interface Level {
 }
 
 /** So many corners are looked at in one step. */
-const AT_ONCE = 6000;
+const AT_ONCE = 1200;
 
 /** Puts simpler versions behind the full one in the same list, and tells where each begins. */
 export const addLevels = (geometry: BufferGeometry, cells: readonly number[], apart = false) =>
@@ -212,12 +212,14 @@ function* levelsOf(
   cells: readonly number[],
   apart = false,
 ): Steps<readonly Level[]> {
-  const full =
-    geometry.index?.array ??
-    Uint32Array.from({ length: geometry.getAttribute('position').count }, (_, i) => i);
+  const corners = geometry.getAttribute('position').count;
+  const List = corners < 65536 ? Uint16Array : Uint32Array;
+  const full = geometry.index?.array ?? new List(corners);
+  if (!geometry.index) for (let i = 0; i < corners; i++) full[i] = i;
   const lists: ArrayLike<number>[] = [full];
   for (const cell of cells) lists.push(yield* simpler(geometry, lists.at(-1) ?? full, cell, apart));
-  const all = new Uint32Array(lists.reduce((sum, { length }) => sum + length, 0));
+  yield;
+  const all = new List(lists.reduce((sum, { length }) => sum + length, 0));
   const levels: Level[] = [];
   let from = 0;
   for (const list of lists) {
@@ -242,16 +244,20 @@ export class Detail {
   add(mesh: Mesh): void {
     if (this.#meshes.has(mesh)) return;
     const geometry = mesh.geometry as BufferGeometry;
-    const { count } = geometry.index ?? geometry.getAttribute('position');
-    if (count < WORTH_IT && !done.has(geometry)) return;
+    if (!done.has(geometry) && !this.worth(geometry)) return;
     mesh.updateWorldMatrix(true, false);
     // The files pack places into small numbers, and the mesh makes them metres again.
     const scale = mesh.matrixWorld.getMaxScaleOnAxis();
     // Copies of a building share their shape, which must not be worked on twice.
     const levels = finish(this.prepare(geometry, scale));
-    geometry.computeBoundingSphere();
+    if (!geometry.boundingSphere) geometry.computeBoundingSphere();
     const { center, radius } = geometry.boundingSphere ?? { center: new Vector3(), radius: 1 };
     this.#meshes.set(mesh, { levels, radius: radius * scale, at: center.clone() });
+  }
+
+  /** Whether a shape is so large that simpler versions of it are worth their memory. */
+  worth(geometry: BufferGeometry): boolean {
+    return (geometry.index ?? geometry.getAttribute('position')).count >= WORTH_IT;
   }
 
   /** Works out the levels of a shape before it is needed. */
@@ -263,6 +269,9 @@ export class Detail {
         CELLS.map((cell) => cell / scale),
       );
       done.set(geometry, levels);
+      yield;
+      if (!geometry.boundingSphere) geometry.computeBoundingSphere();
+      yield;
     }
     return levels;
   }
