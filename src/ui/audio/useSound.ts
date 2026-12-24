@@ -41,7 +41,8 @@ export function useSound(stage: LandStage | null): void {
       return {
         // Behind the title lies the land of the last game, but the title has its own music.
         company: agency.company !== null && agency.title === null,
-        mode,
+        // The way to the pad is a morning like others, only from near by.
+        mode: agency.arrival ? 'land' : mode,
         t: ownNow.on ? ownNow.t : flightNow.t,
         ignition: IGNITION,
         boosterCutoff: ownNow.on ? ownNow.cutoff : events.boosterCutoff,

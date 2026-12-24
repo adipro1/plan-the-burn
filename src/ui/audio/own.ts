@@ -45,6 +45,8 @@ export function createOwnSound() {
       if (ownNow.beat !== beat) {
         beat = ownNow.beat;
         if (beat === 'line') duck('sting', shot('cheer', { gain: 0.5 }));
+        else if (beat === 'raise') shot('works', { gain: 0.9 });
+        else if (beat === 'stands') shot('cheer', { gain: 0.7 });
         else if (beat === 'part') shot('parting', { gain: 0.6 });
         else if (seconds > 1) shot('radio', { gain: 0.7 });
       }

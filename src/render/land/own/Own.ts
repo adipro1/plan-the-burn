@@ -3,6 +3,7 @@ import type { World } from '../World.ts';
 import { Film } from './Film.ts';
 import { OwnPad } from './OwnPad.ts';
 import { needsRoom } from './Pad.ts';
+import { Road } from './Road.ts';
 
 /**
  * Everything of an own rocket that is drawn on the land. It is loaded only when the first launch pad
@@ -11,6 +12,7 @@ import { needsRoom } from './Pad.ts';
 export interface Own {
   readonly pad: OwnPad;
   readonly film: Film;
+  readonly road: Road;
   readonly needsRoom: typeof needsRoom;
 }
 
@@ -20,5 +22,6 @@ export async function loadOwn(world: World, launch: LaunchView): Promise<Own> {
   const light = { sun: world.sunColor, sky: world.skyColor };
   const pad = await OwnPad.load(world.heightAt, smokePictures, light);
   world.land.add(pad.group);
-  return { pad, film: new Film(world, launch, pad, smokePictures), needsRoom };
+  const film = new Film(world, launch, pad, smokePictures);
+  return { pad, film, road: new Road(world, launch, pad), needsRoom };
 }

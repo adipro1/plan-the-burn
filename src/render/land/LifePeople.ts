@@ -527,14 +527,18 @@ export class LifePeople {
 
   /** Puts the first of them somewhere else, for a walk. */
   moveFirst(x: number, y: number, z: number, turn: number, size: number): void {
-    if (this.count === 0) return;
+    this.move(0, x, y, z, turn, size);
+  }
+  /** Moves one of the round ones. */
+  move(i: number, x: number, y: number, z: number, turn: number, size: number): void {
+    if (i >= Math.min(this.count, this.#near)) return;
     TURN.setFromAxisAngle(UP, turn);
     MATRIX.compose(AT.set(x, y, z), TURN, SIZE.setScalar(size));
     const [fine] = this.#meshes;
     const shadows = this.#meshes.at(-1);
     for (const mesh of [fine, shadows]) {
       if (!mesh) continue;
-      mesh.setMatrixAt(0, MATRIX);
+      mesh.setMatrixAt(i, MATRIX);
       mesh.instanceMatrix.needsUpdate = true;
     }
   }
