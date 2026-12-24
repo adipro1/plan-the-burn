@@ -374,6 +374,9 @@ function fall(
       phase = 'coast';
       mass = capsule.mass;
       keep(true);
+      // From here on nothing pushes any more.
+      pushNow = 0;
+      keep(true);
     }
     if ((phase === 'coast' || phase === 'orbit') && altitude < AIR_EDGE) {
       phase = 'air';

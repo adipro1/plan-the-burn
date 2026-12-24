@@ -80,6 +80,8 @@ export type HomeQuestion =
   | {
       readonly ask: 'line';
       readonly sea: HomePlan['sea'];
+      /** m/s that the capsule still takes. Waves come up to meet it, so on a rough sea it is less. */
+      readonly cracks: number;
       readonly options: readonly {
         readonly key: HomeLine;
         /** m/s at the water. */
@@ -203,6 +205,7 @@ export function homeChoices(plan: HomePlan, soFar: HomeChoice = {}): HomeQuestio
   return {
     ask: 'line',
     sea: plan.sea,
+    cracks: CRACKS - (plan.sea === 'rough' ? WAVES : 0),
     options: [
       { key: 'cut', lands: lands(Infinity, THINKS), worst: null },
       { key: 'wait', lands: lands(0, null), worst: lands(Infinity, null) },

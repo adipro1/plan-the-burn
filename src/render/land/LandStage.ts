@@ -166,6 +166,25 @@ export class LandStage {
   /** A room of a later chapter loads its things here while the land goes on. */
   readonly furnish = <T>(load: (gl: WebGLRenderer, screen: Screen) => Promise<T>): Promise<T> =>
     load(this.#gl, this.#screen);
+  /** The land itself, for a film that ends on its sea. */
+  get world(): World {
+    return this.#world;
+  }
+  /** A film that has the whole picture, over the land and over the last picture of a launch. */
+  #guest: Room | null = null;
+  host(room: Room | null, then?: () => void): void {
+    const change = () => {
+      if (this.#guest) this.#guest.on = false;
+      this.#guest = room;
+      if (room) room.on = true;
+      this.#labels.hide();
+      this.#clearAt = performance.now() + 1000;
+      then?.();
+    };
+    // The picture may be dark already, for the same reason.
+    if (useLand.getState().dark) change();
+    else this.#cut(change);
+  }
   /** Such a room listens to the same canvas until the page goes. */
   readonly lend = (room: { listen(canvas: HTMLCanvasElement, signal: AbortSignal): void }): void =>
     room.listen(this.#gl.domElement, this.#stop.signal);
@@ -916,6 +935,8 @@ export class LandStage {
         this.#dressPad();
         this.#world.shadowsNow();
       }
+      if (this.#guest) this.#guest.on = false;
+      this.#guest = null;
       this.#fresh = true;
       this.#morning = false;
       this.#clearAt = performance.now() + 1000;
@@ -971,6 +992,13 @@ export class LandStage {
         this.#labels.hide();
         this.#clearAt = now + 1000;
       });
+    if (this.#guest) {
+      const room = this.#room;
+      this.#room = this.#guest;
+      this.#drawWorkshop(ms, seconds);
+      this.#room = room;
+      return;
+    }
     if (rests) {
       // The first pictures afterwards say nothing about the land itself.
       this.#clearAt = now + 1000;
