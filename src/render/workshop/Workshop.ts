@@ -900,6 +900,8 @@ export class Workshop {
     const [color, alpha] = [gl.getClearColor(new Color()), gl.getClearAlpha()];
     gl.setClearColor(0x000000, 0);
     const pixels = new Uint8Array(wide * high * 4);
+    // Without this, a picture of the land sometimes stays where the shadows belong.
+    gl.resetState();
     const page = document.createElement('canvas');
     page.width = wide;
     page.height = high;
@@ -919,6 +921,9 @@ export class Workshop {
       camera.lookAt(middle);
       gl.setRenderTarget(target);
       gl.clear();
+      // The land only draws shadows when it asks for them, and without any the light looks wrong.
+      this.#room.key.shadow.needsUpdate = true;
+      gl.shadowMap.needsUpdate = true;
       gl.render(scene, camera);
       gl.readRenderTargetPixels(target, 0, 0, wide, high, pixels);
       object.removeFromParent();

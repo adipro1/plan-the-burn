@@ -167,6 +167,13 @@ const join = (...lists: Shapes[]): Shapes => {
   return all;
 };
 
+/** A point on the wire of the spring antenna, twelve for every turn. */
+const coil = (i: number): [number, number, number] => {
+  const turn = (i / 12) * Math.PI * 2;
+  const r = 0.15 - i * 0.0008;
+  return [Math.cos(turn) * r, 1.26 + i * 0.0105, Math.sin(turn) * r];
+};
+
 /** The parts that the model does not have. */
 const SHAPES: Readonly<Record<string, () => Shapes>> = {
   'rod-antenna': () => ({
@@ -246,14 +253,9 @@ const SHAPES: Readonly<Record<string, () => Shapes>> = {
   }),
   // A coil on its tin, with the lid still hanging on it like the lid of a jack-in-the-box.
   'spring-antenna': () => ({
-    steel: Array.from({ length: 72 }, (_, i) => {
-      const at = (k: number): [number, number, number] => {
-        const turn = (k / 12) * Math.PI * 2;
-        const wide = 0.15 - k * 0.0008;
-        return [Math.cos(turn) * wide, 1.26 + k * 0.0105, Math.sin(turn) * wide];
-      };
-      return bar(at(i), at(i + 1), 0.012, 0.012, undefined, 6);
-    }),
+    steel: Array.from({ length: 72 }, (_, i) =>
+      bar(coil(i), coil(i + 1), 0.012, 0.012, undefined, 6),
+    ),
     'craft paint': [
       bar([0, 1.1, 0], [0, 1.27, 0], 0.21, 0.21, 0xe9dfc8),
       bar([0, 1.16, 0], [0, 1.2, 0], 0.215, 0.215, AMBER),

@@ -137,7 +137,7 @@ const THINGS: Readonly<Record<string, () => Piece[]>> = {
     matt(ball(0.105, 0.62), WHITE, [0.075, 0.56, 0.17]),
     matt(new ConeGeometry(0.225, 0.52, 40), RED, [0.03, 0.98, -0.03], [-0.08, 0, -0.1]),
     matt(new CapsuleGeometry(0.075, 0.2, 8, 20), 0x2f62b5, [-0.29, 0.42, 0.06], [0.2, 0, -0.5]),
-    matt(new CapsuleGeometry(0.075, 0.2, 8, 20), 0x2f62b5, [0.31, 0.62, 0.03], [0, 0, -2.6]),
+    matt(new CapsuleGeometry(0.075, 0.2, 8, 20), 0x2f62b5, [0.29, 0.58, 0.03], [0, 0, -0.5]),
     matt(ball(0.07), 0xe8b18c, [0.41, 0.8, 0.03]),
     matt(ball(0.07), 0xe8b18c, [-0.36, 0.3, 0.1]),
   ],
