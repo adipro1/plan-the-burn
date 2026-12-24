@@ -354,6 +354,17 @@ function Land({
   useEffect(() => {
     if (first) watch(stage);
   }, [first, stage]);
+  // The big hall takes a while to open, so it opens while the player still looks at the land.
+  const wantsHall = nextStep(company).kind === 'rocket' && screen === null && !busy;
+  useEffect(() => {
+    if (!wantsHall) return undefined;
+    const timer = setTimeout(() => {
+      const { company: now } = useAgency.getState();
+      if (now)
+        import('../rocket/openHall.ts').then(({ openHall }) => openHall(now)).catch(console.error);
+    }, 2500);
+    return () => clearTimeout(timer);
+  }, [wantsHall]);
   const inWorkshop = alert ? null : workshopNow(state);
   if ((screen === 'rocket' && !alert && !busy) || screen === 'chapter')
     return (

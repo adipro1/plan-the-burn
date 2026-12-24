@@ -2,11 +2,13 @@ import { useState } from 'react';
 import { BUILDINGS } from '../../data/company/buildings.ts';
 import { saleValue, sellBuilding, upgrade, winsOf } from '../../game/company/land.ts';
 import type { Building, BuildingKind, Level } from '../../game/company/state.ts';
+import { hangarOf } from '../../game/company/rocket/hangar.ts';
 import { doIt, open } from '../../state/agencyStore.ts';
 import { agencyText, buildingText } from '../../text/agency.ts';
 import { levelText as text } from '../../text/levels.ts';
 import { MainButton } from '../MainButton.tsx';
 import { million } from '../format.ts';
+import { rocketAction, rocketWords } from './rocketSteps.ts';
 import { bestOf, gains, type Growth, growthOf } from './growth.ts';
 import { Sheet, Small, useCompany } from './parts.tsx';
 
@@ -97,10 +99,27 @@ export function Standing({ building }: { building: Building }) {
           opens={level > 0}
         />
       )}
+      {kind === 'pad' && <OnPad />}
       {!works && !growth && <p className="mt-4 text-muted">{text.highest}</p>}
       {!works && growth && <Offer building={building} growth={growth} />}
       {!onlyHall && <Sell building={building} />}
     </Sheet>
+  );
+}
+
+/** A rocket that stands on the pad can fly right from here. */
+function OnPad() {
+  const company = useCompany();
+  const { rocket } = hangarOf(company);
+  if (rocket?.stage !== 'pad') return null;
+  const words = rocketWords({ kind: 'launch' }, company);
+  const go = rocketAction({ kind: 'launch' }, company);
+  if (!words || !go) return null;
+  return (
+    <div className="mt-4">
+      <p className="mb-3 font-bold">{words.text}</p>
+      <MainButton onClick={go}>{words.button}</MainButton>
+    </div>
   );
 }
 
