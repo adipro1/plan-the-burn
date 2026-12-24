@@ -182,7 +182,7 @@ export const rocketText = {
     good: (km: string) => `${km} up, and back on a parachute.`,
     job: 'High enough for this job.',
     crane: (weight: string, most: string) =>
-      `Empty it weighs ${weight}. The crane in the hall lifts ${most}.`,
+      `Empty it weighs ${weight}. The crane lifts ${most} until the hall is larger.`,
   },
   /** The change that the button makes, with what will be there afterwards. */
   fix: {

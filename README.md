@@ -41,6 +41,9 @@ python land/ground.py /tmp/land-previews public/land
 # The workshop room. The first file is a picture of the launch pad, seen through its window
 python land/workshop.py launch-pad.jpg public/land
 
+# The tall hall for own rockets, about ten minutes
+python land/rocket_hall.py public/land 2400 64
+
 # The close-up pictures of grass, meadow, gravel and asphalt
 python land/ground_tiles.py /tmp/land-previews public/land
 

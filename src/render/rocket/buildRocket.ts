@@ -215,7 +215,7 @@ function build(kit: RocketKit, design: RocketDesign, detail: Detail): RocketMode
     const scale = (squeeze * wide) / exit;
     // An engine may be a little shorter or longer than its model, but never look squashed.
     const long = hangs === undefined ? 1 : hangs / (height * scale);
-    const tall = scale * Math.min(1.12, Math.max(0.86, long));
+    const tall = scale * Math.min(1.12, Math.max(0.72, long));
     return { places, scale, tall, height: height * tall, exit: exit * scale };
   });
   // The plate that the engines hang from is a little thick.

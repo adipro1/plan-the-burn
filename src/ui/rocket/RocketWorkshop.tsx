@@ -167,12 +167,14 @@ function Table({ stage, hall }: { stage: LandStage; hall: RocketHall }) {
     return () => hall.tell({ onSeat: nothing, onPick: nothing });
   }, [hall]);
   useEffect(() => {
-    if (part === null) return undefined;
-    // Escape closes the part first, and only then leaves the hall.
+    // Escape closes the part first, lets go of the name second, and only then leaves the hall.
     const press = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
+      const field = event.target instanceof HTMLInputElement ? event.target : null;
+      if (part === null && !field) return;
       event.stopImmediatePropagation();
-      setPart(null);
+      if (part === null) field?.blur();
+      else setPart(null);
     };
     window.addEventListener('keydown', press, true);
     return () => window.removeEventListener('keydown', press, true);
@@ -501,6 +503,7 @@ function useBeside(
   part: PartName | null,
   plan: RocketPlan,
 ): void {
+  const size = plan.stages.map(({ tank }) => tank).join(' ');
   useLayoutEffect(() => {
     if (part === null) return undefined;
     const place = () => {
@@ -509,6 +512,7 @@ function useBeside(
       const name = room.current?.querySelector(`[data-part="${part}"] button`);
       const bar = room.current?.querySelector('.rk-bottom');
       if (!cards || !name || !bar) return;
+      cards.dataset['tank'] = size;
       const at = name.getBoundingClientRect();
       const lowest = bar.getBoundingClientRect().top / big - 12 - cards.offsetHeight;
       const wish = (at.top + at.height / 2) / big - cards.offsetHeight * 0.4;
@@ -525,7 +529,7 @@ function useBeside(
       clearTimeout(timer);
       window.removeEventListener('resize', place);
     };
-  }, [room, part, plan]);
+  }, [room, part, size]);
 }
 
 export default RocketWorkshop;

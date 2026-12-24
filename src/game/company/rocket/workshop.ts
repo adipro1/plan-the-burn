@@ -1,6 +1,7 @@
-import { BOOSTERS, ENGINES, NOSES, ROCKET_JOBS, WIDTHS } from '../../../data/company/rockets.ts';
+import { BOOSTERS, ENGINES, NOSES, WIDTHS } from '../../../data/company/rockets.ts';
 import type { Width } from '../../../data/company/rockets.ts';
 import type { RocketFlight } from '../../../sim/rocketAscent.ts';
+import { LEAST_LIFT } from '../../../sim/rocketAscent.ts';
 import { knows } from '../research.ts';
 import type { Company } from '../state.ts';
 import { problemsOf, rocketJobs, taskOf } from './agency.ts';
@@ -32,8 +33,16 @@ type Finding = Pick<RocketLook, 'flight' | 'problem' | 'possible'>;
 function find(company: Company, plan: RocketPlan, job: string | null): Finding {
   const problems = problemsOf(company, plan, job);
   const own = problems.find(({ problem }) => !AROUND.has(problem));
-  if (own) return { flight: null, problem: own, possible: false };
   const { payload, goal, height } = taskOf(company, job);
+  if (own) {
+    // Whoever cannot even leave the ground has no use for hearing about the engines.
+    const heavy =
+      own.problem === 'burns-too-long' && measureRocket(plan, payload).lift < LEAST_LIFT;
+    const problem = heavy
+      ? { problem: 'too-weak', change: 'more-engines-or-less-tank', stage: 0 }
+      : own;
+    return { flight: null, problem, possible: false };
+  }
   const { flight, advice } = previewRocket(plan, payload, goal);
   const low: RocketProblem | null =
     flight.highest < height ? { problem: 'too-low', change: 'longer-tank', stage: 0 } : null;
@@ -200,7 +209,3 @@ export function freshRocketName(names: readonly string[], used: ReadonlySet<stri
       if (!used.has(full)) return full;
     }
 }
-
-/** km that somebody pays for, for the mark on the way up. */
-export const wantedHeight = (job: string | null): number =>
-  (job === null ? undefined : ROCKET_JOBS[job]?.height) ?? 0;
