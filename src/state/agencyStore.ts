@@ -1,10 +1,12 @@
 import { create } from 'zustand';
 import { BUILDINGS } from '../data/company/buildings.ts';
 import { flyNext, nextFlight, play, startCompany } from '../game/company/company.ts';
+import { SKIPS } from '../data/company/skips.ts';
 import { act } from '../game/company/engine.ts';
 import type { Change } from '../game/company/engine.ts';
 import { answerTrouble, openCase, prepareFlight } from '../game/company/flightPlan.ts';
 import { writeSave } from '../game/company/save.ts';
+import { giveSkips, takeSkip } from '../game/company/skips.ts';
 import { isIdle, isWaiting, lessonOf } from '../game/company/guide.ts';
 import type {
   BuildingKind,
@@ -29,6 +31,7 @@ import {
 } from './slots.ts';
 
 export type Screen =
+  | 'journey'
   | 'jobs'
   | 'craft'
   | 'people'
@@ -39,10 +42,9 @@ export type Screen =
   | 'build'
   | 'extras'
   | 'wall';
-export type Speed = 4 | 12;
-/** Days a second on the way to the next thing that happens, and the most that are skipped. */
+export type Speed = 2 | 5;
+/** Days a second on the way to the next thing that happens. */
 const SKIP_SPEED = 45;
-const SKIP_MOST = 120;
 /**
  * Days that pass while nobody works and the player has something to do. Then the clock stops, so
  * that no agency gets poor without noticing. Whoever really wants to wait gets twice as long.
@@ -80,6 +82,8 @@ interface AgencyState {
   held: boolean;
   /** Time rushes to the next event, at the latest until this day. */
   skipTo: number | null;
+  /** The last skip is used up, and the player can watch an advertisement for more. */
+  advert: boolean;
   /** The clock has stopped, because nobody had anything to do. */
   idle: boolean;
   screen: Screen | null;
@@ -107,10 +111,11 @@ export const useAgency = create<AgencyState>()(() => ({
   game: 0,
   saving: 'ok',
   seen: 0,
-  speed: 4,
+  speed: 2,
   running: false,
   held: false,
   skipTo: null,
+  advert: false,
   idle: false,
   screen: null,
   plot: null,
@@ -342,10 +347,44 @@ export { isWaiting };
 export const runTime = (running: boolean, more: Partial<AgencyState> = {}): void =>
   useAgency.setState({ running, held: !running, skipTo: null, idle: false, ...more });
 
-/** Lets time rush until something happens. */
+let skippedFrom: number | null = null;
+
+/** Lets time rush until something happens. Without a skip left, an advertisement is offered. */
 export function skipAhead(): void {
+  const { company, skipTo } = useAgency.getState();
+  if (!company || skipTo !== null) return;
+  const taken = act(company, takeSkip());
+  if (!taken.ok) {
+    useAgency.setState({ advert: true, screen: null });
+    return;
+  }
+  skippedFrom = company.day;
+  useAgency.setState({ company: taken.company });
+  runTime(true, { skipTo: company.day + SKIPS.days, screen: null });
+}
+
+/** A skip that was over at once comes back. */
+useAgency.subscribe(({ skipTo, company }, before) => {
+  if (skipTo !== null || before.skipTo === null || skippedFrom === null) return;
+  const days = (company?.day ?? 0) - skippedFrom;
+  skippedFrom = null;
+  if (company && company.name === before.company?.name && days <= SKIPS.tooShort)
+    changeQuietly(giveSkips(1));
+});
+
+/** The advertisement is over. Only one that ran to its end is worth something. */
+export function endAdvert(watched: boolean): void {
+  useAgency.setState({ advert: false });
+  if (watched) changeQuietly(giveSkips(SKIPS.perAd));
+}
+
+/** A change that nobody has asked for with a click, so nothing has to answer. */
+function changeQuietly(change: Change): void {
   const { company } = useAgency.getState();
-  if (company) runTime(true, { skipTo: company.day + SKIP_MOST, screen: null });
+  const done = company && act(company, change);
+  if (!done?.ok) return;
+  useAgency.setState({ company: done.company });
+  save();
 }
 
 /** The next thing that stopped the clock and that the player has not closed yet. */
@@ -379,6 +418,7 @@ export function isRunning(state: AgencyState): boolean {
     !state.company.rescue &&
     state.screen === null &&
     state.placing === null &&
+    !state.advert &&
     !state.company.crew?.moment &&
     !state.company.crew?.told &&
     state.launchDay === null &&

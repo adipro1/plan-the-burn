@@ -2,7 +2,7 @@ import { missionText } from '../../text/agency.ts';
 import { sameDesign, saveDesign } from '../../game/company/design.ts';
 import type { Plan } from '../../game/company/design.ts';
 import type { Change } from '../../game/company/engine.ts';
-import { priceOf, supplierOf, SUPPLIERS } from '../../game/company/shop.ts';
+import { priceOf, supplierOf, daysOf } from '../../game/company/shop.ts';
 import type { Suppliers } from '../../game/company/shop.ts';
 import type { Company, Contract } from '../../game/company/state.ts';
 import { startCraft } from '../../game/company/workshop.ts';
@@ -40,8 +40,8 @@ export function priceOfPlan(company: Company, plan: Plan, suppliers: Suppliers) 
       continue;
     }
     const supplier = supplierOf(suppliers, spot);
-    total += priceOf(key, supplier);
-    days = Math.max(days, SUPPLIERS[supplier].days);
+    total += priceOf(key, supplier, company);
+    days = Math.max(days, daysOf(supplier, company));
   }
   return { total, stored, days };
 }

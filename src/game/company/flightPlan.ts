@@ -7,6 +7,7 @@ import type { Choice, Ending, Trouble } from '../../data/company/troubles.ts';
 import { roll } from './engine.ts';
 import type { Change } from './engine.ts';
 import { owns } from './extras.ts';
+import { perk } from './land.ts';
 import { strength } from './people.ts';
 import { checkGoals } from './records.ts';
 import { SUPPLIERS, itemInfo } from './shop.ts';
@@ -89,6 +90,7 @@ export function planFlight(company: Company, craft: Craft): FlightPlan {
     skill * HELP.crew +
     (tested && craft.tests.includes(tested) ? HELP.test : 0) +
     (owns(company, 'simulator') ? EFFECTS.simulator.chance : 0) +
+    (perk(company, 'control')?.chance ?? 0) +
     (company.reports.some((one) => one.cause === cause && one.solved === 'right')
       ? HELP.solved
       : 0);
@@ -168,6 +170,7 @@ const UNSOLVED = { rocket: 0.3, scare: 0.12 } as const;
 const helpFor = (company: Company, craft: Craft): number =>
   control(company) * HELP.crew +
   (owns(company, 'simulator') ? EFFECTS.simulator.chance : 0) +
+  (perk(company, 'control')?.chance ?? 0) +
   (craft.tests.length > 0 ? HELP.test : 0);
 /** Share of the good satellites that trouble on the way still spoils. */
 export function spoiledBy(company: Company, craft: Craft): number {

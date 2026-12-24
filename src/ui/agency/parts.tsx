@@ -18,6 +18,7 @@ export function useCompany() {
 
 export const SCREENS: Partial<Record<Step['kind'], Area>> = {
   build: 'build',
+  land: 'build',
   sign: 'jobs',
   'hire-builders': 'people',
   'hire-scientists': 'people',

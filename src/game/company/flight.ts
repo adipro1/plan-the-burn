@@ -1,4 +1,5 @@
 import { EFFECTS } from '../../data/company/extras.ts';
+import { SKIPS } from '../../data/company/skips.ts';
 import { FAULTS } from '../../data/company/faults.ts';
 import { findMission } from '../../data/company/missions.ts';
 import { PARTS } from '../../data/company/parts.ts';
@@ -10,6 +11,7 @@ import type { Change, Handlers } from './engine.ts';
 import { owns } from './extras.ts';
 import { addFame } from './fame.ts';
 import { IDLE, crewChoice, endOf, planFlight } from './flightPlan.ts';
+import { earnSkips } from './skips.ts';
 import { controlRoom, levelOf } from './land.ts';
 import { checkMoney, relieve } from './money.ts';
 import { learn } from './people.ts';
@@ -152,6 +154,7 @@ function land(company: Company, craft: Craft, plan: FlightPlan, answer: string):
   if (untested) addFame(company, UNTESTED_FAME);
   if (owns(company, 'lookout')) book(company, 'extras', EFFECTS.lookout.tickets);
   learn(company, outcome);
+  earnSkips(company, SKIPS.perFlight);
   const items = company.stock.filter((item) => item.craft === craft.id);
   const scrap = items.length > 0 && items.every(({ supplier }) => supplier === 'surplus');
   company.stock = company.stock.filter((item) => item.craft !== craft.id);

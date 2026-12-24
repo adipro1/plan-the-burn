@@ -12,7 +12,7 @@ import { book, newId, roll, schedule, tell } from './engine.ts';
 import type { Change, Handlers, Refusal } from './engine.ts';
 import { owns } from './extras.ts';
 import { savedMore, spoiledBy } from './flightPlan.ts';
-import { levelOf } from './land.ts';
+import { benches, levelOf, perk } from './land.ts';
 import { careful, strength } from './people.ts';
 import { scientistsBusy } from './research.ts';
 import { buy, cannotBuy, cents, priceOf, supplierOf, SUPPLIERS } from './shop.ts';
@@ -117,7 +117,10 @@ export function startCraft(
       .map(({ key }) => cannotBuy(company, key))
       .find((reason) => reason !== null);
     if (closed) return closed;
-    const price = missing.reduce((sum, { key, supplier }) => sum + priceOf(key, supplier), 0);
+    const price = missing.reduce(
+      (sum, { key, supplier }) => sum + priceOf(key, supplier, company),
+      0,
+    );
     const lent = clientLends(company, contractId, price, 'parts');
     if (lent === null) return 'not-enough-money';
     borrow(company, contractId, lent);
@@ -217,7 +220,7 @@ function beginAssembly(company: Company): void {
   const ready = company.crafts
     .filter((c) => c.stage === 'parts' && hasAllParts(company, c))
     .toSorted((a, b) => sooner(dueOf(company, a), dueOf(company, b)));
-  const places = levelOf(company, 'hall') === 0 ? 0 : Math.max(1, hallCount(company));
+  const places = benches(company);
   const busy = company.crafts.filter((craft) => craft.stage === 'assembly').length;
   const free = Math.max(0, places - busy);
   for (const craft of ready.slice(0, free)) {
@@ -233,10 +236,6 @@ function beginAssembly(company: Company): void {
     schedule(company, company.day + 1, 'hall-check');
 }
 
-/** Each hall has room for one craft at a time. */
-const hallCount = (company: Company) =>
-  company.buildings.filter((building) => building.kind === 'hall' && building.level > 0).length;
-
 /** Whole days that the team needs for a craft if it starts now. */
 export function assemblyDays(company: Company, craft: Craft): number {
   const design = findDesign(company, craft.design);
@@ -248,7 +247,10 @@ export function buildDays(company: Company, design: Plan): number {
   const flown = company.designs.some((one) => one.flown > 0 && sameDesign(one, design));
   const work = (BODIES[design.body]?.work ?? 0) + Object.keys(design.parts).length * DAYS_PER_PART;
   const news = flown ? 0 : DAYS_NEW_DESIGN;
-  return Math.ceil(work / pace(company, 'assembly') + news / pace(company, 'engineering'));
+  const bench = perk(company, 'hall')?.pace ?? 1;
+  return Math.ceil(
+    work / (pace(company, 'assembly') * bench) + news / pace(company, 'engineering'),
+  );
 }
 
 /**
@@ -262,7 +264,7 @@ export function readyDay(
   deadline: number | null,
 ): number {
   const { day, crafts } = company;
-  const halls = Array.from({ length: Math.max(1, hallCount(company)) }, () => day);
+  const halls = Array.from({ length: Math.max(1, benches(company)) }, () => day);
   const inHall = crafts.filter(({ stage }) => stage === 'assembly');
   inHall.forEach(({ until }, i) => (halls[i % halls.length] = Math.max(day, until ?? day)));
   let queue = [
@@ -308,7 +310,13 @@ export function testOffer(
     return 'nothing-to-fire';
   const worth = items.reduce((sum, item) => sum + item.paid, 0);
   const owned = levelOf(company, 'tests');
-  if (owned >= level) return { price: cents(worth * TEST_PRICE), days, rented: false };
+  const better = perk(company, 'tests');
+  if (better && owned >= level)
+    return {
+      price: cents(worth * TEST_PRICE * better.price),
+      days: Math.ceil(days * better.days),
+      rented: false,
+    };
   // Another company has a shaking table to rent. The bigger machines have to be your own.
   if (test !== 'shaking') return 'test-centre-too-small';
   return { price: cents(worth * RENTED.price), days: days + RENTED.moreDays, rented: true };

@@ -7,6 +7,7 @@ import type { Supplier } from '../../game/company/state.ts';
 import { partText, supplierText } from '../../text/agency.ts';
 import { workshopExtra } from '../../text/screens.ts';
 import { workshopText as text } from '../../text/workshop.ts';
+import { useCompany } from '../agency/parts.tsx';
 import { kg, million } from '../format.ts';
 import { Sign } from './pieces.tsx';
 
@@ -87,6 +88,7 @@ export function Tray({
     list.current?.scrollBy({ left: side * list.current.clientWidth * 0.7, behavior: 'smooth' });
   const hint = (choice: Choice | null) =>
     stage.workshop.hint(choice?.key ?? null, choice?.spot ?? null);
+  const company = useCompany();
   return (
     <div className="ws-tray">
       {turns && (
@@ -111,7 +113,7 @@ export function Tray({
           const on = fitted(choice);
           const maker = on ? makerOf(spot) : 'standard';
           const other = maker === 'standard' ? null : maker;
-          const [weight, price] = [kg(weightOf(key)), million(priceOf(key, maker))];
+          const [weight, price] = [kg(weightOf(key)), million(priceOf(key, maker, company))];
           const picture = stage.workshop.pictures.get(key);
           return (
             <li key={key}>

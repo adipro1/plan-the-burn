@@ -22,7 +22,7 @@ import type { BuildingKind } from '../../game/company/state.ts';
 import { EVERYTHING, LifeView, NOTHING, PARTY } from './Life.ts';
 import { viewOfAll } from './Placing.ts';
 import { Screen } from './Screen.ts';
-import type { PlotView } from './Site.ts';
+import type { PlotView, SaleView } from './Site.ts';
 import { World } from './World.ts';
 import { exposureAt, sunAt } from './light.ts';
 import { Workshop } from '../workshop/Workshop.ts';
@@ -97,6 +97,11 @@ export class LandStage {
   readonly workshop = new Workshop();
   /** Whether the player wants to be in the workshop. The picture follows with a short fade. */
   inWorkshop = false;
+  /** The neighbour's land that is, or will be, for sale. Null when nothing is shown. */
+  showSale(_sale: SaleView | null): void {
+    // The land has no signs yet.
+  }
+
   goToWorkshop(on: boolean): void {
     this.inWorkshop = on;
   }

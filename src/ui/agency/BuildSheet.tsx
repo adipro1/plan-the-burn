@@ -3,7 +3,7 @@ import { BUILDINGS, OPENS } from '../../data/company/buildings.ts';
 import { LAST_CHAPTER } from '../../data/company/technologies.ts';
 import {
   buyPlot,
-  nextPlotPrice,
+  landForSale,
   placeBuilding,
   saleValue,
   sellBuilding,
@@ -34,7 +34,7 @@ export function BuildSheet({ visit }: { visit: (plot: number) => void }) {
   const rank = (kind: BuildingKind) =>
     kind === suggested ? 0 : company.buildings.some((one) => one.kind === kind) ? 2 : 1;
   const kinds = KINDS.toSorted((x, y) => rank(x) - rank(y));
-  const price = nextPlotPrice(company);
+  const price = landForSale(company)[0]?.price ?? null;
   const place = (kind: BuildingKind) => {
     if (plot !== null) {
       if (doIt(placeBuilding(kind, plot))) open(null);

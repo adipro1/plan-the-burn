@@ -41,6 +41,7 @@ import {
 } from '../src/game/company/guide.ts';
 import {
   buyPlot,
+  ownPlots,
   officeRoom,
   placeBuilding,
   sellBuilding,
@@ -148,8 +149,10 @@ function whatTheGameSays(company: Company, dice: () => number): Change | null {
     return setTeamSize(team, company.teams[team].size + 1);
   };
   switch (step.kind) {
+    case 'land':
+      return buyPlot();
     case 'build': {
-      const free = Array.from({ length: company.plots }, (_, plot) => plot).find(
+      const free = ownPlots(company).find(
         (plot) => !company.buildings.some((one) => one.plot === plot),
       );
       return free === undefined ? buyPlot() : placeBuilding(step.building, free);

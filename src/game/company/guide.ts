@@ -1,7 +1,7 @@
 import { LEADERS } from '../../data/company/leaders.ts';
 import { FIRST_MISSION, findMission } from '../../data/company/missions.ts';
 import { openOffers, progress } from './contracts.ts';
-import { levelOf, officeRoom } from './land.ts';
+import { landForSale, levelOf, officeRoom } from './land.ts';
 import { POOR } from './money.ts';
 import { headcount, hireLeader, people, setTeamSize } from './people.ts';
 import { knows, runningProjects } from './research.ts';
@@ -13,6 +13,8 @@ export type Step =
   | { readonly kind: 'build'; readonly building: BuildingKind }
   | { readonly kind: 'wait'; readonly why: 'works' | 'parts' | 'assembly' | 'test' | 'rocket' }
   | { readonly kind: 'sign' | 'hire-builders' | 'hire-scientists' | 'research' | 'free' }
+  /** There is no room for the building, but a neighbour would sell now. */
+  | { readonly kind: 'land'; readonly building: BuildingKind }
   | { readonly kind: 'design'; readonly contract: number }
   | { readonly kind: 'finish'; readonly craft: number };
 
@@ -111,9 +113,16 @@ export function nextStep(company: Company): Step {
   if (job && !craftAt(company, 'parts', 'assembly', 'testing'))
     return { kind: 'design', contract: job.id };
   if (poor && !signed && openOffers(company).length > 0) return { kind: 'sign' };
-  if (!poor && !has(company, 'office')) return { kind: 'build', building: 'office' };
-  if (!poor && company.reports.length > 1 && !has(company, 'lab'))
-    return { kind: 'build', building: 'lab' };
+  const wanted = has(company, 'office')
+    ? company.reports.length > 1 && !has(company, 'lab')
+      ? 'lab'
+      : null
+    : 'office';
+  if (!poor && wanted) {
+    if (company.buildings.length < company.plots) return { kind: 'build', building: wanted };
+    const [offer] = landForSale(company);
+    if (offer?.ready && company.money >= offer.price) return { kind: 'land', building: wanted };
+  }
   if (!poor && levelOf(company, 'lab') > 0 && wantsResearch(company)) {
     if (people(company, 'research') < 3) return { kind: 'hire-scientists' };
     if (runningProjects(company).length === 0) return { kind: 'research' };

@@ -3,6 +3,7 @@ import { TROUBLES } from '../../data/company/troubles.ts';
 import { EFFECTS } from '../../data/company/extras.ts';
 import { owns } from '../../game/company/extras.ts';
 import { IDLE } from '../../game/company/flightPlan.ts';
+import { perk } from '../../game/company/land.ts';
 import type { FlightPlan, Supplier } from '../../game/company/state.ts';
 import type { LandStage } from '../../render/land/LandStage.ts';
 import { useAgency } from '../../state/agencyStore.ts';
@@ -68,7 +69,10 @@ function Question({ plan, onAnswer }: { plan: FlightPlan; onAnswer: (key: string
   const company = useCompany();
   const who = speaker(company);
   const words = troubleText(plan.trouble ?? '');
-  const time = TIME + (owns(company, 'simulator') ? EFFECTS.simulator.seconds : 0);
+  const time =
+    TIME +
+    (owns(company, 'simulator') ? EFFECTS.simulator.seconds : 0) +
+    (perk(company, 'control')?.seconds ?? 0);
   const sign = plan.sign === undefined ? undefined : words?.signs[plan.sign];
   const ring = useRef<SVGCircleElement>(null);
   const seconds = useRef<HTMLSpanElement>(null);

@@ -15,6 +15,7 @@ import { book, cancel, newId, roll, schedule, tell, tenth } from './engine.ts';
 import type { Change, Handlers, Refusal } from './engine.ts';
 import { owns } from './extras.ts';
 import { addFame, fame } from './fame.ts';
+import { perk } from './land.ts';
 import { checkMoney, relieve } from './money.ts';
 import { run } from './records.ts';
 import { knows } from './research.ts';
@@ -492,6 +493,7 @@ export const trust = (company: Company): number =>
   Math.max(
     LEAST_TRUST,
     fame(company) *
+      (perk(company, 'office')?.pay ?? 1) *
       LOST_TRUST **
         Math.max(
           0,

@@ -3,7 +3,7 @@ import { HOME } from '../../data/land.ts';
 import { areasOf, lessonOf, nextStep } from '../../game/company/guide.ts';
 import { restOf } from '../../game/company/contracts.ts';
 import { fixedCosts, moneyLasts, rescueOptions } from '../../game/company/money.ts';
-import { placeBuilding } from '../../game/company/land.ts';
+import { ownPlots, placeBuilding } from '../../game/company/land.ts';
 import type { BuildingKind, Company } from '../../game/company/state.ts';
 import { LandStage } from '../../render/land/LandStage.ts';
 import type { PlotView } from '../../render/land/Site.ts';
@@ -201,13 +201,14 @@ function goTo(stage: LandStage, place: Place): void {
 function usePlots(company: Company | null): readonly PlotView[] {
   // The picture changes only when a building does, not every day.
   const now = JSON.stringify(
-    Array.from({ length: company?.plots ?? 0 }, (_, plot): PlotView => {
+    (company ? ownPlots(company) : []).map((plot): PlotView => {
       const building = company?.buildings.find((one) => one.plot === plot);
       return {
         plot,
         kind: building?.kind ?? null,
         level: building?.level ?? 0,
         stage: company ? siteStage(company, plot) : 0,
+        larger: building?.works != null && building.level > 0,
       };
     }),
   );
@@ -370,7 +371,7 @@ function Screens({ screen, stage }: { screen: Screen; stage: LandStage }) {
   }
 }
 
-const SPEEDS: readonly Speed[] = [4, 12];
+const SPEEDS: readonly Speed[] = [2, 5];
 
 /** The agency and its money on the left, the calendar on the right. They stay all the time. */
 function Hud({ company }: { company: Company }) {

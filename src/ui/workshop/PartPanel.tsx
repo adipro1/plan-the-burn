@@ -2,7 +2,7 @@ import { BODIES } from '../../data/company/bodies.ts';
 import { PARTS } from '../../data/company/parts.ts';
 import { usable } from '../../game/company/design.ts';
 import { playText } from '../../text/play.ts';
-import { priceOf, supplierOf, SUPPLIERS } from '../../game/company/shop.ts';
+import { daysOf, priceOf, supplierOf, SUPPLIERS } from '../../game/company/shop.ts';
 import type { Draft, Supplier } from '../../game/company/state.ts';
 import { partText, supplierText } from '../../text/agency.ts';
 import { adviceText } from '../../text/jobs.ts';
@@ -72,7 +72,7 @@ export function PartPanel({
           <fieldset className="ws-suppliers">
             <legend>{text.from}</legend>
             {(Object.keys(SUPPLIERS) as Supplier[]).map((supplier) => {
-              const { days, faults } = SUPPLIERS[supplier];
+              const { faults } = SUPPLIERS[supplier];
               return (
                 <label key={supplier} data-supplier={supplier}>
                   <input
@@ -87,8 +87,8 @@ export function PartPanel({
                       {workshopText.risk(faults)}
                     </small>
                   </span>
-                  <span>{workshopText.days(days)}</span>
-                  <b>{price(priceOf(key, supplier))}</b>
+                  <span>{workshopText.days(daysOf(supplier, company))}</span>
+                  <b>{price(priceOf(key, supplier, company))}</b>
                 </label>
               );
             })}

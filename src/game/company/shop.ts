@@ -3,7 +3,7 @@ import { PARTS } from '../../data/company/parts.ts';
 import type { Item } from '../../data/company/parts.ts';
 import { book, newId, roll, schedule, tell } from './engine.ts';
 import type { Change, Handlers, Refusal } from './engine.ts';
-import { warehouseRoom } from './land.ts';
+import { perk, warehouseRoom } from './land.ts';
 import { relieve } from './money.ts';
 import { knows } from './research.ts';
 import type { Company, StockItem, Supplier } from './state.ts';
@@ -37,9 +37,17 @@ export const RESALE = 0.6;
 /** A part or a body, whichever has this key. */
 export const itemInfo = (key: string): Item | undefined => PARTS[key] ?? BODIES[key];
 
-/** What a part costs from a supplier, M. */
-export const priceOf = (key: string, supplier: Supplier): number =>
-  cents((itemInfo(key)?.price ?? 0) * SUPPLIERS[supplier].price);
+/** What a part costs from a supplier, M. An agency with a warehouse buys in bulk and pays less. */
+export const priceOf = (key: string, supplier: Supplier, buyer?: Company): number =>
+  cents(
+    (itemInfo(key)?.price ?? 0) *
+      SUPPLIERS[supplier].price *
+      ((buyer && perk(buyer, 'warehouse')?.parts) ?? 1),
+  );
+
+/** Days from an order to the delivery. A larger warehouse has its own lorries. */
+export const daysOf = (supplier: Supplier, buyer: Company): number =>
+  Math.ceil(SUPPLIERS[supplier].days * (perk(buyer, 'warehouse')?.days ?? 1));
 
 /** One supplier for everything, or one for each spot of a design and for its `body`. */
 export type Suppliers = Supplier | Readonly<Partial<Record<string, Supplier>>>;
@@ -61,7 +69,7 @@ export function order(part: string, supplier: Supplier): Change {
     const why = cannotBuy(company, part);
     if (why) return why;
     if (storeUsed(company) >= storeRoom(company)) return 'store-full';
-    if (company.money < priceOf(part, supplier)) return 'not-enough-money';
+    if (company.money < priceOf(part, supplier, company)) return 'not-enough-money';
     buy(company, part, supplier, null);
     return null;
   };
@@ -81,8 +89,8 @@ export function buy(
   supplier: Supplier,
   craft: number | null,
 ): StockItem {
-  const paid = priceOf(part, supplier);
-  const arrives = company.day + SUPPLIERS[supplier].days;
+  const paid = priceOf(part, supplier, company);
+  const arrives = company.day + daysOf(supplier, company);
   const item = { id: newId(company), part, supplier, paid, arrives, delivered: false, craft };
   company.stock.push(item);
   book(company, 'parts', -paid);

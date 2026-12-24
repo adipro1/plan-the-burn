@@ -6,7 +6,7 @@ import { damages, progress } from '../../game/company/contracts.ts';
 import { IDLE } from '../../game/company/flightPlan.ts';
 import { INSURANCE } from '../../game/company/flight.ts';
 import { openJobs } from '../../game/company/guide.ts';
-import { levelOf } from '../../game/company/land.ts';
+import { levelOf, ownPlots } from '../../game/company/land.ts';
 import { people } from '../../game/company/people.ts';
 import type { Company, FlightReport } from '../../game/company/state.ts';
 import { TESTS } from '../../game/company/workshop.ts';
@@ -48,7 +48,7 @@ function cureOf(company: Company, stage: LandStage, cause: string | undefined): 
         stage.visit(centre.plot);
       },
     };
-  const free = Array.from({ length: company.plots }, (_, plot) => plot).some(
+  const free = ownPlots(company).some(
     (plot) => !company.buildings.some((one) => one.plot === plot),
   );
   return free ? { name: cures.build, go: () => open(null, { placing: 'tests' }) } : null;

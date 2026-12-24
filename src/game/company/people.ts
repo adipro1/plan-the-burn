@@ -4,7 +4,7 @@ import { LEADERS, TRAITS } from '../../data/company/leaders.ts';
 import type { Effects, LeaderInfo } from '../../data/company/leaders.ts';
 import { book, roll, schedule, tell } from './engine.ts';
 import type { Change, Handlers, Refusal } from './engine.ts';
-import { levelOf, officeRoom } from './land.ts';
+import { levelOf, officeRoom, perk } from './land.ts';
 import type { Company, Outcome, TeamName } from './state.ts';
 import { workload } from './workshop.ts';
 
@@ -172,7 +172,8 @@ function weeklyStrain(company: Company, team: TeamName): number {
   if (heads === 0) return -1;
   const load = workload(company, team) / heads;
   const coffee = owns(company, 'coffee') ? EFFECTS.coffee.strain : 1;
-  if (load > 1) return 0.1 * Math.min(2, load - 1) * traitEffect(company, team, 'strain') * coffee;
+  const calm = coffee * (perk(company, 'office')?.strain ?? 1);
+  if (load > 1) return 0.1 * Math.min(2, load - 1) * traitEffect(company, team, 'strain') * calm;
   // A busy team recovers half as fast as one with nothing to do.
   return -0.08 * (1 - load / 2);
 }

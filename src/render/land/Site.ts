@@ -28,6 +28,14 @@ export interface PlotView {
   readonly kind: BuildingKind | null;
   readonly level: number;
   readonly stage: number;
+  /** The builders make a finished building larger. */
+  readonly larger?: boolean;
+}
+
+/** The plot that the next neighbour could sell. `ready` once they would. */
+export interface SaleView {
+  readonly plot: number;
+  readonly ready: boolean;
 }
 
 /** So far off that nobody sees it, m. */

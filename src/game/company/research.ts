@@ -2,7 +2,7 @@ import { LAST_CHAPTER, TECHNOLOGIES } from '../../data/company/technologies.ts';
 import type { Technology } from '../../data/company/technologies.ts';
 import { cancel, schedule, tell } from './engine.ts';
 import type { Change, Handlers, Refusal } from './engine.ts';
-import { labRoom } from './land.ts';
+import { labRoom, perk } from './land.ts';
 import { people, strength } from './people.ts';
 import type { Company, ResearchProject } from './state.ts';
 
@@ -114,7 +114,8 @@ export function useData(company: Company, mission: string, share = 1): void {
 
 /** The team shares its time evenly between the running projects. */
 function dailyWork(company: Company, projects: number): number {
-  return (DAILY_WORK * strength(company, 'research')) / projects;
+  const lab = perk(company, 'lab')?.pace ?? 1;
+  return (DAILY_WORK * strength(company, 'research') * lab) / projects;
 }
 
 function finish(company: Company, project: ResearchProject): void {

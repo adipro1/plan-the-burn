@@ -160,6 +160,12 @@ export function stepText(step: Step): { text: string; about?: string; button: st
       const [text, about] = why[step.building] ?? ['', ''];
       return { text, about, button: 'See the buildings' };
     }
+    case 'land':
+      return {
+        text: 'Your land is full',
+        about: 'A neighbour would sell you theirs now.',
+        button: 'See the offer',
+      };
     case 'wait':
       return { text: waits[step.why], button: null };
     case 'sign':
@@ -250,7 +256,7 @@ export const agencyText = {
     month: (amount: string) => `${amount} a month`,
     day: (day: number) => `Day ${String(day + 1)}`,
     pause: 'Pause',
-    speeds: { 4: 'Normal speed', 12: 'Fast' },
+    speeds: { 2: 'Normal speed', 5: 'Fast' },
     settings: 'Settings',
     menu: 'Your agency',
   },

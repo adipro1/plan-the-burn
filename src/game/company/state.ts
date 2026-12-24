@@ -314,7 +314,7 @@ export interface Company {
   money: number;
   /** All bookings of the last 24 months, oldest first. */
   bookings: Booking[];
-  /** Plots that belong to the player. */
+  /** How many plots belong to the player. `ownPlots` says which. */
   plots: number;
   buildings: Building[];
   teams: Record<TeamName, Team>;
@@ -344,4 +344,6 @@ export interface Company {
   drafts?: Record<string, Draft>;
   /** Missing in saves from before the crew had opinions. Read it with `crewOf`. */
   crew?: CrewState;
+  /** Time skips that are left. Older saves have none, which means all of them. */
+  skips?: number;
 }

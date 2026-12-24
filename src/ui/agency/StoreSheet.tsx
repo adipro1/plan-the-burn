@@ -52,7 +52,7 @@ export function StoreSheet() {
                 <p className="text-sm text-muted">{partText(key).text}</p>
               </div>
               <Small onClick={() => doIt(order(key, 'standard'))}>
-                {`${text.order}, ${million(priceOf(key, 'standard'))}`}
+                {`${text.order}, ${million(priceOf(key, 'standard', company))}`}
               </Small>
             </div>
           </Row>
