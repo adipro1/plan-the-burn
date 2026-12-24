@@ -40,6 +40,12 @@ function worthOf(company: Company, option: RescueOption): number {
     // One badly paid job brings enough for a new start and takes nothing away.
     case 'contract':
       return 100;
+    case 'aunt':
+      return 90;
+    case 'bet':
+      return 80;
+    case 'early':
+      return 70;
     case 'sell': {
       const building = company.buildings.find(({ id }) => id === option.building);
       if (!building || isOnlyHall(company, building)) return -100;

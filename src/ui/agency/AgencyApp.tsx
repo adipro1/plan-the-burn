@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { HOME } from '../../data/land.ts';
 import { areasOf, lessonOf, nextStep } from '../../game/company/guide.ts';
+import { restOf } from '../../game/company/contracts.ts';
+import { fixedCosts, moneyLasts, rescueOptions } from '../../game/company/money.ts';
 import { placeBuilding } from '../../game/company/land.ts';
 import type { BuildingKind, Company } from '../../game/company/state.ts';
 import { LandStage } from '../../render/land/LandStage.ts';
@@ -30,6 +32,7 @@ import {
   stepText,
 } from '../../text/agency.ts';
 import { NEW_NAME, landText as text } from '../../text/land.ts';
+import { shortText } from '../../text/money.ts';
 import { MainButton, SideButton } from '../MainButton.tsx';
 import { date, million } from '../format.ts';
 import { tell, watch } from '../flight/film.ts';
@@ -534,6 +537,8 @@ function Next({ company, stage }: { company: Company; stage: LandStage }) {
   const { text: line, about } = stepText(step);
   const news = company.notices.findLast((one) => NEWS.includes(one.kind));
   const craft = company.crafts.find((one) => one.stage !== 'gone' && one.until !== null);
+  const idle = useAgency((s) => s.idle);
+  const lasts = moneyLasts(company);
   if (placing) return <Placing kind={placing} />;
   // A job that is not yet on its way to the rocket and has little time left.
   const late = company.contracts.find(
@@ -567,15 +572,47 @@ function Next({ company, stage }: { company: Company; stage: LandStage }) {
       {step.kind === 'wait' && craft?.until != null && (
         <WorkBar name={`${String(craft.id)} ${craft.stage}`} left={craft.until - company.day} />
       )}
+      {idle && <p className="mt-3 text-danger">{shortText.idle(million(fixedCosts(company)))}</p>}
+      {!idle && lasts !== null && <Short company={company} days={lasts} />}
       {late && (
         <p className="mt-3 text-danger">
           {agencyText.jobs.due(jobName(late), (late.deadline ?? 0) - company.day)}
         </p>
       )}
-      {!late && news && news.day > company.day - 10 && step.kind !== 'sign' && (
-        <p className="mt-3 text-muted">{noticeText(news).title}</p>
-      )}
+      {!late &&
+        !idle &&
+        lasts === null &&
+        news &&
+        news.day > company.day - 10 &&
+        step.kind !== 'sign' && <p className="mt-3 text-muted">{noticeText(news).title}</p>}
     </section>
+  );
+}
+
+/** Toni does the sums before the bank does, and knows what would help. */
+function Short({ company, days }: { company: Company; days: number }) {
+  // The satellite that is nearest to its pay.
+  const job = ['waiting', 'ready', 'testing', 'assembly', 'parts']
+    .flatMap((stage) => company.crafts.filter((craft) => craft.stage === stage))
+    .flatMap((craft) => company.contracts.filter(({ id }) => id === craft.contract))[0];
+  const signed = company.contracts.some(({ stage }) => stage === 'signed');
+  const help = rescueOptions(company).length > 0;
+  return (
+    <div className="mt-3">
+      <p className="text-foil">{shortText.lasts(days)}</p>
+      {job ? (
+        <p className="text-muted">
+          {shortText.brings(jobName(job), million(restOf(company, job)))}
+        </p>
+      ) : signed ? null : (
+        <p className="text-muted">{shortText.sign}</p>
+      )}
+      {help && (
+        <button type="button" className="mt-1 text-sky underline" onClick={() => open('money')}>
+          {shortText.rescue}
+        </button>
+      )}
+    </div>
   );
 }
 

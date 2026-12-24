@@ -2,9 +2,10 @@ import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { type Area, areasOf } from '../../game/company/guide.ts';
 import type { Step } from '../../game/company/guide.ts';
-import { open, runTime, useAgency } from '../../state/agencyStore.ts';
+import { open, runTime, skipAhead, useAgency } from '../../state/agencyStore.ts';
 import { agencyText as text, refusalText, stepText } from '../../text/agency.ts';
-import { MainButton } from '../MainButton.tsx';
+import { shortText } from '../../text/money.ts';
+import { MainButton, SideButton } from '../MainButton.tsx';
 import { Scrolls } from '../workshop/pieces.tsx';
 import { Icon, type IconName } from './Icon.tsx';
 
@@ -43,7 +44,12 @@ export function FollowButton({ step }: { step: Step }) {
         {stepText(step).button}
       </MainButton>
     );
-  return running ? null : <MainButton onClick={() => runTime(true)}>{text.run}</MainButton>;
+  return (
+    <>
+      {!running && <MainButton onClick={() => runTime(true)}>{text.run}</MainButton>}
+      <SideButton onClick={skipAhead}>{shortText.skip}</SideButton>
+    </>
+  );
 }
 
 /** A screen of the agency on the right side, beside the land. */

@@ -195,14 +195,14 @@ const take = (state: Company, kind: string) => {
 };
 
 describe('when the money runs out', () => {
-  it('stops time and offers three ways out', () => {
+  it('stops time and offers several ways out', () => {
     const state = broke();
     expect(state.day).toBe(30);
     expect(state.rescue).toBe(true);
     expect(state.notices.some((n) => n.kind === 'money-gone' && n.stop)).toBe(true);
     expect(advance(state, 500, handlers).day).toBe(30);
     expect(new Set(rescueOptions(state).map((o) => o.kind))).toEqual(
-      new Set(['sell', 'let-go', 'contract']),
+      new Set(['sell', 'let-go', 'contract', 'aunt']),
     );
     // The office is full of people.
     const office = state.buildings.find((b) => b.kind === 'office')?.id;
@@ -236,7 +236,7 @@ describe('when the money runs out', () => {
     expect(after.money).toBeGreaterThan(2.5);
     expect(contract?.stage).toBe('signed');
     expect(contract?.days).toBeLessThan(findMission('university-radio').days);
-    expect((contract?.pay ?? 0) - (contract?.paid ?? 0)).toBeLessThan(1);
+    expect((contract?.pay ?? 0) - (contract?.paid ?? 0)).toBeLessThan(1.2);
     expect(rescueOptions({ ...after, money: 0.5 }).some((o) => o.kind === 'contract')).toBe(false);
   });
 

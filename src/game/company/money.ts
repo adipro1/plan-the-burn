@@ -1,11 +1,21 @@
 import { BUILDINGS } from '../../data/company/buildings.ts';
+import { BETS } from '../../data/company/bets.ts';
 import { START_MONEY } from '../../data/company/missions.ts';
-import { rescueContractOpen, takeRescueContract } from './contracts.ts';
+import {
+  borrow,
+  MOST_CONTRACTS,
+  ordinaryContracts,
+  rescueContractOpen,
+  restOf,
+  takeBet,
+  takeRescueContract,
+} from './contracts.ts';
 import { book, clone, schedule, tell } from './engine.ts';
 import type { Change, Handlers } from './engine.ts';
+import { crewOf } from './fame.ts';
 import { inUse, saleValue, sellBuilding, upkeep } from './land.ts';
 import { salaries } from './people.ts';
-import { researchCosts } from './research.ts';
+import { knows, researchCosts } from './research.ts';
 import type { Company, Satellite, TeamName } from './state.ts';
 
 const MONTH = 30;
@@ -17,6 +27,14 @@ const KEPT_MONTHS = 24;
 export const POOR = 2.2;
 /** What a rescue contract leaves in the bank: one small satellite and the months it takes. */
 const FRESH_START = 3.5;
+/** What Toni's aunt puts into the bank after the debt is paid. */
+const AUNT = 2;
+/** Share of a bet's pay that comes at once, for an agency that has no choice. */
+const DARE = 0.4;
+/** Share of what a client still owes that comes at once, and what is lost for it. */
+const EARLY = { share: 0.5, costs: 0.1 } as const;
+/** M that something has to leave in the bank to be a way out at all. */
+const ENOUGH = 0.5;
 
 export const startMoney = START_MONEY;
 
@@ -34,6 +52,25 @@ export const monthlyIncome = (company: Company): number =>
   company.satellites
     .filter((satellite) => satellite.until > company.day)
     .reduce((sum, satellite) => sum + satellite.income, 0);
+
+/** With money for fewer days than this, somebody should say so. */
+export const SHORT = 120;
+/** M for the launch of a satellite that is being made. */
+const NEXT_LAUNCH = 1;
+
+/**
+ * Days until the bank is empty if nothing new comes in, with the launches of the satellites that
+ * are being made. Null if that is far away.
+ */
+export function moneyLasts(company: Company): number | null {
+  const monthly = fixedCosts(company) - monthlyIncome(company);
+  const making = company.crafts.filter(({ stage }) =>
+    ['parts', 'assembly', 'ready', 'testing'].includes(stage),
+  ).length;
+  if (monthly <= 0) return null;
+  const days = Math.floor(((company.money - making * NEXT_LAUNCH) / monthly) * MONTH);
+  return days < SHORT ? Math.max(0, days) : null;
+}
 
 export interface MonthEnd {
   readonly day: number;
@@ -100,11 +137,22 @@ export type RescueOption =
       readonly people: number;
       readonly saves: number;
     }
-  | { readonly kind: 'contract'; readonly gain: number };
+  | { readonly kind: 'contract'; readonly gain: number }
+  /** Toni's aunt lends it, and gets a part of every pay until she has it back. */
+  | { readonly kind: 'aunt'; readonly gain: number }
+  /** A crazy client pays a part of a bet at once. */
+  | { readonly kind: 'bet'; readonly gain: number; readonly mission: string }
+  /** A client pays a part of a signed job now and less in the end. */
+  | {
+      readonly kind: 'early';
+      readonly gain: number;
+      readonly contract: number;
+      readonly costs: number;
+    };
 
 /**
- * The ways out when money is gone or nearly gone. There is always at least one: a second rescue
- * contract while one is still open is the last resort, when nothing can be sold or saved.
+ * The ways out when money is gone or nearly gone. There is always one that takes nothing away: a
+ * second rush job while one is still open, if nobody else can help.
  */
 export function rescueOptions(company: Company): RescueOption[] {
   if (!company.rescue && company.money >= POOR) return [];
@@ -124,9 +172,53 @@ export function rescueOptions(company: Company): RescueOption[] {
       saves: salaries(company) - salaries(smaller),
     });
   }
-  if (options.length === 0 || !rescueContractOpen(company))
+  const friends = helpers(company);
+  if (friends.length === 0 || !rescueContractOpen(company))
     options.push({ kind: 'contract', gain: advance(company) });
-  return options;
+  return [...options, ...friends];
+}
+
+const round = (amount: number) => Math.round(amount * 100) / 100;
+
+/** Everybody who would give money for something that is still to come. */
+function helpers(company: Company): RescueOption[] {
+  const list: RescueOption[] = [];
+  const debt = Math.max(0, -company.money);
+  if (!company.aunt) list.push({ kind: 'aunt', gain: round(AUNT + debt) });
+
+  const taken = new Set(company.contracts.map(({ mission }) => mission));
+  const bets = BETS.filter(
+    ({ key, technologies }) =>
+      !taken.has(key) &&
+      company.crew?.met[key] === undefined &&
+      technologies.every((one) => knows(company, one)),
+  );
+  const open = company.contracts.some(
+    ({ stage, mission }) => stage === 'signed' && mission.startsWith('bet-'),
+  );
+  // The same one as long as nothing has flown, so that nobody can look for a better one.
+  const bet = bets[company.reports.length % Math.max(1, bets.length)];
+  if (bet && !open && company.reports.length > 0 && ordinaryContracts(company) < MOST_CONTRACTS)
+    list.push({ kind: 'bet', gain: round(bet.pay * DARE), mission: bet.key });
+
+  const [job] = company.contracts
+    .filter(({ stage, asked }) => stage === 'signed' && !asked)
+    .map(({ id }) => ({ id, rest: rest(company, id) }))
+    .toSorted((a, b) => b.rest - a.rest);
+  if (job)
+    list.push({
+      kind: 'early',
+      gain: round(job.rest * EARLY.share),
+      contract: job.id,
+      costs: round(job.rest * EARLY.costs),
+    });
+  // What does not even pay the debt is no help.
+  return list.filter((one) => 'gain' in one && company.money + one.gain >= ENOUGH);
+}
+
+function rest(company: Company, id: number): number {
+  const contract = company.contracts.find((one) => one.id === id);
+  return contract ? restOf(company, contract) : 0;
 }
 
 function letGo(company: Company, name: TeamName): void {
@@ -158,6 +250,27 @@ export function takeRescue(option: RescueOption): Change {
         takeRescueContract(company, offer.gain);
         relieve(company);
         return null;
+      case 'aunt':
+        company.aunt = offer.gain;
+        book(company, 'rescue', offer.gain);
+        relieve(company);
+        return null;
+      case 'bet': {
+        const crew = crewOf(company);
+        crew.met[offer.mission] = company.day;
+        crew.lastBet = company.day;
+        takeBet(company, offer.mission, offer.gain);
+        return null;
+      }
+      case 'early': {
+        const at = company.contracts.findIndex(({ id }) => id === offer.contract);
+        const contract = company.contracts[at];
+        if (!contract) return 'rescue-not-possible';
+        company.contracts[at] = { ...contract, pay: contract.pay - offer.costs, asked: true };
+        borrow(company, offer.contract, offer.gain);
+        relieve(company);
+        return null;
+      }
     }
   };
 }
@@ -165,5 +278,5 @@ export function takeRescue(option: RescueOption): Change {
 function sameChoice(a: RescueOption, b: RescueOption): boolean {
   if (a.kind === 'sell') return b.kind === 'sell' && a.building === b.building;
   if (a.kind === 'let-go') return b.kind === 'let-go' && a.team === b.team;
-  return b.kind === 'contract';
+  return a.kind === b.kind;
 }

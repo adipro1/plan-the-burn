@@ -137,7 +137,7 @@ export function stepText(step: Step): { text: string; about?: string; button: st
         hall: ['Build your assembly hall', 'This is where satellites are put together.'],
         office: [
           'Build an office',
-          'Your crew shares a small cabin. An office has room for ten people.',
+          'Your crew shares a small cabin. An office has room for twelve.',
         ],
         lab: ['Build a research lab', 'Better parts bring better jobs.'],
       };
@@ -390,7 +390,7 @@ export const agencyText = {
       contract: 'Jobs',
       satellite: 'Your satellites',
       sale: 'Sales',
-      rescue: 'Rescue',
+      rescue: 'Toni’s aunt',
       insurance: 'Insurance',
       parts: 'Parts',
       launch: 'Launches',

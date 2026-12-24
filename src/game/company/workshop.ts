@@ -7,7 +7,7 @@ import { PARTS } from '../../data/company/parts.ts';
 import type { PartFunction } from '../../data/company/parts.ts';
 import { findDesign, needsFor, works } from './design.ts';
 import type { Plan } from './design.ts';
-import { legOf, progress } from './contracts.ts';
+import { borrow, clientLends, legOf, progress } from './contracts.ts';
 import { book, newId, roll, schedule, tell } from './engine.ts';
 import type { Change, Handlers, Refusal } from './engine.ts';
 import { owns } from './extras.ts';
@@ -116,7 +116,9 @@ export function startCraft(
       .find((reason) => reason !== null);
     if (closed) return closed;
     const price = missing.reduce((sum, { key, supplier }) => sum + priceOf(key, supplier), 0);
-    if (company.money < price) return 'not-enough-money';
+    const lent = clientLends(company, contractId, price, 'parts');
+    if (lent === null) return 'not-enough-money';
+    borrow(company, contractId, lent);
 
     const id = newId(company);
     for (const item of taken) item.craft = id;

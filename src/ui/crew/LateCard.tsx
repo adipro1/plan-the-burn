@@ -6,10 +6,12 @@ import {
   LATER,
   payBack,
 } from '../../game/company/contracts.ts';
+import { findMission } from '../../data/company/missions.ts';
 import type { Contract, Notice } from '../../game/company/state.ts';
 import { closeAlert, doIt } from '../../state/agencyStore.ts';
 import { clientName } from '../../text/agency.ts';
 import { lateText as text } from '../../text/crew.ts';
+import { shortText } from '../../text/money.ts';
 import { jobName } from '../agency/names.ts';
 import { Patch } from '../agency/Patch.tsx';
 import { useCompany } from '../agency/parts.tsx';
@@ -47,10 +49,19 @@ export function LateCard({ job, notice }: { job: Contract; notice: Notice }) {
             </MainButton>
             <p className="mt-3 text-sm text-muted">{text.less(million(rest))}</p>
           </div>
-          {cannotHandBack(company, job) === null && (
+          {cannotHandBack(company, job) === null ? (
             <div>
               <SideButton onClick={() => answer(doIt(handBack(job.id)))}>{text.giveUp}</SideButton>
               <p className="mt-3 text-sm text-muted">{text.back(million(payBack(company, job)))}</p>
+            </div>
+          ) : (
+            <div>
+              <SideButton onClick={() => closeAlert(notice)}>{shortText.late}</SideButton>
+              <p className="mt-3 text-sm text-muted">
+                {findMission(job.mission).type === 'rescue'
+                  ? shortText.lateSoon
+                  : shortText.lateCosts}
+              </p>
             </div>
           )}
         </div>

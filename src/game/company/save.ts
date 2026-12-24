@@ -27,6 +27,8 @@ export function readSave(text: string | null): Save | null {
     if (!isCompany(company) || !isNumber(seen)) return null;
     // The crew's opinions are not worth losing a game for: whatever is odd is left out.
     if (company.crew !== undefined && !isCrew(company.crew)) delete company.crew;
+    if (company.aunt !== undefined && !(isNumber(company.aunt) && company.aunt >= 0))
+      delete company.aunt;
     return { company, seen };
   } catch {
     return null;

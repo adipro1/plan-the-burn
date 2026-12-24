@@ -167,6 +167,8 @@ export interface Contract {
   readonly penalty?: number;
   /** The client has agreed to a later date once. There is no second time. */
   extended?: boolean;
+  /** A part of the pay came early, because the money was gone. There is no second time. */
+  asked?: boolean;
 }
 
 export interface ResearchProject {
@@ -328,6 +330,8 @@ export interface Company {
   notices: Notice[];
   /** Things that make life easier, bought once. Older saves have none. */
   extras?: string[];
+  /** M that Toni's aunt still gets back. */
+  aunt?: number;
   /** Goals of the agency that have been reached, in order. */
   goals?: string[];
   /** Unfinished satellites by the number of their contract. Older saves have none. */

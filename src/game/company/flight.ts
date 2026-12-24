@@ -2,7 +2,7 @@ import { EFFECTS } from '../../data/company/extras.ts';
 import { FAULTS } from '../../data/company/faults.ts';
 import { findMission } from '../../data/company/missions.ts';
 import { PARTS } from '../../data/company/parts.ts';
-import { settle } from './contracts.ts';
+import { borrow, clientLends, settle } from './contracts.ts';
 import { findDesign, sameDesign } from './design.ts';
 import { book, newId, schedule, tell } from './engine.ts';
 import type { Change, Handlers } from './engine.ts';
@@ -23,7 +23,7 @@ export const LAUNCH_PRICE = 0.8;
 /** M for one flight directed from a rented control room. */
 export const RENTED_CONTROL = 0.2;
 /** Share of the craft's cost that insurance takes, and the share it pays back after a loss. */
-export const INSURANCE = { price: 0.12, pays: 0.6 } as const;
+export const INSURANCE = { price: 0.08, pays: 0.6 } as const;
 
 /** The shared rocket flies every two weeks, and a craft has to be there some days before. */
 const ROCKET_EVERY = 14;
@@ -79,7 +79,14 @@ export function launch(craftId: number, { insured }: { readonly insured: boolean
     if (flying.length >= controlRoom(company)) return 'control-is-busy';
     const offer = launchOffer(company, craft);
     const insurance = insured ? offer.insurance : 0;
-    if (company.money < offer.launch + offer.control + insurance) return 'not-enough-money';
+    const lent = clientLends(
+      company,
+      craft.contract,
+      offer.launch + offer.control + insurance,
+      'launch',
+    );
+    if (lent === null) return 'not-enough-money';
+    borrow(company, craft.contract, lent);
 
     book(company, 'launch', -offer.launch);
     book(company, 'operations', -offer.control);

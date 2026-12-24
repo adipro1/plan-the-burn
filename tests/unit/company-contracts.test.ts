@@ -219,11 +219,11 @@ describe('the pay after a flight', () => {
     expect(settle(state, id, 'success')).toBe(0);
   });
 
-  it('is a quarter to two thirds in total after a partial success', () => {
+  it('is a third to two thirds of the rest after a partial success', () => {
     const shares = Array.from({ length: 40 }, (_, i) => flown('partial', 10, i * 977).share);
-    // The advance of 30% stays, so nobody ends below it.
-    expect(Math.min(...shares)).toBeGreaterThanOrEqual(0.3 - 1e-9);
-    expect(Math.max(...shares)).toBeLessThanOrEqual(0.65);
+    // The advance of 30% stays, and the client pays a part of the other 70%.
+    expect(Math.min(...shares)).toBeGreaterThanOrEqual(0.3 + 0.7 * 0.35 - 1e-9);
+    expect(Math.max(...shares)).toBeLessThanOrEqual(0.3 + 0.7 * 0.65 + 1e-9);
     expect(new Set(shares).size).toBeGreaterThan(10);
     expect(flown('partial').state.achieved).toEqual([]);
   });
@@ -254,7 +254,7 @@ describe('the pay after a flight', () => {
 describe('the milestone', () => {
   const mission = findMission('earth-photos');
 
-  it('pays 14 M in stages for three working satellites', () => {
+  it('pays 15 M in stages for three working satellites', () => {
     const state = known(7, ALL);
     const before = state.money;
     const contract = signed(state, 'earth-photos');
@@ -265,13 +265,13 @@ describe('the milestone', () => {
       expect(contract.stage).toBe(flight < 3 ? 'signed' : 'done');
     }
     for (const payment of payments) expect(payment).toBeGreaterThan(2);
-    expect(state.money - before).toBeCloseTo(14);
+    expect(state.money - before).toBeCloseTo(15);
     expect(state.achieved).toContain('earth-photos');
     expect(state.notices.some((n) => n.kind === 'milestone-reached' && n.stop)).toBe(true);
     expect(openOffers(state).map((c) => c.mission)).not.toContain('earth-photos');
   });
 
-  it('goes on after losses and half successes, without paying more than 14 M', () => {
+  it('goes on after losses and half successes, without paying more than 15 M', () => {
     const state = known(7, ALL);
     const contract = signed(state, 'earth-photos');
     expect(settle(state, contract.id, 'lost')).toBe(0);
@@ -280,7 +280,7 @@ describe('the milestone', () => {
     for (let flight = 0; flight < 3; flight++)
       expect(settle(state, contract.id, 'success')).toBeGreaterThan(1);
     expect(contract.stage).toBe('done');
-    expect(contract.paid).toBeCloseTo(14);
+    expect(contract.paid).toBeCloseTo(15);
   });
 });
 

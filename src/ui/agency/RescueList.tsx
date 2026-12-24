@@ -1,9 +1,13 @@
 import { useState } from 'react';
+import { findMission } from '../../data/company/missions.ts';
+import { damages } from '../../game/company/contracts.ts';
+import type { Company } from '../../game/company/state.ts';
 import { isOnlyHall, rankedRescues } from '../../game/company/rescue.ts';
 import { takeRescue } from '../../game/company/money.ts';
 import type { RescueOption } from '../../game/company/money.ts';
 import { doIt } from '../../state/agencyStore.ts';
-import { agencyText, buildingText, teamName } from '../../text/agency.ts';
+import { agencyText, buildingText, clientName, missionText, teamName } from '../../text/agency.ts';
+import { shortText } from '../../text/money.ts';
 import { rescueText } from '../../text/crew.ts';
 import { MainButton, SideButton } from '../MainButton.tsx';
 import { million } from '../format.ts';
@@ -46,6 +50,43 @@ const keyOf = (option: RescueOption) =>
       ? `let-go ${option.team}`
       : option.kind;
 
+/** What the button says, and what it means. */
+function wordsOf(company: Company, option: RescueOption): { name: string; why: string } {
+  switch (option.kind) {
+    case 'contract':
+      return { name: text.contract(million(option.gain)), why: rescueText.why.contract };
+    case 'let-go':
+      return {
+        name: text.letGo(option.people, teamName(option.team), million(option.saves)),
+        why: rescueText.why['let-go'],
+      };
+    case 'sell': {
+      const building = company.buildings.find(({ id }) => id === option.building);
+      const place = buildingText(building?.kind ?? '').name;
+      return { name: text.sell(place, million(option.gain)), why: rescueText.why.sell };
+    }
+    case 'aunt':
+      return { name: shortText.aunt.take(million(option.gain)), why: shortText.aunt.why };
+    case 'bet': {
+      const { penalty } = findMission(option.mission);
+      return {
+        name: shortText.bet.take(missionText(option.mission).name, million(option.gain)),
+        why: shortText.bet.why(million(damages(company, penalty?.money ?? 0))),
+      };
+    }
+    case 'early': {
+      const client = company.contracts.find(({ id }) => id === option.contract)?.client ?? '';
+      return {
+        name: shortText.early.take(middle(clientName(client)), million(option.gain)),
+        why: shortText.early.why(million(option.costs)),
+      };
+    }
+  }
+}
+
+/** A name in the middle of a sentence. */
+const middle = (name: string) => name.replace(/^(The|A|An) /, (word) => word.toLowerCase());
+
 function Way({ option, gold = false }: { option: RescueOption; gold?: boolean }) {
   const company = useCompany();
   const [asking, setAsking] = useState(false);
@@ -54,12 +95,7 @@ function Way({ option, gold = false }: { option: RescueOption; gold?: boolean })
   const place = buildingText(building?.kind ?? '').name;
   const take = () => doIt(takeRescue(option));
   const Button = gold ? MainButton : SideButton;
-  const name =
-    option.kind === 'contract'
-      ? text.contract(million(option.gain))
-      : option.kind === 'let-go'
-        ? text.letGo(option.people, teamName(option.team), million(option.saves))
-        : text.sell(place, million(option.gain));
+  const { name, why } = wordsOf(company, option);
   const only = building && isOnlyHall(company, building);
   if (asking && option.kind === 'sell')
     return (
@@ -75,9 +111,7 @@ function Way({ option, gold = false }: { option: RescueOption; gold?: boolean })
   return (
     <li className="card">
       <Button onClick={option.kind === 'sell' ? () => setAsking(true) : take}>{name}</Button>
-      <p className="mt-2 text-sm text-muted">
-        {only ? rescueText.hall : rescueText.why[option.kind]}
-      </p>
+      <p className="mt-2 text-sm text-muted">{only ? rescueText.hall : why}</p>
     </li>
   );
 }
