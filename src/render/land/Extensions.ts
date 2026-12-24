@@ -67,9 +67,6 @@ export const hallMore: Maker = (kit, level) => {
     .box([x, h + 0.5, front - 0.8], [2.6, 0.9, 0.7], 'yellow')
     .box([x, h + 0.7, front + 2], [1.1, 0.6, 1.3], 'orange');
   kit
-    .beam([x, h - 2.4, front + 2], [x, h + 0.8, front + 2], 0.09, 'black')
-    .box([x, h - 2.9, front + 2], [0.5, 0.6, 0.4], 'yellow');
-  kit
     .beam([left + 1.2, h, back + 1.4], [left + 1.2, h + 6, back + 1.4], 0.16, 'white')
     .ball([left + 1.2, h + 6, back + 1.4], 0.22, 'red', { sides: 8 });
   // The way over to the hall.

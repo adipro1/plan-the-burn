@@ -68,6 +68,21 @@ export const landText = {
     looks: { auto: 'Automatic', smooth: 'Smooth', beautiful: 'Beautiful' },
     note: 'Automatic keeps the game smooth and lowers the sharpness if it has to.',
   },
+  /** On the board at the gate of a neighbour. */
+  sign: { waits: 'Private', ready: 'For sale' },
+  /** Over the land that the next neighbour could sell. */
+  neighbours: {
+    shepherd: "The shepherd's meadow",
+    beekeeper: "The beekeeper's garden",
+    teacher: "The teacher's orchard",
+    builder: "The builder's yard",
+    gardener: "The gardener's beds",
+    fisherman: "The fisherman's boats",
+    painter: "The painter's flowers",
+    widow: "The widow's cottage",
+    mayor: "The mayor's park",
+    hermit: "The hermit's stones",
+  },
   sound: { on: 'Turn sound on', off: 'Turn sound off' },
   credits: 'Credits',
   old: 'The older version of the game',

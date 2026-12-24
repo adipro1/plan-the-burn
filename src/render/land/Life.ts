@@ -57,6 +57,8 @@ export interface LifeLand {
 export interface Workplace {
   readonly kind: string;
   readonly plot: number;
+  /** Builders are here: around the middle of the plot, m. */
+  readonly works?: readonly [x: number, z: number];
 }
 
 /** Everything on the land that tells how the agency is doing: things, people and parties. */
@@ -254,6 +256,18 @@ export class LifeView {
       const { size, y = 0 } = more;
       list.push({ at: [x, FLOOR + 0.03 + y, z], turn, act, ...(size && { size }) });
     };
+    if (this.#neighbour) list.push(this.#neighbour);
+    // Builders carry, measure and discuss, by day and in the evening.
+    for (const { plot, works } of this.#places) {
+      if (!works) continue;
+      const [px, pz] = PLOTS[plot] ?? [0, 0];
+      const [wx, wz] = [px + works[0], pz + works[1]];
+      const y = this.#land.height(wx, wz) - FLOOR;
+      add(wx - 1.4, wz + 1, 2.2, 'work', { y });
+      add(wx + 2.2, wz + 1.2, 2.6, 'point', { y });
+      add(wx + 3, wz + 0.4, 2.9, 'talk', { y });
+      add(wx + 5, wz - 0.6, 0.7, 'work', { y });
+    }
     const has = (name: Growth) => life.grown.includes(name);
     if (!has('camp')) return list;
     // South is minus a quarter turn, because a person without a turn looks east.
@@ -459,6 +473,19 @@ export class LifeView {
     this.#build();
   }
 
+  /** The neighbour at the gate of the land that could be for sale. */
+  setNeighbour(who: Somebody | null): void {
+    this.#neighbour = who;
+    this.#peopleFor = '';
+    this.#build();
+  }
+  #neighbour: Somebody | null = null;
+
+  /** Dust flies up where a building has just grown. */
+  land(at: readonly [x: number, y: number, z: number], half: readonly [number, number]): void {
+    this.#show.land(at, half);
+  }
+
   setChimneys(list: readonly { readonly kind: string; readonly at: Vector3 }[]): void {
     const which: Readonly<Record<string, number>> = { lab: 0, tests: 1, hall: 2 };
     this.#show.setChimneys(
@@ -490,7 +517,7 @@ export class LifeView {
       this.#steam[i] = now + ((on ? 1 : 0) - now) * calm;
     });
     const show = this.#party ? time - this.#partyAt : -1;
-    this.#show.update(show, this.#weld, this.#steam);
+    this.#show.update(show, this.#weld, this.#steam, seconds);
     const low = this.#party === 'loss' || this.#mood === 'shocked' ? 1 : 0;
     this.#low += (low - this.#low) * calm;
     flagsLow.value = this.#low;

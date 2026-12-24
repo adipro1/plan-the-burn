@@ -2,6 +2,7 @@ import { BoxGeometry, type Mesh, SphereGeometry } from 'three';
 import type { BuildingKind } from '../../game/company/state.ts';
 import { Kit, type Spot } from './Kit.ts';
 import { hallMore, officeMore } from './Extensions.ts';
+import { jib, jibAt, works } from './Works.ts';
 import { mark, observatory, panels, roofThings, roundGlass, solar } from './Walls.ts';
 
 /**
@@ -399,7 +400,7 @@ function store(kit: Kit, [x, y, z]: Spot, [w, h, d]: Spot): void {
   const plate = (i: number, j: number) => {
     // The same every time, but without a pattern that the eye could follow.
     const chance = Math.abs(Math.sin(i * 12.99 + j * 78.23) * 43758.5) % 1;
-    const share = (j / (rows - 1)) * 5.4 - 0.9 + (chance - 0.5) * 2;
+    const share = (j / (rows - 1)) * 8.4 - 4.1 + (chance - 0.5) * 2;
     return fade[Math.min(4, Math.max(0, Math.round(share)))] ?? 'gloss';
   };
   kit.box([x, y, z], [w, h, d], 'gloss');
@@ -512,7 +513,7 @@ const warehouse: Maker = (kit, level) => {
   if (level > 2) {
     // A second, higher one with the lift for the largest parts.
     store(kit, [11.6, 0, -8.8], [10.4, 25, 10.6]);
-    mark(kit, [11.6, 21.6, -3.2], 1.6);
+    mark(kit, [11.6, 21.6, -3.2], 1.6, 'navy');
   }
   kit.at(0, 0);
 };
@@ -783,6 +784,16 @@ export function extension(kind: 'hall' | 'office', level: number): Mesh | null {
   if (level < 2) return null;
   const make = kind === 'hall' ? hallMore : officeMore;
   return once(`more ${kind} ${String(level)}`, () => build(make, level));
+}
+
+/** The builders' things around a finished building that grows, and the turning part of the crane. */
+export function worksOf(kind: BuildingKind, level: number): { site: Mesh; jib: Mesh } {
+  const site = once(`works ${kind} ${String(level)}`, () => works(kind, level));
+  const turning = once('jib', jib);
+  // It turns all the time, and shadows are drawn only when something has changed.
+  turning.castShadow = false;
+  turning.position.set(...jibAt(kind, level));
+  return { site, jib: turning };
 }
 
 /** A piece of a building that moves, placed around the middle of its plot. */

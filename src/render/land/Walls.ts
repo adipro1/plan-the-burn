@@ -102,8 +102,8 @@ export function observatory(kit: Kit, [x, y, z]: Spot, r: number, turn: number):
 }
 
 /** A sign that shows a planet with its ring, the mark of the agency, on a wall to the south. */
-export function mark(kit: Kit, [x, y, z]: Spot, r: number): void {
-  kit.tube([x, y, z], r, 0.12, 'gloss', { lying: 'z', sides: 28 });
+export function mark(kit: Kit, [x, y, z]: Spot, r: number, look: LookName = 'gloss'): void {
+  kit.tube([x, y, z], r, 0.12, look, { lying: 'z', sides: 28 });
   const ring: Spot[] = Array.from({ length: 17 }, (_, i) => {
     const a = (i / 16) * Math.PI * 2;
     const [u, v] = [Math.cos(a) * r * 1.65, Math.sin(a) * r * 0.42];

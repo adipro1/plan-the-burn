@@ -44,7 +44,8 @@ const LOOKS = {
   cream: { color: 0xe6d9b8, rough: 0.6 },
   roof: { color: 0x7d8083, rough: 0.85 },
   glass: { color: 0x10181e, rough: 0.05 },
-  room: { color: 0xc9b38a, rough: 0.3 },
+  /** A room behind glass: dark and shiny by day. Its lamp makes it warm in the evening. */
+  room: { color: 0x59503f, rough: 0.07 },
   cell: { color: 0x0b1634, rough: 0.12, metal: 0.2 },
   hedge: { color: 0x33471f, rough: 0.95 },
   leaf: { color: 0x4b6b2a, rough: 0.95 },
@@ -98,6 +99,7 @@ export class Kit {
   /** Adds a shape with everything that the material for small parts reads from the corners. */
   add(shape: BufferGeometry, look: LookName, { open = 1, lamp = 0 }: Light = {}): this {
     const { color, rough, metal = 0 }: Look = LOOKS[look];
+    const lit = look === 'room' ? lamp * 1.9 : lamp;
     const plain = shape.index ? shape.toNonIndexed() : shape;
     plain.applyMatrix4(this.#at);
     const place = plain.getAttribute('position');
@@ -111,7 +113,7 @@ export class Kit {
       const high = Math.max(0, place.getY(i) - this.#floor) / (FOOT * this.#size);
       const seen = open * (0.58 + 0.42 * Math.min(1, high));
       colors.set(roots, i * 3);
-      light.set([Math.sqrt(seen), lamp, 0], i * 3);
+      light.set([Math.sqrt(seen), lit, 0], i * 3);
       surface.set([rough, metal], i * 2);
     }
     plain.setAttribute('color', new BufferAttribute(colors, 3));

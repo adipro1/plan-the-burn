@@ -9,6 +9,7 @@ import {
   PlaneGeometry,
   ShaderMaterial,
   SrcAlphaFactor,
+  Vector4,
   ZeroFactor,
 } from 'three';
 import { createRandom } from '../../sim/rng.ts';
@@ -19,7 +20,7 @@ import { SKY_LOOKUP, outdoor } from './outdoor.ts';
  * from its number and the time, so nothing has to be moved or sent anywhere while it runs.
  */
 const KIND = { burst: 0, tail: 1, flame: 2, ember: 3, weld: 4 } as const;
-const BIT = { steam: 0, smoke: 1, confetti: 2, rain: 3 } as const;
+const BIT = { steam: 0, smoke: 1, confetti: 2, rain: 3, dust: 4 } as const;
 
 const VIEW = /* glsl */ `
   attribute vec4 from; // where it starts, and what it is
@@ -146,6 +147,7 @@ const BIT_VERTEX = /* glsl */ `
   uniform vec3 sunColor;
   uniform vec3 skyColor;
   uniform vec3 steam; // how much comes out: lab, tests, hall
+  uniform vec4 dust; // where something new has landed, and how long ago
   void main() {
     at = position.xy;
     kind = from.w;
@@ -181,6 +183,22 @@ const BIT_VERTEX = /* glsl */ `
       cover = 1.0;
       color = tint * (day * 1.4 + 0.10) * (0.62 + 0.55 * abs(cos(b)));
       gl_Position = projectionMatrix * viewMatrix * vec4(place, 1.0);
+    } else if (kind > 3.5) {
+      // Dust that is pushed out from under a new building, along the ground.
+      float t = dust.w - lot.x * 0.12;
+      float s = t / (1.5 + lot.y);
+      if (s < 0.0 || s > 1.0) { gl_Position = hidden(); return; }
+      float a = lot.z * 6.2831853;
+      float far = 1.0 - exp(-3.2 * t);
+      vec2 way = vec2(cos(a), sin(a));
+      vec2 edge = way * min(from.x / max(abs(way.x), 0.01), from.z / max(abs(way.y), 0.01));
+      vec3 place = dust.xyz + vec3(edge.x + way.x * far * 7.0, 0.7 + far * 1.4 * lot.w, edge.y + way.y * far * 7.0);
+      cover = smoothstep(0.0, 0.06, s) * pow(1.0 - s, 1.4) * 0.5;
+      color = vec3(0.86, 0.76, 0.60) * day;
+      vec4 seen = viewMatrix * vec4(place, 1.0);
+      float b = lot.w * 6.28 + s;
+      seen.xy += mat2(cos(b), sin(b), -sin(b), cos(b)) * position.xy * mix(1.2, 4.2, sqrt(s));
+      gl_Position = projectionMatrix * seen;
     } else {
       // Rain falls in a box around the camera, so there is always enough of it and never too much.
       float power = smoothstep(0.0, 1.5, show) * (1.0 - smoothstep(12.0, 15.0, show));
@@ -204,7 +222,7 @@ const BIT_FRAGMENT = /* glsl */ `
   varying float kind;
   void main() {
     float alpha = cover;
-    if (kind < 1.5) {
+    if (kind < 1.5 || kind > 3.5) {
       float grain = texture2D(detailMap, at * 0.21 + 0.37).r + texture2D(detailMap, at * 0.5).g - 1.0;
       alpha *= smoothstep(1.0, 0.15, length(at) + grain * 0.55);
     } else if (kind > 2.5) alpha *= 1.0 - at.x * at.x;
@@ -304,6 +322,7 @@ export class LifeShow {
     show: { value: -1 },
     weld: { value: [0, 0, 0, 0] as readonly number[] },
     steam: { value: [0, 0, 0] as readonly number[] },
+    dust: { value: new Vector4(0, 0, 0, -1) },
     detailMap: outdoor.detail,
     skyMap: outdoor.sky,
     sunDirection: outdoor.sun,
@@ -428,6 +447,18 @@ export class LifeShow {
         });
       }
     }
+    if (this.#half) {
+      const [w, d] = this.#half;
+      for (let i = 0; i < 56; i++) {
+        const [a, b, , c] = lot();
+        bits.push({
+          from: [w, 0, d],
+          kind: BIT.dust,
+          lot: [a, b, (i + a) / 56, c],
+          tint: [0, 0, 0],
+        });
+      }
+    }
     if (this.#kind === 'loss')
       for (let i = 0; i < 1000; i++)
         bits.push({ from: [0, 0, 0], kind: BIT.rain, lot: lot(), tint: [0, 0, 0] });
@@ -435,14 +466,32 @@ export class LifeShow {
     this.#bits.list(bits);
   }
 
+  /** Something new has landed here. `half` is half its width and half its depth, m. */
+  land([x, y, z]: Place, [w, d]: readonly [number, number]): void {
+    this.#uniforms.dust.value.set(x, y, z, 0);
+    this.#half = [w, d];
+    this.#fill();
+  }
+  #half: readonly [number, number] | null = null;
+
   /** `show` counts the seconds of the party, below 0 there is none. */
-  update(show: number, weld: readonly number[], steam: readonly number[]): void {
+  update(show: number, weld: readonly number[], steam: readonly number[], seconds: number): void {
+    const { value: dust } = this.#uniforms.dust;
+    if (this.#half) {
+      dust.w += seconds;
+      if (dust.w > 3) {
+        this.#half = null;
+        dust.w = -1;
+        this.#fill();
+      }
+    }
     this.#uniforms.show.value = show;
     this.#uniforms.weld.value = [...weld];
     this.#uniforms.steam.value = [...steam];
     // Without a party the lists are short, and without work nothing is drawn at all.
     this.#sparks.mesh.visible = show >= 0 || (weld[3] ?? 0) > 0.01;
-    this.#bits.mesh.visible = show >= 0 || steam.some((power) => power > 0.01);
+    this.#bits.mesh.visible =
+      show >= 0 || this.#half !== null || steam.some((power) => power > 0.01);
   }
 
   /** How bright the last burst still is over the land, and its colour. */
