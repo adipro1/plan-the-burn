@@ -351,6 +351,9 @@ def film_sounds():
 
 GROUPS = {"desk": (desk_sounds, 6), "workshop": (workshop_sounds, 5), "land": (land_sounds, 6), "launch": (launch_sounds, 5), "film": (film_sounds, 5)}
 
+# No click or knock may jump out at someone with headphones: true peak in dB, -1.8 where nothing is said.
+CEILING = {"desk": -9, "workshop": -6}
+
 
 def loudest(x):
     """The loudest 0.4 seconds, which is what a short sound is heard as."""
@@ -371,8 +374,9 @@ def build(group):
             x = np.asarray(x[1] if looped else x, float)
             now = loudness(x) if looped else loudest(x)
             x = x * 10 ** ((level - now) / 20)
-            if peak(x) > -1.5:
-                x = limit(x, -1.8)
+            top = CEILING.get(group, -1.8)
+            if peak(x) > top:
+                x = limit(x, top)
             save(x, f"{WORK}{group}/{name}-{k + 1}.wav")
             pad = int(0.12 * SR)
             piece = np.vstack([x[-pad:], x, x[:pad]]) if looped else np.vstack([x, np.zeros((pad // 2, 2))])
