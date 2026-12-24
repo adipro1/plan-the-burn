@@ -222,6 +222,7 @@ export function fireEngines(how: TestStrength): Change {
     rocket.faults = fired.faults;
     const firing = { how, end, at, found: found.map(({ kind }) => kind), broke, price, days };
     rocket.firings = [...(rocket.firings ?? []), firing];
+    rocket.unread = true;
     rocket.cost += price;
     const engine = rocket.plan.stages[0]?.engine;
     if (engine !== undefined)
@@ -234,6 +235,12 @@ export function fireEngines(how: TestStrength): Change {
     return null;
   };
 }
+
+/** The player has read what the last firing has shown. */
+export const readFiring = (): Change => (company) => {
+  delete open(company).rocket?.unread;
+  return null;
+};
 
 /** What the player can expect of the finished rocket, with all that its firings have shown. */
 export function chanceOfRocket(

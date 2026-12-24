@@ -26,6 +26,8 @@ export interface BuiltRocket {
   cost: number;
   /** Its engines were fired on the stand. Older saves have none. */
   firings?: EngineFiring[];
+  /** The player has not closed the card of its last firing yet. */
+  unread?: true;
 }
 
 /** One firing on the stand, with what the player has to know about it. */

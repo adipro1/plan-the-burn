@@ -3,7 +3,8 @@ import { HEADLAND } from '../../src/data/company/buildings.ts';
 import type { RocketPlan } from '../../src/game/company/rocket/design.ts';
 import { goalOf } from '../../src/game/company/rocket/design.ts';
 import { bodyOf } from '../../src/game/company/rocket/design.ts';
-import type { BuiltRocket } from '../../src/game/company/rocket/hangar.ts';
+import type { RocketFault } from '../../src/game/company/rocket/faults.ts';
+import type { BuiltRocket, RocketReport } from '../../src/game/company/rocket/hangar.ts';
 import { hangarOf } from '../../src/game/company/rocket/hangar.ts';
 import { SAMPLES } from '../../src/game/company/rocket/samples.ts';
 import type { Company } from '../../src/game/company/state.ts';
@@ -27,8 +28,16 @@ vi.stubGlobal('localStorage', box());
 vi.stubGlobal('sessionStorage', box());
 const { alertOf, isRunning, newAgency, open, playSlot, save, useAgency } =
   await import('../../src/state/agencyStore.ts');
-const { closeOwnResult, endOwnFilm, endRollOut, launchOwn, rollOutOwn } =
-  await import('../../src/state/ownFlight.ts');
+const {
+  closeFiring,
+  closeOwnResult,
+  endFiringFilm,
+  endOwnFilm,
+  endRollOut,
+  fireOwn,
+  launchOwn,
+  rollOutOwn,
+} = await import('../../src/state/ownFlight.ts');
 const { useLand } = await import('../../src/state/landStore.ts');
 
 const planOf = (key: string): RocketPlan => {
@@ -205,6 +214,96 @@ describe('the way to the pad', () => {
     play(onPad(jump, { stage: 'building', until: 900 }));
     expect(rollOutOwn()).toBe(false);
     expect(now().why).toBe('rocket-not-ready');
+  });
+});
+
+/** A second rocket in the hall, after a first one that has flown. */
+const second = (more: Partial<BuiltRocket> = {}): Company => {
+  const company = onPad(space, { stage: 'ready', ...more });
+  const report = { id: 5, end: 'landed', highest: 26, plan: jump } as unknown as RocketReport;
+  return { ...company, hangar: { ...hangarOf(company), reports: [report] } };
+};
+const seam: RocketFault = {
+  kind: 'worn-pump',
+  part: 'wren',
+  chance: 0.5,
+  stage: 0,
+  unit: 0,
+  found: false,
+};
+
+describe('the engines on the stand', () => {
+  beforeEach(() => {
+    useLand.setState({ mode: 'land' });
+    play(second());
+  });
+
+  it('shows the film first, and then the days have passed', () => {
+    const before = now().company;
+    expect(fireOwn('normal')).toBe(true);
+    expect(now().company).toBe(before);
+    expect(now().firing).toMatchObject({ step: 'film' });
+    expect(isRunning(now())).toBe(false);
+    expect(fireOwn('normal')).toBe(false);
+    expect(rollOutOwn()).toBe(false);
+    open('jobs');
+    expect(now().screen).toBeNull();
+    endFiringFilm();
+    const firing = now().firing?.rocket.firings?.at(-1);
+    expect(now().firing?.step).toBe('result');
+    expect(now().company?.hangar?.rocket?.stage).toBe('ready');
+    expect(now().company?.day).toBe((before?.day ?? 0) + (firing?.days ?? 0));
+    expect(isRunning(now())).toBe(false);
+    closeFiring();
+    expect(now().firing).toBeNull();
+    // The card has told it, so no notice tells it again.
+    expect(alertOf(now())).toBeNull();
+    expect(rollOutOwn()).toBe(true);
+  });
+
+  it('ends the same way when the page is loaded again during the film', () => {
+    const again = load(second({ faults: [seam] }));
+    fireOwn('hard');
+    const first = now().firing?.rocket.firings;
+    again();
+    expect(now().firing).toBeNull();
+    expect(now().company?.hangar?.rocket?.stage).toBe('ready');
+    expect(now().company?.hangar?.rocket?.firings).toBeUndefined();
+    fireOwn('hard');
+    expect(now().firing?.rocket.firings).toEqual(first);
+  });
+
+  it('shows the card again until it was closed', () => {
+    const again = load(second());
+    fireOwn('normal');
+    endFiringFilm();
+    const { rocket } = now().firing ?? {};
+    again();
+    expect(now().firing).toMatchObject({ step: 'result', rocket: { firings: rocket?.firings } });
+    closeFiring();
+    again();
+    expect(now().firing).toBeNull();
+    expect(now().company?.hangar?.rocket?.firings).toHaveLength(1);
+  });
+
+  it('lets the calendar go on day by day when a launch comes first', () => {
+    const company = second();
+    play({ ...company, calendar: [{ id: 990, day: company.day + 2, type: 'flight', about: 3 }] });
+    expect(fireOwn('normal')).toBe(true);
+    endFiringFilm();
+    expect(now().firing?.step).toBe('result');
+    expect(now().company?.day).toBe(company.day);
+    expect(now().company?.hangar?.rocket?.stage).toBe('firing');
+  });
+
+  it('says why it cannot be done', () => {
+    play(onPad(space, { stage: 'ready' }));
+    expect(fireOwn('normal')).toBe(false);
+    expect(now().why).toBe('first-flight');
+    play({ ...second(), money: 0 });
+    expect(fireOwn('normal')).toBe(false);
+    expect(now().why).toBe('not-enough-money');
+    expect(now().firing).toBeNull();
   });
 });
 

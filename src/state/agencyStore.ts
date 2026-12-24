@@ -18,7 +18,7 @@ import {
 } from '../game/company/skips.ts';
 import { isIdle, isWaiting, lessonOf } from '../game/company/guide.ts';
 import { unreadReport } from '../game/company/rocket/agency.ts';
-import type { RocketReport } from '../game/company/rocket/hangar.ts';
+import type { BuiltRocket, RocketReport } from '../game/company/rocket/hangar.ts';
 import type {
   BuildingKind,
   Company,
@@ -87,6 +87,15 @@ export interface OwnLaunch {
   readonly step: 'film' | 'result';
 }
 
+/** The engines of an own rocket on the test stand: the film first, and then what was found. */
+export interface OwnFiring {
+  /** The rocket with its last firing. */
+  readonly rocket: BuiltRocket;
+  /** The agency after it. It counts when the film is over. */
+  readonly after: Company;
+  readonly step: 'film' | 'result';
+}
+
 interface AgencyState {
   /** The agency on the land. Behind the title it is the one that was played last. */
   company: Company | null;
@@ -132,6 +141,7 @@ interface AgencyState {
   after: Company | null;
   result: FlightReport | null;
   own: OwnLaunch | null;
+  firing: OwnFiring | null;
   /** The agency as it will be when an own rocket stands on its pad. Its way there is shown now. */
   arrival: Company | null;
 }
@@ -162,6 +172,7 @@ export const useAgency = create<AgencyState>()(() => ({
   after: null,
   result: null,
   own: null,
+  firing: null,
   arrival: null,
 }));
 
@@ -241,6 +252,11 @@ export function playSlot(slot: Slot): boolean {
   // And whoever left with the card of an own flight open finds the card again.
   const report = unreadReport(company);
   const own: OwnLaunch | null = report && { report, after: company, step: 'result' };
+  // The same goes for the card of a firing.
+  const fired = company.hangar?.rocket;
+  const firing: OwnFiring | null = fired?.unread
+    ? { rocket: fired, after: company, step: 'result' }
+    : null;
   const known = useAgency.getState();
   // The land that already stands behind the title just goes on.
   const game =
@@ -257,6 +273,7 @@ export function playSlot(slot: Slot): boolean {
     launchDay,
     result,
     own,
+    firing,
   });
   begin(slot);
   return true;
@@ -379,6 +396,7 @@ export const allOf =
 const QUIET = [
   'rocket-built',
   'rocket-on-pad',
+  'rocket-fired',
   'money-gone',
   'craft-ready',
   'test-done',
@@ -529,9 +547,10 @@ export function closeAlert(notice: Notice): void {
 
 /** Opens a screen or closes it. A launch, its result and an empty bank come before all screens. */
 export function open(screen: Screen | null, more: Partial<AgencyState> = {}): void {
-  const { launchDay, after, result, own, arrival, company } = useAgency.getState();
+  const { launchDay, after, result, own, firing, arrival, company } = useAgency.getState();
   const busy =
-    [launchDay, after, result, own, arrival].some((one) => one !== null) || !!company?.rescue;
+    [launchDay, after, result, own, firing, arrival].some((one) => one !== null) ||
+    !!company?.rescue;
   if (busy && (screen !== null || more.placing)) return;
   useAgency.setState({
     screen,
@@ -562,6 +581,7 @@ export function isRunning(state: AgencyState): boolean {
     state.after === null &&
     state.result === null &&
     state.own === null &&
+    state.firing === null &&
     state.arrival === null &&
     alertOf(state) === null &&
     useLand.getState().mode === 'land'

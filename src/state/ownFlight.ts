@@ -1,33 +1,47 @@
 import { act } from '../game/company/engine.ts';
 import { nextFlight, play } from '../game/company/company.ts';
-import { launchRocket, readReport, rollOut } from '../game/company/rocket/agency.ts';
-import type { Company } from '../game/company/state.ts';
+import {
+  fireEngines,
+  launchRocket,
+  readFiring,
+  readReport,
+  rollOut,
+} from '../game/company/rocket/agency.ts';
+import type { BuiltRocket } from '../game/company/rocket/hangar.ts';
+import type { Company, TestStrength } from '../game/company/state.ts';
 import { save, useAgency } from './agencyStore.ts';
 import { useLand } from './landStore.ts';
 
 /** The agency, if nothing else has the land now. One launch at a time: the rented rocket keeps its day. */
 function freeNow(): Company | null {
   const { company, title, ...state } = useAgency.getState();
-  const { launchDay, after, result, own, arrival } = state;
+  const { launchDay, after, result, own, firing, arrival } = state;
   if (!company || title !== null || company.rescue) return null;
-  if ([launchDay, after, result, own, arrival].some((one) => one !== null)) return null;
+  if ([launchDay, after, result, own, firing, arrival].some((one) => one !== null)) return null;
   return useLand.getState().mode === 'land' ? company : null;
 }
 
+/** The days on which the rocket is on its way. */
+export const daysOnTheRoad = (company: Company) => daysOf(company, 'rolling', 'pad');
+
 /**
- * The days on which the rocket is on its way. Everything else that happens in them happens too, and
- * its news waits on the land. Null when something has to be decided before the rocket arrives: a
+ * The days that the rocket needs for something. Everything else that happens in them happens too,
+ * and its news waits on the land. Null when something has to be decided before that is over: a
  * launch on the next morning, an empty bank or a question from the crew.
  */
-export function daysOnTheRoad(company: Company): Company | null {
+function daysOf(
+  company: Company,
+  from: BuiltRocket['stage'],
+  to: BuiltRocket['stage'],
+): Company | null {
   const until = company.hangar?.rocket?.until;
-  if (company.hangar?.rocket?.stage !== 'rolling' || until == null) return null;
+  if (company.hangar?.rocket?.stage !== from || until == null) return null;
   let now = company;
   // The calendar stops after everything that wants to be told, so it takes several steps.
   for (let i = 0; i < 40; i++) {
     const flight = nextFlight(now);
     if (now.rescue || now.crew?.moment || (flight && flight.day <= until)) return null;
-    if (now.hangar?.rocket?.stage === 'pad') return now;
+    if (now.hangar?.rocket?.stage === to) return now;
     now = play(now, until);
   }
   return null;
@@ -60,6 +74,51 @@ export function endRollOut(): void {
   const { arrival } = useAgency.getState();
   if (!arrival) return;
   useAgency.setState({ company: arrival, arrival: null });
+  save();
+}
+
+/**
+ * The engines of the finished rocket are fired on the stand. All dice come from the saved agency, and
+ * the agency of before is saved first, so loading the page again in the film changes nothing. When
+ * the film is over, the days on the stand have passed too.
+ */
+export function fireOwn(how: TestStrength): boolean {
+  const company = freeNow();
+  if (!company) return false;
+  const fired = act(company, fireEngines(how));
+  const rocket = fired.ok && fired.company.hangar?.rocket;
+  if (!fired.ok || !rocket) {
+    if (!fired.ok) useAgency.setState({ why: fired.why });
+    return false;
+  }
+  save();
+  // With something in the way the calendar goes on day by day, and the rocket is on the stand.
+  const after = daysOf(fired.company, 'firing', 'ready') ?? fired.company;
+  useAgency.setState({
+    firing: { rocket, after, step: 'film' },
+    screen: null,
+    placing: null,
+    why: null,
+    idle: false,
+    skipKept: false,
+  });
+  return true;
+}
+
+/** The film is over, so the firing counts now. */
+export function endFiringFilm(): void {
+  const { firing } = useAgency.getState();
+  if (firing?.step !== 'film') return;
+  useAgency.setState({ company: firing.after, firing: { ...firing, step: 'result' } });
+  save();
+}
+
+/** The player has read the card. */
+export function closeFiring(): void {
+  const { firing, company } = useAgency.getState();
+  if (firing?.step !== 'result') return;
+  const read = company && act(company, readFiring());
+  useAgency.setState({ firing: null, ...(read?.ok && { company: read.company }) });
   save();
 }
 
