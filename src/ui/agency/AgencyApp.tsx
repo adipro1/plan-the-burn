@@ -232,7 +232,16 @@ export function AgencyApp() {
 
 /** A click on a plot opens what belongs to it. */
 function goTo(stage: LandStage, place: Place): void {
-  const { company, title, launchDay, result, after, own: film, firing, arrival } = useAgency.getState();
+  const {
+    company,
+    title,
+    launchDay,
+    result,
+    after,
+    own: film,
+    firing,
+    arrival,
+  } = useAgency.getState();
   if (!company || title !== null || launchDay !== null) return;
   if (result || after || film || firing || arrival) return;
   const lesson = lessonOf(company);

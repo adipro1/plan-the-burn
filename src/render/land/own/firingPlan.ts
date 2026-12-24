@@ -73,10 +73,10 @@ export function firingFilm({ end, at }: Pick<EngineFiring, 'end' | 'at'>): Firin
     add('button', 1.3, at + 0.75);
     add('calm', 2.6, at + 3.35);
   } else {
-    add('bang', 2.9, at + 2.9 - DOUBT);
-    add('again', 2.4, at + 0.5, at - 0.12);
-    add('after', 2.2, at + 7.2, at + 5);
-    add('wreck', 2.6, at + 12.6, at + 10);
+    add('bang', 2.7, at + 2.7 - DOUBT);
+    add('again', 2.2, at + 0.5, at - 0.12);
+    add('after', 1.9, at + 6.9, at + 5);
+    add('wreck', 2.1, at + 12.1, at + 10);
   }
   const last = beats.at(-1);
   return { beats, lasts: last ? last.start + last.lasts : 0, end, at };

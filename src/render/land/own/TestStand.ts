@@ -307,30 +307,31 @@ export const capKit = (): Kit =>
   new Kit().tube([0, 0.02, 0], 0.05, 0.05, 'dark', { sides: 12 }).lathe(
     [0, 0.06, 0],
     [
-      [0.001, 0.052],
-      [0.05, 0.048],
-      [0.084, 0.03],
-      [0.09, 0.008],
       [0.08, 0],
+      [0.09, 0.008],
+      [0.084, 0.03],
+      [0.05, 0.048],
+      [0.001, 0.052],
     ],
     'red',
     24,
   );
-/** A glove and a sleeve, the palm at the origin. */
+/** A glove and a sleeve that comes from the right, the palm at the origin. */
 export function handKit(): Kit {
   const kit = new Kit();
-  kit.ball([0, 0.035, 0.01], 0.062, 'dark', { flat: 0.55, long: 0.95, sides: 14 });
-  for (const [k, off] of [-0.04, -0.013, 0.014, 0.04].entries())
-    kit.beam(
-      [off, 0.03, -0.03],
-      [off * 1.25, 0.008, -0.105 + Math.abs(k - 1.4) * 0.009],
-      0.026,
-      'dark',
-      8,
-    );
-  kit.beam([0.045, 0.03, 0.02], [0.088, 0.012, -0.03], 0.028, 'dark', 8);
-  kit.beam([0, 0.045, 0.045], [0.02, 0.1, 0.16], 0.075, 'dark', 12);
-  kit.beam([0.018, 0.092, 0.14], [0.13, 0.36, 0.62], 0.125, 'orange', 14);
-  kit.beam([0.014, 0.082, 0.125], [0.022, 0.1, 0.165], 0.135, 'yellow', 14);
+  kit.ball([0.012, 0.04, 0.012], 0.074, 'dark', { flat: 0.5, long: 1.05, sides: 18 });
+  // Four fingers bent over the edge of the button, and the thumb.
+  for (const [k, off] of [-0.052, -0.018, 0.016, 0.049].entries()) {
+    const far = -0.112 + Math.abs(k - 1.4) * 0.011;
+    kit.beam([off + 0.01, 0.046, -0.03], [off, 0.034, far + 0.02], 0.034, 'dark', 10);
+    kit.beam([off, 0.034, far + 0.02], [off - 0.004, 0.002, far], 0.03, 'dark', 10);
+    kit.ball([off, 0.034, far + 0.02], 0.017, 'dark', { sides: 8 });
+    kit.ball([off - 0.004, 0.002, far], 0.015, 'dark', { sides: 8 });
+  }
+  kit.beam([-0.03, 0.04, 0.035], [-0.085, 0.014, 0.03], 0.034, 'dark', 10);
+  kit.ball([-0.085, 0.014, 0.03], 0.017, 'dark', { sides: 8 });
+  kit.beam([0.05, 0.05, 0.03], [0.15, 0.088, 0.07], 0.082, 'dark', 14);
+  kit.beam([0.13, 0.08, 0.062], [0.19, 0.103, 0.086], 0.115, 'yellow', 16);
+  kit.beam([0.17, 0.095, 0.078], [1.3, 0.42, 0.5], 0.125, 'orange', 18);
   return kit;
 }

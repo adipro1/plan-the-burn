@@ -418,7 +418,7 @@ export class Firing {
     const newest = Math.floor((air - begins) * STEAM_RATE);
     for (let n = newest; n >= 0 && n > newest - STEAM; n--) {
       const born = begins + n / STEAM_RATE;
-      if (born > off + 1.2) continue;
+      if (born > off + 2.6) continue;
       const age = air - born;
       if (age > STEAM_LIVES) break;
       const puff = this.#pool[list.length];
@@ -426,7 +426,7 @@ export class Firing {
       const own = (n * 0.618034) % 1;
       const other = (n * 0.754878) % 1;
       // Without fire the water only runs out of the trench as a little mist.
-      const push = born < 0.1 || born > off ? 0.2 : 1;
+      const push = born < 0.1 ? 0.2 : born > off ? 0.36 : 1;
       const slow = (1 - Math.exp(-0.62 * age)) / 0.62;
       const speed = (9 + 8 * own) * push * much;
       const s = age / STEAM_LIVES;
@@ -437,7 +437,7 @@ export class Firing {
         (0.6 + 0.5 * own + (3.6 + 1.4 * other) * (1 - Math.exp(-age / 1.8)) * push) * wide;
       puff.turn = own * 6.3 + (own - 0.5) * age * 0.5;
       puff.cell = n % 4;
-      puff.cover = 0.78 * (push < 1 ? 0.45 : 1) * Math.min(1, age * 5) * Math.min(1, (1 - s) * 2.2);
+      puff.cover = 0.78 * (push < 1 ? 0.55 : 1) * Math.min(1, age * 5) * Math.min(1, (1 - s) * 2.2);
       puff.heat = push < 1 ? 0 : 0.5 * Math.exp(-age * 3.4) * Math.min(1, power + 0.2);
       puff.soot = 0;
       list.push(puff);
@@ -482,7 +482,7 @@ export class Firing {
       if (!puff) break;
       const own = (n * 0.618034) % 1;
       const born = begins + n / SMOKE_RATE;
-      const strong = bad ? Math.exp(-born / 14) : 0.75 * Math.exp(-Math.max(0, born) / 1.1);
+      const strong = bad ? Math.exp(-born / 14) : 0.5 * Math.exp(-Math.max(0, born) / 2.4);
       if (strong < 0.05) continue;
       const turn = n * 2.4;
       const s = age / SMOKE_LIVES;
@@ -492,12 +492,12 @@ export class Firing {
       puff.x = x + this.#ill.x - (bad ? 0.6 : 0) + Math.sin(turn) * out * 0.6 - 0.5 * age;
       puff.y = y + BENCH.mount - 0.2 - down + (bad ? 1.5 : 0.9) * age;
       puff.z = z + this.#ill.z + Math.cos(turn) * out * 0.6 + 0.12 * age;
-      puff.size = (0.24 + 0.2 * own + (bad ? 0.62 : 0.4) * age) * wide;
+      puff.size = (0.24 + 0.2 * own + (bad ? 0.62 : 0.3) * age) * wide;
       puff.turn = turn + age * (own - 0.5);
       puff.cell = n % 4;
       puff.cover = 0.85 * strong * Math.min(1, age * 5) * Math.min(1, (1 - s) * 1.6);
       puff.heat = (bad ? 0.55 : 0.4) * Math.exp(-age * 3) * strong;
-      puff.soot = 0.9;
+      puff.soot = bad ? 0.9 : 0.62;
       list.push(puff);
     }
   }
@@ -560,14 +560,14 @@ function aim({ key }: FiringBeat, share: number, power: number, lost: number, ha
       break;
     case 'button':
       // The hand in front, and the fire behind the glass.
-      EYE.set(BUTTON[0] + 0.62, BUTTON[1] + 0.5, BUTTON[2] + 1.02);
-      LOOK.set(BUTTON[0] - 0.12, BUTTON[1] + 0.16, BUTTON[2]);
-      VIEW.fov = 46;
+      EYE.set(BUTTON[0] - 0.42, BUTTON[1] + 0.36, BUTTON[2] + 0.62);
+      LOOK.set(BUTTON[0] - 0.11, BUTTON[1] + 0.25, BUTTON[2] - 0.2);
+      VIEW.fov = 52;
       VIEW.shake = 0.0025 * power;
       break;
     case 'calm':
-      EYE.set(mix(-10.6, -11.8, s), 2.6, mix(5.4, 6, s));
-      LOOK.set(-1, 5.1, 0);
+      EYE.set(mix(-14.6, -15.8, s), 2.9, mix(8.4, 9, s));
+      LOOK.set(-3.8, 4.3, 0);
       VIEW.fov = 42;
       VIEW.shake = 0.002 * power;
       break;
@@ -621,7 +621,7 @@ function scorch(model: RocketModel, lost: number): void {
     // Only burnt rockets have this shape. It may be here from the last time, black already.
     const shape: unknown = part.geometry;
     if (!(shape instanceof BufferGeometry) || shape.userData['burnt']) return;
-    const color = shape.getAttribute('color');
+    const color = shape.getAttribute('tint');
     const place = shape.getAttribute('position');
     if (!color) return;
     shape.userData['burnt'] = true;
@@ -630,7 +630,7 @@ function scorch(model: RocketModel, lost: number): void {
     for (let i = 0; i < color.count; i++) {
       const up = (place.getY(i) - min.y) / Math.max(0.1, max.y - min.y);
       const patchy = 0.14 * Math.sin(place.getX(i) * 9 + place.getZ(i) * 7);
-      const left = 0.05 + 0.5 * smooth(0.25, 1.15, up + patchy);
+      const left = 0.06 + 0.55 * smooth(0.4, 1.2, up + patchy);
       color.setXYZ(
         i,
         color.getX(i) * left,
