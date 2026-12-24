@@ -36,7 +36,7 @@ export function findProblems(): string[] {
 
   // With a question on the screen, everything behind it may be covered.
   const modal = [
-    ...document.querySelectorAll('.elsewhere, .hunt, .paper-table, .chapter, .scene-dim'),
+    ...document.querySelectorAll('.elsewhere, .hunt, .paper-table, .chapter, .journey, .scene-dim'),
   ].at(-1);
   const inFront = (element: Element) => !modal || modal.contains(element);
 
@@ -78,7 +78,7 @@ export function findProblems(): string[] {
 
   const panels = [
     ...document.querySelectorAll(
-      '.land-sheet, .land-panel, .ws-says, .bubble, .unsaved, .pennant, .land-tag, .land-news',
+      '.land-sheet, .land-panel, .ws-says, .bubble, .unsaved, .pennant, .land-tag, .land-news, .journey-mark',
     ),
   ].filter(
     (one) => isSeen(one) && inFront(one) && !one.parentElement?.closest('.land-sheet, .scene-dim'),
