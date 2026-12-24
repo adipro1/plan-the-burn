@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { openCase } from '../../game/company/flightPlan.ts';
+import { goalOfFlight } from '../../game/company/journey.ts';
 import { findMission } from '../../data/company/missions.ts';
 import type { FlightReport } from '../../game/company/state.ts';
 import type { LandStage } from '../../render/land/LandStage.ts';
@@ -38,6 +39,8 @@ export function Aftermath({
     const news = newsOf(company, first);
     const paper: Page[] =
       news && (flown || first.outcome === 'lost' || news === 'photo') ? ['paper'] : [];
+    // The patch of a goal flies from the result to the land, so nothing comes between them.
+    if (goalOfFlight(company, first)) return [...paper, 'result'];
     // First the punchline, then what it was worth, then what everybody says about it.
     if (first.outcome !== 'lost')
       return [...(order ? (['photo'] as const) : []), 'result', ...paper];

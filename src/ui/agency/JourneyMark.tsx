@@ -1,4 +1,5 @@
-import { type CSSProperties, useEffect, useState } from 'react';
+import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { ChapterGoal } from '../../data/company/chapters.ts';
 import { chaptersOf } from '../../game/company/chapters.ts';
 import {
@@ -15,25 +16,27 @@ import { alertOf, open, useAgency } from '../../state/agencyStore.ts';
 import { useLand } from '../../state/landStore.ts';
 import { journeyText as text } from '../../text/journey.ts';
 import { play } from './effects.ts';
-import { JourneyCloth, JourneyPatch } from './JourneyPictures.tsx';
-import { goalAhead } from './JourneyMap.tsx';
+import { drop, useCarry } from './carry.ts';
+import { JourneyCloth, JourneyPatch, type PictureName } from './JourneyPictures.tsx';
+import { leftOf } from './JourneyMap.tsx';
 
 /** The label at the top edge: which chapter is played, and one stitch for every goal of it. */
 export function JourneyMark({ company }: { company: Company }) {
+  // A stitch is sewn when its patch arrives.
+  const coming = useCarry((s) => s.goal);
   // The first satellite has everybody's attention. What it was good for shows afterwards.
   if (lessonOf(company) !== null) return null;
   const chapter = chapterNow(company);
   const { number, key, steps, state } = chapter;
   const reached = steps.filter(({ done }) => done).length;
-  const after = chaptersOf(company)[number];
-  const ahead = goalAhead(chapter) ?? (after && text.names[after.key]);
+  const left = leftOf(chaptersOf(company), chapter);
   return (
     <button
       type="button"
       className="journey-mark"
       onClick={() => open('journey')}
       aria-label={`${text.open}. ${text.chapter(number)}: ${text.names[key]}. ${text.share(reached, steps.length)}`}
-      title={ahead ? text.next(ahead) : text.open}
+      title={left ?? text.open}
     >
       <span className="journey-mark-words">
         {state === 'done' ? (
@@ -50,7 +53,11 @@ export function JourneyMark({ company }: { company: Company }) {
           <span
             key={goal.key}
             data-next={goal === nextGoal(chapter) || undefined}
-            style={{ '--sewn': goal.have / goal.needed } as CSSProperties}
+            style={
+              {
+                '--sewn': (goal.key === coming ? goal.have - 1 : goal.have) / goal.needed,
+              } as CSSProperties
+            }
           />
         ))}
       </span>
@@ -58,19 +65,103 @@ export function JourneyMark({ company }: { company: Company }) {
   );
 }
 
-type Moment =
-  | { readonly goal: ChapterGoal; readonly next: string | null }
-  | { readonly unlocks: readonly Unlock[] };
+/** On the card that tells of a success: it was a goal, too. Its patch flies into the label afterwards. */
+export function GoalReached({ company, goal }: { company: Company; goal: ChapterGoal }) {
+  const box = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const element = box.current;
+    const { told } = useCarry.getState();
+    useCarry.setState({ goal, from: null, told: told.includes(goal) ? told : [...told, goal] });
+    return () => {
+      const { left, top, width } = element?.getBoundingClientRect() ?? {
+        left: 0,
+        top: 0,
+        width: 0,
+      };
+      if (width > 0) useCarry.setState({ from: { left, top, size: width } });
+      else drop();
+    };
+  }, [goal]);
+  return (
+    <div className="goal-reached">
+      <JourneyCloth />
+      <span ref={box}>
+        <JourneyPatch name={goal} />
+      </span>
+      <p>
+        <b>{text.goal}</b>
+        <span>{leftOf(chaptersOf(company), chapterNow(company))}</span>
+      </p>
+    </div>
+  );
+}
 
-/** How long each is on the screen, ms. The patch flies into the label at the end. */
-const LASTS = { goal: 3000, unlocks: 3400 } as const;
-/** The land has a moment for itself before anything comes. */
-const REST = 900;
+const FLIGHT = 950;
+
+/** The patch on its way from the card to the label. It waits until the land can be seen again. */
+function Flying({ company }: { company: Company }) {
+  const { goal, from } = useCarry();
+  const ready = useLand((s) => s.mode === 'land' && !s.dark);
+  const box = useRef<HTMLDivElement>(null);
+  // While another page after the flight is open, nothing flies.
+  const paged = useAgency((s) => s.result !== null);
+  const away = !goal || !from || paged;
+  useEffect(() => {
+    const element = box.current;
+    if (away || !ready || !element) return undefined;
+    const mark = document.querySelector('.journey-mark')?.getBoundingClientRect();
+    if (!mark || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      drop();
+      return undefined;
+    }
+    const x = mark.left + mark.width / 2 - (from.left + from.size / 2);
+    // It may still be sliding in, but it always hangs from the top edge.
+    const y = mark.height / 2 - (from.top + from.size / 2);
+    const flight = element.animate(
+      [
+        { transform: 'none', easing: 'cubic-bezier(0.3, 0, 0.6, 1)' },
+        {
+          transform: `translate(${String(x * 0.12)}px, ${String(y * 0.04 + 22)}px) scale(1.35)`,
+          offset: 0.36,
+          easing: 'cubic-bezier(0.6, 0, 0.8, 0.6)',
+        },
+        { transform: `translate(${String(x)}px, ${String(y)}px) scale(0.3)` },
+      ],
+      { duration: FLIGHT, delay: 250, fill: 'both' },
+    );
+    flight.onfinish = () => {
+      play('right');
+      drop();
+    };
+    return () => flight.cancel();
+  }, [away, ready, from, company.name]);
+  if (away) return null;
+  const { left, top, size } = from;
+  return createPortal(
+    <div ref={box} className="journey-flying" style={{ left, top, width: size, height: size }}>
+      <JourneyPatch name={goal} />
+    </div>,
+    document.body,
+  );
+}
+
+/** Something that no card has told of. */
+interface Moment {
+  readonly picture: PictureName;
+  readonly title: string;
+  readonly line: string | null;
+}
+
+/** How long it is on the screen, ms. The patch flies into the label at the end. */
+const LASTS = 3000;
+/** The land has a moment for itself before anything comes. Its own news begins earlier. */
+const REST = 1300;
 
 /** Whether nothing else wants to be looked at. */
 function isFree(): boolean {
   const state = useAgency.getState();
   const { company, screen, placing, result, after, launchDay, advert, title } = state;
+  const { mode, news, dark } = useLand.getState();
   return (
     company !== null &&
     title === null &&
@@ -84,17 +175,21 @@ function isFree(): boolean {
     !company.crew?.moment &&
     !company.crew?.told &&
     alertOf(state) === null &&
-    useLand.getState().mode === 'land' &&
+    mode === 'land' &&
+    !dark &&
+    news === null &&
+    useCarry.getState().goal === null &&
     !document.hidden
   );
 }
 
 /**
- * A goal is reached: its patch lands, the seam closes, and it flies into the label at the top. It
- * never waits for the player and nothing has to be closed. What to celebrate follows from the
- * game before and after, so nothing about it is saved.
+ * Small news about the journey: something has become possible, or a goal is reached that no card
+ * tells of. One comes after the other, and each only when nothing else wants to be looked at. It
+ * never waits for the player and nothing has to be closed. What to show follows from the game
+ * before and after, so nothing about it is saved.
  */
-export function JourneyMoments() {
+export function JourneyMoments({ company: shown }: { company: Company }) {
   const [moment, setMoment] = useState<Moment | null>(null);
   useEffect(() => {
     const { company, game } = useAgency.getState();
@@ -102,7 +197,8 @@ export function JourneyMoments() {
       game,
       marks: marksOf(company),
     };
-    let queue: Moment[] = [];
+    let goals: ChapterGoal[] = [];
+    let unlocks: Unlock[] = [];
     let free = 0;
     let until = 0;
     const stop = useAgency.subscribe((now, before) => {
@@ -110,15 +206,33 @@ export function JourneyMoments() {
       if (!now.company) return;
       const marks = marksOf(now.company);
       if (known && known.game === now.game) {
-        const { goals, unlocks } = freshMarks(known.marks, marks);
-        const next = goalAhead(chapterNow(now.company));
-        queue.push(...goals.map((goal) => ({ goal, next })));
-        if (unlocks.length > 0) queue.push({ unlocks });
-      } else queue = [];
+        const fresh = freshMarks(known.marks, marks);
+        goals.push(...fresh.goals);
+        unlocks.push(...fresh.unlocks.filter((unlock) => !unlocks.includes(unlock)));
+      } else {
+        goals = [];
+        unlocks = [];
+        useCarry.setState(useCarry.getInitialState());
+      }
       known = { game: now.game, marks };
     });
+    /** The next thing that nobody has told the player yet. */
+    const nextMoment = (): Moment | null => {
+      const { told } = useCarry.getState();
+      const { company: now } = useAgency.getState();
+      goals = goals.filter((goal) => !told.includes(goal));
+      const goal = goals.shift();
+      if (goal && now)
+        return {
+          picture: goal,
+          title: text.goals[goal],
+          line: leftOf(chaptersOf(now), chapterNow(now)),
+        };
+      const unlock = unlocks.shift();
+      return unlock ? { picture: unlock, title: text.unlocks[unlock], line: text.unlocked } : null;
+    };
     const timer = setInterval(() => {
-      if (queue.length === 0 && until === 0) return;
+      if (goals.length + unlocks.length === 0 && until === 0) return;
       const now = performance.now();
       if (!isFree()) {
         // Whoever goes on playing has seen enough of it.
@@ -138,9 +252,9 @@ export function JourneyMoments() {
       }
       if (free === 0) free = now;
       if (now - free < REST) return;
-      const next = queue.shift();
+      const next = nextMoment();
       if (!next) return;
-      until = now + ('goal' in next ? LASTS.goal : LASTS.unlocks);
+      until = now + LASTS;
       setMoment(next);
       play('stamp');
       setTimeout(() => play('right'), 420);
@@ -150,33 +264,19 @@ export function JourneyMoments() {
       clearInterval(timer);
     };
   }, []);
-  if (!moment) return null;
   return (
-    <div className="journey-moment" aria-live="polite">
-      <JourneyCloth />
-      {'goal' in moment ? (
-        <>
-          <JourneyPatch name={moment.goal} className="journey-moment-patch" />
+    <>
+      <Flying company={shown} />
+      {moment && (
+        <div className="journey-moment" aria-live="polite">
+          <JourneyCloth />
+          <JourneyPatch name={moment.picture} className="journey-moment-patch" />
           <p>
-            <b className="title">{text.goals[moment.goal]}</b>
-            {moment.next && <span>{text.next(moment.next)}</span>}
+            <b className="title">{moment.title}</b>
+            {moment.line && <span>{moment.line}</span>}
           </p>
-        </>
-      ) : (
-        <>
-          <ul>
-            {moment.unlocks.map((unlock) => (
-              <li key={unlock}>
-                <JourneyPatch name={unlock} />
-                <b>{text.unlocks[unlock]}</b>
-              </li>
-            ))}
-          </ul>
-          <p>
-            <span>{text.unlocked}</span>
-          </p>
-        </>
+        </div>
       )}
-    </div>
+    </>
   );
 }

@@ -13,30 +13,40 @@ const names: Readonly<Record<Key, string>> = {
   europa: 'Europa',
 };
 
-/** What a later chapter brings. The first word of a pair is the name of its picture. */
+/** What a later chapter brings: the name of its picture, a line for the ticket, a word for the map. */
 const promises = {
   orbit: [],
   rocket: [
-    ['stages', 'Rockets that you design'],
-    ['capsule', 'A capsule that comes home'],
-    ['station', 'A station run by robots'],
+    ['stages', 'Rockets that you design', 'Your design'],
+    ['capsule', 'A capsule that comes home', 'Capsule'],
+    ['station', 'A station run by robots', 'Station'],
   ],
   moon: [
-    ['astronaut', 'Your first astronauts'],
-    ['landing', 'A landing in the dust'],
-    ['reuse', 'Rockets that come back'],
+    ['astronaut', 'Your first astronauts', 'Astronauts'],
+    ['landing', 'A landing in the dust', 'Landing'],
+    ['reuse', 'Rockets that come back', 'Reuse'],
   ],
   mars: [
-    ['rover', 'A rover of your own'],
-    ['shield', 'A dive through thin air'],
-    ['asteroid', 'A visit to an asteroid'],
+    ['rover', 'A rover of your own', 'Rover'],
+    ['shield', 'A dive through thin air', 'Heat shield'],
+    ['asteroid', 'A visit to an asteroid', 'Asteroid'],
   ],
   europa: [
-    ['flyby', 'Jupiter from close up'],
-    ['ion', 'Engines that burn for years'],
-    ['ocean', 'An ocean under the ice'],
+    ['flyby', 'Jupiter from close up', 'Jupiter'],
+    ['ion', 'Engines that burn for years', 'Ion engine'],
+    ['ocean', 'An ocean under the ice', 'Hidden ocean'],
   ],
-} as const satisfies Readonly<Record<Key, readonly (readonly [string, string])[]>>;
+} as const satisfies Readonly<Record<Key, readonly (readonly [string, string, string])[]>>;
+
+/** The chapters as something that is worth getting to. */
+const wishes: Readonly<Record<Key, string>> = {
+  orbit: 'your first satellite',
+  rocket: 'your own rocket',
+  moon: 'the Moon',
+  mars: 'Mars',
+  europa: 'Europa',
+};
+const COUNTS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six'];
 
 export type Treat = (typeof promises)[Key][number][0];
 
@@ -59,7 +69,7 @@ export const journeyText = {
   states: {
     done: 'Complete',
     now: 'You are here',
-    building: 'Being built',
+    building: 'We are still making this chapter',
     later: 'Still to come',
   },
   ahead: 'What comes next',
@@ -67,7 +77,7 @@ export const journeyText = {
     'first-signal': 'First signal',
     lab: 'A research lab',
     eyes: 'Better eyes',
-    'whole-earth': 'The whole Earth',
+    'whole-earth': 'Three photo satellites',
   } satisfies Readonly<Record<ChapterGoal, string>>,
   /** Leads to the screen on which a goal is reached. */
   go: {
@@ -84,22 +94,27 @@ export const journeyText = {
   progress: {
     'first-signal': () => 'Not yet',
     lab: () => 'Not yet',
-    eyes: (have: number, needed: number) => `${String(have)} of ${String(needed)} ideas`,
+    eyes: (have: number, needed: number) => `${String(have)} of ${String(needed)} researched`,
     'whole-earth': (have: number, needed: number) =>
-      `${String(have)} of ${String(needed)} satellites`,
+      `${String(have)} of ${String(needed)} in orbit`,
   } satisfies Readonly<Record<ChapterGoal, (have: number, needed: number) => string>>,
   reached: 'Done',
   share: (done: number, all: number) => `${String(done)} of ${String(all)} goals reached`,
+  /** How close the next chapter is. */
+  left: (goals: number, next: Key) =>
+    `${COUNTS[goals] ?? String(goals)} ${goals === 1 ? 'goal' : 'goals'} left until ${wishes[next]}`,
+  /** On the card that tells of something that was a goal, too. */
+  goal: 'Goal reached',
   /** After a goal: what comes next. */
   next: (goal: string) => `Next: ${goal}`,
   unlocked: 'New for you',
   unlocks: {
     larger: 'Larger buildings',
     land: 'A neighbour sells land',
-    extras: 'Extras and your wall',
+    extras: 'Extras',
   } satisfies Readonly<Record<Unlock, string>>,
   tease: {
-    text: 'It is being built. Until it opens, your agency goes on as long as you like.',
+    text: 'We are still making this chapter. Until it opens, your agency goes on.',
     button: 'Back to your land',
   },
 } as const;

@@ -1,0 +1,36 @@
+import { useEffect } from 'react';
+import { create } from 'zustand';
+import type { ChapterGoal } from '../../data/company/chapters.ts';
+import type { LandStage } from '../../render/land/LandStage.ts';
+
+/** A patch lies this far from the edges of the window, px. */
+export interface Spot {
+  readonly left: number;
+  readonly top: number;
+  readonly size: number;
+}
+
+interface Carry {
+  /** The goal that a card tells of, until its patch has arrived in the label at the top. */
+  readonly goal: ChapterGoal | null;
+  /** Where the patch lay when the card was closed, or null while the card is open. */
+  readonly from: Spot | null;
+  /** Goals that a card has told of already. They need no moment of their own. */
+  readonly told: readonly ChapterGoal[];
+}
+
+export const useCarry = create<Carry>()(() => ({ goal: null, from: null, told: [] }));
+
+/** The patch is where it belongs, or nobody waits for it any more. */
+export const drop = (): void => useCarry.setState({ goal: null, from: null });
+
+/** Lets the land rest as soon as something has covered all of it, and wakes it afterwards. */
+export function useRest(stage: LandStage, covered: number): void {
+  useEffect(() => {
+    const timer = setTimeout(() => (stage.resting = true), covered);
+    return () => {
+      clearTimeout(timer);
+      stage.resting = false;
+    };
+  }, [stage, covered]);
+}

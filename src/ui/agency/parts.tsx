@@ -27,6 +27,12 @@ export const SCREENS: Partial<Record<Step['kind'], Area>> = {
   finish: 'craft',
 };
 
+/** What the screen of a step is about. */
+export const screenOf = (step: Step) => ({
+  ...(step.kind === 'design' && { designing: step.contract }),
+  ...(step.kind === 'finish' && { bench: step.craft }),
+});
+
 /** Goes where the suggested step happens, or lets time run if there is only waiting to do. */
 export function FollowButton({ step }: { step: Step }) {
   const running = useAgency((s) => s.running);
@@ -34,16 +40,7 @@ export function FollowButton({ step }: { step: Step }) {
   const screen = SCREENS[step.kind];
   if (screen && (areasOf(company).includes(screen) || screen === 'people'))
     return (
-      <MainButton
-        onClick={() =>
-          open(screen, {
-            ...(step.kind === 'design' && { designing: step.contract }),
-            ...(step.kind === 'finish' && { bench: step.craft }),
-          })
-        }
-      >
-        {stepText(step).button}
-      </MainButton>
+      <MainButton onClick={() => open(screen, screenOf(step))}>{stepText(step).button}</MainButton>
     );
   return (
     <>
