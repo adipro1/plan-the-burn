@@ -185,6 +185,10 @@ export class LandStage {
     if (useLand.getState().dark) change();
     else this.#cut(change);
   }
+  /** The Earth as it is seen from an orbit, for rooms that lie outside of the air. */
+  get space(): Pick<LaunchView, 'planet' | 'noise'> {
+    return this.#launch;
+  }
   /** Such a room listens to the same canvas until the page goes. */
   readonly lend = (room: { listen(canvas: HTMLCanvasElement, signal: AbortSignal): void }): void =>
     room.listen(this.#gl.domElement, this.#stop.signal);

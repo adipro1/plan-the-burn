@@ -189,9 +189,10 @@ const SUN_AT: Readonly<Record<MeetKind, number>> = {
 /** It rises straight ahead while the craft comes closer. */
 const SUNRISE = -35;
 
+const pick = <T>(list: readonly T[], value: number) =>
+  list[Math.min(list.length - 1, Math.floor(value * list.length))] as T;
+
 export function planMeet(kind: MeetKind, dice: Dice, experience: number, leg = 1): MeetPlan {
-  const pick = <T>(list: readonly T[], value: number) =>
-    list[Math.min(list.length - 1, Math.floor(value * list.length))] as T;
   const luck = Array.from({ length: 10 }, () => dice());
   const [a, b, c, d] = [dice(), dice(), dice(), dice()];
   const junk = kind === 'junk' ? pick(JUNKS, a) : null;
@@ -672,9 +673,6 @@ class Run {
     let least = 1;
     let soft = 1;
     const ways = what === 'wing' ? ['shake', 'spin', 'warm'] : ['shake', 'warm'];
-    const pushOf = (way: MeetChoice, warmth: number) =>
-      (1 + (way === 'spin' ? 1.8 : way === 'shake' ? 1.1 : 0)) /
-      (way === 'warm' ? warmth * 0.42 : warmth);
     this.tries = 0;
     for (;;) {
       // Nobody tries again what cannot help any more. Warmth always helps with the next try.
@@ -734,6 +732,11 @@ const RESERVE = 0.04;
 const HOLDS_STILL = 0.72;
 
 /** The meeting as far as the calls go. With all calls it has an end. */
+/** How hard something that sticks is pushed, against how stiff the cold makes it. */
+const pushOf = (way: MeetChoice, warmth: number) =>
+  (1 + (way === 'spin' ? 1.8 : way === 'shake' ? 1.1 : 0)) /
+  (way === 'warm' ? warmth * 0.42 : warmth);
+
 export function flyMeet(plan: MeetPlan, choices: readonly MeetChoice[]): MeetFlight {
   const run = new Run(plan, choices, false);
   run.play();

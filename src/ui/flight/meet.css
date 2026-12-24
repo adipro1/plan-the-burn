@@ -1,0 +1,223 @@
+/* Two craft meet in orbit. */
+.meet {
+  position: absolute;
+  inset: 0;
+  container-type: size;
+  pointer-events: none;
+}
+.meet button,
+.meet .trouble {
+  pointer-events: auto;
+}
+.meet-opening {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--white);
+  font-size: 22px;
+  background: #02040a;
+}
+
+/* Distance and speed are the only numbers. */
+.meet-bar {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  height: 68px;
+  padding: 0 20px;
+  white-space: nowrap;
+  transition: opacity 0.6s;
+}
+.meet-bar[data-joined='true'] {
+  opacity: 0;
+}
+.meet-bar[data-alone='true'] .meet-numbers {
+  display: none;
+}
+.meet-numbers {
+  display: flex;
+  gap: 22px;
+}
+.meet-numbers > div {
+  min-width: 92px;
+}
+.meet-numbers dt,
+.meet-gauges {
+  color: var(--mist);
+  font-size: 12.5px;
+  line-height: 1.2;
+}
+.meet-numbers dd {
+  color: var(--mist);
+  font-size: 14px;
+}
+.meet-numbers b {
+  margin-right: 5px;
+  color: var(--white);
+  font-size: 24px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+.meet-gauges {
+  display: grid;
+  grid-template-columns: auto 92px;
+  align-items: center;
+  gap: 8px 10px;
+}
+.meet-gauges i,
+.meet-left i {
+  position: relative;
+  display: block;
+  height: 7px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--night-3);
+}
+.meet-gauges i::after,
+.meet-left i::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: calc(var(--full, 1) * 100%);
+  border-radius: 4px;
+  background: var(--sky);
+}
+.meet-gauges i[data-low='true']::after,
+.meet-left i[data-low='true']::after {
+  background: var(--alarm);
+}
+
+/* What a choice leaves over. The hatched part is what it takes. */
+.meet-left {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin-top: 6px;
+}
+.meet-left > span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--mist);
+  font-size: 12.5px;
+}
+.meet-left i {
+  flex: 1;
+}
+.meet-left i::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: calc(var(--had, 1) * 100%);
+  background: repeating-linear-gradient(115deg, rgb(163 181 204 / 0.75) 0 2px, transparent 2px 5px);
+}
+.meet-call .trouble-choice:disabled {
+  opacity: 0.45;
+  box-shadow: none;
+}
+.meet-call .trouble-odds {
+  margin-top: 4px;
+  font-size: 14px;
+}
+
+/* Far away it is a dot, so corners say where to look. */
+.meet-corners {
+  --thick: 2px;
+  --long: 9px;
+  position: absolute;
+  width: 38px;
+  height: 38px;
+  translate: -50% -50%;
+  background:
+    linear-gradient(var(--sky) 0 0) 0 0 / var(--long) var(--thick),
+    linear-gradient(var(--sky) 0 0) 0 0 / var(--thick) var(--long),
+    linear-gradient(var(--sky) 0 0) 100% 0 / var(--long) var(--thick),
+    linear-gradient(var(--sky) 0 0) 100% 0 / var(--thick) var(--long),
+    linear-gradient(var(--sky) 0 0) 0 100% / var(--long) var(--thick),
+    linear-gradient(var(--sky) 0 0) 0 100% / var(--thick) var(--long),
+    linear-gradient(var(--sky) 0 0) 100% 100% / var(--long) var(--thick),
+    linear-gradient(var(--sky) 0 0) 100% 100% / var(--thick) var(--long);
+  background-repeat: no-repeat;
+}
+.meet-corners[hidden],
+.meet-cross[hidden] {
+  display: none;
+}
+
+/* The picture of the docking camera. */
+.meet-cross {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: radial-gradient(
+    circle at 50% var(--middle, 50%),
+    transparent 46%,
+    rgb(2 6 14 / 0.55) 100%
+  );
+}
+.meet-cross svg {
+  position: absolute;
+  top: var(--middle, 50%);
+  left: 50%;
+  width: 46cqh;
+  height: 46cqh;
+  translate: -50% -50%;
+  fill: none;
+  stroke: rgb(244 247 251 / 0.8);
+  stroke-width: 1;
+}
+.meet-cross span {
+  position: absolute;
+  width: var(--ring);
+  height: var(--ring);
+  translate: -50% -50%;
+  border: 2px solid var(--sky);
+  border-radius: 50%;
+}
+
+/* The first picture of the telescope. */
+.first-picture {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 18px;
+  background: rgb(2 5 12 / 0.82);
+  animation: first-in 0.7s ease-out;
+}
+.first-picture canvas {
+  width: min(62cqw, 92cqh);
+  border-radius: 10px;
+  box-shadow:
+    0 0 0 6px var(--white),
+    0 24px 60px rgb(0 0 0 / 0.6);
+  animation: first-develops 3.4s ease-out both;
+}
+.first-picture p {
+  color: var(--white);
+  font-size: 22px;
+}
+@keyframes first-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes first-develops {
+  from {
+    filter: brightness(0) blur(12px);
+  }
+  40% {
+    filter: brightness(0.35) blur(8px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .first-picture,
+  .first-picture canvas {
+    animation: none;
+  }
+}
