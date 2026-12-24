@@ -331,6 +331,10 @@ function Land({
   return (
     <>
       <Hud company={company} />
+      {/* Whatever has ended the skip may cover the land, so this stands under the clock. */}
+      {state.skipKept && screen === null && !busy && (
+        <output className="skip-kept land-sheet">{skipText.kept}</output>
+      )}
       {!busy && !company.rescue && <JourneyMark company={company} />}
       <Bubble />
       {!busy && !company.rescue && ((!moment && !told && !alert) || screen !== null) && (
@@ -593,7 +597,6 @@ function Next({ company, stage }: { company: Company; stage: LandStage }) {
   const news = company.notices.findLast((one) => NEWS.includes(one.kind));
   // While a skip runs, the card goes on naming what it is for.
   const skipFor = useAgency((s) => s.skipFor);
-  const kept = useAgency((s) => s.skipKept);
   const wait = skipFor ?? waitNow(company);
   const waits = wait && waitWords(wait, company);
   const waiting = step.kind === 'wait' || step.kind === 'free';
@@ -643,7 +646,6 @@ function Next({ company, stage }: { company: Company; stage: LandStage }) {
           </WorkBar>
         </>
       )}
-      {kept && <p className="skip-kept">{skipText.kept}</p>}
       {idle && <p className="mt-3 text-danger">{shortText.idle(million(fixedCosts(company)))}</p>}
       {!idle && lasts !== null && <Short company={company} days={lasts} />}
       {late && (

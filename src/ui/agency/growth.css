@@ -418,8 +418,14 @@
   width: 118px;
 }
 .skip-kept {
-  margin-top: 10px;
+  position: absolute;
+  top: 84px;
+  right: 16px;
+  z-index: 6;
+  padding: 9px 16px;
   color: var(--mist);
+  font-weight: 600;
+  animation: dims 0.3s 0.4s backwards;
 }
 
 /* The neighbours. */
