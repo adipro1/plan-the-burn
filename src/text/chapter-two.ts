@@ -48,6 +48,8 @@ export const chapterTwoText = {
     about: 'Flat, windy, and only gulls for neighbours. Your launch pad belongs there.',
     button: (price: string) => `Build the pad for ${price}`,
     place: 'On the headland by the sea. It takes no plot.',
+    /** Under the next job, as long as the money is not there. */
+    job: 'Every job brings your launch pad closer.',
     saving: (keep: string) => `Launch pad, and ${keep} to live on`,
     amount: (have: string, needed: string) => `${have} of ${needed}`,
   },

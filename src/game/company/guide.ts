@@ -266,7 +266,8 @@ const LEFT = 3;
 /** One larger building that would help right now, for a while after a flight. */
 function enlargement(company: Company): Step | null {
   const last = company.reports.at(-1);
-  if (!last) return null;
+  // Whoever saves for the launch pad or the larger hall hears of nothing else to spend it on.
+  if (!last || savingsForPad(company) || savingsForHall(company)) return null;
   const fresh = last.day >= company.day - HINT;
   const failed = last.outcome !== 'success';
   const full = headcount(company) >= officeRoom(company);
@@ -330,12 +331,12 @@ function duty(company: Company): Step {
   // An own rocket comes before the next satellite, because it is built beside it and nobody waits
   // longer. Only a client who is in a hurry comes first, and the bonus can wait for everybody.
   const satellite = satelliteStep(company);
-  const works = levelOf(company, 'hall') === 0;
-  const fly = works ? null : nextRocketStep(company);
+  const unfinished = levelOf(company, 'hall') === 0;
+  const fly = unfinished ? null : nextRocketStep(company);
   const bonus = fly?.kind === 'rocket' && fly.why === 'higher' && !justFlown(company);
   if (fly && !bonus && !(satellite && isUrgent(company, satellite))) return fly;
   if (satellite?.kind === 'finish') return satellite;
-  if (works) return { kind: 'wait', why: 'works' };
+  if (unfinished) return { kind: 'wait', why: 'works' };
   if (satellite) return satellite;
   if (fly) return fly;
   if (poor && !signed && openOffers(company).length > 0) return { kind: 'sign' };
