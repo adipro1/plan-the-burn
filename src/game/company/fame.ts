@@ -1,3 +1,5 @@
+import { EFFECTS } from '../../data/company/extras.ts';
+import { owns } from './extras.ts';
 import type { Company } from './state.ts';
 
 /** People talk about something for a year. */
@@ -9,11 +11,12 @@ const RANGE = [0.7, 1.2] as const;
 export function fame(company: Company): number {
   const stories = (company.crew?.fame ?? []).filter(({ day }) => day > company.day - REMEMBERED);
   const [least, most] = RANGE;
+  const statue = owns(company, 'statue') ? 1 + EFFECTS.statue.fame : 1;
   return Math.min(
     most,
     Math.max(
       least,
-      stories.reduce((product, { by }) => product * (1 + by), 1),
+      stories.reduce((product, { by }) => product * (1 + by), statue),
     ),
   );
 }

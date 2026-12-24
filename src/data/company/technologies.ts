@@ -83,7 +83,7 @@ const BRANCHES: Readonly<Record<Branch, readonly Step[]>> = {
       2,
       ['strong-antenna', 'ship-receiver', 'double-receiver', 'ship-tracking', 'earth-photos'],
       {
-        helpedBy: ['university-radio'],
+        helpedBy: ['university-radio', 'choir-radio'],
       },
     ),
     step('relay-satellites', 640, 0.16, 5, ['relay-antenna'], {

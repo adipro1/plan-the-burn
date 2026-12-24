@@ -1,25 +1,35 @@
+import { EFFECTS } from '../../data/company/extras.ts';
 import { FAULTS } from '../../data/company/faults.ts';
+import { findMission } from '../../data/company/missions.ts';
+import { PARTS } from '../../data/company/parts.ts';
 import { CASES, TROUBLES } from '../../data/company/troubles.ts';
-import type { Choice, Ending } from '../../data/company/troubles.ts';
+import type { Choice, Ending, Trouble } from '../../data/company/troubles.ts';
 import { roll } from './engine.ts';
 import type { Change } from './engine.ts';
+import { owns } from './extras.ts';
 import { strength } from './people.ts';
-import type { Company, Craft, Fault, FlightPlan, Outcome } from './state.ts';
+import { checkGoals } from './records.ts';
+import { SUPPLIERS, itemInfo } from './shop.ts';
+import type { Company, Craft, Fault, FlightPlan, Outcome, Supplier } from './state.ts';
 
 /** The answer that is written down when nobody has given one in time. */
 export const IDLE = 'idle';
 
 /** Chance that a hidden fault shows early enough for somebody to do something. */
-const SEEN_COMING = 0.8;
-/** Without a fault of the satellite: trouble with the rented rocket, or only a fright. */
-const ROCKET_TROUBLE = 0.32;
-const SCARE = 0.42;
+const SEEN_COMING = 0.85;
+/** Without a fault of the satellite: trouble with the rented rocket. */
+const ROCKET_TROUBLE = 0.15;
+/**
+ * Chance of trouble that may be nothing: a little always, more with every part that could be bad,
+ * and less with every test.
+ */
+const SCARE = { least: 0.14, each: 0.13, most: 0.5, tested: 0.85 } as const;
 /** How far the luck of the day moves a chance, both ways. */
-const LUCK = 0.09;
+const LUCK = 0.05;
 /** What people in mission control, a passed test and a solved case add to a chance. */
-const HELP = { crew: 0.05, test: 0.03, solved: 0.04 } as const;
+const HELP = { crew: 0.1, test: 0.05, solved: 0.05 } as const;
 /** How far off the crew's guess may be. People in mission control guess much better. */
-const GUESS = { alone: 0.12, better: 0.75 } as const;
+const GUESS = { alone: 0.1, better: 0.75 } as const;
 /** Nobody promises more than this while something is wrong. */
 const MOST = 0.97;
 
@@ -27,6 +37,32 @@ const clamp = (x: number) => Math.min(MOST, Math.max(0.03, x));
 
 /** How good the people in mission control are, 0 to 1. */
 const control = (company: Company) => Math.min(1, strength(company, 'operations'));
+
+/** Something on board that trouble can be about. */
+interface Suspect {
+  readonly part: string;
+  readonly supplier: Supplier | undefined;
+  readonly place: string;
+  /** Average number of faults that such a part brings. */
+  readonly weight: number;
+}
+
+/** Everything on board, the worse the heavier. */
+function onBoard(company: Company, craft: Craft): Suspect[] {
+  const items = company.stock
+    .filter((item) => item.craft === craft.id)
+    .map(({ part, supplier }) => ({
+      part,
+      supplier,
+      place: PARTS[part]?.function ?? 'body',
+      weight: (itemInfo(part)?.faults ?? 0.3) * SUPPLIERS[supplier].faults,
+    }));
+  const mission = company.contracts.find((one) => one.id === craft.contract)?.mission;
+  const cargo = mission !== undefined && findMission(mission).delicate !== undefined;
+  return cargo
+    ? [...items, { part: 'cargo', supplier: undefined, place: 'cargo', weight: 0.8 }]
+    : items;
+}
 
 /**
  * Throws all the dice of a flight before lift-off, so that a decision can change what happens but
@@ -36,29 +72,41 @@ export function planFlight(company: Company, craft: Craft): FlightPlan {
   const fault = decidingFault(company, craft);
   const quiet = { fault, trouble: null, options: [], dice: roll(company), choice: null };
   if (company.reports.length === 0) return quiet;
-  const trouble = pickTrouble(company, fault);
+  const board = onBoard(company, craft);
+  const trouble = pickTrouble(company, craft, fault, board);
   const info = trouble === null ? undefined : TROUBLES[trouble];
   if (trouble === null || !info) return quiet;
 
+  const sign = roll(company) < 0.5 ? 0 : 1;
+  const shift = info.signs[sign];
   const skill = control(company);
   const tested = info.helps ?? (fault ? FAULTS[fault.kind]?.test : undefined);
   const cause = info.cause;
   const help =
     skill * HELP.crew +
     (tested && craft.tests.includes(tested) ? HELP.test : 0) +
+    (owns(company, 'simulator') ? EFFECTS.simulator.chance : 0) +
     (company.reports.some((one) => one.cause === cause && one.solved === 'right')
       ? HELP.solved
       : 0);
-  const off = GUESS.alone * (1 - GUESS.better * skill);
+  const eyes = owns(company, 'telescope') ? EFFECTS.telescope.guess : 1;
+  const off = GUESS.alone * (1 - GUESS.better * skill) * eyes;
   const options = info.choices.map(({ key, chance }) => {
-    // Some answers are certain, and a fright is never dangerous for whoever stays calm.
-    const certain = chance === 1;
-    const really = certain ? 1 : clamp(chance + help + (roll(company) * 2 - 1) * LUCK);
-    const says = really + (roll(company) * 2 - 1) * off;
-    const shown = certain && info.from === 'scare' ? 0.95 - roll(company) * 0.12 : says;
-    return { key, chance: really, says: certain && info.from !== 'scare' ? 1 : round(shown) };
+    // Giving up a part of the result can be certain. Nothing else is.
+    if (chance === 1) return { key, chance: 1, says: 1 };
+    const really = clamp(chance + (shift[key] ?? 0) + help + (roll(company) * 2 - 1) * LUCK);
+    return { key, chance: really, says: round(really + (roll(company) * 2 - 1) * off) };
   });
-  return { ...quiet, trouble, options };
+  const about = fault
+    ? { part: fault.part, supplier: board.find(({ part }) => part === fault.part)?.supplier }
+    : suspectOf(company, info.parts, board);
+  return {
+    ...quiet,
+    trouble,
+    options,
+    sign,
+    ...(about && { part: about.part, ...(about.supplier && { supplier: about.supplier }) }),
+  };
 }
 
 /** People guess in steps of five percent. */
@@ -73,21 +121,67 @@ function decidingFault(company: Company, craft: Craft): Fault | null {
   return shown.find((fault) => FAULTS[fault.kind]?.severity === 'lost') ?? shown[0] ?? null;
 }
 
-/** Never the same trouble twice in a row. */
-function pickTrouble(company: Company, fault: Fault | null): string | null {
-  const last = company.reports.at(-1)?.trouble;
-  const fresh = Object.keys(TROUBLES).filter((key) => key !== last);
-  if (fault) {
-    const key = fresh.find((one) => TROUBLES[one]?.faults?.includes(fault.kind));
-    return key !== undefined && roll(company) < SEEN_COMING ? key : null;
-  }
-  const luck = roll(company);
-  const from = luck < ROCKET_TROUBLE ? 'rocket' : luck < ROCKET_TROUBLE + SCARE ? 'scare' : null;
-  const fitting = fresh.filter((key) => TROUBLES[key]?.from === from);
-  return fitting[Math.floor(roll(company) * fitting.length)] ?? null;
+/** One of several, the heavier ones more often. */
+function draw<T>(company: Company, all: readonly T[], weight: (one: T) => number): T | undefined {
+  let left = roll(company) * all.reduce((sum, one) => sum + weight(one), 0);
+  return all.find((one) => (left -= weight(one)) < 0) ?? all.at(-1);
 }
 
-const WORTH: Readonly<Record<Outcome, number>> = { success: 1, partial: 0.5, lost: 0 };
+const suspectOf = (company: Company, parts: Trouble['parts'], board: readonly Suspect[]) =>
+  parts &&
+  draw(
+    company,
+    board.filter(({ place }) => parts.some((one) => one === place)),
+    ({ weight }) => weight,
+  );
+
+/** The trouble that this agency has seen least often comes first, so nothing comes back too soon. */
+function freshest(company: Company, fitting: readonly string[]): string[] {
+  const seen = (key: string) => company.reports.filter(({ trouble }) => trouble === key).length;
+  const least = Math.min(...fitting.map(seen));
+  const last = company.reports.at(-1)?.trouble;
+  return fitting.filter((key) => seen(key) === least && (key !== last || fitting.length === 1));
+}
+
+/** What goes wrong depends on what is on board, who sold it and what was tested. */
+function pickTrouble(
+  company: Company,
+  craft: Craft,
+  fault: Fault | null,
+  board: readonly Suspect[],
+): string | null {
+  const keys = Object.keys(TROUBLES);
+  if (fault) {
+    const fitting = keys.filter((one) => TROUBLES[one]?.faults?.includes(fault.kind));
+    if (roll(company) >= SEEN_COMING) return null;
+    return draw(company, freshest(company, fitting), () => 1) ?? null;
+  }
+  const risk = board.reduce((sum, { weight }) => sum + weight, 0);
+  const scare = Math.min(
+    SCARE.most,
+    (SCARE.least + SCARE.each * risk) * SCARE.tested ** craft.tests.length * (craft.care ?? 1),
+  );
+  const luck = roll(company);
+  if (luck < ROCKET_TROUBLE) {
+    const rockets = keys.filter((key) => TROUBLES[key]?.from === 'rocket');
+    return draw(company, freshest(company, rockets), () => 1) ?? null;
+  }
+  if (luck >= ROCKET_TROUBLE + scare) return null;
+  // Trouble with a part needs that part on board, and bad parts make it more likely.
+  const weightOf = (key: string) => {
+    const parts = TROUBLES[key]?.parts;
+    if (!parts) return 0.3;
+    return board
+      .filter(({ place }) => parts.some((one) => one === place))
+      .reduce((sum, { weight }) => sum + weight, 0);
+  };
+  const scares = keys.filter((key) => TROUBLES[key]?.from === 'scare' && weightOf(key) > 0);
+  return draw(company, freshest(company, scares), weightOf) ?? null;
+}
+
+export const WORTH: Readonly<Record<Outcome, number>> = { success: 1, partial: 0.5, lost: 0 };
+/** What 1 M is worth to the crew, as a share of a whole success. */
+const PRICE = 0.15;
 
 /** What the crew does if the player leaves it to them: what they think is best. */
 export function crewChoice(plan: FlightPlan): string {
@@ -97,7 +191,8 @@ export function crewChoice(plan: FlightPlan): string {
   for (const { key, says } of plan.options) {
     const choice = info?.choices.find((one) => one.key === key);
     if (!choice) continue;
-    const worth = says * WORTH[choice.good] + (1 - says) * WORTH[choice.bad];
+    const worth =
+      says * WORTH[choice.good] + (1 - says) * WORTH[choice.bad] - (choice.money ?? 0) * PRICE;
     if (worth > most) [best, most] = [key, worth];
   }
   return best;
@@ -112,6 +207,8 @@ export interface FlightEnd {
   readonly cause: string | null;
   /** The answer worked, although something was really wrong. */
   readonly saved: boolean;
+  /** M that the answer cost, whatever came of it. */
+  readonly money: number;
 }
 
 const ENDINGS: Readonly<Record<Outcome, Ending>> = {
@@ -126,7 +223,14 @@ export function endOf(plan: FlightPlan, answer: string): FlightEnd {
   const info = trouble === null ? undefined : TROUBLES[trouble];
   if (!info) {
     const outcome = fault === null ? 'success' : (FAULTS[fault.kind]?.severity ?? 'lost');
-    return { outcome, ending: ENDINGS[outcome], fault, cause: fault?.kind ?? null, saved: false };
+    return {
+      outcome,
+      ending: ENDINGS[outcome],
+      fault,
+      cause: fault?.kind ?? null,
+      saved: false,
+      money: 0,
+    };
   }
   const chosen: Omit<Choice, 'key'> = info.choices.find((one) => one.key === answer) ?? info.idle;
   const chance = options.find((one) => one.key === answer)?.chance ?? chosen.chance;
@@ -139,7 +243,9 @@ export function endOf(plan: FlightPlan, answer: string): FlightEnd {
     ending,
     fault: well ? null : fault,
     cause: well ? null : (fault?.kind ?? info.cause ?? null),
-    saved: well && info.from !== 'scare',
+    // Luck is not a rescue.
+    saved: well && info.from !== 'scare' && answer !== IDLE,
+    money: chosen.money ?? 0,
   };
 }
 
@@ -183,6 +289,7 @@ export function solveCase(craftId: number, suspect: string | null): Change {
     const solved =
       suspect === null ? 'skipped' : CASES[cause]?.guilty === suspect ? 'right' : 'wrong';
     company.reports[at] = { ...report, solved };
+    checkGoals(company);
     return null;
   };
 }

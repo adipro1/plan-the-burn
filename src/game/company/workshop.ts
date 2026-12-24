@@ -1,14 +1,16 @@
 import { BODIES, BUILT_IN } from '../../data/company/bodies.ts';
+import { EFFECTS } from '../../data/company/extras.ts';
 import { FAULTS } from '../../data/company/faults.ts';
 import type { FaultInfo } from '../../data/company/faults.ts';
 import { findMission } from '../../data/company/missions.ts';
 import { PARTS } from '../../data/company/parts.ts';
 import type { PartFunction } from '../../data/company/parts.ts';
-import { check, findDesign, needsOf } from './design.ts';
+import { findDesign, needsFor, works } from './design.ts';
 import type { Plan } from './design.ts';
-import { progress } from './contracts.ts';
+import { legOf, progress } from './contracts.ts';
 import { book, newId, roll, schedule, tell } from './engine.ts';
 import type { Change, Handlers, Refusal } from './engine.ts';
+import { owns } from './extras.ts';
 import { levelOf } from './land.ts';
 import { careful, strength } from './people.ts';
 import { scientistsBusy } from './research.ts';
@@ -46,6 +48,8 @@ export const HARD = {
   finds: 0.85,
   /** Chance that it breaks a part that was fine. */
   breaks: 0.2,
+  /** The same for each second-hand part on board. */
+  junk: 0.08,
   /** Days and share of the normal price for a new one. */
   days: 5,
   price: 0.5,
@@ -93,8 +97,11 @@ export function startCraft(
     const design = findDesign(company, designId);
     if (!design) return 'unknown-design';
     if (levelOf(company, 'hall') === 0) return 'no-hall';
-    const why = unfit(company, design, contractId);
+    const why = unfit(company, { ...design, suppliers }, contractId);
     if (why) return why;
+    const contract = company.contracts.find((one) => one.id === contractId);
+    const place =
+      contract && findMission(contract.mission).legs ? { leg: legOf(company, contract) } : {};
 
     const wanted = [['body', design.body], ...Object.entries(design.parts)] as const;
     const taken: StockItem[] = [];
@@ -127,6 +134,7 @@ export function startCraft(
       faults: [],
       tests: [],
       insured: false,
+      ...place,
       cost: cents(items.reduce((sum, item) => sum + item.paid, 0)),
     });
     partsArrived(company, id);
@@ -144,26 +152,35 @@ export function assignCraft(craftId: number, contractId: number): Change {
     if (craft.stage === 'waiting' || craft.stage === 'flying') return 'craft-not-ready';
     const design = findDesign(company, craft.design);
     if (!design) return 'unknown-design';
-    const why = unfit(company, design, contractId);
+    const items = company.stock.filter((item) => item.craft === craftId);
+    const from = (key: string) => items.find((item) => item.part === key)?.supplier ?? 'standard';
+    const spots = Object.entries({ body: design.body, ...design.parts });
+    const suppliers = Object.fromEntries(spots.map(([spot, key]) => [spot, from(key)]));
+    const why = unfit(company, { ...design, suppliers }, contractId);
     if (why) return why;
-    company.crafts[at] = { ...craft, contract: contractId };
+    const contract = company.contracts.find((one) => one.id === contractId);
+    const place = contract && findMission(contract.mission).legs;
+    company.crafts[at] = {
+      ...craft,
+      contract: contractId,
+      ...(place && { leg: legOf(company, contract) }),
+    };
     return null;
   };
 }
 
 /** Why a design cannot be built for a contract. */
 function unfit(company: Company, design: Plan, contractId: number | null): Refusal | null {
-  if (contractId === null)
-    return check(design, null, company).problems.length > 0 ? 'design-has-problems' : null;
+  if (contractId === null) return works(design, null, company) ? null : 'design-has-problems';
   const contract = company.contracts.find((one) => one.id === contractId);
   if (contract?.stage !== 'signed') return 'contract-not-signed';
   // A contract over several satellites can have several crafts at work, but no more than it needs.
   const { done, needed } = progress(company, findMission(contract.mission));
   const working = company.crafts.filter((c) => c.contract === contractId && c.stage !== 'gone');
   if (working.length >= needed - done) return 'contract-has-craft';
-  return check(design, needsOf(contract.mission), company).problems.length > 0
-    ? 'design-has-problems'
-    : null;
+  return works(design, needsFor(contract, legOf(company, contract)), company)
+    ? null
+    : 'design-has-problems';
 }
 
 /** A free part of this kind. What is already here goes first, then what arrives soonest. */
@@ -286,14 +303,18 @@ function shake(company: Company, craft: Craft, test: TestKind, how: TestStrength
   craft.tests.push(test);
   if (how === 'hard') craft.hard = [...(craft.hard ?? []), test];
   const found: { kind: string; part: string }[] = [];
+  const items = itemsOf(company, craft);
   for (const fault of craft.faults) {
     if (fault.found || FAULTS[fault.kind]?.test !== test || roll(company) >= finds(craft, test))
       continue;
     fault.found = true;
     found.push({ kind: fault.kind, part: fault.part });
+    // Nobody repairs junk. A new one is bought at half price, as far as there is money.
+    if (items.find(({ part }) => part === fault.part)?.supplier === 'surplus')
+      replace(company, craft, fault.part);
   }
   const broke =
-    how === 'hard' && roll(company) < HARD.breaks
+    how === 'hard' && roll(company) < breaks(company, craft)
       ? breakOne(
           company,
           craft,
@@ -304,6 +325,14 @@ function shake(company: Company, craft: Craft, test: TestKind, how: TestStrength
   return broke;
 }
 
+/** Old parts do not like to be shaken harder than they have to be. */
+export const breaks = (company: Company, craft: Craft): number =>
+  Math.min(
+    0.7,
+    HARD.breaks +
+      HARD.junk * itemsOf(company, craft).filter(({ supplier }) => supplier === 'surplus').length,
+  );
+
 /** A part that was fine did not stand the test. A new one costs a little. */
 function breakOne(company: Company, craft: Craft, spared: readonly string[]): string | null {
   const parts = itemsOf(company, craft)
@@ -311,11 +340,15 @@ function breakOne(company: Company, craft: Craft, spared: readonly string[]): st
     .filter((part) => PARTS[part] !== undefined && !spared.includes(part));
   const broke = parts[Math.floor(roll(company) * parts.length)];
   if (broke === undefined) return null;
-  // The spare part is on credit if the last money went into the test, so nobody gets stuck here.
-  const price = Math.min(company.money, cents(priceOf(broke, 'standard') * HARD.price));
+  replace(company, craft, broke);
+  return broke;
+}
+
+/** The spare part is on credit if the last money went into the test, so nobody gets stuck here. */
+function replace(company: Company, craft: Craft, part: string): void {
+  const price = Math.min(company.money, cents(priceOf(part, 'standard') * HARD.price));
   book(company, 'tests', -price);
   craft.cost = cents(craft.cost + price);
-  return broke;
 }
 
 /** Chance that a test of this craft has found a fault of its kind. */
@@ -351,19 +384,23 @@ function risksOf(company: Company, craft: Craft): Risk[] {
     (1 + 0.4 * company.teams.assembly.tired) *
     (craft.care ?? 1) *
     (design.flown > 0 ? PROVEN : 1) *
-    PARTS_QUALITY[company.difficulty];
+    PARTS_QUALITY[company.difficulty] *
+    (owns(company, 'tent') ? EFFECTS.tent.faults : 1);
+  const junk = owns(company, 'scrapyard') ? EFFECTS.scrapyard.faults : 1;
 
   const inside = items.flatMap((item) =>
     sources(item.part, functions).flatMap(({ place, faults }) =>
       Object.entries(FAULTS)
         .filter(([, fault]) => fault.in === place)
-        .map(([kind, fault]) => {
+        .flatMap(([kind, fault]) => {
           const factor =
             everywhere *
             SUPPLIERS[item.supplier].faults *
+            (item.supplier === 'surplus' ? junk : 1) *
             lesson(company, kind) *
             (covered && fault.test === 'vacuum' ? COVERED : 1);
           const likely = Math.min(0.95, faults * fault.share * factor);
+          if (likely === 0) return [];
           return { kind, part: item.part, test: fault.test, likely, chance: fault.chance };
         }),
     ),

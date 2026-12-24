@@ -40,7 +40,17 @@ export interface PartInfo extends Item {
   readonly isp?: number;
   /** kg of fuel in a full tank. It is filled for free. */
   readonly propellant?: number;
+  /** Places that it takes in the box on the rocket, folded up. */
+  readonly room: number;
+  /** What it adds to things that only some clients ask for. */
+  readonly gives?: Gives;
+  /** Something on it moves in space, which some experiments cannot stand. */
+  readonly moves?: true;
 }
+
+/** Things that only some clients ask for, as small whole numbers that add up. */
+export type Quality = 'sharp' | 'signal' | 'warmth' | 'life' | 'hearing';
+export type Gives = Readonly<Partial<Record<Quality, number>>>;
 
 /** The parts of chapter 1. */
 export const PARTS: Readonly<Record<string, PartInfo>> = {
@@ -53,6 +63,8 @@ export const PARTS: Readonly<Record<string, PartInfo>> = {
     faults: 0.55,
     uses: 6,
     reach: 1500,
+    room: 3,
+    gives: { signal: 1 },
   },
   'strong-antenna': {
     function: 'radio',
@@ -63,6 +75,21 @@ export const PARTS: Readonly<Record<string, PartInfo>> = {
     uses: 12,
     reach: 45000,
     earns: 1.3,
+    room: 6,
+    gives: { signal: 3 },
+  },
+  // A coil that jumps out of its tin like a jack-in-the-box. Usually.
+  'spring-antenna': {
+    function: 'radio',
+    mass: 2,
+    price: 0.34,
+    needs: null,
+    faults: 0.95,
+    uses: 7,
+    reach: 3000,
+    room: 1,
+    gives: { signal: 2 },
+    moves: true,
   },
   'small-battery': {
     function: 'battery',
@@ -72,6 +99,7 @@ export const PARTS: Readonly<Record<string, PartInfo>> = {
     faults: 0.5,
     uses: 0,
     stores: 48,
+    room: 2,
   },
   'large-battery': {
     function: 'battery',
@@ -81,6 +109,19 @@ export const PARTS: Readonly<Record<string, PartInfo>> = {
     faults: 0.4,
     uses: 0,
     stores: 150,
+    room: 4,
+    gives: { warmth: 1 },
+  },
+  // Thin, light and full of power, and it takes everything personally.
+  'pouch-battery': {
+    function: 'battery',
+    mass: 7,
+    price: 0.32,
+    needs: null,
+    faults: 0.95,
+    uses: 0,
+    stores: 115,
+    room: 1,
   },
   'fixed-panels': {
     function: 'panel',
@@ -90,6 +131,18 @@ export const PARTS: Readonly<Record<string, PartInfo>> = {
     faults: 0.3,
     uses: 0,
     makes: 62,
+    room: 2,
+  },
+  // Twice as long and nothing that moves, but as heavy as a door.
+  'long-panels': {
+    function: 'panel',
+    mass: 23,
+    price: 0.42,
+    needs: null,
+    faults: 0.25,
+    uses: 0,
+    makes: 112,
+    room: 7,
   },
   // Much more power, but a hinge that has to open.
   'folding-panel': {
@@ -100,6 +153,8 @@ export const PARTS: Readonly<Record<string, PartInfo>> = {
     faults: 0.5,
     uses: 0,
     makes: 170,
+    room: 4,
+    moves: true,
   },
 
   // Instruments: what the customer pays for.
@@ -111,6 +166,8 @@ export const PARTS: Readonly<Record<string, PartInfo>> = {
     faults: 0.35,
     uses: 12,
     earns: 0.6,
+    room: 2,
+    gives: { sharp: 1 },
   },
   'earth-camera': {
     function: 'camera',
@@ -119,6 +176,8 @@ export const PARTS: Readonly<Record<string, PartInfo>> = {
     needs: 'earth-camera',
     faults: 0.45,
     uses: 22,
+    room: 5,
+    gives: { sharp: 3 },
   },
   'ship-receiver': {
     function: 'receiver',
@@ -127,6 +186,8 @@ export const PARTS: Readonly<Record<string, PartInfo>> = {
     needs: 'better-antenna',
     faults: 0.5,
     uses: 10,
+    room: 3,
+    gives: { hearing: 1 },
   },
   'double-receiver': {
     function: 'receiver',
@@ -135,6 +196,8 @@ export const PARTS: Readonly<Record<string, PartInfo>> = {
     needs: 'better-antenna',
     faults: 0.2,
     uses: 16,
+    room: 5,
+    gives: { hearing: 2 },
   },
   'grapple-arm': {
     function: 'grapple',
@@ -143,6 +206,8 @@ export const PARTS: Readonly<Record<string, PartInfo>> = {
     needs: null,
     faults: 0.35,
     uses: 14,
+    room: 7,
+    moves: true,
   },
   'catch-net': {
     function: 'grapple',
@@ -151,6 +216,8 @@ export const PARTS: Readonly<Record<string, PartInfo>> = {
     needs: null,
     faults: 0.7,
     uses: 4,
+    room: 4,
+    moves: true,
   },
 
   // Moving in orbit. Cold gas is cheap and simple but carries a craft only a short way.
@@ -163,6 +230,8 @@ export const PARTS: Readonly<Record<string, PartInfo>> = {
     uses: 2,
     thrust: 4,
     isp: 70,
+    room: 1,
+    moves: true,
   },
   'small-thruster': {
     function: 'engine',
@@ -173,6 +242,8 @@ export const PARTS: Readonly<Record<string, PartInfo>> = {
     uses: 4,
     thrust: 20,
     isp: 225,
+    room: 3,
+    moves: true,
   },
   'small-tank': {
     function: 'tank',
@@ -182,6 +253,7 @@ export const PARTS: Readonly<Record<string, PartInfo>> = {
     faults: 0.12,
     uses: 0,
     propellant: 12,
+    room: 2,
   },
   'large-tank': {
     function: 'tank',
@@ -191,6 +263,7 @@ export const PARTS: Readonly<Record<string, PartInfo>> = {
     faults: 0.2,
     uses: 0,
     propellant: 40,
+    room: 5,
   },
 
   // These replace something simple that is built into every body, or protect the rest.
@@ -201,6 +274,19 @@ export const PARTS: Readonly<Record<string, PartInfo>> = {
     needs: 'reliable-electronics',
     faults: 0.08,
     uses: 4,
+    room: 2,
+    gives: { life: 2 },
+  },
+  // Two old computers that check each other. Heavy and hungry, but nobody has to invent it.
+  'twin-computer': {
+    function: 'computer',
+    mass: 11,
+    price: 0.16,
+    needs: null,
+    faults: 0.18,
+    uses: 9,
+    room: 3,
+    gives: { life: 2 },
   },
   'star-tracker': {
     function: 'guidance',
@@ -209,6 +295,8 @@ export const PARTS: Readonly<Record<string, PartInfo>> = {
     needs: 'star-tracker',
     faults: 0.1,
     uses: 3,
+    room: 1,
+    gives: { sharp: 1, hearing: 1 },
   },
   'insulating-foil': {
     function: 'cover',
@@ -217,5 +305,18 @@ export const PARTS: Readonly<Record<string, PartInfo>> = {
     needs: 'insulating-foil',
     faults: 0,
     uses: 0,
+    room: 0,
+    gives: { warmth: 2 },
+  },
+  // Keeps everything warm with the power that the rest would like to have.
+  'electric-heater': {
+    function: 'cover',
+    mass: 4,
+    price: 0.06,
+    needs: null,
+    faults: 0.05,
+    uses: 12,
+    room: 1,
+    gives: { warmth: 2 },
   },
 };

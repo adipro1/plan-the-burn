@@ -8,10 +8,15 @@ import {
   findMission,
 } from '../../data/company/missions.ts';
 import type { Mission } from '../../data/company/missions.ts';
+import { EFFECTS } from '../../data/company/extras.ts';
+import { TWISTS } from '../../data/company/twists.ts';
+import { freshTwists } from './answers.ts';
 import { book, cancel, newId, roll, schedule, tell } from './engine.ts';
 import type { Change, Handlers, Refusal } from './engine.ts';
+import { owns } from './extras.ts';
 import { addFame, fame } from './fame.ts';
 import { checkMoney, relieve } from './money.ts';
+import { run } from './records.ts';
 import { knows } from './research.ts';
 import type { Company, Contract, Outcome } from './state.ts';
 
@@ -134,6 +139,19 @@ export function progress(company: Company, mission: Mission): { done: number; ne
   return { done, needed };
 }
 
+/** The first of several places that has no satellite yet and none on its way. */
+export function legOf(company: Company, { id, mission }: Contract): number {
+  const { legs, key } = findMission(mission);
+  if (!legs) return 0;
+  const working = company.crafts.filter((c) => c.contract === id && c.stage !== 'gone');
+  const taken = (leg: number) =>
+    company.achieved.includes(`${key}-${leg + 1}`) || working.some((c) => c.leg === leg);
+  return Math.max(
+    0,
+    legs.findIndex((_, leg) => !taken(leg)),
+  );
+}
+
 /** What a later date costs, as a share of the pay, and how many days it brings. */
 export const LATER = { less: 0.15, days: 60 } as const;
 
@@ -193,13 +211,13 @@ export function handBack(id: number): Change {
 }
 
 /** Pays what is due after a flight and returns the amount, M. */
-export function settle(company: Company, id: number, outcome: Outcome): number {
+export function settle(company: Company, id: number, outcome: Outcome, leg?: number): number {
   const contract = company.contracts.find((c) => c.id === id);
   if (contract?.stage !== 'signed') return 0;
   const mission = findMission(contract.mission);
   const due =
     mission.flights > 1
-      ? settleFlight(company, contract, mission, outcome)
+      ? settleFlight(company, contract, mission, outcome, leg)
       : settleWhole(company, contract, mission, outcome);
   contract.paid += due;
   book(company, 'contract', due);
@@ -219,18 +237,22 @@ function settleWhole(
   outcome: Outcome,
 ): number {
   contract.stage = outcome === 'lost' ? 'failed' : 'done';
-  if (outcome === 'lost') return punish(company, mission);
+  if (outcome === 'lost') return punish(company, mission, contract.penalty);
   if (outcome === 'success') achieve(company, mission.key);
   const share = outcome === 'success' ? 1 : partialShare(company);
   // The advance is never taken back, even if a late and partial result is worth less.
   return Math.max(0, contract.pay * lateFactor(company, contract) * share - contract.paid);
 }
 
+/** What a lost job costs, after a good lawyer has had a look at it, M. */
+export const damages = (company: Company, money: number): number =>
+  Math.round(money * (owns(company, 'lawyer') ? EFFECTS.lawyer.penalty : 1) * 100) / 100;
+
 /** A rich client who has lost something dear wants money for it, and talks about it. */
-function punish(company: Company, { penalty }: Mission): 0 {
-  if (!penalty) return 0;
-  book(company, 'contract', -penalty.money);
-  if (penalty.fame > 0) addFame(company, -penalty.fame);
+function punish(company: Company, { penalty }: Mission, stake = 0): 0 {
+  if (!penalty && stake === 0) return 0;
+  book(company, 'contract', -damages(company, (penalty?.money ?? 0) + stake));
+  if (penalty && penalty.fame > 0) addFame(company, -penalty.fame);
   checkMoney(company);
   return 0;
 }
@@ -244,13 +266,19 @@ function settleFlight(
   contract: Contract,
   mission: Mission,
   outcome: Outcome,
+  leg: number | undefined,
 ): number {
   if (outcome === 'lost') return 0;
   const { done, needed } = progress(company, mission);
   const stage = ((contract.pay - contract.paid) / (needed - done)) * lateFactor(company, contract);
   if (outcome === 'partial') return stage * partialShare(company);
   if (done + 1 < needed) {
-    achieve(company, `${mission.key}-${done + 1}`);
+    // Satellites from older saves have no place of their own and take the first free one.
+    const open = Array.from({ length: needed }, (_, i) => `${mission.key}-${i + 1}`).filter(
+      (key) => !company.achieved.includes(key),
+    );
+    const own = `${mission.key}-${(leg ?? -1) + 1}`;
+    achieve(company, open.includes(own) ? own : (open[0] ?? own));
   } else {
     achieve(company, mission.key);
     contract.stage = 'done';
@@ -260,7 +288,10 @@ function settleFlight(
 }
 
 /** A partly successful mission is worth a quarter to two thirds. */
-const partialShare = (company: Company) => 0.25 + 0.4 * roll(company);
+function partialShare(company: Company): number {
+  const share = 0.25 + 0.4 * roll(company);
+  return owns(company, 'lawyer') ? Math.max(EFFECTS.lawyer.partial, share) : share;
+}
 
 function achieve(company: Company, key: string): void {
   if (!company.achieved.includes(key)) company.achieved.push(key);
@@ -321,11 +352,15 @@ function addOffer(company: Company): void {
   else offerSmall(company);
 }
 
+const winsOf = (company: Company) =>
+  company.reports.filter(({ outcome }) => outcome === 'success').length;
+
 /** Not done yet, not on the table, and everything before it has worked. */
 function isFree(company: Company, mission: Mission): boolean {
   return (
     !company.achieved.includes(mission.key) &&
     mission.after.every((key) => company.achieved.includes(key)) &&
+    winsOf(company) >= (mission.wins ?? 0) &&
     !company.contracts.some(
       (c) => c.mission === mission.key && (c.stage === 'offered' || c.stage === 'signed'),
     )
@@ -387,6 +422,13 @@ const jobOf = (key: string) => key.split('-').slice(0, 2).join('-');
 const flownLately = (company: Company, craft: number) =>
   company.reports.some((r) => r.craft === craft && r.day > company.day - DEMAND_DAYS);
 
+const MILESTONE = 'earth-photos';
+/** After the milestone every success in a row makes the next job better paid and dearer to lose. */
+const STAKES = { pay: 0.12, penalty: 0.25, most: 8 } as const;
+/** How high the stakes are: successes in a row, once the milestone has been reached. */
+export const stakeOf = (company: Company): number =>
+  company.achieved.includes(MILESTONE) ? Math.min(STAKES.most, run(company)) : 0;
+
 /** Puts a small contract together from its building blocks. All of them can be done today. */
 function offerSmall(company: Company): void {
   const possible = MISSIONS.filter((m) => m.type === 'small' && canDo(company, m));
@@ -399,8 +441,26 @@ function offerSmall(company: Company): void {
   if (!mission || !client || !hurry) return;
   const [shortest, longest] = PATIENCE;
   const until = company.day + shortest + Math.floor(roll(company) * (longest - shortest + 1));
-  const pay = mission.pay * client.pay * hurry.pay * demand(company, mission) * trust(company);
-  offer(company, mission, client.key, pay, mission.days * hurry.days, until);
+  const stake = stakeOf(company);
+  const pay =
+    mission.pay *
+    client.pay *
+    hurry.pay *
+    demand(company, mission) *
+    trust(company) *
+    (1 + STAKES.pay * stake);
+  const twists: string[] = [];
+  const job = mission.key.split('-')[1] ?? '';
+  const names = Object.keys(TWISTS[job] ?? {}).map((name) => `${job}-${name}`);
+  // After the milestone the clients know what the agency can do, and want two things at once.
+  for (let i = 0; i < (company.achieved.includes(MILESTONE) ? 2 : 1); i++) {
+    const twist = pick(company, freshTwists(company, mission.key, names, twists));
+    if (twist !== undefined) twists.push(twist);
+  }
+  offer(company, mission, client.key, pay, mission.days * hurry.days, until, {
+    ...(twists.length > 0 && { twists }),
+    ...(stake > 0 && { penalty: Math.round(STAKES.penalty * stake * 10) / 10 }),
+  });
 }
 
 export function offer(
@@ -410,6 +470,7 @@ export function offer(
   pay: number,
   days: number,
   until: number,
+  more: Pick<Contract, 'twists' | 'penalty'> = {},
 ): void {
   const contract: Contract = {
     id: newId(company),
@@ -421,6 +482,7 @@ export function offer(
     offeredUntil: until,
     stage: 'offered',
     paid: 0,
+    ...more,
   };
   company.contracts.push(contract);
   if (until < NEVER) schedule(company, until, 'offer-ends', contract.id);

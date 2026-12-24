@@ -3,16 +3,19 @@ import type { BodyInfo } from '../../data/company/bodies.ts';
 import { findMission } from '../../data/company/missions.ts';
 import type { Cargo } from '../../data/company/missions.ts';
 import { PARTS } from '../../data/company/parts.ts';
-import type { PartFunction, PartInfo } from '../../data/company/parts.ts';
+import type { Gives, PartFunction, PartInfo, Quality } from '../../data/company/parts.ts';
+import { findTwist, together } from '../../data/company/twists.ts';
+import type { Twist } from '../../data/company/twists.ts';
 import { newId } from './engine.ts';
 import type { Change, Refusal } from './engine.ts';
 import { hallLimit } from './land.ts';
 import { knows } from './research.ts';
-import { cents, itemInfo } from './shop.ts';
-import type { Company, Design } from './state.ts';
+import { cents, itemInfo, priceOf, supplierOf } from './shop.ts';
+import type { Suppliers } from './shop.ts';
+import type { Company, Contract, Design } from './state.ts';
 
 /** What a mission asks of a spacecraft. */
-export interface Needs {
+export interface Needs extends Twist {
   /** Beyond radio, battery and panels, which every satellite needs. */
   readonly functions: readonly PartFunction[];
   /** m/s that the craft has to be able to change its speed by. */
@@ -23,19 +26,27 @@ export interface Needs {
   readonly cargo?: Cargo;
 }
 
-/** What the mission of a contract asks for. */
-export function needsOf(mission: string): Needs {
+/** What a mission asks for, with the wishes of its client and the place of one of its satellites. */
+export function needsOf(mission: string, twists: readonly string[] = [], leg = 0): Needs {
   const found = findMission(mission);
+  const place = found.legs?.[leg];
   return {
     functions: found.equipment,
     deltaV: found.deltaV ?? 0,
-    altitude: found.altitude,
+    altitude: place?.altitude ?? found.altitude,
     ...(found.cargo && { cargo: found.cargo }),
+    ...together(found.twist, place?.twist, ...twists.map(findTwist)),
   };
 }
 
-/** A body and its parts, saved or not. */
-export type Plan = Pick<Design, 'body' | 'parts'>;
+/** What the next satellite for a contract has to do. */
+export const needsFor = (
+  { mission, twists }: Pick<Contract, 'mission' | 'twists'>,
+  leg?: number,
+): Needs => needsOf(mission, twists, leg);
+
+/** A body and its parts, saved or not, and who delivers them if that is known. */
+export type Plan = Pick<Design, 'body' | 'parts'> & { readonly suppliers?: Suppliers };
 
 export interface Problem {
   readonly problem: string;
@@ -53,6 +64,11 @@ export interface Check {
   readonly power: { readonly makes: number; readonly uses: number };
   /** Wh for the dark part of the orbit. */
   readonly battery: { readonly has: number; readonly needs: number };
+  /** Places that the folded parts take in the box. */
+  readonly room: number;
+  /** M with the prices of whoever delivers. */
+  readonly bill: number;
+  readonly gives: Required<Gives>;
   readonly problems: readonly Problem[];
 }
 
@@ -151,24 +167,35 @@ function misfit({ body, parts }: Plan): Refusal | null {
 export function check(plan: Plan, needs: Needs | null, company: Company): Check {
   const body = BODIES[plan.body];
   if (!body) throw new Error(`There is no body ${plan.body}.`);
-  const numbers = measure(plan, body, needs);
-  const problems = [
-    ...unknownParts(plan, company),
-    ...missingParts(plan, needs),
-    ...weightProblems(plan, body, numbers.mass, needs, company),
-    ...rangeProblem(plan, needs, company),
-    ...powerProblems(plan, numbers, needs, company),
-    ...radioProblem(plan, needs),
-  ];
-  return { ...numbers, problems };
+  const problems = gapsOf(plan, needs, company).map((problem) => ({
+    problem,
+    change: changeFor(problem, plan, needs, company),
+  }));
+  return { ...measure(plan, body, needs), problems };
 }
 
+/** Whether a plan can do the job. Much quicker than the full check, because it gives no advice. */
+export const works = (plan: Plan, needs: Needs | null, company: Company): boolean =>
+  gapsOf(plan, needs, company).length === 0;
+
 type Numbers = Omit<Check, 'problems'>;
+
+const none: Required<Gives> = { sharp: 0, signal: 0, warmth: 0, life: 0, hearing: 0 };
+/** Helpers that add to what an instrument can do, and are worth nothing without it. */
+const HELPS: Readonly<Partial<Record<Quality, PartFunction>>> = {
+  sharp: 'camera',
+  hearing: 'receiver',
+};
 
 function measure(plan: Plan, body: BodyInfo, needs: Needs | null): Numbers {
   const parts = fitted(plan);
   const uses = body.uses + sum(parts, (part) => part.uses) + (needs?.cargo?.uses ?? 0);
   const { sunlit, darkHours } = orbit(needs?.altitude ?? USUAL_ALTITUDE);
+  const gives = { ...none };
+  for (const part of parts)
+    for (const [key, value] of Object.entries(part.gives ?? {}) as [Quality, number][])
+      if (!HELPS[key] || has(plan, HELPS[key])) gives[key] += value;
+  const { suppliers = 'standard' } = plan;
   return {
     mass: massOf(plan, needs?.cargo),
     price: cents(body.price + sum(parts, (part) => part.price)),
@@ -176,8 +203,15 @@ function measure(plan: Plan, body: BodyInfo, needs: Needs | null): Numbers {
     power: { makes: sum(parts, (part) => part.makes ?? 0) * sunlit, uses },
     battery: {
       has: sum(parts, (part) => part.stores ?? 0) * BATTERY_USE,
-      needs: uses * darkHours,
+      needs: uses * Math.max(darkHours, needs?.dark ?? 0),
     },
+    room: sum(parts, (part) => part.room),
+    bill: cents(
+      sum(Object.entries({ body: plan.body, ...plan.parts }), ([spot, key]) =>
+        priceOf(key, supplierOf(suppliers, spot)),
+      ),
+    ),
+    gives,
   };
 }
 
@@ -207,114 +241,126 @@ function orbit(altitude: number): { sunlit: number; darkHours: number } {
   return { sunlit: 1 - dark, darkHours: dark * hours };
 }
 
-function unknownParts(plan: Plan, company: Company): Problem[] {
-  const closed = [plan.body, ...Object.values(plan.parts)].some((key) => {
-    const needs = itemInfo(key)?.needs ?? null;
-    return needs !== null && !knows(company, needs);
-  });
-  return closed ? [{ problem: 'not-researched', change: 'use-known-parts' }] : [];
+/** Everything that is wrong with a plan, by name. The one to solve first is the first. */
+function gapsOf(plan: Plan, needs: Needs | null, company: Company): string[] {
+  const body = BODIES[plan.body];
+  if (!body) return ['unknown-body'];
+  const { mass, power, battery, room, bill, gives, deltaV: range } = measure(plan, body, needs);
+  const gaps: string[] = [];
+  if ([plan.body, ...Object.values(plan.parts)].some((key) => !canUse(company, key)))
+    gaps.push('not-researched');
+  gaps.push(...missingFunctions(plan, needs).map((missing) => `no-${missing}`));
+  if (mass > body.limit) gaps.push('too-heavy');
+  const hall = hallLimit(company);
+  // Before there is a hall, that is the problem, and not its size.
+  if (hall > 0 && mass > hall) gaps.push('hall-too-small');
+  // Without engine or tank, the missing part is the problem to talk about.
+  if (needs && has(plan, 'engine') && has(plan, 'tank') && range < needs.deltaV)
+    gaps.push('not-enough-fuel-range');
+  if (has(plan, 'panel') && power.makes < power.uses) gaps.push('not-enough-power');
+  if (has(plan, 'battery') && battery.has < battery.needs) gaps.push('battery-too-small');
+  const radios = fitted(plan).filter((part) => part.function === 'radio');
+  if (needs && radios.length > 0 && !radios.some(({ reach }) => (reach ?? 0) >= needs.altitude))
+    gaps.push('radio-too-weak');
+  if (!needs) return gaps;
+  if (needs.most !== undefined && mass > needs.most) gaps.push('too-heavy-for-seat');
+  if (needs.room !== undefined && room > needs.room) gaps.push('too-big');
+  if (needs.watts !== undefined && power.uses > needs.watts) gaps.push('too-warm');
+  for (const [key, wanted] of Object.entries(needs.asks ?? {}) as [Quality, number][])
+    // A missing instrument is one problem and not two.
+    if (gives[key] < wanted && has(plan, HELPS[key] ?? 'panel')) gaps.push(`more-${key}`);
+  if (needs.still && fitted(plan).some(({ moves }) => moves)) gaps.push('something-moves');
+  const from = Object.keys({ body: 0, ...plan.parts });
+  if (needs.fresh && from.some((spot) => supplierOf(plan.suppliers ?? {}, spot) === 'surplus'))
+    gaps.push('second-hand');
+  if (needs.budget !== undefined && bill > needs.budget) gaps.push('over-budget');
+  return gaps;
 }
 
-function missingParts(plan: Plan, needs: Needs | null): Problem[] {
+function missingFunctions(plan: Plan, needs: Needs | null): PartFunction[] {
   const wanted = new Set([...EVERY_SATELLITE, ...(needs?.functions ?? [])]);
   // A mission that asks for a change of speed needs something to do it with.
   if (needs && needs.deltaV > 0) wanted.add('engine');
   if (plan.parts['engine'] !== undefined || wanted.has('engine')) wanted.add('tank');
-  return [...wanted]
-    .filter((wantedFunction) => !has(plan, wantedFunction))
-    .map((missing) => ({ problem: `no-${missing}`, change: `add-${missing}` }));
-}
-
-function weightProblems(
-  plan: Plan,
-  body: BodyInfo,
-  mass: number,
-  needs: Needs | null,
-  company: Company,
-): Problem[] {
-  const problems: Problem[] = [];
-  if (mass > body.limit) {
-    const fits = (other: Plan) => massOf(other, needs?.cargo) <= (BODIES[other.body]?.limit ?? 0);
-    problems.push({
-      problem: 'too-heavy',
-      change: suggest(
-        plan,
-        company,
-        [
-          'small-satellite-light',
-          'small-tank',
-          'rod-antenna',
-          'small-battery',
-          'wide-camera',
-          'catch-net',
-          'fixed-panels',
-          'ship-receiver',
-        ],
-        fits,
-        leaveOut(plan, needs) ?? 'remove-part',
-      ),
-    });
-  }
-  const hall = hallLimit(company);
-  // Before there is a hall, that is the problem, and not its size.
-  if (hall > 0 && mass > hall) problems.push({ problem: 'hall-too-small', change: 'upgrade-hall' });
-  return problems;
-}
-
-function rangeProblem(plan: Plan, needs: Needs | null, company: Company): Problem[] {
-  // Without engine or tank, the missing part is the problem to talk about.
-  if (
-    !needs ||
-    deltaV(plan, needs.cargo) >= needs.deltaV ||
-    !has(plan, 'engine') ||
-    !has(plan, 'tank')
-  )
-    return [];
-  const better = ['large-tank', 'small-thruster', 'star-tracker', 'small-satellite-light'];
-  const reaches = (other: Plan) => deltaV(other, needs.cargo) >= needs.deltaV;
-  return [
-    {
-      problem: 'not-enough-fuel-range',
-      change: suggest(plan, company, better, reaches, 'save-weight-or-research-engine'),
-    },
-  ];
-}
-
-function powerProblems(
-  plan: Plan,
-  { power, battery }: Numbers,
-  needs: Needs | null,
-  company: Company,
-): Problem[] {
-  const problems: Problem[] = [];
-  const otherwise = leaveOut(plan, needs) ?? 'use-less-power';
-  const numbers = (other: Plan) => measure(other, BODIES[other.body]!, needs);
-  if (has(plan, 'panel') && power.makes < power.uses) {
-    const enough = (other: Plan) => numbers(other).power.makes >= numbers(other).power.uses;
-    const swaps = ['folding-panel', ...HUNGRY];
-    const change = suggest(plan, company, swaps, enough, otherwise);
-    // Better panels would help too, but nobody here knows how to build them yet.
-    const later = !canUse(company, 'folding-panel') && enough(withItem(plan, 'folding-panel'));
-    const or = later && change !== otherwise ? '-or-research-panels' : '';
-    problems.push({ problem: 'not-enough-power', change: change + or });
-  }
-  if (has(plan, 'battery') && battery.has < battery.needs) {
-    const enough = (other: Plan) => numbers(other).battery.has >= numbers(other).battery.needs;
-    const change = suggest(plan, company, ['large-battery', ...HUNGRY], enough, otherwise);
-    problems.push({ problem: 'battery-too-small', change });
-  }
-  return problems;
-}
-
-function radioProblem(plan: Plan, needs: Needs | null): Problem[] {
-  const radios = fitted(plan).filter((part) => part.function === 'radio');
-  if (!needs || radios.length === 0) return [];
-  if (radios.some((radio) => (radio.reach ?? 0) >= needs.altitude)) return [];
-  return [{ problem: 'radio-too-weak', change: 'use-strong-antenna' }];
+  return [...wanted].filter((wantedFunction) => !has(plan, wantedFunction));
 }
 
 /** What needs less power than its rival. */
 const HUNGRY = ['rod-antenna', 'wide-camera', 'ship-receiver'];
+/** What can be swapped in to solve a problem, the first idea first. */
+const SWAPS: Readonly<Record<string, readonly string[]>> = {
+  'too-heavy': [
+    'small-satellite-light',
+    'small-tank',
+    'rod-antenna',
+    'small-battery',
+    'wide-camera',
+    'catch-net',
+    'fixed-panels',
+    'ship-receiver',
+  ],
+  'too-heavy-for-seat': [
+    'pouch-battery',
+    'spring-antenna',
+    'small-battery',
+    'fixed-panels',
+    'folding-panel',
+    'wide-camera',
+    'ship-receiver',
+    'catch-net',
+    'small-tank',
+    'reliable-computer',
+    'small-satellite-light',
+  ],
+  'too-big': [
+    'pouch-battery',
+    'spring-antenna',
+    'wide-camera',
+    'fixed-panels',
+    'ship-receiver',
+    'small-battery',
+    'reliable-computer',
+    'small-tank',
+    'catch-net',
+  ],
+  'too-warm': ['insulating-foil', 'rod-antenna', 'spring-antenna', 'reliable-computer'],
+  'something-moves': ['rod-antenna', 'strong-antenna', 'long-panels', 'fixed-panels'],
+  'not-enough-fuel-range': [
+    'large-tank',
+    'small-thruster',
+    'star-tracker',
+    'small-satellite-light',
+  ],
+  'not-enough-power': ['long-panels', 'folding-panel', ...HUNGRY],
+  'battery-too-small': ['large-battery', 'pouch-battery', ...HUNGRY],
+  'radio-too-weak': ['strong-antenna', 'spring-antenna'],
+  'more-sharp': ['earth-camera', 'star-tracker'],
+  'more-signal': ['spring-antenna', 'strong-antenna'],
+  'more-warmth': ['insulating-foil', 'electric-heater', 'large-battery'],
+  'more-life': ['reliable-computer', 'twin-computer'],
+  'more-hearing': ['double-receiver', 'star-tracker'],
+};
+/** What to do where no other part helps. */
+const OTHERWISE: Readonly<Record<string, string>> = {
+  'not-researched': 'use-known-parts',
+  'hall-too-small': 'upgrade-hall',
+  'not-enough-fuel-range': 'save-weight-or-research-engine',
+  'over-budget': 'cheaper-suppliers',
+  'second-hand': 'new-parts',
+  'something-moves': 'remove-part',
+};
+
+/** The one change that solves a problem, if there is one that the player can make today. */
+function changeFor(problem: string, plan: Plan, needs: Needs | null, company: Company): string {
+  if (problem.startsWith('no-')) return `add-${problem.slice(3)}`;
+  const swaps = SWAPS[problem];
+  const extra = problem === 'not-enough-fuel-range' ? undefined : leaveOut(plan, needs);
+  const otherwise =
+    OTHERWISE[problem] ?? extra ?? (/heavy|big/.test(problem) ? 'remove-part' : 'use-less-power');
+  if (!swaps) return otherwise;
+  const solves = (other: Plan) => !gapsOf(other, needs, company).includes(problem);
+  return suggest(plan, company, swaps, solves, otherwise);
+}
 
 const canUse = (company: Company, key: string): boolean => {
   const needs = itemInfo(key)?.needs ?? null;
@@ -350,21 +396,29 @@ function suggest(
 
 /** A part that the job would work without, as the last thing that can help. */
 function leaveOut(plan: Plan, needs: Needs | null): string | undefined {
-  const extras = (['computer', 'guidance', 'cover'] as const).filter(
-    (one) => has(plan, one) && !needs?.functions.includes(one),
-  );
+  const extras = (['computer', 'guidance', 'cover'] as const).filter((one) => {
+    if (!has(plan, one) || needs?.functions.includes(one)) return false;
+    const parts = Object.entries(plan.parts).filter(([, key]) => PARTS[key]?.function !== one);
+    const without = { ...plan, parts: Object.fromEntries(parts) };
+    const { gives } = measure(without, BODIES[plan.body]!, needs);
+    return Object.entries(needs?.asks ?? {}).every(
+      ([key, wanted]) => gives[key as Quality] >= wanted,
+    );
+  });
   return extras[0] && `leave-out-${extras[0]}`;
 }
 
-/** Whether a part takes the place of another one. Only better steering is worth adding. */
+/** What can be added to any satellite, and not only swapped for another one. */
+const ADDED: readonly PartFunction[] = ['guidance', 'cover', 'computer'];
+/** Whether a part takes the place of another one, or an empty one that is always there. */
 const replaces = (plan: Plan, key: string): boolean => {
   const part = PARTS[key];
-  return !part || part.function === 'guidance' || has(plan, part.function);
+  return !part || ADDED.includes(part.function) || has(plan, part.function);
 };
 
 /** The parts and bodies that solve a problem, so that the workshop can point at them. */
 export function helpers(change: string): string[] {
-  const [, verb = '', what = ''] = /^(use|add)-(.+?)(?:-or-research-panels)?$/.exec(change) ?? [];
+  const [, verb = '', what = ''] = /^(use|add)-(.+)$/.exec(change) ?? [];
   if (verb === 'use') return itemInfo(what) ? [what] : [];
   return Object.entries(PARTS)
     .filter(([, part]) => part.function === what)

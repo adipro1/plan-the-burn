@@ -4,22 +4,34 @@
  * the money and the time of chapter 1 work out.
  */
 import { pathToFileURL } from 'node:url';
+import { EXTRAS_FOR_SALE } from '../src/data/company/extras.ts';
+import type { ExtraKey } from '../src/data/company/extras.ts';
 import { LEADERS } from '../src/data/company/leaders.ts';
 import { findMission } from '../src/data/company/missions.ts';
 import { PARTS } from '../src/data/company/parts.ts';
 import { TECHNOLOGIES } from '../src/data/company/technologies.ts';
+import { answers } from '../src/game/company/answers.ts';
+import { buyExtra, extrasOnOffer, owns } from '../src/game/company/extras.ts';
 import { play, startCompany } from '../src/game/company/company.ts';
 import {
   canExtend,
   extend,
+  legOf,
   openOffers,
   ordinaryContracts,
   progress,
   sign,
 } from '../src/game/company/contracts.ts';
 import { choose, closeMoment } from '../src/game/company/crew.ts';
-import { check, findDesign, needsOf, saveDesign } from '../src/game/company/design.ts';
-import type { Plan } from '../src/game/company/design.ts';
+import {
+  check,
+  findDesign,
+  needsFor,
+  sameDesign,
+  saveDesign,
+  works,
+} from '../src/game/company/design.ts';
+import type { Needs, Plan } from '../src/game/company/design.ts';
 import { act } from '../src/game/company/engine.ts';
 import type { Change } from '../src/game/company/engine.ts';
 import { launch } from '../src/game/company/flight.ts';
@@ -27,7 +39,8 @@ import { levelOf, officeRoom, placeBuilding } from '../src/game/company/land.ts'
 import { fixedCosts, monthlyIncome, rescueOptions, takeRescue } from '../src/game/company/money.ts';
 import type { RescueOption } from '../src/game/company/money.ts';
 import { headcount, hireLeader, setTeamSize, TEAMS } from '../src/game/company/people.ts';
-import { canStart, knows, startResearch } from '../src/game/company/research.ts';
+import { canStart, startResearch } from '../src/game/company/research.ts';
+import { SUPPLIERS, itemInfo } from '../src/game/company/shop.ts';
 import type {
   BuildingKind,
   Company,
@@ -37,6 +50,7 @@ import type {
   Supplier,
   TeamName,
   TestKind,
+  TestStrength,
 } from '../src/game/company/state.ts';
 import { runTest, startCraft, testOffer } from '../src/game/company/workshop.ts';
 
@@ -58,6 +72,11 @@ export interface Style {
   readonly listens: 'to the wild one' | 'to the wary one' | 'to both in turn';
   /** Whether crazy contracts are taken. */
   readonly bets: boolean;
+  /** M that one fault less is worth to them when they choose parts. */
+  readonly safety: number;
+  /** What they buy as soon as they can, in this order. */
+  readonly wishes: readonly ExtraKey[];
+  readonly shakes?: TestStrength;
 }
 
 export const STYLES = {
@@ -72,6 +91,8 @@ export const STYLES = {
     extras: ['tests'],
     listens: 'to the wary one',
     bets: false,
+    safety: 0.9,
+    wishes: ['tent', 'simulator'],
   },
   normal: {
     reserve: 1.5,
@@ -84,6 +105,8 @@ export const STYLES = {
     extras: ['control', 'tests'],
     listens: 'to both in turn',
     bets: true,
+    safety: 0.4,
+    wishes: ['coffee', 'telescope', 'statue'],
   },
   hasty: {
     reserve: 0,
@@ -96,6 +119,24 @@ export const STYLES = {
     extras: ['control', 'warehouse'],
     listens: 'to the wild one',
     bets: true,
+    safety: 0.1,
+    wishes: ['lookout', 'seat'],
+  },
+  // Second-hand parts, and one hard shake that has to find everything.
+  junk: {
+    reserve: 1,
+    supplier: 'surplus',
+    tests: 'all',
+    insures: 'never',
+    crafts: 2,
+    teams: { engineering: 2, assembly: 2, research: 2, operations: 0 },
+    engineer: 'quick',
+    extras: ['control'],
+    listens: 'to both in turn',
+    bets: true,
+    safety: 0.2,
+    wishes: ['scrapyard', 'lookout'],
+    shakes: 'hard',
   },
 } as const satisfies Record<string, Style>;
 
@@ -121,6 +162,9 @@ export interface Game {
   readonly rescues: number;
   readonly flights: number;
   readonly successes: number;
+  readonly lost: number;
+  readonly bought: number;
+  readonly repeats: number;
   readonly contracts: number;
   readonly technologies: number;
   readonly money: number;
@@ -166,6 +210,11 @@ export function playGame(style: Style, difficulty: Difficulty, seed: number): Ga
     rescues,
     flights: company.reports.length,
     successes: company.reports.filter(({ outcome }) => outcome === 'success').length,
+    lost: company.reports.filter(({ outcome }) => outcome === 'lost').length,
+    bought: company.extras?.length ?? 0,
+    repeats:
+      company.reports.flatMap(({ trouble }) => trouble ?? []).length -
+      new Set(company.reports.flatMap(({ trouble }) => trouble ?? [])).size,
     contracts: company.contracts.filter(({ stage }) => stage === 'done').length,
     technologies: company.technologies.length,
     money: company.money,
@@ -188,6 +237,11 @@ function decide(now: Now, style: Style, attempt: Attempt): void {
   for (const technology of RESEARCH)
     if (canStart(now(), technology) === null && spare(now(), style) > 0.5)
       attempt(startResearch(technology));
+  // Everybody has a favourite, and in the end everybody wants everything.
+  const wish = [...style.wishes, ...extrasOnOffer(now())].find(
+    (key) => !owns(now(), key) && extrasOnOffer(now()).includes(key),
+  );
+  if (wish && spare(now(), style) > EXTRAS_FOR_SALE[wish].price + 3) attempt(buyExtra(wish));
 }
 
 /** Answers whatever the crew and the clients ask. */
@@ -232,7 +286,7 @@ function signJobs(now: Now, style: Style, attempt: Attempt): void {
     const bet = findMission(offer.mission).penalty;
     // Nobody pays for a bet before it has worked, so there has to be money for the way.
     if (bet && (!style.bets || now().money < 3 + bet.money)) continue;
-    if (planFor(now(), offer.mission)) attempt(sign(offer.id));
+    if (planFor(now(), offer.mission, needsFor(offer), style)) attempt(sign(offer.id));
   }
 }
 
@@ -271,7 +325,8 @@ function nextTest(company: Company, craft: Craft, style: Style, attempt: Attempt
   if (style.tests === 'none' || (style.tests === 'new designs' && proven)) return false;
   return (['shaking', 'vacuum', 'firing'] as TestKind[]).some(
     (test) =>
-      typeof testOffer(company, craft, test) !== 'string' && attempt(runTest(craft.id, test)),
+      typeof testOffer(company, craft, test) !== 'string' &&
+      attempt(runTest(craft.id, test, style.shakes)),
   );
 }
 
@@ -286,70 +341,57 @@ function startCrafts(now: Now, style: Style, attempt: Attempt): void {
   const open = openJobs(now());
   const jobs =
     now().money < 5 ? open.toSorted((a, b) => stillPays(now(), b) - stillPays(now(), a)) : open;
-  for (const contract of jobs) {
-    if (working(now()).length >= style.crafts) return;
-    const plan = planFor(now(), contract.mission);
-    if (!plan) continue;
-    const same = (one: Plan) => JSON.stringify(one) === JSON.stringify(plan);
-    const known = () => now().designs.find(({ body, parts }) => same({ body, parts }));
-    if (!known()) attempt(saveDesign(`Design ${now().designs.length + 1}`, plan.body, plan.parts));
-    const design = known();
-    // Whoever orders without the money for the launch gets stuck with a finished spacecraft.
-    const needed = check(plan, null, now()).price + (style.reserve > 0 ? 1.3 : 0);
-    if (design && now().money >= needed)
-      attempt(startCraft(design.id, contract.id, style.supplier));
-  }
+  // Whoever cannot pay for the satellite that they would like builds a plain one.
+  const poor: Style = { ...style, safety: 0, supplier: 'budget' };
+  for (const contract of jobs)
+    for (const way of [style, poor]) {
+      if (working(now()).length >= style.crafts) return;
+      const needs = needsFor(contract, legOf(now(), contract));
+      const plan = planFor(now(), contract.mission, needs, way);
+      if (!plan) break;
+      const suppliers = supplierFor(now(), needs, plan, way);
+      const known = () => now().designs.find((one) => sameDesign(one, plan));
+      if (!known())
+        attempt(saveDesign(`Design ${now().designs.length + 1}`, plan.body, plan.parts));
+      const design = known();
+      // Whoever orders without the money for the launch gets stuck with a finished spacecraft.
+      const price = check({ ...plan, suppliers }, null, now()).bill;
+      const needed = price + (style.reserve > 0 ? 1.3 : 0);
+      if (design && now().money >= needed && attempt(startCraft(design.id, contract.id, suppliers)))
+        break;
+    }
 }
 
-const byKind = (kind: string, company: Company) =>
-  Object.keys(PARTS).filter((key) => {
-    const part = PARTS[key];
-    return part?.function === kind && (part.needs === null || knows(company, part.needs));
-  });
+/** Whoever cannot do the job with their usual supplier takes another one for this job. */
+const supplierFor = (company: Company, needs: Needs, plan: Plan, style: Style): Supplier =>
+  ([style.supplier, 'standard', 'budget'] as const).find((suppliers) =>
+    works({ ...plan, suppliers }, needs, company),
+  ) ?? 'standard';
 
-/** A design that works for a mission: a proven one, or the cheapest with good extras. */
-function planFor(company: Company, mission: string): Plan | null {
-  const needs = needsOf(mission);
-  const works = (plan: Plan) => check(plan, needs, company).problems.length === 0;
-  const own = findMission(mission).ownIncome !== null;
-  const proven = company.designs.find((design) => design.flown > 0 && works(design));
+/** A design that works for a job: a proven one, or the one that this kind of player likes best. */
+function planFor(company: Company, mission: string, needs: Needs, style: Style): Plan | null {
+  const lasting = findMission(mission).ownIncome !== null;
+  const proven = company.designs.findLast(
+    (design) =>
+      design.flown > 0 &&
+      works({ ...design, suppliers: supplierFor(company, needs, design, style) }, needs, company),
+  );
   if (proven) return { body: proven.body, parts: proven.parts };
-
-  const pick = (kind: string, best: string) => {
-    const known = byKind(kind, company);
-    return known.includes(best) ? best : (known[0] ?? '');
-  };
-  const parts: Record<string, string> = {
-    antenna: pick('radio', own ? 'strong-antenna' : 'rod-antenna'),
-    battery: 'small-battery',
-    panels: 'fixed-panels',
-  };
-  const spots = { camera: own ? 'earth-camera' : 'wide-camera', receiver: 'double-receiver' };
-  let spot = 1;
-  for (const wanted of needs.functions) {
-    if (wanted === 'radio' || wanted === 'engine' || wanted === 'cover') continue;
-    const best = wanted in spots ? spots[wanted as keyof typeof spots] : 'grapple-arm';
-    parts[`instrument-${spot}`] = pick(wanted, best);
-    spot += 1;
+  let best: Plan | null = null;
+  let least = Infinity;
+  let looked = 0;
+  for (const { body, parts } of answers(company, needs)) {
+    const keys = [body, ...Object.values(parts)];
+    const sum = (value: (key: string) => number) => keys.reduce((all, key) => all + value(key), 0);
+    const covered = parts['cover'] ? 0.7 : 1;
+    const cost =
+      sum((key) => itemInfo(key)?.price ?? 0) * SUPPLIERS[style.supplier].price +
+      sum((key) => itemInfo(key)?.faults ?? 0) * covered * style.safety -
+      (lasting ? sum((key) => ((PARTS[key]?.earns ?? 1) - 1) * 2) : 0);
+    if (cost < least) [best, least] = [{ body, parts }, cost];
+    if (++looked > 1500) break;
   }
-  if (needs.deltaV > 0) {
-    parts['engine'] = pick('engine', 'small-thruster');
-    parts['tank'] = 'large-tank';
-  }
-  for (const [place, part] of [
-    ['computer', 'reliable-computer'],
-    ['guidance', 'star-tracker'],
-    ['cover', 'insulating-foil'],
-  ] as const)
-    if (knows(company, PARTS[part]?.needs ?? '')) parts[place] = part;
-
-  for (const battery of ['small-battery', 'large-battery'])
-    for (const panels of ['fixed-panels', ...byKind('panel', company).slice(1)])
-      for (const body of ['small-satellite', 'small-satellite-light']) {
-        const plan = { body, parts: { ...parts, battery, panels } };
-        if (works(plan)) return plan;
-      }
-  return null;
+  return best;
 }
 
 function build(now: Now, style: Style, attempt: Attempt): void {
@@ -398,7 +440,7 @@ export const average = (numbers: readonly number[]): number =>
 function report(games: number): void {
   console.log(`${games} games each. Days and money are the middle game, with 10 and 90 percent.\n`);
   console.log(
-    'style    level   first launch   milestone          lowest money       rescues  success  jobs  known  money left  stuck',
+    'style    level   first launch   milestone          lowest money       rescues  success  jobs  known  money left        stuck  lost  bought  same trouble',
   );
   const curves: string[] = [];
   for (const [name, style] of Object.entries(STYLES))
@@ -426,7 +468,10 @@ function report(games: number): void {
         mean((game) => game.contracts).padEnd(5),
         mean((game) => game.technologies).padEnd(6),
         range((game) => game.money, 1).padEnd(17),
-        all.filter(({ milestone }) => milestone === null).length,
+        String(all.filter(({ milestone }) => milestone === null).length).padEnd(6),
+        `${Math.round((100 * all.reduce((sum, game) => sum + game.lost, 0)) / flights)}%`.padEnd(5),
+        mean((game) => game.bought).padEnd(7),
+        mean((game) => game.repeats),
       );
       const quarters = Array.from({ length: 8 }, (_, quarter) =>
         middle(all.flatMap(({ curve }) => curve[quarter] ?? []))

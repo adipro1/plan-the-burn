@@ -1,8 +1,11 @@
 import type { Difficulty, TeamName } from '../../game/company/state.ts';
 import { BETS } from './bets.ts';
+import { JOBS_WITH_CHARACTER } from './jobs.ts';
+import type { Twist } from './twists.ts';
 
 /** What a part can do. A mission asks for functions, so the player chooses the parts. */
-export type PartFunction = 'radio' | 'camera' | 'receiver' | 'grapple' | 'engine' | 'cover';
+export type PartFunction =
+  'radio' | 'camera' | 'receiver' | 'grapple' | 'engine' | 'cover' | 'computer';
 
 export interface Cargo {
   readonly mass: number;
@@ -41,8 +44,21 @@ export interface Mission {
   readonly penalty?: { readonly money: number; readonly fame: number };
   /** A fault that the cargo can have, and how likely it is. */
   readonly delicate?: { readonly fault: string; readonly likely: number };
+  /** What makes the job different from the others. */
+  readonly twist?: Twist;
+  /** One place for each of several satellites, each with its own rules. */
+  readonly legs?: readonly Leg[];
+  /** Successful flights before the client has heard of the agency. */
+  readonly wins?: number;
   /** After the deadline the pay falls every ten days instead of every month. */
   readonly strict?: true;
+}
+
+/** One satellite of a job that needs several. */
+export interface Leg {
+  readonly key: string;
+  readonly altitude: number;
+  readonly twist: Twist;
 }
 
 /** Three years. */
@@ -82,6 +98,8 @@ const HANDMADE: readonly Mission[] = [
     staff: LARGER_STAFF,
     technologies: ['earth-camera'],
     after: [FIRST_MISSION],
+    // A cloud has to be seen before it is a storm: the big camera, or the small one held still.
+    twist: { asks: { sharp: 2 } },
     ownIncome: 0.12,
     lifeDays: LIFE,
     flights: 1,
@@ -98,6 +116,8 @@ const HANDMADE: readonly Mission[] = [
     staff: LARGER_STAFF,
     technologies: ['better-antenna'],
     after: [FIRST_MISSION],
+    // Ships also sail through the longest night.
+    twist: { dark: 1.6 },
     ownIncome: 0.1,
     lifeDays: LIFE,
     flights: 1,
@@ -125,10 +145,20 @@ const HANDMADE: readonly Mission[] = [
     client: 'earth-atlas',
     pay: 14,
     days: 540,
-    equipment: ['radio', 'camera'],
+    equipment: ['radio', 'camera', 'computer'],
     altitude: 600,
     deltaV: null,
     staff: LARGER_STAFF,
+    // Three places on Earth, and none of them is content with the satellite for another.
+    legs: [
+      { key: 'day', altitude: 600, twist: { asks: { sharp: 3, signal: 3, life: 2 } } },
+      { key: 'ice', altitude: 700, twist: { asks: { sharp: 3, warmth: 2, life: 2 }, most: 122 } },
+      {
+        key: 'night',
+        altitude: 550,
+        twist: { asks: { sharp: 2, signal: 2, life: 2 }, dark: 1.3, room: 20 },
+      },
+    ],
     // Good pictures, a strong enough radio to send them, and years of work without a repair.
     technologies: ['earth-camera', 'better-antenna', 'reliable-electronics'],
     after: [FIRST_MISSION],
@@ -231,7 +261,13 @@ const SMALL: readonly Mission[] = Object.entries(JOBS).flatMap(([jobKey, job]) =
     })),
 );
 
-export const MISSIONS: readonly Mission[] = [...HANDMADE, ...SMALL, ...BETS, RESCUE];
+export const MISSIONS: readonly Mission[] = [
+  ...HANDMADE,
+  ...JOBS_WITH_CHARACTER,
+  ...SMALL,
+  ...BETS,
+  RESCUE,
+];
 
 export function findMission(key: string): Mission {
   const mission = MISSIONS.find((m) => m.key === key);
