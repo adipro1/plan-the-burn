@@ -105,7 +105,7 @@ export const dealText = {
     }
   },
   progress: (have: number, count: number) => `${String(have)} of ${String(count)}`,
-  asks: (price: string) => `Asks ${price} for the field`,
+  asks: (price: string) => `Asks ${price}`,
   short: (amount: string) => `You are ${amount} short.`,
   buy: 'Shake hands and buy',
   /** Whose land it is. */

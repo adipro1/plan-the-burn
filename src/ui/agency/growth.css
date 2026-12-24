@@ -47,19 +47,16 @@
   color: var(--sky);
   font-weight: 650;
 }
-.level-tag b[data-ready] {
-  color: var(--foil);
-}
 .growth-mark {
   width: 20px;
   height: 20px;
 }
 .growth-mark circle {
-  fill: var(--foil);
+  fill: var(--sky);
 }
 .growth-mark path {
   fill: none;
-  stroke: #241500;
+  stroke: var(--night);
   stroke-width: 2.4;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -183,13 +180,13 @@
 }
 .plot-strip [data-state='free'] {
   background: none;
-  outline: 2px dashed var(--foil);
+  outline: 2px dashed var(--sky);
   outline-offset: -2px;
 }
 .plot-strip p {
   margin-top: 8px;
 }
-.agency .own-building {
+.agency .card.own-building {
   display: flex;
   align-items: center;
   gap: 14px;
@@ -198,7 +195,7 @@
   overflow: hidden;
   text-align: left;
 }
-.agency .own-building:hover {
+.agency .card.own-building:hover {
   background: var(--night-3);
 }
 .own-building:hover .pips i:not([data-on], [data-working]) {
@@ -206,6 +203,7 @@
 }
 .own-building .building-picture {
   flex: none;
+  aspect-ratio: 1.55;
   width: 104px;
   border-radius: 0;
 }
@@ -217,7 +215,7 @@
   font-weight: 650;
 }
 .own-building-grow[data-ready] {
-  color: var(--foil);
+  color: var(--sky);
 }
 .waiting-buildings {
   display: grid;

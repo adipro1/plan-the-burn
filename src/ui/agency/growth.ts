@@ -2,7 +2,7 @@ import { BUILDINGS, LEVEL_NEEDS, PERKS } from '../../data/company/buildings.ts';
 import { levelLocked } from '../../game/company/land.ts';
 import type { Building, BuildingKind, Company, Level } from '../../game/company/state.ts';
 import { levelText as text } from '../../text/levels.ts';
-import { kg, pay, percent } from '../format.ts';
+import { kg, percent } from '../format.ts';
 
 /** One thing that a building does for the agency, in words that can stand beside another level. */
 export interface Gain {
@@ -71,7 +71,10 @@ export function gains(kind: BuildingKind, level: Level): readonly Gain[] {
         return [];
     }
   })();
-  return [...list, [names.upkeep, pay(upkeep)]].map(([name = '', value = '']) => ({ name, value }));
+  // Always in thousands, so that two levels can be compared.
+  return [...list, [names.upkeep, text.thousands(Math.round(upkeep * 1000))]].map(
+    ([name = '', value = '']) => ({ name, value }),
+  );
 }
 
 /** How a building can grow now. Null when it is as large as it gets. */

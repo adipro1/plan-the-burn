@@ -15,7 +15,6 @@ export function SkipButton() {
       type="button"
       className="side-button skip-button"
       aria-label={left > 0 ? `${name}, ${text.left(left)}` : name}
-      aria-description={about}
       title={about}
       data-running={running || undefined}
       onClick={skipAhead}

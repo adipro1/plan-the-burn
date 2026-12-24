@@ -33,6 +33,7 @@ export const levelText = {
   sooner: (share: string) => `${share} sooner`,
   oftener: (share: string) => `${share} more often`,
   seconds: (n: number) => `${String(n)} seconds more`,
+  thousands: (n: number) => `${String(n)} K`,
   machines: ['', 'Shaking', 'Shaking and heat', 'All, engines too'],
 
   enlarge: 'Enlarge',
@@ -42,10 +43,12 @@ export const levelText = {
     `${building}, level ${String(level)}${possible ? ', enlarge' : ''}`,
   buy: (price: string) => `Enlarge for ${price}`,
   terms: (days: number) => `Takes ${String(days)} days`,
-  meanwhile: 'The old part stays open until then.',
+  meanwhile: 'The old part stays open',
   short: (amount: string) => `You are ${amount} short.`,
-  wins: (count: number, have: number) =>
-    `The builders want to see ${numbers[count] ?? String(count)} good flights. You have ${have === 0 ? 'none yet' : (numbers[have] ?? String(have))}.`,
+  wins: (count: number) =>
+    `The builders want to see ${numbers[count] ?? String(count)} good flights`,
+  haveWins: (n: number) =>
+    n === 0 ? 'There was none yet' : `They have seen ${numbers[n] ?? String(n)}`,
   chapter: (n: number) => `Chapter ${String(n)}`,
   chapterText: (n: number) => `The big cranes come in chapter ${String(n)}.`,
   highest: 'It does not get any bigger than this.',

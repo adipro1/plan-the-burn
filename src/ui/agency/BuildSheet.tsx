@@ -53,7 +53,7 @@ function Overview() {
   const suggested = nextStep(company).kind === 'build';
   const missing = KINDS.filter((kind) => !company.buildings.some((one) => one.kind === kind));
   const mine = company.buildings.length > 0 && (
-    <section>
+    <section className="mt-6">
       <Heading>{levelText.yours}</Heading>
       <ul className="grid gap-2">
         {company.buildings.map((one) => (

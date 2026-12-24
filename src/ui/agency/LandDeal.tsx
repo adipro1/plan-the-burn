@@ -1,5 +1,5 @@
 import { FIRST_PLOTS, NEIGHBOURS, PLOT_ORDER } from '../../data/company/buildings.ts';
-import { buyPlot, landForSale, ownPlots, type PlotOffer } from '../../game/company/land.ts';
+import { buyPlot, landForSale, type PlotOffer } from '../../game/company/land.ts';
 import { doIt, open } from '../../state/agencyStore.ts';
 import { dealText as text, neighbourText, plotText } from '../../text/land-deals.ts';
 import { MainButton, SideButton } from '../MainButton.tsx';
@@ -174,24 +174,20 @@ export function OfferCard({ offer, calls = false }: { offer: PlotOffer; calls?: 
 /** All twelve plots in the order in which they come: built on, free, or still somebody else's. */
 export function PlotStrip() {
   const company = useCompany();
-  const own = ownPlots(company);
   const used = company.buildings.length;
   const free = company.plots - used;
   return (
     <div className="plot-strip">
       <div aria-hidden="true">
-        {PLOT_ORDER.map((plot) => {
-          const kind = company.buildings.find((one) => one.plot === plot)?.kind;
-          return (
-            <i key={plot} data-state={kind ? 'used' : own.includes(plot) ? 'free' : undefined}>
-              {kind && <Icon name="build" className="size-5" />}
-            </i>
-          );
-        })}
+        {PLOT_ORDER.map((plot, at) => (
+          <i key={plot} data-state={at < used ? 'used' : at < company.plots ? 'free' : undefined}>
+            {at < used && <Icon name="build" className="size-5" />}
+          </i>
+        ))}
       </div>
       <p>
         <b>{plotText.used(used, company.plots)}</b>{' '}
-        <span className={free > 0 ? 'text-foil' : 'text-muted'}>
+        <span className={free > 0 ? 'text-sky' : 'text-muted'}>
           {free > 0 ? plotText.free(free) : plotText.full}
         </span>
       </p>

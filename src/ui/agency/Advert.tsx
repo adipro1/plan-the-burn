@@ -83,9 +83,7 @@ function AdvertDialog() {
             </text>
           )}
         </svg>
-        <p className="flex-1 font-semibold" role="status">
-          {done ? text.done : text.wait}
-        </p>
+        <output className="flex-1 font-semibold">{done ? text.done : text.wait}</output>
         {done ? (
           <MainButton onClick={() => endAdvert(true)}>{text.take(SKIPS.perAd)}</MainButton>
         ) : (

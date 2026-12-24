@@ -68,7 +68,7 @@ export function LevelTag({ kind }: { kind: BuildingKind }) {
     >
       <Pips level={building.level} working={building.works !== null} />
       {text.tag(building.level)}
-      {possible && <b data-ready={growth.ready || undefined}>{text.enlarge}</b>}
+      {possible && <b>{text.enlarge}</b>}
     </button>
   );
 }
@@ -190,11 +190,13 @@ function Compared({
 function Works({ left, days, opens }: { left: number; days: number; opens: boolean }) {
   return (
     <div className="mt-4">
-      <p className="font-bold">{text.opens(left)}</p>
+      <p className="flex justify-between gap-4">
+        <b>{text.opens(left)}</b>
+        {opens && <span className="text-muted">{text.meanwhile}</span>}
+      </p>
       <div className="work-bar mt-2" role="presentation">
         <div style={{ width: `${String(Math.max(2, 100 * (1 - left / days)))}%` }} />
       </div>
-      {opens && <p className="mt-2 text-muted">{text.meanwhile}</p>}
     </div>
   );
 }
@@ -210,7 +212,10 @@ function Offer({ building, growth }: { building: Building; growth: Growth }) {
     return (
       <div className="mt-4 flex items-center gap-3">
         <Wish have={have} count={needs.wins} />
-        <p>{text.wins(needs.wins, have)}</p>
+        <p className="leading-snug">
+          {text.wins(needs.wins)}
+          <span className="block text-muted">{text.haveWins(have)}</span>
+        </p>
       </div>
     );
   }
