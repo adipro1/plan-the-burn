@@ -130,7 +130,7 @@ export const FIRST_PLOTS = 2;
 export const PLOT_ORDER: readonly number[] = [1, 2, 0, 3, 4, 5, 6, 7, 8, 9, 10, 11];
 /** Who owns the third to the twelfth plot. Each asks for more than the one before. */
 export const NEIGHBOURS: readonly Neighbour[] = [
-  { key: 'shepherd', price: 0.5, needs: { kind: 'wins', count: 1 } },
+  { key: 'shepherd', price: 1.2, needs: { kind: 'wins', count: 2 } },
   { key: 'beekeeper', price: 1.2, needs: { kind: 'wins', count: 3 } },
   { key: 'teacher', price: 3, needs: { kind: 'technologies', count: 3 } },
   { key: 'builder', price: 5.5, needs: { kind: 'upgrades', count: 4 } },

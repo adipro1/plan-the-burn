@@ -31,7 +31,11 @@ function goalState(company: Company, key: ChapterGoal): GoalState {
     case 'first-signal':
       return step(key, company.achieved.includes(FIRST_MISSION) ? 1 : 0, 1);
     case 'lab':
-      return step(key, levelOf(company, 'lab') > 0 || company.technologies.length > 0 ? 1 : 0, 1);
+      return step(
+        key,
+        levelOf(company, 'lab') > 0 || company.hadLab || company.technologies.length > 0 ? 1 : 0,
+        1,
+      );
     case 'eyes': {
       const { technologies } = findMission(MILESTONE);
       return step(

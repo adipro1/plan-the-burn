@@ -3,7 +3,7 @@ import type { Change } from './engine.ts';
 import { isWaiting } from './guide.ts';
 import { benches } from './land.ts';
 import { daysLeft, runningProjects } from './research.ts';
-import type { Company } from './state.ts';
+import type { Company, Notice } from './state.ts';
 import { assemblyDays } from './workshop.ts';
 
 /** Time skips that the player can use now. */
@@ -63,3 +63,21 @@ export function waitLeft(company: Company): number | null {
 /** Whether an advertisement can be offered: no skip is left, and there is a long wait to skip. */
 export const adWorth = (company: Company): boolean =>
   skipsOf(company) < 1 && (waitLeft(company) ?? 0) >= SKIPS.worthAd;
+
+/** News that changes nothing for a skip. If it leaves something to do, the wait is over anyway. */
+const NEWS = ['building-ready', 'research-done'];
+export const canWait = ({ kind }: Notice): boolean => NEWS.includes(kind);
+
+/**
+ * News from a skip that nobody has to read after it. New ideas are always told. A building can be
+ * seen on the land, so only the last one is told, and only if there is no other news.
+ */
+export function notWorthTelling(alerts: readonly Notice[]): number[] {
+  const last = alerts.at(-1);
+  return alerts
+    .filter(({ kind, id }) => {
+      if (kind !== 'building-ready') return false;
+      return id !== last?.id || alerts.some((one) => one.kind !== 'building-ready');
+    })
+    .map(({ id }) => id);
+}

@@ -344,6 +344,8 @@ export interface Company {
   drafts?: Record<string, Draft>;
   /** Missing in saves from before the crew had opinions. Read it with `crewOf`. */
   crew?: CrewState;
+  /** There was a lab once. It was sold, but what it stood for is still done. */
+  hadLab?: boolean;
   /** Time skips that are left. Older saves have none, which means all of them. */
   skips?: number;
 }
