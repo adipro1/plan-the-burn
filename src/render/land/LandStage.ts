@@ -990,6 +990,7 @@ export class LandStage {
       this.#hovered = place;
       canvas.style.cursor = place !== null ? 'pointer' : 'grab';
       this.onHover(place);
+      this.#labels.refresh();
     };
     canvas.addEventListener(
       'pointerdown',
