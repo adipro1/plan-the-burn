@@ -50,6 +50,8 @@ interface LandState {
   /** The size of the drawn picture and of the screen under it, in the screen's own pixels. */
   drawn: readonly [width: number, height: number];
   screen: readonly [width: number, height: number];
+  /** Steps of detail for the land and the launch that this graphics chip can draw. */
+  steps: readonly [land: number, launch: number] | null;
   /** How long the graphics chip works on one picture, ms. 0 when the browser does not tell. */
   chipTime: number;
   /** The views with late pictures, for the report that can be copied. */
@@ -80,6 +82,7 @@ export const useLand = create<LandState>()(() => ({
   sharpness: 1,
   drawn: [0, 0],
   screen: [0, 0],
+  steps: null,
   chipTime: 0,
   landSlow: [],
   launchSlow: [],

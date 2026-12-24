@@ -80,7 +80,10 @@ export function partsMaterial(): MeshStandardMaterial {
   });
 }
 
-/** Clear foil: milky where it is seen from the side, with soft folds. */
+/**
+ * Clear foil: milky where it is seen from the side, with soft folds. Both sides are drawn at once
+ * (`forceSinglePass`). Otherwise Three.js sets the material up anew three times in every picture.
+ */
 const film = () =>
   makeOutdoor(
     new MeshStandardMaterial({
@@ -89,6 +92,7 @@ const film = () =>
       transparent: true,
       opacity: 0.2,
       side: DoubleSide,
+      forceSinglePass: true,
       depthWrite: false,
     }),
     {
@@ -169,6 +173,7 @@ const wire = () =>
       color: 0x31453a,
       transparent: true,
       side: DoubleSide,
+      forceSinglePass: true,
       depthWrite: false,
       map: null,
     }),

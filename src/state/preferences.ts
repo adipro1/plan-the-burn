@@ -8,15 +8,24 @@ const LOOKS: readonly Look[] = ['auto', 'smooth', 'beautiful'];
 const within = (value: unknown, low: number, high: number): number | null =>
   typeof value === 'number' && value >= low && value <= high ? value : null;
 
+/** The number of steps of detail stands in `FrameMeter`. */
+const HIGHEST_STEP = 4;
+function stepsIn(value: unknown): readonly [number, number] | null {
+  if (!Array.isArray(value)) return null;
+  const [land, launch] = value.map((one) => within(one, 0, HIGHEST_STEP));
+  const whole = Number.isInteger(land) && Number.isInteger(launch);
+  return whole ? [land ?? 0, launch ?? 0] : null;
+}
+
 /** The title has a light of its own, which is not the player's choice. */
 let ownHour = useLand.getState().hour;
 
 function write(): void {
-  const { volume, muted, look, hour: now } = useLand.getState();
+  const { volume, muted, look, steps, hour: now } = useLand.getState();
   const hour = useAgency.getState().title === null ? now : ownHour;
   ownHour = hour;
   try {
-    localStorage.setItem(KEY, JSON.stringify({ hour, volume, muted, look }));
+    localStorage.setItem(KEY, JSON.stringify({ hour, volume, muted, look, steps }));
   } catch {
     // They count until the page is closed.
   }
@@ -33,6 +42,7 @@ export function keepPreferences(): () => void {
       volume: within(known['volume'], 0, 1) ?? now.volume,
       muted: typeof known['muted'] === 'boolean' ? known['muted'] : now.muted,
       look: LOOKS.find((one) => one === known['look']) ?? now.look,
+      steps: stepsIn(known['steps']) ?? now.steps,
     });
   } catch {
     // Without them the game starts as it always does.
@@ -43,7 +53,8 @@ export function keepPreferences(): () => void {
       now.hour === before.hour &&
       now.volume === before.volume &&
       now.muted === before.muted &&
-      now.look === before.look
+      now.look === before.look &&
+      now.steps?.join() === before.steps?.join()
     )
       return;
     // A slider moves many times a second.

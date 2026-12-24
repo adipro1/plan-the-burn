@@ -119,10 +119,16 @@ export class LandStage {
   /** The view of the launch that was drawn last. */
   #shot = -1;
   #sized = '';
+  /** The size of the canvas is asked for only when it has changed, because the browser has to work
+   * out the whole page for the answer. */
+  #resized = true;
   #clearAt = 0;
   readonly #pointer = new Vector2(9, 9);
   readonly #ray = new Raycaster();
   readonly #stop = new AbortController();
+  readonly #watch = new ResizeObserver(() => {
+    this.#resized = true;
+  });
   /** Elements of the page that follow a place in the picture. */
   readonly #labels = new Labels<Place | 'news'>();
   #hour = 9;
@@ -167,6 +173,9 @@ export class LandStage {
   /** Loads everything and draws each view once out of sight, so nothing stutters later. */
   async load(): Promise<void> {
     const gl = this.#gl;
+    // The detail that this laptop could draw last time, so it need not be found again.
+    const { steps } = useLand.getState();
+    if (steps) [this.#detail.land.step, this.#detail.launch.step] = steps;
     await this.#world.load(gl);
     step(0.45);
     this.#world.setHour(CALM_MORNING.hour);
@@ -228,6 +237,8 @@ export class LandStage {
     this.#world.showLife(this.#life);
     this.#world.showPlots(this.#plots);
     this.#resize();
+    // So does the small copy of the land for the list of saved games.
+    void this.copy(8, 8).catch(() => undefined);
     this.#drawLand(0);
     useLand.setState({ loaded: true, progress: 1 });
     this.#last = performance.now();
@@ -248,6 +259,7 @@ export class LandStage {
     this.#ended = true;
     cancelAnimationFrame(this.#frame);
     this.#stop.abort();
+    this.#watch.disconnect();
     this.#screen.dispose();
     this.#gl.dispose();
   }
@@ -365,8 +377,17 @@ export class LandStage {
     this.#hour = useLand.getState().hour;
     useLand.setState({ flightMood: null, news: null });
   }
-  /** Called once, right after the land was drawn, while the canvas still holds the picture. */
-  photo: ((canvas: HTMLCanvasElement) => void) | null = null;
+  /** Waits for a small copy of the next picture of the land. */
+  #wanted: ((copy: Promise<Uint8ClampedArray<ArrayBuffer>>) => void) | null = null;
+  #small = { width: 0, height: 0 };
+
+  /** A small copy of the land as it looks now: four bytes for each dot, the lowest row first. */
+  copy(width: number, height: number): Promise<Uint8ClampedArray<ArrayBuffer>> {
+    this.#small = { width, height };
+    return new Promise((resolve) => {
+      this.#wanted = resolve;
+    });
+  }
 
   /**
    * Fifteen seconds of joy or sorrow, as soon as the land can be seen. It never holds the player
@@ -622,20 +643,24 @@ export class LandStage {
   }
 
   #resize(): void {
-    const { clientWidth, clientHeight } = this.#gl.domElement;
+    if (this.#resized) {
+      this.#resized = false;
+      const { clientWidth, clientHeight } = this.#gl.domElement;
+      this.#width = clientWidth;
+      this.#height = clientHeight;
+    }
+    const [width, height] = [this.#width, this.#height];
     const land = STEPS[this.#detail.land.step] ?? STEPS[2];
     const launch = STEPS[this.#detail.launch.step] ?? STEPS[2];
     const flying = useLand.getState().mode !== 'land';
     const room = STEPS[this.#detail.workshop.step] ?? STEPS[2];
     const now = this.workshop.on ? room : flying ? launch : land;
     const ratio = window.devicePixelRatio;
-    const sized = [clientWidth, clientHeight, ratio, now.screen, launch.space].join(' ');
+    const sized = [width, height, ratio, now.screen, launch.space].join(' ');
     if (sized === this.#sized) return;
     this.#sized = sized;
-    this.#width = clientWidth;
-    this.#height = clientHeight;
     const screen = this.#screen;
-    screen.resize(this.#gl, clientWidth * ratio, clientHeight * ratio, now.screen, launch.space);
+    screen.resize(this.#gl, width * ratio, height * ratio, now.screen, launch.space);
     const { planet } = this.#launch;
     const [wide, high] = screen.drawn(true);
     planet.width = Math.max(1, Math.round((wide * launch.planet) / launch.space));
@@ -646,6 +671,7 @@ export class LandStage {
       sharpness: drawn[0] / screen.width,
       drawn,
       screen: [screen.width, screen.height],
+      steps: [this.#detail.land.step, this.#detail.launch.step],
     });
   }
 
@@ -723,9 +749,10 @@ export class LandStage {
     this.#screen.begin(gl, false);
     gl.render(this.#world.scene, camera);
     this.#screen.end(gl);
-    const { photo } = this;
-    this.photo = null;
-    photo?.(gl.domElement);
+    if (this.#wanted) {
+      this.#wanted(this.#screen.copy(gl, this.#small.width, this.#small.height));
+      this.#wanted = null;
+    }
     this.#follow();
   }
 
@@ -888,6 +915,7 @@ export class LandStage {
   #listen(canvas: HTMLCanvasElement): void {
     const { signal } = this.#stop;
     this.workshop.listen(canvas, signal);
+    this.#watch.observe(canvas);
     const onLand = () => {
       const { mode, loaded } = useLand.getState();
       return mode === 'land' && loaded && !this.workshop.on;

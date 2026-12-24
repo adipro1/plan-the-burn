@@ -2,7 +2,7 @@
 
 One step at a time. Each step ends with something Adi tries, and the next one starts only with Adi's OK. A step also has to be measured on Adi's laptop before it counts as finished. What the game should become is in [SPEC.md](SPEC.md).
 
-**Now:** step 2 was reworked in the night of 24 December 2026, after Adi's verdict on the first version (see [PLAY.md](PLAY.md)). It waits for Adi's new verdict, and it still has to be measured on Adi's laptop. Step 1 was approved on 2026-12-23: the land runs at 60 pictures a second on Adi's laptop, 47 at the slowest. The launch still has to be measured in its new version.
+**Now:** step 2 was reworked in the night of 24 December 2026, after Adi's verdict on the first version (see [PLAY.md](PLAY.md)). Adi on it: "it was really fun"; the sound still waits for a verdict. Measured on Adi's laptop that day at full sharpness: the launch runs at 60 pictures a second, 48 at the slowest, the land at 58, 24 at the slowest, with 26 late pictures. The causes that were found have been fixed since, and the land has to be measured again. Step 1 was approved on 2026-12-23: the land runs at 60 pictures a second on Adi's laptop, 47 at the slowest.
 
 | Step                 | What gets built                                                              | We go on when                                                | Size       |
 | -------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------ | ---------- |

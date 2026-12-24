@@ -10,7 +10,7 @@ import {
   takeBet,
   takeRescueContract,
 } from './contracts.ts';
-import { book, clone, schedule, tell, tenth } from './engine.ts';
+import { book, schedule, tell, tenth } from './engine.ts';
 import type { Change, Handlers } from './engine.ts';
 import { crewOf } from './fame.ts';
 import { inUse, saleValue, sellBuilding, upkeep } from './land.ts';
@@ -163,7 +163,7 @@ export function rescueOptions(company: Company): RescueOption[] {
   for (const team of Object.keys(company.teams) as TeamName[]) {
     const { size, leader } = company.teams[team];
     if (size === 0 && !leader) continue;
-    const smaller = clone(company);
+    const smaller = { ...company, teams: { ...company.teams, [team]: { size, leader } } };
     letGo(smaller, team);
     options.push({
       kind: 'let-go',

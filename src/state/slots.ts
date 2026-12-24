@@ -171,10 +171,18 @@ export function writeSlot(shelf: Shelf, slot: Slot, text: string, day: number): 
   return set(shelf, keyOf(slot), text);
 }
 
+let lastEarlier: { readonly text: string | null; readonly day: number | null } = {
+  text: null,
+  day: null,
+};
+
 /** Puts the last saved state aside if the one that is there already is old enough. */
 function keepEarlier(shelf: Shelf, slot: Slot, before: string, day: number): void {
-  const kept = readSave(get(shelf, keyOf(slot, 'earlier')));
-  if (kept && kept.company.day <= day && day - kept.company.day < EARLIER_AFTER) return;
+  const text = get(shelf, keyOf(slot, 'earlier'));
+  // It is the same for months, and reading it takes a moment. So its day is remembered.
+  if (text !== lastEarlier.text) lastEarlier = { text, day: readSave(text)?.company.day ?? null };
+  const kept = lastEarlier.day;
+  if (kept !== null && kept <= day && day - kept < EARLIER_AFTER) return;
   // Only a state that can be read is worth keeping.
   if (readSave(before)) set(shelf, keyOf(slot, 'earlier'), before);
 }

@@ -58,9 +58,30 @@ export function Unsaved() {
   );
 }
 
-/** Taking one costs a moment, so it happens when a screen opens and seldom, ms. */
+/** The land changes slowly, so a new one is seldom needed, ms. */
 const REST = 90_000;
 const [WIDE, HIGH] = [296, 160];
+
+/** Turns the dots into a small file, as a data address. The browser does it on the side. */
+async function pack(dots: Uint8ClampedArray<ArrayBuffer>): Promise<string | null> {
+  const canvas = document.createElement('canvas');
+  canvas.width = WIDE;
+  canvas.height = HIGH;
+  const row = WIDE * 4;
+  const upright = new ImageData(WIDE, HIGH);
+  for (let y = 0; y < HIGH; y++)
+    upright.data.set(dots.subarray(y * row, (y + 1) * row), (HIGH - 1 - y) * row);
+  // This one stays away from the graphics chip.
+  canvas.getContext('2d', { willReadFrequently: true })?.putImageData(upright, 0, 0);
+  const file = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/webp', 0.75));
+  if (!file) return null;
+  return new Promise((done, fail) => {
+    const reader = new FileReader();
+    reader.addEventListener('load', () => done(String(reader.result)));
+    reader.addEventListener('error', () => fail(new Error('The picture cannot be read')));
+    reader.readAsDataURL(file);
+  });
+}
 
 /** Keeps a small picture of the land for the list of saved games. */
 export function useLandPicture(stage: LandStage | null): void {
@@ -72,17 +93,17 @@ export function useLandPicture(stage: LandStage | null): void {
       if (title !== null || !opens || performance.now() - taken < REST) return;
       if (useLand.getState().mode !== 'land' || stage.inWorkshop) return;
       taken = performance.now();
-      stage.photo = (land) => {
-        const canvas = document.createElement('canvas');
-        canvas.width = WIDE;
-        canvas.height = HIGH;
-        // The middle of the picture, a little closer than the player sees it.
-        const wide = Math.min(land.width, (land.height * WIDE) / HIGH) * 0.72;
-        const high = (wide * HIGH) / WIDE;
-        const [x, y] = [(land.width - wide) / 2, (land.height - high) * 0.62];
-        canvas.getContext('2d')?.drawImage(land, x, y, wide, high, 0, 0, WIDE, HIGH);
-        keepPicture(canvas.toDataURL('image/webp', 0.75));
-      };
+      const { slot } = useAgency.getState();
+      stage
+        .copy(WIDE, HIGH)
+        .then(pack)
+        .then((picture) => {
+          // By now another game may have been opened.
+          const { slot: open, title: page } = useAgency.getState();
+          if (picture && page === null && open === slot) keepPicture(picture);
+        })
+        // The list then shows the picture from before, or none.
+        .catch(() => undefined);
     });
   }, [stage]);
 }

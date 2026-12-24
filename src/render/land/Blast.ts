@@ -184,6 +184,7 @@ export class Blast {
         vertexShader: WAVE_VERTEX,
         fragmentShader: WAVE_FRAGMENT,
         side: DoubleSide,
+        forceSinglePass: true,
         transparent: true,
         depthWrite: false,
         blending: CustomBlending,
