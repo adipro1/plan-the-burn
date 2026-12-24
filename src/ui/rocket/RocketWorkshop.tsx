@@ -24,7 +24,7 @@ import { PART_NAMES, type PartName, type RocketHall } from '../../render/rocket/
 import { liveryOf } from '../../render/rocket/livery.ts';
 import { doIt, open, useAgency } from '../../state/agencyStore.ts';
 import { refusalText } from '../../text/agency.ts';
-import { rocketText as text } from '../../text/rocket.ts';
+import { rocketRefusal, rocketText as text } from '../../text/rocket.ts';
 import { kg, km, million, price } from '../format.ts';
 import { MainButton, SideButton } from '../MainButton.tsx';
 import { play } from '../agency/effects.ts';
@@ -32,6 +32,7 @@ import { useCompany } from '../agency/parts.tsx';
 import { enlarged } from '../land/scale.ts';
 import { GOOD_CHANCE, POOR_CHANCE, Says } from '../workshop/pieces.tsx';
 import { Corner } from '../workshop/WorkshopScreen.tsx';
+import { EnlargeHall, growingHall, InHall } from './Building.tsx';
 import { Climb } from './Climb.tsx';
 import { PartChoices } from './Parts.tsx';
 import { openHall } from './openHall.ts';
@@ -102,12 +103,22 @@ function Table({ stage, hall }: { stage: LandStage; hall: RocketHall }) {
   const [part, setPart] = useState<PartName | null>(null);
   const { problem, fix, flight } = look;
   const hangar = hangarOf(company);
+  // At first Toni only shows where to look. The finished answer comes to whoever has seen a rocket
+  // fail, or has tried two things in vain.
+  const [tries, setTries] = useState(0);
+  const [failedOnce] = useState(() => hangar.reports.some(({ success }) => !success));
+  const answers = fix !== null && (failedOnce || tries >= 2);
+  const calls = answers || part === look.look ? null : look.look;
 
-  const change = useCallback((next: RocketPlan, at?: PartName) => {
-    play('grab');
-    setDrawing((old) => ({ ...old, plan: next }));
-    if (at) setPart(at);
-  }, []);
+  const change = useCallback(
+    (next: RocketPlan, at?: PartName) => {
+      play('grab');
+      setDrawing((old) => ({ ...old, plan: next }));
+      if (at) setPart(at);
+      setTries((old) => (lookAtRocket(now, next, job).problem ? old + 1 : 0));
+    },
+    [now, job],
+  );
   // The drawing board keeps everything, also when the player just leaves.
   const fresh = useRef(true);
   const latest = useRef(drawing);
@@ -155,7 +166,8 @@ function Table({ stage, hall }: { stage: LandStage; hall: RocketHall }) {
   useEffect(() => {
     hall.choose(part);
     hall.tell({ wished: !plan.fins && (part === 'fins' || problem?.change === 'add-fins') });
-  }, [hall, part, plan.fins, problem]);
+    hall.call(calls);
+  }, [hall, part, plan.fins, problem, calls]);
   useEffect(() => {
     hall.tell({
       onSeat: () => play('snap'),
@@ -187,9 +199,24 @@ function Table({ stage, hall }: { stage: LandStage; hall: RocketHall }) {
   const cost = look.numbers.price;
   const poor = company.money < cost;
   const busy = hangar.rocket;
-  const able = look.possible && !poor && !busy;
+  const able = look.possible && !poor;
+  const { blocked } = look;
+  const cannot = blocked
+    ? ((text.cannot as Readonly<Record<string, string>>)[blocked.problem] ?? text.cannot.other)
+    : text.cannot.money;
+  // An empty field shows the name that the rocket gets anyway.
+  const suggested = useMemo(
+    () =>
+      freshRocketName(
+        text.names,
+        new Set([...hangar.reports.map((one) => one.name), busy?.name ?? '']),
+      ),
+    [hangar.reports, busy],
+  );
+  const bar = useRef<HTMLDivElement>(null);
   const build = () => {
-    if (doIt(buildRocket(name.trim() || text.names[0] || '', plan, job))) open(null);
+    if (able && doIt(buildRocket(name.trim() || suggested, plan, job))) open(null);
+    else shake(bar.current);
   };
   const rename = () => {
     const used = new Set([...hangar.reports.map((one) => one.name), name]);
@@ -199,18 +226,24 @@ function Table({ stage, hall }: { stage: LandStage; hall: RocketHall }) {
   };
   const jobs = rocketJobs(now);
   const { height } = taskOf(now, job);
-  const Build = fix || !able ? SideButton : MainButton;
+  const tooHeavy = problem?.problem === 'hall-too-small';
+  const growing = tooHeavy ? growingHall(company) : null;
+  const enlarges = growing !== null && growing.opens === null;
+  const FixButton = enlarges && growing.ready ? SideButton : MainButton;
+  const Build = problem ? SideButton : MainButton;
 
   let says: string;
   let mood: 'happy' | 'worried' | 'calm' = 'happy';
-  if (why) [says, mood] = [refusalText(why), 'worried'];
+  if (why) [says, mood] = [rocketRefusal(why) ?? refusalText(why), 'worried'];
   else if (problem) {
-    says =
-      problem.problem === 'hall-too-small'
-        ? text.says.crane(kg(look.numbers.dryMass), kg(meansOf(now).hall))
-        : (text.problems[problem.problem] ?? '');
+    says = tooHeavy
+      ? text.says.crane(kg(look.numbers.dryMass), kg(meansOf(now).hall))
+      : ((answers ? undefined : text.hints[problem.problem]) ??
+        text.problems[problem.problem] ??
+        '');
+    if (growing?.opens) says += ` ${text.hall.opens(growing.opens)}.`;
     mood = 'worried';
-  } else if (busy) [says, mood] = [text.busy(busy.name), 'calm'];
+  } else if (busy) [says, mood] = [text.says.next, 'calm'];
   else if (poor) [says, mood] = [text.short(price(cost), price(company.money)), 'worried'];
   else if (height > 0) says = text.says.job;
   else
@@ -226,6 +259,7 @@ function Table({ stage, hall }: { stage: LandStage; hall: RocketHall }) {
             className="title"
             value={name}
             maxLength={18}
+            placeholder={suggested}
             aria-label={text.name}
             spellCheck={false}
             autoComplete="off"
@@ -271,11 +305,19 @@ function Table({ stage, hall }: { stage: LandStage; hall: RocketHall }) {
             <span>{text.test.about}</span>
           </p>
         )}
-        <Lift value={look.numbers.lift} bad={flight?.end === 'broke-up'} />
+        <Lift
+          value={look.numbers.lift}
+          bad={flight?.end === 'broke-up'}
+          dream={flight !== null && blocked !== null}
+        />
         <div className="rk-facts">
           <p>
             <span>{text.gauges.chance}</span>
-            <b data-state={chance?.state}>{chance?.text}</b>
+            {flight && blocked && chance?.state !== 'bad' ? (
+              <b>{text.gauges.notYet}</b>
+            ) : (
+              <b data-state={chance?.state}>{chance?.text}</b>
+            )}
           </p>
           <p>
             <span>{text.gauges.weight}</span>
@@ -288,6 +330,7 @@ function Table({ stage, hall }: { stage: LandStage; hall: RocketHall }) {
         peak={flight ? flight.highest : null}
         fallen={flight?.end === 'tipped-over' || flight?.end === 'no-liftoff'}
         broken={flight?.end === 'broke-up'}
+        dream={flight !== null && blocked !== null}
         wanted={height}
         best={hangar.highest}
         plan={plan}
@@ -296,25 +339,54 @@ function Table({ stage, hall }: { stage: LandStage; hall: RocketHall }) {
         hall={hall}
         plan={plan}
         part={part}
+        calls={calls}
         onChoose={(key) => setPart(part === key ? null : key)}
       />
-      {part && <PartChoices key={part} part={part} plan={plan} parts={parts} onChange={change} />}
+      {part && (
+        <PartChoices
+          key={part}
+          company={now}
+          part={part}
+          plan={plan}
+          parts={parts}
+          onChange={change}
+        />
+      )}
       <div className="ws-bottom rk-bottom">
-        <div className="rk-bar land-sheet">
+        <div ref={bar} className="rk-bar land-sheet">
           <Says mood={mood} bad={mood === 'worried'}>
             {says}
           </Says>
-          {fix && !why && <MainButton onClick={() => change(fix)}>{fixText(plan, fix)}</MainButton>}
-          <div className="rk-build">
-            <Build onClick={build} disabled={!able}>
-              {text.build(price(cost))}
-            </Build>
-            <p>{text.days(buildingDays(now, plan))}</p>
-          </div>
+          {fix && answers && (
+            <FixButton onClick={() => change(fix)}>{fixText(plan, fix)}</FixButton>
+          )}
+          {growing && growing.opens === null && <EnlargeHall {...growing} />}
+          {busy ? (
+            <InHall company={company} rocket={busy} />
+          ) : (
+            <div className="rk-build">
+              {able ? (
+                <Build onClick={build}>{text.build(price(cost))}</Build>
+              ) : (
+                <button type="button" className="rk-no" aria-disabled="true" onClick={build}>
+                  {text.build(price(cost))}
+                </button>
+              )}
+              <p>{able ? text.days(buildingDays(now, plan)) : cannot}</p>
+            </div>
+          )}
         </div>
       </div>
     </div>
   );
+}
+
+/** The reason stays where it is and shakes its head. */
+function shake(bar: HTMLElement | null): void {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const way = [0, -5, 5, -3, 3, 0].map((x) => ({ transform: `translateX(${String(x)}px)` }));
+  for (const one of bar?.querySelectorAll('.ws-says p, .rk-build:last-child p') ?? [])
+    one.animate(way, { duration: 380, easing: 'ease-out' });
 }
 
 /** What the fixing button does, read from the difference between the two rockets. */
@@ -325,6 +397,7 @@ function fixText(plan: RocketPlan, fix: RocketPlan): string {
   );
   const [old, next] = [plan.stages[at], fix.stages[at]];
   if (!old || !next) return '';
+  if (old.count !== next.count && old.tank !== next.tank) return text.fix.lighter;
   return old.count === next.count ? text.fix.tank(next.tank) : text.fix.engines(next.count);
 }
 
@@ -390,10 +463,13 @@ function Purpose({
  * Thrust against weight. The mark is where it begins to leave the ground. Too much of it is as bad
  * as too little.
  */
-function Lift({ value, bad }: { value: number; bad: boolean }) {
+function Lift({ value, bad, dream }: { value: number; bad: boolean; dream: boolean }) {
   const most = 5;
   return (
-    <div className="ws-gauge rk-lift" data-state={bad || value < 1.05 ? 'bad' : 'good'}>
+    <div
+      className="ws-gauge rk-lift"
+      data-state={bad || value < 1.05 ? 'bad' : dream ? 'open' : 'good'}
+    >
       <svg viewBox="0 0 24 24" className="ws-sign size-5" aria-hidden="true">
         <path d="M12 20V5M6 11l6-6 6 6" />
       </svg>
@@ -415,11 +491,14 @@ function Tags({
   hall,
   plan,
   part,
+  calls,
   onChoose,
 }: {
   hall: RocketHall;
   plan: RocketPlan;
   part: PartName | null;
+  /** The part that Toni wants to be looked at. */
+  calls: PartName | null;
   onChoose: (part: PartName) => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
@@ -459,7 +538,7 @@ function Tags({
   return (
     <div ref={box} className="rk-tags">
       {PART_NAMES.map((key) => (
-        <div key={key} data-part={key}>
+        <div key={key} data-part={key} data-look={calls === key ? '' : undefined}>
           <button
             type="button"
             aria-pressed={part === key}

@@ -80,9 +80,20 @@ const changes: Readonly<Record<string, string>> = {
   'test-in-vacuum': 'Test it without air first',
 };
 
+/**
+ * Why the rules refuse to build a rocket, in the same words as in the workshop. Null for a refusal
+ * that is not about the rocket itself.
+ */
+export const rocketRefusal = (why: string): string | null =>
+  why.startsWith('rocket-') ? (problems[why.slice('rocket-'.length)] ?? null) : null;
+
 export const rocketText = {
   problems,
   changes,
+  /** For the first try: where to look, but not what to do. */
+  hints: {
+    'tips-over': 'It would tip over right away. What could hold it straight?',
+  } as Readonly<Record<string, string>>,
   /** Seabirds and waders. The engines are birds of the coast too. */
   names: [
     'Puffin',
@@ -163,11 +174,15 @@ export const rocketText = {
     chance: 'Chance that it works',
     certain: 'Very good',
     none: 'None',
+    /** It would work, but nobody can build it today. */
+    notYet: 'Not yet',
     between: (low: string, high: string) => (low === high ? high : `${low} to ${high}`),
   },
   /** The way up. */
   up: {
     title: 'How high it flies',
+    /** For a rocket that cannot be built yet. */
+    dream: 'How high it would fly',
     /** Until the parts can work together. */
     none: 'Nowhere',
     ground: 'Ground',
@@ -182,17 +197,46 @@ export const rocketText = {
     good: (km: string) => `${km} up, and back on a parachute.`,
     job: 'High enough for this job.',
     crane: (weight: string, most: string) =>
-      `Empty it weighs ${weight}. The crane lifts ${most} until the hall is larger.`,
+      `Too heavy for this hall: ${weight} empty. The crane lifts ${most}.`,
+    next: 'You can draw the next one already.',
+  },
+  /** On parts that make the rocket too heavy. */
+  heavy: (most: string) => `Too heavy for now. The crane lifts ${most}.`,
+  hall: {
+    enlarge: (price: string) => `Enlarge the hall for ${price}`,
+    days: (days: number) => `Ready in ${String(days)} days`,
+    short: (have: string) => `You have ${have}`,
+    wins: (count: number) =>
+      count === 1 ? 'After 1 more good flight' : `After ${String(count)} more good flights`,
+    opens: (days: number) =>
+      days === 1
+        ? 'The larger hall opens tomorrow'
+        : `The larger hall opens in ${String(days)} days`,
   },
   /** The change that the button makes, with what will be there afterwards. */
   fix: {
     fins: 'Add fins',
     engines: (count: number) => `Use ${engines(count)}`,
     tank: (length: number) => `Use the ${metres(length)} tank`,
+    lighter: 'Make it lighter',
+  },
+  /** Under the button that builds, when it does nothing. */
+  cannot: {
+    'hall-too-small': 'Too heavy for the hall',
+    'pad-too-small': 'Too heavy for the pad',
+    'no-pad': 'No launch pad yet',
+    other: 'It cannot fly like this',
+    money: 'Not enough money',
   },
   build: (price: string) => `Build it for ${price}`,
   days: (days: number) => (days === 1 ? 'Ready in 1 day' : `Ready in ${String(days)} days`),
   short: (price: string, have: string) => `This costs ${price}, and you have ${have}.`,
-  busy: (name: string) => `${name} still has the hall. This one is next.`,
+  /** The rocket that has the hall now. */
+  inHall: {
+    building: (days: number) => (days === 1 ? 'Ready tomorrow' : `Ready in ${String(days)} days`),
+    ready: 'Finished. Bring it to the pad',
+    rolling: 'On its way to the pad',
+    pad: 'Waits on the pad',
+  },
   turn: 'Drag to turn the rocket',
 };

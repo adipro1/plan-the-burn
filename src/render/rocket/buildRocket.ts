@@ -155,7 +155,7 @@ export class RocketKit {
 }
 
 /** Engines that stand close together hide most of each other and need fewer corners. */
-const QUALITY = { workshop: 1, pair: 0.7, cluster: 0.45, flight: 0.34 } as const;
+const QUALITY = { workshop: 1, pair: 0.7, cluster: 0.45, ring: 0.36, flight: 0.34 } as const;
 
 interface Work {
   /** Everything that decides how the piece looks. The same recipe is never cooked twice. */
@@ -235,7 +235,15 @@ function build(kit: RocketKit, design: RocketDesign, detail: Detail): RocketMode
     const one = kit.engine(
       stage.engine,
       livery,
-      far ? 'flight' : places.length > 3 ? 'cluster' : crowd ? 'pair' : 'workshop',
+      far
+        ? 'flight'
+        : places.length > 4
+          ? 'ring'
+          : places.length > 3
+            ? 'cluster'
+            : crowd
+              ? 'pair'
+              : 'workshop',
       crowd ? 0.75 : 0.5,
     );
     const all = new InstancedMesh(one, kit.surface, places.length);

@@ -57,6 +57,14 @@
   font-size: 22px;
   transition: background-color 0.12s;
 }
+.rk-name input::placeholder {
+  color: var(--mist);
+  opacity: 0.7;
+}
+/* The frame stays inside, away from the line below. */
+.rk-name input:focus-visible {
+  outline-offset: -3px;
+}
 .rk-name input:hover,
 .rk-name input:focus {
   background: var(--night-2);
@@ -185,11 +193,23 @@
 .rk-peak[data-state='space'] {
   color: var(--go);
 }
+/* A dream is there to be wanted, not to be praised. */
+.rk-peak[data-state='dream'] {
+  color: var(--mist);
+}
+.rk-climb[data-dream] .rk-flyer {
+  opacity: 0.55;
+}
+.rk-climb[data-dream] .rk-trail {
+  background: repeating-linear-gradient(to top, #fff 0 5px, transparent 5px 11px);
+  opacity: 0.5;
+}
 .rk-peak[data-state='bad'] {
   color: var(--alarm);
 }
 .rk-sky {
   --peak: 0%;
+  --zoom: 1;
   --floor: 34px;
   position: relative;
   flex: 1;
@@ -197,21 +217,27 @@
   background: linear-gradient(
     to top,
     #bfe3f7 0,
-    #74bdec 9%,
-    #2f82cb 19%,
-    #174e93 27%,
-    #0c2a5a 34%,
-    #071a3c 44%,
+    #74bdec calc(9% * var(--zoom)),
+    #2f82cb calc(19% * var(--zoom)),
+    #174e93 calc(27% * var(--zoom)),
+    #0c2a5a calc(34% * var(--zoom)),
+    #071a3c calc(44% * var(--zoom)),
     #050f24 100%
   );
 }
 /* All heights count from the pad, and the top keeps free for the tip of the rocket. */
+.rk-track {
+  position: absolute;
+  top: 76px;
+  right: 0;
+  bottom: var(--floor);
+  left: 0;
+}
 .rk-space,
 .rk-mark,
 .rk-trail,
 .rk-flyer {
   position: absolute;
-  margin-bottom: var(--floor);
 }
 .rk-stars,
 .rk-ground,
@@ -229,6 +255,8 @@
 .rk-clouds {
   bottom: calc(var(--floor) + 1%);
   fill: rgb(255 255 255 / 0.85);
+  transform: scale(var(--zoom));
+  transform-origin: 50% 100%;
 }
 .rk-ground {
   bottom: 0;
@@ -286,7 +314,34 @@
   color: var(--go);
 }
 .rk-best {
+  padding: 0;
   color: var(--go);
+}
+/* On a plate of its own, so that it can be read in front of clouds too. */
+.rk-best span,
+.rk-best b {
+  padding: 1px 7px 2px;
+  background: rgb(5 15 36 / 0.82);
+}
+.rk-best span {
+  margin-left: 7px;
+  border-radius: 6px 0 0 6px;
+}
+.rk-best b {
+  flex: 1;
+  margin-right: 5px;
+  border-radius: 0 6px 6px 0;
+  text-align: right;
+}
+.rk-best[data-side='under'] {
+  translate: 0 calc(100% + 1px);
+}
+.rk-best[data-side='under']::after {
+  top: -1px;
+  bottom: auto;
+}
+.rk-best[data-side='over'] {
+  padding-bottom: 19px;
 }
 .rk-best::after {
   background: none;
@@ -557,4 +612,74 @@
 .rk-build .side-button {
   min-height: 48px;
   padding: 0 20px;
+}
+/* It cannot be built. It still answers a click, with the reason. */
+.rk-build .rk-no,
+.rk-build .rk-no:hover {
+  min-height: 48px;
+  padding: 0 20px;
+  border-radius: 8px;
+  background: none;
+  box-shadow: inset 0 0 0 2px var(--night-3);
+  color: var(--mist);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: not-allowed;
+}
+.rk-build .action-tag,
+.rk-build .side-button {
+  white-space: nowrap;
+}
+
+/* The rocket that has the hall. */
+.rk-in-hall {
+  display: grid;
+  gap: 6px;
+  width: 190px;
+  font-size: 14px;
+  line-height: 1.2;
+}
+.rk-in-hall span {
+  color: var(--mist);
+  font-size: 13px;
+}
+.rk-in-hall .ws-bar > div {
+  background: var(--sky);
+}
+
+/* Toni points at a part, and the player finds out what is wrong with it. */
+.rk-tags [data-look] button {
+  animation: rk-look 1.5s ease-in-out infinite;
+}
+.rk-tags [data-look]::before,
+.rk-tags [data-look]::after {
+  background: var(--foil);
+}
+@keyframes rk-look {
+  50% {
+    box-shadow:
+      0 0 0 3px var(--foil),
+      0 0 22px 4px rgb(255 183 27 / 0.55);
+    scale: 1.06;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rk-tags [data-look] button {
+    box-shadow: 0 0 0 3px var(--foil);
+  }
+}
+
+.rk-card {
+  position: relative;
+}
+.rk-card[data-heavy] > :not(.rk-lock) {
+  opacity: 0.55;
+}
+.rk-card .rk-lock {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 15px;
+  height: 15px;
+  color: var(--mist);
 }

@@ -4,7 +4,7 @@ import type { RocketFlight } from '../../../sim/rocketAscent.ts';
 import { LEAST_LIFT } from '../../../sim/rocketAscent.ts';
 import { knows } from '../research.ts';
 import type { Company } from '../state.ts';
-import { problemsOf, rocketJobs, taskOf } from './agency.ts';
+import { meansOf, problemsOf, rocketJobs, taskOf } from './agency.ts';
 import { engineRoom, measureRocket } from './design.ts';
 import type { RocketNumbers, RocketPlan, RocketProblem, StagePlan } from './design.ts';
 import { hangarOf } from './hangar.ts';
@@ -23,16 +23,22 @@ export interface RocketLook {
   readonly fix: RocketPlan | null;
   /** The agency can build it today. It may still be a bad idea. */
   readonly possible: boolean;
+  /** What makes it impossible to build today. */
+  readonly blocked: RocketProblem | null;
+  /** The part to look at when there is a problem that the rocket itself can end. */
+  readonly look: RocketPart | null;
 }
+export type RocketPart = 'nose' | 'tank' | 'engine' | 'fins';
 
 /** These are about the agency, and no change of the rocket is asked for. */
 const AROUND = new Set(['not-researched', 'hall-too-small', 'no-pad', 'pad-too-small']);
 
-type Finding = Pick<RocketLook, 'flight' | 'problem' | 'possible'>;
+type Finding = Pick<RocketLook, 'flight' | 'problem' | 'possible' | 'blocked'>;
 
 function find(company: Company, plan: RocketPlan, job: string | null): Finding {
   const problems = problemsOf(company, plan, job);
   const own = problems.find(({ problem }) => !AROUND.has(problem));
+  const blocked = problems[0] ?? null;
   const { payload, goal, height } = taskOf(company, job);
   if (own) {
     // Whoever cannot even leave the ground has no use for hearing about the engines.
@@ -41,27 +47,41 @@ function find(company: Company, plan: RocketPlan, job: string | null): Finding {
     const problem = heavy
       ? { problem: 'too-weak', change: 'more-engines-or-less-tank', stage: 0 }
       : own;
-    return { flight: null, problem, possible: false };
+    return { flight: null, problem, possible: false, blocked: problem };
   }
   const { flight, advice } = previewRocket(plan, payload, goal);
   const low: RocketProblem | null =
     flight.highest < height ? { problem: 'too-low', change: 'longer-tank', stage: 0 } : null;
   return {
     flight,
-    problem: advice ?? low ?? problems[0] ?? null,
-    possible: problems.length === 0,
+    problem: advice ?? low ?? blocked,
+    possible: blocked === null,
+    blocked,
   };
 }
 
 /** Looks at a rocket for a job, or for a test flight. Quick enough for every click. */
 export function lookAtRocket(company: Company, plan: RocketPlan, job: string | null): RocketLook {
   const found = find(company, plan, job);
+  const fix = found.problem && fixOf(company, plan, job, found.problem);
   return {
     ...found,
     numbers: measureRocket(plan, taskOf(company, job).payload),
-    fix: found.problem && fixOf(company, plan, job, found.problem),
+    fix,
+    look:
+      found.problem && fix && !AROUND.has(found.problem.problem) ? changedPart(plan, fix) : null,
   };
 }
+
+/** What is different between a rocket and its repaired twin. */
+function changedPart(plan: RocketPlan, fix: RocketPlan): RocketPart {
+  if (plan.fins !== fix.fins) return 'fins';
+  return plan.stages.some(({ tank }, i) => tank !== fix.stages[i]?.tank) ? 'tank' : 'engine';
+}
+
+/** Whether the empty rocket is more than the crane of the present hall can lift. */
+export const tooHeavyForHall = (company: Company, plan: RocketPlan): boolean =>
+  measureRocket(plan, 0).dryMass > meansOf(company).hall;
 
 const withStage = (plan: RocketPlan, at: number, change: Partial<StagePlan>): RocketPlan => ({
   ...plan,
@@ -104,7 +124,16 @@ function changed(plan: RocketPlan, { change, stage = 0 }: RocketProblem): Rocket
       return shorter();
     case 'upgrade-hall':
       // A larger hall is for another day. Until then a lighter rocket helps, if it still flies.
-      return [...fewer(), ...shorter()];
+      return [
+        ...fewer(),
+        ...shorter(),
+        ...shorter().flatMap((small) =>
+          counts
+            .filter((n) => n < one.count)
+            .toReversed()
+            .map((count) => withStage(small, stage, { count })),
+        ),
+      ];
     default:
       return [];
   }

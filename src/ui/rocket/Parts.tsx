@@ -5,23 +5,28 @@ import { engineRoom } from '../../game/company/rocket/design.ts';
 import type { RocketPlan } from '../../game/company/rocket/design.ts';
 import {
   type rocketParts,
+  tooHeavyForHall,
   withCount,
   withEngine,
   withTank,
 } from '../../game/company/rocket/workshop.ts';
+import type { Company } from '../../game/company/state.ts';
+import { hallLimit } from '../../game/company/land.ts';
 import type { PartName } from '../../render/rocket/hall/RocketHall.ts';
 import { rocketText as text } from '../../text/rocket.ts';
-import { price } from '../format.ts';
+import { kg, price } from '../format.ts';
 import { Sign } from '../workshop/pieces.tsx';
 import { EnginesFromBelow, RocketDrawing } from './pictures.tsx';
 
 /** The choices for one part, as small pictures. A click puts it on the rocket at once. */
 export function PartChoices({
+  company,
   part,
   plan,
   parts,
   onChange,
 }: {
+  company: Company;
   part: PartName;
   plan: RocketPlan;
   parts: ReturnType<typeof rocketParts>;
@@ -32,6 +37,15 @@ export function PartChoices({
   if (!one) return null;
   const take = (next: RocketPlan) => () => onChange(next, part);
   const { engine, count, tank, width } = one;
+  // What the crane cannot lift can still be tried on, but it carries a lock.
+  const heavy = (next: RocketPlan) => tooHeavyForHall(company, next);
+  const tried =
+    part === 'engine'
+      ? Array.from({ length: engineRoom(engine, width) }, (_, i) => withCount(plan, i + 1))
+      : part === 'tank'
+        ? parts.lengths.map((value) => withTank(plan, value))
+        : [];
+  const why = tried.some(heavy) ? text.heavy(kg(hallLimit(company))) : null;
   let choices: ReactNode = null;
   let later: string | null = null;
   if (part === 'engine') {
@@ -59,6 +73,7 @@ export function PartChoices({
               on={value === count}
               label={String(value)}
               title={text.count(value)}
+              heavy={heavy(withCount(plan, value)) ? why : null}
               onClick={take(withCount(plan, value))}
             >
               <EnginesFromBelow engine={engine} count={value} across={WIDTHS[width].across} />
@@ -80,6 +95,7 @@ export function PartChoices({
             key={value}
             on={value === tank}
             label={text.metres(value)}
+            heavy={heavy(withTank(plan, value)) ? why : null}
             onClick={take(withTank(plan, value))}
           >
             <svg viewBox="-130 -1130 260 1140" aria-hidden="true">
@@ -137,7 +153,13 @@ export function PartChoices({
       <h2 id={title}>{text.parts[part]}</h2>
       <p>{text.about[part]}</p>
       {choices}
-      {later && (
+      {why && (
+        <p className="rk-later">
+          <Sign name="lock" className="size-4" />
+          {why}
+        </p>
+      )}
+      {later && !why && (
         <p className="rk-later">
           <Sign name="lock" className="size-4" />
           {later}
@@ -151,12 +173,15 @@ function Card({
   on,
   label,
   title,
+  heavy = null,
   onClick,
   children,
 }: {
   on: boolean;
   label: string;
   title?: string;
+  /** Why it cannot be built today. */
+  heavy?: string | null;
   onClick: () => void;
   children: ReactNode;
 }) {
@@ -165,12 +190,15 @@ function Card({
       type="button"
       className="rk-card"
       aria-pressed={on}
-      aria-label={title ?? label}
+      aria-label={[title ?? label, heavy].filter(Boolean).join('. ')}
+      title={heavy ?? undefined}
+      data-heavy={heavy ? '' : undefined}
       data-silent=""
       onClick={onClick}
     >
       {children}
       <span>{label}</span>
+      {heavy && <Sign name="lock" className="rk-lock" />}
     </button>
   );
 }

@@ -14,6 +14,7 @@ import type { Screen } from '../../land/Screen.ts';
 import { Bits } from '../../workshop/Bits.ts';
 import { type Piece, RocketKit, type RocketModel } from '../buildRocket.ts';
 import type { RocketDesign } from '../design.ts';
+import { castSimply } from '../shadow.ts';
 import { Bay, STAND } from './Bay.ts';
 
 /** What the player can point at. */
@@ -106,6 +107,8 @@ export class RocketHall implements Room {
   #hovered: PartName | null = null;
   readonly #skins = new Map<string, Mesh[]>();
   #ghosts: Object3D[] = [];
+  /** The part that softly calls for a look. */
+  #calling: PartName | null = null;
   /** Shows in blue where fins would go. */
   wished = false;
 
@@ -165,7 +168,7 @@ export class RocketHall implements Room {
     this.#lengths.length = 0;
     this.#turn = this.#aim = FRONT;
     this.#jump = true;
-    this.#chosen = this.#hovered = null;
+    this.#chosen = this.#hovered = this.#calling = null;
     this.wished = false;
   }
 
@@ -177,6 +180,8 @@ export class RocketHall implements Room {
     const old = this.#model;
     const model = this.#kit.build(design);
     this.#model = model;
+    // Fins are flat, and only a few corners anyway.
+    for (const [key, { group }] of model.pieces) if (partOf(key) !== 'fins') castSimply(group);
     this.#design = design;
     this.#moving = 1.2;
     design.stages.forEach(({ length }, i) => {
@@ -234,6 +239,13 @@ export class RocketHall implements Room {
   point(part: PartName | null): void {
     if (part === this.#hovered) return;
     this.#hovered = part;
+    this.#dress();
+  }
+
+  /** This part goes on shining until the player looks at it. */
+  call(part: PartName | null): void {
+    if (part === this.#calling) return;
+    this.#calling = part;
     this.#dress();
   }
 
@@ -557,7 +569,13 @@ export class RocketHall implements Room {
   #dress(): void {
     for (const [key, { part, piece }] of this.#placed) {
       const wanted =
-        part === this.#hovered ? this.#hover : part === this.#chosen ? this.#skin : null;
+        part === this.#hovered
+          ? this.#hover
+          : part === this.#chosen
+            ? this.#skin
+            : part === this.#calling
+              ? this.#wish
+              : null;
       let skins = this.#skins.get(key);
       if (!skins && wanted) this.#skins.set(key, (skins = coat(piece.group)));
       for (const skin of skins ?? []) {
@@ -615,7 +633,7 @@ function coat(group: Object3D): Mesh[] {
         one instanceof Mesh && !one.material.transparent,
     )
     .map((one) => {
-      const skin = one.clone();
+      const skin = one.clone(false);
       skin.castShadow = skin.receiveShadow = false;
       skin.visible = false;
       skin.userData['skin'] = true;
