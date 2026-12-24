@@ -21,13 +21,24 @@ export interface FiringChoice {
   readonly first: boolean;
 }
 
+/** With less than one point to win there is nothing to choose. */
+const LEAST_GAIN = 0.01;
+
 const middle = ([low, high]: readonly [number, number]) => (low + high) / 2;
 
 /** The rocket whose chances were worked out last. It flies every kind of failure, so it is kept. */
 let last: { readonly key: string; readonly now: number; readonly after: number } | null = null;
 function chancesOf(rocket: BuiltRocket, how: TestStrength): { now: number; after: number } {
-  const { plan, payload, goal, risks, firings } = rocket;
-  const key = JSON.stringify([plan, payload, goal, risks, firings?.map((one) => one.how), how]);
+  const { plan, payload, goal, job, risks, firings } = rocket;
+  const key = JSON.stringify([
+    plan,
+    payload,
+    goal,
+    job,
+    risks,
+    firings?.map((one) => one.how),
+    how,
+  ]);
   if (last?.key !== key)
     last = {
       key,
@@ -41,7 +52,7 @@ function chancesOf(rocket: BuiltRocket, how: TestStrength): { now: number; after
 export const chanceNow = (rocket: BuiltRocket): number => chancesOf(rocket, 'normal').now;
 
 /**
- * Null while the stand is closed or nobody can pay for it. A firing is advised once for each
+ * Null while the stand is closed, nobody can pay for it or it would not help. A firing is advised once for each
  * rocket: if its chance is poor, or if a client pays for the flight and it is not very good yet.
  * It has to help by a few points, and even an explosion must leave the money for the launch.
  */
@@ -51,6 +62,8 @@ export function firingChoice(company: Company): FiringChoice | null {
   if (!rocket || !offer || company.money < offer.price) return null;
   const how = (rocket.firings?.length ?? 0) > 0 ? 'hard' : 'normal';
   const { now, after } = chancesOf(rocket, how);
+  // Good engines do not help a rocket that tips over or stays too low.
+  if (after - now < LEAST_GAIN) return null;
   const { own, client, gain } = STAND.advise;
   const advised =
     how === 'normal' &&

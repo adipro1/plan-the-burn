@@ -237,10 +237,12 @@ export function fireEngines(how: TestStrength): Change {
 
 /** What the player can expect of the finished rocket, with all that its firings have shown. */
 export function chanceOfRocket(
-  { plan, payload, goal, risks, firings = [] }: BuiltRocket,
+  { plan, payload, goal, job, risks, firings = [] }: BuiltRocket,
   /** One more firing that the player thinks about. */
   more?: TestStrength,
 ): readonly [low: number, high: number] {
+  const height = ROCKET_JOBS[job ?? '']?.height ?? 0;
+  if (flightOf(plan, payload, goal).flight.highest < height) return [0, 0];
   const all = [...firings.map(({ how }) => how), ...(more ? [more] : [])];
   const missed = all.reduce((left, how) => left * (1 - STAND.finds[how]), 1);
   return rocketChance(plan, payload, goal, risks, ({ test, stage }) =>

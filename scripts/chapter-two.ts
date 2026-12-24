@@ -300,7 +300,7 @@ function afterFirstFlight(): Company {
 
 const line = (cells: readonly string[]) =>
   console.log(cells.map((cell, i) => cell.padEnd(i === 0 ? 26 : 12)).join(''));
-const share = (part: number, of: number) =>
+const share = (part: number, of: number) => `${((100 * part) / Math.max(1, of)).toFixed(0)} %`;
 
 if (!only || only === 'stand') {
   const from = afterFirstFlight();
@@ -318,7 +318,6 @@ if (!only || only === 'stand') {
         rocketsOnly(from, plan, job, habit, (i + 1) * 7919),
       );
       const total = (key: keyof Rockets) => all.reduce((sum, one) => sum + one[key], 0);
-        `${((100 * part) / Math.max(1, of)).toFixed(0)} %`;
       line([
         what,
         habit,

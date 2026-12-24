@@ -1,6 +1,6 @@
 # Chapter 2: your own rocket
 
-The plan for step 4 of the [ROADMAP](ROADMAP.md). The first 22 minutes of the first hour are in the game: launch pad, workshop and own rockets that fly straight up. The rest is a plan. All prices are in millions of credits (M) and are starting values that testing will change.
+The plan for step 4 of the [ROADMAP](ROADMAP.md). The first 22 minutes of the first hour are in the game: launch pad, workshop, engine test stand and own rockets that fly straight up. The rest is a plan. All prices are in millions of credits (M) and are starting values that testing will change.
 
 **In one sentence:** you stop renting a seat, build rockets that first blow up and then don't, and end with a small robot station that two of your own launches put together.
 
@@ -12,8 +12,8 @@ Not in this chapter: astronauts and anything about them (chapter 3; a test dummy
 | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------- |
 | 0        | The rocket company raises its price and is late. Toni lays an old drawing on the table: a small engine called Wren. Build a launch pad (8 M, paid by the end of chapter 1).                            | Launch pad                   |
 | 5        | While the builders work, you put a test rocket together: one engine, one tank, a nose, fins. The workshop says at once how high it flies.                                                              | Rocket workshop              |
-| 10       | The engine is bolted to the stand beside the pad and fired. It roars, or it blows up there and costs only an engine.                                                                                   | Test stand                   |
-| 15       | First flight of your own, to 26 km. Without fins it tips over after a few seconds, and everybody sees why. It comes back on a parachute.                                                               | A flight that can fail early |
+| 10       | First flight of your own, to 26 km. Without fins it tips over after a few seconds, and everybody sees why. It comes back on a parachute.                                                               | A flight that can fail early |
+| 18       | The second rocket is finished, and Toni asks: to the pad, or to the stand first? The engines roar there, or one blows up and costs only an engine.                                                     | Test stand                   |
 | 22       | Second flight with two engines and a longer tank: 255 km, past the edge of space. The first job for a test rocket pays for it.                                                                         | Height as a goal             |
 | 25 to 45 | The lab works on the pumped engine and on rocket stages. Meanwhile you fly satellite jobs as before, on rented seats, and enlarge the hall.                                                            | Two technologies             |
 | 45       | The first rocket for orbit: nine small engines or one big one. This is a real choice, see below. Between a third and two thirds of such first flights work without tests, about four fifths with them. | Stages, steering, chance     |
@@ -51,10 +51,11 @@ The far transfer orbit reaches up to 35,786 km. From there a satellite climbs wi
 
 Same model as for satellites: hidden faults, found by shaking, by vacuum and heat, or by firing. What a fault does to the flight is not a throw of the dice. It goes into the calculation.
 
-- **One engine on the stand:** 0.06 M and 6% of its price, 6 days. Finds 65% of its faults.
-- **A whole stage:** all its engines and its tank, 12 days.
-- **Harder than in flight:** finds 92%, but can break a good engine.
-- **Explosion:** the engine is gone, 18 more days and 0.1 M to mend the stand. It still beats losing the rocket.
+- **The stand fires the whole first stage:** all engines of the finished rocket together, from the second rocket on. It costs 0.06 M and 6% of the price of the engines, about 0.07 M for two Wrens, and 6 days. It finds 65% of the faults of engines and tank.
+- **Harder than in flight:** possible once after a normal firing. It finds 92%, but in 6 of 100 tries it breaks a good engine.
+- **Explosion:** the engine is gone, 10 more days, the price of the engine and 0.1 M to mend the stand. It still beats losing the rocket.
+- **What Toni advises:** the stand first if the chance is below 80%, or below 90% when a client pays, and if a firing adds at least 4 points. The other way is always open.
+- **What it is worth,** from `node scripts/chapter-two.ts 30 stand`: for the weather job 11% of the flights fail instead of 18%, for the same money and 6 more days. Above 400 km it is 11% instead of 23%, and cheaper. For the small test rocket it does not pay.
 - Every firing makes this type of engine better for good. An explosion teaches most.
 
 ## What opens when
@@ -108,9 +109,11 @@ Order of work: workshop and test rocket first, then the stand, then orbit and se
 
 - Parts and faults: `src/data/company/rockets.ts` (8 engines, 3 widths, 2 boosters, 4 noses).
 - The climb: `src/sim/rocketAscent.ts`, with `rocketSearch.ts` for the best way up, `rocketPath.ts` for the picture at any moment and `rocketEquation.ts`. One preview takes about 2 ms.
-- Plans, checks, advice, faults and stand: `src/game/company/rocket/`.
+- Plans, checks, advice, faults and stand: `src/game/company/rocket/`. `agency.ts` joins them with money, calendar and people, `firing.ts` knows when the stand is worth it.
+- What leads through it: `guide.ts`, `skips.ts`, Toni's card (`StandChoice.tsx`) and the marks in the workshop that show how well an engine is known: new, known, trusted.
+- Automatic players: `npm run chapter-two`. Careful ones use the stand, reckless ones do not.
 
-Still missing: any connection with money, calendar and saves, all texts, the way home of the capsule and the meeting of two craft, and rivals.
+Still missing: orbit and stages, seats, the way home of the capsule, the meeting of two craft, and rivals.
 
 **What is simplified:** the climb stays in one plane, wind is a fixed gust, the search is good but not perfect, and stages do not bend. Side by side with real rockets it is between 12% too strict and 29% too generous.
 
@@ -119,7 +122,7 @@ Still missing: any connection with money, calendar and saves, all texts, the way
 | Question                                                   | Recommendation                                                                                                                                               |
 | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Hall level 3 and pad level 2 cost 75 M together. Who pays? | Make them 14 M and 16 M, or bring the finale down to a rocket for hall level 2. I would lower the prices: the big rocket is the picture everybody waits for. |
-| Where is the stand?                                        | It comes with the launch pad, for single engines. The test centre at level 3 adds whole stages at a lower price.                                             |
+| Where is the stand?                                        | Decided: it comes with the launch pad and fires the whole first stage.                                                                                       |
 | Relay satellite or station at the end?                     | Station, as agreed. The relay satellite becomes a normal job. SPEC, section 9, then needs a change.                                                          |
 | How often may the first rockets fail?                      | As in the table. Whoever tests wins four of five. If Adi finds it too hard, lower the number of faults and not the physics.                                  |
 | Can the rented rocket still be used?                       | Yes, at a higher price (1.5 M). Nobody should be stuck after an explosion.                                                                                   |

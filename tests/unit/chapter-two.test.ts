@@ -21,10 +21,12 @@ import { canStart, technologiesOf } from '../../src/game/company/research.ts';
 import {
   beginRockets,
   buildRocket,
+  fireEngines,
   launchRocket,
   rollOut,
 } from '../../src/game/company/rocket/agency.ts';
 import type { RocketPlan } from '../../src/game/company/rocket/design.ts';
+import { firingChoice, knownAs } from '../../src/game/company/rocket/firing.ts';
 import { chapterOf, hangarOf } from '../../src/game/company/rocket/hangar.ts';
 import { SAMPLES } from '../../src/game/company/rocket/samples.ts';
 import { readSave, writeSave } from '../../src/game/company/save.ts';
@@ -185,6 +187,69 @@ describe('what Toni suggests in chapter 2', () => {
     // A rocket in the hall and an empty account: no suggestion that cannot be paid.
     const stands = { ...onPad(withPad()), money: 0 };
     expect(nextStep(stands).kind).not.toBe('launch');
+  });
+});
+
+/** The second rocket, finished in the hall. */
+const second = (job: string | null, plan = space, money = 12) => {
+  const flown = fly(withPad());
+  const ready = until(must({ ...flown, money: 12 }, buildRocket('Curlew', plan, job)), 'ready');
+  return { ...ready, money };
+};
+
+describe('the test stand before the pad', () => {
+  it('is not there for the first rocket, and not for one that nobody can pay a firing for', () => {
+    const first = until(must(withPad(), buildRocket('Skylark', jump, null)), 'ready');
+    expect(firingChoice(first)).toBeNull();
+    expect(firingChoice(second('weather-balloon', space, 0.01))).toBeNull();
+    expect(nextStep(second('weather-balloon', space, 0.01))).toEqual({ kind: 'roll-out' });
+  });
+
+  it('is advised for a client, but not for a small test flight', () => {
+    const job = second('weather-balloon');
+    const choice = firingChoice(job);
+    expect(choice).toMatchObject({ how: 'normal', advised: true, first: true });
+    expect(choice!.after).toBeGreaterThan(choice!.now);
+    expect(nextStep(job)).toEqual({ kind: 'fire' });
+    const test = second(null, jump);
+    expect(firingChoice(test)).toMatchObject({ how: 'normal', advised: false });
+    expect(nextStep(test)).toEqual({ kind: 'roll-out' });
+  });
+
+  it('is advised only while an explosion would leave the money for the launch', () => {
+    const poor = second('weather-balloon', space, 0.2);
+    expect(firingChoice(poor)?.advised).toBe(false);
+    expect(nextStep(poor)).toEqual({ kind: 'roll-out' });
+  });
+
+  it('does not promise anything to a rocket that cannot do its job anyway', () => {
+    expect(firingChoice(second(null, crooked))).toBeNull();
+    expect(firingChoice(second('weather-balloon', jump))).toBeNull();
+  });
+
+  it('is waited for, and leads to the pad afterwards with one harder firing as a choice', () => {
+    const job = { ...second('weather-balloon'), contracts: [], crafts: [] };
+    const firing = must(job, fireEngines('normal'));
+    expect(isWaiting(firing)).toBe(true);
+    expect(isIdle(firing)).toBe(false);
+    const wait = waitNow(firing);
+    expect(wait).toMatchObject({ kind: 'firing', until: hangarOf(firing).rocket?.until });
+    expect(stillComing(firing, wait!)).toBe(true);
+    const ready = until(firing, 'ready');
+    expect(stillComing(ready, wait!)).toBe(false);
+    expect(ready.notices.at(-1)?.kind).toBe('rocket-fired');
+    expect(nextStep(ready)).toEqual({ kind: 'roll-out' });
+    expect(firingChoice(ready)).toMatchObject({ how: 'hard', advised: false, first: false });
+    const enough = until(must(ready, fireEngines('hard')), 'ready');
+    expect(firingChoice(enough)).toBeNull();
+    expect(nextStep(enough)).toEqual({ kind: 'roll-out' });
+  });
+
+  it('makes an engine known, and trusted in the end', () => {
+    expect(knownAs(undefined)).toBe(1);
+    expect(knownAs({ fired: 0, exploded: 0, flown: 1 })).toBe(2);
+    expect(knownAs({ fired: 1, exploded: 0, flown: 0 })).toBe(2);
+    expect(knownAs({ fired: 2, exploded: 0, flown: 3 })).toBe(3);
   });
 });
 

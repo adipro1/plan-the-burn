@@ -698,7 +698,7 @@
   background: repeating-linear-gradient(-45deg, var(--go) 0 3px, transparent 3px 6px);
 }
 .stand-terms {
-  margin-top: 6px;
+  margin-top: 10px;
   font-size: 0.875rem;
 }
 .stand-terms b {

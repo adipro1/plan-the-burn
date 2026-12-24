@@ -112,7 +112,7 @@ export const chapterTwoText = {
     after: (chance: string) => `${chance} after a firing`,
     price: (price: string, days: number) => `${price}, ${String(days)} days`,
     more: (price: string, days: number) => `${price} and ${String(days)} days more`,
-    risk: (more: string) => `If one blows up: ${more}. The rocket stays whole.`,
+    risk: (more: string) => `If one blows up: ${more}.`,
     hardTerms: (costs: string, chance: string) => `${costs}, then ${chance}.`,
     hardRisk: (often: number, more: string) =>
       `Even good engines break in ${String(often)} of 100 tries: ${more}.`,
