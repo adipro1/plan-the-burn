@@ -328,7 +328,10 @@ export const allOf =
 /** Flights, empty accounts and tests show themselves, and the guide speaks of finished things. */
 const QUIET = ['money-gone', 'craft-ready', 'test-done', 'moment', 'moment-end'];
 const isAlert = ({ stop, kind, values }: Notice) =>
-  stop && !kind.startsWith('flight-') && !QUIET.includes(kind) && values['building'] !== 'hall';
+  stop &&
+  !kind.startsWith('flight-') &&
+  !QUIET.includes(kind) &&
+  !(values['building'] === 'hall' && Number(values['level']) < 2);
 
 /**
  * Time runs while there is only waiting to do, and stops when something needs the player. Only

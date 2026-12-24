@@ -178,8 +178,8 @@ export function stepText(step: Step): { text: string; about?: string; button: st
       };
     case 'hire-scientists':
       return {
-        text: 'The lab is empty',
-        about: 'Three people are enough to start.',
+        text: 'The lab needs scientists',
+        about: 'Three of them are enough to start.',
         button: 'Find scientists',
       };
     case 'research':
@@ -292,8 +292,10 @@ export const agencyText = {
     click: 'Click one of the free plots.',
     spot: 'Here',
     cancel: 'Not now',
-    sell: (gain: string) => `Sell for ${gain}`,
-    sure: 'Really sell it?',
+    sell: 'Sell this building',
+    sure: (gain: string) => `Half of its price comes back: ${gain}.`,
+    yes: 'Sell it',
+    no: 'Keep it',
   },
   jobs: {
     signed: 'Your jobs',

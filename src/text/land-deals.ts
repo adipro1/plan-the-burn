@@ -33,7 +33,7 @@ const neighbours: Readonly<Record<string, NeighbourText>> = {
     who: 'the teacher',
     waits: 'I taught this whole village to count. Show me that you still learn.',
     sells: 'Good homework. I have nothing to correct, and I did look.',
-    sold: 'Full marks. The field is yours.',
+    sold: 'Full marks. The orchard is yours.',
   },
   builder: {
     name: 'Greta Holm',
@@ -60,7 +60,7 @@ const neighbours: Readonly<Record<string, NeighbourText>> = {
     name: 'Wanda Lis',
     who: 'the painter',
     waits: 'I paint your launches. Nobody believes the colours.',
-    sells: 'I have painted this meadow from every side. You can have it.',
+    sells: 'I have painted these flowers from every side. You can have it.',
     sold: 'Yours. Just leave me the light.',
   },
   widow: {
@@ -110,9 +110,7 @@ export const dealText = {
   asks: (price: string) => `Asks ${price}`,
   short: (amount: string) => `You are ${amount} short.`,
   buy: 'Shake hands and buy',
-  /** Whose land it is. */
-  of: (who: string) => `${big(who)}’s field`,
-  yours: 'The field is yours',
+  yours: 'This land is yours',
   build: 'Build something here',
   next: (who: string) => `Next door lives ${who}.`,
   last: 'Nobody else lives here. All of it is yours.',
@@ -125,7 +123,7 @@ export const dealText = {
   },
   see: 'See the offer',
   /** One line of news. */
-  ready: (who: string) => `${big(who)} would sell the field now`,
+  ready: (who: string) => `${big(who)} would sell now`,
 } as const;
 
 /** The land of the agency at a glance. */

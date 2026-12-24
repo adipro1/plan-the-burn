@@ -292,7 +292,7 @@ export const adviceText = {
   less: 'I would leave something at home. It does not all have to come.',
   cheaper: 'The parts are right. The price is not. Ask somebody cheaper.',
   none: 'Honestly? Not with what we know today. The lab should have a word.',
-  startsFrom: 'This is our last one. This client wants something else.',
+  startsFrom: 'This is the one we built last time. This client wants something else.',
   wish: (client: string) => `${client} says`,
   gauges: {
     seat: 'Weight, small seat',
@@ -323,7 +323,7 @@ export const adviceText = {
 
 export const extrasText = {
   title: 'Nice to have',
-  text: 'Nobody needs any of this. Everybody wants all of it.',
+  text: 'Nice to have. Some of it even helps.',
   buy: (price: string) => `Buy it for ${price}`,
   yours: 'Yours',
   later: 'More after the next launches.',

@@ -4,8 +4,9 @@ import { type Area, areasOf } from '../../game/company/guide.ts';
 import type { Step } from '../../game/company/guide.ts';
 import { open, runTime, useAgency } from '../../state/agencyStore.ts';
 import { agencyText as text, refusalText, stepText } from '../../text/agency.ts';
+import { levelText } from '../../text/levels.ts';
 import { MainButton } from '../MainButton.tsx';
-import { Scrolls } from '../workshop/pieces.tsx';
+import { Scrolls, Sign } from '../workshop/pieces.tsx';
 import { Icon, type IconName } from './Icon.tsx';
 import { SkipButton } from './SkipButton.tsx';
 
@@ -59,6 +60,7 @@ export function Sheet({
   icon,
   beside,
   wide = false,
+  back = false,
   foot,
   onClose = () => open(null),
   className = 'absolute top-[84px] right-4 max-h-[calc(100dvh/var(--big)-100px)]',
@@ -69,6 +71,8 @@ export function Sheet({
   /** Something small beside the title. */
   beside?: ReactNode;
   wide?: boolean;
+  /** One building among others: the way back to all of them. */
+  back?: boolean;
   foot?: ReactNode;
   onClose?: () => void;
   /** Where it lies. It is only as high as what it shows. */
@@ -82,6 +86,17 @@ export function Sheet({
       className={`land-sheet drawer flex flex-col overflow-hidden ${className} ${wide ? 'sheet-wide w-[940px]' : 'w-[440px]'} max-w-[calc(100vw/var(--big)-32px)]`}
     >
       <header className="flex items-center gap-3 px-5 pt-4 pb-3">
+        {back && (
+          <button
+            type="button"
+            aria-label={levelText.all}
+            title={levelText.all}
+            onClick={() => open('build')}
+            className="round-button -ml-2"
+          >
+            <Sign name="left" />
+          </button>
+        )}
         {icon && <Icon name={icon} className="size-8 text-foil" />}
         <h1 className="flex-1 text-2xl">{title}</h1>
         {beside}

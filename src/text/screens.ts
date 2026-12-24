@@ -68,7 +68,8 @@ export const settingsText = {
 
 export const researchText = {
   /** Under the big patch at the end of the thread. */
-  goal: (known: number, needed: number) => `${String(known)} of ${String(needed)} ideas`,
+  goal: (known: number, needed: number) =>
+    `Needs ${String(needed)} research projects, ${String(known)} done`,
   goalDone: 'You know everything you need',
   asks: (scientists: number, days: number, monthly: string) =>
     `${String(scientists)} scientists, ${String(days)} days, ${monthly} a month`,

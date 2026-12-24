@@ -400,7 +400,7 @@ export const troubles: Readonly<Record<string, TroubleText>> = {
   },
   'golf-cart': {
     says: 'The battery is dipping. It has never dipped before.',
-    signs: ['It dips deeper each time.', 'It dips whenever the heater runs, and comes back.'],
+    signs: ['It dips deeper each time.', 'It dips now and then, and comes back every time.'],
     choices: {
       sleep: [
         'Send everything to sleep',

@@ -1,6 +1,7 @@
 import { FIRST_PLOTS, NEIGHBOURS, PLOT_ORDER } from '../../data/company/buildings.ts';
 import { buyPlot, landForSale, type PlotOffer } from '../../game/company/land.ts';
 import { doIt, open } from '../../state/agencyStore.ts';
+import { landText } from '../../text/land.ts';
 import { dealText as text, neighbourText, plotText } from '../../text/land-deals.ts';
 import { MainButton, SideButton } from '../MainButton.tsx';
 import { million } from '../format.ts';
@@ -15,11 +16,14 @@ export function LandDeal({
   plot,
   bought,
   onBuy,
+  onBuild,
 }: {
   plot: number;
   /** The deal that was just made. */
   bought: PlotOffer | null;
   onBuy: (offer: PlotOffer) => void;
+  /** The new land is there to be built on. */
+  onBuild: () => void;
 }) {
   const company = useCompany();
   const [next] = landForSale(company);
@@ -27,10 +31,10 @@ export function LandDeal({
   if (!key) return null;
   if (bought?.plot === plot)
     return (
-      <Sheet title={text.yours}>
+      <Sheet back title={text.yours}>
         <Person of={key} mood="happy" says={neighbourText(key).sold} />
         <div className="mt-5">
-          <MainButton onClick={() => open('build', { plot })}>{text.build}</MainButton>
+          <MainButton onClick={onBuild}>{text.build}</MainButton>
         </div>
         <Around />
         <p className="mt-2 text-muted">
@@ -40,7 +44,7 @@ export function LandDeal({
     );
   if (next?.plot !== plot)
     return (
-      <Sheet title={text.later.title}>
+      <Sheet back title={text.later.title}>
         {next && (
           <div className="neighbour" data-shadow>
             <span className="neighbour-face">
@@ -59,9 +63,9 @@ export function LandDeal({
     );
   const { needs, have, ready, price } = next;
   const short = price - company.money;
-  const { waits, sells, who } = neighbourText(key);
+  const { waits, sells } = neighbourText(key);
   return (
-    <Sheet title={text.of(who)}>
+    <Sheet back title={landText.neighbours[key as keyof typeof landText.neighbours]}>
       <Person of={key} says={ready ? sells : waits} />
       <Wants offer={next} />
       <p className="mt-4 flex items-center gap-2 text-lg font-bold">

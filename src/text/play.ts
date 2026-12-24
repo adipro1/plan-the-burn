@@ -63,7 +63,8 @@ export const playText = {
 
   goal: {
     name: 'The big goal',
-    ideas: (known: number, needed: number) => `${String(known)} of ${String(needed)} ideas`,
+    ideas: (known: number, needed: number) =>
+      `Needs ${String(needed)} research projects, ${String(known)} done`,
     lab: 'See what is missing',
   },
 

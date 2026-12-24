@@ -981,7 +981,9 @@ export const rescueText = {
 /** A job that has not been done in time. */
 export const lateText = {
   title: (client: string) => `${client} is waiting`,
-  text: (job: string) => `${job} should be up there by now.`,
+  /** Whoever wants pictures is told about by what they miss, not by the name of the job. */
+  text: (job: string, pictures: boolean) =>
+    pictures ? 'They expected their pictures by now.' : `“${job}” should be up there by now.`,
   later: (days: number) => `${String(days)} more days`,
   less: (now: string) => `The rest of the pay drops to ${now}`,
   giveUp: 'Give it to somebody else',

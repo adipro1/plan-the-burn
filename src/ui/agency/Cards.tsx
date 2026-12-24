@@ -5,6 +5,7 @@ import { agencyText, noticeText } from '../../text/agency.ts';
 import { flightText } from '../../text/flight.ts';
 import { MainButton, SideButton } from '../MainButton.tsx';
 import { ChapterEnd } from '../flight/ChapterEnd.tsx';
+import { Finished } from './Finished.tsx';
 import { Patch } from './Patch.tsx';
 import { RescueList } from './RescueList.tsx';
 import { useCompany } from './parts.tsx';
@@ -32,6 +33,14 @@ export function AlertCard({ notice }: { notice: Notice }) {
     useAgency.setState({ running: !held && company !== null && isWaiting(company) });
   };
   if (notice.kind === 'milestone-reached') return <ChapterEnd onClose={goOn} />;
+  if (notice.kind === 'building-ready')
+    return (
+      <Finished
+        key={notice.id}
+        notice={notice}
+        onClose={(wait) => (wait ? goOn() : closeAlert(notice))}
+      />
+    );
   const look = {
     'test-done': 'craft',
     'research-done': 'research',
