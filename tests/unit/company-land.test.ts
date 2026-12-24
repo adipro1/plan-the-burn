@@ -245,13 +245,28 @@ describe('selling a building', () => {
       expect(act(full, sellBuilding(idOf(full, kind))).ok).toBe(true);
   });
 
-  it('is possible if another hall of the same size is free', () => {
+  it('is possible if the other halls have enough benches', () => {
     const two = withBuildings(['hall', 2], ['hall', 1]);
     two.crafts = [craft('assembly')];
     expect(refused(two, sellBuilding(1))).toBe('hall-in-use');
     expect(act(two, sellBuilding(2)).ok).toBe(true);
-    two.crafts.push(craft('ready', 901));
+    // The larger hall has two benches. A finished satellite can stand beside them.
+    two.crafts.push(craft('assembly', 901), craft('ready', 902));
+    expect(act(two, sellBuilding(2)).ok).toBe(true);
+    two.crafts.push(craft('assembly', 903));
     expect(refused(two, sellBuilding(2))).toBe('hall-in-use');
+  });
+
+  it('keeps the only hall that a satellite fits in', () => {
+    const two = withBuildings(['hall', 2], ['hall', 1]);
+    const parts = { antenna: 'rod-antenna', battery: 'small-battery', panels: 'fixed-panels' };
+    two.designs = [{ id: 1, name: 'A', body: 'small-satellite', parts, flown: 0 }];
+    two.crafts = [craft('assembly')];
+    // It is light enough for the small hall too, so the large one can go.
+    expect(act(two, sellBuilding(1)).ok).toBe(true);
+    // Two of them at once are not.
+    two.crafts.push(craft('assembly', 901));
+    expect(refused(two, sellBuilding(1))).toBe('hall-in-use');
   });
 });
 
@@ -264,21 +279,21 @@ describe('land', () => {
     expect(prices).toEqual(prices.toSorted((a, b) => a - b));
     expect(new Set(prices).size).toBe(prices.length);
     expect(landForSale(own(2)).map(({ key }) => key)).toEqual(NEIGHBOURS.map(({ key }) => key));
-    let state = flown(own(2), 1);
+    let state = flown(own(2), 2);
     const [first] = landForSale(state);
     state = done(state, buyPlot());
     expect(state.money).toBeCloseTo(100 - first!.price);
     expect(state.plots).toBe(3);
     expect(ownPlots(state)).toContain(first!.plot);
     // Only the next one talks about selling.
-    expect(landForSale(state)[0]).toMatchObject({ key: NEIGHBOURS[1]!.key, have: 1 });
+    expect(landForSale(state)[0]).toMatchObject({ key: NEIGHBOURS[1]!.key, have: 2 });
     expect(landForSale(flown(own(2), 50)).filter(({ ready }) => ready)).toHaveLength(1);
   });
 
   it('has a wish for each neighbour, and says how far it is', () => {
     // Good flights. Lost and half successful ones do not count.
-    expect(next(flown(own(2), 0))).toMatchObject({ have: 0, ready: false });
-    expect(next(flown(own(2), 1))).toMatchObject({ have: 1, ready: true });
+    expect(next(flown(own(2), 1))).toMatchObject({ have: 1, ready: false });
+    expect(next(flown(own(2), 2))).toMatchObject({ have: 2, ready: true });
     expect(next(flown(own(3), 2))).toMatchObject({ have: 2, ready: false });
     expect(next(flown(own(3), 9))).toMatchObject({ have: 3, ready: true });
     // Technologies.

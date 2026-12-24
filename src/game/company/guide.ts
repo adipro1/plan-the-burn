@@ -109,25 +109,36 @@ const LEFT = 3;
 /** One larger building that would help right now, for a while after a flight. */
 function enlargement(company: Company): Step | null {
   const last = company.reports.at(-1);
-  if (!last || company.reports.length < 2 || last.day < company.day - HINT) return null;
-  if (levelLocked(company, 2) !== null || company.buildings.some(({ works }) => works)) return null;
+  if (!last) return null;
+  const fresh = last.day >= company.day - HINT;
   const failed = last.outcome !== 'success';
+  const full = headcount(company) >= officeRoom(company);
   const helps: readonly (readonly [BuildingKind, boolean])[] = [
     // The vacuum chamber stands in the larger test centre.
-    ['tests', failed && last.test === 'vacuum'],
-    ['control', failed && last.trouble !== undefined],
-    ['office', headcount(company) >= officeRoom(company)],
-    ['hall', benches(company) < 2 && jobsAtWork(company) > 1],
-    ['lab', wantsRoom(company)],
+    ['tests', fresh && failed && last.test === 'vacuum'],
+    ['control', fresh && failed && last.trouble !== undefined],
+    // The lab cannot work without its people, so that hint stays.
+    ['office', full && (fresh || lacksScientists(company))],
+    ['hall', fresh && benches(company) < 2 && jobsAtWork(company) > 1],
+    ['lab', fresh && wantsRoom(company)],
   ];
   for (const [kind, now] of helps) {
     const building = company.buildings.find((one) => one.kind === kind);
-    if (!now || building?.level !== 1) continue;
-    if (company.money < BUILDINGS[kind][2].cost + LEFT) continue;
-    return { kind: 'enlarge', building: kind, id: building.id };
+    if (now && building && canEnlarge(company, kind))
+      return { kind: 'enlarge', building: kind, id: building.id };
   }
   return null;
 }
+
+/** Whether a building can be made larger now without getting poor. One at a time is enough. */
+const canEnlarge = (company: Company, kind: BuildingKind) =>
+  levelLocked(company, 2) === null &&
+  company.money >= BUILDINGS[kind][2].cost + LEFT &&
+  company.buildings.every(({ works }) => works === null) &&
+  company.buildings.find((one) => one.kind === kind)?.level === 1;
+
+const lacksScientists = (company: Company) =>
+  levelOf(company, 'lab') > 0 && wantsResearch(company) && people(company, 'research') < 3;
 
 const jobsAtWork = (company: Company) =>
   company.contracts.filter(({ stage }) => stage === 'signed').length;
@@ -167,11 +178,19 @@ function duty(company: Company): Step {
   if (!poor && wanted) {
     if (company.buildings.length < company.plots) return { kind: 'build', building: wanted };
     const [offer] = landForSale(company);
-    if (offer?.ready && company.money >= offer.price) return { kind: 'land', building: wanted };
+    // Land without the money for the building would only make the player poor.
+    const price = (offer?.price ?? 0) + BUILDINGS[wanted][1].cost + 1;
+    if (offer?.ready && company.money >= price) return { kind: 'land', building: wanted };
   }
   if (!poor && levelOf(company, 'lab') > 0 && wantsResearch(company)) {
-    if (people(company, 'research') < 3) return { kind: 'hire-scientists' };
-    if (runningProjects(company).length === 0) return { kind: 'research' };
+    // Without a desk for them, a larger office comes first, if it is coming or can be paid.
+    const soon =
+      headcount(company) >= officeRoom(company) &&
+      (canEnlarge(company, 'office') ||
+        company.buildings.some(({ kind, works }) => kind === 'office' && works));
+    if (people(company, 'research') < 3) {
+      if (!soon) return { kind: 'hire-scientists' };
+    } else if (runningProjects(company).length === 0) return { kind: 'research' };
   }
   if (flown && !signed && openOffers(company).length > 0) return { kind: 'sign' };
   if (craftAt(company, 'parts')) return { kind: 'wait', why: 'parts' };

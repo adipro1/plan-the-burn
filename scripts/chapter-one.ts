@@ -534,6 +534,8 @@ function hire(now: Now, style: Style, attempt: Attempt): void {
   for (const team of TEAMS) {
     if (team === 'research' && !lab) continue;
     if (team === 'operations' && now().reports.length === 0) continue;
+    // The lab comes a little later than the office, and somebody has to have a desk by then.
+    if (team === 'operations' && !lab && style.teams.research > 0) continue;
     // Nobody hires more people while the money runs out.
     if (monthsLeft(now()) < (style.curious ? 3 : 6) && now().reports.length > 0) return;
     if (!now().teams[team].leader) {

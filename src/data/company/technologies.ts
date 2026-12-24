@@ -78,7 +78,7 @@ const BRANCHES: Readonly<Record<Branch, readonly Step[]>> = {
   communication: [
     step(
       'better-antenna',
-      260,
+      220,
       0.03,
       2,
       ['strong-antenna', 'ship-receiver', 'double-receiver', 'ship-tracking', 'earth-photos'],
@@ -106,7 +106,7 @@ const BRANCHES: Readonly<Record<Branch, readonly Step[]>> = {
   science: [
     step(
       'earth-camera',
-      400,
+      320,
       0.06,
       3,
       ['earth-camera', 'wide-camera', 'weather-camera', 'earth-photos'],
@@ -133,7 +133,7 @@ const BRANCHES: Readonly<Record<Branch, readonly Step[]>> = {
     step('fast-arrival-shield', 2000, 1.3, 20, ['fast-arrival-shield']),
   ],
   'deep-space': [
-    step('reliable-electronics', 480, 0.06, 3, ['reliable-computer', 'earth-photos'], {
+    step('reliable-electronics', 400, 0.06, 3, ['reliable-computer', 'earth-photos'], {
       helpedBy: ['university-radio', 'weather-camera'],
     }),
     step('long-life-parts', 720, 0.2, 6, ['long-life-parts'], { helpedBy: ['earth-photos'] }),

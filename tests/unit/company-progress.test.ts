@@ -5,7 +5,7 @@ import { findMission } from '../../src/data/company/missions.ts';
 import { SKIPS } from '../../src/data/company/skips.ts';
 import { chaptersOf } from '../../src/game/company/chapters.ts';
 import { flyNext, handlers, play, startCompany } from '../../src/game/company/company.ts';
-import { trust } from '../../src/game/company/contracts.ts';
+import { offer, openOffers, trust } from '../../src/game/company/contracts.ts';
 import { saveDesign } from '../../src/game/company/design.ts';
 import { advance } from '../../src/game/company/engine.ts';
 import { planFlight } from '../../src/game/company/flightPlan.ts';
@@ -174,10 +174,19 @@ describe('what a larger building does', () => {
     expect(tired(1)).toBeGreaterThan(0);
     expect(tired(2)).toBeCloseTo(tired(1) * PERKS.office[2].strain);
     expect(tired(3)).toBeCloseTo(tired(1) * PERKS.office[3].strain);
-    expect(trust(having('office', 1))).toBe(trust(start({ reports: [firstFlight] })));
-    expect(trust(having('office', 2))).toBeCloseTo(
-      trust(having('office', 1)) * PERKS.office[2].pay,
-    );
+    // The good name of the agency has nothing to do with its address.
+    expect(trust(having('office', 2))).toBe(trust(having('office', 1)));
+    const paid = (level: Level, mission: string, until: number) => {
+      const company = having('office', level);
+      offer(company, findMission(mission), 'university', 10, 100, until);
+      return company.contracts.at(-1)!.pay;
+    };
+    for (const mission of ['small-message-low', 'weather-camera', 'bet-egg']) {
+      expect(paid(1, mission, 100)).toBe(10);
+      expect(paid(2, mission, 100)).toBeCloseTo(10 * PERKS.office[2].pay);
+    }
+    // The milestone is worth the same for everybody.
+    expect(paid(2, 'earth-photos', 1_000_000)).toBe(10);
     expect(officeRoom(having('office', 2))).toBeGreaterThan(officeRoom(having('office', 1)));
   });
 
@@ -302,10 +311,14 @@ describe('the way to more land', () => {
     expect(nextStep(early).kind).not.toBe('land');
   });
 
-  it('never closes: after the first flight, which cannot fail, there is land for the lab', () => {
+  it('never closes: until the shepherd has seen two good flights there is work to do', () => {
     for (let seed = 1; seed <= 25; seed++) {
       const company = flyNext(toTheLaunch(seed).company)!;
       company.buildings.push(building('office', 1, 2));
+      expect(refusal(company, buyPlot())).toBe('neighbour-waits');
+      expect(openOffers(company).length).toBeGreaterThan(0);
+      expect(nextStep(company).kind).toBe('sign');
+      company.reports.push({ ...firstFlight, craft: -9 });
       expect(must(company, buyPlot()).plots).toBe(3);
     }
   });

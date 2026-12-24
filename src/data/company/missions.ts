@@ -143,7 +143,7 @@ const HANDMADE: readonly Mission[] = [
     key: 'earth-photos',
     type: 'milestone',
     client: 'earth-atlas',
-    pay: 15,
+    pay: 17,
     days: 720,
     equipment: ['radio', 'camera', 'computer'],
     altitude: 600,
@@ -195,11 +195,11 @@ type Orbit = Pick<Mission, 'altitude' | 'deltaV'> & {
 
 /** The building blocks of small contracts: what to do, and where. */
 const JOBS: Readonly<Record<string, Job>> = {
-  message: { pay: 3.2, equipment: ['radio'], technologies: [] },
+  message: { pay: 3.5, equipment: ['radio'], technologies: [] },
   // Needs little space but a lot of power, so the small battery is not enough.
-  experiment: { pay: 3.6, equipment: ['radio'], technologies: [], cargo: { mass: 15, uses: 20 } },
+  experiment: { pay: 3.9, equipment: ['radio'], technologies: [], cargo: { mass: 15, uses: 20 } },
   // Almost as much as the frame can carry. There is no weight left for anything better.
-  load: { pay: 3.7, equipment: ['radio'], technologies: [], cargo: { mass: 112, uses: 0 } },
+  load: { pay: 4, equipment: ['radio'], technologies: [], cargo: { mass: 112, uses: 0 } },
   photo: {
     pay: 3.9,
     equipment: ['radio', 'camera'],

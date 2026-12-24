@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { playGame, STYLES } from '../../scripts/chapter-one.ts';
 import { BUILDINGS } from '../../src/data/company/buildings.ts';
 import { MOMENTS } from '../../src/data/company/moments.ts';
+import { TECHNOLOGIES } from '../../src/data/company/technologies.ts';
 import { play } from '../../src/game/company/company.ts';
 import { restOf, settle } from '../../src/game/company/contracts.ts';
 import { act } from '../../src/game/company/engine.ts';
@@ -10,6 +11,7 @@ import { launch, launchOffer } from '../../src/game/company/flight.ts';
 import { GOOD_SIZE, isIdle, nextStep } from '../../src/game/company/guide.ts';
 import { moneyLasts, rescueOptions, takeRescue } from '../../src/game/company/money.ts';
 import { rankedRescues } from '../../src/game/company/rescue.ts';
+import { runningProjects } from '../../src/game/company/research.ts';
 import { readSave, writeSave } from '../../src/game/company/save.ts';
 import type { Company } from '../../src/game/company/state.ts';
 
@@ -52,7 +54,7 @@ describe('when money is short', () => {
 
   it('is said early, with the coming launch in mind', () => {
     expect(moneyLasts({ ...ready, money: 30 })).toBeNull();
-    const days = moneyLasts({ ...ready, money: 1.6 });
+    const days = moneyLasts({ ...ready, money: 1.3 });
     expect(days).toBeGreaterThan(0);
     expect(days).toBeLessThan(120);
     expect(moneyLasts({ ...ready, money: 0.5 })).toBe(0);
@@ -105,9 +107,20 @@ it('knows an idle agency from a busy one', () => {
     (one) =>
       one.reports.length > 1 &&
       readyOne(one) !== undefined &&
-      one.crafts.every(({ stage }) => stage === 'ready' || stage === 'gone'),
+      one.crafts.every(({ stage }) => stage === 'ready' || stage === 'gone') &&
+      one.buildings.every(({ works }) => works === null) &&
+      runningProjects(one).length === 0,
   );
   expect(isIdle(waiting)).toBe(true);
+  // Scientists and builders are somebody too.
+  const [first] = waiting.buildings;
+  const works = { level: 2, ready: waiting.day + 40 } as const;
+  expect(isIdle({ ...waiting, buildings: [{ ...first!, works }] })).toBe(false);
+  const entry = { id: 1e6, day: waiting.day + 1, type: 'research', about: 0 };
+  const about = TECHNOLOGIES['insulating-foil']!.number;
+  const research = [{ technology: 'insulating-foil', done: 0, needed: 240 }];
+  const calendar = [{ ...entry, about }, ...waiting.calendar];
+  expect(isIdle({ ...waiting, research, calendar })).toBe(false);
   expect(isIdle(play(waiting, waiting.day + 3))).toBe(true);
 });
 

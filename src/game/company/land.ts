@@ -171,7 +171,11 @@ export function inUse(company: Company, building: Building): boolean {
       // Whatever waits for its parts or its test can stand aside, but it still has to fit.
       return (
         crafts('assembly') > benches(without) ||
-        inside.some((craft) => massOfCraft(company, craft) > hallLimit(without))
+        inside.some(
+          (craft) =>
+            (massOfCraft(company, craft) ?? BUILDINGS.hall[building.level as Level].room) >
+            hallLimit(without),
+        )
       );
     }
     case 'tests':
@@ -189,10 +193,10 @@ export function inUse(company: Company, building: Building): boolean {
   }
 }
 
-/** kg, with whatever the client puts on board. */
-function massOfCraft(company: Company, { design, contract, leg }: Craft): number {
+/** kg, with whatever the client puts on board. Null if nobody knows the design any more. */
+function massOfCraft(company: Company, { design, contract, leg }: Craft): number | null {
   const plan = findDesign(company, design);
-  if (!plan) return 0;
+  if (!plan) return null;
   const job = company.contracts.find(({ id }) => id === contract);
   return massOf(plan, job && needsFor(job, leg).cargo);
 }

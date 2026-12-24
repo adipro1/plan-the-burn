@@ -17,7 +17,7 @@ const neighbours: Readonly<Record<string, NeighbourText>> = {
   shepherd: {
     name: 'Benno Krag',
     who: 'the shepherd',
-    waits: 'My sheep have seen many plans. Show them one that flies.',
+    waits: 'My sheep call one good flight luck. Show them a second one.',
     sells: 'The sheep slept through your launch. They give no better review.',
     sold: 'Done. The sheep have signed as well.',
   },
