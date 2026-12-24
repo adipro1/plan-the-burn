@@ -69,9 +69,9 @@ export function createFlightSound(stage: LandStage) {
           shot('control', { after: 2 });
         } else if (now === 'weak') shot('weak', { after: 0.2 });
         else if (now) {
-          // Somebody speaks on the radio.
+          // Only a click of the radio: the words are read, not heard. In space the music stays.
           shot('radio', { gain: t < IGNITION || t > boosterCutoff ? 1 : 0.7 });
-          duck('voice', 2.6);
+          if (t < boosterCutoff) duck('voice', 0.4);
         }
       }
       caption = now;

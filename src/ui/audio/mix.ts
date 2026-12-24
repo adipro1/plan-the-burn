@@ -10,6 +10,7 @@ export type Scene =
   | 'night'
   | 'workshop'
   | 'after'
+  | 'drift'
   | 'party'
   | 'chapter'
   | 'waiting'
@@ -32,7 +33,8 @@ const MUSIC: Readonly<Record<Scene, number>> = {
   day: 0.42,
   night: 0.36,
   workshop: 0.4,
-  after: 0.3,
+  after: 0.2,
+  drift: 0.24,
   party: 0.55,
   chapter: 0.8,
   waiting: 0.55,
@@ -46,24 +48,38 @@ export const musicGain = (scene: Scene): number => MUSIC[scene];
 /** Pieces that take turns in a place. An empty list means silence. */
 export const PIECES: Readonly<Record<Scene, readonly string[]>> = {
   title: ['title', 'tide'],
-  day: ['tide', 'day'],
-  night: ['night', 'tide'],
-  workshop: ['bench'],
-  after: [],
+  day: ['tide', 'path', 'day'],
+  night: ['night', 'lamps'],
+  workshop: ['bench', 'sketch'],
+  after: ['still'],
+  drift: ['still'],
   party: ['bonfire'],
   chapter: ['chapter'],
   waiting: ['hold'],
   count: ['count'],
   flight: [],
   trouble: ['trouble'],
-  space: ['orbit'],
+  space: ['orbit', 'still'],
 };
 
 /** Seconds of quiet between two pieces, so that the land is heard as well. `dice` from 0 to 1. */
 export function pause(scene: Scene, dice: number): number {
-  if (scene === 'workshop') return 25 + 25 * dice;
+  if (scene === 'workshop') return 60 + 60 * dice;
   if (scene === 'title') return 6;
+  // The result pages and the view from space are never quite dead.
+  if (scene === 'after' || scene === 'drift' || scene === 'space') return 8 + 8 * dice;
   return 45 + 50 * dice;
+}
+
+/** The last piece of the flight may play to its end while the satellite drifts. */
+export const staysOn = (piece: string, next: Scene): boolean =>
+  PIECES[next].includes(piece) || (next === 'drift' && piece === 'orbit');
+
+/** Seconds of silence before the first piece of a scene: the land wakes up, a sting rings out. */
+export function wait(scene: Scene): number {
+  if (scene === 'after') return 7;
+  if (scene === 'drift') return 4;
+  return scene === 'day' || scene === 'night' ? 2.5 : 0;
 }
 
 /** Seconds that it takes a scene to give way to the next one. */
@@ -105,7 +121,8 @@ export function sceneOf(now: Moment): Scene {
     // The launch belongs to the engines. Music comes back where there is no air.
     return now.t > now.boosterCutoff + 2 ? 'space' : 'flight';
   }
-  if (now.mode === 'done' || now.pages) return 'after';
+  if (now.pages) return 'after';
+  if (now.mode === 'done') return 'drift';
   if (now.workshop) return 'workshop';
   if (now.party) return 'party';
   return isNight(now.hour) ? 'night' : 'day';
@@ -115,6 +132,8 @@ export const isNight = (hour: number): boolean => hour < 6 || hour >= 19;
 
 /** Surf, insects and birds are almost nothing. They come and go, and the night is quieter. */
 export function around(hour: number, scene: Scene): { surf: number; crickets: number } {
+  // The window of the office is open while the papers are read.
+  if (scene === 'after') return { surf: 0.05, crickets: 0 };
   const outside = scene === 'day' || scene === 'night' || scene === 'party' || scene === 'title';
   if (!outside) return { surf: 0, crickets: 0 };
   const night = isNight(hour);
@@ -159,18 +178,18 @@ export function engines(
   else if (t < boosterCutoff) near = power(t) * (0.06 + 0.5 * Math.sqrt(Math.max(0, air)));
   const space = t >= 33 ? air : 1;
   return {
-    roar: near * 0.8,
-    crackle: near * 0.75 * space + far * 0.12,
-    flame: near * 0.45,
-    deep: near * 0.6 + far * 0.35,
+    roar: near * 0.74,
+    crackle: near * 1.35 * space + far * 0.18,
+    flame: near * 0.42,
+    deep: near * 0.45 + far * 0.5,
     far: far * 0.95,
     tone: 500 + 11000 * near * Math.sqrt(space),
   };
 }
 
-/** Everything else makes room while somebody speaks or something bursts. */
+/** Everything else makes room when something bursts, and a hair for a click of the radio. */
 export function ducked(cause: 'voice' | 'bang' | 'sting' | null): number {
-  return cause === 'bang' ? 0.12 : cause === 'sting' ? 0.3 : cause === 'voice' ? 0.55 : 1;
+  return cause === 'bang' ? 0.12 : cause === 'sting' ? 0.3 : cause === 'voice' ? 0.86 : 1;
 }
 
 /** So many one-shot sounds at once, and so many of one kind. */

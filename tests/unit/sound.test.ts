@@ -11,6 +11,7 @@ import {
   mayPlay,
   musicGain,
   pause,
+  staysOn,
   sceneOf,
   takeOf,
 } from '../../src/ui/audio/mix.ts';
@@ -58,6 +59,23 @@ describe('what is heard when', () => {
   it('leaves long pauses between two tunes on the land', () => {
     expect(pause('day', 0)).toBeGreaterThanOrEqual(45);
     expect(pause('night', 1)).toBeLessThan(120);
+    // The workshop is where people stay longest, so its tunes come back slowly.
+    expect(pause('workshop', 0)).toBeGreaterThanOrEqual(60);
+    expect(pause('workshop', 1)).toBeLessThanOrEqual(120);
+    for (const scene of ['day', 'night', 'workshop'] as const)
+      expect(PIECES[scene].length).toBeGreaterThan(1);
+    expect(PIECES.night).not.toContain('tide');
+  });
+
+  it('is never quite dead on the pages after a flight and in space', () => {
+    const pages = sceneOf({ ...LAND, mode: 'done', pages: true });
+    expect(around(12, pages).surf).toBeGreaterThan(0);
+    expect(PIECES[pages].length).toBeGreaterThan(0);
+    const space = sceneOf({ ...LAND, mode: 'done' });
+    // No sea up there, but the piece of the flight may end in peace.
+    expect(around(12, space).surf).toBe(0);
+    expect(staysOn('orbit', space)).toBe(true);
+    expect(staysOn('bench', space)).toBe(false);
   });
 
   it('has a quiet land, quieter than the music, and no crickets by day', () => {
@@ -99,6 +117,8 @@ describe('levels and voices', () => {
   it('makes room for a voice and much more for a bang', () => {
     expect(ducked('bang')).toBeLessThan(ducked('sting'));
     expect(ducked('sting')).toBeLessThan(ducked('voice'));
+    // Captions are read, not spoken: they take less than 1.5 dB.
+    expect(20 * Math.log10(ducked('voice'))).toBeGreaterThan(-1.5);
     expect(ducked(null)).toBe(1);
   });
 
@@ -138,6 +158,6 @@ describe('the files', () => {
       readdirSync(one).map((file) => statSync(`${one}/${file}`)),
     );
     const total = sizes.reduce((sum, one) => sum + (one.isFile() ? one.size : 0), 0);
-    expect(total).toBeLessThan(12.5 * 1024 * 1024);
+    expect(total).toBeLessThan(14 * 1024 * 1024);
   });
 });

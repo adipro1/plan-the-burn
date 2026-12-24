@@ -1,5 +1,5 @@
 import { type Loop, audio, follow, hush, loop, shot, stream } from './engine.ts';
-import { PIECES, type Scene, fade, musicGain, pause } from './mix.ts';
+import { PIECES, type Scene, fade, musicGain, pause, staysOn, wait } from './mix.ts';
 
 /** Short pieces that lie in the files of the effects, because they have to start on the dot. */
 const LOOPS = new Set(['hold', 'trouble']);
@@ -77,14 +77,14 @@ export function createMusic() {
         // Whoever skips the launch does not hear the count to its end.
         if (before === 'count' && next !== 'flight') hush('count');
         const pieces = PIECES[next];
-        const stays = current !== null && pieces.includes(current.name);
+        const stays = current !== null && staysOn(current.name, next);
         if (stays && current) follow(current.player.gain.gain, musicGain(next), 0.6);
         else rest(seconds);
         scene = next;
-        // The land may be quiet for a moment before the first tune.
-        quietUntil = stays
-          ? 0
-          : performance.now() + (next === 'day' || next === 'night' ? 2500 : 0);
+        // Every flight into space begins with its own piece.
+        if (next === 'space') turns.delete(next);
+        // The land may be quiet for a moment before the first tune, and a sting rings out.
+        quietUntil = stays ? 0 : performance.now() + wait(next) * 1000;
         waitingFor = pieces[0] ?? null;
       }
       if (current || held || waitingFor === null || performance.now() < quietUntil) return;
@@ -102,8 +102,8 @@ export function createMusic() {
       if (next === 'count') waitingFor = null;
       if (!begun) return;
       if (!resting) turns.set(next, turn + 1);
-      // The party, the count and the chapter have one tune, once.
-      if (next === 'chapter' || next === 'space') waitingFor = null;
+      // The chapter has one tune, once.
+      if (next === 'chapter') waitingFor = null;
     },
     stop() {
       rest(0.2);

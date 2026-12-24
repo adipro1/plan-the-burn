@@ -13,6 +13,8 @@ export function createAround() {
   let nextBreath = 0;
   let nextBird = 12;
   let nextHammer = 20;
+  let talking = false;
+  let nextTalk = 0;
 
   return {
     follow(scene: Scene, hour: number, waiting: boolean, building: boolean): void {
@@ -26,11 +28,17 @@ export function createAround() {
       }
       if (wish.surf > 0) surf ??= loop('surf');
       if (wish.crickets > 0) crickets ??= loop('crickets');
-      if (surf) follow(surf.gain, wish.surf * breath, 5);
+      if (surf) follow(surf.gain, wish.surf * (scene === 'after' ? 1 : breath), 5);
       if (crickets) follow(crickets.gain, wish.crickets * (0.5 + 0.5 * breath), 4);
       const crowd = waiting && (scene === 'waiting' || scene === 'count' || scene === 'day');
       if (crowd) murmur ??= loop('murmur');
-      if (murmur) follow(murmur.gain, crowd ? 0.16 : 0, 1.5);
+      if (now > nextTalk) {
+        // The guests talk for a while, and then they look at the sea again.
+        talking = !talking;
+        nextTalk = now + (talking ? 10 + 10 * Math.random() : 20 + 20 * Math.random());
+        if (murmur) follow(murmur.gain, crowd && talking ? 0.05 + 0.03 * Math.random() : 0, 1.8);
+      }
+      if (murmur && !crowd) follow(murmur.gain, 0, 1);
 
       if (scene !== 'day') return;
       const side = Math.random() * 1.4 - 0.7;
