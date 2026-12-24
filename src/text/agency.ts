@@ -354,6 +354,8 @@ export const agencyText = {
   days: (n: number) => (n === 1 ? '1 day' : `${String(n)} days`),
   plot: (n: number) => `Plot ${String(n + 1)}`,
   empty: 'Empty plot',
+  /** The empty place by the sea, where the launch pad can stand. */
+  headland: 'The headland',
   pad: 'Launch pad',
   building: (days: number) => `${String(days)} days to go`,
   level: (n: number) => `Level ${String(n)}`,

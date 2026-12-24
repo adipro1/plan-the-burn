@@ -92,5 +92,27 @@ export const useLand = create<LandState>()(() => ({
 /** Values of the launch that change with every picture. The screen reads them ten times a second. */
 export const flightNow = { t: 0, pace: 1, altitude: 0, speed: 0, fromOrbit: false };
 
+/**
+ * The film of an own rocket, for the same reason: seconds of the film and of the flight, km and km/s.
+ */
+export const ownNow = {
+  /** Whether the film of an own rocket is what is shown. */
+  on: false,
+  seconds: 0,
+  lasts: 1,
+  t: 0,
+  altitude: 0,
+  speed: 0,
+  beat: '',
+  /** How strongly the engines burn, 0 to 1. */
+  power: 0,
+  /** Seconds of the flight at which it is lost, stops its engines and opens its parachute. */
+  lossAt: Infinity,
+  cutoff: Infinity,
+  opens: Infinity,
+  /** Seconds of the film at which the nose meets the water. */
+  touches: Infinity,
+};
+
 /** Pictures taken during the flight: at lift-off, of a loss, and at the end. For the newspaper. */
 export const snapshots: Partial<Record<'start' | 'loss' | 'end', HTMLCanvasElement>> = {};

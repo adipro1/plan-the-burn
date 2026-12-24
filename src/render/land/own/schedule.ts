@@ -122,7 +122,8 @@ export function ownFilm(flight: RocketFlight): OwnFilm {
   const add = (key: BeatKey, lasts: number, from: number, to: number, space = false, bend = 0) => {
     // Every view begins at the end of the one before. Only a replay goes back.
     const begins = key === 'again' ? from : Math.max(from, drafts.at(-1)?.to ?? from);
-    if (to >= from) drafts.push({ key, lasts, from: begins, to: Math.max(begins, to), space, bend });
+    if (to >= from)
+      drafts.push({ key, lasts, from: begins, to: Math.max(begins, to), space, bend });
   };
   const done = (more: Partial<OwnFilm> = {}): OwnFilm => {
     let start = 0;

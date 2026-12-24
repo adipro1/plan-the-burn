@@ -141,6 +141,8 @@ export class Blast {
   readonly nose = { at: new Vector3(), turn: new Quaternion(), whole: false };
   readonly clouds: Cloud[] = [];
   readonly light = new Color();
+  /** How large the flash is. A small rocket has a small one. */
+  flash = 1;
   readonly #speed = new Vector3();
   #kind: BlastKind = 'fireball';
   #pieces: Piece[] = [];
@@ -455,8 +457,8 @@ export class Blast {
     flashing.visible = flash > 0.01;
     flashing.position.copy(again > 0 && again < 2 ? nose.at : this.at);
     set(flashing.material, 'power', flash * (space ? 2.4 : this.#kind === 'breakup' ? 1.6 : 4.5));
-    set(flashing.material, 'size', space ? 30 : 300);
-    set(flashing.material, 'least', 0.05);
+    set(flashing.material, 'size', (space ? 30 : 300) * this.flash);
+    set(flashing.material, 'least', 0.05 * this.flash);
     // It lights the pad and the smoke for as long as the fuel burns.
     this.light
       .setRGB(1, 0.52, 0.2)

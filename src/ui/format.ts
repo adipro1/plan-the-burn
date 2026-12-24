@@ -10,6 +10,7 @@ function number(value: number): string {
 }
 
 export const km = (value: number) => (Number.isFinite(value) ? `${number(value)} km` : '∞');
+export const metres = (value: number) => `${number(value)} m`;
 /** The speed of time, rounded to two digits: 377 becomes 380×. */
 export const times = (value: number) => `${number(Number(value.toPrecision(2)))}×`;
 export const metresPerSecond = (value: number) => `${number(value)} m/s`;
