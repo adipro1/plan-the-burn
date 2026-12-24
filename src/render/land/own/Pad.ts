@@ -8,15 +8,42 @@ import { BENCH, standKit, standSite } from './TestStand.ts';
  * The player's own launch pad. All places are around the middle of its slab, m: x to the east, z to
  * the south, y up from the concrete.
  */
-export const STAND = {
-  /** Where the rocket stands, and the height of its nozzles. */
-  x: 3,
-  z: -3,
+export const STAND = { x: 3, z: -3 } as const;
+
+/** What a level of the pad is made for: a rocket of 20 m, or one of 33 m with four boosters. */
+export interface PadSize {
+  /** The height of the nozzles and of the concrete below them. */
+  readonly mount: number;
+  readonly deck: number;
+  /** Half the width of the trench for the fire, and of the hole above it. */
+  readonly trench: number;
+  readonly hole: number;
+  /** Half the length of the podium. */
+  readonly half: number;
+  /** The middle of the tower, its height and its width. The arms turn around its edge. */
+  readonly tower: { readonly x: number; readonly high: number; readonly wide: number };
+  /** Where the legs of the launch table stand. */
+  readonly legs: number;
+}
+const SMALL: PadSize = {
   mount: 3.3,
   deck: 2.3,
-} as const;
-/** The foot of the tower, and its height. The arm turns around its edge. */
-export const TOWER = { x: STAND.x - 3.2, z: STAND.z, high: 15, wide: 1.7 } as const;
+  trench: 1.5,
+  hole: 1.4,
+  half: 5.5,
+  tower: { x: STAND.x - 3.2, high: 15, wide: 1.7 },
+  legs: 2.05,
+};
+const LARGE: PadSize = {
+  mount: 5,
+  deck: 3.7,
+  trench: 2.6,
+  hole: 2.9,
+  half: 8.4,
+  tower: { x: STAND.x - 5.7, high: 36, wide: 2.5 },
+  legs: 4.3,
+};
+export const sizeOf = (level: number): PadSize => (level >= 2 ? LARGE : SMALL);
 /** Where cold oxygen steams out of the tank. */
 export const VENT: Spot = [18.6, 4.4, -12];
 /** Behind this wall the crew waits. */
@@ -35,14 +62,75 @@ const [WIDE, DEEP] = OWN_PAD.size;
 export function padKit(level = 1): Kit {
   const kit = new Kit();
   ground(kit);
-  podium(kit, true);
-  table(kit);
-  tower(kit, TOWER.high);
+  const size = sizeOf(level);
+  podium(kit, true, size);
+  tower(kit, size.tower.high, size);
+  if (level >= 2) curtainPipes(kit, size);
   tanks(kit, level);
   lights(kit);
   shelter(kit);
   fence(kit);
   standKit(kit);
+  return kit;
+}
+
+/**
+ * A pad that is made larger. The old one stays in use, so everything new is put together beside it
+ * and moves to its place on the last day.
+ */
+/** The picture of a new pad that a step of 1 to 4 is like. */
+const alike = (step: number) => [1, 2, 4, 5][Math.min(4, Math.max(1, step)) - 1] ?? 1;
+export const growingCrane = (step: number): Spot | null =>
+  step < 2 ? null : craneAt(Math.max(3, alike(step)));
+
+export function growingKit(step: number): Kit {
+  const kit = padKit(1);
+  const at = alike(step);
+  // Earth from the larger trench, and the bars for its walls.
+  for (const [x, z, r] of [
+    [-19.4, 3.4, 2.4],
+    [-22.6, 5, 1.8],
+  ] as const)
+    kit.cone([x, 0, z], r, r * 0.7, 'plank', 9);
+  for (let k = 0; k < 6; k++)
+    kit.tube([20, 0.14 + (k % 2) * 0.2, 5 + k * 0.17], 0.09, 5.4, 'steel', {
+      lying: 'x',
+      sides: 6,
+    });
+  kit.crate([13.6, 0, 8.6], [1.4, 1.2, 1.4]).crate([15.4, 0, 8.9], [1.1, 0.9, 1.1]);
+  if (at >= 2) {
+    mast(kit, CRANE.x, CRANE.z, CRANE.high[Math.max(3, at)] ?? 18);
+    // Two blocks of the new podium, with their yellow edge.
+    for (const x of [15, 19.6])
+      kit
+        .box([x, 0, 1.2], [4, 2.2, 2.2], 'concrete')
+        .box([x, 1.9, 2.34], [4.05, 0.3, 0.08], 'yellow');
+  }
+  // The new tower grows in pieces that stand side by side.
+  const pieces = [0, 0, 1, 2, 3, 3][at] ?? 0;
+  for (let k = 0; k < pieces; k++)
+    lattice(kit, [-20 - (k % 2) * 3.4, 0, -5.8 + Math.floor(k / 2) * 3.8], 2.5, k === 0 ? 10 : 7.6);
+  if (at >= 4) {
+    saddles(kit, 17, -7.9);
+    kit.tube([17, 2.2, -7.9], 1.5, 7, 'gloss', { lying: 'x', sides: 24 });
+    for (const side of [-1, 1])
+      kit.ball([17 + side * 3.5, 2.2, -7.9], 1.5, 'gloss', { sides: 20, long: 0.45 });
+  }
+  if (at >= 5)
+    // Its two arms lie ready.
+    for (const z of [12.4, 13.9]) {
+      for (const off of [-0.32, 0.32])
+        for (const up of [0.2, 0.82]) kit.box([15, up, z + off], [3.4, 0.08, 0.08], 'orange');
+      for (let k = 0; k < 5; k++)
+        for (const off of [-0.32, 0.32])
+          kit.beam(
+            [13.4 + k * 0.68, 0.24, z + off],
+            [14.08 + k * 0.68, 0.86, z + off],
+            0.05,
+            'orange',
+            4,
+          );
+    }
   return kit;
 }
 
@@ -67,10 +155,10 @@ export function siteKit(stage: number): Kit {
           .box([x + 2, 0.72, z], [4, 0.12, 0.03], 'orange');
   } else ground(kit);
   if (at === 2) cage(kit);
-  if (at >= 3) podium(kit, at >= 4);
+  if (at >= 3) podium(kit, at >= 4, SMALL);
   if (at >= 3) {
-    const high = [0, 0, 0, 5, 10, TOWER.high][at] ?? TOWER.high;
-    tower(kit, high);
+    const high = [0, 0, 0, 5, 10, SMALL.tower.high][at] ?? SMALL.tower.high;
+    tower(kit, high, SMALL);
     scaffold(kit, high);
   }
   if (at >= 4) for (const z of [-12, -16.6]) saddles(kit, 17, z);
@@ -113,7 +201,8 @@ function ground(kit: Kit): void {
 
 /** Steel bars of what will be the podium, before the concrete comes. */
 function cage(kit: Kit): void {
-  const { x, z, deck } = STAND;
+  const { x, z } = STAND;
+  const { deck } = SMALL;
   for (const side of [-1, 1])
     for (let a = -5; a <= 5; a += 0.8) {
       kit.beam([x + a, 0, z + side * 2.8], [x + a, deck + 0.6, z + side * 2.8], 0.09, 'orange', 4);
@@ -125,34 +214,128 @@ function cage(kit: Kit): void {
 }
 
 /** A block of concrete with a tunnel through it, in which the fire is turned to both sides. */
-function podium(kit: Kit, covered: boolean): void {
-  const { x, z, deck } = STAND;
-  const half = 1.5;
+function podium(
+  kit: Kit,
+  covered: boolean,
+  { deck, trench, hole, half, tower: { x: at } }: PadSize,
+): void {
+  const { x, z } = STAND;
+  const large = deck > SMALL.deck;
+  const deep = large ? 3.4 : 2.6;
   for (const side of [-1, 1]) {
-    kit.box([x, 0, z + side * (half + 1.3)], [11, deck, 2.6], 'concrete', { open: 1.05 });
+    kit.box([x, 0, z + side * (trench + deep / 2)], [half * 2, deck, deep], 'concrete', {
+      open: 1.05,
+    });
     // Walls that lead the fire away from everything else.
-    kit.box([x + 9, 0, z + side * (half + 0.35)], [7, 1.15, 0.7], 'concrete');
-    kit.box([x - 9, 0, z + side * (half + 0.35)], [7, 1.15, 0.7], 'concrete');
-    kit.box([x, deck - 0.34, z + side * 4.14], [11.1, 0.34, 0.1], 'yellow');
+    const [long, high] = large ? [8, 2] : [7, 1.15];
+    for (const end of [-1, 1])
+      kit.box(
+        [x + end * (half + long / 2), 0, z + side * (trench + 0.35)],
+        [long, high, 0.7],
+        'concrete',
+      );
+    kit.box(
+      [x, deck - 0.34, z + side * (trench + deep + 0.04)],
+      [half * 2 + 0.1, 0.34, 0.1],
+      'yellow',
+    );
   }
   // The floor of the tunnel is black from fire, and in the middle steel turns the flames.
-  kit.box([x, 0.004, z], [28, 0.03, half * 2], 'soot', { open: 0.8 });
-  for (const side of [-1, 1]) kit.add(() => wedge(x, z, side, half), 'sheet', { open: 0.75 });
+  kit.box([x, 0.004, z], [half * 2 + (large ? 18 : 17), 0.03, trench * 2], 'soot', { open: 0.8 });
+  for (const side of [-1, 1])
+    kit.add(() => wedge(x, z, side, trench, large ? 3.1 : 1.9), 'sheet', { open: 0.75 });
   if (!covered) return;
   for (const side of [-1, 1])
-    kit.box([x + side * 3.3, deck - 0.5, z], [4.4, 0.5, half * 2], 'concrete', { open: 0.9 });
+    kit.box(
+      [x + (side * (half + hole)) / 2, deck - 0.5, z],
+      [half - hole, 0.5, trench * 2],
+      'concrete',
+      { open: 0.9 },
+    );
+  // A frame of steel around the hole.
+  if (large)
+    for (const side of [-1, 1])
+      kit
+        .box([x + side * hole, deck, z], [0.22, 0.16, trench * 2], 'dark')
+        .box([x, deck, z + side * (trench - 0.1)], [hole * 2, 0.16, 0.22], 'dark');
   // Stairs up to the deck, and a rail where nobody should fall down.
-  for (let k = 0; k < 7; k++)
-    kit.box([x - 5.9 - k * 0.42, 0, z + 3.2], [0.44, deck - (k + 1) * 0.3, 1.3], 'stone');
-  kit.rail([x - 5.4, deck, z + 4], [x + 5.4, deck, z + 4], 'yellow');
-  kit.rail([x + 5.4, deck, z - 4], [x + 5.4, deck, z + 4], 'yellow');
-  kit.rail([x - 5.4, deck, z - 4], [x + 5.4, deck, z - 4], 'yellow');
+  const [front, back] = [z + trench + deep - 0.1, z - trench - deep + 0.1];
+  const steps = Math.round(deck / 0.32);
+  for (let k = 0; k < steps; k++)
+    kit.box(
+      [x - half - 0.4 - k * 0.42, 0, front - 0.7],
+      [0.44, deck - (k + 1) * (deck / (steps + 1)), 1.3],
+      'stone',
+    );
+  const [left, right] = [x - half + 0.1, x + half - 0.1];
+  kit.rail([left, deck, front], [right, deck, front], 'yellow');
+  kit.rail([right, deck, back], [right, deck, front], 'yellow');
+  kit.rail([left, deck, back], [right, deck, back], 'yellow');
+  if (!large) return;
+  // Bolts and beams that carry the tall tower.
+  for (const off of [-1.7, 1.7]) kit.box([at, deck, z + off], [3.8, 0.24, 0.5], 'dark');
+}
+
+/** Pipes along the edge of the deck. Their water falls in front of the fire and drowns its noise. */
+function curtainPipes(kit: Kit, { deck, trench, half }: PadSize): void {
+  const { x, z } = STAND;
+  for (const side of [-1, 1]) {
+    const front = z + side * (trench + 3.4 + CURTAIN);
+    kit.beam([x - half, deck - 0.6, front], [x + half, deck - 0.6, front], 0.24, 'sky', 10);
+    for (let k = -4; k <= 4; k++)
+      kit.box([x + (k / 4.4) * half, deck - 0.86, front], [0.12, 0.3, 0.12], 'steel');
+    kit.beam([x - half, deck - 0.6, front], [x - half, 0.3, front], 0.24, 'sky', 10);
+    const mouth = x + side * (half + 0.35);
+    kit.beam([mouth, deck - 0.5, z - trench], [mouth, deck - 0.5, z + trench], 0.24, 'sky', 10);
+  }
+  kit.pipe(
+    [
+      [x - half, 0.4, z + trench + 3.4 + CURTAIN],
+      [-15, 0.4, z + trench + 3.4 + CURTAIN],
+      [-15, 0.4, -12.6],
+    ],
+    0.2,
+    'sky',
+  );
+}
+const CURTAIN = 0.3;
+
+/** Four sheets of falling water: along the podium, and across both ends of the trench. */
+export function curtainShape({ deck, trench, half }: PadSize): BufferGeometry {
+  const { x, z } = STAND;
+  const places: number[] = [];
+  const spots: number[] = [];
+  const sheet = (a: Spot, b: Spot, high: number, wide: number) => {
+    const [low, top] = [0.05, high];
+    const corners = [
+      [a[0], low, a[2], 0, 0],
+      [b[0], low, b[2], wide, 0],
+      [b[0], top, b[2], wide, 1],
+      [a[0], top, a[2], 0, 1],
+    ] as const;
+    for (const k of [0, 1, 2, 0, 2, 3]) {
+      const one = corners[k];
+      if (!one) continue;
+      places.push(one[0], one[1], one[2]);
+      spots.push(one[3], one[4]);
+    }
+  };
+  for (const side of [-1, 1]) {
+    const front = z + side * (trench + 3.4 + CURTAIN);
+    sheet([x - half, 0, front], [x + half, 0, front], deck - 0.8, half * 2);
+    const mouth = x + side * (half + 0.35);
+    sheet([mouth, 0, z - trench], [mouth, 0, z + trench], deck - 0.6, trench * 2);
+  }
+  const shape = new BufferGeometry();
+  shape.setAttribute('position', new BufferAttribute(new Float32Array(places), 3));
+  shape.setAttribute('uv', new BufferAttribute(new Float32Array(spots), 2));
+  return shape;
 }
 
 /** One slope of the flame deflector. */
-function wedge(x: number, z: number, side: number, half: number): BufferGeometry {
-  const [top, foot] = [1.9, 0.03];
-  const far = x + side * 2.7;
+function wedge(x: number, z: number, side: number, half: number, top: number): BufferGeometry {
+  const foot = 0.03;
+  const far = x + side * (top + 0.8);
   const shape = new BufferGeometry();
   const [a, b] = [z - half, z + half];
   const corners =
@@ -164,33 +347,39 @@ function wedge(x: number, z: number, side: number, half: number): BufferGeometry
   return shape;
 }
 
-/** The ring that the rocket stands on. */
-function table(kit: Kit): void {
-  const { x, z, deck, mount } = STAND;
+/** The ring that the rocket stands on. It fits the width of every rocket. */
+export function tableKit({ deck, mount, legs }: PadSize, wide: number): Kit {
+  const kit = new Kit();
+  const { x, z } = STAND;
   const top = mount + 0.1;
+  const r = Math.max(0.95, wide + 0.14);
+  const thick = legs > 3 ? 1.5 : 1;
   for (let k = 0; k < 4; k++) {
     const a = Math.PI / 4 + (k * Math.PI) / 2;
     const [sx, sz] = [Math.sin(a), Math.cos(a)];
+    const [fx, fz] = [x + sx * legs, z + sz * legs];
     kit.beam(
-      [x + sx * 1.75, deck, z + sz * 1.75],
-      [x + sx * 1.02, top, z + sz * 1.02],
-      0.2,
+      [fx, deck, fz],
+      [x + sx * (r + 0.07), top, z + sz * (r + 0.07)],
+      0.2 * thick,
       'red',
       6,
     );
+    const side = (legs + r + 0.2) / 2;
     kit.beam(
-      [x + sx * 1.75, deck, z + sz * 1.75],
-      [x + sx * 1.5, top - 0.3, z + sz * 1.5],
-      0.12,
+      [fx, deck, fz],
+      [x + sx * side, top - 0.3 * thick, z + sz * side],
+      0.12 * thick,
       'red',
       6,
     );
     kit
-      .at(x + sx * 1.75, z + sz * 1.75, a)
-      .box([0, deck, 0], [0.6, 0.14, 0.6], 'dark')
+      .at(fx, fz, a)
+      .box([0, deck, 0], [0.6 * thick, 0.14, 0.6 * thick], 'dark')
       .at(0, 0);
   }
-  kit.add(() => ring(x, top - 0.24, z, 1.2, 0.95, 0.2), 'dark');
+  kit.add(() => ring(x, top - 0.24, z, r + 0.25, r, 0.2), 'dark');
+  return kit;
 }
 
 function ring(x: number, y: number, z: number, out: number, inside: number, high: number) {
@@ -213,14 +402,13 @@ function ring(x: number, y: number, z: number, out: number, inside: number, high
   return shape;
 }
 
-/** A light tower of steel bars, red and white like all high things near the sea. */
-function tower(kit: Kit, high: number): void {
-  const { x, z, wide } = TOWER;
+/** Steel bars, red and white like all high things near the sea. */
+function lattice(kit: Kit, [x, foot, z]: Spot, wide: number, high: number): void {
   const r = wide / 2;
-  const foot = STAND.deck;
-  const look = (y: number): LookName => (Math.floor((y - foot) / 2.54) % 2 ? 'gloss' : 'red');
-  for (let y = foot, k = 0; y < high - 0.2; y += 1.27, k++) {
-    const top = Math.min(high, y + 1.27);
+  const step = wide * 0.75;
+  const look = (y: number): LookName => (Math.floor((y - foot) / (step * 2)) % 2 ? 'gloss' : 'red');
+  for (let y = foot, k = 0; y < high - 0.2; y += step, k++) {
+    const top = Math.min(high, y + step);
     for (const [a, b] of [
       [-1, -1],
       [1, -1],
@@ -242,6 +430,17 @@ function tower(kit: Kit, high: number): void {
       kit.rail([x - r - 0.3, top, z - r - 0.3], [x - r - 0.3, top, z + r + 0.3], 'yellow', 0.9);
     }
   }
+}
+
+/** The tower beside the rocket, with a ladder, pipes and lamps. */
+function tower(
+  kit: Kit,
+  high: number,
+  { deck: foot, tower: { x, wide, high: full } }: PadSize,
+): void {
+  const { z } = STAND;
+  const r = wide / 2;
+  lattice(kit, [x, foot, z], wide, high);
   kit.ladder([x, foot, z + r - 0.14], high - foot, 'steel');
   // Pipes that carry the fuel up to the arm.
   for (const [k, off] of [-0.36, 0.36].entries())
@@ -252,7 +451,7 @@ function tower(kit: Kit, high: number): void {
       k ? 'chrome' : 'gloss',
       8,
     );
-  if (high < TOWER.high) return;
+  if (high < full) return;
   // A rod for the lightning, and the lamp for whoever flies by.
   kit.tube([x, high, z], 0.07, 4, 'steel', { top: 0.03, sides: 6 });
   kit.ball([x + r, high + 0.24, z + r], 0.17, 'red', { sides: 8 });
@@ -265,7 +464,8 @@ function tower(kit: Kit, high: number): void {
 }
 
 function scaffold(kit: Kit, high: number): void {
-  const { x, z } = TOWER;
+  const { x } = SMALL.tower;
+  const { z } = STAND;
   const r = 1.9;
   for (const [a, b] of [
     [-r, -r],
@@ -294,8 +494,8 @@ const saddles = (kit: Kit, x: number, z: number) => {
 function tanks(kit: Kit, level: number): void {
   const more = Math.min(2, level - 1);
   for (let n = 0; n <= more; n++) {
-    const x = 17 - (n ? 0 : 0);
-    const z = -12 + n * 4.6;
+    const x = 17;
+    const z = -12 + n * 4.1;
     saddles(kit, x, z);
     kit.tube([x, 2.2, z], 1.5, 7, 'gloss', { lying: 'x', sides: 24 });
     for (const side of [-1, 1])
@@ -310,7 +510,8 @@ function tanks(kit: Kit, level: number): void {
   for (const side of [-1, 1])
     kit.ball([17 + side * 3, 1.9, -16.6], 1.1, 'sheet', { sides: 16, long: 0.4 });
   // The pipes run over the concrete to the foot of the tower.
-  const { x, z } = TOWER;
+  const { x } = sizeOf(level).tower;
+  const { z } = STAND;
   kit.pipe(
     [
       [13.4, 1.4, -12],
@@ -350,21 +551,21 @@ function tanks(kit: Kit, level: number): void {
   kit.pipe(
     [
       [bx, 0.4, bz],
-      [bx, 0.4, STAND.z - 2.4],
-      [STAND.x - 11, 0.4, STAND.z - 2.4],
+      [bx, 0.4, z - (level >= 2 ? 4.6 : 2.4)],
+      [STAND.x - (level >= 2 ? 8.2 : 11), 0.4, z - (level >= 2 ? 4.6 : 2.4)],
     ],
     0.2,
     'sky',
   );
 }
 
-/** Four masts with floodlights that look at the middle. */
+/** Four masts with floodlights that look at the middle. None is where a rocket is raised. */
 function lights(kit: Kit): void {
   for (const [x, z] of [
     [-22, -16],
     [22, -17.5],
-    [10, 17],
-    [22, 14],
+    [-22.5, 17.4],
+    [24, 6.5],
   ] as const) {
     const turn = Math.atan2(STAND.x - x, STAND.z - z);
     kit.at(x, z, turn);
@@ -416,7 +617,8 @@ function person(kit: Kit, x: number, z: number, coat: LookName, hat: LookName): 
 
 function fence(kit: Kit): void {
   const [a, b] = [WIDE / 2 - 0.4, DEEP / 2 - 0.4];
-  const gate: readonly [number, number] = [-4.4, 2.4];
+  // Long rockets stick out of it while they are raised.
+  const gate: readonly [number, number] = [-4.4, 5.6];
   const run = (from: Spot, to: Spot) => {
     const long = Math.hypot(to[0] - from[0], to[2] - from[2]);
     const steps = Math.max(1, Math.round(long / 3.2));
@@ -477,9 +679,24 @@ export function armKit(): Kit {
   return kit;
 }
 
+/** How a rocket is held while it lies: its length, half the width of its hull, and how far fins or
+ * boosters reach below its middle. `free` says where along it nothing but the hull is, 0 to 1. */
+export interface Lying {
+  readonly long: number;
+  readonly wide: number;
+  readonly low: number;
+  readonly free: number;
+}
+/** The middle of a lying rocket over the road, m. */
+export const lyingHigh = ({ low }: Lying): number => 1.35 + Math.max(0.9, low);
+
 /** A low trailer with a cradle, pulled by a yellow tractor. It drives towards +z. */
-export function transporterKit(long: number): Kit {
+export function transporterKit(lying: Lying): Kit {
   const kit = new Kit();
+  const { long, free } = lying;
+  // The cradle holds the hull a little below its middle.
+  const wide = Math.max(0.66, lying.wide * 0.72);
+  const under = lyingHigh(lying) - lying.wide - 0.12;
   const bed = Math.max(4.6, long + 0.5);
   kit.box([0, 0.72, 0], [1.7, 0.24, bed], 'dark');
   kit.box([0, 0.96, 0], [1.75, 0.06, bed + 0.05], 'yellow');
@@ -490,9 +707,21 @@ export function transporterKit(long: number): Kit {
         lying: 'x',
         sides: 22,
       });
-  for (const share of [-0.3, 0.12, 0.34]) {
-    kit.box([0, 1, share * bed], [1.5, 0.32, 0.3], 'orange');
-    for (const side of [-0.66, 0.66]) kit.box([side, 1.2, share * bed], [0.16, 0.5, 0.3], 'orange');
+  for (const share of [-0.3, free > 0.3 ? 0.06 : 0.12, 0.34]) {
+    const z = share * bed;
+    kit.box([0, 0.98, z], [0.5, under - 0.98, 0.3], 'orange');
+    // Between boosters there is only room for a post.
+    if (share + 0.5 < free) continue;
+    kit.box([0, under - 0.3, z], [wide * 2 + 0.18, 0.3, 0.3], 'orange');
+    // The arms of the cradle lean outwards, as the round hull above them does.
+    for (const side of [-1, 1])
+      kit.beam(
+        [side * wide, under - 0.15, z],
+        [side * (wide + 0.36), under + 0.5, z],
+        0.2,
+        'orange',
+        4,
+      );
   }
   const front = bed / 2 + 1.9;
   kit.box([0, 0.62, front - 1.5], [0.3, 0.16, 1.4], 'dark');
@@ -516,10 +745,10 @@ export function transporterKit(long: number): Kit {
  * The arm that raises a rocket. It stands upright here, its joint is in the middle of its foot, and
  * the rocket lies against its north side.
  */
-export function raiserKit(long: number, wide: number): Kit {
+export function raiserKit({ long, wide, low, free }: Lying): Kit {
   const kit = new Kit();
   const high = Math.max(3.4, long * 0.74);
-  const half = 0.5;
+  const half = long > 24 ? 0.75 : 0.5;
   for (const side of [-half, half]) {
     kit.beam([side, -0.15, 0.12], [side, high, 0.12], 0.16, 'orange', 4);
     kit.beam([side, 0.1, 0.62], [side, high * 0.8, 0.2], 0.1, 'orange', 4);
@@ -541,10 +770,17 @@ export function raiserKit(long: number, wide: number): Kit {
   }
   kit.tube([0, 0, 0.1], 0.13, 1.7, 'dark', { lying: 'x', sides: 10 });
   // Two pairs of hands that hold it, lined with rubber.
-  for (const y of [high * 0.42, high * 0.93]) {
-    kit.box([0, y, -0.06], [wide * 2 + 0.24, 0.26, 0.3], 'yellow');
+  const out = low - wide;
+  for (const share of [Math.max(free + 0.04, 0.31), 0.69]) {
+    const y = share * long;
+    kit.box([0, y, -out / 2 - 0.06], [half * 2, 0.26, 0.3 + out], 'yellow');
+    kit.box([0, y, -out - 0.06], [wide * 2 + 0.24, 0.26, 0.3], 'yellow');
     for (const side of [-1, 1])
-      kit.box([side * (wide + 0.09), y, -0.2 - wide * 0.55], [0.12, 0.26, wide * 1.1], 'yellow');
+      kit.box(
+        [side * (wide + 0.09), y, -out - 0.2 - wide * 0.55],
+        [0.12, 0.26, wide * 1.1],
+        'yellow',
+      );
   }
   return kit;
 }

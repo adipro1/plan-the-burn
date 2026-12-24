@@ -32,6 +32,7 @@ import { Screen } from './Screen.ts';
 import type { PlotView, SaleView } from './Site.ts';
 import { World } from './World.ts';
 import { exposureAt, sunAt } from './light.ts';
+import { outdoor } from './outdoor.ts';
 import { Workshop } from '../workshop/Workshop.ts';
 
 interface View {
@@ -447,7 +448,8 @@ export class LandStage {
     // The headland is no plot. What stands on it is loaded only when it is needed.
     this.#world.showPlots(plots.filter(({ plot }) => plot !== HEADLAND));
     const pad = plots.find(({ plot, kind }) => plot === HEADLAND && kind === 'pad');
-    this.#showPad(pad ? { level: pad.level, stage: pad.stage, larger: pad.larger ?? false } : null);
+    const stage = pad?.larger ? (pad.step ?? 1) : (pad?.stage ?? 0);
+    this.#showPad(pad ? { level: pad.level, stage, larger: pad.larger ?? false } : null);
     for (const { plot, kind, level } of plots) {
       if (plot === HEADLAND) {
         this.#box(plot, OWN_PAD.size[0] / 2, kind ? 14 : 1.5, OWN_PAD.size[1] / 2);
@@ -521,10 +523,15 @@ export class LandStage {
       useLand.setState({ dark: false, mode: 'done' });
       return;
     }
-    const { beats, lasts, lossAt, cutoff, opens } = own.film.prepare(report, livery);
+    // Whoever launches in the evening of a party still flies at the chosen hour.
+    this.#hour = useLand.getState().hour;
+    this.#world.setHour(this.#hour);
+    // The film asks at once where the Sun stands, to find the first morning.
+    sunAt(this.#hour, outdoor.trueSun.value);
+    const { lasts, lossAt, cutoff, opens } = own.film.prepare(report, livery);
     this.#playing = true;
     this.inWorkshop = this.workshop.on = false;
-    this.#unseen = beats.flatMap(({ start, lasts: long }) => [start + long * 0.75, start + 0.02]);
+    this.#unseen = own.film.marks();
     Object.assign(ownNow, { on: true, seconds: 0, t: -5, altitude: 0, speed: 0, beat: 'count' });
     Object.assign(ownNow, {
       power: 0,
@@ -628,10 +635,10 @@ export class LandStage {
       if (warm === undefined && moment)
         Object.assign(ownNow, { t: moment.t, beat: moment.beat.key });
     } else {
-      const { beat, t, altitude, speed } = film.moment(now);
+      const { beat, t, altitude, speed, state } = film.moment(now);
       this.#screen.begin(gl, beat.space);
       film.draw(gl, this.#camera, now, this.#clock, wide);
-      if (warm === undefined) Object.assign(ownNow, { t, altitude, speed, beat: beat.key });
+      if (warm === undefined) Object.assign(ownNow, { t, altitude, speed, state, beat: beat.key });
     }
     this.#screen.end(gl);
     if (warm !== undefined) {

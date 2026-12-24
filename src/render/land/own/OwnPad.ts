@@ -1,4 +1,18 @@
-import { type Camera, type Color, Group, Mesh, PlaneGeometry, type Texture, Vector3 } from 'three';
+import {
+  Box3,
+  type BufferGeometry,
+  type Camera,
+  type Color,
+  DoubleSide,
+  Group,
+  type Material,
+  Mesh,
+  type Object3D,
+  PlaneGeometry,
+  ShaderMaterial,
+  type Texture,
+  Vector3,
+} from 'three';
 import { WIDTHS } from '../../../data/company/rockets.ts';
 import { OWN_PAD } from '../../../data/land.ts';
 import type { RocketPlan } from '../../../game/company/rocket/design.ts';
@@ -9,18 +23,25 @@ import { contactMaterial } from '../Paint.ts';
 import { jib } from '../Works.ts';
 import { type Puff, Puffs } from '../Puffs.ts';
 import {
+  type Lying,
+  type PadSize,
   ROAD_LONG,
   STAND,
-  TOWER,
   VENT,
   armKit,
   craneAt,
+  curtainShape,
+  growingCrane,
+  growingKit,
+  lyingHigh,
   padKit,
   pistonKit,
   raiserKit,
   roadAt,
   roadKit,
   siteKit,
+  sizeOf,
+  tableKit,
   transporterKit,
 } from './Pad.ts';
 
@@ -37,6 +58,7 @@ export interface PadView {
   readonly level: number;
   /** The picture of the building site, 0 when it is done. */
   readonly stage: number;
+  /** The pad is there and in use, and is made larger. */
   readonly larger?: boolean;
 }
 
@@ -50,6 +72,14 @@ export class OwnPad {
   /** Everything around the middle of the slab. */
   readonly #slab = new Group();
   readonly #arm: Mesh;
+  /** The lower arm, which only a large pad has. */
+  readonly #second: Mesh;
+  readonly #curtain: Mesh<BufferGeometry, ShaderMaterial>;
+  #table: Mesh | null = null;
+  #tableFor = '';
+  /** The measures of the pad that stands here. */
+  size: PadSize = sizeOf(1);
+  #level = 0;
   readonly #jib: Mesh;
   readonly #truck = new Group();
   readonly #shade = contactMaterial();
@@ -63,6 +93,11 @@ export class OwnPad {
   rocket: RocketModel | null = null;
   /** Half the width of its first stage, m. */
   wide = 0.6;
+  /** Half of what it needs to the left and right on the road, with boosters and fins, m. */
+  broad = 0.9;
+  #lying: Lying = { long: 5, wide: 0.6, low: 0.9, free: 0 };
+  /** How much water falls in front of the fire, 0 to 1. */
+  water = 0;
   #rolls = 0;
   #aim = 0;
   #on: RocketOnLand['stage'] | null = null;
@@ -92,11 +127,16 @@ export class OwnPad {
     for (const a of [-0.5, 0, 0.5])
       for (const b of [-0.5, 0, 0.5]) top = Math.max(top, height(x + a * w, z + b * d));
     this.middle.set(x, top + OVER, z);
-    this.foot.set(x + STAND.x, this.middle.y + STAND.mount, z + STAND.z);
+    this.#foot();
     this.#slab.position.copy(this.middle);
     this.#arm = armKit().mesh('own pad arm');
+    this.#second = new Mesh(this.#arm.geometry, this.#arm.material);
+    this.#second.castShadow = true;
     this.#jib = jib().mesh('own pad crane');
-    this.#slab.add(this.#arm, this.#jib);
+    this.#curtain = new Mesh(curtainShape(sizeOf(2)), curtainMaterial(light));
+    this.#curtain.visible = false;
+    this.#curtain.renderOrder = 3;
+    this.#slab.add(this.#arm, this.#second, this.#jib, this.#curtain);
     this.vapour = new Puffs(VAPOUR, pictures, light);
     this.vapour.mesh.visible = false;
     this.#puffs = Array.from({ length: VAPOUR }, (_, i) => ({
@@ -136,20 +176,51 @@ export class OwnPad {
       this.#model = null;
     }
     this.#done = view !== null && view.level > 0;
+    this.#level = view?.level ?? 0;
+    this.size = sizeOf(this.#level);
+    this.#foot();
     this.#arm.visible = this.#done;
+    this.#second.visible = this.#done && this.#level >= 2;
+    this.#setTable();
     this.#jib.visible = false;
     if (!view) return;
     this.#road ??= roadKit(this.#height).mesh('own road');
     this.#road.castShadow = false;
     this.group.add(this.#road);
-    const kit = this.#done ? padKit(view.level) : siteKit(view.stage);
+    const grows = this.#done && view.larger === true && view.stage > 0;
+    const kit = grows
+      ? growingKit(view.stage)
+      : this.#done
+        ? padKit(view.level)
+        : siteKit(view.stage);
     this.#model = kit.mesh('own pad');
     this.#slab.add(this.#model);
-    const crane = this.#done ? null : craneAt(view.stage);
+    const crane = grows ? growingCrane(view.stage) : this.#done ? null : craneAt(view.stage);
     if (crane) {
       this.#jib.visible = true;
       this.#jib.position.set(...crane);
     }
+  }
+
+  #foot(): void {
+    const { x, y, z } = this.middle;
+    this.foot.set(x + STAND.x, y + this.size.mount, z + STAND.z);
+  }
+
+  /** The table fits the rocket that is there, and the last one until another comes. */
+  #setTable(): void {
+    const wanted = this.#done ? `${String(this.#level)} ${this.wide.toFixed(2)}` : '';
+    if (wanted === this.#tableFor) return;
+    this.#tableFor = wanted;
+    this.changed = true;
+    if (this.#table) {
+      this.#table.removeFromParent();
+      this.#table.geometry.dispose();
+      this.#table = null;
+    }
+    if (!wanted) return;
+    this.#table = tableKit(this.size, this.wide).mesh('own table');
+    this.#slab.add(this.#table);
   }
 
   /** The same recipe always gives the same rocket, so it is only built when something changes. */
@@ -158,16 +229,40 @@ export class OwnPad {
     if (this.rocket && recipe === this.#recipe) return this.rocket;
     const [first] = plan.stages;
     this.wide = first ? WIDTHS[first.width].across / 2 : 0.6;
+    const last = plan.stages.at(-1);
+    this.#top = last ? WIDTHS[last.width].across / 2 : this.wide;
     this.rocket?.removeFromParent();
     this.rocket?.dispose();
     this.#recipe = recipe;
-    this.rocket = this.#rockets.build({ ...designOf(plan, livery), frost }, 'flight');
+    const design = designOf(plan, livery);
+    this.rocket = this.#rockets.build({ ...design, frost }, 'flight');
+    BOX.setFromObject(this.rocket);
+    const low = Math.max(this.wide, -BOX.min.z, BOX.max.z);
+    this.broad = Math.max(low, BOX.max.x, -BOX.min.x);
+    const boosters = this.rocket.pieces.get('booster-1');
+    const long = this.rocket.height;
+    let free = 0;
+    if (boosters) free = BOX.setFromObject(boosters.group).max.y / long;
+    this.#lying = { long, wide: this.wide, low, free };
+    this.#sides = design.boosters?.count === 2;
+    this.#setTable();
     return this.rocket;
   }
+
+  /** Whether a booster stands where the lower arm would come. */
+  #sides = false;
 
   /** The same rocket as black as after a fire. Whoever asks for it has to throw it away. */
   burnt(plan: RocketPlan, livery: Livery): RocketModel {
     return this.#rockets.build({ ...designOf(plan, livery), soot: 1 }, 'flight');
+  }
+
+  /** A capsule that belongs on this rocket, alone. Whoever asks for it has to throw it away. */
+  capsule(plan: RocketPlan, livery: Livery): RocketModel {
+    return this.#rockets.build(
+      { ...designOf(plan, livery), boosters: null, nose: { kind: 'capsule' } },
+      'flight',
+    );
   }
 
   showRocket(view: RocketOnLand | null): void {
@@ -207,11 +302,11 @@ export class OwnPad {
       if (old instanceof Mesh && old.name === 'transporter') old.geometry.dispose();
     this.#truck.clear();
     const shade = new Mesh(FLAT, this.#shade);
-    shade.scale.set(3.4, 1, rocket.height + 6);
+    shade.scale.set(Math.max(3.4, this.broad * 2 + 1.2), 1, rocket.height + 6);
     shade.position.set(0, 0.03, 1.4);
-    this.#truck.add(transporterKit(rocket.height).mesh('transporter'), rocket, shade);
+    this.#truck.add(transporterKit(this.#lying).mesh('transporter'), rocket, shade);
     rocket.rotation.set(Math.PI / 2, 0, 0);
-    rocket.position.set(0, 1.35 + Math.max(0.9, this.wide), -rocket.height / 2);
+    rocket.position.set(0, lyingHigh(this.#lying), -rocket.height / 2);
   }
 
   readonly roadLong = ROAD_LONG;
@@ -229,31 +324,39 @@ export class OwnPad {
       this.#raiser.visible = false;
       rocket.visible = true;
       this.#mount(rocket);
-      this.#truck.traverse((part) => (part.castShadow = part instanceof Mesh && !isPatch(part)));
+      this.#truck.traverse((part) => (part.castShadow = shades(part)));
       this.#truck.visible = true;
     }
     this.#put(share);
     place.copy(this.#truck.position);
     way.copy(WAY).setY(0).normalize();
+    this.#driven = share;
+  }
+  #driven = 0;
+  /** A place on the road, m in front of the middle of the transporter. */
+  along(ahead: number, place: Vector3, way: Vector3): void {
+    roadAt(this.#driven + ahead / ROAD_LONG, place, way);
+    way.setY(0).normalize();
   }
 
   /** For the film: the rocket on its way up, 0 for lying and 1 for standing. */
   raise(up: number, seconds: number): void {
     const { rocket } = this;
     if (!rocket) return;
-    const off = this.wide + 0.24;
-    const [y, z] = [STAND.mount + 0.1, STAND.z + off];
+    const { mount, deck, half } = this.size;
+    const off = this.#lying.low + 0.24;
+    const [y, z] = [mount + 0.1, STAND.z + off];
     if (this.#filmed !== 'raise') {
       this.#filmed = 'raise';
       this.stand();
       this.#dismiss();
       const pistons = [-0.95, 0.95].map((side) => {
         const piston = pistonKit().mesh('own piston');
-        piston.position.set(STAND.x + side, STAND.deck, z + 2.7);
+        piston.position.set(STAND.x + side, deck, z + (half > 6 ? 1.4 : 2.7));
         return piston;
       });
       this.#pistons = pistons;
-      this.#raiser.add(raiserKit(rocket.height, this.wide).mesh('own raiser'), ...pistons);
+      this.#raiser.add(raiserKit(this.#lying).mesh('own raiser'), ...pistons);
       this.#slab.add(this.#raiser);
       this.#raiser.visible = this.#truck.visible = true;
     }
@@ -274,7 +377,11 @@ export class OwnPad {
     // Its load is gone, so the transporter makes room.
     const long = Math.max(4.6, rocket.height + 0.5);
     const { x, z: middle } = this.middle;
-    this.#truck.position.set(x + STAND.x, this.middle.y, middle + 1.5 + long / 2 + seconds * 0.9);
+    this.#truck.position.set(
+      x + STAND.x,
+      this.middle.y,
+      middle + (half > 6 ? 4 : 1.5) + long / 2 + seconds * 0.9,
+    );
     this.#truck.rotation.y = 0;
   }
 
@@ -295,24 +402,53 @@ export class OwnPad {
   stand(): void {
     const { rocket } = this;
     if (!rocket) return;
-    rocket.traverse((part) => (part.castShadow = part instanceof Mesh));
+    rocket.traverse((part) => (part.castShadow = shades(part)));
     rocket.rotation.set(0, 0, 0);
-    rocket.position.set(STAND.x, STAND.mount, STAND.z);
+    const { mount, tower } = this.size;
+    rocket.position.set(STAND.x, mount, STAND.z);
     this.#slab.add(rocket);
-    this.#arm.position.set(
-      TOWER.x + TOWER.wide / 2,
-      Math.min(STAND.mount + rocket.height * 0.66, TOWER.high - 1.4),
-      TOWER.z,
-    );
-    this.#arm.scale.x = (STAND.x - TOWER.x - TOWER.wide / 2 - this.wide) / 1.86;
+    const edge = tower.x + tower.wide / 2;
+    const reach = (hull: number) => (STAND.x - edge - hull) / ARM_LONG;
+    const { pieces, height } = rocket;
+    const shells = pieces.get('fairing-a')?.home.y;
+    const highest = tower.high - 1.4;
+    if (this.#level < 2) {
+      this.#arm.position.set(edge, Math.min(mount + height * 0.66, highest), STAND.z);
+      this.#arm.scale.x = reach(this.wide);
+    } else {
+      // One arm for the top, just below the nose, and one for the first stage.
+      const next = pieces.get('stage-2')?.home.y;
+      const up = shells === undefined ? height * 0.66 : shells - 1.1;
+      this.#arm.position.set(edge, Math.min(mount + up, highest), STAND.z);
+      this.#arm.scale.x = reach(this.#top);
+      const low = this.#sides ? this.#lying.free * height + 0.2 : (next ?? 0) * 0.62;
+      this.#two = next !== undefined && up - low > 2.5;
+      this.#second.position.set(edge, mount + (this.#two ? low : 2.2), STAND.z);
+      this.#second.scale.x = reach(this.wide);
+    }
     this.arm = 0;
   }
+
+  /** Whether the lower arm has something to hold, and half the width of the top stage. */
+  #two = false;
+  #top = 0.6;
 
   update(time: number, seconds: number, camera: Camera): void {
     if (!this.group.visible) return;
     this.#arm.rotation.y = this.arm * 1.75;
-    if (this.#jib.visible)
-      this.#jib.rotation.y = 0.4 + 1.3 * Math.sin(time * 0.17 + 0.6 * Math.sin(time * 0.29));
+    // Without anything to hold, the lower arm stays folded back.
+    this.#second.rotation.y = this.#two ? this.arm * 1.75 : 1.75;
+    this.#curtain.visible = this.water > 0.01 && this.#level >= 2;
+    if (this.#curtain.visible) {
+      const { uniforms } = this.#curtain.material;
+      if (uniforms['time']) uniforms['time'].value = time;
+      if (uniforms['much']) uniforms['much'].value = this.water;
+    }
+    if (this.#jib.visible) {
+      const swing = Math.sin(time * 0.17 + 0.6 * Math.sin(time * 0.29));
+      // While a rocket may stand here, the crane stays on its own side.
+      this.#jib.rotation.y = this.#done ? 0.6 * swing - 2.1 : 0.4 + 1.3 * swing;
+    }
     if (this.#on === 'rolling' && !this.filming) {
       // It never arrives before its time, and it never jumps.
       this.#rolls += (this.#aim - this.#rolls) * (1 - Math.exp(-seconds * 1.6));
@@ -354,8 +490,8 @@ export class OwnPad {
       const wave = Math.sin(i * 12.9 + Math.floor((time * 0.8 + i * 1.37) / life) * 4.1);
       if (own) {
         const low = i % 3 === 0;
-        puff.x = x + STAND.x + 0.55 + drift * 0.7;
-        puff.y = y + STAND.mount + high * (low ? 0.3 : 0.62) - (low ? 0.8 : 0.35) * age;
+        puff.x = x + STAND.x + this.wide * 0.92 + drift * 0.7;
+        puff.y = y + this.size.mount + high * (low ? 0.3 : 0.62) - (low ? 0.8 : 0.35) * age;
         puff.z = z + STAND.z + wave * 0.45 + 0.35;
         puff.size = 0.22 + s * 1.15;
         puff.cover = 0.34 * Math.min(1, s * 6) * (1 - s);
@@ -374,13 +510,63 @@ export class OwnPad {
 
   /** Where the camera looks when the player visits the pad: at the rocket, m over the slab. */
   get heart(): number {
-    return STAND.mount + (this.rocket && this.#on === 'pad' ? this.rocket.height * 0.4 : 1.5);
+    return this.size.mount + (this.rocket && this.#on === 'pad' ? this.rocket.height * 0.4 : 1.5);
   }
 }
 
+/** The length of the arm as it is built, m. */
+const ARM_LONG = 1.86;
+/** Falling water: white threads that never stand still. */
+const curtainMaterial = (light: { sun: Color; sky: Color }) =>
+  new ShaderMaterial({
+    uniforms: {
+      time: { value: 0 },
+      much: { value: 0 },
+      sun: { value: light.sun },
+      sky: { value: light.sky },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 at;
+      void main() {
+        at = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform float time;
+      uniform float much;
+      uniform vec3 sun;
+      uniform vec3 sky;
+      varying vec2 at;
+      float dice(vec2 p) { return fract(sin(dot(p, vec2(12.99, 78.23))) * 43758.5); }
+      float soft(vec2 p) {
+        vec2 i = floor(p), f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(dice(i), dice(i + vec2(1, 0)), f.x),
+          mix(dice(i + vec2(0, 1)), dice(i + vec2(1, 1)), f.x), f.y);
+      }
+      void main() {
+        // It falls faster further down, and the front of it comes down first.
+        float fall = sqrt(max(1.0 - at.y, 0.0));
+        float down = fall * 2.2 - time * 3.4;
+        float thread = soft(vec2(at.x * 9.0, down * 2.0)) * 0.6 + soft(vec2(at.x * 23.0, down * 5.0)) * 0.4;
+        float cover = smoothstep(0.25, 0.75, thread) * 0.62 + 0.2;
+        cover *= smoothstep(1.0 - much * 1.05, 1.08 - much * 1.05, at.y) * min(1.0, much * 3.0);
+        cover = max(cover, 0.0);
+        vec3 color = (sun * 0.16 + sky * 0.5) * (0.62 + 0.5 * thread);
+        gl_FragColor = vec4(color, cover);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+    transparent: true,
+    depthWrite: false,
+    side: DoubleSide,
+  });
+
 const mix = (a: number, b: number, s: number) => a + (b - a) * s;
-/** The soft patch below something. */
-const isPatch = (part: Mesh) => part.geometry === FLAT;
+/** Letters and the soft patch on the ground throw no shadow. */
+export const shades = (part: Object3D) =>
+  part instanceof Mesh && part.geometry !== FLAT && !(part.material as Material).transparent;
 const FLAT = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+const BOX = new Box3();
 const PLACE = new Vector3();
 const WAY = new Vector3();

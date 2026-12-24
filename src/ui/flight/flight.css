@@ -724,6 +724,7 @@
   justify-items: center;
   translate: -50% 0;
   color: #fff;
+  white-space: nowrap;
   text-shadow: 0 2px 22px rgb(4 10 22 / 0.85);
   animation: own-edge 0.7s cubic-bezier(0.2, 0.9, 0.3, 1);
 }
@@ -743,6 +744,40 @@
     opacity: 0;
     transform: translateY(26px) scale(0.94);
   }
+}
+/* The Earth from the side, and how far the flight would get. The ring closes in an orbit. */
+.own-way {
+  position: absolute;
+  bottom: 16px;
+  left: 16px;
+  width: 148px;
+  opacity: 0;
+  transition: opacity 0.6s;
+}
+.own-way[data-shown='true'] {
+  opacity: 1;
+}
+.own-way > circle:first-child {
+  fill: rgb(8 17 32 / 0.62);
+}
+.own-way > circle:nth-child(2) {
+  fill: #1d4672;
+  stroke: rgb(163 181 204 / 0.5);
+  stroke-width: 1;
+}
+.own-way > path {
+  fill: none;
+  stroke: rgb(255 255 255 / 0.85);
+  stroke-width: 2;
+  stroke-linecap: round;
+  transition: stroke 0.4s;
+}
+.own-way[data-closed='true'] > path {
+  stroke: var(--foil);
+  stroke-width: 3;
+}
+.own-way > circle:last-child {
+  fill: #fff;
 }
 /* What people say. The words go, and the picture stays. */
 .agency .own-caption {
@@ -816,6 +851,82 @@
 .own-climb small {
   color: var(--mist);
   font-size: 14px;
+}
+/* A flight that stays up there: the ring closes once, and the craft goes on round. */
+.own-orbit {
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  justify-items: start;
+  column-gap: 18px;
+  text-align: left;
+}
+.own-orbit svg {
+  grid-row: 1 / span 3;
+  width: 92px;
+  overflow: visible;
+}
+.own-orbit small {
+  color: var(--mist);
+  font-size: 14px;
+}
+.own-orbit em {
+  grid-column: 1 / -1;
+  justify-self: center;
+  margin-top: 12px;
+}
+.own-orbit circle:first-child {
+  fill: #1d4672;
+  stroke: rgb(163 181 204 / 0.5);
+}
+.own-orbit circle:nth-child(2) {
+  fill: none;
+  stroke: var(--foil);
+  stroke-width: 3;
+  stroke-dasharray: 1;
+  rotate: -90deg;
+  animation: own-ring 1.3s 0.2s cubic-bezier(0.4, 0, 0.3, 1) backwards;
+}
+.own-orbit g {
+  fill: #fff;
+  animation: own-round 9s 0.2s linear infinite;
+}
+.own-orbit strong {
+  font-size: 38px;
+  white-space: nowrap;
+}
+@keyframes own-ring {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@keyframes own-round {
+  to {
+    rotate: 360deg;
+  }
+}
+.own-free {
+  margin-top: 12px;
+  font-weight: 650;
+}
+.own-rows {
+  display: grid;
+  gap: 4px;
+  margin-top: 10px;
+}
+.own-rows > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+}
+.own-rows dt {
+  color: var(--mist);
+}
+.own-rows dd {
+  font-weight: 700;
+  white-space: nowrap;
+}
+.own-rows dd[data-less] {
+  color: var(--color-danger);
 }
 .own-learned {
   margin-top: 6px;
@@ -971,6 +1082,8 @@
 @media (prefers-reduced-motion: reduce) {
   .own-edge,
   .own-climb i::before,
+  .own-orbit circle,
+  .own-orbit g,
   .firing-chance:last-child i::before,
   .firing-chance:last-child i::after,
   .own-height em {

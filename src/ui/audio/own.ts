@@ -6,7 +6,31 @@ const ENGINES = ['roar', 'crackle', 'flame', 'deep'] as const;
 /** In the bunker, behind thick glass. */
 const WALLS: readonly string[] = ['button', 'after'];
 /** The camera flies along from here on, so less of the thunder reaches it. */
-const ALONG: readonly string[] = ['beside', 'climb', 'cough', 'cutoff'];
+const ALONG: readonly string[] = [
+  'beside',
+  'climb',
+  'cough',
+  'cutoff',
+  'thin',
+  'strap',
+  'split',
+  'jam',
+  'line',
+  'up',
+  'shell',
+  'stiff',
+  'leak',
+  'proud',
+  'push',
+  'relight',
+  'stop',
+  'dry',
+  'rise',
+];
+/** Something lets go in these views, or should. */
+const PARTS: readonly string[] = ['part', 'strap', 'split', 'jam', 'shell', 'stiff', 'release'];
+
+const QUIET: readonly string[] = ['round', 'sunrise', 'coast', 'glow', 'stray'];
 
 /** An own rocket as a microphone next to the camera would hear it. A small one is a little lighter. */
 export function createOwnSound() {
@@ -52,8 +76,10 @@ export function createOwnSound() {
         else if (beat === 'watch') shot('valves', { gain: 0.9 });
         else if (beat === 'button') shot('lever', { after: 0.75, gain: 1 });
         else if (beat === 'after') shot('radio', { gain: 0.7 });
-        else if (beat === 'part') shot('parting', { gain: 0.6 });
-        else if (seconds > 1) shot('radio', { gain: 0.7 });
+        else if (beat === 'orbit') duck('sting', shot('cheer', { after: 0.5, gain: 0.7 }));
+        else if (PARTS.includes(beat)) shot('parting', { after: 0.25, gain: 0.6 });
+        // Up there it is quiet.
+        else if (seconds > 1 && !QUIET.includes(beat)) shot('radio', { gain: 0.7 });
       }
       const near =
         power *

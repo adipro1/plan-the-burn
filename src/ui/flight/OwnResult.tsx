@@ -3,19 +3,39 @@ import { ROCKET_JOBS, SPACE } from '../../data/company/rockets.ts';
 import { flightOfReport } from '../../game/company/rocket/agency.ts';
 import { learnedInFlight } from '../../game/company/rocket/faults.ts';
 import { LOST, hangarOf, type RocketReport } from '../../game/company/rocket/hangar.ts';
+import { goalOf } from '../../game/company/rocket/design.ts';
 import { adviceFor } from '../../game/company/rocket/preview.ts';
+import type { RocketFlight } from '../../sim/rocketAscent.ts';
 import type { LandStage } from '../../render/land/LandStage.ts';
 import { ownFilm } from '../../render/land/own/schedule.ts';
+import { EARTH } from '../../data/bodies.ts';
 import { closeOwnResult } from '../../state/ownFlight.ts';
 import { useAgency } from '../../state/agencyStore.ts';
 import { rocketText } from '../../text/rocket.ts';
 import { ownFlightText as text } from '../../text/own-flight.ts';
 import { play } from '../agency/effects.ts';
-import { climbed, climbedOf, million } from '../format.ts';
+import { climbed, climbedOf, duration, kg, million } from '../format.ts';
 import { FreshPatches } from './FreshPatches.tsx';
 import { FiringResult } from './OwnFiring.tsx';
 import { enlarged } from '../land/scale.ts';
 import { MainButton } from '../MainButton.tsx';
+
+/** What later flights bring along. Reports of old games know none of it. */
+type Told = RocketReport & {
+  /** M that the client has paid with the signature. */
+  readonly advance?: number;
+  /** An own satellite was on board. */
+  readonly craft?: number;
+  readonly seats?: readonly { readonly pay: number }[];
+  readonly refund?: number;
+  readonly full?: true;
+  /** What the player did after the climb. */
+  readonly phase?: {
+    readonly kind: 'home' | 'meet';
+    readonly plan: object;
+    readonly end: { readonly outcome: 'success' | 'partial' | 'lost' } | null;
+  };
+};
 
 /** What a flight was, in the fewest words. Higher than ever counts only if it came back whole. */
 export function verdictOf(
@@ -28,9 +48,14 @@ export function verdictOf(
 } {
   const { end, highest, success, record, job } = report;
   const { title } = text;
+  if ((report as Told).phase?.end?.outcome === 'lost')
+    return { title: title.phase, good: false, record };
   if (end === 'orbit' && success) return { title: title.orbit, good: true, record };
   if (LOST.includes(end) || end === 'wrong-orbit')
     return { title: title.lost(end), good: false, record: false };
+  // As high as it was meant to be is not enough for an orbit.
+  if (!success && highest >= SPACE && goalOf(report.goal).kind === 'orbit')
+    return { title: title.slow, good: false, record };
   if (!success && job !== null) return { title: title.short, good: false, record };
   if (!success && highest < 1) return { title: title.short, good: false, record: false };
   if (highest >= SPACE) return { title: title.space, good: true, record };
@@ -38,8 +63,7 @@ export function verdictOf(
 }
 
 /** Why it went wrong and the one change that helps, from the same calculation. */
-function causeOf(report: RocketReport) {
-  const flight = flightOfReport(report);
+function causeOf(report: RocketReport, flight: RocketFlight) {
   const broken = flight.failures.length > 0;
   // A test flight counts as flown at any height. Something that broke still wants to be said.
   const advice = adviceFor(report.plan, broken ? { ...flight, delivered: false } : flight);
@@ -56,15 +80,108 @@ function goalAhead({ job, highest, end }: RocketReport, best: number) {
   return highest < height ? { height, name: job === null ? text.toSpace : text.toJob } : null;
 }
 
+/** The heights of an orbit, in one number if it is as good as round. */
+function heightsOf({ perigee, apogee }: Orbit): string {
+  if (apogee - perigee < Math.max(40, perigee * 0.12)) return climbed((perigee + apogee) / 2);
+  return `${climbed(perigee).replace(' km', '')} to ${climbed(apogee)}`;
+}
+type Orbit = NonNullable<RocketFlight['orbit']>;
+
+/** Where it flies now: the ring closes around the Earth, and below it is how high and how fast. */
+function InOrbit({ orbit, first }: { orbit: Orbit; first: boolean }) {
+  const half = EARTH.radius + (orbit.perigee + orbit.apogee) / 2;
+  const every = 2 * Math.PI * Math.sqrt(half ** 3 / EARTH.mu);
+  return (
+    <div className="own-height own-orbit" data-first={first || undefined}>
+      <svg viewBox="-50 -50 100 100" aria-hidden="true">
+        <circle r="30" />
+        <circle r="41" pathLength={1} />
+        <g>
+          <circle cy="-41" r="4" />
+        </g>
+      </svg>
+      <span>{text.up.orbit}</span>
+      <strong>{heightsOf(orbit)}</strong>
+      <small>{text.up.round(duration(every))}</small>
+      {first && <em>{text.up.first}</em>}
+    </div>
+  );
+}
+
+/** What has been set free up there, and what came of the part after it. */
+function Delivered({ report }: { report: Told }) {
+  const { craft, seats = [], phase, payload, full = false, success } = report;
+  if (phase) {
+    const { kind } = phase.plan as { kind?: string };
+    const lines = text.phases[phase.kind === 'home' ? 'home' : (kind ?? '')];
+    const line = phase.end && lines?.[phase.end.outcome];
+    return line ? <p className="own-free">{line}</p> : null;
+  }
+  if (!success) return null;
+  return (
+    <>
+      {craft !== undefined && <p className="own-free">{text.up.craft}</p>}
+      {seats.length > 0 && <p className="own-free">{text.up.seats(seats.length, full)}</p>}
+      {craft === undefined && seats.length === 0 && (
+        <p className="own-free">{text.up.delivered(kg(payload))}</p>
+      )}
+    </>
+  );
+}
+
+/** The money around a flight, in one large line and small ones for what was paid before. */
+function Paid({ report }: { report: Told }) {
+  const { pay, job, advance = 0, refund = 0, seats = [], craft } = report;
+  const fares = refund > 0 ? 0 : seats.reduce((sum, seat) => sum + seat.pay, 0);
+  const rows = [
+    { name: text.money.before, money: advance },
+    { name: text.money.seats, money: fares },
+    { name: text.money.refund, money: -refund },
+  ].filter(({ money }) => money !== 0);
+  // Whoever flies for passengers or a satellite of their own has not flown for nothing.
+  const quiet = rows.length > 0 || craft !== undefined || report.end === 'orbit';
+  return (
+    <>
+      {pay > 0 ? (
+        <p className="outcome-money">
+          <strong>{million(pay)}</strong>
+          {text.paid}
+        </p>
+      ) : (
+        !(quiet && (job === null || report.success)) && (
+          <p className="mt-4 text-muted">{job === null ? text.test : text.unpaid}</p>
+        )
+      )}
+      {rows.length > 0 && (
+        <dl className="own-rows">
+          {rows.map(({ name, money }) => (
+            <div key={name}>
+              <dt>{name}</dt>
+              <dd data-less={money < 0 || undefined}>{million(money)}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+    </>
+  );
+}
+
 /** What came of a flight of an own rocket. */
 export function OwnResult({ report, stage }: { report: RocketReport; stage: LandStage }) {
   // One that comes down with its engines on has no parachute left to open.
-  const hard = useMemo(() => ownFilm(flightOfReport(report)).loss === 'impact', [report]);
-  const { title, good, record } = verdictOf(report, hard);
-  const cause = good && report.failures.length === 0 ? null : causeOf(report);
-  const { highest, pay, job, end } = report;
+  const flight = useMemo(() => flightOfReport(report), [report]);
+  const { orbit } = flight;
+  const hard = useMemo(() => !orbit && ownFilm(flight).loss === 'impact', [orbit, flight]);
+  const verdict = verdictOf(report, hard);
+  const { good, record } = verdict;
+  // The rocket has done its part, so nothing about it has to be better.
+  const over = (report as Told).phase !== undefined;
+  const cause = over || (good && report.failures.length === 0) ? null : causeOf(report, flight);
+  const { highest, pay, end } = report;
   const company = useAgency((s) => s.company);
   const hangar = company && hangarOf(company);
+  const first = good && report.end === 'orbit' && hangar?.orbits === 1;
+  const title = first ? text.title.first : verdict.title;
   const goal = goalAhead(report, hangar?.highest ?? 0);
   // Only what the rules have really counted.
   const safer = [...new Set(report.plan.stages.map(({ engine }) => engine))].find((engine) =>
@@ -74,11 +191,13 @@ export function OwnResult({ report, stage }: { report: RocketReport; stage: Land
     stage.cover(400 * enlarged(), 0);
     if (!good) return () => stage.cover(0, 0);
     const timer = setTimeout(() => play('stamp'), 420);
+    const party = first ? setTimeout(() => play('win'), 700) : undefined;
     return () => {
       clearTimeout(timer);
+      clearTimeout(party);
       stage.cover(0, 0);
     };
-  }, [stage, good]);
+  }, [stage, good, first]);
   useEffect(() => {
     if (pay <= 0) return undefined;
     const timer = setTimeout(() => play('coin'), 900);
@@ -88,7 +207,8 @@ export function OwnResult({ report, stage }: { report: RocketReport; stage: Land
   return (
     <dialog open aria-label={title} className="outcome own-result land-sheet m-0 ml-auto text-text">
       <h1 className="text-2xl">{title}</h1>
-      {end !== 'no-liftoff' && (
+      {orbit && <InOrbit orbit={orbit} first={first} />}
+      {end !== 'no-liftoff' && !orbit && (
         <p className="own-height" data-good={good || undefined}>
           <span>{text.highest}</span>
           <strong>{climbed(highest)}</strong>
@@ -112,14 +232,8 @@ export function OwnResult({ report, stage }: { report: RocketReport; stage: Land
           </p>
         </div>
       )}
-      {pay > 0 ? (
-        <p className="outcome-money">
-          <strong>{million(pay)}</strong>
-          {text.paid}
-        </p>
-      ) : (
-        <p className="mt-4 text-muted">{job === null ? text.test : text.unpaid}</p>
-      )}
+      {orbit && <Delivered report={report} />}
+      <Paid report={report} />
       {safer && <p className="own-learned">{text.safer(rocketText.engines[safer] ?? safer)}</p>}
       <div className="outcome-buttons">
         <MainButton onClick={leave}>{text.home}</MainButton>

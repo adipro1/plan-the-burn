@@ -20,10 +20,18 @@ export interface Seen {
   lean: number;
   /** Seconds since it was lost, or 0. */
   left: number;
+  /** Where the next two parts let go of each other, and the middle of the payload. */
+  readonly joint: Vector3;
+  readonly cargo: Vector3;
+  /** The length of the payload, of the rocket as it stood on the pad, and half its width. */
+  cargoLong: number;
+  whole: number;
+  wide: number;
 }
 
 const EYE = new Vector3();
 const LOOK = new Vector3();
+const HERE = new Vector3();
 const mix = (a: number, b: number, s: number) => a + (b - a) * s;
 const ease = (s: number) => s * s * (3 - 2 * s);
 
@@ -49,6 +57,16 @@ function fly(seen: Seen, far: number, turn: number, level: number): void {
   ).add(LOOK);
 }
 
+/** The same around any other point, `r` in m. */
+function around(place: Vector3, r: number, turn: number, level: number): void {
+  LOOK.copy(place);
+  EYE.set(
+    Math.sin(turn) * Math.cos(level) * r,
+    Math.sin(level) * r,
+    Math.cos(turn) * Math.cos(level) * r,
+  ).add(LOOK);
+}
+
 /** A camera for every view of the film. Each is a plain function of the moment, so cuts are clean. */
 export function aimAt(key: BeatKey, camera: PerspectiveCamera, seen: Seen): void {
   const { share, foot, at, middle, time, power, long, left } = seen;
@@ -64,16 +82,20 @@ export function aimAt(key: BeatKey, camera: PerspectiveCamera, seen: Seen): void
     case 'ignite': {
       // Low over the trench, where the fire comes out.
       // A long rocket needs a wider lens, because the fence is close behind.
-      const back = Math.min(1.3, big);
+      const back = Math.min(1.75, big ** 0.6);
       EYE.set(foot.x + 6.6 * back, foot.y - 1.5, foot.z + 9.4 * back);
-      LOOK.set(foot.x - 0.5, foot.y + long * 0.34 + Math.max(0, at.y - foot.y) * 0.8, foot.z);
+      // At a long one the camera first watches the fire, and then looks up along it.
+      const up = mix(big > 2 ? 0.13 : 0.34, 0.34, ease(Math.min(1, share * 1.25)));
+      LOOK.set(foot.x - 0.5, foot.y + long * up + Math.max(0, at.y - foot.y) * 0.8, foot.z);
       put(camera, 40 * Math.min(1.6, big / back), 0.0022 * power, time);
       return;
     }
     case 'away': {
       // From the meadow beside the pad: it leaves the tower and gets small quickly.
-      EYE.set(foot.x + 62 * big, foot.y - 1.6, foot.z + 80 * big);
-      const fov = mix(37, 13, s);
+      // A long rocket needs no such distance to look small in the end.
+      const back = Math.min(1.5, big ** 0.4);
+      EYE.set(foot.x + 62 * back, foot.y - 1.6, foot.z + 80 * back);
+      const fov = mix(37 + 9 * (back - 1), 13 * Math.min(2, big / back), s);
       const far = EYE.distanceTo(middle);
       // The rocket flies into the upper part of the picture, and its trail hangs below it.
       LOOK.copy(middle).y = Math.max(
@@ -86,7 +108,7 @@ export function aimAt(key: BeatKey, camera: PerspectiveCamera, seen: Seen): void
     case 'beside':
       // The camera flies along above it, and the land falls away below.
       fly(seen, mix(3.9, 4.9, s), Math.PI + mix(0.75, 0.3, s), mix(0.42, 0.56, s));
-      LOOK.y -= long * 0.95;
+      LOOK.y -= long * mix(0.6, 0.95, 1 / big);
       put(camera, 46, 0.0012 * power, time);
       return;
     case 'climb':
@@ -127,13 +149,110 @@ export function aimAt(key: BeatKey, camera: PerspectiveCamera, seen: Seen): void
       fly(seen, mix(2.3, 2.9, s), mix(-0.25, 0.42, s), mix(0.2, 0.13, s));
       put(camera, 46);
       return;
-    case 'round':
-      fly(seen, mix(2.2, 4, s), mix(0.5, 0.95, s), mix(0.35, 0.22, s));
-      put(camera, 44);
-      return;
     case 'fall':
       fly(seen, mix(2.6, 2.2, s), mix(0.9, 0.6, s), mix(0.62, 0.5, s));
       put(camera, 44, 0.0015 * s, time);
+      return;
+    case 'thin':
+      // It leans over to the side, and the blue of the air becomes a line.
+      fly(seen, mix(2.1, 2.7, s), mix(-0.75, -0.35, s), mix(0.34, 0.14, s));
+      put(camera, 42, 0.0016 * power, time);
+      return;
+    case 'strap':
+      fly(seen, mix(1.35, 1.75, s), mix(0.75, 0.45, s), mix(0.5, 0.42, s));
+      LOOK.addScaledVector(seen.nose, -long * mix(0.1, 0.34, s));
+      put(camera, 44, 0.0015 * power, time);
+      return;
+    case 'split':
+      // From the side: one half stays behind, and the other one lights its engine.
+      around(seen.joint, seen.whole * mix(0.78, 1.3, s), mix(0.42, 0.05, s), mix(0.16, 0.1, s));
+      LOOK.addScaledVector(seen.nose, -seen.whole * mix(0.02, 0.2, s));
+      put(camera, 42);
+      return;
+    case 'jam':
+      around(seen.joint, seen.whole * mix(0.62, 0.8, s), mix(0.5, 0.25, s), 0.12);
+      put(camera, 40);
+      return;
+    case 'shell':
+      // The Earth lies behind it when the two halves open.
+      fly(seen, mix(1.75, 2.5, s), mix(0.5, 0.12, s), mix(0.2, 0.14, s));
+      put(camera, 42);
+      return;
+    case 'stiff':
+      fly(seen, mix(1.6, 1.4, s), mix(0.35, 0.2, s), 0.13);
+      LOOK.addScaledVector(seen.nose, long * 0.18);
+      put(camera, 40);
+      return;
+    case 'leak':
+      fly(seen, mix(1.05, 1.35, s), mix(0.75, 0.5, s), 0.1);
+      put(camera, 42, 0.0016 * power, time);
+      return;
+    case 'proud':
+      fly(seen, mix(1.2, 2.3, s), mix(0.7, 0.25, s), mix(-0.12, 0.2, s));
+      LOOK.addScaledVector(seen.nose, -long * mix(0.3, 0.05, s));
+      put(camera, 42, 0.0018 * power, time);
+      return;
+    case 'push':
+      fly(seen, mix(2.6, 3.7, s), mix(-0.45, 0.75, s), mix(0.12, 0.28, s));
+      put(camera, 42);
+      return;
+    case 'coast':
+      fly(seen, mix(3.4, 2.6, s), mix(0.9, 0.3, s), mix(0.35, 0.2, s));
+      put(camera, 42);
+      return;
+    case 'relight':
+      fly(seen, mix(2, 2.5, s), mix(-0.7, -0.4, s), 0.14);
+      put(camera, 42);
+      return;
+    case 'stop':
+    case 'dry':
+      // From behind, where the fire is, until there is none.
+      fly(seen, mix(2.1, 1.9, s), mix(-0.85, -0.6, s), mix(0.02, 0.12, s));
+      put(camera, 42);
+      return;
+    case 'orbit':
+      // It leaves the upper half to the word.
+      fly(seen, mix(2.6, 3.7, s), mix(-0.1, 0.3, s), mix(0.2, 0.27, s));
+      LOOK.y += long * mix(0.45, 0.6, s);
+      put(camera, 44);
+      return;
+    case 'stray':
+      fly(seen, mix(2.2, 3.4, s), mix(-0.4, 0.2, s), 0.2);
+      put(camera, 42);
+      return;
+    case 'release': {
+      // First both of them, then more and more the one that flies on alone.
+      const r = Math.max(long, seen.cargoLong * 3) * mix(1.25, 1.1, s);
+      LOOK.copy(middle).lerp(seen.cargo, mix(0.35, 0.8, s));
+      around(HERE.copy(LOOK), r, mix(0.5, 0.95, s), mix(0.12, 0.2, s));
+      put(camera, 40);
+      return;
+    }
+    case 'round':
+      around(seen.cargo, seen.cargoLong * mix(4.4, 6, s), mix(0.95, -0.4, s), mix(0.24, 0.3, s));
+      put(camera, 42);
+      return;
+    case 'sunrise':
+      // It looks along the way, where the light comes from.
+      around(
+        seen.cargo,
+        seen.cargoLong * mix(5.4, 6.4, s),
+        -Math.PI / 2 + mix(0.3, 0.12, s),
+        mix(0.12, 0.06, s),
+      );
+      LOOK.x += seen.cargoLong * 6;
+      LOOK.y -= seen.cargoLong * mix(1.5, 1, s);
+      LOOK.z += seen.cargoLong * mix(3.4, 2.6, s);
+      put(camera, 40);
+      return;
+    case 'glow':
+      fly(seen, mix(2.6, 3.4, s), mix(0.6, 0.35, s), 0.18);
+      put(camera, 42, 0.004 * share, time);
+      return;
+    case 'why':
+      // Close to the place that decided, and slowly.
+      around(seen.joint, seen.whole * mix(0.5, 0.42, s), mix(0.45, 0.3, s), 0.1);
+      put(camera, 40);
       return;
     case 'chute':
       LOOK.copy(at).y += 1.3;
@@ -178,7 +297,12 @@ export function aimAt(key: BeatKey, camera: PerspectiveCamera, seen: Seen): void
       else {
         // Beside it and turned to its side, so that the lean is plain to see.
         LOOK.copy(middle);
-        const r = Math.max(long, 4) * (left > 0 ? 3.6 : 2.7) + left * 40 * Math.sqrt(big);
+        // Of a long one the lower part counts, because that is where it breaks.
+        const near = big > 2 && left <= 0;
+        if (near) LOOK.addScaledVector(seen.nose, -long * 0.22);
+        const r =
+          Math.max(long, 4) * (left > 0 ? (big > 2 ? 5.5 : 3.6) : near ? 1.35 : 2.7) +
+          left * 40 * Math.sqrt(big);
         EYE.set(LOOK.x + r * 0.22, Math.max(foot.y - 1, LOOK.y - r * 0.24), LOOK.z + r);
       }
       put(camera, 44, 0.008 * (left > 0 ? Math.exp(-left * 3) : 0), time);
