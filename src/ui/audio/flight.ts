@@ -39,9 +39,10 @@ export function createFlightSound(stage: LandStage) {
           if (passes(at, t)) {
             // From the land it comes late and deep, high up there is hardly any air to carry it.
             const far = !slow && at > 8.5 && at < 40;
-            shot(slow ? 'blast-slow' : far ? 'blast-far' : 'blast', { gain: 0.35 + 0.65 * loud });
+            const name = slow ? 'blast-slow' : far ? 'blast-far' : 'blast';
+            shot(name, { gain: (0.35 + 0.65 * loud) * (far ? 1.6 : slow ? 0.85 : 1) });
             duck('bang', slow ? 3 : 5);
-            if (!slow) shot('gasp', { after: 0.9, gain: 0.8 });
+            if (!slow) shot('gasp', { after: 1.1, gain: 0.5 });
           }
       }
       const power = (at: number) =>
