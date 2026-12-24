@@ -1,5 +1,6 @@
 import { BUILDINGS, LEVEL_NEEDS, PERKS } from '../../data/company/buildings.ts';
-import { levelLocked } from '../../game/company/land.ts';
+import { levelLocked, officeRoom } from '../../game/company/land.ts';
+import { headcount } from '../../game/company/people.ts';
 import type { Building, BuildingKind, Company, Level } from '../../game/company/state.ts';
 import { levelText as text } from '../../text/levels.ts';
 import { kg, percent } from '../format.ts';
@@ -162,6 +163,9 @@ export function growthOf(company: Company, building: Building): Growth | null {
     ready: works === null && locked === null && short === 0,
   };
 }
+
+/** Whether every desk is taken, so that nobody can be hired. */
+export const noDesk = (company: Company): boolean => headcount(company) >= officeRoom(company);
 
 /** The best building of a kind, which is the one that other screens speak of. */
 export const bestOf = (company: Company, kind: BuildingKind): Building | undefined =>

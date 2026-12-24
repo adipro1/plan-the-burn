@@ -65,27 +65,22 @@ export function JourneyMark({ company }: { company: Company }) {
   );
 }
 
-/** On the card that tells of a success: it was a goal, too. Its patch flies into the label afterwards. */
+/**
+ * On the card that tells of a success: it was a goal, too. Its patch flies into the label when the
+ * card is closed with `sendOff`. A screen that only covers the card for a while sends nothing off.
+ */
 export function GoalReached({ company, goal }: { company: Company; goal: ChapterGoal }) {
-  const box = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
-    const element = box.current;
     const { told } = useCarry.getState();
     useCarry.setState({ goal, from: null, told: told.includes(goal) ? told : [...told, goal] });
     return () => {
-      const { left, top, width } = element?.getBoundingClientRect() ?? {
-        left: 0,
-        top: 0,
-        width: 0,
-      };
-      if (width > 0) useCarry.setState({ from: { left, top, size: width } });
-      else drop();
+      if (useCarry.getState().from === null) drop();
     };
   }, [goal]);
   return (
     <div className="goal-reached">
       <JourneyCloth />
-      <span ref={box}>
+      <span className="goal-patch">
         <JourneyPatch name={goal} />
       </span>
       <p>

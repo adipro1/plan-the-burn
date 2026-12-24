@@ -277,13 +277,19 @@ export function Build({ stage, contract }: { stage: LandStage; contract: Contrac
             problem={problem.problem}
             hint={hint}
             first={company.drafts?.[String(contract.id)] === undefined}
-            more={told !== null && !told.parts && told.help !== null}
+            more={
+              told !== null &&
+              !told.parts &&
+              told.help !== null &&
+              problem.problem in playText.hints
+            }
             onAsk={() => {
               play('tap');
               setAsked({
                 standing,
                 help: told?.help ?? idea(company, needs, draft),
-                parts: told !== null,
+                // Something that is missing has no side to begin with, so he names it at once.
+                parts: told !== null || !(problem.problem in playText.hints),
               });
             }}
           />
@@ -315,7 +321,7 @@ export function Build({ stage, contract }: { stage: LandStage; contract: Contrac
 
 /** Where the trouble comes from, in one sentence. Whoever wants to think goes on from here. */
 const sideOf = (help: ReturnType<typeof idea>, problem: string): string =>
-  help === null ? adviceText.none : (playText.hints[problem] ?? playText.hints['missing'] ?? '');
+  help === null ? adviceText.none : (playText.hints[problem] ?? hintOf(help, problem));
 
 /** Toni's idea in one sentence. The parts that he means light up in the tray as well. */
 function hintOf(help: ReturnType<typeof idea>, problem: string): string {

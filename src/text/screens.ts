@@ -80,6 +80,11 @@ export const researchText = {
   others: 'More ideas',
   known: 'Your team knows this',
   hire: 'Find scientists',
+  /** The card that tells of a finished project. */
+  done: 'Your scientists are done',
+  found: (name: string) => `${name} researched`,
+  newJobs: (n: number) => (n === 1 ? 'Opens a new kind of job' : 'Opens new kinds of jobs'),
+  share: (known: number, needed: number) => `${String(known)} of ${String(needed)}`,
 } as const;
 
 export const moneyText = {

@@ -10,8 +10,9 @@ import { agencyText, buildingText, stepText } from '../../text/agency.ts';
 import { levelText as text } from '../../text/levels.ts';
 import { MainButton, SideButton } from '../MainButton.tsx';
 import { Sign } from '../workshop/pieces.tsx';
+import { sendOff } from './carry.ts';
 import { play } from './effects.ts';
-import { winsOfLevel } from './growth.ts';
+import { noDesk, winsOfLevel } from './growth.ts';
 import { GoalReached } from './JourneyMark.tsx';
 import { BuildingPicture } from './Standing.tsx';
 import { useCompany } from './parts.tsx';
@@ -22,12 +23,16 @@ const FILLS = 900;
 /** The builders are done: the building as it was and as it is now, and what it is good for. */
 export function Finished({
   notice,
-  onClose,
+  onClose: closeCard,
 }: {
   notice: Notice;
   /** `goOn`: the player has nothing to do with it now. */
   onClose: (goOn: boolean) => void;
 }) {
+  const onClose = (goOn: boolean) => {
+    sendOff();
+    closeCard(goOn);
+  };
   const company = useCompany();
   const kind = String(notice.values['building']) as BuildingKind;
   const level = Math.min(3, Math.max(1, Number(notice.values['level'] ?? 1))) as Level;
@@ -112,7 +117,10 @@ export function useOf(
           go: () => open('research'),
         };
       if (people(company, 'research') === 0 || why.includes('too-few-scientists'))
-        return { name: text.use.scientists, go: () => open('people') };
+        return {
+          name: noDesk(company) ? text.use.desks : text.use.scientists,
+          go: () => open('people'),
+        };
       return null;
     }
     case 'office':

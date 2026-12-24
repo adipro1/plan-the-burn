@@ -319,7 +319,7 @@ export const agencyText = {
     none: 'Nothing right now. A new job comes every few weeks.',
     pay: (now: string, later: string) => `${now} now, ${later} when it works`,
     each: (now: string, later: string) => `${now} now, ${later} for each satellite that works`,
-    days: (days: number) => `${String(days)} days`,
+    days: (days: number) => `Due in ${String(days)} days`,
     for: (name: string, client: string) =>
       `${name} for ${client.charAt(0).toLowerCase()}${client.slice(1)}`,
     due: (name: string, days: number) =>
@@ -342,7 +342,11 @@ export const agencyText = {
   },
   people: {
     desks: (used: number, room: number) => `${String(used)} of ${String(room)} desks taken`,
-    full: 'Every desk is taken. A bigger office makes room for more.',
+    full: 'Every desk is taken',
+    /** For Toni, when somebody is needed and nobody would have a place to sit. */
+    crowded: { about: 'But every desk is taken.', button: 'Make room for them' },
+    office: 'Build an office',
+    enlarge: (price: string) => `Enlarge the office for ${price}`,
     choose: 'Who should lead?',
     nobody: 'Nobody is looking for this job today. Ask again in a few weeks.',
     does: {

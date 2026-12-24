@@ -13,12 +13,14 @@ import {
 import type { Company } from '../../game/company/state.ts';
 import { doIt, open } from '../../state/agencyStore.ts';
 import { agencyText, missionText, technologyText } from '../../text/agency.ts';
+import { levelText } from '../../text/levels.ts';
 import { researchText as words } from '../../text/screens.ts';
 import { missionOfReport } from '../../game/company/records.ts';
 import { pay, percent } from '../format.ts';
 import { MainButton } from '../MainButton.tsx';
 import { Sign } from '../workshop/pieces.tsx';
 import { Patch, patchOf } from './Patch.tsx';
+import { noDesk } from './growth.ts';
 import { LevelTag } from './Standing.tsx';
 import { Heading, Sheet, Small, useCompany } from './parts.tsx';
 
@@ -57,7 +59,9 @@ export function ResearchSheet({ pictures }: { pictures: ReadonlyMap<string, stri
             </p>
             {lonely && (
               <div className="mt-2">
-                <MainButton onClick={() => open('people')}>{words.hire}</MainButton>
+                <MainButton onClick={() => open('people')}>
+                  {noDesk(company) ? levelText.use.desks : words.hire}
+                </MainButton>
               </div>
             )}
           </div>
