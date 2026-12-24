@@ -12,7 +12,7 @@ export type ChapterGoal =
   | 'station';
 
 /** Goals whose way is not built yet. Everybody sees them, and nobody is sent there. */
-export const STILL_TO_COME: readonly ChapterGoal[] = ['own-orbit', 'station'];
+export const STILL_TO_COME: readonly ChapterGoal[] = [];
 
 export interface ChapterInfo {
   readonly number: Chapter;

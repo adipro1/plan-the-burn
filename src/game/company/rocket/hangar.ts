@@ -3,19 +3,21 @@ import type { Chapter } from '../../../data/company/technologies.ts';
 import type { RocketEnd, RocketFailure } from '../../../sim/rocketAscent.ts';
 import type { Company, TestStrength } from '../state.ts';
 import type { RocketPlan } from './design.ts';
+import type { HomeChoice, HomeEnd, HomePlan } from './home.ts';
+import type { MeetChoice, MeetEnd, MeetPlan } from './meet.ts';
 import type { EngineLessons, RocketFault, RocketRisk } from './faults.ts';
 import type { StandResult } from './stand.ts';
 
 /** A rocket that is being built, stands ready, or is on its way to the pad. */
 export interface BuiltRocket {
   readonly id: number;
-  readonly name: string;
+  name: string;
   readonly plan: RocketPlan;
-  readonly goal: RocketGoalKey;
+  goal: RocketGoalKey;
   /** kg */
-  readonly payload: number;
+  payload: number;
   /** Key in the list of rocket jobs, or null for a test flight. */
-  readonly job: string | null;
+  job: string | null;
   stage: 'building' | 'ready' | 'firing' | 'rolling' | 'pad';
   /** Day on which the present stage ends, where that is known. */
   until: number | null;
@@ -28,6 +30,25 @@ export interface BuiltRocket {
   firings?: EngineFiring[];
   /** The player has not closed the card of its last firing yet. */
   unread?: true;
+  /** The player's own satellite on board, by its number. `payload` counts it. */
+  craft?: number;
+  /** Strangers who could ride along. They are asked when the building of a rocket for orbit begins. */
+  offers?: SeatOffer[];
+  /** Strangers who have paid. `payload` counts them. */
+  seats?: SeatOffer[];
+  /** What the rocket was called before a passenger gave it a new name. */
+  before?: string;
+  /** Share of the shaking and vacuum faults that the large test centre has found. */
+  checked?: number;
+}
+
+/** A stranger with a small satellite. The list of strangers and their texts know the key. */
+export interface SeatOffer {
+  readonly key: string;
+  /** kg */
+  readonly mass: number;
+  /** M. It is paid at once, and paid back if the rocket does not get there. */
+  readonly pay: number;
 }
 
 /** One firing on the stand, with what the player has to know about it. */
@@ -64,9 +85,35 @@ export interface RocketReport {
   readonly success: boolean;
   /** Higher than any own rocket before. */
   readonly record: boolean;
+  /** M that came with this flight. What a client had paid before is in `advance`. */
   readonly pay: number;
   readonly cost: number;
+  readonly advance?: number;
+  /** The player's own satellite that was on board. Its own report is in the list of the agency. */
+  readonly craft?: number;
+  /** The strangers that were on board. */
+  readonly seats?: readonly SeatOffer[];
+  /** M that they got back after a loss. */
+  readonly refund?: number;
+  /** No room was left: a small triumph. */
+  readonly full?: true;
+  /** What the player does after the climb. Until its `end` is known, the job is not over. */
+  readonly phase?: RocketPhase;
 }
+
+export type RocketPhase =
+  | {
+      readonly kind: 'home';
+      readonly plan: HomePlan;
+      readonly choices: readonly HomeChoice[];
+      readonly end: HomeEnd | null;
+    }
+  | {
+      readonly kind: 'meet';
+      readonly plan: MeetPlan;
+      readonly choices: readonly MeetChoice[];
+      readonly end: MeetEnd | null;
+    };
 
 export interface Hangar {
   /** The rocket on the drawing board, so that nothing is lost when the workshop is closed. */
@@ -85,6 +132,10 @@ export interface Hangar {
   orbits: number;
   /** Rocket jobs that have been done, by key. */
   jobs: Record<string, number>;
+  /** M that clients have already paid for a job that is not done yet, by key. */
+  paid?: Record<string, number>;
+  /** Day on which a stranger rode along, by key. */
+  rode?: Record<string, number>;
   /** The flight whose card the player has not closed yet. Older saves know none. */
   unread?: number;
 }

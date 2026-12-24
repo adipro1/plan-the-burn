@@ -15,9 +15,10 @@ import { earnSkips } from './skips.ts';
 import { controlRoom, levelOf } from './land.ts';
 import { checkMoney, relieve } from './money.ts';
 import { learn } from './people.ts';
-import { chapterOf } from './rocket/hangar.ts';
+import { chapterOf, hangarOf } from './rocket/hangar.ts';
+import { unload } from './rocket/seats.ts';
 import { checkGoals } from './records.ts';
-import { useData as shareData } from './research.ts';
+import { knows, useData as shareData } from './research.ts';
 import { cents } from './shop.ts';
 import type { Company, Craft, Design, FlightPlan, FlightReport, Outcome } from './state.ts';
 import { callMayor } from './tax.ts';
@@ -27,8 +28,14 @@ import { findCraft, nameOf, readyDay } from './workshop.ts';
 export const LAUNCH_PRICE = 0.8;
 /** What the same place costs from chapter 2 on. It is the reason to build a rocket. */
 export const LATER_LAUNCH_PRICE = 1;
+/** And once the agency has reached orbit alone. The other company calls it the price for rivals. */
+export const RIVAL_LAUNCH_PRICE = 1.5;
 export const launchPrice = (company: Company): number =>
-  chapterOf(company) > 1 ? LATER_LAUNCH_PRICE : LAUNCH_PRICE;
+  chapterOf(company) < 2
+    ? LAUNCH_PRICE
+    : hangarOf(company).orbits > 0
+      ? RIVAL_LAUNCH_PRICE
+      : LATER_LAUNCH_PRICE;
 /** M for one flight directed from a rented control room. */
 export const RENTED_CONTROL = 0.2;
 /** Share of the craft's cost that insurance takes, and the share it pays back after a loss. */
@@ -43,6 +50,13 @@ const PARTIAL_INCOME = 0.5;
 const LOST_DATA = 0.4;
 /** Everybody heard that nobody in mission control said a word. */
 export const SILENCE_FAME = -0.05;
+
+/** What technologies of chapter 2 do for satellites that the player keeps, as factors. */
+export const BETTER_SATELLITES = [
+  { knows: 'relay-satellites', income: 1.25, life: 1 },
+  { knows: 'sun-tracking-panels', income: 1.25, life: 1 },
+  { knows: 'long-life-parts', income: 1, life: 1.5 },
+] as const;
 
 /** Everybody also heard when nobody had tested what was lost. */
 export const UNTESTED_FAME = -0.1;
@@ -112,6 +126,8 @@ export function launch(craftId: number, { insured }: { readonly insured: boolean
     if (lent === null) return 'not-enough-money';
     borrow(company, craft.contract, lent);
 
+    // Plan B: it leaves the own rocket that it was meant for.
+    unload(company, craft.id);
     book(company, 'launch', -offer.launch);
     book(company, 'operations', -offer.control);
     book(company, 'insurance', -insurance);
@@ -134,10 +150,39 @@ export const flightHandlers: Handlers = {
   },
 };
 
+/**
+ * The end of a satellite that flew on the player's own rocket. Its hidden faults and its troubles in
+ * space are the usual ones, and the crew answers them alone, because the player looks after the
+ * rocket. If the rocket does not get there, nothing about the satellite matters any more.
+ */
+export function landOwn(company: Company, craftId: number, arrived: boolean): void {
+  const craft = findCraft(company, craftId);
+  if (!craft) return;
+  const plan = arrived ? planFlight(company, craft, true) : { ...NOTHING_HAPPENED };
+  land(company, craft, plan, null, arrived ? 'arrived' : 'rocket-lost');
+}
+const NOTHING_HAPPENED: FlightPlan = {
+  fault: null,
+  trouble: null,
+  options: [],
+  dice: 0,
+  choice: null,
+};
+
 /** Everything that follows from the result of a flight. */
-function land(company: Company, craft: Craft, plan: FlightPlan, choice: string | null): void {
+function land(
+  company: Company,
+  craft: Craft,
+  plan: FlightPlan,
+  choice: string | null,
+  own?: 'arrived' | 'rocket-lost',
+): void {
   const answer = choice ?? crewChoice(plan);
-  const { outcome, ending, fault, cause: broken, saved, money } = endOf(plan, answer);
+  const end = endOf(plan, answer);
+  const { fault, cause: broken, saved, money } = end;
+  const lost = own === 'rocket-lost';
+  const outcome: Outcome = lost ? 'lost' : end.outcome;
+  const ending = lost ? 'silence' : end.ending;
   const mission = company.contracts.find((one) => one.id === craft.contract)?.mission;
   const design = findDesign(company, craft.design);
   craft.stage = 'gone';
@@ -157,7 +202,8 @@ function land(company: Company, craft: Craft, plan: FlightPlan, choice: string |
   // Overtime is paid even with the last money, so that no answer is ever closed.
   if (money > 0) book(company, 'operations', -Math.min(money, Math.max(0, company.money)));
   if (plan.trouble !== null && answer === IDLE) addFame(company, SILENCE_FAME);
-  const untested = outcome === 'lost' && craft.tests.length === 0 && company.reports.length > 0;
+  const untested =
+    outcome === 'lost' && !lost && craft.tests.length === 0 && company.reports.length > 0;
   if (untested) addFame(company, UNTESTED_FAME);
   if (owns(company, 'lookout')) book(company, 'extras', EFFECTS.lookout.tickets);
   learn(company, outcome);
@@ -179,6 +225,7 @@ function land(company: Company, craft: Craft, plan: FlightPlan, choice: string |
     ...(broken !== null && { cause: broken }),
     ...(saved && { saved }),
     ...(plan.trouble !== null && choice === null && { alone: true }),
+    ...(own && { own }),
     ...(craft.leg !== undefined && { leg: craft.leg }),
     ...(done && { last: true }),
     ...(mission !== undefined && { mission }),
@@ -205,6 +252,10 @@ function proveDesign(company: Company, flown: Design): void {
 function addSatellite(company: Company, design: Design, mission: string, outcome: Outcome): void {
   const { ownIncome, lifeDays } = findMission(mission);
   if (ownIncome === null) return;
+  // What the lab learned in chapter 2 makes every later satellite better.
+  const better = BETTER_SATELLITES.filter(({ knows: one }) => knows(company, one));
+  const gain = better.reduce((product, { income }) => product * income, 1);
+  const life = better.reduce((product, one) => product * one.life, 1);
   // Better instruments and antennas send data that sells for more.
   const quality = Object.values(design.parts).reduce(
     (product, key) => product * (PARTS[key]?.earns ?? 1),
@@ -214,7 +265,7 @@ function addSatellite(company: Company, design: Design, mission: string, outcome
     id: newId(company),
     mission,
     design: design.id,
-    income: cents(ownIncome * quality * (outcome === 'partial' ? PARTIAL_INCOME : 1)),
-    until: company.day + lifeDays,
+    income: cents(ownIncome * quality * gain * (outcome === 'partial' ? PARTIAL_INCOME : 1)),
+    until: company.day + Math.round(lifeDays * life),
   });
 }

@@ -218,6 +218,8 @@ export interface FlightReport {
   readonly cause?: string;
   /** Something was really wrong, and the answer saved the flight. */
   readonly saved?: boolean;
+  /** It flew on the player's own rocket: the rocket brought it there, or was lost with it. */
+  readonly own?: 'arrived' | 'rocket-lost';
   /** Nobody asked the player: the crew gave the answer. */
   readonly alone?: true;
   /** Which satellite of a job that needs several this was, and whether it was the one missing. */

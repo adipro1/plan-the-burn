@@ -1,13 +1,16 @@
 import { act } from '../game/company/engine.ts';
 import { nextFlight, play } from '../game/company/company.ts';
 import {
+  answerPhase,
   fireEngines,
   launchRocket,
   readFiring,
   readReport,
   rollOut,
 } from '../game/company/rocket/agency.ts';
-import type { BuiltRocket } from '../game/company/rocket/hangar.ts';
+import type { BuiltRocket, RocketReport } from '../game/company/rocket/hangar.ts';
+import type { HomeChoice } from '../game/company/rocket/home.ts';
+import type { MeetChoice } from '../game/company/rocket/meet.ts';
 import type { Company, TestStrength } from '../game/company/state.ts';
 import { save, useAgency } from './agencyStore.ts';
 import { useLand } from './landStore.ts';
@@ -151,8 +154,34 @@ export function launchOwn(): boolean {
 export function endOwnFilm(): void {
   const { own } = useAgency.getState();
   if (own?.step !== 'film') return;
-  useAgency.setState({ company: own.after, own: { ...own, step: 'result' } });
+  const { phase } = own.report;
+  const step = phase && phase.end === null ? phase.kind : 'result';
+  useAgency.setState({ company: own.after, own: { ...own, step } });
   save();
+}
+
+/**
+ * The player's answer on the way home or beside another craft. It is saved before anybody sees what
+ * comes of it. The scene goes on with the report that is returned: its phase knows the next choices,
+ * and with the last answer the end.
+ */
+export function answerOwn(choice: HomeChoice | MeetChoice): RocketReport | null {
+  const { own, company } = useAgency.getState();
+  if (!company || (own?.step !== 'home' && own?.step !== 'meet')) return null;
+  const answered = act(company, answerPhase(choice));
+  const report = answered.ok && answered.company.hangar?.reports.at(-1);
+  if (!answered.ok || !report) return null;
+  useAgency.setState({ company: answered.company, own: { ...own, report } });
+  save();
+  return report;
+}
+
+/** The scene after the climb is over, and its card comes. */
+export function endOwnPhase(): void {
+  const { own } = useAgency.getState();
+  if (own?.step !== 'home' && own?.step !== 'meet') return;
+  if (!own.report.phase?.end) return;
+  useAgency.setState({ own: { ...own, step: 'result' } });
 }
 
 /** The player has read the card. */
@@ -160,6 +189,13 @@ export function closeOwnResult(): void {
   const { own, company } = useAgency.getState();
   if (own?.step !== 'result') return;
   const read = company && act(company, readReport());
-  useAgency.setState({ own: null, ...(read?.ok && { company: read.company }) });
+  // A satellite of the player's own was on board, and its card comes next.
+  const { craft } = own.report;
+  const result = company?.reports.findLast((one) => one.craft === craft) ?? null;
+  useAgency.setState({
+    own: null,
+    ...(craft !== undefined && { result }),
+    ...(read?.ok && { company: read.company }),
+  });
   save();
 }

@@ -144,7 +144,8 @@ export function satelliteStep(company: Company): SatelliteStep | null {
   const dayOf = ({ contract }: Craft) =>
     company.contracts.find(({ id }) => id === contract)?.deadline ?? Infinity;
   const [ready] = company.crafts
-    .filter(({ stage }) => stage === 'ready')
+    // What is meant for the own rocket is not sent with the rented one.
+    .filter(({ id, stage }) => stage === 'ready' && hangarOf(company).rocket?.craft !== id)
     .toSorted((a, b) => Math.min(dayOf(a), 1e9) - Math.min(dayOf(b), 1e9));
   if (ready) return { kind: 'finish', craft: ready.id };
   const [job] = openJobs(company);

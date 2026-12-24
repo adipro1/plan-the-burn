@@ -1,12 +1,23 @@
 import {
+  FIRST_ORBIT,
+  HIGHEST_OWN_SATELLITE,
   PADS,
+  ROCKET_ADVANCE,
+  ROCKET_AGAIN,
+  ROCKET_CHECK,
+  ROCKET_GOALS,
   ROCKET_JOBS,
+  ROCKET_PARTIAL,
   ROCKET_WORK,
+  SHARED_RIDE,
   SPACE,
   STAND,
   TEST_PAYLOAD,
 } from '../../../data/company/rockets.ts';
-import type { RocketGoalKey } from '../../../data/company/rockets.ts';
+import type { RocketGoalKey, RocketJobInfo } from '../../../data/company/rockets.ts';
+import { ROCKET_FAULTS } from '../../../data/company/rockets.ts';
+import { SEATS } from '../../../data/company/seats.ts';
+import { findMission } from '../../../data/company/missions.ts';
 import type { RocketFlight } from '../../../sim/rocketAscent.ts';
 import { flyRocket } from '../../../sim/rocketAscent.ts';
 import { planLean } from '../../../sim/rocketSearch.ts';
@@ -14,17 +25,26 @@ import { chaptersOf } from '../chapters.ts';
 import { book, newId, roll, schedule, tell, tenth } from '../engine.ts';
 import type { Change, Handlers } from '../engine.ts';
 import { hallLimit, levelOf } from '../land.ts';
+import { restOf } from '../contracts.ts';
+import { findDesign, massOf } from '../design.ts';
+import { addFame } from '../fame.ts';
+import { landOwn } from '../flight.ts';
 import { checkMoney, relieve } from '../money.ts';
 import { careful, strength } from '../people.ts';
 import { checkGoals, famousRockets } from '../records.ts';
 import { knows } from '../research.ts';
-import type { Company, TestStrength } from '../state.ts';
+import type { Company, Craft, TestStrength } from '../state.ts';
 import { bodyOf, checkRocket, goalOf, priceOfRocket } from './design.ts';
 import type { RocketMeans, RocketPlan, RocketProblem } from './design.ts';
 import { rocketChance, rocketRisks, showFaults, throwFaults } from './faults.ts';
 import type { RocketExperience } from './faults.ts';
 import { chapterOf, hangarOf } from './hangar.ts';
-import type { BuiltRocket, Hangar, RocketReport } from './hangar.ts';
+import type { BuiltRocket, Hangar, RocketPhase, RocketReport } from './hangar.ts';
+import { endHome, homeChoices, planHome } from './home.ts';
+import type { HomeChoice } from './home.ts';
+import { endMeet, meetChoices, planMeet } from './meet.ts';
+import type { MeetChoice } from './meet.ts';
+import { askStrangers, isFull } from './seats.ts';
 import { fire, learnFrom, standOffer } from './stand.ts';
 import type { StandOffer } from './stand.ts';
 
@@ -76,22 +96,110 @@ export interface RocketTask {
   /** km, or 0 if every height is a success. */
   readonly height: number;
   readonly payload: number;
+  /** M for this flight in all. A part of it may have been paid when the building began. */
   readonly pay: number;
 }
-export function taskOf(company: Company, job: string | null): RocketTask {
-  const info = job === null ? undefined : ROCKET_JOBS[job];
-  if (job === null || !info) return { goal: 'height', height: 0, payload: TEST_PAYLOAD, pay: 0 };
-  const { goal, height, payload, pay, again } = info;
-  return { goal, height, payload, pay: (hangarOf(company).jobs[job] ?? 0) > 0 ? again : pay };
-}
 
-/** The jobs that somebody would give the agency now. */
-export const rocketJobs = (company: Company): string[] =>
+/** The job of a rocket that carries a satellite of the player's own, in place of a rented seat. */
+export const craftJob = (craft: number): string => `craft-${String(craft)}`;
+/** The satellite that such a job is about, or null. */
+export const craftOfJob = (job: string | null): number | null =>
+  job?.startsWith('craft-') ? Number(job.slice('craft-'.length)) : null;
+
+const missionOf = (company: Company, craft: Craft): string | undefined =>
+  company.contracts.find(({ id, stage }) => id === craft.contract && stage === 'signed')?.mission;
+
+/** Satellites that can ride on an own rocket: they are being made or ready, and somebody waits for them. */
+export const craftsToCarry = (company: Company): Craft[] =>
   chapterOf(company) < 2
     ? []
-    : Object.keys(ROCKET_JOBS).filter(
-        (key) => hangarOf(company).reports.length >= (ROCKET_JOBS[key]?.after ?? Infinity),
-      );
+    : company.crafts.filter((craft) => {
+        const mission = missionOf(company, craft);
+        return (
+          ['parts', 'assembly', 'testing', 'ready'].includes(craft.stage) &&
+          mission !== undefined &&
+          findMission(mission).altitude <= HIGHEST_OWN_SATELLITE
+        );
+      });
+
+/** kg of a satellite with its fuel and what its client brings along. */
+function massOfCraft(company: Company, craft: Craft): number {
+  const mission = company.contracts.find(({ id }) => id === craft.contract)?.mission;
+  const design = findDesign(company, craft.design);
+  if (!design) return 0;
+  return Math.ceil(massOf(design, mission === undefined ? undefined : findMission(mission).cargo));
+}
+export function taskOf(company: Company, job: string | null): RocketTask {
+  const craft = company.crafts.find(({ id }) => id === craftOfJob(job));
+  if (craft) {
+    const contract = company.contracts.find(({ id }) => id === craft.contract);
+    const pay = contract?.stage === 'signed' ? tenth(restOf(company, contract)) : 0;
+    return { goal: 'high', height: 0, payload: massOfCraft(company, craft), pay };
+  }
+  const info = job === null ? undefined : ROCKET_JOBS[job];
+  if (job === null || !info) return { goal: 'height', height: 0, payload: TEST_PAYLOAD, pay: 0 };
+  const { goal, height, payload } = info;
+  return { goal, height, payload, pay: payOfJob(company, job, info) };
+}
+
+const doneOf = (company: Company, job: string): number => hangarOf(company).jobs[job] ?? 0;
+
+/** The first flights of a job pay in full. Whoever asks for the same later pays less every time. */
+function payOfJob(company: Company, job: string, { pay, again, flights }: RocketJobInfo): number {
+  const repeats = doneOf(company, job) - flights;
+  if (repeats < 0) return pay;
+  // Weather balloons are cheap enough already.
+  const worth = again > 2 ? Math.max(ROCKET_AGAIN.least, ROCKET_AGAIN.each ** repeats) : 1;
+  return tenth(again * worth);
+}
+
+/** Whether a job has been done as often as its first client wanted. */
+export const jobDone = (company: Company, job: string): boolean =>
+  job === FIRST_ORBIT
+    ? hangarOf(company).orbits > 0
+    : doneOf(company, job) >= (ROCKET_JOBS[job]?.flights ?? Infinity);
+
+/** What the client of a rocket job needs from the agency, for the list of jobs. */
+export interface RocketJobState {
+  readonly key: string;
+  /** `open` can be flown now, `locked` waits for technologies. Later ones are not in the list. */
+  readonly state: 'open' | 'locked';
+  /** Technologies that are missing. */
+  readonly missing: readonly string[];
+  /** Good flights so far, and until it is done. */
+  readonly done: number;
+  readonly flights: number;
+  /** It was done before, and somebody else wants the same. */
+  readonly again: boolean;
+}
+
+/** Everything that somebody would give the agency now, and what it does not know enough for yet. */
+export function rocketJobBoard(company: Company): RocketJobState[] {
+  if (chapterOf(company) < 2) return [];
+  return Object.entries(ROCKET_JOBS).flatMap(([key, info]) => {
+    const again = jobDone(company, key);
+    if (hangarOf(company).reports.length < info.flown) return [];
+    if (!info.after.every((before) => jobDone(company, before))) return [];
+    if (again && info.again === 0 && key !== SHARED_RIDE) return [];
+    const missing = info.needs.filter((technology) => !knows(company, technology));
+    const done = doneOf(company, key);
+    const state = missing.length > 0 ? 'locked' : 'open';
+    return [{ key, state, missing, done, flights: info.flights, again }];
+  });
+}
+
+/** The jobs that the agency could fly now. */
+export const rocketJobs = (company: Company): string[] =>
+  rocketJobBoard(company).flatMap(({ key, state }) => (state === 'open' ? [key] : []));
+
+/** Whether a rocket can be built for this now: a job, an own satellite, or a test flight. */
+export function canFlyFor(company: Company, job: string | null): boolean {
+  const craft = craftOfJob(job);
+  if (craft !== null) return craftsToCarry(company).some(({ id }) => id === craft);
+  return job === null || rocketJobs(company).includes(job);
+}
+
+const cents = (amount: number) => Math.round(amount * 100) / 100;
 
 /** The first flight of all is quiet: nothing breaks by chance. A wrong design still fails. */
 const isFirst = (company: Company): boolean => hangarOf(company).reports.length === 0;
@@ -107,10 +215,42 @@ export function designChance(
 ): readonly [low: number, high: number] {
   const { goal, payload, height } = taskOf(company, job);
   if (flightOf(plan, payload, goal).flight.highest < height) return [0, 0];
-  return rocketChance(plan, payload, goal, risksOf(company, plan));
+  const checked = checkOf(company);
+  return rocketChance(plan, payload, goal, risksOf(company, plan), ({ test }) =>
+    test === 'firing' ? 0 : checked,
+  );
 }
 
-export function buildingDays(company: Company, plan: RocketPlan): number {
+/** Share of the shaking and vacuum faults that the agency finds while it builds. */
+const checkOf = (company: Company): number => (levelOf(company, 'tests') >= 3 ? ROCKET_CHECK : 0);
+
+/** What the building of a rocket for a job costs, M. */
+export interface RocketBill {
+  readonly rocket: number;
+  /** What the crew builds besides it: a capsule, a tug, a station. */
+  readonly gear: number;
+  readonly total: number;
+  /** What the client pays when the building begins. After a loss nobody pays that again. */
+  readonly advance: number;
+}
+export function billOf(company: Company, plan: RocketPlan, job: string | null): RocketBill {
+  const rocket = priceOfRocket(plan).total;
+  const gear = (job !== null && ROCKET_JOBS[job]?.gear?.price) || 0;
+  const paid = job !== null && hangarOf(company).paid?.[job] !== undefined;
+  const advance = gear > 0 && !paid ? tenth(taskOf(company, job).pay * ROCKET_ADVANCE) : 0;
+  return { rocket, gear, total: cents(rocket + gear), advance };
+}
+
+/** Days until the rocket is finished, with everything that the crew builds beside it for the job. */
+export function buildingDays(
+  company: Company,
+  plan: RocketPlan,
+  job: string | null = null,
+): number {
+  const gear = (job !== null && ROCKET_JOBS[job]?.gear?.days) || 0;
+  return Math.max(gear, daysOfRocket(company, plan));
+}
+function daysOfRocket(company: Company, plan: RocketPlan): number {
   const engines = plan.stages.reduce((sum, { count }) => sum + count, 0);
   const { base, stage, engine, least } = ROCKET_WORK;
   const work = base + stage * plan.stages.length + engine * engines;
@@ -140,16 +280,19 @@ export function buildRocket(name: string, plan: RocketPlan, job: string | null):
     if (chapterOf(company) < 2) return 'chapter-not-open';
     const hangar = open(company);
     if (hangar.rocket) return 'rocket-in-hall';
-    if (job !== null && !rocketJobs(company).includes(job)) return 'no-such-job';
+    if (openPhase(company)) return 'rocket-still-flying';
+    if (!canFlyFor(company, job)) return 'no-such-job';
     if (levelOf(company, 'hall') === 0) return 'needs-hall';
     const [problem] = problemsOf(company, plan, job);
     if (problem) return `rocket-${problem.problem}`;
-    const price = priceOfRocket(plan).total;
-    if (company.money < price) return 'not-enough-money';
+    const { total, advance } = billOf(company, plan, job);
+    if (company.money + advance < total) return 'not-enough-money';
     const { goal, payload } = taskOf(company, job);
-    const until = company.day + buildingDays(company, plan);
+    const until = company.day + buildingDays(company, plan, job);
     const id = newId(company);
-    hangar.rocket = {
+    const craft = craftOfJob(job);
+    const checked = checkOf(company);
+    const rocket: BuiltRocket = {
       id,
       name: name.trim(),
       plan,
@@ -160,20 +303,37 @@ export function buildRocket(name: string, plan: RocketPlan, job: string | null):
       until,
       risks: risksOf(company, plan),
       faults: [],
-      cost: price,
+      cost: total,
+      ...(craft !== null && { craft }),
+      ...(checked > 0 && { checked }),
     };
+    hangar.rocket = rocket;
     hangar.draft = { name: name.trim(), plan, job };
-    book(company, 'rockets', -price);
+    if (advance > 0 && job !== null) {
+      hangar.paid = { ...hangar.paid, [job]: advance };
+      book(company, 'contract', advance);
+    }
+    book(company, 'rockets', -total);
+    // Nobody books a seat with somebody who has never been in orbit.
+    if (ROCKET_GOALS[goal].kind === 'orbit' && goal !== 'transfer' && hangar.orbits > 0)
+      rocket.offers = askStrangers(company);
     schedule(company, until, 'rocket-built', id);
     return null;
   };
 }
+
+/** The satellite on board of the rocket in the hall or on the pad. */
+const craftOn = (company: Company, rocket: BuiltRocket | null): Craft | undefined =>
+  company.crafts.find(({ id }) => id === rocket?.craft);
 
 /** Brings the finished rocket to the pad. */
 export const rollOut = (): Change => (company) => {
   const { rocket } = open(company);
   if (rocket?.stage !== 'ready') return 'rocket-not-ready';
   if (levelOf(company, 'pad') === 0) return 'rocket-no-pad';
+  const craft = craftOn(company, rocket);
+  if (craft && craft.stage !== 'ready') return 'rocket-waits-for-satellite';
+  if (craft) craft.stage = 'waiting';
   rocket.stage = 'rolling';
   rocket.until = company.day + ROCKET_WORK.roll;
   schedule(company, rocket.until, 'rocket-on-pad', rocket.id);
@@ -244,7 +404,7 @@ export const readFiring = (): Change => (company) => {
 
 /** What the player can expect of the finished rocket, with all that its firings have shown. */
 export function chanceOfRocket(
-  { plan, payload, goal, job, risks, firings = [] }: BuiltRocket,
+  { plan, payload, goal, job, risks, firings = [], checked = 0 }: BuiltRocket,
   /** One more firing that the player thinks about. */
   more?: TestStrength,
 ): readonly [low: number, high: number] {
@@ -253,7 +413,7 @@ export function chanceOfRocket(
   const all = [...firings.map(({ how }) => how), ...(more ? [more] : [])];
   const missed = all.reduce((left, how) => left * (1 - STAND.finds[how]), 1);
   return rocketChance(plan, payload, goal, risks, ({ test, stage }) =>
-    test === 'firing' && stage === 0 ? 1 - missed : 0,
+    test !== 'firing' ? checked : stage === 0 ? 1 - missed : 0,
   );
 }
 
@@ -283,8 +443,12 @@ export const launchRocket = (): Change => (company) => {
   const flight = flyRocket(body, goalOf(goal), lean, { failures });
   const task = taskOf(company, job);
   const success = flight.delivered && flight.highest >= task.height;
-  const pay = success ? tenth(task.pay) : 0;
   const crew = crewPrice(company);
+  const { seats = [], craft: craftId } = rocket;
+  const craft = craftOn(company, rocket);
+  const info = job === null ? undefined : ROCKET_JOBS[job];
+  const full = success && seats.length > 1 && isFull(rocket);
+  const refund = success ? 0 : cents(seats.reduce((sum, { pay }) => sum + pay, 0));
   const report: RocketReport = {
     id,
     day: company.day,
@@ -299,8 +463,13 @@ export const launchRocket = (): Change => (company) => {
     highest: flight.highest,
     success,
     record: flight.highest > hangar.highest,
-    pay,
+    pay: 0,
     cost: rocket.cost + crew,
+    ...(craftId !== undefined && { craft: craftId }),
+    ...(seats.length > 0 && { seats }),
+    ...(refund > 0 && { refund }),
+    ...(full && { full }),
+    ...(success && info?.then && { phase: planPhase(company, info) }),
   };
   hangar.rocket = null;
   hangar.reports = [...hangar.reports, report];
@@ -311,24 +480,101 @@ export const launchRocket = (): Change => (company) => {
     const known = hangar.engines[engine] ?? { fired: 0, exploded: 0, flown: 0 };
     hangar.engines[engine] = { ...known, flown: known.flown + 1 };
   }
-  if (success) {
-    hangar.flown[keyOf(plan)] = (hangar.flown[keyOf(plan)] ?? 0) + 1;
-    if (job !== null) hangar.jobs[job] = (hangar.jobs[job] ?? 0) + 1;
-  }
+  if (success) hangar.flown[keyOf(plan)] = (hangar.flown[keyOf(plan)] ?? 0) + 1;
   book(company, 'rockets', -crew);
-  book(company, 'contract', pay);
-  relieve(company);
+  book(company, 'contract', -refund);
+  if (!success) for (const _ of seats) addFame(company, SEATS.lost);
+  if (full) addFame(company, SEATS.full);
+  // With a capsule or another craft to meet, the job is not over yet.
+  if (success && !report.phase) payJob(company, 1);
+  if (craft) landOwn(company, craft.id, success);
   checkGoals(company);
   const famous = famousRockets(company);
   const { length } = hangar.reports;
   hangar.reports = hangar.reports.filter(
     (one, i) => i >= length - KEPT_REPORTS || famous.includes(one),
   );
+  checkMoney(company);
   return null;
 };
 
+/** The last flight has done its job, or a part of it. Its client pays what is still open. */
+function payJob(company: Company, share: number): void {
+  const hangar = open(company);
+  const report = hangar.reports.at(-1);
+  // The client of a satellite pays for the satellite.
+  if (!report || report.job === null || craftOfJob(report.job) !== null) return;
+  const { job } = report;
+  const advance = hangar.paid?.[job] ?? 0;
+  const pay = tenth(Math.max(0, taskOf(company, job).pay * share - advance));
+  hangar.jobs[job] = (hangar.jobs[job] ?? 0) + 1;
+  if (hangar.paid) delete hangar.paid[job];
+  hangar.reports[hangar.reports.length - 1] = {
+    ...report,
+    pay,
+    ...(advance > 0 && { advance }),
+  };
+  book(company, 'contract', pay);
+  relieve(company);
+}
+
+/** All dice for what comes after the climb. The player's answers are added one by one. */
+function planPhase(company: Company, { then, meeting }: RocketJobInfo): RocketPhase {
+  const dice = () => roll(company);
+  if (then === 'home' || !meeting)
+    return { kind: 'home', plan: planHome(dice), choices: [], end: null };
+  // Everybody gets better at finding another craft with each time.
+  const met = Object.entries(hangarOf(company).jobs).reduce(
+    (sum, [key, times]) => sum + (ROCKET_JOBS[key]?.then === 'meet' ? times : 0),
+    0,
+  );
+  return { kind: 'meet', plan: planMeet(meeting, dice, met), choices: [], end: null };
+}
+
+/** The flight that waits for the player's next answer, or null. */
+export function openPhase(company: Company): RocketReport | null {
+  const last = hangarOf(company).reports.at(-1);
+  return last?.phase && last.phase.end === null ? last : null;
+}
+
+/**
+ * One answer of the player on the way home or beside another craft. It counts at once and for good.
+ * With the last one the flight is over, and the client pays.
+ */
+export const answerPhase =
+  (choice: HomeChoice | MeetChoice): Change =>
+  (company) => {
+    const report = openPhase(company);
+    if (!report?.phase) return 'nothing-to-answer';
+    const phase = answered(report.phase, choice);
+    if (!phase) return 'no-such-answer';
+    const { reports } = open(company);
+    const outcome = phase.end?.outcome;
+    reports[reports.length - 1] = { ...report, phase, success: outcome !== 'lost' };
+    if (outcome === undefined) return null;
+    if (outcome !== 'lost') payJob(company, outcome === 'partial' ? ROCKET_PARTIAL : 1);
+    checkGoals(company);
+    return null;
+  };
+
+/** The phase after an answer, or null if nobody has offered that one. */
+function answered(phase: RocketPhase, choice: HomeChoice | MeetChoice): RocketPhase | null {
+  const same = (one: unknown) => JSON.stringify(one) === JSON.stringify(choice);
+  if (phase.kind === 'home') {
+    const taken = homeChoices(phase.plan).find(same);
+    if (taken === undefined) return null;
+    return { ...phase, choices: [taken], end: endHome(phase.plan, taken) };
+  }
+  const taken = meetChoices(phase.plan, phase.choices).find(same);
+  if (taken === undefined) return null;
+  const choices = [...phase.choices, taken];
+  const over = meetChoices(phase.plan, choices).length === 0;
+  return { ...phase, choices, end: over ? endMeet(phase.plan, choices) : null };
+}
+
 /** The player has read what came of the last flight. */
 export const readReport = (): Change => (company) => {
+  if (openPhase(company)) return 'rocket-still-flying';
   delete open(company).unread;
   return null;
 };
@@ -368,6 +614,13 @@ export const rocketHandlers: Handlers = {
     rocket.stage = 'ready';
     rocket.until = null;
     rocket.faults = throwFaults(rocket.risks, () => roll(company));
+    const { checked } = rocket;
+    if (checked)
+      rocket.faults = rocket.faults.map((fault) =>
+        ROCKET_FAULTS[fault.kind]?.test !== 'firing' && roll(company) < checked
+          ? { ...fault, found: true }
+          : fault,
+      );
     tell(company, 'rocket-built', { name: rocket.name }, true);
   },
   'rocket-fired'(company, id) {
