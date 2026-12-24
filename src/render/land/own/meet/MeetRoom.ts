@@ -242,8 +242,8 @@ export class MeetRoom implements Room {
     );
   }
 
-  /** Builds the two craft and draws everything once out of sight, so that nothing stutters later. */
-  static async load(
+  /** Builds the two craft while something else is shown, and lets the chip prepare its programs. */
+  static async make(
     gl: WebGLRenderer,
     screen: Screen,
     space: Space,
@@ -290,13 +290,20 @@ export class MeetRoom implements Room {
     room.#scene.environment = spaceMirror(gl, space.noise);
     room.#warm(gl);
     screen.begin(gl, true);
-    await gl.compileAsync(room.#scene, room.camera);
+    const programs = gl.compileAsync(room.#scene, room.camera);
+    gl.setRenderTarget(null);
+    await programs;
+    return room;
+  }
+
+  /** Draws everything once behind the dark, so that nothing stutters later. */
+  rehearse(gl: WebGLRenderer, screen: Screen): void {
+    this.#warm(gl);
     screen.begin(gl, true);
     gl.shadowMap.needsUpdate = true;
-    gl.render(room.#scene, room.camera);
+    gl.render(this.#scene, this.camera);
     gl.setRenderTarget(null);
-    room.#rest();
-    return room;
+    this.#rest();
   }
 
   /** Shows everything at once that can ever be seen. */
@@ -339,6 +346,10 @@ export class MeetRoom implements Room {
   /** Who wants to know what happens. Nobody again without anything. */
   listen(tells: Partial<Listener> = {}): void {
     this.#tells = tells;
+    // Whoever listens late still hears where the film is.
+    const { section } = this.now;
+    if (section !== '' && section !== 'ask') tells.onSection?.(section);
+    if (this.#asked === this.#index && this.#waits) tells.onAsk?.();
   }
   /** So many pixels at the lower edge lie under a card. The picture moves up. */
   cover(pixels: number): void {

@@ -254,7 +254,6 @@ export const meetText = {
   lights: 'Both lights are green',
   picture: 'The first picture. Nobody has seen this one before.',
   blurred: 'A little blurred. Still nobody has seen it before.',
-  opening: 'We are nearly there',
   /** What is painted on the things that float around. */
   painted: {
     stage: 'RapidSpace',

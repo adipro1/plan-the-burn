@@ -10,7 +10,7 @@ import {
 } from '../game/company/rocket/agency.ts';
 import type { BuiltRocket, RocketReport } from '../game/company/rocket/hangar.ts';
 import type { HomeChoice } from '../game/company/rocket/home.ts';
-import type { MeetChoice } from '../game/company/rocket/meet.ts';
+import { type MeetChoice, flyMeet } from '../game/company/rocket/meet.ts';
 import type { Company, TestStrength } from '../game/company/state.ts';
 import { save, useAgency } from './agencyStore.ts';
 import { useLand } from './landStore.ts';
@@ -176,12 +176,22 @@ export function answerOwn(choice: HomeChoice | MeetChoice): RocketReport | null 
   return report;
 }
 
-/** The scene after the climb is over, and its card comes. */
+/**
+ * The scene after the climb is over, and its card comes. If the scene could not be shown at all, the
+ * crew does what it would do without a word from the player.
+ */
 export function endOwnPhase(): void {
+  for (let i = 0; i < 30 && useAgency.getState().own?.report.phase?.end === null; i++) {
+    const choice = crewsChoice(useAgency.getState().own?.report.phase);
+    if (choice === null || !answerOwn(choice)) return;
+  }
   const { own } = useAgency.getState();
   if (own?.step !== 'home' && own?.step !== 'meet') return;
-  if (!own.report.phase?.end) return;
   useAgency.setState({ own: { ...own, step: 'result' } });
+}
+function crewsChoice(phase: RocketReport['phase']): HomeChoice | MeetChoice | null {
+  if (phase?.kind === 'home') return phase.choice.way ? { line: 'wait' } : { way: 'middle' };
+  return (phase && flyMeet(phase.plan, phase.choices).next?.crew) ?? null;
 }
 
 /** The player has read the card. */

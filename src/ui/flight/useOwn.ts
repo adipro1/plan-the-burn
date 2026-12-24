@@ -8,6 +8,7 @@ import { liveryOf } from '../../render/rocket/livery.ts';
 import { useAgency } from '../../state/agencyStore.ts';
 import { endFiringFilm, endOwnFilm, endRollOut } from '../../state/ownFlight.ts';
 import { useLand } from '../../state/landStore.ts';
+import { makeNext } from './nextScene.ts';
 
 /** Shows the rocket on its way to the pad and on it, and its film once the player has said go. */
 export function useOwn(stage: LandStage | null, company: Company | null, loaded: boolean): void {
@@ -33,8 +34,9 @@ export function useOwn(stage: LandStage | null, company: Company | null, loaded:
   const mode = useLand((s) => s.mode);
   useEffect(() => {
     const { own, company: before } = useAgency.getState();
-    if (loaded && stage && before && step === 'film' && own)
-      void stage.playOwn(own.report, liveryOf(before));
+    if (!loaded || !stage || !before || step !== 'film' || !own) return;
+    void stage.playOwn(own.report, liveryOf(before));
+    makeNext(stage, own.report);
   }, [stage, loaded, step]);
   useEffect(() => {
     if (mode !== 'done') return;

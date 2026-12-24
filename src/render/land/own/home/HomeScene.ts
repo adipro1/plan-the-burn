@@ -3,6 +3,7 @@ import {
   Group,
   HemisphereLight,
   type Mesh,
+  type Object3D,
   PerspectiveCamera,
   PointLight,
   Scene,
@@ -178,8 +179,11 @@ export class HomeScene implements Room {
     for (const canopy of [this.#main, this.#spare]) canopy.group.visible = false;
   }
 
-  /** Makes everything and draws every view once out of sight, so nothing stutters later. */
-  static async load(
+  /**
+   * Makes everything while something else is shown. The graphics chip gets its programs now, so that
+   * it can prepare them beside its other work.
+   */
+  static async make(
     gl: WebGLRenderer,
     screen: Screen,
     world: World,
@@ -187,7 +191,45 @@ export class HomeScene implements Room {
     livery: Livery,
     words: CabinWords,
   ): Promise<HomeScene> {
-    const scene = new HomeScene(world, launch, await RocketKit.load(), livery, words);
+    const kit = await RocketKit.load();
+    await pause();
+    const scene = new HomeScene(world, launch, kit, livery, words);
+    await pause();
+    const camera = scene.#camera;
+    const front = scene.#front;
+    front.environment = launch.mirror;
+    front.add(scene.#body);
+    const all: Promise<unknown>[] = [];
+    screen.begin(gl, true);
+    all.push(gl.compileAsync(front, camera), gl.compileAsync(scene.#cabin.scene, camera));
+    screen.begin(gl, false);
+    const things = new Group();
+    things.add(...scene.#things);
+    all.push(gl.compileAsync(things, camera, world.scene));
+    gl.setRenderTarget(null);
+    await Promise.all(all);
+    scene.#body.removeFromParent();
+    things.clear();
+    return scene;
+  }
+
+  /** Everything that stands on the land while the film is there. */
+  get #things(): Object3D[] {
+    return [
+      this.#body,
+      this.#puffs.mesh,
+      this.#splash.mesh,
+      this.#main.group,
+      this.#spare.group,
+      this.#seaPlace.group,
+      this.#field.group,
+    ];
+  }
+  #ready = false;
+
+  /** Draws every view once behind the dark, so nothing stutters later. The second time it is known. */
+  async rehearse(gl: WebGLRenderer, screen: Screen): Promise<void> {
+    if (this.#ready) return;
     const plan: HomePlan = {
       craft: 'dummy',
       sign: 'green',
@@ -198,26 +240,29 @@ export class HomeScene implements Room {
       held: 30,
       looks: 'breathes',
     };
+    const seen = new Set<string>();
     for (const [choice, land] of [
       [{ way: 'middle', line: 'cut' }, false],
       [{ way: 'middle', line: 'wait' }, true],
       // Without a shield, for the view that nobody wants to see.
       [{ way: 'steep' }, false],
     ] as const) {
-      scene.#set(choice.way === 'steep' ? { ...plan, shield: 0.4 } : plan, choice, land);
-      for (const { start, lasts } of scene.#film?.beats ?? []) {
+      this.#set(choice.way === 'steep' ? { ...plan, shield: 0.4 } : plan, choice, land);
+      for (const { key, start, lasts } of this.#film?.beats ?? []) {
+        if (seen.has(key)) continue;
+        seen.add(key);
         // The page keeps moving between two of them.
-        await new Promise((resolve) => setTimeout(resolve, 0));
+        await pause();
         // Early enough for the water that jumps up, and late enough for all that comes after it.
         for (const share of [0.45, 0.7]) {
-          scene.#seconds = start + lasts * share;
-          scene.#paint(gl, screen, 16 / 9);
+          this.#seconds = start + lasts * share;
+          this.#paint(gl, screen, 16 / 9);
         }
       }
     }
-    scene.#leave();
-    scene.#seconds = 0;
-    return scene;
+    this.#leave();
+    this.#seconds = 0;
+    this.#ready = true;
   }
 
   /** Begins the film. With calls that were made before, it goes on after the last one. */
@@ -301,16 +346,7 @@ export class HomeScene implements Room {
 
   /** The land gets everything back. */
   #leave(): void {
-    for (const thing of [
-      this.#body,
-      this.#puffs.mesh,
-      this.#splash.mesh,
-      this.#main.group,
-      this.#spare.group,
-      this.#seaPlace.group,
-      this.#field.group,
-    ])
-      thing.removeFromParent();
+    for (const thing of this.#things) thing.removeFromParent();
     this.#world.scene.fog = null;
     this.#world.shadowsNow();
     outdoor.fireColor.value.setRGB(0, 0, 0);
@@ -467,16 +503,7 @@ export class HomeScene implements Room {
     const camera = this.#camera;
     const { fresh, burnt, service } = this.#craft;
     const scene = world.scene;
-    if (this.#body.parent !== scene)
-      scene.add(
-        this.#body,
-        this.#puffs.mesh,
-        this.#splash.mesh,
-        this.#main.group,
-        this.#spare.group,
-        this.#seaPlace.group,
-        this.#field.group,
-      );
+    if (this.#body.parent !== scene) scene.add(...this.#things);
     fresh.visible = service.visible = false;
     burnt.visible = true;
     const dry = key === 'field' || key === 'visit';
@@ -685,6 +712,7 @@ const SPACE: ReadonlySet<HomeBeat> = new Set([
 ]);
 const HIGH: ReadonlySet<HomeBeat> = new Set(['blue', 'bang', 'knife', 'opens', 'stuck']);
 
+const pause = () => new Promise((resolve) => setTimeout(resolve, 0));
 const SOUTH = new Vector3(0, 0, 1);
 /** The sea bends down with the Earth, so its water lies a little lower out there. */
 const SEA_AT = new Vector3(SEA.x, -(SEA.x ** 2 + SEA.z ** 2) / (2 * 6371000), SEA.z);

@@ -7,7 +7,7 @@ import {
   flyMeet,
 } from '../../game/company/rocket/meet.ts';
 import type { LandStage } from '../../render/land/LandStage.ts';
-import { MeetRoom } from '../../render/land/own/meet/MeetRoom.ts';
+import type { MeetRoom } from '../../render/land/own/meet/MeetRoom.ts';
 import { callText, captionOf, meetText as text } from '../../text/meet.ts';
 import { SideButton } from '../MainButton.tsx';
 import { Face } from '../agency/Face.tsx';
@@ -17,6 +17,8 @@ import { duck, shot } from '../audio/engine.ts';
 import { percent } from '../format.ts';
 import { FirstPicture } from './FirstPicture.tsx';
 import { speaker } from './film.ts';
+import { letGoOfMeeting, meetRoom } from './nextScene.ts';
+import { useEscape } from './useEscape.ts';
 import './meet.css';
 
 interface Speaker {
@@ -59,18 +61,17 @@ export default function OwnMeet({
   useEffect(() => {
     if (!meet) return undefined;
     let wanted = true;
-    let made: MeetRoom | null = null;
     stage
-      .furnish((gl, screen) =>
-        MeetRoom.load(gl, screen, stage.space, flyMeet(meet.plan, meet.choices ?? [])),
-      )
-      .then((ready) => {
-        made = ready;
-        if (!wanted) return ready.dispose();
+      .host(async (gl, screen) => {
+        const ready = await meetRoom(stage, { ...meet, choices: meet.choices ?? [], end: null });
+        if (!wanted) return null;
+        ready.rehearse(gl, screen);
         ready.startAfter(meet.choices?.length ?? 0);
-        stage.goToWorkshop(true, ready);
-        setRoom(ready);
-        return undefined;
+        letGoOfMeeting();
+        return ready;
+      })
+      .then((ready) => {
+        if (wanted && ready) setRoom(ready);
       })
       .catch((error: unknown) => {
         // Without its picture the flight still ends as it was calculated.
@@ -79,17 +80,9 @@ export default function OwnMeet({
       });
     return () => {
       wanted = false;
-      stage.goToWorkshop(false);
-      // The last picture may still be fading out.
-      setTimeout(() => made?.dispose(), 1500);
     };
   }, [stage, meet]);
-  if (!meet || !room)
-    return (
-      <div className="meet-opening">
-        <output className="title">{text.opening}</output>
-      </div>
-    );
+  if (!meet || !room) return null;
   return (
     <Meeting
       plan={meet.plan}
@@ -176,6 +169,11 @@ export function Meeting({
     setFlight(next);
     room.fly(next);
   };
+
+  useEscape(() => {
+    if (picture) onDone();
+    else if (!asks) room.skip();
+  });
 
   const caption = captionOf(kind, section, junk, leg);
   const call = asks ? flight.next : null;

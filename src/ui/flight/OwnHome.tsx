@@ -10,7 +10,6 @@ import {
 import type { LandStage } from '../../render/land/LandStage.ts';
 import type { HomeScene } from '../../render/land/own/home/HomeScene.ts';
 import type { HomeBeat } from '../../render/land/own/home/schedule.ts';
-import { liveryOf } from '../../render/rocket/livery.ts';
 import { useAgency } from '../../state/agencyStore.ts';
 import { agencyText } from '../../text/agency.ts';
 import { homeText as text } from '../../text/home.ts';
@@ -21,6 +20,8 @@ import { createHomeSound } from '../audio/home.ts';
 import { climbed } from '../format.ts';
 import { DummyFace } from './DummyFace.tsx';
 import { speaker } from './film.ts';
+import { homeScene } from './nextScene.ts';
+import { useEscape } from './useEscape.ts';
 import './home.css';
 
 /** Time to decide, s: the first call is made in peace, the second while it falls. */
@@ -31,34 +32,14 @@ const FULL = { push: 12, heat: 7.5e5, speed: 20 } as const;
 /** What this screen needs of a report. */
 interface Flown {
   readonly phase?:
-    | { readonly kind: 'home'; readonly plan: HomePlan; readonly end: HomeEnd | null }
+    | {
+        readonly kind: 'home';
+        readonly plan: HomePlan;
+        /** What the player has said so far. */
+        readonly choice?: HomeChoice;
+        readonly end: HomeEnd | null;
+      }
     | { readonly kind: 'meet' };
-}
-
-/** The scene is made once and used again for the next capsule. */
-let made: Promise<HomeScene> | null = null;
-function loadScene(stage: LandStage): Promise<HomeScene> {
-  made ??= Promise.all([
-    import('../../render/land/own/home/HomeScene.ts'),
-    document.fonts.load("800 76px 'Archivo'"),
-  ])
-    .then(([{ HomeScene }]) =>
-      stage.furnish((gl, screen) =>
-        HomeScene.load(
-          gl,
-          screen,
-          stage.world,
-          stage.launch,
-          liveryOf(useAgency.getState().company ?? { name: '' }),
-          { name: text.name, note: text.note },
-        ),
-      ),
-    )
-    .catch((error: unknown) => {
-      made = null;
-      throw error;
-    });
-  return made;
 }
 
 /**
@@ -76,9 +57,10 @@ export function OwnHome({
   onAnswer: (choice: HomeChoice) => void;
   onDone: () => void;
 }) {
-  const { phase } = report;
+  // Its answers come back with the report, and they do not begin the film again.
+  const [phase] = useState(report.phase);
   const plan = phase?.kind === 'home' ? phase.plan : null;
-  const before = phase?.kind === 'home' ? (phase.end?.choice ?? {}) : {};
+  const before = phase?.kind === 'home' ? (phase.choice ?? phase.end?.choice ?? {}) : {};
   const [scene, setScene] = useState<HomeScene | null>(null);
   const [choice, setChoice] = useState<HomeChoice>(before);
   const [question, setQuestion] = useState<HomeQuestion | null>(null);
@@ -97,16 +79,22 @@ export function OwnHome({
     if (!plan) return undefined;
     const sound = createHomeSound();
     let timer = 0;
-    loadScene(stage)
-      .then((film) => {
-        if (gone) return;
+    stage
+      .host(async (gl, screen) => {
+        const film = await homeScene(stage);
+        await film.rehearse(gl, screen);
+        if (gone) return null;
         film.onAsk = () => ask(film);
         film.onEnd = () => {
           sound.quiet(1.2);
           end();
         };
         begin(film);
-        stage.host(film, () => setScene(film));
+        return film;
+      })
+      .then((film) => {
+        if (!film || gone) return;
+        setScene(film);
         timer = window.setInterval(() => {
           if (film.on) sound.follow(film.now, film.film?.lands ?? Infinity);
         }, 60);
@@ -121,8 +109,11 @@ export function OwnHome({
       clearInterval(timer);
       sound.quiet(0.4);
     };
-    // The film belongs to one report. Its answers do not begin it again.
   }, [stage, plan]);
+
+  useEscape(() => {
+    if (!question) scene?.skip();
+  });
 
   if (!plan || !scene) return null;
   const answer = (more: HomeChoice) => {
