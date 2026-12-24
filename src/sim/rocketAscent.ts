@@ -241,7 +241,7 @@ export function flyRocket(
   /** Up along a long path first, and round at its highest point. */
   const lifts = again && goal.perigee > PARKING + 20;
   /** Round and low first, and then one long push that throws it far out. */
-  const throws = again && !lifts && goal.apogee > goal.perigee + 1000;
+  const throws = again && !lifts && goal.apogee > goal.perigee + 5000;
   const twice = lifts || throws;
   const aimAltitude = lifts ? PARKING : goal.perigee;
   const aimApogee = throws ? goal.perigee : goal.apogee;
@@ -450,7 +450,8 @@ export function flyRocket(
     event('cutoff');
     if (burn === 'first') {
       const restarts = (stages[stage]?.restarts ?? 0) > 0;
-      if (!restarts) left[stage] = 0;
+      // What is left in a stage that cannot start again only counts if nothing more is to be done.
+      if (!restarts && twice) left[stage] = 0;
       const ready = reserve(stage, mass);
       const { perigee, apogee } = path();
       const off = Math.max(0, Math.abs(perigee - aimAltitude) - 5) * 4;

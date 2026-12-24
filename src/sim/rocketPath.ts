@@ -67,7 +67,7 @@ export function rocketAt(
     altitude: Math.hypot(x, y) - EARTH.radius,
     speed: Math.hypot(vx + y * rate, vy - x * rate),
     orbitalSpeed: Math.hypot(vx, vy),
-    downrange: (((up - rate * now) % full) + full) % full,
+    downrange: ((((up - rate * now + 0.1) % full) + full) % full) - 0.1,
     // The same direction counted the short way round, whatever turns it has made.
     lean: ((((nose - up + Math.PI) % full) + full) % full) - Math.PI,
   };
