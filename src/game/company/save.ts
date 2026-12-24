@@ -75,7 +75,8 @@ function isHangar(value: unknown): boolean {
       (holds(rocket) &&
         isRecord(rocket) &&
         Array.isArray(rocket['faults']) &&
-        Array.isArray(rocket['risks']))) &&
+        Array.isArray(rocket['risks']) &&
+        (rocket['firings'] === undefined || Array.isArray(rocket['firings'])))) &&
     Array.isArray(reports) &&
     reports.every(holds) &&
     [engines, flown, jobs].every(isRecord) &&

@@ -3,6 +3,7 @@ import {
   ROCKET_JOBS,
   ROCKET_WORK,
   SPACE,
+  STAND,
   TEST_PAYLOAD,
 } from '../../../data/company/rockets.ts';
 import type { RocketGoalKey } from '../../../data/company/rockets.ts';
@@ -13,17 +14,19 @@ import { chaptersOf } from '../chapters.ts';
 import { book, newId, roll, schedule, tell, tenth } from '../engine.ts';
 import type { Change, Handlers } from '../engine.ts';
 import { hallLimit, levelOf } from '../land.ts';
-import { relieve } from '../money.ts';
+import { checkMoney, relieve } from '../money.ts';
 import { careful, strength } from '../people.ts';
 import { checkGoals, famousRockets } from '../records.ts';
 import { knows } from '../research.ts';
-import type { Company } from '../state.ts';
+import type { Company, TestStrength } from '../state.ts';
 import { bodyOf, checkRocket, goalOf, priceOfRocket } from './design.ts';
 import type { RocketMeans, RocketPlan, RocketProblem } from './design.ts';
 import { rocketChance, rocketRisks, showFaults, throwFaults } from './faults.ts';
 import type { RocketExperience } from './faults.ts';
 import { chapterOf, hangarOf } from './hangar.ts';
-import type { Hangar, RocketReport } from './hangar.ts';
+import type { BuiltRocket, Hangar, RocketReport } from './hangar.ts';
+import { fire, learnFrom, standOffer } from './stand.ts';
+import type { StandOffer } from './stand.ts';
 
 /** Joins the rockets with the money, the calendar and the people of the agency. */
 
@@ -177,6 +180,74 @@ export const rollOut = (): Change => (company) => {
   return null;
 };
 
+/** More than two firings teach nothing new about one rocket. */
+const MOST_FIRINGS = 2;
+
+/**
+ * Why the engines of the finished rocket cannot be fired now, or null. The stand comes with the
+ * launch pad. The first rocket of all needs none, because nothing breaks in it by chance.
+ */
+export function standClosed(company: Company): string | null {
+  const { rocket } = hangarOf(company);
+  if (levelOf(company, 'pad') === 0) return 'no-stand';
+  if (isFirst(company)) return 'first-flight';
+  if (rocket?.stage !== 'ready') return 'rocket-not-ready';
+  return (rocket.firings?.length ?? 0) >= MOST_FIRINGS ? 'fired-enough' : null;
+}
+
+/** What it costs to fire all engines of the first stage together, or null while that is closed. */
+export function firingOffer(company: Company): StandOffer | null {
+  const { rocket } = hangarOf(company);
+  return rocket && standClosed(company) === null
+    ? standOffer(rocket.plan, { stage: 0, how: 'normal' })
+    : null;
+}
+
+/**
+ * Fires the engines on the stand. All dice are thrown here. What is found is mended, and an engine
+ * that blew up is replaced: that takes more days and money, but the rocket is still there.
+ */
+export function fireEngines(how: TestStrength): Change {
+  return (company) => {
+    const closed = standClosed(company);
+    if (closed) return closed;
+    const hangar = open(company);
+    const { rocket } = hangar;
+    const offer = firingOffer(company);
+    if (!rocket || !offer) return 'rocket-not-ready';
+    if (company.money < offer.price) return 'not-enough-money';
+    const fired = fire(rocket.plan, rocket.faults, { stage: 0, how }, () => roll(company));
+    if (!fired) return 'rocket-not-ready';
+    const { end, at, found, broke, price, days } = fired.result;
+    rocket.faults = fired.faults;
+    const firing = { how, end, at, found: found.map(({ kind }) => kind), broke, price, days };
+    rocket.firings = [...(rocket.firings ?? []), firing];
+    rocket.cost += price;
+    const engine = rocket.plan.stages[0]?.engine;
+    if (engine !== undefined)
+      hangar.engines[engine] = learnFrom(hangar.engines[engine], fired.result);
+    rocket.stage = 'firing';
+    rocket.until = company.day + days;
+    book(company, 'rockets', -price);
+    checkMoney(company);
+    schedule(company, rocket.until, 'rocket-fired', rocket.id);
+    return null;
+  };
+}
+
+/** What the player can expect of the finished rocket, with all that its firings have shown. */
+export function chanceOfRocket(
+  { plan, payload, goal, risks, firings = [] }: BuiltRocket,
+  /** One more firing that the player thinks about. */
+  more?: TestStrength,
+): readonly [low: number, high: number] {
+  const all = [...firings.map(({ how }) => how), ...(more ? [more] : [])];
+  const missed = all.reduce((left, how) => left * (1 - STAND.finds[how]), 1);
+  return rocketChance(plan, payload, goal, risks, ({ test, stage }) =>
+    test === 'firing' && stage === 0 ? 1 - missed : 0,
+  );
+}
+
 /** What the people at the pad cost for one launch, M. */
 export const crewPrice = (company: Company): number => {
   const level = levelOf(company, 'pad');
@@ -289,6 +360,13 @@ export const rocketHandlers: Handlers = {
     rocket.until = null;
     rocket.faults = throwFaults(rocket.risks, () => roll(company));
     tell(company, 'rocket-built', { name: rocket.name }, true);
+  },
+  'rocket-fired'(company, id) {
+    const { rocket } = open(company);
+    if (rocket?.id !== id) return;
+    rocket.stage = 'ready';
+    rocket.until = null;
+    tell(company, 'rocket-fired', { name: rocket.name }, true);
   },
   'rocket-on-pad'(company, id) {
     const { rocket } = open(company);

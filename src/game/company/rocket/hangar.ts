@@ -1,9 +1,10 @@
 import type { RocketGoalKey } from '../../../data/company/rockets.ts';
 import type { Chapter } from '../../../data/company/technologies.ts';
 import type { RocketEnd, RocketFailure } from '../../../sim/rocketAscent.ts';
-import type { Company } from '../state.ts';
+import type { Company, TestStrength } from '../state.ts';
 import type { RocketPlan } from './design.ts';
 import type { EngineLessons, RocketFault, RocketRisk } from './faults.ts';
+import type { StandResult } from './stand.ts';
 
 /** A rocket that is being built, stands ready, or is on its way to the pad. */
 export interface BuiltRocket {
@@ -15,7 +16,7 @@ export interface BuiltRocket {
   readonly payload: number;
   /** Key in the list of rocket jobs, or null for a test flight. */
   readonly job: string | null;
-  stage: 'building' | 'ready' | 'rolling' | 'pad';
+  stage: 'building' | 'ready' | 'firing' | 'rolling' | 'pad';
   /** Day on which the present stage ends, where that is known. */
   until: number | null;
   risks: RocketRisk[];
@@ -23,6 +24,23 @@ export interface BuiltRocket {
   faults: RocketFault[];
   /** M so far. */
   cost: number;
+  /** Its engines were fired on the stand. Older saves have none. */
+  firings?: EngineFiring[];
+}
+
+/** One firing on the stand, with what the player has to know about it. */
+export interface EngineFiring {
+  readonly how: TestStrength;
+  readonly end: StandResult['end'];
+  /** Seconds after ignition when it was over. */
+  readonly at: number;
+  /** Keys of the faults that were found and mended. */
+  readonly found: readonly string[];
+  /** Good engines that did not stand the hard firing. */
+  readonly broke: boolean;
+  /** M and days, with the mending after an explosion. */
+  readonly price: number;
+  readonly days: number;
 }
 
 /** One flight of an own rocket, with everything that is needed to fly exactly the same one again. */

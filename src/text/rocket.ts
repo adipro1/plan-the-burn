@@ -237,6 +237,7 @@ export const rocketText = {
   inHall: {
     building: (days: number) => (days === 1 ? 'Ready tomorrow' : `Ready in ${String(days)} days`),
     ready: 'Finished. Bring it to the pad',
+    firing: 'Its engines are on the stand',
     rolling: 'On its way to the pad',
     pad: 'Waits on the pad',
   },

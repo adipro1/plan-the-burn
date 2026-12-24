@@ -8,11 +8,14 @@ import {
   beginRockets,
   buildRocket,
   canBeginRockets,
+  chanceOfRocket,
   designChance,
+  fireEngines,
   flightOfReport,
   launchRocket,
   rocketJobs,
   rollOut,
+  standClosed,
 } from '../../src/game/company/rocket/agency.ts';
 import { hangarOf } from '../../src/game/company/rocket/hangar.ts';
 import { SAMPLES } from '../../src/game/company/rocket/samples.ts';
@@ -112,6 +115,41 @@ describe('own rockets', () => {
     now = play(now, now.day + 10);
     const again = readSave(writeSave({ company: now, seen: 0 }))?.company;
     expect(again && must(again, launchRocket())).toEqual(must(now, launchRocket()));
+  });
+
+  it('can be fired on the stand first, which finds faults and makes the next flight better', () => {
+    const stage = (money = 40) => {
+      const next = must({ ...flyOne(withPad()), money }, buildRocket('Two', space, null));
+      return play(play(next, next.day + 60), next.day + 61);
+    };
+    expect(standClosed(withPad())).toBe('first-flight');
+    let best = 0;
+    let blown = 0;
+    let found = 0;
+    for (let seed = 1; seed <= 60; seed++) {
+      let now = { ...stage(), dice: seed * 7919 };
+      const before = hangarOf(now).rocket;
+      if (!before) throw new Error('no rocket');
+      now = must(now, fireEngines('normal'));
+      const { rocket, engines } = hangarOf(now);
+      const [firing] = rocket?.firings ?? [];
+      if (!rocket || !firing) throw new Error('not fired');
+      expect(rocket.stage).toBe('firing');
+      expect(now.money).toBeCloseTo(stage().money - firing.price, 5);
+      if (firing.end === 'exploded') blown += 1;
+      if (firing.found.length > 0) found += 1;
+      expect(engines['wren']?.fired).toBe(1);
+      const [low] = chanceOfRocket(before);
+      const [after] = chanceOfRocket(rocket);
+      expect(after).toBeGreaterThan(low);
+      expect(chanceOfRocket(before, 'normal')).toEqual(chanceOfRocket(rocket));
+      best = Math.max(best, after - low);
+      now = play(now, now.day + 60);
+      expect(hangarOf(now).rocket?.stage).toBe('ready');
+    }
+    expect(best).toBeGreaterThan(0.05);
+    expect(found).toBeGreaterThan(5);
+    expect(blown).toBeLessThan(25);
   });
 
   it('survive a save, and a broken hangar does not cost the agency', () => {
