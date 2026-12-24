@@ -105,7 +105,9 @@ describe('the wait that a skip can jump over', () => {
       news(3, 'building-ready'),
     ] as const;
     expect([lab, idea].every(canWait)).toBe(true);
-    expect(canWait(news(4, 'tax-letter'))).toBe(false);
+    // Known things never end a skip early. The mayor's letter is told in time, see `waitNow`.
+    expect(['tax-letter', 'tax-paid', 'tax-gift'].every((one) => canWait(news(4, one)))).toBe(true);
+    expect(canWait(news(4, 'deadline-missed'))).toBe(false);
     expect(notWorthTelling([lab, idea, office])).toEqual([1, 3]);
     expect(notWorthTelling([lab, office])).toEqual([1]);
     expect(notWorthTelling([lab])).toEqual([]);

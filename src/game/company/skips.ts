@@ -1,10 +1,11 @@
 import { SKIPS } from '../../data/company/skips.ts';
 import type { Change } from './engine.ts';
 import { isWaiting } from './guide.ts';
-import { benches } from './land.ts';
-import { daysLeft, runningProjects } from './research.ts';
+import { forecast } from './money.ts';
+import { isRunning, researchEnds } from './research.ts';
 import type { Company, Notice } from './state.ts';
-import { assemblyDays } from './workshop.ts';
+import { TAX, taxDay, taxDue } from './tax.ts';
+import { hallPlan } from './workshop.ts';
 
 /** Time skips that the player can use now. */
 export const skipsOf = (company: Company): number => company.skips ?? SKIPS.most;
@@ -29,43 +30,150 @@ export const giveSkips =
     return null;
   };
 
+/** What a wait is about. `making` is the whole way from the order to the finished satellite. */
+export type WaitKind =
+  'making' | 'testing' | 'rocket' | 'research' | 'works' | 'deadline' | 'money' | 'mayor';
+
+/** The next moment that needs the player, as far as anybody can plan it. */
+export interface Wait {
+  readonly kind: WaitKind;
+  /** The satellite that it is about, for `making`, `testing` and `rocket`. */
+  readonly craft?: number;
+  /** For `research`. */
+  readonly technology?: string;
+  /** For `works`: the number of the building. */
+  readonly building?: number;
+  /** For `deadline`: the job that will be late. */
+  readonly contract?: number;
+  readonly until: number;
+  /** `until`, counted from today. */
+  readonly days: number;
+}
+type Planned = Omit<Wait, 'days'> & {
+  /** What the agency is like after it. It changes a copy that has lists of its own. */
+  readonly after: (copy: Company) => void;
+  /** It needs the player, whatever else there is to do. */
+  readonly stops?: true;
+};
+
+const nothing = () => undefined;
+const payMayor = (copy: Company) => void (copy.money -= taxDue(copy));
+
+/** So long before his visit the player hears of the mayor's letter, even in the middle of a skip. */
+const WARNING = 10;
+
+/** Everything that is in the calendar for sure and can end a wait, the next one first. */
+function planned(company: Company): Planned[] {
+  const { day, crafts, buildings, calendar, contracts } = company;
+  const list: Planned[] = [];
+  const hall = hallPlan(company);
+  for (const { id, stage, until } of crafts) {
+    const craft = { craft: id, after: nothing, stops: true } as const;
+    const ready = hall.get(id);
+    if (ready !== undefined) list.push({ ...craft, kind: 'making', until: ready });
+    else if (stage === 'testing' && until !== null) list.push({ ...craft, kind: 'testing', until });
+    else if (stage === 'waiting' && until !== null) list.push({ ...craft, kind: 'rocket', until });
+  }
+  for (const { technology, day: until } of researchEnds(company))
+    list.push({
+      kind: 'research',
+      technology,
+      until,
+      after: (copy) => {
+        copy.technologies = [...copy.technologies, technology];
+        copy.research = copy.research.filter((one) => one.technology !== technology);
+      },
+    });
+  for (const { id, works } of buildings)
+    if (works)
+      list.push({
+        kind: 'works',
+        building: id,
+        until: works.ready,
+        after: (copy) => {
+          copy.buildings = copy.buildings.map((one) =>
+            one.id === id ? { ...one, level: works.level, works: null } : one,
+          );
+        },
+      });
+  // The first time that a job is late, the client asks what should happen now.
+  for (const { type, about, day: until } of calendar)
+    if (type === 'deadline' && until > day) {
+      const job = contracts.find(({ id }) => id === about);
+      if (job?.stage === 'signed' && !job.extended)
+        list.push({ kind: 'deadline', contract: about, until, after: nothing, stops: true });
+    }
+  // The end of a month can empty the bank, or bring what the next step costs.
+  let before = company.money;
+  for (const { day: until, money } of forecast(company)) {
+    const change = money - before;
+    before = money;
+    list.push({ kind: 'money', until, after: (copy) => void (copy.money += change) });
+  }
+  const visit = taxDay(company);
+  if (visit !== null) list.push({ kind: 'mayor', until: visit, after: payMayor });
+  const letter = calendar.find(({ type }) => type === 'tax-letter')?.day;
+  if (letter !== undefined)
+    list.push({
+      kind: 'mayor',
+      until: letter + TAX.notice - WARNING,
+      after: nothing,
+      stops: true,
+    });
+  return list.toSorted((a, b) => a.until - b.until);
+}
+
 /**
- * Days until the wait is over as far as anybody can plan it: the first satellite that comes out of
- * the hall, off the test bench or onto its rocket, else the next building or idea. Only promised
- * dates count, so it never gives away a delay that has not happened yet. Null if nothing is coming
- * or if there is something to do.
+ * What everybody is waiting for, and until when: the first planned thing after which the player has
+ * something to do. If none of them leaves anything to do, it is the next building or idea. Only
+ * promised dates count, so it never gives away a delay that has not happened yet. Null if nothing
+ * is coming, or if there is something to do today.
  */
-export function waitLeft(company: Company): number | null {
+export function waitNow(company: Company): Wait | null {
   if (!isWaiting(company)) return null;
-  const { day, crafts, buildings } = company;
-  const until = (days: readonly number[]) =>
-    days.length === 0 ? null : Math.max(0, Math.min(...days) - day);
-  const busy = crafts.filter(({ stage }) => stage === 'assembly').length;
-  const making = crafts.flatMap((craft) => {
-    if (craft.until === null) return [];
-    if (craft.stage === 'parts')
-      // While every bench is taken, the satellite on it is finished before this one anyway.
-      return busy < benches(company) ? [craft.until + assemblyDays(company, craft)] : [];
-    return ['assembly', 'testing', 'waiting'].includes(craft.stage) ? [craft.until] : [];
+  const list = planned(company);
+  const copy = { ...company };
+  const needed = list.find(({ after, stops }) => {
+    after(copy);
+    return stops || copy.money < 0 || !isWaiting(copy);
   });
-  return (
-    until(making) ??
-    until([
-      ...buildings.flatMap(({ works }) => (works ? [works.ready] : [])),
-      ...runningProjects(company).flatMap(({ technology }) => {
-        const left = daysLeft(company, technology);
-        return left === null ? [] : [day + left];
-      }),
-    ])
-  );
+  const next = needed ?? list.find(({ kind }) => kind === 'works' || kind === 'research');
+  if (!next) return null;
+  const { after: _after, stops: _stops, ...what } = next;
+  return { ...what, days: Math.max(0, next.until - company.day) };
+}
+
+/** Days of the present wait, or null if there is none. */
+export const waitLeft = (company: Company): number | null => waitNow(company)?.days ?? null;
+
+/** Whether the thing that somebody waited for is still to come. */
+export function stillComing(company: Company, wait: Wait): boolean {
+  switch (wait.kind) {
+    case 'making':
+      return company.crafts.some(
+        ({ id, stage }) => id === wait.craft && (stage === 'parts' || stage === 'assembly'),
+      );
+    case 'testing':
+      return company.crafts.some(({ id, stage }) => id === wait.craft && stage === 'testing');
+    case 'rocket':
+      return company.crafts.some(({ id, stage }) => id === wait.craft && stage === 'waiting');
+    case 'research':
+      return wait.technology !== undefined && isRunning(company, wait.technology);
+    case 'works':
+      return company.buildings.some(({ id, works }) => id === wait.building && works !== null);
+    case 'deadline':
+    case 'money':
+    case 'mayor':
+      return company.day < wait.until;
+  }
 }
 
 /** Whether an advertisement can be offered: no skip is left, and there is a long wait to skip. */
 export const adWorth = (company: Company): boolean =>
   skipsOf(company) < 1 && (waitLeft(company) ?? 0) >= SKIPS.worthAd;
 
-/** News that changes nothing for a skip. If it leaves something to do, the wait is over anyway. */
-const NEWS = ['building-ready', 'research-done'];
+/** News that can be told after a skip. If it leaves something to do, the wait is over anyway. */
+const NEWS = ['building-ready', 'research-done', 'tax-letter', 'tax-paid', 'tax-gift'];
 export const canWait = ({ kind }: Notice): boolean => NEWS.includes(kind);
 
 /**
