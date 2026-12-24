@@ -399,6 +399,13 @@
   height: calc(var(--u) * 50);
 }
 
+/* In a low window the ticket needs their room, and shows them large anyway. */
+@media (max-height: 680px) {
+  .journey-treats {
+    display: none;
+  }
+}
+
 /* The ticket for the chosen chapter. */
 .journey-ticket {
   position: absolute;
