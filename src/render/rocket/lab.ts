@@ -229,6 +229,14 @@ if (engines.length) {
   show(model);
 }
 const took = performance.now() - start;
+// A change of one stage only makes that stage anew.
+const change = performance.now();
+if (model) {
+  const design = ROCKETS[what] ?? (ROCKETS['first'] as RocketDesign);
+  const stages = design.stages.map((one, i) => (i ? one : { ...one, length: one.length + 0.5 }));
+  kit.build({ ...design, stages }, detail).dispose();
+}
+const changed = performance.now() - change;
 draw();
 const { triangles, calls } = gl.info.render;
 const sizes: Record<string, number> = {};
@@ -238,7 +246,7 @@ scene.traverse((one) => {
       ((one.geometry.getIndex()?.count ?? 0) / 3) * (one instanceof InstancedMesh ? one.count : 1);
 });
 Object.assign(window, {
-  lab: { took, triangles, calls, height: model?.height, sizes },
+  lab: { took, changed, triangles, calls, height: model?.height, sizes },
 });
 document.body.dataset['ready'] = 'yes';
 

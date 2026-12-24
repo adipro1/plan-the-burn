@@ -258,7 +258,7 @@ export function addTank(s: Shape, d: DecalShape, options: TankOptions): void {
           [r, upper[0]],
           [r, top],
         ],
-        { every: 0.55, from, arc: wide, coat },
+        { every: 0.55, from, arc: wide, coat: (y) => [0, coat(y)[1]] },
       );
       s.lathe(
         'paint',
@@ -348,8 +348,8 @@ export function addTank(s: Shape, d: DecalShape, options: TankOptions): void {
       for (const y of [gap - 0.25, (foot + gap) / 2, foot + 0.2])
         s.box('dull', [0, y, r + 0.03], [0.17, 0.045, 0.12], 0.01);
     });
-  addHatch(s, r, 2.75, foot * 0.5, Math.min(0.32, r * 0.42), Math.min(0.3, foot * 0.6), 'trim');
-  addHatch(s, r, 5.1, foot * 0.5, Math.min(0.2, r * 0.3), Math.min(0.2, foot * 0.45), 'dark');
+  addHatch(s, r, 2.75, foot * 0.64, Math.min(0.32, r * 0.42), Math.min(0.3, foot * 0.46), 'trim');
+  addHatch(s, r, 5.1, foot * 0.64, Math.min(0.2, r * 0.3), Math.min(0.2, foot * 0.4), 'dark');
   addHatch(s, r, 2.05, Math.min(gap - 0.35, foot + 0.55), 0.24, 0.34, 'paint');
   if (level === 0) addFilling(s, r, 5.12, foot + 0.35);
   for (const angle of [1.05, 1.05 + Math.PI])

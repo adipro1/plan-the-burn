@@ -1,10 +1,15 @@
 /** Directions spread evenly over a ball. */
-const RAYS = Array.from({ length: 56 }, (_, i) => {
-  const y = 1 - (2 * (i + 0.5)) / 56;
-  const r = Math.sqrt(1 - y * y);
-  const turn = i * 2.399963;
-  return [Math.cos(turn) * r, y, Math.sin(turn) * r] as const;
-});
+const COUNT = 40;
+const RAYS = Float64Array.from({ length: COUNT }, (_, i) => i).reduce(
+  (rays, i) => {
+    const y = 1 - (2 * (i + 0.5)) / COUNT;
+    const r = Math.sqrt(1 - y * y);
+    const turn = i * 2.399963;
+    rays.set([Math.cos(turn) * r, y, Math.sin(turn) * r], i * 3);
+    return rays;
+  },
+  new Float64Array(COUNT * 3),
+);
 const MOST_CELLS = 1_600_000;
 
 /**
@@ -65,24 +70,26 @@ export function shadeOf(
     const z = (place[i * 3 + 2] ?? 0) + nZ * cell * 1.8;
     let seen = 0;
     let total = 0;
-    for (const [dx, dy, dz] of RAYS) {
+    for (let k = 0; k < COUNT * 3; k += 3) {
+      const dx = RAYS[k] ?? 0;
+      const dy = RAYS[k + 1] ?? 0;
+      const dz = RAYS[k + 2] ?? 0;
       const up = dx * nX + dy * nY + dz * nZ;
       if (up < 0.12) continue;
       total += up;
       let free = 1;
       let far = cell * 0.6;
       while (far < reach) {
-        const [px, py, pz] = [x + dx * far, y + dy * far, z + dz * far];
-        const cx = Math.floor((px - ox) / cell);
-        const cy = Math.floor((py - oy) / cell);
-        const cz = Math.floor((pz - oz) / cell);
+        const cx = Math.floor((x + dx * far - ox) / cell);
+        const cy = Math.floor((y + dy * far - oy) / cell);
+        const cz = Math.floor((z + dz * far - oz) / cell);
         if (cx < 0 || cy < 0 || cz < 0 || cx >= nx || cy >= ny || cz >= nz) break;
         if (full[cx + nx * (cy + ny * cz)]) {
           // Things far away darken less.
           free = 0.55 * (far / reach);
           break;
         }
-        far += Math.max(cell * 0.9, far * 0.12);
+        far += Math.max(cell * 0.95, far * 0.16);
       }
       seen += up * free;
     }

@@ -403,13 +403,14 @@ function small(s: Shape): void {
   actuator(s, [0.1, -0.03, -0.11], [0.035, -0.27, -0.06], 0.017);
   actuator(s, [-0.1, -0.03, -0.11], [-0.035, -0.27, -0.06], 0.017);
   // The pressure sensor's thin line runs along the bell to the ring.
+  const beside = (share: number) => radius(share) * Math.SQRT1_2 + 0.003;
   s.pipe(
     'bright',
     [
-      [0.045, -0.2, 0.045],
-      [0.07, -0.27, 0.06],
-      [0.045, -0.34, 0.055],
-      [radius(0.35) * 0.72 + 0.012, -0.43, radius(0.35) * 0.72 + 0.012],
+      [0.04, -0.2, 0.04],
+      [0.056, -0.25, 0.056],
+      [0.042, -0.32, 0.042],
+      ...[0.2, 0.4, 0.6].map((t): Spot => [beside(t), -0.315 - t * 0.34, beside(t)]),
     ],
     0.0045,
     { sides: 6 },
