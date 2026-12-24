@@ -139,7 +139,7 @@ const RULES: Readonly<Record<MeetKind, Omit<Rules, 'spread'>>> = {
   rescue: { altitude: 550, mass: 400, gas: 2.9, fuel: 60, battery: 31 },
   junk: { altitude: 620, mass: 350, gas: 2.5, fuel: 78, battery: 31 },
   telescope: { altitude: 600, mass: 450, gas: 3.1, fuel: 0, battery: 31 },
-  station: { altitude: 400, mass: 3000, gas: 11, fuel: 0, battery: 45 },
+  station: { altitude: 400, mass: 3000, gas: 11, fuel: 0, battery: 26 },
   dock: { altitude: 400, mass: 400, gas: 2.9, fuel: 0, battery: 31 },
 };
 export const JUNK: Readonly<Record<Junk, { mass: number; tool: Tool; spin: number }>> = {
@@ -249,7 +249,9 @@ class Run {
     this.peeks = peeks;
     this.tool = toolOf(kind, junk);
     this.latch = LATCHES[this.tool];
-    const rules = RULES[kind];
+    const alone = kind === 'telescope' && plan.leg === 1;
+    // The first piece of the telescope has only what it needs to turn and to open its wings.
+    const rules = alone ? { ...RULES[kind], gas: 1.6, battery: 26 } : RULES[kind];
     const spread = (SPREAD[this.tool] * this.latch.offset) / (1 + 0.08 * plan.skill);
     this.rules = { ...rules, spread };
     this.gas = rules.gas;
@@ -665,7 +667,7 @@ class Run {
    */
   #loosen(what: 'wing' | 'cover'): boolean | null {
     const { track } = this;
-    const most = what === 'wing' ? 3.4 : 2.9;
+    const most = what === 'wing' ? 6.4 : 4.2;
     const sticks = 1 + (most - 1) * (this.plan.luck[8] ?? 0.5);
     let least = 1;
     let soft = 1;
@@ -675,8 +677,8 @@ class Run {
       (way === 'warm' ? warmth * 0.42 : warmth);
     this.tries = 0;
     for (;;) {
-      // Nobody tries again what cannot help any more.
-      const can = ways.filter((way) => pushOf(way, soft) > least);
+      // Nobody tries again what cannot help any more. Warmth always helps with the next try.
+      const can = ways.filter((way) => way === 'warm' || pushOf(way, soft) > least);
       const said = this.ask(
         this.tries === 0 ? what : 'loosen',
         this.tries === 0 ? can : [...can, 'leave'],
@@ -691,14 +693,15 @@ class Run {
         track.wait(780);
       } else {
         const spins = said === 'spin';
-        this.use(spins ? 1.35 : 0.5);
+        this.use(spins ? 1.6 : 0.5);
         if (spins) this.turn(9);
         track.wait(spins ? 40 : 12);
       }
       this.section(`try-${said}`);
       const push = pushOf(said, soft);
       if (said === 'warm') soft *= 0.42;
-      this.chance = Math.min(1, Math.max(0, (Math.min(push, most) - least) / (most - least)));
+      const chance = Math.min(1, (Math.min(push, most) - least) / (most - least));
+      this.chance = chance > 0 ? chance : null;
       if (this.#guesses) return null;
       this.tries += 1;
       if (said === 'spin') {

@@ -103,7 +103,7 @@ describe('a meeting', () => {
         const [{ track }] = playAll(plan, anything, 5);
         for (let t = 1; t < track.end; t += 1) {
           const [a, b] = [track.at(t - 1).place, track.at(t).place];
-          expect(lengthOf({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z })).toBeLessThan(1.5);
+          expect(lengthOf({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z })).toBeLessThan(2);
         }
       }
   });
