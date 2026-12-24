@@ -115,7 +115,17 @@ describe('offers', () => {
   });
 
   it('bring every handmade mission to a player who waits', () => {
-    const state = pass(known(5, ALL), 1500);
+    const wise = known(5, ALL);
+    // Some clients have to hear of a few successes first.
+    wise.reports = Array.from({ length: 5 }, (_, i) => ({
+      craft: -1 - i,
+      day: 0,
+      outcome: 'success',
+      fault: null,
+      test: null,
+      pay: 1,
+    }));
+    const state = pass(wise, 4000);
     const seen = new Set(state.notices.map((n) => n.values['mission']));
     for (const mission of MISSIONS.filter((m) => m.type === 'handmade' || m.type === 'milestone'))
       expect(seen).toContain(mission.key);

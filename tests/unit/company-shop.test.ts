@@ -9,9 +9,9 @@ const arrival = (supplier: Supplier) =>
   must(start(), order('small-battery', supplier)).stock[0]?.arrives ?? 0;
 
 describe('suppliers', () => {
-  it('charge a quarter less or half as much again', () => {
+  it('charge a third less or half as much again', () => {
     const normal = priceOf('small-battery', 'standard');
-    expect(priceOf('small-battery', 'budget')).toBeCloseTo(normal * 0.75);
+    expect(priceOf('small-battery', 'budget')).toBeCloseTo(normal * 0.68);
     expect(priceOf('small-battery', 'premium')).toBeCloseTo(normal * 1.5);
   });
 

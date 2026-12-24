@@ -143,6 +143,33 @@ function freshest(company: Company, fitting: readonly string[]): string[] {
   return fitting.filter((key) => seen(key) === least && (key !== last || fitting.length === 1));
 }
 
+const scareOf = (craft: Craft, board: readonly Suspect[]): number =>
+  Math.min(
+    SCARE.most,
+    (SCARE.least + SCARE.each * board.reduce((sum, { weight }) => sum + weight, 0)) *
+      SCARE.tested ** craft.tests.length *
+      (craft.care ?? 1),
+  );
+
+/** Share of all trouble with the rocket, and of all scares, that a sensible crew does not solve. */
+const UNSOLVED = { rocket: 0.3, scare: 0.12 } as const;
+/** What people in mission control, the simulator and passed tests add to a chance on average. */
+const helpFor = (company: Company, craft: Craft): number =>
+  control(company) * HELP.crew +
+  (owns(company, 'simulator') ? EFFECTS.simulator.chance : 0) +
+  (craft.tests.length > 0 ? HELP.test : 0);
+/** Share of the good satellites that trouble on the way still spoils. */
+export function spoiledBy(company: Company, craft: Craft): number {
+  const help = helpFor(company, craft);
+  return (
+    ROCKET_TROUBLE * (UNSOLVED.rocket - help) +
+    scareOf(craft, onBoard(company, craft)) * Math.max(0.03, UNSOLVED.scare - help / 2)
+  );
+}
+/** What the same people add to the share of bad satellites that still work. */
+export const savedMore = (company: Company, craft: Craft): number =>
+  SEEN_COMING * helpFor(company, craft);
+
 /** What goes wrong depends on what is on board, who sold it and what was tested. */
 function pickTrouble(
   company: Company,
@@ -156,11 +183,7 @@ function pickTrouble(
     if (roll(company) >= SEEN_COMING) return null;
     return draw(company, freshest(company, fitting), () => 1) ?? null;
   }
-  const risk = board.reduce((sum, { weight }) => sum + weight, 0);
-  const scare = Math.min(
-    SCARE.most,
-    (SCARE.least + SCARE.each * risk) * SCARE.tested ** craft.tests.length * (craft.care ?? 1),
-  );
+  const scare = scareOf(craft, board);
   const luck = roll(company);
   if (luck < ROCKET_TROUBLE) {
     const rockets = keys.filter((key) => TROUBLES[key]?.from === 'rocket');

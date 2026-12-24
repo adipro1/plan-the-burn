@@ -247,6 +247,7 @@ export const newChanges = {
   'use-earth-camera': 'Use the Earth camera.',
   'use-double-receiver': 'Use the double receiver.',
   'use-reliable-computer': 'Use the reliable computer.',
+  'ask-the-lab': 'The lab has to find something better first.',
   'cheaper-suppliers': 'Order from somebody cheaper, or take something off.',
   'new-parts': 'Order new parts instead of second-hand ones.',
 } as const;
@@ -402,7 +403,14 @@ export const newMoneyKinds = {
 } as const;
 
 /** More for the puzzle after a loss. */
-export const newCaseParts: Readonly<Record<string, string>> = { pump: 'Fuel pump' };
+export const newCaseParts: Readonly<Record<string, string>> = {
+  pump: 'Fuel pump',
+  camera: 'Camera',
+  receiver: 'Receiver',
+  arm: 'Gripper',
+  heater: 'Heater',
+  frame: 'Frame',
+};
 export const newCases: Readonly<
   Record<string, { reading: string; witness: string; note: string; truth: string }>
 > = {
@@ -411,6 +419,60 @@ export const newCases: Readonly<
     witness: 'It creaked in the shadow. Every time. And then it creaked once more.',
     note: 'Battery full, radio loud. It went quiet right after the coldest hour.',
     truth: 'The frame had a crack. The cold pulled it wider in every night, until it gave way.',
+  },
+  'blind-cells': {
+    reading: 'Power from the Sun',
+    witness: 'Both wings wide open, right in the sunshine. And still it was hungry.',
+    note: 'The battery took everything that it got. The radio was quiet to save power.',
+    truth:
+      'Half of the solar cells were dead. The battery had to pay for it, every night, until it could not.',
+  },
+  'foggy-lens': {
+    reading: 'Damp in front of the glass',
+    witness: 'It sent a hundred pictures. Every one of them was of soup.',
+    note: 'Radio and computer sent everything on time. The soup was very well transmitted.',
+    truth:
+      'Damp had settled on the lens of the camera. The attempt to clean it up there broke the rest.',
+  },
+  'shifted-lens': {
+    reading: 'Sharpness of the picture',
+    witness: 'The first picture was sharp. Then the rocket shook, and then it was art.',
+    note: 'The computer counted every dot. The panels gave more power than anybody needed.',
+    truth:
+      'The shaking pushed the lens out of place. Putting it back up there was one push too many.',
+  },
+  'cold-battery': {
+    reading: 'Temperature of the battery',
+    witness: 'It was fine in the sunshine and gone in the shade. Like my aunt at the pool.',
+    note: 'The panels worked every single morning. The radio said good night, and never good morning.',
+    truth:
+      'The battery got too cold in the night and gave less and less. One morning it gave nothing.',
+  },
+  'loose-screws': {
+    reading: 'Rattling in the body',
+    witness: 'Something went tick, tick, tick. And then a small shiny thing overtook us.',
+    note: 'The computer never slept. The steering did all it was told, with a slight tick.',
+    truth:
+      'The screws of the frame had shaken loose. One of them found something that it should not have.',
+  },
+  'noisy-receiver': {
+    reading: 'Noise in the receiver',
+    witness: 'It heard everything. The ships, the radio, itself. Mostly itself.',
+    note: 'The radio on its own was clean and loud. The battery had never been better.',
+    truth:
+      'The receiver was noisy, and turning it up burned it out. It had been shouting at itself.',
+  },
+  'stiff-joint': {
+    reading: 'Temperature of the joint',
+    witness: 'It reached out, very slowly, like for the last biscuit. And there it stayed.',
+    note: 'It held its course to the degree. The battery had plenty left for a strong grip.',
+    truth: 'The grease in the gripper froze. It got stuck half open, and then it bent.',
+  },
+  'short-heater': {
+    reading: 'Temperature inside',
+    witness: 'It was minus sixty outside and plus sixty inside. Somebody had left something on.',
+    note: 'The computer asked for it to stop. The battery was the first to give up, and not the last.',
+    truth: 'The heater had a short circuit and never switched off. It cooked everything around it.',
   },
   'stuck-fin': {
     reading: 'Push on the fins',

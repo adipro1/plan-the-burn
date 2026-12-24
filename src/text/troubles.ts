@@ -138,7 +138,7 @@ export const troubles: Readonly<Record<string, TroubleText>> = {
         'It flew off, and took the fin along.',
       ],
       crawl: [
-        'Slow down until the air is thin',
+        'Slow down in the thick air',
         'Nearly safe. The satellite rattles along for a while.',
         'It still hangs there, waving. Something in the satellite is loose.',
         'It hit the fin after all.',
@@ -154,7 +154,7 @@ export const troubles: Readonly<Record<string, TroubleText>> = {
     signs: ['Half of the lamps are red.', 'The lamps flicker, but they are green.'],
     choices: {
       spare: [
-        'Switch to the spare computer',
+        'Use the spare computer',
         'It is older than me. It has never flown.',
         'The old one takes over. It even beeps politely.',
         'The spare one was plugged into the same socket.',
@@ -166,7 +166,7 @@ export const troubles: Readonly<Record<string, TroubleText>> = {
         'It was not fine.',
       ],
       blind: [
-        'Lock everything and fly straight',
+        'Lock the fins, fly straight',
         'Nearly safe, but it will not be the orbit that we wanted.',
         'Up, blind and proud. The orbit is a potato.',
         'Straight was the wrong direction.',
@@ -272,7 +272,7 @@ export const troubles: Readonly<Record<string, TroubleText>> = {
         'Crack. That was the valve.',
       ],
       coast: [
-        'Stop, and drift on from here',
+        'Stop, and drift from here',
         'Nearly safe, but not where the client wanted it.',
         'It drifts into an orbit. Just not into ours.',
         'It drifted the wrong way.',
@@ -513,7 +513,7 @@ export const troubles: Readonly<Record<string, TroubleText>> = {
     signs: ['The second voice is weaker.', 'The second voice is as loud as the first.'],
     choices: {
       half: [
-        'Switch one receiver path off',
+        'Switch one ear off',
         'It has to be the right one.',
         'Only one voice left. The nicer one.',
         'That was the good one.',
@@ -612,7 +612,7 @@ export const troubles: Readonly<Record<string, TroubleText>> = {
     signs: ['Only the long words.', 'Every single word.'],
     choices: {
       short: [
-        'Only short words from now on',
+        'Short words from now on',
         'It keeps cool, but we get half of the data.',
         'Yes. Good. Cold. Works.',
         'It could not finish its last one.',
@@ -650,7 +650,7 @@ export const troubles: Readonly<Record<string, TroubleText>> = {
     signs: ['The cloud is small. Most of it is still in the tank.', 'It is a big cloud.'],
     choices: {
       now: [
-        'Burn it now, before it is gone',
+        'Burn it before it is gone',
         'A cloud of fuel, and we light a match.',
         'It burns the right way! Up it goes!',
         'It burned. Just not where it should.',
@@ -678,7 +678,7 @@ export const troubles: Readonly<Record<string, TroubleText>> = {
         'It did not hold together.',
       ],
       turn: [
-        'Turn it slowly, like a roast',
+        'Turn it like a roast',
         'Warm on all sides, if the crack can stand the turning.',
         'Evenly done on all sides. Silence!',
         'The crack did not like the turning.',
@@ -722,7 +722,7 @@ export const troubles: Readonly<Record<string, TroubleText>> = {
         'It was not wonderful, and now everybody knows.',
       ],
       art: [
-        'Say that it is meant to be so',
+        'Say that it is art',
         'Half the pay, if the client believes it.',
         'The client says it is braver like this.',
         'The client knows what it is meant to be.',
@@ -786,7 +786,7 @@ export const troubles: Readonly<Record<string, TroubleText>> = {
     signs: ['The motor is still humming.', 'The motor has given up.'],
     choices: {
       again: [
-        'Try the motor again and again',
+        'Try the motor once more',
         'Harmless and slow. Somebody has to press the button all night.',
         'At the four hundredth try! It is open!',
         'Four hundred tries. It is still waving.',
@@ -875,7 +875,7 @@ export const troubles: Readonly<Record<string, TroubleText>> = {
     signs: ['It knows two other stars by name.', 'It has never heard of any other star.'],
     choices: {
       show: [
-        'Turn it round to the real one',
+        'Turn it to the real one',
         'The brave one. On the way there it sees nothing at all.',
         'That one! Yes! It has got it!',
         'It got lost on the way.',
@@ -887,7 +887,7 @@ export const troubles: Readonly<Record<string, TroubleText>> = {
         'By night it has no idea. That is half the time.',
       ],
       leave: [
-        'Let it follow the lighthouse',
+        'Let it keep the lighthouse',
         'Certain, and it looks the right way half of the time.',
         'It loves that lighthouse. Fine.',
         'It loves that lighthouse. Fine.',
@@ -987,13 +987,13 @@ export const troubles: Readonly<Record<string, TroubleText>> = {
     signs: ['It wakes up if you use it hard.', 'It gets tired if you use it at all.'],
     choices: {
       drain: [
-        'Run it empty, then fill it up',
+        'Empty it, then fill it up',
         'The brave one. Sometimes that wakes a battery up. Sometimes it does not.',
         'Empty, full, and like new!',
         'Empty. And empty it stays.',
       ],
       nap: [
-        'Switch off all but the clock',
+        'All off but the clock',
         'Harmless, but every morning somebody has to wake it up.',
         'It made it through the night, and the next one too.',
         'It makes it through the night. It needs the day to recover.',
@@ -1084,7 +1084,7 @@ export const troubles: Readonly<Record<string, TroubleText>> = {
         'Two fingers move. That is half a hand.',
       ],
       hug: [
-        'Fly up and just bump into it',
+        'Just bump into it',
         'Certain. It is not elegant, and it is half of the job.',
         'Bump. It drifts lower. Slowly.',
         'Bump. It drifts lower. Slowly.',
@@ -1122,13 +1122,13 @@ export const troubles: Readonly<Record<string, TroubleText>> = {
     signs: ['The switch clicks, but late.', 'The switch does not click at all.'],
     choices: {
       window: [
-        'Turn its warm side to the cold',
+        'Warm side to the cold',
         'The brave one. If it turns too far, the panels see no Sun.',
         'Ahh. That is better.',
         'It turned too far, and it could not turn back.',
       ],
       blink: [
-        'Switch the whole thing on and off',
+        'Switch it all off and on',
         'Harmless. All day, all night, by hand.',
         'It got the message. Off is off!',
         'It works in the breaks. That is half of the time.',

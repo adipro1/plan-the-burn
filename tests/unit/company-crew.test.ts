@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ways } from '../../src/game/company/answers.ts';
 import { BETS } from '../../src/data/company/bets.ts';
 import { BODIES } from '../../src/data/company/bodies.ts';
 import { LEADERS } from '../../src/data/company/leaders.ts';
@@ -18,7 +19,7 @@ import {
   trust,
 } from '../../src/game/company/contracts.ts';
 import { chanceOf, choose, closeMoment, natureOf } from '../../src/game/company/crew.ts';
-import { check, needsOf } from '../../src/game/company/design.ts';
+import { needsOf } from '../../src/game/company/design.ts';
 import { rankedRescues } from '../../src/game/company/rescue.ts';
 import { readSave, writeSave } from '../../src/game/company/save.ts';
 import type { Company, Contract } from '../../src/game/company/state.ts';
@@ -151,17 +152,12 @@ describe('a moment with a choice', () => {
 });
 
 describe('crazy contracts', () => {
-  it('can all be built, and pay about three times the usual with nothing in advance', () => {
+  it('can all be built in more than one way, and pay about twice the usual with nothing in advance', () => {
     const company = start({ technologies: Object.keys(TECHNOLOGIES) });
     for (const bet of BETS) {
-      const parts: Record<string, string> = { ...basics };
-      if ((bet.cargo?.uses ?? 0) > 0) parts['battery'] = 'large-battery';
-      if (bet.equipment.includes('cover')) parts['cover'] = 'insulating-foil';
-      if (bet.equipment.includes('camera')) parts['instrument-1'] = 'wide-camera';
       const known = { ...company, technologies: [...bet.technologies] };
-      const { problems } = check({ body: 'small-satellite', parts }, needsOf(bet.key), known);
-      expect([bet.key, problems]).toEqual([bet.key, []]);
-      expect(bet.pay).toBeGreaterThan(8);
+      expect(ways(known, needsOf(bet.key), 2), bet.key).toBe(2);
+      expect(bet.pay).toBeGreaterThan(5);
       expect(bet.advance).toBe(0);
     }
   });

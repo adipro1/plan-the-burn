@@ -11,6 +11,7 @@ import { legOf, progress } from './contracts.ts';
 import { book, newId, roll, schedule, tell } from './engine.ts';
 import type { Change, Handlers, Refusal } from './engine.ts';
 import { owns } from './extras.ts';
+import { savedMore, spoiledBy } from './flightPlan.ts';
 import { levelOf } from './land.ts';
 import { careful, strength } from './people.ts';
 import { scientistsBusy } from './research.ts';
@@ -65,9 +66,8 @@ const LESSON = { each: 0.6, least: 0.2 } as const;
 const PARTS_QUALITY: Readonly<Record<Difficulty, number>> = { easy: 0.7, normal: 1, hard: 1.3 };
 /** How far off the estimate of hidden faults may be, both ways. */
 const DOUBT = 0.4;
-/** What sensible answers to trouble in flight do on average. A test measures these again. */
-export const ON_THE_WAY = { saved: 0.17, spoiled: 0.02 } as const;
-const QUIET = { saved: 0, spoiled: 0 } as const;
+/** Share of the hidden faults that a sensible crew still turns into a success, by how bad they are. */
+export const ON_THE_WAY = { lost: 0.24, partial: 0.4 } as const;
 
 /** Working days of a solid small team for each part, and for preparing a design that is new. */
 const DAYS_PER_PART = 1;
@@ -455,6 +455,9 @@ export function successRange(company: Company, craft: Craft): readonly [low: num
   const repaired = craft.faults.filter((fault) => fault.found);
   const building = craft.stage === 'parts' || craft.stage === 'assembly';
   let safe = 1;
+  // How bad the faults are that may be left, on average.
+  let bad = 0;
+  let grave = 0;
   for (const { kind, part, test, likely, chance } of building
     ? risksOf(company, craft)
     : craft.risks) {
@@ -470,11 +473,18 @@ export function successRange(company: Company, craft: Craft): readonly [low: num
       ? (likely * missed) / (1 - likely * chanceToFind)
       : likely;
     safe *= 1 - left * chance;
+    bad += left * chance;
+    if (FAULTS[kind]?.severity === 'lost') grave += left * chance;
   }
   // On the way the crew saves some of the flights that would fail, and the rented rocket spoils a
   // few that would not. Only the first flight is quiet.
-  const { saved, spoiled } = company.reports.length === 0 ? QUIET : ON_THE_WAY;
-  const really = (share: number) => share * (1 - spoiled) + (1 - share) * saved;
+  const quiet = company.reports.length === 0;
+  const share = bad > 0 ? grave / bad : 0;
+  const saved = quiet
+    ? 0
+    : ON_THE_WAY.lost * share + ON_THE_WAY.partial * (1 - share) + savedMore(company, craft);
+  const spoiled = quiet ? 0 : spoiledBy(company, craft);
+  const really = (good: number) => good * (1 - spoiled) + (1 - good) * saved;
   // The fewer faults can be left, the closer together the two ends are.
   return [really(safe ** (1 + DOUBT)), really(safe ** (1 - DOUBT))];
 }

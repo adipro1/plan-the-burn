@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { MISSIONS } from '../../src/data/company/missions.ts';
+import { TWISTS } from '../../src/data/company/twists.ts';
+import { ways } from '../../src/game/company/answers.ts';
 import { BODIES } from '../../src/data/company/bodies.ts';
 import { FAULTS } from '../../src/data/company/faults.ts';
 import { PARTS } from '../../src/data/company/parts.ts';
@@ -40,7 +43,9 @@ describe('the catalogue', () => {
 
   it('offers a choice for every important function', () => {
     for (const wanted of ['radio', 'battery', 'panel', 'camera', 'receiver', 'grapple', 'engine'])
-      expect(Object.values(PARTS).filter((part) => part.function === wanted)).toHaveLength(2);
+      expect(
+        Object.values(PARTS).filter((part) => part.function === wanted).length,
+      ).toBeGreaterThan(1);
   });
 
   it('has no part that is better than its rival in everything', () => {
@@ -88,15 +93,36 @@ describe('the check', () => {
   });
 
   it('finds a design for every mission of chapter 1', () => {
-    expect(problems(photo, needsOf('weather-camera'))).toEqual([]);
-    expect(problems(photo, needsOf('earth-photos'))).toEqual([]);
+    // The storm has to be seen clearly: with a better camera, or with a steadier hand.
+    expect(problems(photo, needsOf('weather-camera'))).toMatchObject([{ problem: 'more-sharp' }]);
+    const steady = { ...photo, parts: { ...photo.parts, guidance: 'star-tracker' } };
+    expect(problems(steady, needsOf('weather-camera'))).toEqual([]);
     const ships = plan({ 'instrument-1': 'ship-receiver' });
-    expect(problems(ships, needsOf('ship-tracking'))).toEqual([]);
+    expect(problems(ships, needsOf('ship-tracking'))).toMatchObject([
+      { problem: 'battery-too-small' },
+    ]);
+    const night = plan({ 'instrument-1': 'ship-receiver', battery: 'large-battery' });
+    expect(problems(night, needsOf('ship-tracking'))).toEqual([]);
     const thruster = { engine: 'small-thruster', tank: 'large-tank' };
     expect(
       problems(plan({ 'instrument-1': 'grapple-arm', ...thruster }), needsOf('space-junk')),
     ).toEqual([]);
     expect(problems(plan(thruster), needsOf('small-message-high'))).toEqual([]);
+  });
+
+  it('has two or more really different answers to every job and every wish', () => {
+    for (const { key, technologies, legs, type } of MISSIONS) {
+      if (type === 'small' || type === 'rescue') continue;
+      const company = start({ technologies: [...technologies] });
+      for (let leg = 0; leg < (legs?.length ?? 1); leg++)
+        expect(ways(company, needsOf(key, [], leg), 2), `${key} ${leg}`).toBe(2);
+    }
+    for (const [job, wishes] of Object.entries(TWISTS))
+      for (const wish of Object.keys(wishes)) {
+        const company = start({ technologies: everything });
+        const needs = needsOf(`small-${job}-middle`, [`${job}-${wish}`]);
+        expect(ways(company, needs, 2), `${job} ${wish}`).toBe(2);
+      }
   });
 
   it('follows the rocket equation', () => {
@@ -141,9 +167,10 @@ describe('the check', () => {
     const { antenna, battery } = basics;
     const dark = { body: 'small-satellite', parts: { antenna, battery } };
     expect(problems(dark, null)).toEqual([{ problem: 'no-panel', change: 'add-panel' }]);
-    expect(problems(plan(), needsOf('earth-photos'))).toEqual([
-      { problem: 'no-camera', change: 'add-camera' },
-    ]);
+    expect(problems(plan(), needsOf('earth-photos'))[0]).toEqual({
+      problem: 'no-camera',
+      change: 'add-camera',
+    });
     expect(problems(plan({ engine: 'cold-gas-jets' }), null)).toEqual([
       { problem: 'no-tank', change: 'add-tank' },
     ]);
@@ -177,7 +204,7 @@ describe('the check', () => {
       'instrument-2': 'earth-camera',
     });
     expect(problems(hungry, null)).toEqual([
-      { problem: 'not-enough-power', change: 'use-folding-panel' },
+      { problem: 'not-enough-power', change: 'use-long-panels' },
       { problem: 'battery-too-small', change: 'use-large-battery' },
     ]);
   });

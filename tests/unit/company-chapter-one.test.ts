@@ -10,6 +10,8 @@ const successRate = (list: ReturnType<typeof games>) =>
 const days = (list: ReturnType<typeof games>) =>
   middle(list.map(({ milestone }) => milestone ?? Infinity));
 
+const money = (list: ReturnType<typeof games>) => middle(list.map((game) => game.money));
+
 /** Automatic players go from empty land to the milestone. `npm run chapter-one` shows more. */
 describe('chapter 1', () => {
   const careful = games(STYLES.careful);
@@ -44,9 +46,27 @@ describe('chapter 1', () => {
     expect(successRate(careful)).toBeGreaterThan(successRate(normal));
     expect(successRate(normal)).toBeGreaterThan(successRate(hasty) + 0.1);
     expect(days(hasty)).toBeGreaterThan(days(normal));
-    expect(average(hasty.map(({ money }) => money))).toBeLessThan(
-      average(normal.map(({ money }) => money)),
+    expect(average(hasty.map(({ lost }) => lost))).toBeGreaterThan(
+      average(careful.map(({ lost }) => lost)) * 2,
     );
+  });
+
+  it('pays those who dare: more jobs and more money, for whoever can live with the losses', () => {
+    expect(money(hasty)).toBeGreaterThan(money(careful));
+    // Comfortable for the careful ones, but never so much that nothing matters.
+    expect(money(careful)).toBeGreaterThan(3);
+    expect(money(hasty)).toBeLessThan(25);
+  });
+
+  it('does not make junk and a hard shake the best way for everybody', () => {
+    const junk = games(STYLES.junk);
+    expect(successRate(junk)).toBeLessThan(successRate(normal) - 0.04);
+    expect(days(junk)).toBeGreaterThan(days(normal) * 0.9);
+  });
+
+  it('brings hardly any trouble twice', () => {
+    for (const list of [careful, normal, hasty])
+      expect(average(list.map(({ repeats }) => repeats))).toBeLessThan(0.6);
   });
 
   it('is never won in half the time by one simple trick', () => {

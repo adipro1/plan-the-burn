@@ -687,4 +687,52 @@ export const CASES: Readonly<Record<string, Case>> = {
     trace: 'cold',
     cure: 'crew',
   },
+  'blind-cells': {
+    suspects: ['panels', 'radio', 'battery'],
+    guilty: 'panels',
+    trace: 'sink',
+    cure: 'vacuum',
+  },
+  'foggy-lens': {
+    suspects: ['computer', 'camera', 'radio'],
+    guilty: 'camera',
+    trace: 'heat',
+    cure: 'vacuum',
+  },
+  'shifted-lens': {
+    suspects: ['camera', 'computer', 'panels'],
+    guilty: 'camera',
+    trace: 'jump',
+    cure: 'shaking',
+  },
+  'cold-battery': {
+    suspects: ['panels', 'battery', 'radio'],
+    guilty: 'battery',
+    trace: 'cold',
+    cure: 'vacuum',
+  },
+  'loose-screws': {
+    suspects: ['steering', 'computer', 'frame'],
+    guilty: 'frame',
+    trace: 'jump',
+    cure: 'shaking',
+  },
+  'noisy-receiver': {
+    suspects: ['radio', 'receiver', 'battery'],
+    guilty: 'receiver',
+    trace: 'spike',
+    cure: 'vacuum',
+  },
+  'stiff-joint': {
+    suspects: ['arm', 'steering', 'battery'],
+    guilty: 'arm',
+    trace: 'cold',
+    cure: 'vacuum',
+  },
+  'short-heater': {
+    suspects: ['battery', 'computer', 'heater'],
+    guilty: 'heater',
+    trace: 'heat',
+    cure: 'vacuum',
+  },
 };

@@ -1,4 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { findMission } from '../../src/data/company/missions.ts';
+import { answers } from '../../src/game/company/answers.ts';
+import { legOf } from '../../src/game/company/contracts.ts';
+import { needsFor, works } from '../../src/game/company/design.ts';
+import type { Plan } from '../../src/game/company/design.ts';
 import { saveDesign } from '../../src/game/company/design.ts';
 import { advance } from '../../src/game/company/engine.ts';
 import { order, shopHandlers } from '../../src/game/company/shop.ts';
@@ -63,7 +68,7 @@ describe('starting a spacecraft', () => {
     expect(begun.stock.every((item) => item.craft === craftOf(begun).id)).toBe(true);
     // Body, antenna and panels are new; the battery is paid for already.
     expect(stocked.money - begun.money).toBeCloseTo(0.5 + 0.28 + 0.25);
-    expect(craftOf(begun).cost).toBeCloseTo(0.5 + 0.28 + 0.25 + 0.09);
+    expect(craftOf(begun).cost).toBeCloseTo(0.5 + 0.28 + 0.25 + 0.12 * 0.68);
   });
 
   it('waits for the last part, builds, and stops the clock when it is finished', () => {
@@ -123,13 +128,25 @@ describe('starting a spacecraft', () => {
   it('lets the milestone have a craft for each of its three satellites', () => {
     let company = ready({
       contracts: [signed(500, 'earth-photos')],
-      technologies: ['earth-camera'],
+      technologies: findMission('earth-photos').technologies.slice(),
     });
-    const parts = { ...basics, 'instrument-1': 'wide-camera' };
-    company = must(company, saveDesign('Eye', 'small-satellite', parts));
-    const eye = company.designs[1]!.id;
-    for (let i = 0; i < 3; i++) company = must(company, startCraft(eye, 500));
-    expect(refusal(company, startCraft(eye, 500))).toBe('contract-has-craft');
+    const job = company.contracts[0]!;
+    const used: Plan[] = [];
+    for (let leg = 0; leg < 3; leg++) {
+      expect(legOf(company, job)).toBe(leg);
+      const needs = needsFor(job, leg);
+      // The satellite for one place is not good enough for the next one.
+      const last = used.at(-1);
+      if (last) expect(works(last, needs, company)).toBe(false);
+      const [plan] = answers(company, needs);
+      used.push(plan!);
+      company = must(company, saveDesign(`Eye ${leg}`, plan!.body, plan!.parts));
+      company = must(company, startCraft(company.designs.at(-1)!.id, 500));
+    }
+    expect(company.crafts.map(({ leg }) => leg)).toEqual([0, 1, 2]);
+    expect(refusal(company, startCraft(company.designs.at(-1)!.id, 500))).toBe(
+      'contract-has-craft',
+    );
   });
 
   it('gives a craft without a contract a job later', () => {
@@ -303,9 +320,9 @@ describe('a supplier for each part', () => {
       'small-battery': 'budget',
       'fixed-panels': 'standard',
     });
-    expect(company.money - begun.money).toBeCloseTo(0.5 * 1.5 + 0.28 + 0.12 * 0.75 + 0.25);
+    expect(company.money - begun.money).toBeCloseTo(0.5 * 1.5 + 0.28 + 0.12 * 0.68 + 0.25);
     // The slowest part decides when the crew can begin.
-    expect(craftOf(begun).until).toBe(28);
+    expect(craftOf(begun).until).toBe(24);
   });
 
   it('puts the risk where the cheap part is', () => {
@@ -316,7 +333,7 @@ describe('a supplier for each part', () => {
       handlers,
     );
     const usual = build(ready());
-    expect(likely(built, 'rod-antenna')).toBeCloseTo(likely(usual, 'rod-antenna') * 1.5);
+    expect(likely(built, 'rod-antenna')).toBeCloseTo(likely(usual, 'rod-antenna') * 1.35);
     expect(likely(built, 'small-battery')).toBeCloseTo(likely(usual, 'small-battery'));
   });
 });

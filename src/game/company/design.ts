@@ -356,7 +356,9 @@ function changeFor(problem: string, plan: Plan, needs: Needs | null, company: Co
   const swaps = SWAPS[problem];
   const extra = problem === 'not-enough-fuel-range' ? undefined : leaveOut(plan, needs);
   const otherwise =
-    OTHERWISE[problem] ?? extra ?? (/heavy|big/.test(problem) ? 'remove-part' : 'use-less-power');
+    OTHERWISE[problem] ??
+    (problem.startsWith('more-') ? 'ask-the-lab' : extra) ??
+    (/heavy|big/.test(problem) ? 'remove-part' : 'use-less-power');
   if (!swaps) return otherwise;
   const solves = (other: Plan) => !gapsOf(other, needs, company).includes(problem);
   return suggest(plan, company, swaps, solves, otherwise);
