@@ -2,15 +2,27 @@ import { BUILDINGS, HEADLAND } from '../../data/company/buildings.ts';
 import { FIRST_ROCKET_JOB, type Step } from '../../game/company/guide.ts';
 import { placeBuilding } from '../../game/company/land.ts';
 import { crewPrice, saveRocketDraft, taskOf } from '../../game/company/rocket/agency.ts';
+import { firingChoice } from '../../game/company/rocket/firing.ts';
 import { hangarOf } from '../../game/company/rocket/hangar.ts';
 import type { Company } from '../../game/company/state.ts';
 import { doIt, open } from '../../state/agencyStore.ts';
-import { launchOwn, rollOutOwn } from '../../state/ownFlight.ts';
+import { fireOwn, launchOwn, rollOutOwn } from '../../state/ownFlight.ts';
 import { chapterTwoText as text } from '../../text/chapter-two.ts';
 import { climbed, million, pay } from '../format.ts';
 
 export const rocketName = (company: Company): string =>
   hangarOf(company).rocket?.name || text.nameless;
+
+/** What the last firing has shown, or else how the way to the pad or to the stand is. */
+function aboutStand(company: Company): string {
+  const last = hangarOf(company).rocket?.firings?.at(-1);
+  if (last) {
+    const { known, faults, fault } = text.fire;
+    if (last.end === 'found') return known.found(faults[last.found[0] ?? ''] ?? fault);
+    return last.broke ? known.broke : known[last.end];
+  }
+  return firingChoice(company)?.first ? text.fire.first : text.rollOut.about;
+}
 
 /** What Toni says about the own rocket, with its name and the real prices. Null for other steps. */
 export function rocketWords(
@@ -47,9 +59,10 @@ export function rocketWords(
       const { title, text: about, button } = text.dream;
       return { text: title, about, button };
     }
+    case 'fire':
     case 'roll-out': {
-      const { about, button } = text.rollOut;
-      return { text: text.rollOut.text(rocketName(company)), about, button };
+      const { button } = step.kind === 'fire' ? text.fire : text.rollOut;
+      return { text: text.rollOut.text(rocketName(company)), about: aboutStand(company), button };
     }
     case 'launch': {
       const { about, button } = text.launch;
@@ -88,6 +101,8 @@ export function rocketAction(step: Step, company: Company): (() => void) | null 
               ? null
               : (hangarOf(company).draft?.job ?? null),
         );
+    case 'fire':
+      return () => void fireOwn('normal');
     case 'roll-out':
       return () => void rollOutOwn();
     case 'launch':

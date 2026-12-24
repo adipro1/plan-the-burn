@@ -550,9 +550,9 @@ export const STAND = {
   /** M for one firing, besides a share of the price of the engine for new seals. */
   price: 0.06,
   share: 0.06,
-  days: 6,
+  days: 3,
   /** After an explosion the stand is swept and mended. */
-  mend: { price: 0.1, days: 18 },
+  mend: { price: 0.1, days: 10 },
   /**
    * What an engine shows on the stand. `hard` runs it at 110% and longer than it will fly: it finds
    * nearly everything, but it can also break an engine that was fine.
@@ -561,6 +561,10 @@ export const STAND = {
   breaks: 0.06,
   /** Every firing and every flight of a type teaches how to build it better, down to `least`. */
   lesson: { fired: 0.88, exploded: 0.72, flown: 0.8, least: 0.18 },
+  /** With less than half of the first faults left, an engine counts as trusted. */
+  trusted: 0.5,
+  /** Below this chance a firing is advised, for own flights and for clients, if it gains so much. */
+  advise: { own: 0.8, client: 0.9, gain: 0.04 },
 } as const;
 
 /** What a client pays for a flight of the player's own rocket. */

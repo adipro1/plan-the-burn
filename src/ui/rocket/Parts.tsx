@@ -10,6 +10,8 @@ import {
   withEngine,
   withTank,
 } from '../../game/company/rocket/workshop.ts';
+import { knownAs } from '../../game/company/rocket/firing.ts';
+import { hangarOf } from '../../game/company/rocket/hangar.ts';
 import type { Company } from '../../game/company/state.ts';
 import { hallLimit } from '../../game/company/land.ts';
 import type { PartName } from '../../render/rocket/hall/RocketHall.ts';
@@ -50,6 +52,7 @@ export function PartChoices({
   let later: string | null = null;
   if (part === 'engine') {
     const room = engineRoom(engine, width);
+    const known = knownAs(hangarOf(company).engines[engine]);
     choices = (
       <>
         {parts.engines.length > 1 && (
@@ -82,6 +85,14 @@ export function PartChoices({
         </div>
         <p className="rk-each">
           <b>{text.engines[engine]}</b>
+          <span className="rk-known" title={text.knownAbout}>
+            <span className="pips" aria-hidden="true">
+              {[1, 2, 3].map((mark) => (
+                <i key={mark} data-on={mark <= known || undefined} />
+              ))}
+            </span>
+            {text.known[known]}
+          </span>
           <span>{text.each(price(ENGINES[engine]?.price ?? 0))}</span>
         </p>
       </>

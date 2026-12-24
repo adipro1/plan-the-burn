@@ -688,3 +688,9 @@
   height: 15px;
   color: var(--mist);
 }
+.rk-known {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-inline: 10px auto;
+}

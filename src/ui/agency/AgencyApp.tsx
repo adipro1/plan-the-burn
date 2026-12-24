@@ -87,6 +87,7 @@ import { Face } from './Face.tsx';
 import { Dream, Savings } from './Headland.tsx';
 import { Icon } from './Icon.tsx';
 import { NextChapter } from './NextChapter.tsx';
+import { StandChoice, standsBeforeChoice } from './StandChoice.tsx';
 import { Talk } from './Talk.tsx';
 import { SaleNews } from './LandDeal.tsx';
 import { waitWords } from './waits.ts';
@@ -688,7 +689,8 @@ function Next({ company, stage }: { company: Company; stage: LandStage }) {
   const waiting = step.kind === 'wait' || step.kind === 'free';
   const { text: line, about } = waits && waiting ? waits : wordsOf(step, company);
   // A finished rocket is work for everybody as soon as the player says so.
-  const idle = useAgency((s) => s.idle) && step.kind !== 'roll-out' && step.kind !== 'launch';
+  const idle = useAgency((s) => s.idle) && !['fire', 'roll-out', 'launch'].includes(step.kind);
+  const choosing = standsBeforeChoice(step, company);
   const beside = satelliteBeside(company, step);
   const lastRocket = hangarOf(company).reports.at(-1)?.day ?? -Infinity;
   const lasts = moneyLasts(company);
@@ -723,8 +725,9 @@ function Next({ company, stage }: { company: Company; stage: LandStage }) {
       ) : (
         about && <p className="mt-2 text-muted">{about}</p>
       )}
+      {choosing && <StandChoice />}
       <div className="mt-3 flex flex-wrap gap-3 empty:hidden">
-        <FollowButton step={step} />
+        {!choosing && <FollowButton step={step} />}
         {place !== null && <SideButton onClick={() => stage.visit(null)}>{text.back}</SideButton>}
       </div>
       {wait && waits && (

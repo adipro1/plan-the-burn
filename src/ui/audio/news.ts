@@ -21,6 +21,6 @@ export function newsOf(before: Company, now: Company): News[] {
   const [was, is] = [hangarOf(before).rocket?.stage, hangarOf(now).rocket?.stage];
   // A finished rocket is as good as a finished building, and every new stage makes some noise.
   if (is !== was && is === 'ready') news.push('built');
-  if (is !== was && (is === 'building' || is === 'rolling')) news.push('works');
+  if (is !== was && (is === 'building' || is === 'firing' || is === 'rolling')) news.push('works');
   return news;
 }

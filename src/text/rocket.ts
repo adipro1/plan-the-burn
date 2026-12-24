@@ -75,7 +75,7 @@ const changes: Readonly<Record<string, string>> = {
   'research-rocket-stages': 'Ask the lab for stages',
   'research-radiators': 'Ask the lab for radiators',
   'research-precise-burns': 'Ask the lab for precise burns',
-  'fire-on-the-stand': 'Fire the engine on a stand first',
+  'fire-on-the-stand': 'Fire the engines on the stand first',
   'shake-it': 'Shake the rocket before it flies',
   'test-in-vacuum': 'Test it without air first',
 };
@@ -149,6 +149,9 @@ export const rocketText = {
   } as Readonly<Record<string, string>>,
   metres,
   each: (price: string) => `${price} each`,
+  /** How well the crew knows an engine, from its first day on. */
+  known: { 1: 'New to us', 2: 'Known', 3: 'Trusted' },
+  knownAbout: 'Every flight and every firing makes this engine safer, for good.',
   count: engines,
   fins: { on: '4 fins', off: 'No fins' },
   /** Said on the tag at the part. */
@@ -236,8 +239,9 @@ export const rocketText = {
   /** The rocket that has the hall now. */
   inHall: {
     building: (days: number) => (days === 1 ? 'Ready tomorrow' : `Ready in ${String(days)} days`),
-    ready: 'Finished. Bring it to the pad',
-    firing: 'Its engines are on the stand',
+    ready: 'Finished. It waits for you',
+    firing: (days: number) =>
+      days === 1 ? 'On the stand until tomorrow' : `On the stand for ${String(days)} days`,
     rolling: 'On its way to the pad',
     pad: 'Waits on the pad',
   },

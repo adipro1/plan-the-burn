@@ -15,6 +15,7 @@ import {
 import { POOR } from './money.ts';
 import { headcount, hireLeader, people, setTeamSize } from './people.ts';
 import { canStart, knows, runningProjects } from './research.ts';
+import { firingChoice } from './rocket/firing.ts';
 import { chapterOf, hangarOf, savesForPad } from './rocket/hangar.ts';
 import { TECHNOLOGIES } from '../../data/company/technologies.ts';
 import type { Change } from './engine.ts';
@@ -25,12 +26,15 @@ export type Step =
   | { readonly kind: 'build'; readonly building: BuildingKind }
   | {
       readonly kind: 'wait';
-      readonly why: 'works' | 'parts' | 'assembly' | 'test' | 'rocket' | 'own-rocket' | 'rolling';
+      readonly why:
+        'works' | 'parts' | 'assembly' | 'test' | 'rocket' | 'own-rocket' | 'firing' | 'rolling';
     }
   /** The headland waits for the launch pad, and there is enough money for it. */
   | { readonly kind: 'pad' }
   /** Time for a rocket of their own: the first one, one more after a loss, or one for a job. */
   | { readonly kind: 'rocket'; readonly why: 'first' | 'again' | 'job' | 'higher' }
+  /** The finished rocket should show its engines on the stand before it goes to the pad. */
+  | { readonly kind: 'fire' }
   /** The finished rocket can go to the pad, or stands on it. */
   | { readonly kind: 'roll-out' | 'launch' }
   | { readonly kind: 'sign' | 'hire-builders' | 'hire-scientists' | 'research' | 'free' }
@@ -70,7 +74,8 @@ export function finishedRocket(company: Company): Step | null {
   const { rocket } = hangarOf(company);
   const level = levelOf(company, 'pad');
   if (!rocket || level === 0) return null;
-  if (rocket.stage === 'ready') return { kind: 'roll-out' };
+  if (rocket.stage === 'ready')
+    return { kind: firingChoice(company)?.advised ? 'fire' : 'roll-out' };
   return rocket.stage === 'pad' && company.money >= PADS[level].crew ? { kind: 'launch' } : null;
 }
 
@@ -158,7 +163,7 @@ function isUrgent(company: Company, step: SatelliteStep): boolean {
   return deadline !== null && deadline >= company.day && deadline - company.day <= URGENT;
 }
 
-const ABOUT_ROCKETS: readonly Step['kind'][] = ['pad', 'rocket', 'roll-out', 'launch'];
+const ABOUT_ROCKETS: readonly Step['kind'][] = ['pad', 'rocket', 'fire', 'roll-out', 'launch'];
 
 /** The satellite that waits beside the own rocket that Toni speaks of, so nobody forgets it. */
 export function satelliteBeside(company: Company, step: Step): SatelliteStep | null {
@@ -364,6 +369,7 @@ function duty(company: Company): Step {
   }
   if (flown && !signed && openOffers(company).length > 0) return { kind: 'sign' };
   if (made?.stage === 'building') return { kind: 'wait', why: 'own-rocket' };
+  if (made?.stage === 'firing') return { kind: 'wait', why: 'firing' };
   if (craftAt(company, 'parts')) return { kind: 'wait', why: 'parts' };
   if (craftAt(company, 'assembly')) return { kind: 'wait', why: 'assembly' };
   if (craftAt(company, 'testing')) return { kind: 'wait', why: 'test' };

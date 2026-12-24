@@ -51,16 +51,19 @@ export function EnlargeHall({
 /** The rocket that has the hall now, and how long it still needs. */
 export function InHall({ company, rocket }: { company: Company; rocket: BuiltRocket }) {
   const words = text.inHall;
-  const building = rocket.stage === 'building' && rocket.until !== null;
-  const left = building ? Math.max(1, Math.ceil((rocket.until ?? 0) - company.day)) : 0;
-  const total = Math.max(left, buildingDays(company, rocket.plan));
+  const { stage, until, firings } = rocket;
+  const working = (stage === 'building' || stage === 'firing') && until !== null;
+  const left = working ? Math.max(1, Math.ceil((until ?? 0) - company.day)) : 0;
+  const planned =
+    stage === 'firing' ? (firings?.at(-1)?.days ?? 0) : buildingDays(company, rocket.plan);
+  const total = Math.max(left, planned);
   return (
     <div className="rk-in-hall">
       <b>{rocket.name}</b>
       <div className="ws-bar" role="presentation">
         <div style={{ width: `${String(Math.max(0.03, 1 - left / total) * 100)}%` }} />
       </div>
-      <span>{rocket.stage === 'building' ? words.building(left) : words[rocket.stage]}</span>
+      <span>{stage === 'building' || stage === 'firing' ? words[stage](left) : words[stage]}</span>
     </div>
   );
 }

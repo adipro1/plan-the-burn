@@ -4,6 +4,7 @@ import { isWaiting } from './guide.ts';
 import { forecast } from './money.ts';
 import { isRunning, researchEnds } from './research.ts';
 import { hangarOf } from './rocket/hangar.ts';
+import type { BuiltRocket } from './rocket/hangar.ts';
 import type { Company, Notice } from './state.ts';
 import { TAX, taxDay, taxDue } from './tax.ts';
 import { hallPlan } from './workshop.ts';
@@ -37,6 +38,7 @@ export type WaitKind =
   | 'testing'
   | 'rocket'
   | 'own-rocket'
+  | 'firing'
   | 'rolling'
   | 'research'
   | 'works'
@@ -51,7 +53,7 @@ export interface Wait {
   readonly craft?: number;
   /** For `research`. */
   readonly technology?: string;
-  /** For `own-rocket` and `rolling`: the rocket that is being built or brought to the pad. */
+  /** For `own-rocket`, `firing` and `rolling`: the rocket that is built, fired or brought to the pad. */
   readonly rocket?: number;
   /** For `works`: the number of the building. */
   readonly building?: number;
@@ -74,6 +76,13 @@ const payMayor = (copy: Company) => void (copy.money -= taxDue(copy));
 /** So long before his visit the player hears of the mayor's letter, even in the middle of a skip. */
 const WARNING = 10;
 
+/** What the stages of an own rocket are to somebody who waits. */
+const AT_WORK: Readonly<Partial<Record<BuiltRocket['stage'], WaitKind>>> = {
+  building: 'own-rocket',
+  firing: 'firing',
+  rolling: 'rolling',
+};
+
 /** Everything that is in the calendar for sure and can end a wait, the next one first. */
 function planned(company: Company): Planned[] {
   const { crafts, buildings, calendar, contracts } = company;
@@ -88,13 +97,12 @@ function planned(company: Company): Planned[] {
   }
   const { rocket } = hangarOf(company);
   if (rocket && rocket.until !== null) {
-    const building = rocket.stage === 'building';
     list.push({
-      kind: building ? 'own-rocket' : 'rolling',
+      kind: AT_WORK[rocket.stage] ?? 'rolling',
       rocket: rocket.id,
       until: rocket.until,
       after: (copy) => {
-        const stage = building ? 'ready' : 'pad';
+        const stage = rocket.stage === 'rolling' ? 'pad' : 'ready';
         copy.hangar = { ...hangarOf(copy), rocket: { ...rocket, stage, until: null } };
       },
     });
@@ -149,7 +157,7 @@ function planned(company: Company): Planned[] {
 }
 
 /** Something new, even if it leaves nothing to do. */
-const WORTH_IT: readonly WaitKind[] = ['works', 'research', 'own-rocket', 'rolling'];
+const WORTH_IT: readonly WaitKind[] = ['works', 'research', 'own-rocket', 'firing', 'rolling'];
 
 /**
  * What everybody is waiting for, and until when: the first planned thing after which the player has
@@ -186,10 +194,10 @@ export function stillComing(company: Company, wait: Wait): boolean {
     case 'rocket':
       return company.crafts.some(({ id, stage }) => id === wait.craft && stage === 'waiting');
     case 'own-rocket':
+    case 'firing':
     case 'rolling': {
       const { rocket } = hangarOf(company);
-      const stage = wait.kind === 'rolling' ? 'rolling' : 'building';
-      return rocket?.id === wait.rocket && rocket?.stage === stage;
+      return rocket !== null && rocket.id === wait.rocket && AT_WORK[rocket.stage] === wait.kind;
     }
     case 'research':
       return wait.technology !== undefined && isRunning(company, wait.technology);

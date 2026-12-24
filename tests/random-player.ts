@@ -64,7 +64,12 @@ import {
 import { openGoals, recordsOf } from '../src/game/company/records.ts';
 import { rankedRescues } from '../src/game/company/rescue.ts';
 import { canStart, startResearch, stopResearch } from '../src/game/company/research.ts';
-import { buildRocket, launchRocket, rollOut } from '../src/game/company/rocket/agency.ts';
+import {
+  buildRocket,
+  fireEngines,
+  launchRocket,
+  rollOut,
+} from '../src/game/company/rocket/agency.ts';
 import { SAMPLES } from '../src/game/company/rocket/samples.ts';
 import { readSave, writeSave } from '../src/game/company/save.ts';
 import { order, sellPart, SUPPLIERS } from '../src/game/company/shop.ts';
@@ -197,6 +202,8 @@ function whatTheGameSays(company: Company, dice: () => number): Change | null {
       const { plan } = SAMPLES[small ? 0 : 1]!;
       return buildRocket('Lark', plan, small ? null : FIRST_ROCKET_JOB);
     }
+    case 'fire':
+      return fireEngines('normal');
     case 'roll-out':
       return rollOut();
     case 'launch':
