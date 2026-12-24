@@ -31,7 +31,7 @@ export function Paper({
 }) {
   const text = flightText.paper;
   const [headline, line] = newsText(kind, Math.max(0, turn), name, mission);
-  useEffect(() => play('grab'), []);
+  useEffect(() => play('paper'), []);
   return (
     <dialog open aria-label={text.name} className="paper-table m-0 size-full max-h-none max-w-none">
       <article className="paper">

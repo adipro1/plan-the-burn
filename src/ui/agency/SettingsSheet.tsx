@@ -1,23 +1,14 @@
-import { type ComponentType, useState } from 'react';
+import { useState } from 'react';
 import { showTitle, useAgency } from '../../state/agencyStore.ts';
 import { type Look, useLand } from '../../state/landStore.ts';
 import { agencyText } from '../../text/agency.ts';
 import { landText as land } from '../../text/land.ts';
 import { settingsText as text } from '../../text/screens.ts';
 import { Credits } from '../Credits.tsx';
+import { SoundSettings } from '../audio/SoundSettings.tsx';
 import { SideButton } from '../MainButton.tsx';
 import { SmoothPanel } from '../land/SmoothPanel.tsx';
 import { Heading, More, Sheet } from './parts.tsx';
-
-/**
- * The sliders for music, voices and effects belong to `src/ui/audio/SoundSettings.tsx`. As long as
- * that file does not exist, one slider for everything stands in its place.
- */
-const [SoundSettings] = Object.values(
-  import.meta.glob<{ SoundSettings: ComponentType }>('../audio/SoundSettings.tsx', {
-    eager: true,
-  }),
-).map((file) => file.SoundSettings);
 
 const LOOKS: readonly Look[] = ['auto', 'smooth', 'beautiful'];
 
@@ -32,7 +23,7 @@ export function SettingsSheet() {
       {...(title !== null && { onClose: () => showTitle('home'), className: 'beside' })}
     >
       <Heading>{text.sound}</Heading>
-      {SoundSettings ? <SoundSettings /> : <Volume />}
+      <SoundSettings />
       <Heading>{text.picture}</Heading>
       <fieldset className="choices" aria-label={text.picture}>
         {LOOKS.map((name) => (
@@ -86,21 +77,5 @@ export function SettingsSheet() {
       </p>
       {credits && <Credits onClose={() => setCredits(false)} />}
     </Sheet>
-  );
-}
-
-function Volume() {
-  const { volume, muted } = useLand();
-  return (
-    <input
-      type="range"
-      aria-label={agencyText.settings.volume}
-      min={0}
-      max={1}
-      step={0.01}
-      value={muted ? 0 : volume}
-      onChange={(event) => useLand.setState({ volume: Number(event.target.value), muted: false })}
-      className="land-slider w-full"
-    />
   );
 }

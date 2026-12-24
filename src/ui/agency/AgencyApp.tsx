@@ -3,8 +3,7 @@ import { HOME } from '../../data/land.ts';
 import { areasOf, lessonOf, nextStep } from '../../game/company/guide.ts';
 import { placeBuilding } from '../../game/company/land.ts';
 import type { BuildingKind, Company } from '../../game/company/state.ts';
-import { HOLD, LandStage } from '../../render/land/LandStage.ts';
-import { IGNITION } from '../../render/land/Launcher.ts';
+import { LandStage } from '../../render/land/LandStage.ts';
 import type { PlotView } from '../../render/land/Site.ts';
 import {
   alertOf,
@@ -20,7 +19,7 @@ import {
   type Speed,
   useAgency,
 } from '../../state/agencyStore.ts';
-import { type Place, flightNow, useLand } from '../../state/landStore.ts';
+import { type Place, useLand } from '../../state/landStore.ts';
 import { keepPreferences } from '../../state/preferences.ts';
 import {
   agencyText,
@@ -35,11 +34,9 @@ import { MainButton, SideButton } from '../MainButton.tsx';
 import { date, million } from '../format.ts';
 import { tell, watch } from '../flight/film.ts';
 import { Aftermath } from '../flight/Aftermath.tsx';
-import { hearBangs } from '../flight/bangs.ts';
 import { FlightNumbers } from '../land/FlightNumbers.tsx';
 import { LifeNews } from '../land/LifeNews.tsx';
 import { useLife } from '../land/useLife.ts';
-import { type LandSound, createLandSound } from '../land/sound.ts';
 import { BuildSheet } from './BuildSheet.tsx';
 import { AlertCard, LaunchCard, RescueCard } from './Cards.tsx';
 import { CraftSheet } from './CraftSheet.tsx';
@@ -56,6 +53,7 @@ import { ExtrasSheet } from '../crew/ExtrasSheet.tsx';
 import { WallSheet } from '../crew/WallSheet.tsx';
 import { LateCard, useLateJob } from '../crew/LateCard.tsx';
 import { MomentScene, MomentTold } from '../crew/MomentScene.tsx';
+import { useSound } from '../audio/useSound.ts';
 import { answerClicks, play } from './effects.ts';
 import { Face } from './Face.tsx';
 import { Icon } from './Icon.tsx';
@@ -96,7 +94,7 @@ export function AgencyApp() {
   }, []);
   const page = useRef<HTMLElement>(null);
   useEffect(() => (page.current ? answerClicks(page.current) : undefined), []);
-  useLandSound(stage);
+  useSound(stage);
   useKeys(stage);
   useLife(stage, company, loaded);
   useLandPicture(stage);
@@ -442,6 +440,7 @@ function Money({ value }: { value: number }) {
     const from = shown.current;
     const change = value - from;
     if (change > 0.3) play('coin');
+    if (change < -0.5) play('spend');
     const start = performance.now();
     let frame = 0;
     const step = (now: number) => {
@@ -680,47 +679,5 @@ function useKeys(stage: LandStage | null): void {
     };
     window.addEventListener('keydown', press);
     return () => window.removeEventListener('keydown', press);
-  }, [stage]);
-}
-
-/** The browser allows sound only after a click or a key press, so it starts with the first one. */
-function useLandSound(stage: LandStage | null): void {
-  useEffect(() => {
-    if (!stage) return undefined;
-    let sound: LandSound | null = null;
-    let caption: string | null = null;
-    const start = () => {
-      if (sound) return void sound.context.resume();
-      sound = createLandSound(new AudioContext());
-    };
-    window.addEventListener('pointerdown', start);
-    window.addEventListener('keydown', start);
-    const timer = setInterval(() => {
-      if (!sound || !useLand.getState().loaded) return;
-      const { mode, muted, volume } = useLand.getState();
-      sound.volume(muted || document.hidden ? 0 : volume);
-      if (mode === 'land') return sound.land();
-      const { ascent } = stage.launch;
-      const power = (t: number) =>
-        t < IGNITION || t > Math.min(ascent.events.boosterCutoff, stage.launch.lossAt)
-          ? 0
-          : Math.min(1, (t - IGNITION) / 1.6);
-      const t = mode === 'launch' ? flightNow.t : mode === 'done' ? stage.launch.end : HOLD;
-      sound.flight(t, ascent, stage.launch.state(t), power);
-      if (mode === 'launch') hearBangs(sound, stage, t);
-      const now = useLand.getState().caption;
-      if (now !== caption && mode === 'launch') {
-        if (now === 'signal' || now === 'weak') sound.signal(now === 'signal');
-        else if (now && t > ascent.events.boosterCutoff) sound.radio();
-      }
-      caption = now;
-      return undefined;
-    }, 60);
-    return () => {
-      clearInterval(timer);
-      window.removeEventListener('pointerdown', start);
-      window.removeEventListener('keydown', start);
-      void sound?.context.close();
-    };
   }, [stage]);
 }

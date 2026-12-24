@@ -87,7 +87,7 @@ export function Outcome({
   const again = lost && contract !== undefined && openJobs(company).includes(contract);
   useEffect(() => {
     if (lost) return undefined;
-    const timer = setTimeout(() => play('snap'), 780);
+    const timer = setTimeout(() => play('stamp'), 780);
     return () => clearTimeout(timer);
   }, [lost]);
   return (
@@ -157,7 +157,7 @@ function CountUp({ to }: { to: number }) {
       const share = Math.min(1, Math.max(0, (now - begin) / 900));
       if (share > 0 && !rung) {
         rung = true;
-        play('coin');
+        play('pay');
       }
       if (element.current) element.current.textContent = million(to * (1 - (1 - share) ** 3));
       if (share < 1) frame = requestAnimationFrame(step);

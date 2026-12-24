@@ -96,7 +96,7 @@ function Question({ plan, onAnswer }: { plan: FlightPlan; onAnswer: (key: string
       if (seconds.current) seconds.current.textContent = String(shown);
       if (shown < whole) {
         whole = shown;
-        play('tap');
+        play('tick');
       }
       if (left <= 0) return send(IDLE);
       frame = requestAnimationFrame(tick);

@@ -93,7 +93,7 @@ export function Build({ stage, contract }: { stage: LandStage; contract: Contrac
       setChosen(chosen === choice.spot ? null : choice.spot);
       return;
     }
-    play('grab');
+    play('grab', choice.key);
     workshop.hint(null, null);
     keep((now) => withPart(now, choice.spot, choice.key));
     // Who makes it is the next question, so the part opens by itself.
