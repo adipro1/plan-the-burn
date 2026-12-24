@@ -3,15 +3,17 @@ import { type ChapterState, chaptersOf, type GoalState } from '../../game/compan
 import { nextStep } from '../../game/company/guide.ts';
 import { chapterNow, nextGoal, placeOfGoal } from '../../game/company/journey.ts';
 import type { LandStage } from '../../render/land/LandStage.ts';
+import { canTurnPage } from '../../state/chapter.ts';
 import { open, runTime } from '../../state/agencyStore.ts';
 import { journeyText as text } from '../../text/journey.ts';
-import { agencyText, stepText } from '../../text/agency.ts';
+import { agencyText } from '../../text/agency.ts';
+import { chapterTwoText } from '../../text/chapter-two.ts';
 import { MainButton, SideButton } from '../MainButton.tsx';
 import { Sign } from '../workshop/pieces.tsx';
 import { useRest } from './carry.ts';
 import { JourneyMap, leftOf, stateOf } from './JourneyMap.tsx';
 import { JourneyPatch } from './JourneyPictures.tsx';
-import { SCREENS, screenOf, useCompany } from './parts.tsx';
+import { actionOf, SCREENS, useCompany } from './parts.tsx';
 
 /** The way from the field to Europa, with a ticket for the chapter that is chosen on it. */
 export function JourneyScreen({ stage }: { stage: LandStage }) {
@@ -19,7 +21,7 @@ export function JourneyScreen({ stage }: { stage: LandStage }) {
   const company = useCompany();
   const chapters = chaptersOf(company);
   const now = chapterNow(company).number;
-  const [chosen, setChosen] = useState<number>(now);
+  const [chosen, setChosen] = useState<number>(canTurnPage(company) ? now + 1 : now);
   const box = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = box.current;
@@ -68,6 +70,10 @@ export function JourneyScreen({ stage }: { stage: LandStage }) {
             {left && <p className="journey-left">{left}</p>}
             {chapter.steps.length > 0 ? (
               <Go chapter={chapter} onAhead={() => setChosen(chapter.number + 1)} />
+            ) : chapter.number === now + 1 && canTurnPage(company) ? (
+              <div className="mt-4">
+                <MainButton onClick={() => open('chapter')}>{chapterTwoText.offer.begin}</MainButton>
+              </div>
             ) : null}
           </div>
           {chapter.steps.length > 0 ? (
@@ -104,15 +110,12 @@ export const Treats = ({ chapter }: { chapter: ChapterState }) => (
 /** Leads to the same next step that Toni speaks of on the land, or to what comes after the chapter. */
 function Go({ chapter, onAhead }: { chapter: ChapterState; onAhead: () => void }) {
   const company = useCompany();
-  const step = nextStep(company);
-  const to = SCREENS[step.kind];
+  const action = actionOf(nextStep(company), company);
   return (
     <div className="mt-4">
-      {nextGoal(chapter) ? (
-        to ? (
-          <MainButton onClick={() => open(to, screenOf(step, company))}>
-            {stepText(step).button ?? text.go[to]}
-          </MainButton>
+      {chapter.state === 'now' ? (
+        action ? (
+          <MainButton onClick={action.go}>{action.name}</MainButton>
         ) : (
           <MainButton onClick={() => runTime(true, { screen: null })}>{agencyText.run}</MainButton>
         )
@@ -125,7 +128,7 @@ function Go({ chapter, onAhead }: { chapter: ChapterState; onAhead: () => void }
 
 function Goal({ goal, next }: { goal: GoalState; next: boolean }) {
   const company = useCompany();
-  const { key, have, needed, done } = goal;
+  const { key, have, needed, done, later } = goal;
   const inside = (
     <>
       <JourneyPatch name={key} sewn={have / needed} />
@@ -136,6 +139,8 @@ function Goal({ goal, next }: { goal: GoalState; next: boolean }) {
             <Sign name="tick" className="size-4" />
             {text.reached}
           </>
+        ) : later ? (
+          text.soon
         ) : (
           text.progress[key](have, needed)
         )}
@@ -144,8 +149,8 @@ function Goal({ goal, next }: { goal: GoalState; next: boolean }) {
   );
   return (
     <li>
-      {done ? (
-        <div className="journey-goal" data-done="">
+      {done || later ? (
+        <div className="journey-goal" data-done={done || undefined} data-later={later || undefined}>
           {inside}
         </div>
       ) : (

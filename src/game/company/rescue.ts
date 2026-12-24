@@ -4,8 +4,8 @@ import type { RescueOption } from './money.ts';
 import type { Building, BuildingKind, Company } from './state.ts';
 import { workload } from './workshop.ts';
 
-/** Buildings that the way to better jobs leads through. They go last. */
-const DEAR: readonly BuildingKind[] = ['lab', 'office'];
+/** Buildings that the way to better jobs leads through. They go last, and the pad after them. */
+const DEAR: readonly BuildingKind[] = ['lab', 'office', 'pad'];
 const SHOWN = 3;
 
 /** Whether satellites could no longer be built without this hall. */
@@ -50,7 +50,7 @@ function worthOf(company: Company, option: RescueOption): number {
       const building = company.buildings.find(({ id }) => id === option.building);
       if (!building || isOnlyHall(company, building)) return -100;
       const enough = company.money + option.gain >= 0 ? 20 : 0;
-      return option.gain * 5 + enough - (DEAR.includes(building.kind) ? 45 : 0);
+      return Math.min(option.gain, 4) * 5 + enough - (DEAR.includes(building.kind) ? 45 : 0);
     }
     case 'let-go': {
       // Without a hall there is nothing to assemble, and idle people cost the same as busy ones.

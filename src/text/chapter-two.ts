@@ -1,0 +1,129 @@
+import type { RocketEnd } from '../sim/rocketAscent.ts';
+
+/** Everything that leads through the first part of chapter 2: the opening, the steps and the job. */
+export const chapterTwoText = {
+  /** On the page after the end of chapter 1, and on Toni's card for whoever played on. */
+  offer: {
+    text: 'No more rented seats. Toni has found something in the attic.',
+    begin: 'Begin chapter 2',
+    later: 'Not yet',
+    title: 'Come and look at this',
+    about: 'A letter from the rocket company, and something from my aunt’s attic.',
+    ready: 'Ready when you are',
+  },
+  opening: {
+    label: 'How chapter 2 begins',
+    next: 'Go on',
+    skip: 'Skip',
+    letter: {
+      from: ['Shared Rockets', 'The only rocket for miles'],
+      hello: 'Dear valued customer,',
+      lines: (now: string, before: string) => [
+        `a seat now costs ${now}.`,
+        `Until today it was ${before}.`,
+        'The next rocket is also late.',
+        'We thank you for having no choice.',
+      ],
+      stamp: 'Delayed',
+    },
+    letterTalk: ['They are right, you know.', 'There is no other rocket. Not yet.'],
+    drawing: {
+      name: 'Wren',
+      tank: 'tank',
+      valve: 'valve',
+      fire: 'fire',
+      courage: 'courage goes here',
+      mass: (kg: number) => `${String(kg)} kg`,
+      wide: (cm: number) => `${String(cm)} cm`,
+    },
+    drawingTalk: [
+      'This was in my aunt’s attic.',
+      'It is an engine. A tank, a valve and courage. We have two of those.',
+    ],
+    line: 'First straight up. Then to the edge of space, 100 km above the sheep.',
+    begin: 'Let’s build it',
+  },
+  pad: {
+    text: 'The headland is free',
+    about: 'Flat, windy, and only gulls for neighbours. Your launch pad belongs there.',
+    button: (price: string) => `Build the pad for ${price}`,
+    place: 'On the headland by the sea. It takes no plot.',
+    saving: 'For your launch pad',
+    amount: (have: string, needed: string) => `${have} of ${needed}`,
+    why: (price: string, keep: string) =>
+      `${price} for the pad, ${keep} to live on. Jobs bring the rest.`,
+  },
+  rocket: {
+    first: {
+      text: 'Build your first rocket',
+      about: 'A small one. It only has to go up.',
+      meanwhile: 'The builders are busy on the headland. You could be busy, too.',
+    },
+    again: { text: 'Build the next one' },
+    job: {
+      text: 'Somebody wants to go to space',
+      about: (pay: string) =>
+        `The weather service has 60 kg of instruments and ${pay}. It has to be above 100 km.`,
+    },
+    button: 'Open the workshop',
+  },
+  /** What the last flight has taught, in front of the next rocket. */
+  lessons: {
+    'no-liftoff': 'The last one was too heavy to leave. More engine, or less tank.',
+    'tipped-over': 'The last one tipped over. Fins keep a rocket straight.',
+    'broke-up': 'The last one was too fast in thick air. Less push down there.',
+    'fell-back': 'The last one turned back too early. More engine and more tank get higher.',
+    height: 'The last one was fine, but not high enough. More engine, more tank.',
+    exploded: 'An engine gave up. We know why, so the next one is built better.',
+    'wrong-orbit': 'The last one missed its orbit.',
+    orbit: 'The last one did not do its job.',
+  } satisfies Readonly<Record<RocketEnd, string>>,
+  rollOut: {
+    text: (name: string) => `${name} is finished`,
+    about: 'It goes to the pad at walking pace. Everybody will want to walk along.',
+    button: 'Bring it to the pad',
+  },
+  launch: {
+    text: (name: string) => `${name} stands on the pad`,
+    about: (price: string) => `Your rocket, your countdown. The crew at the pad costs ${price}.`,
+    button: 'Launch',
+  },
+  /** For a rocket that nobody has named. */
+  nameless: 'Your rocket',
+  waits: {
+    building: (name: string) => `Your crew is building ${name}`,
+    rolling: (name: string) => `${name} is on its way to the pad`,
+    built: (day: string) => `Ready on ${day}`,
+    there: (day: string) => `On the pad on ${day}`,
+  },
+  jobs: {
+    'weather-balloon': {
+      name: 'Weather balloon with ambition',
+      client: 'The weather service',
+      text: 'Carry 60 kg of instruments above 100 km. Balloons give up long before that.',
+    },
+  } as Readonly<Record<string, { name: string; client: string; text: string }>>,
+  job: {
+    heading: 'For your own rocket',
+    build: 'Build a rocket',
+    making: 'A rocket is in the making',
+    done: (n: number) => (n === 1 ? 'Done once' : `Done ${String(n)} times`),
+  },
+  /** On the wall. */
+  highest: 'Highest own rocket',
+  /** In the lab, once everything is known that the game has a use for. */
+  lab: 'New ideas come with bigger rockets. We are still making those.',
+  refusals: {
+    'chapter-not-open': 'This belongs to a later chapter.',
+    'chapter-already-open': 'You are in the middle of it already.',
+    'rocket-in-hall': 'There is a rocket in the hall already. Launch that one first.',
+    'rocket-not-ready': 'The rocket is not finished yet.',
+    'rocket-not-on-pad': 'The rocket is not on the pad yet.',
+    'rocket-no-pad': 'A rocket needs a launch pad first.',
+    'rocket-hall-too-small': 'This rocket is too heavy for your hall.',
+    'rocket-pad-too-small': 'This rocket is too heavy for your pad.',
+    'rocket-too-weak': 'This rocket is too heavy to leave the ground.',
+    'pad-in-use': 'Your rocket needs the pad.',
+    'no-such-job': 'Nobody has this job for you.',
+  } as Readonly<Record<string, string>>,
+} as const;

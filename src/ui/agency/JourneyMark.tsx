@@ -16,6 +16,8 @@ import { alertOf, open, useAgency } from '../../state/agencyStore.ts';
 import { useLand } from '../../state/landStore.ts';
 import { journeyText as text } from '../../text/journey.ts';
 import { play } from './effects.ts';
+import { canTurnPage } from '../../state/chapter.ts';
+import { chapterTwoText } from '../../text/chapter-two.ts';
 import { drop, useCarry } from './carry.ts';
 import { JourneyCloth, JourneyPatch, type PictureName } from './JourneyPictures.tsx';
 import { leftOf } from './JourneyMap.tsx';
@@ -39,7 +41,12 @@ export function JourneyMark({ company }: { company: Company }) {
       title={left ?? text.open}
     >
       <span className="journey-mark-words">
-        {state === 'done' ? (
+        {canTurnPage(company) ? (
+          <>
+            <span>{text.chapter(number + 1)}</span>
+            <b className="title">{chapterTwoText.offer.ready}</b>
+          </>
+        ) : state === 'done' ? (
           <b className="title">{text.complete(number)}</b>
         ) : (
           <>

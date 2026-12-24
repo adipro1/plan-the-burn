@@ -1,0 +1,87 @@
+import { BUILDINGS, HEADLAND } from '../../data/company/buildings.ts';
+import { FIRST_ROCKET_JOB, type Step } from '../../game/company/guide.ts';
+import { placeBuilding } from '../../game/company/land.ts';
+import {
+  crewPrice,
+  rollOut,
+  saveRocketDraft,
+  taskOf,
+} from '../../game/company/rocket/agency.ts';
+import { hangarOf } from '../../game/company/rocket/hangar.ts';
+import type { Company } from '../../game/company/state.ts';
+import { doIt, open } from '../../state/agencyStore.ts';
+import { launchOwn } from '../../state/ownFlight.ts';
+import { chapterTwoText as text } from '../../text/chapter-two.ts';
+import { million, pay } from '../format.ts';
+
+export const rocketName = (company: Company): string =>
+  hangarOf(company).rocket?.name || text.nameless;
+
+/** What Toni says about the own rocket, with its name and the real prices. Null for other steps. */
+export function rocketWords(
+  step: Step,
+  company: Company,
+): { readonly text: string; readonly about: string; readonly button: string } | null {
+  switch (step.kind) {
+    case 'pad':
+      return { ...text.pad, button: text.pad.button(million(BUILDINGS.pad[1].cost)) };
+    case 'rocket': {
+      const { first, again, job } = text.rocket;
+      const { button } = text.rocket;
+      if (step.why === 'job') {
+        const { pay: brings } = taskOf(company, FIRST_ROCKET_JOB);
+        return { text: job.text, about: job.about(million(brings)), button };
+      }
+      const last = hangarOf(company).reports.at(-1);
+      if (step.why === 'again' && last)
+        return { text: again.text, about: text.lessons[last.end], button };
+      const working = company.buildings.some(({ kind, works }) => kind === 'pad' && works);
+      return { text: first.text, about: working ? first.meanwhile : first.about, button };
+    }
+    case 'roll-out': {
+      const { about, button } = text.rollOut;
+      return { text: text.rollOut.text(rocketName(company)), about, button };
+    }
+    case 'launch': {
+      const { about, button } = text.launch;
+      return {
+        text: text.launch.text(rocketName(company)),
+        about: about(pay(crewPrice(company))),
+        button,
+      };
+    }
+    default:
+      return null;
+  }
+}
+
+export const buildPad = (): boolean => doIt(placeBuilding('pad', HEADLAND));
+
+/** Opens the drawing board, for a client if there is one. */
+export function toRocketWorkshop(company: Company, job: string | null): void {
+  const { draft } = hangarOf(company);
+  if (draft && draft.job !== job) doIt(saveRocketDraft({ ...draft, job }));
+  open('rocket');
+}
+
+/** What the golden button does for the own rocket. Null for other steps. */
+export function rocketAction(step: Step, company: Company): (() => void) | null {
+  switch (step.kind) {
+    case 'pad':
+      return () => void (buildPad() && open(null));
+    case 'rocket':
+      return () => toRocketWorkshop(
+          company,
+          step.why === 'job' ? FIRST_ROCKET_JOB : (hangarOf(company).draft?.job ?? null),
+        );
+    case 'roll-out':
+      return () => void (doIt(rollOut()) && open(null));
+    case 'launch':
+      return () => {
+        open(null);
+        launchOwn();
+      };
+    default:
+      return null;
+  }
+}

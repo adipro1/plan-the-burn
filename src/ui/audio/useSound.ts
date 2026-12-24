@@ -46,7 +46,7 @@ export function useSound(stage: LandStage | null): void {
         asking,
         lost: flightNow.t > stage.launch.lossAt - 0.2,
         hour,
-        workshop: workshopNow(agency) !== null,
+        workshop: workshopNow(agency) !== null || agency.screen === 'rocket',
         pages: agency.result !== null,
         chapter: document.querySelector('dialog.chapter') !== null,
         party: performance.now() < partyUntil,

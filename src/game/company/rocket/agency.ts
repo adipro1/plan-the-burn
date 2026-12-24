@@ -49,7 +49,13 @@ export const beginRockets = (): Change => (company) => {
 
 export const meansOf = (company: Company): RocketMeans => ({
   knows: (technology) => knows(company, technology),
-  pad: levelOf(company, 'pad'),
+  // It can be planned and built while the builders are still at work on the pad.
+  pad: Math.max(
+    0,
+    ...company.buildings.map(({ kind, level, works }) =>
+      kind === 'pad' ? (works?.level ?? level) : 0,
+    ),
+  ) as RocketMeans['pad'],
   hall: hallLimit(company),
 });
 
@@ -163,6 +169,7 @@ export function buildRocket(name: string, plan: RocketPlan, job: string | null):
 export const rollOut = (): Change => (company) => {
   const { rocket } = open(company);
   if (rocket?.stage !== 'ready') return 'rocket-not-ready';
+  if (levelOf(company, 'pad') === 0) return 'rocket-no-pad';
   rocket.stage = 'rolling';
   rocket.until = company.day + ROCKET_WORK.roll;
   schedule(company, rocket.until, 'rocket-on-pad', rocket.id);

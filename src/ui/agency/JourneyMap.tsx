@@ -1,6 +1,8 @@
 import { type CSSProperties, type KeyboardEvent, useRef } from 'react';
 import type { ChapterState } from '../../game/company/chapters.ts';
-import { shareOf } from '../../game/company/journey.ts';
+import { OPEN_CHAPTERS } from '../../state/open.ts';
+import { chapterTwoText } from '../../text/chapter-two.ts';
+import { nextGoal, shareOf } from '../../game/company/journey.ts';
 import { chapterName, journeyText as text } from '../../text/journey.ts';
 import { JourneyCloth, JourneyPatch } from './JourneyPictures.tsx';
 import { MAP, Scene, STATIONS, Way } from './JourneyScene.tsx';
@@ -23,7 +25,13 @@ function sewnOf(chapters: readonly ChapterState[], now: number): number[] {
 export function stateOf(chapters: readonly ChapterState[], chapter: ChapterState): string {
   if (chapter.state === 'done') return text.states.done;
   if (chapter.steps.length > 0 && chapter.state === 'now') return text.states.now;
-  const first = chapters.find(({ steps }) => steps.length === 0);
+  // A chapter that is ready waits for the player, and for the one before.
+  if (chapter.steps.length === 0 && chapter.number <= OPEN_CHAPTERS)
+    return chapters[chapter.number - 2]?.state === 'done'
+      ? chapterTwoText.offer.ready
+      : text.states.later;
+  const first = chapters.find(({ steps, number }) => steps.length === 0 && number > OPEN_CHAPTERS,
+  );
   return chapter === first ? text.states.building : text.states.later;
 }
 
@@ -111,6 +119,8 @@ export function JourneyMap({
 
 /** How many goals are left until the next chapter, in words, or null when there is none. */
 export function leftOf(chapters: readonly ChapterState[], chapter: ChapterState): string | null {
+  if (chapter.state !== 'done' && chapter.steps.length > 0 && nextGoal(chapter) === null)
+    return text.more;
   const left = chapter.steps.filter(({ done }) => !done).length;
   const next = chapters[chapter.number];
   return left > 0 && next ? text.left(left, next.key) : null;

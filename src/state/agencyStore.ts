@@ -43,6 +43,9 @@ export type Screen =
   | 'journey'
   | 'jobs'
   | 'craft'
+  | 'rocket'
+  /** The first pages of the next chapter. */
+  | 'chapter'
   | 'people'
   | 'research'
   | 'store'
@@ -344,7 +347,10 @@ export const allOf =
   };
 
 /** Flights, empty accounts and tests show themselves, and the guide speaks of finished things. */
-const QUIET = ['money-gone', 'craft-ready', 'test-done', 'moment', 'moment-end'];
+const QUIET = [
+  'rocket-built',
+  'rocket-on-pad',
+  'money-gone', 'craft-ready', 'test-done', 'moment', 'moment-end'];
 const isAlert = ({ stop, kind, values }: Notice) =>
   stop &&
   !kind.startsWith('flight-') &&

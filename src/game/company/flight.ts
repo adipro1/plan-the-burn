@@ -15,6 +15,7 @@ import { earnSkips } from './skips.ts';
 import { controlRoom, levelOf } from './land.ts';
 import { checkMoney, relieve } from './money.ts';
 import { learn } from './people.ts';
+import { chapterOf } from './rocket/hangar.ts';
 import { checkGoals } from './records.ts';
 import { useData as shareData } from './research.ts';
 import { cents } from './shop.ts';
@@ -24,6 +25,10 @@ import { findCraft, nameOf, readyDay } from './workshop.ts';
 
 /** M for a place on another company's rocket. */
 export const LAUNCH_PRICE = 0.8;
+/** What the same place costs from chapter 2 on. It is the reason to build a rocket. */
+export const LATER_LAUNCH_PRICE = 1;
+export const launchPrice = (company: Company): number =>
+  chapterOf(company) > 1 ? LATER_LAUNCH_PRICE : LAUNCH_PRICE;
 /** M for one flight directed from a rented control room. */
 export const RENTED_CONTROL = 0.2;
 /** Share of the craft's cost that insurance takes, and the share it pays back after a loss. */
@@ -74,10 +79,11 @@ export interface LaunchOffer {
 
 export function launchOffer(company: Company, craft: Craft): LaunchOffer {
   const control = levelOf(company, 'control') === 0 ? RENTED_CONTROL : 0;
-  const insured = craft.cost + LAUNCH_PRICE + control;
+  const seat = launchPrice(company);
+  const insured = craft.cost + seat + control;
   return {
     day: nextRocket(company),
-    launch: LAUNCH_PRICE,
+    launch: seat,
     control,
     insurance: cents(insured * INSURANCE.price),
     payout: cents(insured * INSURANCE.pays),

@@ -226,7 +226,8 @@ function Facts({ company, played }: { company: Company; played: number }) {
   const [now] = useState(() => Date.now());
   const patches = patchesOf(company);
   const done = patches.includes(MILESTONE);
-  const chapter = chapterName(chapterNow(company));
+  const current = chapterNow(company);
+  const chapter = chapterName(current);
   return (
     <>
       <p>
@@ -234,7 +235,7 @@ function Facts({ company, played }: { company: Company; played: number }) {
         <span className="ml-4 font-semibold text-foil">{million(company.money)}</span>
       </p>
       <p className="text-sm text-muted">
-        {done
+        {done && current.state === 'done'
           ? text.chapterDone(chapter)
           : patches.length > 0
             ? `${chapter}, ${text.patches(patches.length)}`

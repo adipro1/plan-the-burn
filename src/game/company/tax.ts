@@ -3,7 +3,8 @@ import { type ExtraKey, EXTRAS_FOR_SALE } from '../../data/company/extras.ts';
 import { book, schedule, tell, tenth } from './engine.ts';
 import type { Handlers } from './engine.ts';
 import { extrasOnOffer, owns } from './extras.ts';
-import { landForSale, levelLocked } from './land.ts';
+import { freePlots, landForSale, levelLocked } from './land.ts';
+import { savesForPad } from './rocket/hangar.ts';
 import type { BuildingKind, Company } from './state.ts';
 
 /**
@@ -45,7 +46,7 @@ export type Advice =
 /** The first thing that makes sense and that the money is enough for, or nothing. */
 export function adviceOf(company: Company): Advice | Record<string, never> {
   const { money, buildings } = company;
-  const free = buildings.length < company.plots;
+  const free = freePlots(company) > 0;
   const missing = USEFUL.find(
     (kind) => buildings.every((one) => one.kind !== kind) && money >= BUILDINGS[kind][1].cost,
   );
@@ -81,7 +82,9 @@ export function callMayor(company: Company): void {
 export const taxHandlers: Handlers = {
   'tax-letter'(company) {
     // Whoever has nothing above his limit hears nothing from him.
-    if (company.money <= TAX.free) return schedule(company, company.day + TAX.later, 'tax-letter');
+    // While the money is for the launch pad he waits, because he wants to open it.
+    if (company.money <= TAX.free || savesForPad(company))
+      return schedule(company, company.day + TAX.later, 'tax-letter');
     const on = company.day + TAX.notice;
     schedule(company, on, 'tax');
     const values = { on, due: taxDue(company), ...adviceOf(company) };

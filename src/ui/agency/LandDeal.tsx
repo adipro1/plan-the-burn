@@ -1,5 +1,5 @@
 import { FIRST_PLOTS, NEIGHBOURS, PLOT_ORDER } from '../../data/company/buildings.ts';
-import { buyPlot, landForSale, type PlotOffer } from '../../game/company/land.ts';
+import { buyPlot, freePlots, landForSale, type PlotOffer } from '../../game/company/land.ts';
 import { doIt, open } from '../../state/agencyStore.ts';
 import { landText } from '../../text/land.ts';
 import { dealText as text, neighbourText, plotText } from '../../text/land-deals.ts';
@@ -181,8 +181,8 @@ export function OfferCard({ offer, calls = false }: { offer: PlotOffer; calls?: 
 /** All twelve plots in the order in which they come: built on, free, or still somebody else's. */
 export function PlotStrip() {
   const company = useCompany();
-  const used = company.buildings.length;
-  const free = company.plots - used;
+  const free = freePlots(company);
+  const used = company.plots - free;
   return (
     <div className="plot-strip">
       <div aria-hidden="true">

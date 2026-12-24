@@ -1,4 +1,4 @@
-import { type ChapterGoal, type ChapterInfo, CHAPTERS } from '../../data/company/chapters.ts';
+import { type ChapterGoal, type ChapterInfo, CHAPTERS, STILL_TO_COME } from '../../data/company/chapters.ts';
 import { FIRST_MISSION, findMission } from '../../data/company/missions.ts';
 import { progress } from './contracts.ts';
 import { MILESTONE } from './guide.ts';
@@ -13,6 +13,8 @@ export interface GoalState {
   readonly have: number;
   readonly needed: number;
   readonly done: boolean;
+  /** The game does not lead there yet. */
+  readonly later: boolean;
 }
 
 export interface ChapterState extends ChapterInfo {
@@ -26,6 +28,7 @@ const step = (key: ChapterGoal, have: number, needed: number): GoalState => ({
   have: Math.min(have, needed),
   needed,
   done: have >= needed,
+  later: STILL_TO_COME.includes(key) && have < needed,
 });
 
 function goalState(company: Company, key: ChapterGoal): GoalState {

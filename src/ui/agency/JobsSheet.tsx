@@ -26,6 +26,7 @@ import { wishesOf } from '../workshop/Wishes.tsx';
 import { MainButton } from '../MainButton.tsx';
 import { jobName } from './names.ts';
 import { Patch } from './Patch.tsx';
+import { RocketJobs } from './RocketJobs.tsx';
 import { Heading, Row, Sheet, Small, useCompany } from './parts.tsx';
 
 const text = agencyText.jobs;
@@ -55,6 +56,7 @@ export function JobsSheet() {
   return (
     <Sheet icon="jobs" title={agencyText.screens.jobs}>
       {goal && <Goal contract={goal} missing={missing(goal).length} />}
+      <RocketJobs />
       {signed.length > 0 && (
         <>
           <Heading>{jobsText.signed(busy, MOST_CONTRACTS)}</Heading>

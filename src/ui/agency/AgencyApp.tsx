@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { HOME } from '../../data/land.ts';
 import { areasOf, lessonOf, nextStep } from '../../game/company/guide.ts';
 import { restOf } from '../../game/company/contracts.ts';
@@ -6,6 +6,7 @@ import { fixedCosts, moneyLasts, rescueOptions } from '../../game/company/money.
 import { landForSale, ownPlots, placeBuilding } from '../../game/company/land.ts';
 import { waitNow } from '../../game/company/skips.ts';
 import type { BuildingKind, Company } from '../../game/company/state.ts';
+import { useOffer } from '../../state/chapter.ts';
 import { LandStage } from '../../render/land/LandStage.ts';
 import type { PlotView, SaleView } from '../../render/land/Site.ts';
 import {
@@ -67,7 +68,9 @@ import { MomentScene, MomentTold } from '../crew/MomentScene.tsx';
 import { useSound } from '../audio/useSound.ts';
 import { answerClicks, play } from './effects.ts';
 import { Face } from './Face.tsx';
+import { Savings } from './Headland.tsx';
 import { Icon } from './Icon.tsx';
+import { NextChapter } from './NextChapter.tsx';
 import { Talk } from './Talk.tsx';
 import { SaleNews } from './LandDeal.tsx';
 import { waitWords } from './waits.ts';
@@ -77,6 +80,14 @@ import { WorkshopScreen } from '../workshop/WorkshopScreen.tsx';
 import { FollowButton, SCREENS, WorkBar, wordsOf } from './parts.tsx';
 import { Sewing, Title } from '../title/Title.tsx';
 import { Elsewhere, Unsaved, useLandPicture } from '../title/Unsaved.tsx';
+
+// Chapter 2 is loaded when somebody gets there.
+const RocketWorkshop = lazy(() =>
+  import('../rocket/RocketWorkshop.tsx').then((all) => ({ default: all.RocketWorkshop })),
+);
+const ChapterOpening = lazy(() =>
+  import('./ChapterOpening.tsx').then((all) => ({ default: all.ChapterOpening })),
+);
 
 export function AgencyApp() {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -117,7 +128,13 @@ export function AgencyApp() {
   const lesson = company ? lessonOf(company) : null;
   const hallPlot = company?.buildings.find((one) => one.kind === 'hall')?.plot ?? HOME.hall;
   // The names of places belong to the land, not to the workshop or to a page after a flight.
-  const away = useAgency((s) => workshopNow(s) !== null || s.result !== null);
+  const away = useAgency(
+    (s) =>
+      workshopNow(s) !== null ||
+      s.result !== null ||
+      s.screen === 'rocket' ||
+      s.screen === 'chapter',
+  );
   const placing = useAgency((s) => s.placing);
   useEffect(() => {
     if (!loaded || !stage) return;
@@ -327,6 +344,12 @@ function Land({
     if (first) watch(stage);
   }, [first, stage]);
   const inWorkshop = alert ? null : workshopNow(state);
+  if (screen === 'rocket' || screen === 'chapter')
+    return (
+      <Suspense>
+        {screen === 'rocket' ? <RocketWorkshop /> : <ChapterOpening stage={stage} />}
+      </Suspense>
+    );
   if (inWorkshop) return <WorkshopScreen key={inWorkshop.kind} stage={stage} what={inWorkshop} />;
   return (
     <>
@@ -417,6 +440,10 @@ function Screens({ screen, stage }: { screen: Screen; stage: LandStage }) {
       return <BuildSheet visit={(plot) => stage.visit(plot)} />;
     case 'settings':
       return <SettingsSheet />;
+    // These fill the whole window and have been shown instead of the land.
+    case 'rocket':
+    case 'chapter':
+      return null;
   }
 }
 
@@ -592,6 +619,7 @@ function Next({ company, stage }: { company: Company; stage: LandStage }) {
   const placing = useAgency((s) => s.placing);
   const place = useLand((s) => s.place);
   const step = nextStep(company);
+  const offer = useOffer(company);
   // Toni is here already, so what he has to say stands on his card and not in a bubble.
   const speech = useSpeech((s) => (s.speech?.person === TONI ? s.speech : null));
   const news = company.notices.findLast((one) => NEWS.includes(one.kind));
@@ -604,6 +632,7 @@ function Next({ company, stage }: { company: Company; stage: LandStage }) {
   const idle = useAgency((s) => s.idle);
   const lasts = moneyLasts(company);
   if (placing) return <Placing kind={placing} />;
+  if (offer) return <NextChapter />;
   // A job that is not yet on its way to the rocket and has little time left.
   const late = company.contracts.find(
     ({ id, stage: state, deadline }) =>
@@ -646,6 +675,7 @@ function Next({ company, stage }: { company: Company; stage: LandStage }) {
           </WorkBar>
         </>
       )}
+      <Savings />
       {idle && <p className="mt-3 text-danger">{shortText.idle(million(fixedCosts(company)))}</p>}
       {!idle && lasts !== null && <Short company={company} days={lasts} />}
       {late && (

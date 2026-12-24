@@ -3,6 +3,7 @@ import type { Change } from './engine.ts';
 import { isWaiting } from './guide.ts';
 import { forecast } from './money.ts';
 import { isRunning, researchEnds } from './research.ts';
+import { hangarOf } from './rocket/hangar.ts';
 import type { Company, Notice } from './state.ts';
 import { TAX, taxDay, taxDue } from './tax.ts';
 import { hallPlan } from './workshop.ts';
@@ -32,7 +33,16 @@ export const giveSkips =
 
 /** What a wait is about. `making` is the whole way from the order to the finished satellite. */
 export type WaitKind =
-  'making' | 'testing' | 'rocket' | 'research' | 'works' | 'deadline' | 'money' | 'mayor';
+  | 'making'
+  | 'testing'
+  | 'rocket'
+  | 'own-rocket'
+  | 'rolling'
+  | 'research'
+  | 'works'
+  | 'deadline'
+  | 'money'
+  | 'mayor';
 
 /** The next moment that needs the player, as far as anybody can plan it. */
 export interface Wait {
@@ -41,6 +51,8 @@ export interface Wait {
   readonly craft?: number;
   /** For `research`. */
   readonly technology?: string;
+  /** For `own-rocket` and `rolling`: the rocket that is being built or brought to the pad. */
+  readonly rocket?: number;
   /** For `works`: the number of the building. */
   readonly building?: number;
   /** For `deadline`: the job that will be late. */
@@ -73,6 +85,19 @@ function planned(company: Company): Planned[] {
     if (ready !== undefined) list.push({ ...craft, kind: 'making', until: ready });
     else if (stage === 'testing' && until !== null) list.push({ ...craft, kind: 'testing', until });
     else if (stage === 'waiting' && until !== null) list.push({ ...craft, kind: 'rocket', until });
+  }
+  const { rocket } = hangarOf(company);
+  if (rocket && rocket.until !== null) {
+    const building = rocket.stage === 'building';
+    list.push({
+      kind: building ? 'own-rocket' : 'rolling',
+      rocket: rocket.id,
+      until: rocket.until,
+      after: (copy) => {
+        const stage = building ? 'ready' : 'pad';
+        copy.hangar = { ...hangarOf(copy), rocket: { ...rocket, stage, until: null } };
+      },
+    });
   }
   for (const { technology, day: until } of researchEnds(company))
     list.push({
@@ -123,6 +148,9 @@ function planned(company: Company): Planned[] {
   return list.toSorted((a, b) => a.until - b.until);
 }
 
+/** Something new, even if it leaves nothing to do. */
+const WORTH_IT: readonly WaitKind[] = ['works', 'research', 'own-rocket', 'rolling'];
+
 /**
  * What everybody is waiting for, and until when: the first planned thing after which the player has
  * something to do. If none of them leaves anything to do, it is the next building or idea. Only
@@ -137,7 +165,7 @@ export function waitNow(company: Company): Wait | null {
     after(copy);
     return stops || copy.money < 0 || !isWaiting(copy);
   });
-  const next = needed ?? list.find(({ kind }) => kind === 'works' || kind === 'research');
+  const next = needed ?? list.find(({ kind }) => WORTH_IT.includes(kind));
   if (!next) return null;
   const { after: _after, stops: _stops, ...what } = next;
   return { ...what, days: Math.max(0, next.until - company.day) };
@@ -157,6 +185,12 @@ export function stillComing(company: Company, wait: Wait): boolean {
       return company.crafts.some(({ id, stage }) => id === wait.craft && stage === 'testing');
     case 'rocket':
       return company.crafts.some(({ id, stage }) => id === wait.craft && stage === 'waiting');
+    case 'own-rocket':
+    case 'rolling': {
+      const { rocket } = hangarOf(company);
+      const stage = wait.kind === 'rolling' ? 'rolling' : 'building';
+      return rocket?.id === wait.rocket && rocket?.stage === stage;
+    }
     case 'research':
       return wait.technology !== undefined && isRunning(company, wait.technology);
     case 'works':

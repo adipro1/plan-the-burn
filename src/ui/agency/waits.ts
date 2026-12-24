@@ -1,7 +1,9 @@
 import type { Wait } from '../../game/company/skips.ts';
 import type { Company } from '../../game/company/state.ts';
 import { buildingText, clientName, technologyText, waitText as text } from '../../text/agency.ts';
+import { chapterTwoText } from '../../text/chapter-two.ts';
 import { placeName } from './names.ts';
+import { rocketName } from './rocketSteps.ts';
 
 /** Whom a satellite is for, if there is another one around that it could be mixed up with. */
 function forWhom(company: Company, id: number | undefined): string | null {
@@ -21,7 +23,7 @@ export function satelliteFor(company: Company, id: number | undefined): string {
 
 /** What everybody waits for: the sentence, the name of its bar and the date belong to one thing. */
 export function waitWords(
-  { kind, craft, technology, building }: Wait,
+  { kind, craft, technology, building, rocket }: Wait,
   company: Company,
 ): {
   readonly name: string;
@@ -40,6 +42,10 @@ export function waitWords(
         return text.testing(satellite);
       case 'rocket':
         return text.rocket(satellite);
+      case 'own-rocket':
+        return chapterTwoText.waits.building(rocketName(company));
+      case 'rolling':
+        return chapterTwoText.waits.rolling(rocketName(company));
       case 'research':
         return text.research(technologyText(technology ?? '').name);
       case 'works': {
@@ -54,7 +60,7 @@ export function waitWords(
   };
   const about = kind === 'money' ? text.moneyAbout : undefined;
   return {
-    name: `wait ${kind} ${String(craft ?? technology ?? building ?? '')}`,
+    name: `wait ${kind} ${String(craft ?? technology ?? building ?? rocket ?? '')}`,
     text: words(),
     ...(about !== undefined && { about }),
     day: text.days[kind],

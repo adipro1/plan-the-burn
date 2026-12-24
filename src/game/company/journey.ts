@@ -16,9 +16,9 @@ export function chapterNow(company: Company): ChapterState {
   return now;
 }
 
-/** The next goal of a chapter, or null once all are reached. */
+/** The next goal of a chapter, or null once all are reached that can be. */
 export const nextGoal = ({ steps }: ChapterState): GoalState | null =>
-  steps.find(({ done }) => !done) ?? null;
+  steps.find(({ done, later }) => !done && !later) ?? null;
 
 /** How much of a chapter is done, from 0 to 1. Every goal counts the same. */
 export const shareOf = ({ steps }: ChapterState): number =>
@@ -45,12 +45,14 @@ export function placeOfGoal(company: Company, goal: ChapterGoal): Area {
     case 'edge-of-space':
     case 'own-orbit':
     case 'station':
-      return 'craft';
+      return areas.includes('rocket') ? 'rocket' : 'build';
   }
 }
 
 /** The goal that was reached with what a notice tells of, or null if it was none. */
 export function goalOfNotice(company: Company, { id, kind, values }: Notice): ChapterGoal | null {
+  if (kind === 'building-ready' && values['building'] === 'pad')
+    return values['level'] === 1 ? 'launch-pad' : null;
   if (kind === 'building-ready')
     // Whoever had a lab before has reached the goal long ago.
     return values['building'] === 'lab' &&

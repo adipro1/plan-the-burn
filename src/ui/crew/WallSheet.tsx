@@ -14,10 +14,12 @@ import type { LandStage } from '../../render/land/LandStage.ts';
 import type { PhotoOrder } from '../../render/land/Postcard.ts';
 import { agencyText, missionText } from '../../text/agency.ts';
 import { goalText, photoText, wallText as text } from '../../text/jobs.ts';
+import { chapterTwoText } from '../../text/chapter-two.ts';
+import { hangarOf } from '../../game/company/rocket/hangar.ts';
 import { usePhoto } from '../flight/Photo.tsx';
 import { photoOf } from '../flight/photos.ts';
 import { Snapshot } from '../flight/Snapshot.tsx';
-import { kg, million } from '../format.ts';
+import { kg, km, million } from '../format.ts';
 import { Patch } from '../agency/Patch.tsx';
 import { Heading, Sheet, useCompany } from '../agency/parts.tsx';
 
@@ -43,7 +45,9 @@ export function WallSheet({ stage }: { stage: LandStage }) {
         .toReversed(),
     [company],
   );
+  const { highest } = hangarOf(company);
   const records = [
+    ...(highest > 0 ? [[chapterTwoText.highest, km(Math.floor(highest)), undefined] as const] : []),
     [text.record.heaviest, heaviest && kg(heaviest.value), heaviest?.mission],
     [text.record.cheapest, cheapest && million(cheapest.value), cheapest?.mission],
     [text.record.dearest, dearest && million(dearest.value), dearest?.mission],

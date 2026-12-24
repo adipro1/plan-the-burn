@@ -2,9 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { chaptersOf } from '../../game/company/chapters.ts';
 import { chapterNow } from '../../game/company/journey.ts';
 import type { LandStage } from '../../render/land/LandStage.ts';
+import { open } from '../../state/agencyStore.ts';
+import { canTurnPage } from '../../state/chapter.ts';
+import { chapterTwoText } from '../../text/chapter-two.ts';
 import { flightText } from '../../text/flight.ts';
 import { journeyText } from '../../text/journey.ts';
-import { MainButton } from '../MainButton.tsx';
+import { MainButton, SideButton } from '../MainButton.tsx';
 import { useRest } from '../agency/carry.ts';
 import { JourneyMap } from '../agency/JourneyMap.tsx';
 import { Treats } from '../agency/JourneyScreen.tsx';
@@ -32,6 +35,8 @@ function Ahead({ onClose }: { onClose: () => void }) {
   // The button that was pressed is gone, so the keyboard goes on with the new one.
   useEffect(() => box.current?.querySelector<HTMLElement>('.action-tag')?.focus(), []);
   const text = journeyText;
+  const { offer } = chapterTwoText;
+  const ready = canTurnPage(company);
   if (!next) return null;
   return (
     <dialog
@@ -48,9 +53,23 @@ function Ahead({ onClose }: { onClose: () => void }) {
             <span className="text-sky">{text.chapter(next.number)}</span>
           </p>
           <h2 className="title">{text.names[next.key]}</h2>
-          <p>{text.tease.text}</p>
-          <div className="mt-4">
-            <MainButton onClick={onClose}>{text.tease.button}</MainButton>
+          <p>{ready ? offer.text : text.tease.text}</p>
+          <div className="mt-4 flex flex-wrap gap-3">
+            {ready && (
+              <MainButton
+                onClick={() => {
+                  onClose();
+                  open('chapter');
+                }}
+              >
+                {offer.begin}
+              </MainButton>
+            )}
+            {ready ? (
+              <SideButton onClick={onClose}>{offer.later}</SideButton>
+            ) : (
+              <MainButton onClick={onClose}>{text.tease.button}</MainButton>
+            )}
           </div>
         </div>
         <Treats chapter={next} />

@@ -2,6 +2,7 @@ import {
   BUILDINGS,
   FIRST_PLOTS,
   HEADLAND,
+  LARGEST,
   LEVEL_NEEDS,
   type Neighbour,
   NEIGHBOURS,
@@ -10,7 +11,7 @@ import {
   type Perks,
   PLOT_ORDER,
 } from '../../data/company/buildings.ts';
-import { chapterOf } from './rocket/hangar.ts';
+import { chapterOf, hangarOf } from './rocket/hangar.ts';
 import { book, cancel, newId, schedule, tell } from './engine.ts';
 import type { Change, Handlers } from './engine.ts';
 import { findDesign, massOf, needsFor } from './design.ts';
@@ -30,6 +31,10 @@ export const winsOf = (company: Company): number =>
 
 /** The numbers of the plots that belong to the player, in the order in which they came. */
 export const ownPlots = (company: Company): readonly number[] => PLOT_ORDER.slice(0, company.plots);
+
+/** Plots with nothing on them. The launch pad has its own place and never takes one. */
+export const freePlots = (company: Company): number =>
+  company.plots - company.buildings.filter(({ plot }) => plot !== HEADLAND).length;
 
 /** The highest level of a building that can be used now. */
 export function levelOf(company: Company, kind: BuildingKind): 0 | Level {
@@ -110,7 +115,7 @@ export function upgrade(id: number): Change {
     const building = company.buildings.find((b) => b.id === id);
     if (!building) return 'no-such-building';
     if (building.works) return 'builders-at-work';
-    if (building.level === 3) return 'highest-level';
+    if (building.level >= (LARGEST[building.kind] ?? 3)) return 'highest-level';
     const level = (building.level + 1) as Level;
     const locked = levelLocked(company, level);
     if (locked) return locked;
@@ -189,9 +194,11 @@ export function inUse(company: Company, building: Building): boolean {
       return company.stock.filter((item) => item.craft === null).length > warehouseRoom(without);
     case 'control':
       return crafts('flying') > controlRoom(without);
-    // Launches and antenna time can always be rented.
-    case 'station':
+    // A rocket needs the pad, from the first bolt to the launch.
     case 'pad':
+      return hangarOf(company).rocket !== null;
+    // Antenna time can always be rented.
+    case 'station':
       return false;
   }
 }

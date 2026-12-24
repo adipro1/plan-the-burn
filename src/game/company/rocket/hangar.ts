@@ -69,6 +69,10 @@ export interface Hangar {
 
 export const chapterOf = (company: Company): Chapter => company.chapter ?? 1;
 
+/** Whether the money is meant for the launch pad: chapter 2 has begun, and there is none yet. */
+export const savesForPad = (company: Company): boolean =>
+  chapterOf(company) === 2 && company.buildings.every(({ kind }) => kind !== 'pad');
+
 export const hangarOf = (company: Company): Hangar =>
   company.hangar ?? {
     draft: null,

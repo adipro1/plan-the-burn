@@ -1,5 +1,5 @@
 import { PERKS } from '../../data/company/buildings.ts';
-import { TECHNOLOGIES } from '../../data/company/technologies.ts';
+import { NOT_BUILT, TECHNOLOGIES } from '../../data/company/technologies.ts';
 import type { Technology } from '../../data/company/technologies.ts';
 import { chapterOf } from './rocket/hangar.ts';
 import { cancel, schedule, tell } from './engine.ts';
@@ -32,13 +32,19 @@ export const researchHandlers: Handlers = {
   },
 };
 
+/** The technologies that an agency can work on in its chapter, known ones included. */
+export const technologiesOf = (company: Company): string[] =>
+  Object.entries(TECHNOLOGIES)
+    .filter(([key, { chapter }]) => chapter <= chapterOf(company) && !NOT_BUILT.has(key))
+    .map(([key]) => key);
+
 /** The reason why a project cannot start now, or null if it can. */
 export function canStart(company: Company, technology: string): Refusal | null {
   const info = TECHNOLOGIES[technology];
   if (!info) return 'unknown-technology';
   if (knows(company, technology)) return 'already-known';
   if (isRunning(company, technology)) return 'already-researching';
-  if (info.chapter > chapterOf(company)) return 'chapter-not-open';
+  if (info.chapter > chapterOf(company) || NOT_BUILT.has(technology)) return 'chapter-not-open';
   if (info.needs.some((needed) => !knows(company, needed))) return 'needs-other-technology';
   const room = labRoom(company);
   if (room === 0) return 'needs-lab';

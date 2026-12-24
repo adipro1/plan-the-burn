@@ -1,5 +1,5 @@
 import { MISSIONS, findMission } from '../../data/company/missions.ts';
-import { LAST_CHAPTER, TECHNOLOGIES } from '../../data/company/technologies.ts';
+import { TECHNOLOGIES } from '../../data/company/technologies.ts';
 import { MILESTONE } from '../../game/company/guide.ts';
 import { people, strength } from '../../game/company/people.ts';
 import {
@@ -9,10 +9,13 @@ import {
   knows,
   startResearch,
   stopResearch,
+  technologiesOf,
 } from '../../game/company/research.ts';
+import { chapterOf } from '../../game/company/rocket/hangar.ts';
 import type { Company } from '../../game/company/state.ts';
 import { doIt, open } from '../../state/agencyStore.ts';
 import { agencyText, missionText, technologyText } from '../../text/agency.ts';
+import { chapterTwoText } from '../../text/chapter-two.ts';
 import { levelText } from '../../text/levels.ts';
 import { researchText as words } from '../../text/screens.ts';
 import { missionOfReport } from '../../game/company/records.ts';
@@ -25,23 +28,21 @@ import { LevelTag } from './Standing.tsx';
 import { Heading, Sheet, Small, useCompany } from './parts.tsx';
 
 const text = agencyText.research;
-const ALL = Object.keys(TECHNOLOGIES).filter(
-  (key) => (TECHNOLOGIES[key]?.chapter ?? 9) <= LAST_CHAPTER,
-);
 const NEEDED = findMission(MILESTONE).technologies;
 
 /** The ideas hang on one thread, and the thread leads to the patch of the great job. */
 export function ResearchSheet({ pictures }: { pictures: ReadonlyMap<string, string> }) {
   const company = useCompany();
+  const all = technologiesOf(company);
   // What is known comes first, so that the golden part of the thread is in one piece.
   const rank = (key: string) => (knows(company, key) ? 0 : isRunning(company, key) ? 1 : 2);
   const needed = NEEDED.toSorted((x, y) => rank(x) - rank(y));
-  const others = ALL.filter((key) => !NEEDED.includes(key)).toSorted((x, y) => rank(x) - rank(y));
+  const others = all.filter((key) => !NEEDED.includes(key)).toSorted((x, y) => rank(x) - rank(y));
   const count = NEEDED.filter((key) => knows(company, key)).length;
   const best = [...needed, ...others].find((key) => canStart(company, key) === null);
   // One golden button for the first idea that could begin, and only while the lab is free.
-  const idle = ALL.every((key) => !isRunning(company, key));
-  const lonely = idle && best === undefined && ALL.some((key) => tooFew(company, key));
+  const idle = all.every((key) => !isRunning(company, key));
+  const lonely = idle && best === undefined && all.some((key) => tooFew(company, key));
   const list = (keys: readonly string[]) =>
     keys.map((key) => (
       <Idea key={key} technology={key} pictures={pictures} gold={idle && key === best} />
@@ -69,6 +70,9 @@ export function ResearchSheet({ pictures }: { pictures: ReadonlyMap<string, stri
       </ol>
       <Heading>{words.others}</Heading>
       <ul className="thread thread-loose">{list(others)}</ul>
+      {chapterOf(company) > 1 && all.every((key) => knows(company, key)) && (
+        <p className="mt-3 text-muted">{chapterTwoText.lab}</p>
+      )}
     </Sheet>
   );
 }

@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { TECHNOLOGIES } from '../../data/company/technologies.ts';
-import { openJobs } from '../../game/company/guide.ts';
+import { finishedRocket, nextRocketStep, openJobs } from '../../game/company/guide.ts';
 import { goalOfNotice } from '../../game/company/journey.ts';
 import { people } from '../../game/company/people.ts';
 import { canStart, runningProjects } from '../../game/company/research.ts';
@@ -15,7 +15,7 @@ import { play } from './effects.ts';
 import { noDesk, winsOfLevel } from './growth.ts';
 import { GoalReached } from './JourneyMark.tsx';
 import { BuildingPicture } from './Standing.tsx';
-import { useCompany } from './parts.tsx';
+import { actionOf, useCompany } from './parts.tsx';
 
 /** The new pip fills when the picture has changed, ms. It is the same time as in the styles. */
 const FILLS = 900;
@@ -138,7 +138,11 @@ export function useOf(
     case 'warehouse':
     case 'control':
     case 'station':
-    case 'pad':
       return null;
+    case 'pad': {
+      const step = finishedRocket(company) ?? nextRocketStep(company);
+      const action = step && actionOf(step, company);
+      return action?.name ? { name: action.name, go: action.go } : null;
+    }
   }
 }

@@ -1,3 +1,4 @@
+import { hangarOf } from '../../game/company/rocket/hangar.ts';
 import type { Company } from '../../game/company/state.ts';
 
 /** Things that happen to the agency and are worth a sound of their own. */
@@ -17,5 +18,9 @@ export function newsOf(before: Company, now: Company): News[] {
   if (people(now) > people(before)) news.push('hired');
   if (levels(now) > levels(before)) news.push('built');
   if (works(now) > works(before)) news.push('works');
+  const [was, is] = [hangarOf(before).rocket?.stage, hangarOf(now).rocket?.stage];
+  // A finished rocket is as good as a finished building, and every new stage makes some noise.
+  if (is !== was && is === 'ready') news.push('built');
+  if (is !== was && (is === 'building' || is === 'rolling')) news.push('works');
   return news;
 }

@@ -87,6 +87,7 @@ export const journeyText = {
   go: {
     jobs: 'To the jobs',
     craft: 'To the satellites',
+    rocket: 'To the rocket',
     build: 'To the buildings',
     people: 'To the crew',
     research: 'To the research',
@@ -102,11 +103,16 @@ export const journeyText = {
     'whole-earth': (have: number, needed: number) =>
       `${String(have)} of ${String(needed)} in orbit`,
     'launch-pad': () => 'Not yet',
-    'edge-of-space': (have: number, needed: number) => `${String(have)} of ${String(needed)} km up`,
+    'edge-of-space': (have: number, needed: number) =>
+      have === 0 ? 'Not yet' : `${String(have)} of ${String(needed)} km up`,
     'own-orbit': () => 'Not yet',
     station: (have: number, needed: number) => `${String(have)} of ${String(needed)} launches`,
   } satisfies Readonly<Record<ChapterGoal, (have: number, needed: number) => string>>,
   reached: 'Done',
+  /** For a goal that nobody can reach yet. */
+  soon: 'Still to come',
+  /** When only such goals are left. */
+  more: 'More of this chapter is on its way',
   share: (done: number, all: number) => `${String(done)} of ${String(all)} goals reached`,
   /** How close the next chapter is. */
   left: (goals: number, next: Key) =>

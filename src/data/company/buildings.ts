@@ -51,7 +51,7 @@ export const BUILDINGS: Readonly<Record<BuildingKind, Readonly<Record<Level, Bui
     3: { cost: 40, upkeep: 0.6, days: 240, room: 3 },
   },
   pad: {
-    1: { cost: 10, upkeep: 0.1, days: 90, room: 1 },
+    1: { cost: 10, upkeep: 0.1, days: 60, room: 1 },
     2: { cost: 40, upkeep: 0.35, days: 180, room: 2 },
     3: { cost: 60, upkeep: 0.8, days: 270, room: 3 },
   },
@@ -59,6 +59,9 @@ export const BUILDINGS: Readonly<Record<BuildingKind, Readonly<Record<Level, Bui
 
 /** Chapter in which a kind of building opens. The others are there from the start. */
 export const OPENS: Readonly<Partial<Record<BuildingKind, number>>> = { pad: 2 };
+
+/** The largest level that has a use so far. Nobody pays for a pad that no rocket needs yet. */
+export const LARGEST: Readonly<Partial<Record<BuildingKind, Level>>> = { pad: 1 };
 
 /** Chapter in which a level can be built, and good flights that the builders want to see first. */
 export const LEVEL_NEEDS: Readonly<

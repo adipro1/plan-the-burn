@@ -6,6 +6,7 @@ import { extrasText, goalText, newMoneyKinds } from './jobs.ts';
 import { companyTextA as a } from './company-a.ts';
 import { companyTextB as b } from './company-b.ts';
 import { companyTextC as c } from './company-c.ts';
+import { chapterTwoText as two } from './chapter-two.ts';
 
 const from = (
   list: Readonly<Record<string, unknown>>,
@@ -53,7 +54,12 @@ export const testText = (key: string) =>
 export const problemText = (key: string) => from(c.problems, key);
 export const changeText = (key: string) => from(c.changes, key);
 
-const refusals: Readonly<Record<string, string>> = { ...c.refusals, ...b.refusals, ...a.refusals };
+const refusals: Readonly<Record<string, string>> = {
+  ...c.refusals,
+  ...b.refusals,
+  ...a.refusals,
+  ...two.refusals,
+};
 export const refusalText = (key: string) => refusals[key] ?? 'This is not possible right now.';
 
 /** Panels are several things, and an antenna is one. */
@@ -101,6 +107,10 @@ export function noticeText({ kind, values }: Notice): { title: string; text: str
       };
     case 'assembly-started':
       return { title: 'Your team is building the satellite', text: '' };
+    case 'rocket-built':
+      return { title: two.rollOut.text(String(values['name'])), text: two.rollOut.about };
+    case 'rocket-on-pad':
+      return { title: two.launch.text(String(values['name'])), text: '' };
     case 'delivery-late':
       return {
         title: lateText(partText(String(values['part'])).name, Number(values['days'])),
@@ -168,6 +178,8 @@ const waits = {
   assembly: 'Your crew is building the satellite',
   test: 'The test is running',
   rocket: 'The satellite is on its way to the rocket',
+  'own-rocket': two.waits.building(two.nameless),
+  rolling: two.waits.rolling(two.nameless),
 } as const;
 
 /** What everybody waits for, when it is known which thing that is. */
@@ -197,6 +209,8 @@ export const waitText = {
     making: (day: string) => `Ready on ${day}`,
     testing: (day: string) => `Done on ${day}`,
     rocket: (day: string) => `Flies on ${day}`,
+    'own-rocket': two.waits.built,
+    rolling: two.waits.there,
     research: (day: string) => `Done on ${day}`,
     works: (day: string) => `Ready on ${day}`,
     deadline: (day: string) => `Deadline on ${day}`,
@@ -261,6 +275,16 @@ export function stepText(step: Step): { text: string; about?: string; button: st
       return { text: 'Build the satellite for your job', button: 'Open the workshop' };
     case 'finish':
       return { text: 'Your satellite is ready', button: 'Test or launch it' };
+    case 'pad':
+      return { text: two.pad.text, about: two.pad.about, button: agencyText.build.place };
+    case 'rocket':
+      return { text: two.rocket[step.why].text, button: two.rocket.button };
+    case 'roll-out': {
+      const { text, about, button } = two.rollOut;
+      return { text: text(two.nameless), about, button };
+    }
+    case 'launch':
+      return { text: two.launch.text(two.nameless), button: two.launch.button };
     case 'free':
       return { text: 'All is running', button: null };
   }
@@ -336,6 +360,7 @@ export const agencyText = {
   screens: {
     jobs: 'Jobs',
     craft: 'Spacecraft',
+    rocket: 'Rocket',
     people: 'Crew',
     research: 'Research',
     store: 'Parts',
@@ -482,6 +507,7 @@ export const agencyText = {
       insurance: 'Insurance',
       parts: 'Parts',
       launch: 'Launches',
+      rockets: 'Your rockets',
       tests: 'Tests',
       salaries: 'Salaries',
       upkeep: 'Upkeep of buildings',

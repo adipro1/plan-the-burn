@@ -12,6 +12,7 @@ import { noDesk } from './growth.ts';
 import { Icon, type IconName } from './Icon.tsx';
 import { satelliteFor } from './waits.ts';
 import { progressOf } from './progress.ts';
+import { rocketAction, rocketWords } from './rocketSteps.ts';
 import { SkipButton } from './SkipButton.tsx';
 
 /** The company, for screens that are only there while a game runs. */
@@ -31,10 +32,14 @@ export const SCREENS: Partial<Record<Step['kind'], Area>> = {
   research: 'research',
   design: 'craft',
   finish: 'craft',
+  pad: 'build',
+  rocket: 'rocket',
 };
 
 /** The words for a step. Without a free desk the office comes before the people. */
 export function wordsOf(step: Step, company: Company): ReturnType<typeof stepText> {
+  const rocket = rocketWords(step, company);
+  if (rocket) return rocket;
   const hires = step.kind === 'hire-scientists' || step.kind === 'hire-builders';
   // With more than one around, the player has to know which of them is meant.
   if (step.kind === 'finish') {
@@ -57,17 +62,29 @@ export const screenOf = (step: Step, company: Company) => ({
   ...(step.kind === 'finish' && { bench: step.craft }),
 });
 
+/** What the golden button does and says for a step, or null if there is only waiting to do. */
+export function actionOf(
+  step: Step,
+  company: Company,
+): { readonly name: string | null; readonly go: () => void } | null {
+  const { button: name } = wordsOf(step, company);
+  const rocket = rocketAction(step, company);
+  if (rocket) return { name, go: rocket };
+  const screen = SCREENS[step.kind];
+  return screen && (areasOf(company).includes(screen) || screen === 'people')
+    ? { name, go: () => open(screen, screenOf(step, company)) }
+    : null;
+}
+
 /** Goes where the suggested step happens, or lets time run if there is only waiting to do. */
 export function FollowButton({ step }: { step: Step }) {
   const running = useAgency((s) => s.running);
   const company = useCompany();
-  const screen = SCREENS[step.kind];
-  if (screen && (areasOf(company).includes(screen) || screen === 'people'))
+  const action = actionOf(step, company);
+  if (action)
     return (
       <>
-        <MainButton onClick={() => open(screen, screenOf(step, company))}>
-          {wordsOf(step, company).button}
-        </MainButton>
+        <MainButton onClick={action.go}>{action.name}</MainButton>
         {/* A larger building can wait, so time can go on or be skipped all the same. */}
         {step.kind === 'enlarge' && (
           <>
