@@ -15,15 +15,15 @@ const LOOKS: Record<
   'gold foil': [0xf3b85c, 0.33, 1, 0.8, 3.1],
   'silver foil': [0xe0e1e4, 0.31, 1, 0.9, 3.1],
   // The player's satellite is seen from close by, where deep creases would only flicker.
-  'calm gold foil': [0xf3b256, 0.42, 0.9, 0.16, 1.7],
-  'calm silver foil': [0xffffff, 0.52, 0.92, 0.2, 2.4],
+  'calm gold foil': [0xffb84a, 0.21, 0.88, 0, 1],
+  'calm silver foil': [0xfbf8f2, 0.2, 0.8, 0, 1],
   'craft paint': [0xf0efea, 0.45, 0, 0.006, 1],
   carbon: [0x17171a, 0.5, 0, 0.03, 5],
   steel: [0xa5a39e, 0.34, 1, 0.04, 3],
   bell: [0x75655a, 0.36, 1, 0.05, 4],
   'bell inside': [0x3a3431, 0.55, 0.6, 0.03, 4],
   glass: [0x0c2038, 0.05, 0.2, 0, 1],
-  'solar cells': [0x101a3c, 0.22, 0.35, 0, 1],
+  'solar cells': [0x14265e, 0.14, 0.45, 0, 1],
   'old skin': [0x9a8f7c, 0.62, 0.35, 0.25, 2],
   stand: [0x34373c, 0.5, 0.2, 0.02, 2],
 };
@@ -49,6 +49,28 @@ const FOIL_CREASES = /* glsl */ `
   diffuseColor.rgb *= mix(1.12, 0.38, smoothstep(0.3, 1.15, length(push) + 0.6 * length(fold)));
 `;
 
+/**
+ * Insulating foil from near by: flat facets with sharp edges, each of which mirrors another part
+ * of the room, sewn together in sheets with strips of smooth tape.
+ */
+const CRINKLED = /* glsl */ `
+  vec3 far_ = fwidth(onCraft);
+  vec2 sheet = share.x > 0.5 ? onCraft.zy : share.y > 0.5 ? onCraft.xz : onCraft.xy;
+  vec2 seamAt = abs(fract((sheet + vec2(0.0, 0.17)) / vec2(0.62, 0.52) + vec2(0.5, 0.0)) - 0.5) * vec2(0.62, 0.52);
+  float fine_ = clamp(1.4 - length(far_) * 60.0, 0.0, 1.0);
+  float edge_ = min(seamAt.x, seamAt.y);
+  float tape = (1.0 - smoothstep(0.014, 0.017, edge_)) * fine_;
+  float under = (1.0 - smoothstep(0.017, 0.028, edge_)) * (1.0 - tape) * fine_;
+  vec2 own = floor((sheet + vec2(0.0, 0.17)) / vec2(0.62, 0.52) + vec2(0.5, 0.0));
+  vec3 folded = texture2D(crinkleMap, sheet * 0.86 + own * 0.37).rgb;
+  vec2 tilted = (folded.rg - 0.5) * mix(1.1, 0.12, tape);
+  // Between two seams the sheet bulges out.
+  tilted += (fract((sheet + vec2(0.0, 0.17)) / vec2(0.62, 0.52) + vec2(0.5, 0.0)) - 0.5) * 0.2 * (1.0 - tape);
+  vec3 tilt3 = share.x > 0.5 ? vec3(0.0, tilted.y, tilted.x) : share.y > 0.5 ? vec3(tilted.x, 0.0, tilted.y) : vec3(tilted, 0.0);
+  normal = normalize(normal + normalMatrix * tilt3);
+  diffuseColor.rgb *= (1.0 - 0.12 * folded.b) * (1.0 - 0.5 * under) * mix(1.0, 0.92, tape);
+`;
+
 /** Dark blue cells with fine silver lines between them. */
 const CELLS = /* glsl */ `
   vec3 grid = abs(fract(onCraft / 0.256) - 0.5);
@@ -57,14 +79,26 @@ const CELLS = /* glsl */ `
   float lines = share.x * max(line.y, line.z) + share.y * max(line.x, line.z) + share.z * max(line.x, line.y);
   vec3 cell = floor(onCraft / 0.256);
   float tint = fract(sin(dot(cell, vec3(12.9, 78.2, 37.7))) * 4375.5);
-  diffuseColor.rgb = mix(diffuseColor.rgb * (0.75 + 0.5 * tint), vec3(0.42, 0.44, 0.48), lines * 0.8);
+  // Thin silver fingers across each cell, and no two cells lie quite the same, so they glint one by one.
+  vec3 fingers = abs(fract(onCraft / 0.0256) - 0.5);
+  float thin = max(share.x, share.z) * smoothstep(0.40, 0.48, fingers.y) * (1.0 - smoothstep(0.15, 0.4, step_.y * 10.0));
+  vec3 lean_ = fract(sin(cell.xyz * 57.3 + cell.yzx * 113.1) * 4375.5) - 0.5;
+  normal = normalize(normal + normalMatrix * lean_ * 0.07);
+  diffuseColor.rgb = mix(diffuseColor.rgb * (0.7 + 0.7 * tint), vec3(0.42, 0.44, 0.48), max(lines * 0.85, thin * 0.28));
 `;
+
+/** The facets of foil that is seen from near by. See `land/crinkle.py`. */
+const CLOSE: { crinkle: { value: Texture | null } } = { crinkle: { value: null } };
 
 /** The picture of crumpled foil that all craft materials share. */
 export async function loadFolds(): Promise<Texture> {
   const folds = await new TextureLoader().loadAsync(`${import.meta.env.BASE_URL}foil.webp`);
   folds.wrapS = folds.wrapT = RepeatWrapping;
   folds.anisotropy = 8;
+  const { crinkle } = CLOSE;
+  crinkle.value ??= await new TextureLoader().loadAsync(`${import.meta.env.BASE_URL}crinkle.webp`);
+  crinkle.value.wrapS = crinkle.value.wrapT = RepeatWrapping;
+  crinkle.value.anisotropy = 4;
   return folds;
 }
 
@@ -77,10 +111,13 @@ export function craftMaterial(name: string, folds: Texture | null): MeshStandard
     metalness,
     vertexColors: true,
   });
+  // Thin foil throws back almost all light, more than the soft picture of the room holds.
+  if (name.startsWith('calm')) material.envMapIntensity = 1.75;
   if (name === 'bell inside') material.side = BackSide;
   // Creases in the foil and small unevenness in the paint, from the noise picture.
   material.onBeforeCompile = (shader) => {
     shader.uniforms['noiseMap'] = { value: folds };
+    if (name.startsWith('calm')) shader.uniforms['crinkleMap'] = CLOSE.crinkle;
     shader.vertexShader = shader.vertexShader
       .replace('void main() {', 'varying vec3 onCraft;\nvarying vec3 craftNormal;\nvoid main() {')
       .replace(
@@ -94,6 +131,7 @@ export function craftMaterial(name: string, folds: Texture | null): MeshStandard
         'void main() {',
         /* glsl */ `
           uniform sampler2D noiseMap;
+          uniform sampler2D crinkleMap;
           varying vec3 onCraft;
           varying vec3 craftNormal;
           uniform mat3 normalMatrix;
@@ -111,7 +149,7 @@ export function craftMaterial(name: string, folds: Texture | null): MeshStandard
           vec3 cx = crease(on.zy), cy = crease(on.xz), cz = crease(on.xy);
           vec3 push = vec3(0.0, cx.y, cx.x) * share.x + vec3(cy.x, 0.0, cy.y) * share.y + vec3(cz.x, cz.y, 0.0) * share.z;
           normal = normalize(normal - normalize(normalMatrix * push + 1e-6) * length(push) * ${crumple.toFixed(3)} * 1.5);
-          ${name === 'bell' ? BELL_TUBES : name === 'solar cells' ? CELLS : name.startsWith('calm') ? '' : name.endsWith('foil') ? FOIL_CREASES : ''}`,
+          ${name === 'bell' ? BELL_TUBES : name === 'solar cells' ? CELLS : name.startsWith('calm') ? CRINKLED : name.endsWith('foil') ? FOIL_CREASES : ''}`,
       );
   };
   material.customProgramCacheKey = () => name;

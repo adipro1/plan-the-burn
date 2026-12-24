@@ -7,10 +7,12 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three';
+import { PARTS } from '../../data/company/parts.ts';
 import { HOME, LAND, PAD, PLOTS } from '../../data/land.ts';
 import { type Place, flightNow, snapshots, useLand } from '../../state/landStore.ts';
 import { ChipClock, FrameMeter, Governor, STEPS } from './FrameMeter.ts';
 import { type Fate, QUIET } from './fate.ts';
+import type { HallShown } from './HallCraft.ts';
 import { Labels } from './Labels.ts';
 import { LAUNCH_HOUR, LaunchView } from './LaunchView.ts';
 import type { Growth, Life } from '../../game/company/life.ts';
@@ -189,9 +191,21 @@ export class LandStage {
       kinds.map((kind, plot) => ({ plot, kind, level: plot === 3 ? 0 : 1, stage: 5 })),
     );
     this.#world.placing?.warm();
+    const { hallCraft } = this.#world;
+    hallCraft.warming = true;
+    hallCraft.show({
+      body: 'small-satellite-light',
+      parts: {
+        cover: 'insulating-foil',
+        ...Object.fromEntries(Object.keys(PARTS).map((key) => [key, key])),
+      },
+      cargo: true,
+    });
     this.#screen.begin(gl, false);
     this.#drawLand(0);
     this.#world.placing?.show(null, []);
+    hallCraft.warming = false;
+    hallCraft.show(null);
     life?.setParty(null);
     life?.clearGuests();
     this.#world.showLife(this.#life);
@@ -308,6 +322,10 @@ export class LandStage {
   showLife(life: Life): void {
     this.#life = life;
     this.#world.showLife(life);
+  }
+  /** Puts the satellite that the player works on into the hall. */
+  showCraft(craft: HallShown | null): void {
+    this.#world.showCraft(craft);
   }
   /** What hangs on the wall: the name of the agency and its patches. */
   showWall(picture: HTMLCanvasElement): void {

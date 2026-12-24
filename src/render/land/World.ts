@@ -18,6 +18,7 @@ import { LifeView, cutCars } from './Life.ts';
 import { Movers } from './Movers.ts';
 import { type Meadow, createPlants } from './Plants.ts';
 import { detail } from './far.ts';
+import { HallCraft, type HallShown, clearStand } from './HallCraft.ts';
 import { Placing } from './Placing.ts';
 import { type PlotView, Site } from './Site.ts';
 import { Sky } from './Sky.ts';
@@ -89,6 +90,8 @@ export class World {
         loadModel('movers'),
       ]);
     outdoor.detail.value = noise;
+    clearStand(buildings.hall);
+    await this.hallCraft.load();
     const { land, sea, lights, ready } = createGround({ near, island, grid });
     await ready;
     lights.sunColor.value = this.#sun.color;
@@ -99,6 +102,7 @@ export class World {
     const { plants, meadow } = createPlants(list, leaves, leafColors);
     this.#meadow = meadow;
     this.#site = new Site(buildings, land);
+    this.#site.home('hall').add(this.hallCraft.group);
     this.#site.group.traverse((part) => {
       if (part instanceof Mesh) detail.add(part);
     });
@@ -193,6 +197,13 @@ export class World {
     );
   }
 
+  /** The satellite in the hall. */
+  readonly hallCraft = new HallCraft();
+  showCraft(craft: HallShown | null): void {
+    this.hallCraft.show(craft);
+    this.land.traverse(shineOfLamps);
+  }
+
   /** The choice of a place for a new building. */
   placing: Placing | null = null;
 
@@ -221,6 +232,7 @@ export class World {
       this.life?.update(time, seconds, this.against);
       this.#meadow?.update(eye, this.landMiddle.y);
       detail.update(eye, dot);
+      this.hallCraft.update(eye);
       if (this.life?.changed) {
         this.life.changed = false;
         this.#fineOld = this.#wideOld = true;
