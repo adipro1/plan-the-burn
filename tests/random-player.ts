@@ -157,6 +157,8 @@ function whatTheGameSays(company: Company, dice: () => number): Change | null {
   switch (step.kind) {
     case 'land':
       return buyPlot();
+    case 'enlarge':
+      return upgrade(step.id);
     case 'build': {
       const free = ownPlots(company).find(
         (plot) => !company.buildings.some((one) => one.plot === plot),

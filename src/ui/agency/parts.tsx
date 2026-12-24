@@ -19,6 +19,7 @@ export function useCompany() {
 export const SCREENS: Partial<Record<Step['kind'], Area>> = {
   build: 'build',
   land: 'build',
+  enlarge: 'build',
   sign: 'jobs',
   'hire-builders': 'people',
   'hire-scientists': 'people',
@@ -34,16 +35,23 @@ export function FollowButton({ step }: { step: Step }) {
   const screen = SCREENS[step.kind];
   if (screen && (areasOf(company).includes(screen) || screen === 'people'))
     return (
-      <MainButton
-        onClick={() =>
-          open(screen, {
-            ...(step.kind === 'design' && { designing: step.contract }),
-            ...(step.kind === 'finish' && { bench: step.craft }),
-          })
-        }
-      >
-        {stepText(step).button}
-      </MainButton>
+      <>
+        <MainButton
+          onClick={() =>
+            open(screen, {
+              ...(step.kind === 'enlarge' && {
+                plot: company.buildings.find(({ id }) => id === step.id)?.plot ?? null,
+              }),
+              ...(step.kind === 'design' && { designing: step.contract }),
+              ...(step.kind === 'finish' && { bench: step.craft }),
+            })
+          }
+        >
+          {stepText(step).button}
+        </MainButton>
+        {/* A larger building can wait, so the wait can still be skipped. */}
+        {step.kind === 'enlarge' && <SkipButton />}
+      </>
     );
   return (
     <>

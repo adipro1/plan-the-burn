@@ -9,9 +9,11 @@ export const SKIPS = {
   perFlight: 1,
   /** For an advertisement that was watched to its end. */
   perAd: 3,
-  /** A skip ends when something needs the player, or after so many days. */
-  days: 45,
-  /** A skip that ends this soon costs nothing, days. */
+  /** A skip ends when the wait is over or something needs the player, or after so many days. */
+  days: 60,
+  /** An advertisement is only offered for a wait of at least so many days. */
+  worthAd: 15,
+  /** A skip that something interrupts this soon costs nothing, days. */
   tooShort: 4,
   /** How long the stand-in for an advertisement takes, s. */
   adSeconds: 8,

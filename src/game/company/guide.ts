@@ -1,10 +1,12 @@
+import { BUILDINGS } from '../../data/company/buildings.ts';
 import { LEADERS } from '../../data/company/leaders.ts';
 import { FIRST_MISSION, findMission } from '../../data/company/missions.ts';
 import { openOffers, progress } from './contracts.ts';
-import { landForSale, levelOf, officeRoom } from './land.ts';
+import { benches, labRoom, landForSale, levelLocked, levelOf, officeRoom } from './land.ts';
 import { POOR } from './money.ts';
 import { headcount, hireLeader, people, setTeamSize } from './people.ts';
-import { knows, runningProjects } from './research.ts';
+import { canStart, knows, runningProjects } from './research.ts';
+import { TECHNOLOGIES } from '../../data/company/technologies.ts';
 import type { Change } from './engine.ts';
 import type { BuildingKind, Company, Contract, Craft, TeamName } from './state.ts';
 
@@ -15,6 +17,8 @@ export type Step =
   | { readonly kind: 'sign' | 'hire-builders' | 'hire-scientists' | 'research' | 'free' }
   /** There is no room for the building, but a neighbour would sell now. */
   | { readonly kind: 'land'; readonly building: BuildingKind }
+  /** A larger building would help now. It can wait, so time goes on. */
+  | { readonly kind: 'enlarge'; readonly building: BuildingKind; readonly id: number }
   | { readonly kind: 'design'; readonly contract: number }
   | { readonly kind: 'finish'; readonly craft: number };
 
@@ -93,6 +97,48 @@ const craftAt = (company: Company, ...stages: Craft['stage'][]) =>
   company.crafts.find((craft) => stages.includes(craft.stage));
 
 export function nextStep(company: Company): Step {
+  const step = duty(company);
+  return step.kind === 'wait' || step.kind === 'free' ? (enlargement(company) ?? step) : step;
+}
+
+/** So long after a flight there is a hint about a larger building, days, and never a second one. */
+const HINT = 25;
+/** M that have to be left after an enlargement: the next satellite and its launch. */
+const LEFT = 3;
+
+/** One larger building that would help right now, for a while after a flight. */
+function enlargement(company: Company): Step | null {
+  const last = company.reports.at(-1);
+  if (!last || company.reports.length < 2 || last.day < company.day - HINT) return null;
+  if (levelLocked(company, 2) !== null || company.buildings.some(({ works }) => works)) return null;
+  const failed = last.outcome !== 'success';
+  const helps: readonly (readonly [BuildingKind, boolean])[] = [
+    // The vacuum chamber stands in the larger test centre.
+    ['tests', failed && last.test === 'vacuum'],
+    ['control', failed && last.trouble !== undefined],
+    ['office', headcount(company) >= officeRoom(company)],
+    ['hall', benches(company) < 2 && jobsAtWork(company) > 1],
+    ['lab', wantsRoom(company)],
+  ];
+  for (const [kind, now] of helps) {
+    const building = company.buildings.find((one) => one.kind === kind);
+    if (!now || building?.level !== 1) continue;
+    if (company.money < BUILDINGS[kind][2].cost + LEFT) continue;
+    return { kind: 'enlarge', building: kind, id: building.id };
+  }
+  return null;
+}
+
+const jobsAtWork = (company: Company) =>
+  company.contracts.filter(({ stage }) => stage === 'signed').length;
+
+/** Whether only the size of the lab keeps a second project from starting. */
+const wantsRoom = (company: Company) =>
+  runningProjects(company).length >= labRoom(company) &&
+  Object.keys(TECHNOLOGIES).some((key) => canStart(company, key) === 'lab-is-busy');
+
+/** What has to be done next, or what everybody is waiting for. */
+function duty(company: Company): Step {
   if (!has(company, 'hall')) return { kind: 'build', building: 'hall' };
   const signed = company.contracts.some((contract) => contract.stage === 'signed');
   const flown = company.reports.length > 0;
@@ -139,14 +185,16 @@ export function nextStep(company: Company): Step {
 export const isWaiting = (company: Company): boolean => {
   const lesson = lessonOf(company);
   if (lesson) return lesson === 'works' || lesson === 'making' || lesson === 'rocket';
-  const { kind } = nextStep(company);
+  const { kind } = duty(company);
   return kind === 'wait' || kind === 'free';
 };
 
-/** Whether the agency only costs money, although the player could do something about it. */
+/** Whether nobody has any work, although the player could do something about it. */
 export const isIdle = (company: Company): boolean =>
   lessonOf(company) === null &&
   !isWaiting(company) &&
+  runningProjects(company).length === 0 &&
+  !company.buildings.some(({ works }) => works) &&
   !company.crafts.some(({ stage }) =>
     ['parts', 'assembly', 'testing', 'waiting', 'flying'].includes(stage),
   );
