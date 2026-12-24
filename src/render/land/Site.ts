@@ -2,8 +2,11 @@ import {
   BufferAttribute,
   BufferGeometry,
   Group,
+  InstancedMesh,
+  Matrix4,
   Mesh,
   type Object3D,
+  PlaneGeometry,
   Raycaster,
   Vector2,
   Vector3,
@@ -11,6 +14,8 @@ import {
 } from 'three';
 import { HOME, LAND, PLOTS, PLOT_SIZE } from '../../data/land.ts';
 import type { BuildingKind } from '../../game/company/state.ts';
+import { cloth } from './Buildings.ts';
+import { Kit, kitMaterial } from './Kit.ts';
 import { detail } from './far.ts';
 import type { Life } from '../../game/company/life.ts';
 import {
@@ -20,6 +25,7 @@ import {
   type MovingPart,
   movingPart,
   plainBuilding,
+  siteJib,
   worksOf,
 } from './PlainBuildings.ts';
 
@@ -31,6 +37,8 @@ export interface PlotView {
   readonly stage: number;
   /** The builders make a finished building larger. */
   readonly larger?: boolean;
+  /** How far they are with it: the number of a picture, from 1 to `WORK_STEPS`. */
+  readonly step?: number;
 }
 
 /** The plot that the next neighbour could sell. `ready` once they would. */
@@ -64,10 +72,10 @@ export class Site {
   readonly #plain = new Group();
   readonly #more: Record<keyof typeof HOME, Group>;
   /** Doors and machines, with how far each has come, from 0 to 1. */
-  #moving: { part: MovingPart; share: number }[] = [];
-  #cranes: Mesh[] = [];
-  /** The new part of a building that has just been finished, and since when, s. */
-  #fresh: { part: Object3D; since: number } | null = null;
+  #moving: { part: MovingPart; plot: number; share: number }[] = [];
+  #cranes: { jib: Mesh; plot: number }[] = [];
+  /** By plot: the new part of a building that has just been finished, and since when, s. */
+  #fresh = new Map<number, { part: Object3D; since: number }>();
   /** The plot whose building has grown with the last change, or null. */
   finished: PlotView | null = null;
   #before: readonly PlotView[] = [];
@@ -88,7 +96,60 @@ export class Site {
       this.#homes[kind].add(this.#more[kind]);
       this.group.add(this.#homes[kind]);
     }
-    this.group.add(buildings.yard, this.#plain);
+    for (const mesh of [this.#stakes, this.#flags]) {
+      mesh.count = 0;
+      mesh.visible = false;
+      // They stand all over the land.
+      mesh.frustumCulled = false;
+    }
+    this.#stakes.castShadow = this.#stakes.receiveShadow = this.#flags.receiveShadow = true;
+    this.group.add(buildings.yard, this.#plain, this.#stakes, this.#flags);
+  }
+
+  /** Stakes at the corners and a flag at the gate tell which empty land is the player's. */
+  readonly #stakes = new InstancedMesh(claimStakes().shape(), kitMaterial(), PLOTS.length);
+  readonly #flags = new InstancedMesh(claimFlag(), cloth(), PLOTS.length);
+  #marked: readonly number[] = [];
+
+  #mark(plots: readonly number[]): void {
+    this.#marked = plots;
+    this.#stakes.count = this.#flags.count = plots.length;
+    this.#stakes.visible = this.#flags.visible = plots.length > 0;
+    for (const plot of plots) this.#raise(plot, 1);
+  }
+
+  /** How far the pole and its flag are up, from 0 to 1. */
+  #raise(plot: number, share: number): void {
+    const i = this.#marked.indexOf(plot);
+    if (i < 0) return;
+    const [x, z] = PLOTS[plot] ?? [0, 0];
+    const y = this.height(plot);
+    const pole = Math.min(1, share * 2);
+    // It shoots up a little too far and comes back.
+    const up = pole + 0.5 * Math.sin(pole * Math.PI) * pole;
+    const flag = Math.max(0, share * 2 - 1);
+    SIZE.set(1, Math.max(0.001, up), 1);
+    this.#stakes.setMatrixAt(i, AT.makeScale(SIZE.x, SIZE.y, SIZE.z).setPosition(x, y, z));
+    AT.makeScale(1, 1, 1).setPosition(x, y - (1 - flag) * (FLAG_HIGH - 2.6), z);
+    if (flag === 0) AT.makeScale(0.001, 0.001, 0.001).setPosition(x, y - 5, z);
+    this.#flags.setMatrixAt(i, AT);
+    this.#stakes.instanceMatrix.needsUpdate = this.#flags.instanceMatrix.needsUpdate = true;
+  }
+
+  /** A neighbour's meadow becomes a plot of the player: how far it is mown and its flag is up. */
+  claim(plot: number, mown: number, flag: number): void {
+    if (!this.#marked.includes(plot)) return;
+    if (plot < 4) floors.freePlots.value.setComponent(plot, 2 - mown);
+    this.#raise(plot, flag);
+  }
+
+  /** What comes next belongs to another game: nothing in it has just been finished. */
+  forget(): void {
+    this.#before = [];
+    this.#shown = '';
+    this.finished = null;
+    for (const { part } of this.#fresh.values()) part.scale.setScalar(1);
+    this.#fresh.clear();
   }
 
   /** Returns whether anything has changed, because then the shadows have to be drawn again. */
@@ -103,7 +164,15 @@ export class Site {
           this.#before.some((old) => old.plot === plot && old.kind === kind && old.level < level),
       ) ?? null;
     this.#before = plots;
-    this.#fresh = null;
+    // Whatever is still landing stands in full size, and goes on if it is there afterwards too.
+    const landing = this.#fresh;
+    for (const { part } of landing.values()) part.scale.setScalar(1);
+    this.#fresh = new Map();
+    const lands = (plot: number, part: Object3D) => {
+      const since = this.finished?.plot === plot ? Number.NaN : landing.get(plot)?.since;
+      if (since !== undefined) this.#fresh.set(plot, { part, since });
+    };
+    const moved = this.#moving;
     for (const old of this.#plain.children) if (old instanceof Mesh) detail.remove(old);
     this.#plain.clear();
     this.#moving = [];
@@ -118,15 +187,16 @@ export class Site {
         return own ? (own.kind ? 0 : 1) : 2;
       }),
     );
-    for (const { plot, kind, level, stage, larger } of plots) {
+    this.#mark(plots.filter(({ kind }) => kind === null).map(({ plot }) => plot));
+    for (const { plot, kind, level, stage, larger, step } of plots) {
       const place = PLOTS[plot];
       if (!kind || !place) continue;
       const y = this.height(plot);
       if (larger && level > 0) {
-        const { site, jib } = worksOf(kind, level);
+        const { site, jib } = worksOf(kind, level, step);
         site.position.set(place[0], y, place[1]);
-        site.add(jib);
-        this.#cranes.push(jib);
+        if (jib) site.add(jib);
+        if (jib) this.#cranes.push({ jib, plot });
         this.#plain.add(site);
         detail.add(site);
       }
@@ -146,7 +216,7 @@ export class Site {
           this.#more[kind].clear();
           const more = extension(kind, level);
           if (more) this.#more[kind].add(more);
-          if (this.finished?.plot === plot) this.#fresh = { part: more ?? home, since: Number.NaN };
+          lands(plot, more ?? home);
           continue;
         }
       }
@@ -157,14 +227,20 @@ export class Site {
             plainBuilding(kind === 'hall' ? 'warehouse' : 'lab', level));
       if (!model) continue;
       model.position.set(place[0], y, place[1]);
+      const crane = level > 0 ? null : siteJib(stage);
+      if (crane) {
+        model.add(crane);
+        this.#cranes.push({ jib: crane, plot });
+      }
       const part = level > 0 ? movingPart(kind) : null;
       if (part) {
         model.add(part.mesh);
-        this.#moving.push({ part, share: 0 });
+        const share = moved.find((one) => one.plot === plot)?.share ?? 0;
+        this.#moving.push({ part, plot, share });
       }
       this.#plain.add(model);
       detail.add(model);
-      if (this.finished?.plot === plot) this.#fresh = { part: model, since: Number.NaN };
+      if (level > 0) lands(plot, model);
     }
     return true;
   }
@@ -172,9 +248,9 @@ export class Site {
   /** Doors open and machines run while somebody works.  */
   update(time: number, seconds: number, work: Life['work']): void {
     // Cranes swing to and fro with long rests, each at its own time.
-    this.#cranes.forEach((jib, i) => {
-      jib.rotation.y = -0.5 + i + 1.5 * Math.sin(time * 0.11 + i * 2 + 0.6 * Math.sin(time * 0.23));
-    });
+    for (const { jib, plot: i } of this.#cranes)
+      jib.rotation.y =
+        -0.5 + (i % 3) + 1.5 * Math.sin(time * 0.19 + i * 2 + 0.6 * Math.sin(time * 0.31));
     this.#settle(time);
     for (const one of this.#moving) {
       const { mesh, rest, kind } = one.part;
@@ -195,19 +271,20 @@ export class Site {
 
   /** What is new lands with a little weight: down, up again, and still. */
   #settle(time: number): void {
-    const fresh = this.#fresh;
-    if (!fresh) return;
-    if (Number.isNaN(fresh.since)) fresh.since = time;
-    const t = time - fresh.since;
-    const { scale } = fresh.part;
-    if (t < 0 || t > 1.5) {
-      scale.setScalar(1);
-      this.#fresh = null;
-      this.settled = true;
-      return;
+    if (this.#fresh.size === 0) return;
+    for (const [plot, fresh] of this.#fresh) {
+      if (Number.isNaN(fresh.since)) fresh.since = time;
+      const t = time - fresh.since;
+      const { scale } = fresh.part;
+      if (t < 0 || t > 1.5) {
+        scale.setScalar(1);
+        this.#fresh.delete(plot);
+        this.settled = true;
+        continue;
+      }
+      const bend = 0.16 * Math.exp(-3.6 * t) * Math.cos(t * 13);
+      scale.set(1 + bend * 0.35, 1 - bend, 1 + bend * 0.35);
     }
-    const bend = 0.16 * Math.exp(-3.6 * t) * Math.cos(t * 13);
-    scale.set(1 + bend * 0.35, 1 - bend, 1 + bend * 0.35);
   }
   /** A new building stands still, so its shadow can be drawn as it is. */
   settled = false;
@@ -234,6 +311,47 @@ export class Site {
     this.#heights.set(plot, y);
     return y;
   }
+}
+
+const SIZE = new Vector3();
+const AT = new Matrix4();
+const FLAG_HIGH = 7.4;
+/** The foot of the flag pole, around the middle of a plot, m. Before that the board stood there. */
+const POLE = [6, PLOT_SIZE[1] / 2 - 2.4] as const;
+
+/** A pole at the gate, and four stakes with a ribbon where the corners of the plot are. */
+function claimStakes(): Kit {
+  const kit = new Kit();
+  const [px, pz] = POLE;
+  kit
+    .tube([px, 0, pz], 0.1, FLAG_HIGH, 'white', { top: 0.06, sides: 8 })
+    .ball([px, FLAG_HIGH + 0.08, pz], 0.16, 'foil', { sides: 8 })
+    .tube([px, 0, pz], 0.42, 0.22, 'stone', { sides: 10 });
+  for (const [a, b] of [
+    [-1, -1],
+    [1, -1],
+    [-1, 1],
+    [1, 1],
+  ] as const) {
+    const [x, z] = [a * (PLOT_SIZE[0] / 2 - 3.4), b * (PLOT_SIZE[1] / 2 - 3.4)];
+    kit
+      .box([x, -0.4, z], [0.2, 1.8, 0.2], 'wood')
+      .box([x, 1.12, z], [0.24, 0.3, 0.24], 'yellow')
+      .beam([x, 0.95, z], [x - a * 1.5, 0.02, z], 0.05, 'yellow', 4)
+      .beam([x, 0.95, z], [x, 0.02, z - b * 1.5], 0.05, 'yellow', 4);
+  }
+  return kit;
+}
+
+function claimFlag(): PlaneGeometry {
+  const shape = new PlaneGeometry(3.3, 2, 14, 6).translate(
+    POLE[0] + 1.74,
+    FLAG_HIGH - 1.15,
+    POLE[1],
+  );
+  const uv = shape.getAttribute('uv');
+  for (let i = 0; i < uv.count; i++) uv.setY(i, uv.getY(i) * 0.48);
+  return shape;
 }
 
 /** Takes everything that stands on a plot out of the merged yard, and returns it as a group. */

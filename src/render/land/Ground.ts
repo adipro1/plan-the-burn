@@ -203,12 +203,12 @@ const GROUND_COLOR = /* glsl */ `
   if (plotEdge < 4.0) {
     float free = spot.y > -1.0 ? (spot.x < 0.0 ? freePlots.z : freePlots.w) : (spot.x < 0.0 ? freePlots.x : freePlots.y);
     // The neighbours' plots are 2: nothing is marked there and nothing is mown.
-    float theirs = step(1.5, free);
+    float theirs = clamp(free - 1.0, 0.0, 1.0);
     free = min(free, 1.0) - theirs;
     float mown = smoothstep(-0.12, 0.12, sin(spot.x * 0.6283));
     // Outside the line the turf runs out softly into the meadow.
     float turf = (free + theirs) * (1.0 - smoothstep(0.0, 4.0, plotEdge));
-    vec3 lawn = mix(vec3(0.104, 0.134, 0.030), vec3(0.124, 0.154, 0.038), plotEdge < 0.0 && theirs < 0.5 ? mown : 0.5);
+    vec3 lawn = mix(vec3(0.104, 0.134, 0.030), vec3(0.124, 0.154, 0.038), plotEdge < 0.0 ? mix(mown, 0.5, theirs) : 0.5);
     earth = mix(earth, lawn, turf);
     grassy = mix(grassy, 1.0, turf);
     clean = mix(clean, 1.0, turf);

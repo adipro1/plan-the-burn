@@ -30,11 +30,43 @@ export function worksPlace(kind: BuildingKind, level: number): WorksPlace {
   return { ...place, at: [x, z, w + 3, d + 3, h + 6] };
 }
 
-/** How high the crane is, m. */
+/** How high the crane is once it stands, m. */
 const craneHigh = (h: number) => h + 9;
 
+/** The builders' work has so many pictures: the crane is put up, then the new part grows. */
+export const WORK_STEPS = 4;
+const GROWN = [0.34, 0.56, 0.78, 1] as const;
+const MAST = [0.5, 0.86, 0.94, 1] as const;
+const at = (list: typeof GROWN | typeof MAST, step: number) =>
+  list[Math.min(WORK_STEPS, Math.max(1, step)) - 1] ?? 1;
+
+/** The mast of a crane, in yellow bars. */
+export function mast(kit: Kit, cx: number, cz: number, high: number): void {
+  kit.box([cx, 0, cz], [3.4, 0.8, 3.4], 'concrete');
+  for (const [a, b] of CORNERS)
+    kit.box([cx + a * 0.55, 0.8, cz + b * 0.55], [0.14, high - 0.8, 0.14], 'yellow');
+  for (let y = 1, k = 0; y < high - 1.2; y += 1.5, k++)
+    for (const side of [-0.55, 0.55]) {
+      const turn = k % 2 ? 1 : -1;
+      kit.beam(
+        [cx - 0.55 * turn, y, cz + side],
+        [cx + 0.55 * turn, y + 1.5, cz + side],
+        0.08,
+        'yellow',
+        4,
+      );
+      kit.beam(
+        [cx + side, y, cz - 0.55 * turn],
+        [cx + side, y + 1.5, cz + 0.55 * turn],
+        0.08,
+        'yellow',
+        4,
+      );
+    }
+}
+
 /** Scaffolding with nets around a concrete core, the mast of the crane, and what builders need. */
-export function works(kind: BuildingKind, level: number): Kit {
+export function works(kind: BuildingKind, level: number, step: number): Kit {
   const {
     at: [x, z, w, d, h],
     crane: [cx, cz],
@@ -43,7 +75,7 @@ export function works(kind: BuildingKind, level: number): Kit {
   const kit = new Kit();
   kit.box([x, 0, z], [w + 3, 0.09, d + 3], 'gravel', { open: 1.3 });
   // The core, with bars of steel that wait for the next storey.
-  const [cw, cd, core] = [w - 2.6, d - 2.6, h * 0.66];
+  const [cw, cd, core] = [w - 2.6, d - 2.6, h * 0.66 * at(GROWN, step)];
   if (level < 2) {
     kit.box([x, 0, z], [cw, core, cd], 'concrete', { open: 0.85 });
     for (let y = 2.9; y < core; y += 3.1)
@@ -60,7 +92,7 @@ export function works(kind: BuildingKind, level: number): Kit {
   }
   // Scaffolding on the three sides that can be seen: posts, planks, a rail, braces and nets.
   const lift = 2.1;
-  const lifts = Math.max(2, Math.round((h * 0.86) / lift));
+  const lifts = Math.max(1, Math.round(((h * 0.86) / lift) * at(GROWN, step)));
   const sides: readonly (readonly [Spot, Spot])[] = [
     [
       [x - w / 2, 0, z + d / 2],
@@ -117,29 +149,7 @@ export function works(kind: BuildingKind, level: number): Kit {
         kit.box([nx, j * lift + 0.08, nz], net, 'net', { open: 0.9 });
       }
   });
-  // The mast of the crane.
-  const high = craneHigh(h);
-  kit.box([cx, 0, cz], [3.4, 0.8, 3.4], 'concrete');
-  for (const [a, b] of CORNERS)
-    kit.box([cx + a * 0.55, 0.8, cz + b * 0.55], [0.14, high - 0.8, 0.14], 'yellow');
-  for (let y = 1, k = 0; y < high - 1.2; y += 1.5, k++)
-    for (const side of [-0.55, 0.55]) {
-      const turn = k % 2 ? 1 : -1;
-      kit.beam(
-        [cx - 0.55 * turn, y, cz + side],
-        [cx + 0.55 * turn, y + 1.5, cz + side],
-        0.08,
-        'yellow',
-        4,
-      );
-      kit.beam(
-        [cx + side, y, cz - 0.55 * turn],
-        [cx + side, y + 1.5, cz + 0.55 * turn],
-        0.08,
-        'yellow',
-        4,
-      );
-    }
+  mast(kit, cx, cz, craneHigh(h) * at(MAST, step));
   // Boards, steel, a mixer, and a cabin with coffee in it.
   for (let k = 0; k < 5; k++)
     kit.box([yx - 3.2, 0.09 + k * 0.2, yz], [2.6, 0.15, 1.1], k % 2 ? 'plank' : 'wood');
@@ -209,10 +219,12 @@ export function jib(): Kit {
 }
 
 /** Where the moving part of the crane sits on its mast. */
-export function jibAt(kind: BuildingKind, level: number): Spot {
+export function jibAt(kind: BuildingKind, level: number, step: number): Spot | null {
+  // At first there is only half a mast.
+  if (step < 2) return null;
   const {
     at: [, , , , h],
     crane: [x, z],
   } = worksPlace(kind, level);
-  return [x, craneHigh(h), z];
+  return [x, craneHigh(h) * at(MAST, step), z];
 }

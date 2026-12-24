@@ -20,6 +20,7 @@ import {
   siteStage,
   type Speed,
   useAgency,
+  worksStep,
 } from '../../state/agencyStore.ts';
 import { type Place, useLand } from '../../state/landStore.ts';
 import { keepPreferences } from '../../state/preferences.ts';
@@ -218,7 +219,9 @@ function usePlots(company: Company | null): readonly PlotView[] {
         kind: building?.kind ?? null,
         level: building?.level ?? 0,
         stage: company ? siteStage(company, plot) : 0,
-        larger: building?.works != null && building.level > 0,
+        ...(company &&
+          building?.works &&
+          building.level > 0 && { larger: true, step: worksStep(company, plot) }),
       };
     }),
   );

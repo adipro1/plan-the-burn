@@ -10,6 +10,7 @@ import {
   type Texture,
   Vector3,
 } from 'three';
+import { type Steps, finish } from './Ahead.ts';
 import { makeOutdoor } from './outdoor.ts';
 
 /** Reads the colours of a picture at a small size, to paint corners with them. */
@@ -130,12 +131,12 @@ const CELLS = [0.06, 0.15, 0.3] as const;
  * A simpler version of a shape made from the same corners: all within one cell of a grid that
  * face the same way and have the same colour become one. Screws and cups vanish, walls stay.
  */
-function simpler(
+function* simpler(
   geometry: BufferGeometry,
   list: ArrayLike<number>,
   cell: number,
   apart = false,
-): number[] {
+): Steps<number[]> {
   const place = geometry.getAttribute('position');
   const paint = geometry.getAttribute('color') as BufferAttribute | undefined;
   // Limbs and paint of a person must not be mixed up, or the arms would stick to the body.
@@ -148,6 +149,7 @@ function simpler(
   const cells = [0, 0, 0];
   const ids = [0, 0, 0];
   for (let i = 0; i < list.length; i += 3) {
+    if (i % AT_ONCE === 0) yield;
     let [ux, uy, uz, vx, vy, vz] = [0, 0, 0, 0, 0, 0];
     for (let k = 0; k < 3; k++) {
       const corner = list[i + k] ?? 0;
@@ -198,17 +200,23 @@ export interface Level {
   readonly count: number;
 }
 
+/** So many corners are looked at in one step. */
+const AT_ONCE = 6000;
+
 /** Puts simpler versions behind the full one in the same list, and tells where each begins. */
-export function addLevels(
+export const addLevels = (geometry: BufferGeometry, cells: readonly number[], apart = false) =>
+  finish(levelsOf(geometry, cells, apart));
+
+function* levelsOf(
   geometry: BufferGeometry,
   cells: readonly number[],
   apart = false,
-): readonly Level[] {
+): Steps<readonly Level[]> {
   const full =
     geometry.index?.array ??
     Uint32Array.from({ length: geometry.getAttribute('position').count }, (_, i) => i);
   const lists: ArrayLike<number>[] = [full];
-  for (const cell of cells) lists.push(simpler(geometry, lists.at(-1) ?? full, cell, apart));
+  for (const cell of cells) lists.push(yield* simpler(geometry, lists.at(-1) ?? full, cell, apart));
   const all = new Uint32Array(lists.reduce((sum, { length }) => sum + length, 0));
   const levels: Level[] = [];
   let from = 0;
@@ -222,6 +230,8 @@ export function addLevels(
   return levels;
 }
 
+/** Shapes with fewer corners stay as they are. */
+const WORTH_IT = 6000;
 const done = new WeakMap<BufferGeometry, readonly Level[]>();
 
 /** Shows models with as much detail as the distance allows. */
@@ -233,24 +243,28 @@ export class Detail {
     if (this.#meshes.has(mesh)) return;
     const geometry = mesh.geometry as BufferGeometry;
     const { count } = geometry.index ?? geometry.getAttribute('position');
-    // Small shapes are not worth it.
-    if (count < 6000 && !done.has(geometry)) return;
+    if (count < WORTH_IT && !done.has(geometry)) return;
     mesh.updateWorldMatrix(true, false);
     // The files pack places into small numbers, and the mesh makes them metres again.
     const scale = mesh.matrixWorld.getMaxScaleOnAxis();
     // Copies of a building share their shape, which must not be worked on twice.
-    let levels = done.get(geometry);
-    if (!levels)
-      done.set(
-        geometry,
-        (levels = addLevels(
-          geometry,
-          CELLS.map((cell) => cell / scale),
-        )),
-      );
+    const levels = finish(this.prepare(geometry, scale));
     geometry.computeBoundingSphere();
     const { center, radius } = geometry.boundingSphere ?? { center: new Vector3(), radius: 1 };
     this.#meshes.set(mesh, { levels, radius: radius * scale, at: center.clone() });
+  }
+
+  /** Works out the levels of a shape before it is needed. */
+  *prepare(geometry: BufferGeometry, scale = 1): Steps<readonly Level[]> {
+    let levels = done.get(geometry);
+    if (!levels) {
+      levels = yield* levelsOf(
+        geometry,
+        CELLS.map((cell) => cell / scale),
+      );
+      done.set(geometry, levels);
+    }
+    return levels;
   }
 
   remove(mesh: Mesh): void {

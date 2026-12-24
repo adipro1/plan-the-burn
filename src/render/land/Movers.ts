@@ -19,6 +19,8 @@ import {
 import { LAND, WAYS } from '../../data/land.ts';
 import { type Level, addLevels } from './far.ts';
 import { makeOutdoor, outdoor } from './outdoor.ts';
+import { Kit } from './Kit.ts';
+import { forklift } from './PlainBuildings.ts';
 import { alsoCompile, contactMaterial, vehicleMaterial } from './Paint.ts';
 
 interface Walker {
@@ -37,6 +39,10 @@ interface Driver {
   readonly trip: readonly number[];
   /** It brings parts, so it only comes when there is a hall. */
   readonly delivers: boolean;
+  /** A trip that is not on the timetable: when it began, s. Null without one. */
+  extra: number | null;
+  /** After such a trip it waits until the next round of the timetable begins. */
+  waits: boolean;
 }
 
 /**
@@ -50,6 +56,12 @@ export const DEPARTURES = {
   road: { start: 34 },
   back: { start: 8 },
 } as const;
+/** An ordered delivery begins just outside the picture, m along its way, and is in a hurry. */
+const EXTRA = { from: 238, pace: 1.6 } as const;
+/** Nobody comes closer to somebody who drives the same way, m. */
+const APART = 22;
+/** Between the store of the hall and its gate, with a rest at both ends, m and m/s. */
+const FORK = { from: [60.4, -12.4], to: [45.6, -17.4], speed: 2.6, rest: 3.2 } as const;
 /** How fast it goes on the road and on the land, m/s. */
 const ON_ROAD = 11;
 const ON_LAND = 5;
@@ -347,6 +359,8 @@ export class Movers {
         start,
         trip,
         delivers: stop !== undefined,
+        extra: null,
+        waits: false,
       });
     };
     const { delivery, road, back } = DEPARTURES;
@@ -360,12 +374,76 @@ export class Movers {
     add(WAYS.back, back.start);
     // The soft dark patch below everybody and below the trucks.
     const patch = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-    this.#contact = new InstancedMesh(patch, contactMaterial(), count + this.#drivers.length);
+    this.#contact = new InstancedMesh(patch, contactMaterial(), count + this.#drivers.length + 1);
     this.#contact.frustumCulled = false;
-    this.group.add(this.#contact);
+    this.#fork.castShadow = false;
+    this.group.add(this.#contact, this.#fork);
     STANDING.forEach(([x, z], k) => {
       this.#patch(this.#walkers.length + k, x, z, 0, 0.75, 0.75);
     });
+  }
+
+  /** Carries boxes into the hall while people build there. */
+  readonly #fork = forklift(new Kit(), 0, 0, 0).mesh('forklift');
+  #forked = 0;
+
+  #carry(seconds: number, on: boolean): void {
+    this.#fork.visible = on && this.#delivers;
+    const i = this.#walkers.length + STANDING.length + this.#drivers.length;
+    if (!this.#fork.visible) {
+      this.#patch(i, 0, 0, 0, 0, 0);
+      return;
+    }
+    this.#forked += seconds;
+    const { from, to, speed, rest } = FORK;
+    const [dx, dz] = [to[0] - from[0], to[1] - from[1]];
+    const drive = Math.hypot(dx, dz) / speed;
+    const t = this.#forked % (2 * (drive + rest));
+    // There, a rest, back, a rest. It drives backwards on the way out, as they do.
+    const along = t < drive ? t / drive : t < drive + rest ? 1 : 1 - (t - drive - rest) / drive;
+    const share = Math.max(0, along);
+    const gone = share * share * (3 - 2 * share);
+    const [x, z] = [from[0] + dx * gone, from[1] + dz * gone];
+    // Its fork is at the end that looks along minus x.
+    const turn = Math.atan2(dz, -dx);
+    this.#fork.position.set(x, LAND.level + 0.02, z);
+    this.#fork.rotation.y = turn;
+    this.#patch(i, x, z, turn, 4, 2.2);
+  }
+
+  /** Somebody brings the parts that were ordered, unless a truck is on its way already. */
+  deliver(): void {
+    this.#wanted = true;
+  }
+  #wanted = false;
+
+  #setOff(time: number): void {
+    const d = this.#drivers.find(({ delivers }) => delivers);
+    if (!d || !this.roadsOpen || !this.#delivers) return;
+    if (d.model.visible || d.extra !== null) {
+      this.#wanted = false;
+      return;
+    }
+    const start = d.trip.findIndex((gone) => gone >= EXTRA.from);
+    // It waits for a gap in the traffic.
+    for (const other of this.#drivers) {
+      if (other === d) continue;
+      for (let k = start; k < d.trip.length; k += 4) {
+        const here = d.trip[k] ?? 0;
+        const later = time + ((k - start) * HALF) / EXTRA.pace;
+        const there = other.trip[Math.floor(roundOf(later, other.start) / HALF)];
+        if (there === undefined) continue;
+        const [a, b] = [here / d.length, Math.min(1, there / other.length)];
+        d.path.getPointAt(Math.min(1, a), POINT).sub(other.path.getPointAt(b, AHEAD));
+        if (POINT.length() > APART) continue;
+        const same = d.path
+          .getTangentAt(Math.min(1, a), POINT)
+          .dot(other.path.getTangentAt(b, AHEAD));
+        if (same > 0.3) return;
+      }
+    }
+    this.#wanted = false;
+    d.extra = time - (start * HALF) / EXTRA.pace;
   }
 
   /** On launch day the roads are closed, so that no truck stands before the camera. */
@@ -398,7 +476,10 @@ export class Movers {
   #here: boolean[] = [];
   #delivers = true;
 
-  update(time: number, eye: Vector3): void {
+  /** `seconds` have gone by. `building` says whether people work in the hall. */
+  update(time: number, eye: Vector3, seconds = 0, building = false): void {
+    if (this.#wanted && Math.floor(time) !== Math.floor(time - seconds)) this.#setOff(time);
+    this.#carry(seconds, building);
     const far = Math.hypot(eye.x, eye.y - LAND.level, eye.z) > 150 ? 1 : 0;
     for (const [geometry, levels] of this.#levels) {
       const { from, count } = levels[far] ?? { from: 0, count: Infinity };
@@ -468,12 +549,21 @@ export class Movers {
   }
 
   #drive(d: Driver, time: number): void {
-    const t = (((time - d.start) % TIMETABLE) + TIMETABLE) % TIMETABLE;
-    const k = t / HALF;
+    const t = roundOf(time, d.start);
+    if (d.waits && t < 1) d.waits = false;
+    const k = (d.extra === null ? t : Math.max(0, time - d.extra) * EXTRA.pace) / HALF;
+    if (d.extra !== null && k >= d.trip.length - 1) {
+      d.extra = null;
+      d.waits = true;
+    }
     const from = d.trip[Math.floor(k)];
     const to = d.trip[Math.floor(k) + 1];
     d.model.visible =
-      from !== undefined && to !== undefined && this.roadsOpen && (!d.delivers || this.#delivers);
+      from !== undefined &&
+      to !== undefined &&
+      !d.waits &&
+      this.roadsOpen &&
+      (!d.delivers || this.#delivers);
     if (!d.model.visible || from === undefined || to === undefined) return;
     const share = Math.min(1, (from + (to - from) * (k % 1)) / d.length);
     d.model.position.copy(d.path.getPointAt(share, POINT));
@@ -481,6 +571,10 @@ export class Movers {
     d.model.rotation.y = Math.atan2(-ahead.z, ahead.x);
   }
 }
+
+/** How far this round of the timetable is for somebody who sets off at `start`, s. */
+const roundOf = (time: number, start: number) =>
+  (((time - start) % TIMETABLE) + TIMETABLE) % TIMETABLE;
 
 const POINT = new Vector3();
 const AHEAD = new Vector3();

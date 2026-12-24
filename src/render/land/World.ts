@@ -15,7 +15,7 @@ import { loadLandBuildings } from './Buildings.ts';
 import { PLOTS } from '../../data/land.ts';
 import { createGround, groundHeights } from './Ground.ts';
 import type { Life } from '../../game/company/life.ts';
-import { LifeView, cutCars } from './Life.ts';
+import { LifeView, type Workplace, cutCars } from './Life.ts';
 import { Bay } from './Bay.ts';
 import { seasonOf } from './season.ts';
 import { Movers } from './Movers.ts';
@@ -23,6 +23,8 @@ import { type Meadow, createPlants } from './Plants.ts';
 import { detail } from './far.ts';
 import { HallCraft, type HallShown, clearStand } from './HallCraft.ts';
 import { Placing } from './Placing.ts';
+import { Ahead } from './Ahead.ts';
+import { prepareLevel } from './PlainBuildings.ts';
 import { type PlotView, type SaleView, Site } from './Site.ts';
 import { Sale } from './Sale.ts';
 import { worksPlace } from './Works.ts';
@@ -112,7 +114,7 @@ export class World {
       if (part instanceof Mesh) detail.add(part);
     });
     const height = groundHeights(grid);
-    this.sale = new Sale(height);
+    this.sale = new Sale(height, this.#ahead);
     this.life = new LifeView({
       height,
       cars: shapes,
@@ -193,11 +195,27 @@ export class World {
     this.#fineOld = true;
   }
 
+  /** Another game comes: what it shows is not news. */
+  forget(): void {
+    if (this.sale?.end()) this.#saleChanged();
+    this.#another = true;
+    this.#site?.forget();
+    this.life?.settleDust();
+  }
+
+  #another = true;
+
   /** Puts the player's buildings on their plots. */
   showPlots(plots: readonly PlotView[]): void {
     const site = this.#site;
+    // Whoever wants to build at once does not have to wait for the sheep.
+    const { leaving } = this;
+    if (leaving && plots.some(({ plot, kind }) => plot === leaving && kind) && this.sale?.end())
+      this.#saleChanged();
     if (!site?.show(plots)) return;
     this.#plots = plots;
+    for (const { kind, level, stage, larger } of plots)
+      if (kind && (larger || stage > 0)) this.#ahead.add(prepareLevel(kind, level + 1));
     this.life?.setChimneys(site.chimneys);
     if (this.#living) this.showLife(this.#living);
     const grown = site.finished;
@@ -216,23 +234,69 @@ export class World {
 
   /** Shows how the agency is doing: what has come to the land, and who works where. */
   showLife(life: Life): void {
+    // Parts have been ordered, so somebody brings them. In a game that was just opened nobody does.
+    if (life.work.parts && this.#living?.work.parts === false && !this.#another)
+      this.#movers?.deliver();
     this.#living = life;
     this.life?.show(
       life,
-      this.#plots.flatMap(({ kind, plot, level, larger }) =>
-        kind && level > 0
-          ? [{ kind, plot, ...(larger && { works: worksPlace(kind, level).yard }) }]
-          : [],
+      this.#plots.flatMap(({ kind, plot, level, larger }): Workplace[] =>
+        !kind
+          ? []
+          : level > 0
+            ? [{ kind, plot, ...(larger && { works: worksPlace(kind, level).yard }) }]
+            : [{ kind: 'site', plot, works: SITE_YARD }],
       ),
     );
   }
 
   /** The land of the next neighbour, with its fence and its sign. */
   sale: Sale | null = null;
-  showSale(view: SaleView | null): void {
-    if (!this.sale?.show(view)) return;
-    this.life?.setNeighbour(this.sale.owner);
+  showSale(view: SaleView | null, now = false): void {
+    if (this.sale?.show(view, now)) this.#saleChanged();
+  }
+  #saleChanged(): void {
+    this.life?.setNeighbour(this.sale?.owner ?? null);
     this.#fineOld = this.#wideOld = true;
+  }
+
+  /** The plot that a neighbour is leaving, as long as that takes. */
+  leaving: number | null = null;
+  /** The neighbour at the gate has sold, and leaves with everything. */
+  sell(plot: number): void {
+    const owner = this.sale?.owner;
+    if (!owner || !this.sale?.sell()) return;
+    this.leaving = plot;
+    this.life?.setNeighbour({ ...owner, act: 'walk' });
+  }
+
+  /** Models that will be needed soon, made in quiet moments. */
+  readonly #ahead = new Ahead();
+  /** Goes on with them for about so long, ms. */
+  prepare(quiet: number): void {
+    // Not while everybody watches the sheep.
+    if (this.leaving === null) this.#ahead.run(quiet);
+  }
+
+  #leave(time: number): void {
+    const { sale } = this;
+    if (!sale) return;
+    if (sale.update(time)) this.#saleChanged();
+    const { leaving: plot } = this;
+    if (plot === null) return;
+    const farewell = sale.leaving;
+    if (!farewell) {
+      this.leaving = null;
+      this.#site?.claim(plot, 1, 1);
+      return;
+    }
+    this.#site?.claim(plot, farewell.mown, farewell.flag);
+    const { x, y, z, turn, size } = farewell.walker;
+    const at = sale.group.position;
+    this.life?.walkNeighbour(at.x + x, at.y + y, at.z + z, turn, size);
+    if (farewell.dust) this.life?.land([at.x, at.y, at.z], [27, 18.5]);
+    // Everything moves, and so do the shadows around it.
+    this.#fineOld = true;
   }
 
   readonly bay = new Bay();
@@ -272,10 +336,12 @@ export class World {
     const seconds = Math.min(0.1, Math.max(0, time - this.#last));
     this.#last = time;
     if (this.land.visible) {
-      this.#movers?.update(time, eye);
+      this.#another = false;
+      this.#movers?.update(time, eye, seconds, this.#living?.work.hall ?? false);
       this.bay.update(time);
       if (this.#living) this.#site?.update(time, seconds, this.#living.work);
-      this.sale?.update(time);
+      this.prepare(Math.max(2.5, seconds * 150));
+      this.#leave(time);
       this.life?.update(time, seconds, this.against);
       if (this.#site?.settled) {
         this.#site.settled = false;
@@ -385,6 +451,8 @@ function shineOfLamps(part: Object3D): void {
   if (material instanceof MeshBasicMaterial && material.color.r > 1) addGlow(material);
 }
 
+/** Where people work in front of a new building, around the middle of its plot, m. */
+const SITE_YARD = [1, 10.4] as const;
 /** The colour of the land as a whole. */
 const GROUND = new Color(0.17, 0.155, 0.115);
 const BOUNCE = new Color();

@@ -97,20 +97,29 @@ export class LandStage {
   readonly workshop = new Workshop();
   /** Whether the player wants to be in the workshop. The picture follows with a short fade. */
   inWorkshop = false;
+  /**
+   * True while something covers the whole land. The last picture then stays, nothing is drawn and
+   * nothing is measured. A flight that is being watched never rests.
+   */
+  resting = false;
   /** The neighbour's land that is, or will be, for sale. Null when nothing is shown. */
   showSale(sale: SaleView | null): void {
-    const before = this.#sale;
     this.#sale = sale;
-    if (
-      before &&
-      before.plot !== sale?.plot &&
-      !this.#plots.some((one) => one.plot === before.plot)
-    )
-      this.#boxes.delete(before.plot);
+    this.#clearBoxes();
     if (sale) this.#box(sale.plot, 28, 4, 19);
     this.#world.showSale(sale);
   }
   #sale: SaleView | null = null;
+  /** Only what the player owns or could buy can be hit. */
+  #clearBoxes(): void {
+    for (const place of this.#boxes.keys())
+      if (
+        place !== 'pad' &&
+        place !== this.#sale?.plot &&
+        !this.#plots.some(({ plot }) => plot === place)
+      )
+        this.#boxes.delete(place);
+  }
   /** The part of a plot that the pointer can hit. */
   #box(plot: number, wide: number, high: number, deep: number): void {
     const [x, z] = PLOTS[plot] ?? [0, 0];
@@ -234,9 +243,14 @@ export class LandStage {
     // Every kind of building is drawn once before the first look, so none stutters when it is built.
     const kinds = ['lab', 'hall', 'office', 'tests'] as const;
     this.#world.showPlots(
-      kinds.map((kind, plot) => ({ plot, kind, level: plot === 3 ? 0 : 1, stage: 5 })),
+      [...kinds, null].map((kind, plot) => ({
+        plot,
+        kind,
+        level: kind === null || plot === 3 ? 0 : 1,
+        stage: 5,
+      })),
     );
-    this.#world.showSale({ plot: 0, ready: true });
+    this.#world.showSale({ plot: 0, ready: true }, true);
     this.#world.placing?.warm();
     const { hallCraft } = this.#world;
     hallCraft.warming = true;
@@ -256,6 +270,7 @@ export class LandStage {
     life?.setParty(null);
     life?.clearGuests();
     this.#world.showLife(this.#life);
+    this.#world.forget();
     this.#world.showPlots(this.#plots);
     this.#world.showSale(this.#sale);
     this.#resize();
@@ -352,13 +367,38 @@ export class LandStage {
     this.#admired = this.#clock + ADMIRE;
   }
 
+  /** The camera glides to the land that has just been bought. Any touch of the view ends it. */
+  #watchFarewell(plot: number): void {
+    const { mode, place, dark } = useLand.getState();
+    if (mode !== 'land' || dark || this.workshop.on || this.inWorkshop) return;
+    if (this.#party || this.#morning) return;
+    const { look, ...rest } = this.#viewOf(plot);
+    this.#ramp = 0;
+    this.#aim.look.copy(look).add(TOWARDS_GATE);
+    Object.assign(this.#aim, rest, { far: 72, level: rest.level + 0.04 });
+    if (place === null) this.#admired = this.#clock + ADMIRE;
+  }
+
   /** Shows what the player has built. */
   showPlots(plots: readonly PlotView[]): void {
-    const ready = plots.find(
-      ({ plot, level }) =>
-        level > 0 && level > (this.#plots.find((one) => one.plot === plot)?.level ?? 99),
-    );
+    const ready = this.#another
+      ? undefined
+      : plots.find(
+          ({ plot, level }) =>
+            level > 0 && level > (this.#plots.find((one) => one.plot === plot)?.level ?? 99),
+        );
+    const sale = this.#sale;
+    const bought =
+      !this.#another &&
+      sale?.ready &&
+      !calmer() &&
+      plots.some(({ plot, kind }) => plot === sale.plot && kind === null);
     this.#plots = plots;
+    this.#clearBoxes();
+    if (bought) {
+      this.#world.sell(sale.plot);
+      this.#watchFarewell(sale.plot);
+    }
     this.#world.showPlots(plots);
     for (const { plot, kind, level } of plots) {
       const high =
@@ -388,6 +428,9 @@ export class LandStage {
 
   /** Another agency comes: nothing of the last one stays, neither its things nor its party. */
   reset(): void {
+    this.#another = true;
+    this.#admired = Number.NaN;
+    this.#world.forget();
     this.#party = null;
     this.#morning = false;
     this.#dim = 0;
@@ -398,6 +441,8 @@ export class LandStage {
     this.#hour = useLand.getState().hour;
     useLand.setState({ flightMood: null, news: null });
   }
+  /** What is shown before the next picture belongs to another game, so it is no news. */
+  #another = false;
   /** Waits for a small copy of the next picture of the land. */
   #wanted: ((copy: Promise<Uint8ClampedArray<ArrayBuffer>>) => void) | null = null;
   #small = { width: 0, height: 0 };
@@ -510,7 +555,8 @@ export class LandStage {
       };
     }
     if (level > 1) return view([x, y + 7, z], 86, x > 0 ? -0.3 : 0.3, 0.3, 40);
-    return view([x, y + 4, z], 78, x > 0 ? -0.3 : 0.3, 0.32, 40);
+    // The first plots lie open. Trees stand in front of the others, so the view goes over them.
+    return view([x, y + 4, z], 78, x > 0 ? -0.3 : 0.3, place < 4 ? 0.32 : 0.62, 40);
   }
 
   /** Turns the view, for keys and buttons. */
@@ -622,17 +668,28 @@ export class LandStage {
     this.#frame = requestAnimationFrame(this.#tick);
     const ms = now - this.#last;
     this.#last = now;
+    this.#another = false;
     // After a pause the flight goes on where it was, instead of jumping.
     const seconds = Math.min(Math.max(ms, 0) / 1000, 0.1);
-    this.#clock += seconds;
     const { mode, dark, look } = useLand.getState();
     const land = mode === 'land';
+    // Whoever has asked for a photo or a copy of the land still gets it.
+    const asked = this.#wanted !== null || this.#orders.length > 0;
+    const rests = this.resting && mode !== 'launch' && !asked;
+    if (!rests) this.#clock += seconds;
     if (land && this.inWorkshop !== this.workshop.on)
       this.#cut(() => {
         this.workshop.on = this.inWorkshop;
         this.#labels.hide();
         this.#clearAt = now + 1000;
       });
+    if (rests) {
+      // The first pictures afterwards say nothing about the land itself.
+      this.#clearAt = now + 1000;
+      // The best moment to prepare what comes next.
+      this.#world.prepare(6);
+      return;
+    }
     if (this.workshop.on) {
       this.#drawWorkshop(ms, seconds);
       return;
@@ -642,7 +699,8 @@ export class LandStage {
       this.#clearAt = 0;
       this.#meter.clear();
     }
-    this.#meter.add(ms, land ? this.#landView() : `launch ${String(this.#shot + 1)}`);
+    if (!this.resting)
+      this.#meter.add(ms, land ? this.#landView() : `launch ${String(this.#shot + 1)}`);
     const [least, most] = look === 'smooth' ? [0, 2] : look === 'beautiful' ? [3, 4] : [0, 4];
     this.#detail[land ? 'land' : 'launch'].add(ms, least, most, this.#chip.ms);
     // During the launch the detail changes only where the view changes, so nobody sees it happen.
@@ -919,6 +977,8 @@ export class LandStage {
   readonly #placeOf = (place: Place | 'news'): Vector3 | null => {
     if (place === 'news') return this.#news && SPOT.copy(this.#news);
     if (place === 'pad') return SPOT.set(PAD.at[0], 92, PAD.at[1]);
+    // The next neighbour comes only when the last one has left.
+    if (this.#world.leaving !== null && place === this.#sale?.plot) return null;
     const area = this.#boxes.get(place);
     return area
       ? area
@@ -962,6 +1022,7 @@ export class LandStage {
       this.#hovered = place;
       canvas.style.cursor = place !== null ? 'pointer' : 'grab';
       this.onHover(place);
+      this.#labels.refresh();
     };
     canvas.addEventListener(
       'pointerdown',
@@ -1044,6 +1105,10 @@ const clamp = (x: number, low: number, high: number) => Math.min(high, Math.max(
 export const dotOf = (camera: PerspectiveCamera, height: number) =>
   (2 * Math.tan((camera.fov * Math.PI) / 360)) / Math.max(height, 1);
 const SPOT = new Vector3();
+/** From the middle of a plot to where everybody leaves it. */
+const TOWARDS_GATE = new Vector3(0, -3, 6);
+/** Whether the player has asked the computer for less movement. */
+const calmer = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const UNDER = new Vector3();
 /** The middle of the land as a view from above sees it. */
 const WHOLE = new Vector3(-2, 20, -34);

@@ -1,6 +1,17 @@
-import { InstancedMesh, Matrix4, Quaternion, Vector3 } from 'three';
+import {
+  Box3,
+  type BufferGeometry,
+  InstancedMesh,
+  Matrix4,
+  Mesh,
+  Quaternion,
+  Vector3,
+} from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PLOT_SIZE } from '../../data/land.ts';
+import type { Steps } from './Ahead.ts';
 import { Kit, type Spot, kitMaterial } from './Kit.ts';
+import { detail } from './far.ts';
 
 /**
  * The land of the neighbours: a fence of wood, and what each of them loves. Everything is placed
@@ -11,11 +22,27 @@ const [RIGHT, FRONT] = [WIDE / 2, DEEP / 2];
 /** Half the width of the gate in front, m. */
 const GATE = 2.1;
 
+/** Where the gate hangs. */
+export const HINGE = [-GATE, FRONT] as const;
+
 /** The height of the ground around the middle of the plot, m. */
 export type Ground = (x: number, z: number) => number;
 
+/** Things that belong together, and leave together when the land is sold. */
+export interface Piece {
+  /** Where its corners lie in the list, and how many there are. */
+  readonly from: number;
+  readonly count: number;
+  /** The middle of its foot, m. */
+  readonly foot: readonly [x: number, y: number, z: number];
+}
+
 class Field {
   readonly kit = new Kit();
+  readonly pieces: Piece[] = [];
+  readonly #parts: BufferGeometry[] = [];
+  #from = 0;
+  #count = 0;
   readonly ground: Ground;
   constructor(ground: Ground) {
     this.ground = ground;
@@ -24,9 +51,40 @@ class Field {
   at(x: number, z: number, turn = 0, size = 1): Kit {
     return this.kit.at(x, z, turn, size, this.ground(x, z));
   }
+  /** Puts everything since the last time together, so that no step takes long. */
+  gather(): void {
+    if (this.kit.empty) return;
+    const part = this.kit.shape();
+    this.#count += part.getAttribute('position').count;
+    this.#parts.push(part);
+  }
+  /** What has been built since the last piece is a piece of its own. */
+  piece(): void {
+    this.gather();
+    if (this.#count === this.#from) return;
+    const box = new Box3();
+    for (const part of this.#parts.slice(this.#begun)) {
+      part.computeBoundingBox();
+      if (part.boundingBox) box.union(part.boundingBox);
+    }
+    this.#begun = this.#parts.length;
+    const { min, max } = box;
+    this.pieces.push({
+      from: this.#from,
+      count: this.#count - this.#from,
+      foot: [(min.x + max.x) / 2, Math.max(min.y, -4), (min.z + max.z) / 2],
+    });
+    this.#from = this.#count;
+  }
+  #begun = 0;
+  shape(): BufferGeometry {
+    const shape = mergeGeometries(this.#parts);
+    for (const part of this.#parts) part.dispose();
+    return shape;
+  }
 }
 
-function fence(field: Field): void {
+function* fence(field: Field): Steps {
   const { kit, ground } = field;
   const run = (from: readonly [number, number], to: readonly [number, number]) => {
     const long = Math.hypot(to[0] - from[0], to[1] - from[1]);
@@ -50,9 +108,16 @@ function fence(field: Field): void {
   kit.at(0, 0);
   run([-RIGHT, FRONT], [-GATE, FRONT]);
   run([GATE, FRONT], [RIGHT, FRONT]);
+  field.gather();
+  yield;
   run([-RIGHT, FRONT], [-RIGHT, -FRONT]);
+  field.gather();
+  yield;
   run([RIGHT, FRONT], [RIGHT, -FRONT]);
+  field.gather();
+  yield;
   run([-RIGHT, -FRONT], [RIGHT, -FRONT]);
+  field.piece();
   // The gate stands open a little.
   field.at(-GATE, FRONT, 0.42);
   for (const up of [0.25, 0.62, 0.99, 1.3])
@@ -83,6 +148,7 @@ function hut(
     door?: 'green' | 'blue' | 'red' | 'white' | 'yellow';
   } = {},
 ): void {
+  field.piece();
   const kit = field.at(x, z, turn);
   kit.box([0, -0.4, 0], [w + 0.3, 0.6, d + 0.3], 'stone').box([0, 0.2, 0], [w, h, d], wall);
   if (wall === 'wood' || wall === 'plank')
@@ -104,10 +170,12 @@ function hut(
   kit
     .box([w / 3.2, h + 0.9, -d / 5], [0.6, 1.9, 0.6], 'stone')
     .box([w / 3.2, h + 2.8, -d / 5], [0.76, 0.16, 0.76], 'dark');
+  field.piece();
 }
 
 /** A fruit tree, made by hand from a few soft balls so that it stays small beside the real trees. */
 function fruit(field: Field, x: number, z: number, look: 'red' | 'yellow' | 'orange'): void {
+  field.piece();
   const kit = field.at(x, z, x);
   kit.beam([0, -0.2, 0], [0.1, 2, 0], 0.26, 'plank', 6);
   for (let k = 0; k < 13; k++) {
@@ -126,10 +194,11 @@ function fruit(field: Field, x: number, z: number, look: 'red' | 'yellow' | 'ora
     const r = 1.5 - Math.abs(up - 2.2) * 0.6;
     kit.ball([Math.cos(a) * r, up, Math.sin(a) * r], 0.13, look, { sides: 6 });
   }
+  field.piece();
 }
 
 /** Rows of something that grows, on dark earth. */
-function rows(
+function* rows(
   field: Field,
   [x, z]: readonly [number, number],
   [w, d]: readonly [number, number],
@@ -146,7 +215,8 @@ function rows(
     | 'petal'
   )[],
   { step = 1.15, r = 0.42, apart = 1.5 } = {},
-): void {
+): Steps {
+  field.piece();
   const lines = Math.max(1, Math.round(d / apart));
   for (let j = 0; j < lines; j++) {
     const at = z - d / 2 + (j + 0.5) * (d / lines);
@@ -162,8 +232,14 @@ function rows(
       field
         .at(x + k, at + (chance - 0.5) * 0.3)
         .clump([0, grown * 0.55, 0], grown, chance < 0.16 ? 'leaf' : look, chance * 6);
+      if (i % 12 === 11) yield;
     }
+    // A few rows at a time leave together.
+    if (j % 3 === 2) field.piece();
+    else field.gather();
+    yield;
   }
+  field.piece();
 }
 
 function trough(field: Field, x: number, z: number, turn: number): void {
@@ -187,12 +263,15 @@ function bales(field: Field, x: number, z: number): void {
   }
 }
 
-type Owner = (field: Field) => void;
+type Owner = (field: Field) => Steps;
 
-const shepherd: Owner = (field) => {
+function* shepherd(field: Field): Steps {
   hut(field, -19.5, -11.5, 0.5, { wall: 'wood', roof: 'dark', door: 'green' });
+  yield;
   trough(field, -10.5, -13.4, 0.2);
   bales(field, -13.4, -14.4);
+  field.piece();
+  yield;
   // A shelter that is open to the front, with straw on its floor.
   const kit = field.at(15, -12.6, -0.12);
   kit
@@ -202,11 +281,13 @@ const shepherd: Owner = (field) => {
     kit.box([x, 0, 0], [0.14, 2.5, 4], 'wood').box([x, 0, 2], [0.24, 2.9, 0.24], 'plank');
   kit.tilted([0, 2.95, 0], [8.8, 0.16, 5.2], 'red', -0.12);
   fruit(field, 22.6, 11, 'red');
+  yield;
   fruit(field, -22.5, 9.5, 'red');
-};
+  yield;
+}
 
-const beekeeper: Owner = (field) => {
-  rows(field, [-12.6, -1.5], [23, 25], ['lavender', 'lavender', 'lavender', 'petal'], {
+function* beekeeper(field: Field): Steps {
+  yield* rows(field, [-12.6, -1.5], [23, 25], ['lavender', 'lavender', 'lavender', 'petal'], {
     step: 0.95,
     r: 0.46,
     apart: 1.9,
@@ -215,6 +296,8 @@ const beekeeper: Owner = (field) => {
   const looks = ['yellow', 'sky', 'gloss', 'orange', 'green', 'pink'] as const;
   for (let k = 0; k < 11; k++) {
     const row = k < 6 ? 0 : 1;
+    if (k === 6) field.piece();
+    yield;
     const kit = field.at(5.6 + (k - row * 5.5) * 3.1, -6 + row * 6.4, 0.08 * Math.sin(k * 3), 1.25);
     const look = looks[(k * 5) % 6] ?? 'yellow';
     for (const [a, b] of [
@@ -233,13 +316,21 @@ const beekeeper: Owner = (field) => {
       .box([0, 1.47, 0], [1.24, 0.12, 1.1], 'steel');
   }
   hut(field, 18.5, -12.6, -0.35, { wall: 'cream', roof: 'orange', door: 'yellow' });
+  yield;
   fruit(field, 6.5, -14.4, 'yellow');
+  yield;
   fruit(field, 11, -13.6, 'yellow');
-  rows(field, [15, 9.4], [15, 4.4], ['yellow', 'orange'], { step: 0.9, r: 0.34, apart: 1.4 });
-};
+  yield;
+  yield* rows(field, [15, 9.4], [15, 4.4], ['yellow', 'orange'], {
+    step: 0.9,
+    r: 0.34,
+    apart: 1.4,
+  });
+}
 
-const teacher: Owner = (field) => {
+function* teacher(field: Field): Steps {
   hut(field, -15, -9.5, 0.3, { w: 7.4, d: 5, h: 2.9, wall: 'gloss', roof: 'red', door: 'blue' });
+  yield;
   for (const [x, z] of [
     [8, -12],
     [14, -12.6],
@@ -248,9 +339,11 @@ const teacher: Owner = (field) => {
     [14.4, -5.6],
     [20.4, -4.8],
     [21, 3],
-  ] as const)
+  ] as const) {
     fruit(field, x, z, x > 15 ? 'yellow' : 'red');
-  rows(field, [-14, 6], [13, 6], ['leaf', 'orange', 'green', 'red'], {
+    yield;
+  }
+  yield* rows(field, [-14, 6], [13, 6], ['leaf', 'orange', 'green', 'red'], {
     step: 0.95,
     r: 0.33,
     apart: 1.5,
@@ -261,14 +354,17 @@ const teacher: Owner = (field) => {
     for (const z of [-0.9, 0.9]) kit.beam([x, 0, z], [x, 2.8, 0], 0.14, 'wood');
   kit.beam([-1.8, 2.8, 0], [1.8, 2.8, 0], 0.15, 'wood').box([0, 0.6, 0], [0.9, 0.07, 0.35], 'red');
   for (const x of [-0.4, 0.4]) kit.beam([x, 0.62, 0], [x, 2.8, 0], 0.04, 'cream', 4);
+  field.piece();
+  yield;
   field
     .at(-5.4, -5, -0.2)
     .box([0, 0.9, 0], [2.4, 1.4, 0.1], 'wood')
     .box([0, 1, 0.04], [2.2, 1.2, 0.08], 'black');
-};
+}
 
-const builder: Owner = (field) => {
+function* builder(field: Field): Steps {
   hut(field, -17, -10, 0.2, { w: 8, d: 6, h: 3.3, wall: 'plank', roof: 'dark', door: 'red' });
+  yield;
   for (const [x, z, n] of [
     [2, -11, 6],
     [6, -11, 4],
@@ -278,21 +374,28 @@ const builder: Owner = (field) => {
     for (let k = 0; k < n; k++)
       kit.box([0, 0.1 + k * 0.32, 0], [3.4, 0.26, 1.5], k % 2 ? 'wood' : 'plank');
   }
+  field.piece();
+  yield;
   field.at(13, -10.5, 0.1).container([0, 0, 0], 'green');
   for (let k = 0; k < 10; k++)
     field
       .at(12 + (k % 4) * 1.5 + (k > 6 ? 0.75 : 0), -3 - Math.floor(k / 4) * 1.4)
       .tube([0, 0.5, 0], 0.62, 1.2, 'concrete', { lying: 'z', sides: 14 });
+  field.piece();
+  yield;
   field
     .at(-8, 3)
     .cone([0, -0.1, 0], 3.2, 2, 'sand', 18)
     .cone([4.6, -0.1, 1], 2.4, 1.5, 'gravel', 16);
+  field.piece();
+  yield;
   bales(field, 18, 6);
-};
+}
 
-const gardener: Owner = (field) => {
+function* gardener(field: Field): Steps {
   hut(field, -20, -12, 0.4, { wall: 'wood', roof: 'green', door: 'yellow' });
-  rows(
+  yield;
+  yield* rows(
     field,
     [-6, 2],
     [30, 21],
@@ -316,32 +419,40 @@ const gardener: Owner = (field) => {
     [3, 0.1],
   ] as const)
     kit.box([x, y, 0], [0.12, 0.12, 16], 'gloss');
-};
+}
 
-const fisherman: Owner = (field) => {
+function* fisherman(field: Field): Steps {
   hut(field, -16, -10, 0.35, { wall: 'sky', roof: 'dark', door: 'white' });
+  yield;
   for (const [x, z, turn, look] of [
     [1, -8, 0.3, 'red'],
     [9, -9.5, -0.2, 'blue'],
   ] as const) {
+    field.piece();
+    yield;
     // A boat with its keel up.
     const kit = field.at(x, z, turn);
     kit.ball([0, 0.2, 0], 1.15, look, { long: 2.7, flat: 0.95, sides: 18 });
     kit.box([0, 1.2, 0], [5.2, 0.16, 0.14], 'wood').box([0, 0.12, 0], [6.4, 0.14, 2.4], 'gloss');
   }
+  field.piece();
+  yield;
   for (const x of [4, 9, 14, 19]) field.at(x, 3).beam([0, 0, 0], [0, 2.4, 0], 0.14, 'wood');
   field.at(11.5, 3).box([0, 2.2, 0], [15.4, 0.1, 0.1], 'wood');
   for (let k = -7; k < 7; k += 0.6)
     field.at(11.5 + k, 3).box([0, 0.5 + 0.25 * Math.sin(k * 1.4), 0], [0.05, 1.8, 0.05], 'cream');
+  field.piece();
+  yield;
   for (let k = 0; k < 9; k++)
     field
       .at(-6 + (k % 3) * 1.1, 4 + Math.floor(k / 3) * 1.2)
       .ball([0, 0.35, 0], 0.4, k % 2 ? 'orange' : 'yellow', { sides: 10 });
-};
+}
 
-const painter: Owner = (field) => {
+function* painter(field: Field): Steps {
   hut(field, -14, -9, 0.3, { w: 7, d: 5, wall: 'gloss', roof: 'blue', door: 'yellow' });
-  rows(field, [10, -7], [25, 13], ['yellow', 'red', 'pink', 'violet', 'orange'], {
+  yield;
+  yield* rows(field, [10, -7], [25, 13], ['yellow', 'red', 'pink', 'violet', 'orange'], {
     step: 0.95,
     r: 0.42,
     apart: 1.6,
@@ -350,6 +461,8 @@ const painter: Owner = (field) => {
     [-6, 4, 'sky'],
     [-1, 6, 'red'],
   ] as const) {
+    field.piece();
+    yield;
     const kit = field.at(x, z, 0.3);
     for (const side of [-0.6, 0.6]) kit.beam([side, 0, 0.2], [side * 0.3, 2.6, 0], 0.09, 'wood');
     kit
@@ -360,11 +473,13 @@ const painter: Owner = (field) => {
       .tilted([0.1, 1.9, 0.16], [1.3, 0.35, 0.05], look, -0.12);
   }
   fruit(field, 20, 9, 'orange');
-};
+  yield;
+}
 
-const widow: Owner = (field) => {
+function* widow(field: Field): Steps {
   hut(field, -8, -10, 0.1, { w: 9, d: 5.4, h: 3, wall: 'cream', roof: 'red', door: 'green' });
-  rows(field, [-8, -3.4], [10, 2.6], ['red', 'pink'], { step: 0.85, r: 0.4, apart: 1.3 });
+  yield;
+  yield* rows(field, [-8, -3.4], [10, 2.6], ['red', 'pink'], { step: 0.85, r: 0.4, apart: 1.3 });
   // The washing dries between two posts.
   for (const x of [6, 18])
     field
@@ -384,18 +499,21 @@ const widow: Owner = (field) => {
     [14, 8],
   ] as const)
     fruit(field, x, z, 'red');
-};
+}
 
-const mayor: Owner = (field) => {
+function* mayor(field: Field): Steps {
   hut(field, 0, -9, 0, { w: 12, d: 7, h: 4.2, wall: 'gloss', roof: 'dark', door: 'blue' });
+  yield;
   for (const side of [-1, 1]) {
     for (let k = 0; k < 9; k++) field.at(side * 3, 14 - k * 1.8).bush([0, 0, 0], 0.7, 'hedge');
-    rows(field, [side * 14, 4], [14, 6], ['red', 'yellow', 'petal'], {
+    yield* rows(field, [side * 14, 4], [14, 6], ['red', 'yellow', 'petal'], {
       step: 0.9,
       r: 0.36,
       apart: 1.4,
     });
   }
+  field.piece();
+  yield;
   // Himself, in stone, a little larger than he is.
   const kit = field.at(14, -9);
   kit
@@ -403,14 +521,17 @@ const mayor: Owner = (field) => {
     .tube([0, 1.8, 0], 0.5, 1.7, 'concrete', { top: 0.34 })
     .ball([0, 3.9, 0], 0.4, 'concrete');
   kit.beam([0.35, 3.1, 0], [1.3, 3.9, 0.3], 0.22, 'concrete');
-};
+}
 
-const hermit: Owner = (field) => {
+function* hermit(field: Field): Steps {
   hut(field, -6, -8, 0.6, { w: 4.6, d: 4, h: 2.3, wall: 'stone', roof: 'green', door: 'red' });
+  yield;
   for (let k = 0; k < 30; k++)
     field
       .at(-13 + (k % 10) * 0.52, -10)
       .tube([0, 0.26 + Math.floor(k / 10) * 0.46, 0], 0.25, 1.6, 'wood', { lying: 'z', sides: 8 });
+  field.piece();
+  yield;
   for (let k = 0; k < 11; k++) {
     // His circle of stones. Nobody has dared to ask.
     const a = (k / 11) * Math.PI * 2;
@@ -419,7 +540,8 @@ const hermit: Owner = (field) => {
       .box([0, -0.3, 0], [0.8, 2.2 + Math.sin(k * 5) * 0.5, 0.6], 'stone');
   }
   fruit(field, 1, -13, 'yellow');
-};
+  yield;
+}
 
 /** In the order in which their land comes up for sale, as in `NEIGHBOURS`. By plot. */
 const OWNERS: Readonly<Record<number, Owner>> = {
@@ -435,12 +557,28 @@ const OWNERS: Readonly<Record<number, Owner>> = {
   11: hermit,
 };
 
-/** The fenced land of the neighbour who owns this plot. */
-export function neighbourLand(plot: number, ground: Ground): Kit {
+export interface NeighbourLand {
+  readonly mesh: Mesh;
+  /** The fence comes first, then the gate, then everything behind it. */
+  readonly pieces: readonly Piece[];
+}
+
+/** The fenced land of the neighbour who owns this plot, in steps of a thousandth of a second or so. */
+export function* neighbourLand(plot: number, ground: Ground): Steps<NeighbourLand> {
   const field = new Field(ground);
-  fence(field);
-  (OWNERS[plot] ?? shepherd)(field);
-  return field.kit.at(0, 0);
+  yield* fence(field);
+  yield;
+  field.piece();
+  yield;
+  yield* (OWNERS[plot] ?? shepherd)(field);
+  field.piece();
+  yield;
+  const mesh = new Mesh(field.shape(), kitMaterial());
+  mesh.name = 'neighbour';
+  mesh.castShadow = mesh.receiveShadow = true;
+  yield;
+  yield* detail.prepare(mesh.geometry);
+  return { mesh, pieces: field.pieces };
 }
 
 /** The board at the gate: small and brown at first, larger and golden once the land is for sale. */
@@ -516,6 +654,43 @@ function sheep(): Kit {
 
 const FLOCK = 9;
 
+/** How far everybody walks after the gate, m. From near by that is out of the picture. */
+const AWAY = 17;
+/**
+ * The way from a place on the land through the gate and off to the south. `lane` is how far from
+ * the middle of the gate, m, and `gone` how much of the way is done, m. Returns what is left of it.
+ */
+export function wayOut(
+  x: number,
+  z: number,
+  lane: number,
+  gone: number,
+  to: { x: number; z: number; turn: number },
+): number {
+  // Straight to the gate, through it, and in a wide bend to where nobody looks.
+  const inside = FRONT - 1.4 - z;
+  const first = inside > 0 ? Math.hypot(lane - x, inside) : 0;
+  const start = inside > 0 ? FRONT - 1.4 : z;
+  const second = FRONT + AWAY - start;
+  let [ax, az] = [0, 1];
+  if (gone < first) {
+    [ax, az] = [(lane - x) / first, inside / first];
+    to.x = x + ax * gone;
+    to.z = z + az * gone;
+    // They turn into the gate a little before they are there.
+    const near = Math.max(0, 1 - (first - gone) / 2.5);
+    ax *= 1 - near;
+  } else {
+    const s = Math.min(1, (gone - first) / second);
+    const from = inside > 0 ? lane : x;
+    to.x = from + (lane * 2.4 - 6 - from) * s * s;
+    to.z = start + second * s;
+    ax = (2 * s * (lane * 2.4 - 6 - from)) / second;
+  }
+  to.turn = Math.atan2(-az, ax);
+  return first + second - gone;
+}
+
 /** The sheep. Each grazes for a while, walks a few steps, and grazes again. */
 export class Flock {
   readonly mesh: InstancedMesh;
@@ -525,6 +700,9 @@ export class Flock {
   readonly #turn = new Quaternion();
   readonly #nod = new Quaternion();
   readonly #size = new Vector3();
+
+  /** Where each of them was last, m. They leave from there. */
+  readonly #spots = new Float32Array(FLOCK * 2);
 
   constructor(ground: Ground) {
     this.#ground = ground;
@@ -554,17 +732,54 @@ export class Flock {
       // With its nose in the grass.
       const down = moving ? 0 : -0.16 - 0.03 * Math.sin(time * 2.4 + i * 2);
       this.#turn.multiply(this.#nod.setFromAxisAngle(ASIDE, down));
-      const size = i > 7 ? 0.85 : 1.35;
-      this.mesh.setMatrixAt(
-        i,
-        this.#at.compose(
-          this.#place.set(x, this.#ground(x, z) + hop, z),
-          this.#turn,
-          this.#size.setScalar(size),
-        ),
-      );
+      this.#spots[i * 2] = x;
+      this.#spots[i * 2 + 1] = z;
+      this.#put(i, x, z, hop, 1);
     }
     this.mesh.instanceMatrix.needsUpdate = true;
+  }
+
+  #put(i: number, x: number, z: number, hop: number, share: number): void {
+    const size = (i > 7 ? 0.85 : 1.35) * share;
+    this.mesh.setMatrixAt(
+      i,
+      this.#at.compose(
+        this.#place.set(x, this.#ground(x, z) + hop, z),
+        this.#turn,
+        this.#size.setScalar(size),
+      ),
+    );
+  }
+
+  /** Everybody gallops out through the gate. `since` is how long ago the gate was opened, s. */
+  leave(time: number, since: number): void {
+    for (let i = 0; i < FLOCK; i++) {
+      const t = Math.max(0, since - 0.12 * (i % 4));
+      const gone = (9 * t * t) / (t + 0.35);
+      const lane = ((i % 3) - 1) * 1.05;
+      const left = wayOut(
+        this.#spots[i * 2] ?? 0,
+        this.#spots[i * 2 + 1] ?? 0,
+        lane,
+        gone,
+        this.#way,
+      );
+      const { x, z, turn } = this.#way;
+      const step = time * 13 + i * 1.7;
+      const hop = gone > 0 ? Math.abs(Math.sin(step)) * 0.42 : 0;
+      this.#turn.setFromAxisAngle(UP, turn);
+      this.#turn.multiply(this.#nod.setFromAxisAngle(ASIDE, gone > 0 ? 0.2 * Math.cos(step) : 0));
+      this.#put(i, x, z, hop, Math.max(0.001, Math.min(1, left / 3)));
+    }
+    this.mesh.instanceMatrix.needsUpdate = true;
+  }
+  readonly #way = { x: 0, z: 0, turn: 0 };
+
+  dispose(): void {
+    this.mesh.removeFromParent();
+    this.mesh.geometry.dispose();
+    // The places of the sheep are a list of their own on the graphics chip.
+    this.mesh.dispose();
   }
 }
 

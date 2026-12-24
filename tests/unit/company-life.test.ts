@@ -54,7 +54,13 @@ describe('the life on the land', () => {
     company.rescue = true;
     const life = lifeOf(company);
     expect(life).toMatchObject({ crew: 10, cars: 3, bicycles: 4, mood: 0 });
-    expect(life.work).toEqual({ hall: false, tests: false, lab: true, warehouse: false });
+    expect(life.work).toEqual({
+      parts: false,
+      hall: false,
+      tests: false,
+      lab: true,
+      warehouse: false,
+    });
   });
 
   it('hangs up a patch for every finished job', () => {

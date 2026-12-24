@@ -857,6 +857,10 @@
 .agency .land-tag-stays {
   opacity: 1;
 }
+/* It is always there, so a click on it counts. One that only follows the mouse must not. */
+.agency .land-tag-stays {
+  pointer-events: auto;
+}
 .agency .land-tag-act {
   opacity: 1;
   pointer-events: auto;
