@@ -2,8 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { SKIPS } from '../../data/company/skips.ts';
 import { playAdvert } from '../../state/adverts.ts';
 import { endAdvert, useAgency } from '../../state/agencyStore.ts';
-import { advertText as text } from '../../text/skips.ts';
+import { advertText as text, skipText } from '../../text/skips.ts';
 import { MainButton, SideButton } from '../MainButton.tsx';
+import { skippable } from './SkipButton.tsx';
+import { useCompany } from './parts.tsx';
 import { play } from './effects.ts';
 import { BakeryPoster } from './BakeryPoster.tsx';
 
@@ -15,6 +17,7 @@ export function Advert() {
 const ROUND = 2 * Math.PI * 21;
 
 function AdvertDialog() {
+  const days = skippable(useCompany());
   const dialog = useRef<HTMLDialogElement>(null);
   const frame = useRef<HTMLDivElement>(null);
   const [left, setLeft] = useState<number>(SKIPS.adSeconds);
@@ -25,6 +28,8 @@ function AdvertDialog() {
     const before = document.activeElement;
     // The browser keeps the keyboard inside.
     element.showModal();
+    // Not the button that closes it: whoever pressed Enter twice wanted the skips.
+    element.focus();
     const stop = new AbortController();
     playAdvert({ frame: frame.current, onLeft: setLeft, signal: stop.signal }).then(
       (watched) => {
@@ -50,6 +55,7 @@ function AdvertDialog() {
   return (
     <dialog
       ref={dialog}
+      tabIndex={-1}
       className="advert land-sheet"
       aria-labelledby="advert-title"
       aria-describedby="advert-about"
@@ -85,9 +91,13 @@ function AdvertDialog() {
             </text>
           )}
         </svg>
-        <output className="flex-1 font-semibold">{done ? text.done : text.wait}</output>
+        <output className="flex-1 font-semibold">
+          {done ? text.done(SKIPS.perAd - 1) : text.wait}
+        </output>
         {done ? (
-          <MainButton onClick={() => endAdvert(true)}>{text.take(SKIPS.perAd)}</MainButton>
+          <MainButton onClick={() => endAdvert(true)}>
+            {days > 0 ? skipText.skip(days) : text.take(SKIPS.perAd)}
+          </MainButton>
         ) : (
           <SideButton onClick={() => endAdvert(false)}>{text.close}</SideButton>
         )}

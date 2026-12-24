@@ -10,7 +10,7 @@ import { agencyText, buildingText } from '../../text/agency.ts';
 import { levelText } from '../../text/levels.ts';
 import { MainButton } from '../MainButton.tsx';
 import { million } from '../format.ts';
-import { growthOf } from './growth.ts';
+import { growthOf, winsOfLevel } from './growth.ts';
 import { LandDeal, OfferCard, PlotStrip } from './LandDeal.tsx';
 import { BuildingPicture, GrowthMark, Pips, Standing } from './Standing.tsx';
 import { Heading, More, Sheet, Small, useCompany } from './parts.tsx';
@@ -21,52 +21,73 @@ const KINDS = (Object.keys(BUILDINGS) as BuildingKind[]).filter(
   (kind) => (OPENS[kind] ?? 1) <= LAST_CHAPTER && kind !== 'station',
 );
 
-export function BuildSheet({ visit }: { visit: (plot: number) => void }) {
+export function BuildSheet({ visit }: { visit: (plot: number | null) => void }) {
   const company = useCompany();
   const plot = useAgency((s) => s.plot);
   const [bought, setBought] = useState<PlotOffer | null>(null);
   // Other screens lead here as well, and then the view goes along.
   useEffect(() => {
-    if (plot !== null && useLand.getState().place !== plot) visit(plot);
+    const { place } = useLand.getState();
+    if (plot !== null ? place !== plot : typeof place === 'number') visit(plot);
   }, [plot, visit]);
   const standing = company.buildings.find((one) => one.plot === plot);
   if (standing) return <Standing key={standing.id} building={standing} />;
   if (plot !== null && (bought?.plot === plot || !ownPlots(company).includes(plot)))
-    return <LandDeal key={plot} plot={plot} bought={bought} onBuy={setBought} />;
-  return plot === null ? <Overview /> : <Empty plot={plot} />;
+    return (
+      <LandDeal
+        key={plot}
+        plot={plot}
+        bought={bought}
+        onBuy={setBought}
+        onBuild={() => setBought(null)}
+      />
+    );
+  return plot === null ? <Overview visit={visit} /> : <Empty plot={plot} />;
 }
 
 /** A free plot, and what could stand there. */
 function Empty({ plot }: { plot: number }) {
   return (
-    <Sheet title={text.here}>
+    <Sheet back title={text.here}>
       <Choice place={(kind) => doIt(placeBuilding(kind, plot)) && open(null)} />
     </Sheet>
   );
 }
 
 /** All that the agency has built, and what could come next. */
-function Overview() {
+function Overview({ visit }: { visit: (plot: number) => void }) {
   const company = useCompany();
   const free = company.plots - company.buildings.length;
   const [offer] = landForSale(company);
-  const suggested = nextStep(company).kind === 'build';
+  const step = nextStep(company);
+  const suggested = step.kind === 'build';
+  // The one that helps most right now comes first.
+  const best = step.kind === 'enlarge' ? step.id : null;
   const missing = KINDS.filter((kind) => !company.buildings.some((one) => one.kind === kind));
   const mine = company.buildings.length > 0 && (
     <section className="mt-6">
       <Heading>{levelText.yours}</Heading>
       <ul className="grid gap-2">
-        {company.buildings.map((one) => (
-          <li key={one.id}>
-            <Mine building={one} />
-          </li>
-        ))}
+        {company.buildings
+          .toSorted((x, y) => Number(y.id === best) - Number(x.id === best))
+          .map((one) => (
+            <li key={one.id}>
+              <Mine building={one} best={one.id === best} />
+            </li>
+          ))}
       </ul>
     </section>
   );
   const place = (kind: BuildingKind) => {
+    const taken = company.buildings.map((one) => one.plot);
+    const [only, ...more] = ownPlots(company).filter((plot) => !taken.includes(plot));
     if (company.money < BUILDINGS[kind][1].cost) useAgency.setState({ why: 'not-enough-money' });
-    else open(null, { placing: kind });
+    else if (more.length > 0 || only === undefined) open(null, { placing: kind });
+    else if (doIt(placeBuilding(kind, only))) {
+      open(null);
+      // A sheet that closes takes the view back to the whole land first.
+      requestAnimationFrame(() => visit(only));
+    }
   };
   return (
     <Sheet icon="build" title={agencyText.screens.build}>
@@ -80,7 +101,7 @@ function Overview() {
         </>
       ) : (
         <>
-          {offer && <OfferCard offer={offer} calls />}
+          {offer && <OfferCard offer={offer} calls={best === null} />}
           {mine}
           {missing.length > 0 && (
             <>
@@ -164,30 +185,38 @@ function Choice({ place }: { place: (kind: BuildingKind) => void }) {
 }
 
 /** One line of the list: what stands there, how large it is, and whether it can grow now. */
-function Mine({ building }: { building: Building }) {
+function Mine({ building, best }: { building: Building; best: boolean }) {
   const company = useCompany();
   const { kind, level, works } = building;
-  const growth = growthOf(company, building);
+  const growth = works ? null : growthOf(company, building);
+  const grows = growth?.locked === null ? growth : null;
+  const [win] = grows && grows.level > 1 ? winsOfLevel(kind, grows.level as 2 | 3) : [];
   return (
     <button
       type="button"
       className="card own-building"
+      data-best={best || undefined}
       onClick={() => open('build', { plot: building.plot })}
     >
       <BuildingPicture kind={kind} level={level} />
       <span className="grid min-w-0 flex-1 gap-1">
-        <span className="font-bold">{buildingText(kind).name}</span>
-        <span className="flex items-center gap-2 text-muted">
+        <span className="flex items-center gap-2.5 font-bold">
+          {buildingText(kind).name}
           <Pips level={level} working={works !== null} />
-          {works ? levelText.opens(works.ready - company.day) : levelText.tag(level)}
+          <span className="sr-only">{levelText.tag(level)}</span>
         </span>
+        {!grows && (
+          <span className="text-muted">
+            {works ? levelText.opens(works.ready - company.day) : levelText.tag(level)}
+          </span>
+        )}
+        {grows && (
+          <span className="own-building-grow" data-ready={grows.ready || undefined}>
+            {levelText.grow(win ?? levelText.enlarge, million(grows.cost))}
+          </span>
+        )}
       </span>
-      {growth && !works && growth.locked === null && (
-        <span className="own-building-grow" data-ready={growth.ready || undefined}>
-          {growth.ready && <GrowthMark />}
-          {growth.ready ? levelText.enlarge : million(growth.cost)}
-        </span>
-      )}
+      {grows?.ready && <GrowthMark />}
     </button>
   );
 }

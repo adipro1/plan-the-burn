@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { natureOf, TONI } from '../../game/company/crew.ts';
+import { natureOf } from '../../game/company/crew.ts';
 import { TEAMS } from '../../game/company/people.ts';
 import type { Company } from '../../game/company/state.ts';
 import { lines, type Occasion } from '../../text/crew.ts';
@@ -37,7 +37,8 @@ function remember({ person, words }: Speech): void {
 
 /** Somebody has something to say. Not the same person twice, if there is somebody else. */
 export function speechFor(company: Company, occasion: Occasion): Speech | null {
-  const here = [TONI, ...TEAMS.flatMap((team) => company.teams[team].leader?.person ?? [])];
+  // Toni speaks on the card at the top all the time. Nobody is in two places at once.
+  const here = TEAMS.flatMap((team) => company.teams[team].leader?.person ?? []);
   const others = here.filter((person) => person !== last);
   const options = (others.length > 0 ? others : here).flatMap((person) =>
     lines[natureOf(person)][occasion]

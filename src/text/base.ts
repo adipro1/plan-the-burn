@@ -1,6 +1,6 @@
 import type { Growth } from '../game/company/life.ts';
 
-/** What success brings to the land. Used in "New: a kiosk" and "Next win: a playground". */
+/** What success brings to the land. Used in "New: a kiosk". */
 const things: Readonly<Record<Growth, string>> = {
   camp: 'a caravan',
   wall: 'a wall for your patches',
@@ -18,7 +18,6 @@ const things: Readonly<Record<Growth, string>> = {
 
 export const baseText = {
   fresh: (thing: Growth) => `New: ${things[thing]}`,
-  next: (thing: Growth) => `Next win: ${things[thing]}`,
   /** Painted on the wall under the name of the agency. */
   wall: (count: number) => (count === 1 ? '1 job done' : `${String(count)} jobs done`),
 } as const;

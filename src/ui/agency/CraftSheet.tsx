@@ -80,8 +80,8 @@ function OneCraft({ craft }: { craft: Craft }) {
           <Small onClick={() => open('craft', { bench: craft.id })}>{words.ready}</Small>
         )}
       </div>
-      {craft.stage !== 'ready' && left !== null && (
-        <WorkBar name={`${String(craft.id)} ${craft.stage}`} left={left} />
+      {craft.stage !== 'ready' && craft.until !== null && (
+        <WorkBar name={`${String(craft.id)} ${craft.stage}`} until={craft.until} />
       )}
       {craft.stage === 'assembly' && company.teams.assembly.tired >= TIRED && (
         <p className="mt-2 text-danger">{agencyText.people.busy}</p>

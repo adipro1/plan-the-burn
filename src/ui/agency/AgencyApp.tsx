@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { HOME } from '../../data/land.ts';
-import { areasOf, lessonOf, nextStep } from '../../game/company/guide.ts';
+import { areasOf, lessonOf, nextStep, type Step } from '../../game/company/guide.ts';
 import { restOf } from '../../game/company/contracts.ts';
 import { fixedCosts, moneyLasts, rescueOptions } from '../../game/company/money.ts';
 import { landForSale, ownPlots, placeBuilding } from '../../game/company/land.ts';
-import type { BuildingKind, Company } from '../../game/company/state.ts';
+import { waitLeft } from '../../game/company/skips.ts';
+import type { BuildingKind, Company, Craft } from '../../game/company/state.ts';
 import { LandStage } from '../../render/land/LandStage.ts';
 import type { PlotView, SaleView } from '../../render/land/Site.ts';
 import {
@@ -35,7 +36,7 @@ import {
 import { NEW_NAME, landText as text } from '../../text/land.ts';
 import { shortText } from '../../text/money.ts';
 import { MainButton, SideButton } from '../MainButton.tsx';
-import { date, million } from '../format.ts';
+import { date, million, monthDay } from '../format.ts';
 import { tell, watch } from '../flight/film.ts';
 import { Aftermath } from '../flight/Aftermath.tsx';
 import { FlightNumbers } from '../land/FlightNumbers.tsx';
@@ -56,6 +57,8 @@ import { StoreSheet } from './StoreSheet.tsx';
 import { jobName } from './names.ts';
 import { buildHall, Lesson } from './Lesson.tsx';
 import { Bubble } from '../crew/Bubble.tsx';
+import { useSpeech } from '../crew/speech.ts';
+import { TONI } from '../../game/company/crew.ts';
 import { ExtrasSheet } from '../crew/ExtrasSheet.tsx';
 import { WallSheet } from '../crew/WallSheet.tsx';
 import { LateCard, useLateJob } from '../crew/LateCard.tsx';
@@ -190,7 +193,10 @@ function goTo(stage: LandStage, place: Place): void {
   const { placing } = useAgency.getState();
   if (placing) {
     if (typeof place === 'number' && !company.buildings.some((one) => one.plot === place))
-      if (doIt(placeBuilding(placing, place))) open(null);
+      if (doIt(placeBuilding(placing, place))) {
+        open(null);
+        stage.visit(place);
+      }
     return;
   }
   if (place === 'pad') {
@@ -493,6 +499,7 @@ function Money({ value }: { value: number }) {
 /** Everything the player can do, as big buttons at the bottom. */
 function Dock({ company }: { company: Company }) {
   const screen = useAgency((s) => s.screen);
+  const plot = useAgency((s) => s.plot);
   const areas = areasOf(company);
   const { bar, screens } = agencyText;
   if (areas.length === 0) return null;
@@ -509,7 +516,8 @@ function Dock({ company }: { company: Company }) {
           type="button"
           aria-pressed={screen === key}
           data-calls={calls === key && screen !== key ? '' : undefined}
-          onClick={() => open(screen === key ? null : key)}
+          // From one building the way leads back to all of them.
+          onClick={() => open(screen === key && plot === null ? null : key)}
           className="dock-button"
         >
           <Icon name={key} />
@@ -553,9 +561,9 @@ function SpeedButton({
   );
 }
 
-/** The last thing worth knowing that did not stop the clock. */
 /** From so many days before a deadline on, the player is reminded of it. */
 const DUE_SOON = 30;
+/** The last thing worth knowing that did not stop the clock. */
 const NEWS: readonly string[] = [
   'new-offer',
   'delivery-late',
@@ -564,14 +572,37 @@ const NEWS: readonly string[] = [
   'tax-none',
 ];
 
+/**
+ * What the bar of a wait is about. Parts and assembly are one wait, because only the satellite
+ * that comes out of the hall is worth waiting for.
+ */
+function waitFor(
+  company: Company,
+  step: Step,
+): { readonly name: string; readonly until: number; readonly flies: boolean } | null {
+  const left = waitLeft(company);
+  if (step.kind !== 'wait' || left === null) return null;
+  const at = (stage: Craft['stage']) =>
+    company.crafts
+      .filter((one) => one.stage === stage)
+      .toSorted((x, y) => (x.until ?? Infinity) - (y.until ?? Infinity))[0];
+  const flies = step.why === 'rocket';
+  const craft = flies ? at('waiting') : (at('testing') ?? at('assembly') ?? at('parts'));
+  if (!craft) return null;
+  const until = flies && craft.until !== null ? craft.until : company.day + left;
+  return { name: `wait ${String(craft.id)} ${String(flies)}`, until, flies };
+}
+
 /** The one thing to do next, or what everybody is waiting for. */
 function Next({ company, stage }: { company: Company; stage: LandStage }) {
   const placing = useAgency((s) => s.placing);
   const place = useLand((s) => s.place);
   const step = nextStep(company);
   const { text: line, about } = stepText(step);
+  // Toni is here already, so what he has to say stands on his card and not in a bubble.
+  const speech = useSpeech((s) => (s.speech?.person === TONI ? s.speech : null));
   const news = company.notices.findLast((one) => NEWS.includes(one.kind));
-  const craft = company.crafts.find((one) => one.stage !== 'gone' && one.until !== null);
+  const wait = waitFor(company, step);
   const idle = useAgency((s) => s.idle);
   const lasts = moneyLasts(company);
   if (placing) return <Placing kind={placing} />;
@@ -592,20 +623,26 @@ function Next({ company, stage }: { company: Company; stage: LandStage }) {
     >
       <div className="flex items-center gap-3">
         <span className="size-14 shrink-0 overflow-hidden rounded-full bg-line">
-          <Face portrait="toni" />
+          <Face portrait="toni" mood={speech?.mood ?? 'calm'} />
         </span>
         <div className="min-w-0">
           <p className="text-sm font-semibold text-sky">{agencyText.toni}</p>
           <h1 className="text-lg">{line}</h1>
         </div>
       </div>
-      {about && <p className="mt-2 text-muted">{about}</p>}
+      {speech ? (
+        <p className="mt-2 font-semibold">“{speech.words}”</p>
+      ) : (
+        about && <p className="mt-2 text-muted">{about}</p>
+      )}
       <div className="mt-3 flex flex-wrap gap-3 empty:hidden">
         <FollowButton step={step} />
         {place !== null && <SideButton onClick={() => stage.visit(null)}>{text.back}</SideButton>}
       </div>
-      {step.kind === 'wait' && craft?.until != null && (
-        <WorkBar name={`${String(craft.id)} ${craft.stage}`} left={craft.until - company.day} />
+      {wait && (
+        <WorkBar name={wait.name} until={wait.until}>
+          {agencyText.readyOn(monthDay(wait.until), wait.flies)}
+        </WorkBar>
       )}
       {idle && <p className="mt-3 text-danger">{shortText.idle(million(fixedCosts(company)))}</p>}
       {!idle && lasts !== null && <Short company={company} days={lasts} />}

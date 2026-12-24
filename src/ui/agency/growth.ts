@@ -77,6 +77,62 @@ export function gains(kind: BuildingKind, level: Level): readonly Gain[] {
   );
 }
 
+/** How much a factor has changed. */
+const change = (now: number, then: number) => share(now / then - 1);
+
+/** What a level brings that the one before did not have, the main thing first. */
+export function winsOfLevel(kind: BuildingKind, level: 2 | 3): readonly string[] {
+  const before = (level - 1) as Level;
+  const { room } = BUILDINGS[kind][level];
+  const { better: wins } = text;
+  switch (kind) {
+    case 'hall': {
+      const [now, then] = [PERKS.hall[level], PERKS.hall[before]];
+      return [
+        wins.crafts(now.crafts),
+        wins.building(change(now.pace, then.pace)),
+        wins.weight(kg(room)),
+      ];
+    }
+    case 'office': {
+      const [now, then] = [PERKS.office[level], PERKS.office[before]];
+      return [
+        wins.desks(room),
+        wins.strain(change(now.strain, then.strain)),
+        wins.pay(change(now.pay, then.pay)),
+      ];
+    }
+    case 'lab':
+      return [
+        wins.projects(room),
+        wins.research(change(PERKS.lab[level].pace, PERKS.lab[before].pace)),
+      ];
+    case 'tests': {
+      const [now, then] = [PERKS.tests[level], PERKS.tests[before]];
+      return [
+        wins.machines[room] ?? '',
+        wins.testPrice(change(now.price, then.price)),
+        wins.testDays(change(now.days, then.days)),
+      ];
+    }
+    case 'warehouse': {
+      const [now, then] = [PERKS.warehouse[level], PERKS.warehouse[before]];
+      return [
+        wins.partsPrice(share(1 - now.parts)),
+        wins.partsDays(change(now.days, then.days)),
+        wins.parts(room),
+      ];
+    }
+    case 'control': {
+      const { seconds, chance } = PERKS.control[level];
+      return [wins.missions(room), wins.seconds(seconds), wins.chance(share(chance))];
+    }
+    case 'station':
+    case 'pad':
+      return [];
+  }
+}
+
 /** How a building can grow now. Null when it is as large as it gets. */
 export interface Growth {
   readonly level: Level;

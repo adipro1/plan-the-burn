@@ -932,7 +932,23 @@
   overflow: hidden;
   background: var(--night-3);
 }
+.work-bar {
+  position: relative;
+}
+/* The days that a delay has added. */
+.work-bar > i {
+  position: absolute;
+  inset: 0 0 0 auto;
+  background: repeating-linear-gradient(-45deg, #6d87a8 0 4px, transparent 4px 8px);
+}
+.work-day {
+  color: var(--mist);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
 .work-bar > div {
+  position: relative;
   height: 100%;
   border-radius: 6px;
   background: var(--sky);

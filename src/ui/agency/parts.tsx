@@ -1,13 +1,14 @@
-import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { type Area, areasOf } from '../../game/company/guide.ts';
 import type { Step } from '../../game/company/guide.ts';
 import type { Company } from '../../game/company/state.ts';
 import { open, runTime, useAgency } from '../../state/agencyStore.ts';
 import { agencyText as text, refusalText, stepText } from '../../text/agency.ts';
+import { levelText } from '../../text/levels.ts';
 import { MainButton } from '../MainButton.tsx';
-import { Scrolls } from '../workshop/pieces.tsx';
+import { Scrolls, Sign } from '../workshop/pieces.tsx';
 import { Icon, type IconName } from './Icon.tsx';
+import { progressOf } from './progress.ts';
 import { SkipButton } from './SkipButton.tsx';
 
 /** The company, for screens that are only there while a game runs. */
@@ -67,6 +68,7 @@ export function Sheet({
   icon,
   beside,
   wide = false,
+  back = false,
   foot,
   onClose = () => open(null),
   className = 'absolute top-[84px] right-4 max-h-[calc(100dvh/var(--big)-100px)]',
@@ -77,6 +79,8 @@ export function Sheet({
   /** Something small beside the title. */
   beside?: ReactNode;
   wide?: boolean;
+  /** One building among others: the way back to all of them. */
+  back?: boolean;
   foot?: ReactNode;
   onClose?: () => void;
   /** Where it lies. It is only as high as what it shows. */
@@ -90,6 +94,17 @@ export function Sheet({
       className={`land-sheet drawer flex flex-col overflow-hidden ${className} ${wide ? 'sheet-wide w-[940px]' : 'w-[440px]'} max-w-[calc(100vw/var(--big)-32px)]`}
     >
       <header className="flex items-center gap-3 px-5 pt-4 pb-3">
+        {back && (
+          <button
+            type="button"
+            aria-label={levelText.all}
+            title={levelText.all}
+            onClick={() => open('build')}
+            className="round-button -ml-2"
+          >
+            <Sign name="left" />
+          </button>
+        )}
         {icon && <Icon name={icon} className="size-8 text-foil" />}
         <h1 className="flex-1 text-2xl">{title}</h1>
         {beside}
@@ -187,14 +202,30 @@ export function Bar({
   );
 }
 
-/** How far some work has come. It remembers how long the work was when it was first seen. */
-export function WorkBar({ name, left }: { name: string; left: number }) {
-  const [longest, setLongest] = useState({ name, days: left });
-  if (longest.name !== name || longest.days < left) setLongest({ name, days: left });
-  const done = longest.days > 0 ? 1 - left / longest.days : 0;
+const width = (share: number) => ({ width: `${String(share * 100)}%` });
+
+/** How far some work has come. What a delay has added is hatched, and the bar never goes back. */
+export function WorkBar({
+  name,
+  until,
+  children,
+}: {
+  /** One for each piece of work. */
+  name: string;
+  until: number;
+  /** A few words beside the bar. */
+  children?: ReactNode;
+}) {
+  const { day } = useCompany();
+  const game = useAgency((s) => s.game);
+  const { done, late } = progressOf(`${String(game)} ${name}`, day, until);
   return (
-    <div className="work-bar mt-3" role="presentation">
-      <div style={{ width: `${String(Math.max(2, done * 100))}%` }} />
+    <div className="mt-3 flex items-center gap-3">
+      <div className="work-bar flex-1" role="presentation">
+        {late > 0 && <i style={width(late)} />}
+        <div style={width(Math.max(0.02, done))} />
+      </div>
+      {children && <span className="work-day">{children}</span>}
     </div>
   );
 }

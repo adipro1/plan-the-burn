@@ -191,8 +191,8 @@ export function stepText(step: Step): { text: string; about?: string; button: st
       };
     case 'hire-scientists':
       return {
-        text: 'The lab is empty',
-        about: 'Three people are enough to start.',
+        text: 'The lab needs scientists',
+        about: 'Three of them are enough to start.',
         button: 'Find scientists',
       };
     case 'research':
@@ -288,6 +288,8 @@ export const agencyText = {
   close: 'Close',
   back: 'Back',
   goOn: 'Go on',
+  /** Beside the bar of a wait. */
+  readyOn: (day: string, flies: boolean) => `${flies ? 'Flies' : 'Ready'} on ${day}`,
   run: 'Let time run',
   look: 'Take a look',
   more: 'More',
@@ -298,15 +300,17 @@ export const agencyText = {
   building: (days: number) => `${String(days)} days to go`,
   level: (n: number) => `Level ${String(n)}`,
   build: {
-    here: 'What should stand here?',
+    here: 'What goes here?',
     cost: (cost: string, days: number) => `${cost}, ${String(days)} days`,
     place: 'Build',
     where: (building: string) => `Where should the ${building.toLowerCase()} stand?`,
     click: 'Click one of the free plots.',
     spot: 'Here',
     cancel: 'Not now',
-    sell: (gain: string) => `Sell for ${gain}`,
-    sure: 'Really sell it?',
+    sell: 'Sell this building',
+    sure: (gain: string) => `Half of its price comes back: ${gain}.`,
+    yes: 'Sell it',
+    no: 'Keep it',
   },
   jobs: {
     signed: 'Your jobs',
@@ -318,7 +322,10 @@ export const agencyText = {
     days: (days: number) => `${String(days)} days`,
     for: (name: string, client: string) =>
       `${name} for ${client.charAt(0).toLowerCase()}${client.slice(1)}`,
-    due: (name: string, days: number) => `${name}: ${String(days)} days until the deadline`,
+    due: (name: string, days: number) =>
+      days < 1
+        ? `${name}: the deadline is today`
+        : `${name}: ${String(days)} ${days === 1 ? 'day' : 'days'} until the deadline`,
     keeps: (amount: string) => `The satellite stays yours and earns ${amount} a month.`,
     missing: (names: string) => `Research first: ${names}`,
     sign: 'Take it',

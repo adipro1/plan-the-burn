@@ -1,14 +1,24 @@
 import { SKIPS } from '../../data/company/skips.ts';
-import { skipsOf } from '../../game/company/skips.ts';
+import { adWorth, skipsOf, waitLeft } from '../../game/company/skips.ts';
+import type { Company } from '../../game/company/state.ts';
 import { skipAhead, useAgency } from '../../state/agencyStore.ts';
 import { skipText as text } from '../../text/skips.ts';
 import { useCompany } from './parts.tsx';
 
-/** Lets time rush to the next thing that happens. The marks show how often that still goes. */
+/** Days that a skip would save now, or 0 if that is not worth one. */
+export function skippable(company: Company): number {
+  const days = Math.min(waitLeft(company) ?? 0, SKIPS.days);
+  return days > SKIPS.tooShort ? days : 0;
+}
+
+/** Lets time rush to the end of the wait. The marks show how often that still goes. */
 export function SkipButton() {
-  const left = skipsOf(useCompany());
+  const company = useCompany();
+  const left = skipsOf(company);
   const running = useAgency((s) => s.skipTo !== null);
-  const name = running ? text.running : left > 0 ? text.skip : text.more(SKIPS.perAd);
+  const days = skippable(company);
+  if (!running && (left > 0 ? days === 0 : !adWorth(company))) return null;
+  const name = running ? text.running : left > 0 ? text.skip(days) : text.more(SKIPS.perAd);
   const about = left > 0 || running ? text.about : text.moreAbout(SKIPS.adSeconds);
   return (
     <button
@@ -27,11 +37,13 @@ export function SkipButton() {
         )}
       </svg>
       {name}
-      <span className="skip-marks" aria-hidden="true">
-        {Array.from({ length: SKIPS.most }, (_, at) => (
-          <i key={at} data-on={at < left || undefined} />
-        ))}
-      </span>
+      {(left > 0 || running) && (
+        <span className="skip-marks" aria-hidden="true">
+          {Array.from({ length: SKIPS.most }, (_, at) => (
+            <i key={at} data-on={at < left || undefined} />
+          ))}
+        </span>
+      )}
     </button>
   );
 }

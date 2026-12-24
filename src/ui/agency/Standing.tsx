@@ -63,12 +63,12 @@ export function LevelTag({ kind }: { kind: BuildingKind }) {
       type="button"
       className="level-tag"
       aria-label={text.tagLabel(name, building.level, possible)}
-      title={name}
+      title={possible ? `${text.enlarge}: ${name}` : name}
       onClick={() => open('build', { plot: building.plot })}
     >
       <Pips level={building.level} working={building.works !== null} />
-      {text.tag(building.level)}
-      {possible && <b>{text.enlarge}</b>}
+      {text.of(text.short[kind] ?? name, building.level)}
+      {possible && <GrowthMark />}
     </button>
   );
 }
@@ -76,12 +76,14 @@ export function LevelTag({ kind }: { kind: BuildingKind }) {
 /** A building that already stands: what it does, what the next level brings, and its price. */
 export function Standing({ building }: { building: Building }) {
   const company = useCompany();
-  const [selling, setSelling] = useState(false);
   const { kind, level, works } = building;
   const { name, text: about } = buildingText(kind);
   const growth = growthOf(company, building);
+  // Without it nothing could be built any more.
+  const onlyHall =
+    kind === 'hall' && company.buildings.filter((one) => one.kind === kind).length < 2;
   return (
-    <Sheet title={name}>
+    <Sheet back title={name}>
       <p className="-mt-1 mb-4 text-muted">{about}</p>
       {level === 0 || !growth ? (
         <Alone kind={kind} level={level || 1} working={works !== null} />
@@ -97,17 +99,29 @@ export function Standing({ building }: { building: Building }) {
       )}
       {!works && !growth && <p className="mt-4 text-muted">{text.highest}</p>}
       {!works && growth && <Offer building={building} growth={growth} />}
-      <div className="mt-6 border-t border-line pt-4">
-        <Small
-          onClick={() => {
-            if (!selling) setSelling(true);
-            else if (doIt(sellBuilding(building.id))) open(null);
-          }}
-        >
-          {selling ? agencyText.build.sure : agencyText.build.sell(million(saleValue(building)))}
-        </Small>
-      </div>
+      {!onlyHall && <Sell building={building} />}
     </Sheet>
+  );
+}
+
+/** Nobody sells by accident: a quiet line at the end that asks once more. */
+function Sell({ building }: { building: Building }) {
+  const [asking, setAsking] = useState(false);
+  const { sell, sure, yes, no } = agencyText.build;
+  if (!asking)
+    return (
+      <button type="button" className="sell-quiet" onClick={() => setAsking(true)}>
+        {sell}
+      </button>
+    );
+  return (
+    <div className="well mt-8" ref={(element) => element?.scrollIntoView({ block: 'end' })}>
+      <p>{sure(million(saleValue(building)))}</p>
+      <div className="mt-3 flex gap-3">
+        <Small onClick={() => doIt(sellBuilding(building.id)) && open(null)}>{yes}</Small>
+        <Small onClick={() => setAsking(false)}>{no}</Small>
+      </div>
+    </div>
   );
 }
 
@@ -225,7 +239,7 @@ function Offer({ building, growth }: { building: Building; growth: Growth }) {
         {text.buy(million(cost))}
       </MainButton>
       <p className={short > 0 ? 'text-danger' : 'text-muted'}>
-        {short > 0 ? text.short(million(short)) : text.terms(days)}
+        {short > 0 ? text.tooDear(million(short)) : text.terms(days)}
       </p>
     </div>
   );

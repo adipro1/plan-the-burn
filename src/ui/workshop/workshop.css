@@ -717,6 +717,17 @@
 .ws-lever[data-both] .ws-knob {
   left: calc(var(--at) * (100% - 58px) + 3px);
 }
+/* The test is what should happen next. */
+.ws-lever[data-gold] .ws-knob {
+  background: var(--foil);
+}
+.ws-lever[data-gold] .ws-rail {
+  box-shadow: 0 0 0 2px var(--foil);
+}
+.ws-tests button[data-gold] {
+  color: var(--night);
+  background: var(--foil);
+}
 .ws-lever input {
   position: absolute;
   inset: 0 0 auto;

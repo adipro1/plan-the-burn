@@ -18,6 +18,9 @@ import { useCompany } from '../agency/parts.tsx';
 import { MainButton, SideButton } from '../MainButton.tsx';
 import { million } from '../format.ts';
 
+/** Jobs whose client waits for pictures. */
+const PICTURES = /photo|camera/;
+
 /** The job that a missed deadline is about, as long as the client can still be asked. */
 export function useLateJob(notice: Notice | null): Contract | null {
   const { contracts } = useCompany();
@@ -41,7 +44,7 @@ export function LateCard({ job, notice }: { job: Contract; notice: Notice }) {
       <Patch mission={job.mission} size={92} />
       <div className="min-w-0 flex-1">
         <h1 className="text-2xl">{text.title(clientName(job.client))}</h1>
-        <p className="mt-1">{text.text(jobName(job))}</p>
+        <p className="mt-1">{text.text(jobName(job), PICTURES.test(job.mission))}</p>
         <div className="late-answers">
           <div>
             <MainButton onClick={() => answer(doIt(extend(job.id)))}>

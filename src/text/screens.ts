@@ -68,11 +68,14 @@ export const settingsText = {
 
 export const researchText = {
   /** Under the big patch at the end of the thread. */
-  goal: (known: number, needed: number) => `${String(known)} of ${String(needed)} ideas`,
+  goal: (known: number, needed: number) =>
+    `Needs ${String(needed)} research projects, ${String(known)} done`,
   goalDone: 'You know everything you need',
   asks: (scientists: number, days: number, monthly: string) =>
     `${String(scientists)} scientists, ${String(days)} days, ${monthly} a month`,
   few: (n: number) => `Needs ${String(n)} scientists`,
+  /** The data of a flight has done a part of the work. */
+  begun: (share: string) => `Flight data: ${share} done already`,
   opens: 'Opens',
   others: 'More ideas',
   known: 'Your team knows this',
