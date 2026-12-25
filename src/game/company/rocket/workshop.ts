@@ -25,7 +25,14 @@ import {
   taskOf,
 } from './agency.ts';
 import type { RocketTask } from './agency.ts';
-import { MOST_STAGES, checkRocket, engineRoom, measureRocket, needsOfRocket } from './design.ts';
+import {
+  MOST_STAGES,
+  checkRocket,
+  engineRoom,
+  measureRocket,
+  needsOfRocket,
+  thrownAway,
+} from './design.ts';
 import type { RocketNumbers, RocketPlan, RocketProblem } from './design.ts';
 import { chapterOf, hangarOf } from './hangar.ts';
 import type { Hangar } from './hangar.ts';
@@ -314,6 +321,7 @@ function* fixOf(
   margin = -Infinity,
   near?: number,
 ): Generator<undefined, RocketPlan | null> {
+  if (problem.change === 'throw-it-away') return readyFor(company, thrownAway(plan), task);
   if (ROCKET_GOALS[task.goal].kind === 'orbit' && !AROUND.has(problem.problem))
     return yield* orbitFixOf(company, plan, task, problem, margin, near);
   let better: RocketPlan | null = null;
@@ -418,7 +426,7 @@ export function drawingLike(
   plan: RocketPlan,
   task: Pick<RocketTask, 'goal' | 'payload'>,
 ): string | null {
-  const said = JSON.stringify(plan);
+  const said = JSON.stringify(thrownAway(plan));
   return (
     SAMPLES.find(({ plan: one }) => JSON.stringify(readyFor(company, one, task)) === said)?.key ??
     null

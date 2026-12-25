@@ -187,6 +187,100 @@
   color: var(--alarm);
 }
 
+/* The first stage that comes back. */
+.rk-back {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+  padding-top: 11px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+.rk-back small {
+  display: block;
+  color: var(--mist);
+  font-size: 13px;
+  line-height: 1.35;
+}
+.rk-back [data-state='bad'] {
+  color: var(--alarm);
+}
+.rk-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 30px;
+  cursor: pointer;
+}
+.rk-switch input,
+.rk-used input {
+  position: absolute;
+  opacity: 0;
+}
+.rk-switch i {
+  position: relative;
+  width: 40px;
+  height: 24px;
+  border-radius: 12px;
+  background: var(--night-3);
+  transition: background-color 0.15s;
+}
+.rk-switch i::after {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 9px;
+  background: var(--mist);
+  content: '';
+  transition:
+    transform 0.15s,
+    background-color 0.15s;
+}
+.rk-switch :checked + b + i {
+  background: var(--sky);
+}
+.rk-switch :checked + b + i::after {
+  background: var(--white);
+  transform: translateX(16px);
+}
+.rk-switch:has(:focus-visible),
+.rk-used label:has(:focus-visible) {
+  border-radius: 8px;
+  outline: 3px solid var(--sky);
+  outline-offset: 2px;
+}
+.rk-used {
+  display: grid;
+  gap: 3px;
+}
+.rk-used legend {
+  margin-bottom: 4px;
+  color: var(--mist);
+  font-size: 13px;
+}
+.rk-used label {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: var(--night-2);
+  cursor: pointer;
+}
+.rk-used label:hover {
+  background: var(--night-3);
+}
+.rk-used label:has(:checked) {
+  box-shadow: inset 0 0 0 2px var(--sky);
+}
+.rk-used em {
+  white-space: nowrap;
+  font-style: normal;
+  font-weight: 650;
+}
+
 /* The way up. */
 .rk-climb {
   position: absolute;

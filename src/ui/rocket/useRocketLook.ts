@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { designChance, taskOf } from '../../game/company/rocket/agency.ts';
 import type { RocketTask } from '../../game/company/rocket/agency.ts';
+import type { StageUse } from '../../game/company/rocket/again.ts';
 import type { RocketPlan } from '../../game/company/rocket/design.ts';
 import { glanceAtRocket, repairRocket } from '../../game/company/rocket/workshop.ts';
 import type { RocketLook } from '../../game/company/rocket/workshop.ts';
@@ -73,16 +74,17 @@ export function useChance(
   plan: RocketPlan,
   job: string | null,
   { flight }: RocketLook,
+  use: StageUse = 'new',
 ) {
   const [range, setRange] = useState<readonly [number, number] | null>(null);
   const flies = flight?.delivered ?? false;
   useEffect(() => {
     const timer = setTimeout(
-      () => setRange(flies ? designChance(company, plan, job) : [0, 0]),
+      () => setRange(flies ? designChance(company, plan, job, use) : [0, 0]),
       flies ? QUIET : 0,
     );
     return () => clearTimeout(timer);
-  }, [company, plan, job, flies]);
+  }, [company, plan, job, flies, use]);
   if (!range) return null;
   const [low, high] = range;
   const middle = (low + high) / 2;

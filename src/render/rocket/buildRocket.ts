@@ -12,6 +12,7 @@ import { type DecalSheet, DecalShape, drawDecals } from './decals.ts';
 import type { RocketDesign } from './design.ts';
 import { addEngine, addThrustPlate, ENGINES, type EngineKey, placesOf } from './engines.ts';
 import { addInterstage, addTank } from './hull.ts';
+import { addFolded } from './legs.ts';
 import { type Livery, looksOf } from './looks.ts';
 import { shadeOf } from './shade.ts';
 import { addFrame, addRider, frameOf, PLACES } from './riders.ts';
@@ -304,6 +305,11 @@ function build(kit: RocketKit, design: RocketDesign, detail: Detail): RocketMode
     add(`${together}-tank`, together, y, ['tank', tank], (s, d) => {
       addTank(s, d, { ...tank, sheet });
     });
+    const { legs } = design;
+    if (i === 0 && legs !== undefined)
+      add(`${together}-tank`, together, y, ['legs', r, stage.length, height, legs], (s) => {
+        addFolded(s, r, stage.length, height, legs);
+      });
     if (i === 0) addFins(design, r, stage.length, y, add);
     y += stage.length;
     const next = stages[i + 1];

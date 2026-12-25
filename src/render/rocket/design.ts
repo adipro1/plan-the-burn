@@ -41,6 +41,8 @@ export interface RocketDesign {
   readonly livery: Livery;
   /** Ice on the oxygen tanks, 0 to 1. Only a fuelled rocket on the pad has it. */
   readonly frost?: number;
+  /** m from the axis to a foot, for a first stage that comes back. */
+  readonly legs?: number;
   /** Soot of earlier flights, 0 to 1. */
   readonly soot?: number;
 }

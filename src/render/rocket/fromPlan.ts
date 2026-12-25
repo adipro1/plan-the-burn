@@ -1,5 +1,5 @@
 import { BOOSTERS, ENGINES, NOSES, WIDTHS } from '../../data/company/rockets.ts';
-import type { RocketPlan } from '../../game/company/rocket/design.ts';
+import { type RocketPlan, kitOf } from '../../game/company/rocket/design.ts';
 import type { RocketDesign } from './design.ts';
 import type { Livery } from './looks.ts';
 
@@ -26,5 +26,6 @@ export function designOf(plan: RocketPlan, livery: Livery): RocketDesign {
       : { kind: 'cone' },
     fins: plan.fins ? 'fixed' : 'none',
     livery,
+    ...(plan.back && { legs: kitOf(plan).foot }),
   };
 }

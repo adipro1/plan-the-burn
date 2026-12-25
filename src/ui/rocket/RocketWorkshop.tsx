@@ -32,6 +32,7 @@ import { doIt, open, useAgency } from '../../state/agencyStore.ts';
 import { refusalText } from '../../text/agency.ts';
 import { rocketRefusal, rocketText as text } from '../../text/rocket.ts';
 import { seatsText } from '../../text/seats.ts';
+import { type StageUse, canComeBack, stagesFor } from '../../game/company/rocket/again.ts';
 import { kg, km, price } from '../format.ts';
 import { MainButton, SideButton } from '../MainButton.tsx';
 import { play } from '../agency/effects.ts';
@@ -39,6 +40,7 @@ import { useCompany } from '../agency/parts.tsx';
 import { enlarged } from '../land/scale.ts';
 import { Says } from '../workshop/pieces.tsx';
 import { Corner } from '../workshop/WorkshopScreen.tsx';
+import { Back } from './Back.tsx';
 import { EnlargeHall, growingHall, InHall } from './Building.tsx';
 import { Climb } from './Climb.tsx';
 import { Drawings } from './Drawings.tsx';
@@ -55,8 +57,8 @@ import './rocket.css';
 const nothing = () => undefined;
 
 /** The rocket as the hall shows it, with a load under its shell. */
-const inHall = (plan: RocketPlan, livery: Livery): RocketDesign => {
-  const design = designOf(plan, livery);
+const inHall = (plan: RocketPlan, livery: Livery, used = false): RocketDesign => {
+  const design = { ...designOf(plan, livery), ...(used && { soot: 1 }) };
   return design.nose.kind === 'fairing'
     ? { ...design, nose: { ...design.nose, load: true } }
     : design;
@@ -150,7 +152,10 @@ function Table({
   const [drawing, setDrawing] = useState(() => drawingOf(now, text.names));
   const { name, plan, job } = drawing;
   const { look, sure, task } = useRocketLook(now, plan, job);
-  const chance = useChance(now, plan, job, look);
+  const [wish, setWish] = useState<StageUse>('new');
+  // Whoever changes the first stage needs a new one.
+  const use = wish !== 'new' && stagesFor(now, plan).length > 0 ? wish : 'new';
+  const chance = useChance(now, plan, job, look, use);
   const orbit = ROCKET_GOALS[task.goal].kind === 'orbit';
   const more = useMemo(
     () => additions(now, plan, task).some(({ key }) => key !== 'fins'),
@@ -231,16 +236,25 @@ function Table({
   const shown = useRef(false);
   useEffect(() => {
     if (shown.current) {
-      hall.show(inHall(plan, livery));
+      hall.show(inHall(plan, livery, use !== 'new'));
       return undefined;
     }
     // The parts come in when the picture has faded in.
     const timer = setTimeout(() => {
       shown.current = true;
-      hall.show(inHall(plan, livery), 'first');
+      hall.show(inHall(plan, livery, use !== 'new'), 'first');
     }, 480);
     return () => clearTimeout(timer);
-  }, [hall, plan, livery]);
+  }, [hall, plan, livery, use]);
+  // One that has been in space stands behind the new rocket, unless it is the first stage of it.
+  const spare = (now.hangar?.stages ?? []).findLast(
+    (one) => use === 'new' || one.id !== stagesFor(now, plan)[0]?.id,
+  );
+  useEffect(() => {
+    // The nose is part of every drawing, but nobody sees it here.
+    const alone = { nose: 'test-nose', fins: false, booster: null };
+    hall.park(spare ? designOf({ ...alone, stages: [spare.stage] }, livery) : null);
+  }, [hall, spare, livery]);
   useEffect(() => {
     const real = (choice: Choice | null): PointName | null => (choice === 'add' ? null : choice);
     hall.choose(real(part));
@@ -292,7 +306,7 @@ function Table({
   useRoom(room, hall);
   useBeside(room, part, plan);
 
-  const { total: cost, advance } = billOf(now, plan, job);
+  const { total: cost, advance } = billOf(now, plan, job, use);
   const poor = company.money + advance < cost;
   const busy = hangar.rocket;
   const able = look.possible && !poor;
@@ -311,7 +325,7 @@ function Table({
   );
   const bar = useRef<HTMLDivElement>(null);
   const build = () => {
-    if (!able || !doIt(buildRocket(name.trim() || suggested, plan, job))) shake(bar.current);
+    if (!able || !doIt(buildRocket(name.trim() || suggested, plan, job, use))) shake(bar.current);
     // Whoever wants a seat has seen the light in the hall and comes in at once.
     else if (sells()) onSell();
     else open(null);
@@ -415,6 +429,20 @@ function Table({
             </p>
           </div>
         </div>
+        {orbit && !papers && canComeBack(now) && plan.stages.length > 1 && !plan.booster && (
+          <Back
+            company={now}
+            plan={plan}
+            task={task}
+            job={job}
+            use={use}
+            onUse={setWish}
+            onFit={(next) => {
+              if (!next.back !== !plan.back) play('tap');
+              setDrawing((old) => ({ ...old, plan: next }));
+            }}
+          />
+        )}
         {busy && sellingRocket(company) && !papers && (
           <button type="button" className="rk-quiet" onClick={onSell}>
             {seatsText.back}
@@ -511,7 +539,7 @@ function Table({
                   {text.build(price(cost))}
                 </button>
               )}
-              <p>{able ? text.days(buildingDays(now, plan, job)) : cannot}</p>
+              <p>{able ? text.days(buildingDays(now, plan, job, use)) : cannot}</p>
             </div>
           )}
         </div>

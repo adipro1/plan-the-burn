@@ -168,6 +168,7 @@ export class RocketHall implements Room {
   readonly #placed = new Map<string, Placed>();
   readonly #leaving: Leaving[] = [];
   #model: RocketModel | null = null;
+  #parked: RocketModel | null = null;
   #design: RocketDesign | null = null;
   #said = '';
   /** Length of each tank as it is drawn now, with its speed, and as it should be. */
@@ -238,7 +239,28 @@ export class RocketHall implements Room {
     return hall;
   }
 
+  /** A black first stage that waits beside the new rocket, or nothing. */
+  park(design: RocketDesign | null): void {
+    this.#parked?.removeFromParent();
+    this.#parked?.dispose();
+    this.#parked = null;
+    if (design) {
+      const model = this.#kit.build({ ...design, boosters: null, fins: 'none', soot: 1 }, 'hall');
+      for (const { key, group } of model.pieces.values())
+        if (!key.startsWith('stage-1') || key.endsWith('ring')) group.removeFromParent();
+        else castSimply(group);
+      const r = (design.stages[0]?.diameter ?? 1.2) / 2;
+      // Behind the new one, on the side where the panels leave room.
+      model.position.set(-r * 2 - 2.4, 0.12, -r - 2.6);
+      model.rotation.y = -0.6;
+      this.#parked = model;
+      this.#bay.scene.add(model);
+    }
+    this.#move(0.2);
+  }
+
   clear(): void {
+    this.park(null);
     for (const { piece } of [...this.#placed.values(), ...this.#leaving])
       piece.group.removeFromParent();
     this.#placed.clear();

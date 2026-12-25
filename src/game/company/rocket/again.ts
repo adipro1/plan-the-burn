@@ -111,6 +111,10 @@ export function priceAgain(plan: RocketPlan, stage: HallStage, use: StageUse): n
   return Math.round((priceOfRocket(plan).total - priceOfFirst(plan) + price) * 100) / 100;
 }
 
+/** Days until the stage from the hall can fly again. */
+export const daysAgain = (plan: RocketPlan, stage: HallStage, use: StageUse): number =>
+  readyAgain(plan, stage, use === 'overhaul').days;
+
 /** Whoever has flown before has more hidden faults, but only below. */
 export const riskOf = (risks: RocketRisk[], used: UsedStage | null): RocketRisk[] => {
   const more = used ? riskOfUse(used) : 1;

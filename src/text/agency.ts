@@ -9,7 +9,7 @@ import { companyTextB as b } from './company-b.ts';
 import { companyTextC as c } from './company-c.ts';
 import { chapterTwoText as two } from './chapter-two.ts';
 import { chapterThreeText as three } from './chapter-three.ts';
-import { later } from './later.ts';
+import { later as laterWords } from './later.ts';
 import { seatsText } from './seats.ts';
 
 const from = (
@@ -66,7 +66,7 @@ const refusals: Readonly<Record<string, string>> = {
   ...three.refusals,
 };
 export const refusalText = (key: string) =>
-  refusals[key] ?? later.refusals[key] ?? 'This is not possible right now.';
+  refusals[key] ?? laterWords.refusals[key] ?? 'This is not possible right now.';
 
 /** Panels are several things, and an antenna is one. */
 const lateText = (part: string, days: number) =>
@@ -165,7 +165,7 @@ export function noticeText({ kind, values }: Notice): {
       return { title, text };
     }
     default:
-      return later.notice?.({ kind, values }) ?? { title: from(c.notices, kind), text: '' };
+      return laterWords.notice?.({ kind, values }) ?? { title: from(c.notices, kind), text: '' };
   }
 }
 

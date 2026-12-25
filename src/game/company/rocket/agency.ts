@@ -45,7 +45,7 @@ import type { RocketExperience } from './faults.ts';
 import { chapterOf, hangarOf } from './hangar.ts';
 import type { BuiltRocket, Hangar, RocketPhase, RocketReport } from './hangar.ts';
 import { answeredBack, comingBack, endOfBack, fitted, placeHandlers, stageFor } from './again.ts';
-import { priceAgain, riskOf } from './again.ts';
+import { daysAgain, priceAgain, riskOf } from './again.ts';
 import type { StageUse } from './again.ts';
 import { endHome, homeChoices, planHome } from './home.ts';
 import type { HomeChoice } from './home.ts';
@@ -290,8 +290,11 @@ export function buildingDays(
   company: Company,
   plan: RocketPlan,
   job: string | null = null,
+  use: StageUse = 'new',
 ): number {
-  return Math.max(gearFor(company, job).days, daysOfRocket(company, plan));
+  const used = stageFor(company, plan, use);
+  const again = used ? daysAgain(plan, used, use) : 0;
+  return Math.max(gearFor(company, job).days, daysOfRocket(company, plan), again);
 }
 function daysOfRocket(company: Company, plan: RocketPlan): number {
   const engines = plan.stages.reduce((sum, { count }) => sum + count, 0);
@@ -340,7 +343,7 @@ export function buildRocket(
     const { total, advance } = billOf(company, plan, job, use);
     if (company.money + advance < total) return 'not-enough-money';
     const { goal, payload } = taskOf(company, job);
-    const until = company.day + buildingDays(company, plan, job);
+    const until = company.day + buildingDays(company, plan, job, use);
     const id = newId(company);
     const craft = craftOfJob(job);
     const checked = checkOf(company);
