@@ -1,4 +1,5 @@
 import type { Corps } from './astronauts/crew.ts';
+import type { CapsuleState } from './rocket/capsule.ts';
 import type { Ending } from '../../data/company/troubles.ts';
 import type { Chapter } from '../../data/company/technologies.ts';
 import type { Hangar } from './rocket/hangar.ts';
@@ -367,4 +368,6 @@ export interface Company {
   astronauts?: Corps;
   /** Whether astronauts can die. Missing means yes. */
   mortal?: boolean;
+  /** The crew capsule on the drawing board, and its tests without people. Missing means none. */
+  capsule?: CapsuleState;
 }
