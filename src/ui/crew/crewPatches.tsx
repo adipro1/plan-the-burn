@@ -24,7 +24,7 @@ const capsule = (at: string, windows: readonly number[] = [0]) => (
 /** One helmet with whoever looks out of it. The dummy has the crosses of a crash test. */
 const helmet = (at: string, face: string, dummy = false) => (
   <g transform={at}>
-    <path d="M-16 28c0-13 7-18 16-18s16 5 16 18z" fill={dummy ? '#c8521f' : CREAM} />
+    <path d="M-16 50V28c0-13 7-18 16-18s16 5 16 18v22z" fill={dummy ? '#c8521f' : CREAM} />
     <circle r="15" fill={CREAM} />
     <path d="M0-15a15 15 0 010 30c7-7 7-23 0-30z" fill="#cfd5dc" />
     <path d="M-11-3c0-10 22-10 22 0v4c0 12-22 12-22 0z" fill={face} />
