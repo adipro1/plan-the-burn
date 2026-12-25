@@ -190,12 +190,14 @@ describe('a landing with people', () => {
   });
 });
 
+/** Every question of a careful flight. */
+const asks = (seed: number, more = {}) => {
+  const all: MoonwalkQuestion[] = [];
+  play(plan(seed, more), (one) => (all.push(one), careful(one)));
+  return all;
+};
+
 describe('what an answer costs', () => {
-  const asks = (seed: number, more = {}) => {
-    const all: MoonwalkQuestion[] = [];
-    play(plan(seed, more), (one) => (all.push(one), careful(one)));
-    return all;
-  };
   it('puts a price on every idea, and never promises that it works', () => {
     const master = people.map((person) => ({
       ...newAstronaut(person, []),
@@ -213,8 +215,8 @@ describe('what an answer costs', () => {
   });
   it('lets a scrape at the first meeting be felt over the Moon', () => {
     const of = plan(3);
-    const with_ = (dock: number) => ({ ...of, tries: { ...of.tries, dock } });
-    const [well, badly] = [with_(0), with_(0.999)].map((one) => {
+    const docked = (dock: number) => ({ ...of, tries: { ...of.tries, dock } });
+    const [well, badly] = [docked(0), docked(0.999)].map((one) => {
       const said: string[] = [];
       let next = moonwalkChoices(one, said);
       while (next && next.ask !== 'brake') {
