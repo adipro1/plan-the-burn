@@ -121,8 +121,18 @@ const NIGHT_FRAGMENT = FRAGMENT.replace(
       color += vec3(1.0, 0.68, 0.36) * min(lamps, 1.6)`,
 );
 
+/** In a full Moon the clouds and the coasts can be seen, pale and blue. */
+const MOON_FRAGMENT = NIGHT_FRAGMENT.replace(
+  'uniform mat3 toGlobe;',
+  'uniform mat3 toGlobe; uniform float moonlight;',
+).replace(
+  '// Where the line of sight enters the air.',
+  `color += (ground * vec3(0.36, 0.44, 0.7) + cloud * vec3(0.11, 0.135, 0.175) + vec3(0.004, 0.007, 0.012)) * moonlight * (1.0 - smoothstep(-0.16, 0.02, height));
+    // Where the line of sight enters the air.`,
+);
+
 /** The rim of the planet ends softly within one pixel, instead of in steps. */
-const SOFT_FRAGMENT = NIGHT_FRAGMENT.replace(
+const SOFT_FRAGMENT = MOON_FRAGMENT.replace(
   '#include <tonemapping_fragment>',
   /* glsl */ `{
       float ahead = dot(-cameraPosition, ray);
@@ -189,6 +199,9 @@ export class Planet {
   /** How bright the stars are. A camera that looks at the Earth hardly sees them. */
   stars = 1;
   readonly #starlight = { value: 1 };
+  /** How much the Moon lights the night side: 0 in a launch, up to 1 beside another craft. */
+  moon = 0;
+  readonly #moonlight = { value: 0 };
   /** Which way the flight goes, as a turn around the pad: 0 to the east. */
   heading = 0;
   width = 960;
@@ -210,6 +223,7 @@ export class Planet {
         cloudDrift: { value: 0 },
         sun: { value: this.#sun },
         toGlobe: { value: this.#toGlobe },
+        moonlight: this.#moonlight,
       },
       vertexShader: VERTEX,
       fragmentShader: SOFT_FRAGMENT,
@@ -340,6 +354,7 @@ export class Planet {
     view.aspect = camera.aspect;
     view.view = camera.view;
     this.#starlight.value = this.stars;
+    this.#moonlight.value = this.moon * 0.3;
     view.updateProjectionMatrix();
     this.#air.position.copy(view.position);
     const before = gl.getRenderTarget();

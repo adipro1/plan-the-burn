@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ROCKET_JOBS, SHARED_RIDE } from '../../data/company/rockets.ts';
+import { SEATS, SHARED_PAY } from '../../data/company/seats.ts';
 import { craftOfJob, taskOf } from '../../game/company/rocket/agency.ts';
 import { rocketOffers } from '../../game/company/rocket/workshop.ts';
 import type { Company } from '../../game/company/state.ts';
@@ -16,6 +17,11 @@ function wordsOf(company: Company, job: string | null): { name: string; about: s
   if (job === null) return text.test;
   const craft = company.crafts.find(({ id }) => id === craftOfJob(job));
   if (craft) return { name: craftName(company, craft), about: text.own };
+  if (job === SHARED_RIDE)
+    return {
+      name: text.jobs[job]?.name ?? job,
+      about: text.strangers(SEATS.most, million(SHARED_PAY)),
+    };
   const words = text.jobs[job];
   return {
     name: words?.name ?? job,

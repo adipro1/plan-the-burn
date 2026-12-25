@@ -188,8 +188,8 @@ export function aimAt(key: BeatKey, camera: PerspectiveCamera, seen: Seen): void
       put(camera, 42, 0.0016 * power, time);
       return;
     case 'proud':
-      fly(seen, mix(1.2, 2.3, s), mix(0.7, 0.25, s), mix(-0.12, 0.2, s));
-      LOOK.addScaledVector(seen.nose, -long * mix(0.3, 0.05, s));
+      // From below at the side of the dead nozzle, so that it stands dark before the others.
+      around(HERE.copy(at), long * mix(0.27, 0.36, s), 0.7, -0.62);
       put(camera, 42, 0.0018 * power, time);
       return;
     case 'push':

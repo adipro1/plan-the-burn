@@ -537,6 +537,7 @@ export const launchRocket = (): Change => (company) => {
     record: flight.highest > hangar.highest,
     pay: 0,
     cost: rocket.cost + crew,
+    ...(rocket.firings && { fired: rocket.firings.length }),
     ...(craftId !== undefined && { craft: craftId }),
     ...(seats.length > 0 && { seats }),
     ...(refund > 0 && { refund }),

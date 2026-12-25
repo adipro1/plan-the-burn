@@ -60,6 +60,18 @@ describe('the way home of the capsule', () => {
     expect(homeChoices(GOOD, { way: 'middle', line: 'cut' })).toBeNull();
   });
 
+  it('promises nothing for waiting once a line can be seen', () => {
+    const never: HomePlan = { ...GOOD, held: null, looks: 'across' };
+    const question = homeChoices(never, { way: 'middle' });
+    if (question?.ask !== 'line') throw new Error('It has to ask for the parachute.');
+    const waits = question.options.find(({ key }) => key === 'wait');
+    expect(waits?.worst).toBeNull();
+    expect(endHome(never, { way: 'middle', line: 'wait' }).touchdown).toBeCloseTo(
+      waits?.lands ?? 0,
+      0,
+    );
+  });
+
   it('rewards the answer that fits the sign', () => {
     const weak: HomePlan = { ...GOOD, sign: 'pressure', strength: 0.8 };
     expect(endHome(weak, { way: 'steep', line: 'wait' }).outcome).toBe('success');

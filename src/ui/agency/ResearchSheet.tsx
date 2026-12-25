@@ -13,7 +13,7 @@ import {
   technologiesOf,
 } from '../../game/company/research.ts';
 import { chapterOf } from '../../game/company/rocket/hangar.ts';
-import { WAY_IDEAS } from '../../game/company/way.ts';
+import { WAY_IDEAS, chapterFlown } from '../../game/company/way.ts';
 import type { Company } from '../../game/company/state.ts';
 import { doIt, open } from '../../state/agencyStore.ts';
 import { agencyText, missionText, technologyText } from '../../text/agency.ts';
@@ -91,7 +91,9 @@ export function ResearchSheet({ pictures }: { pictures: ReadonlyMap<string, stri
               {count < ideas.length
                 ? words.goal(count, ideas.length)
                 : goal
-                  ? chapterTwoText.labDone
+                  ? goal === 'station' && chapterFlown(company)
+                    ? chapterTwoText.labOver
+                    : chapterTwoText.labDone
                   : words.goalDone}
             </p>
             {lonely && (

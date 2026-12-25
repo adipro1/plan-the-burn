@@ -1341,14 +1341,14 @@ export function buildSupply(kit: MeetKit): Craft {
     wing.position.set(-0.45, 0, side * 0.6);
     object.add(wing);
   }
-  const signals = addSignals(kit, object, 1.62, 0.66, 0.72);
+  // The two lamps that everybody waits for belong to the station.
   return {
     object,
     jets,
     reach: 1.76,
     size: 2.6,
     engine: -1.78,
-    lamps: { lamp, ...signals },
+    lamps: { lamp },
     wings: [],
   };
 }

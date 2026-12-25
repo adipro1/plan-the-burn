@@ -30,6 +30,10 @@ export type Surprise = 'sun' | 'stuck' | 'spins' | 'breaks' | 'silence' | 'wing'
 export type Junk = 'stage' | 'weather' | 'paint' | 'glove';
 export type Tool = 'clamp' | 'arm' | 'net' | 'port';
 
+/** What made a contact harder than it had to be: something that was said, or the light. */
+export type Why =
+  'quick' | 'side' | 'spins' | 'hit' | 'alone' | 'sun' | 'dark' | 'turned' | 'tilted';
+
 export interface MeetPlan {
   readonly kind: MeetKind;
   /** Which of several flights for the same thing, from 1. Only the telescope has more than one. */
@@ -58,6 +62,8 @@ export interface MeetEnd {
   readonly minutes: number;
   /** The height that the push brought: how high it was lifted, or how low it dips now. km */
   readonly height: number | null;
+  /** What made the last contact hard, for one that never held. Meetings of old games lack it. */
+  readonly why?: readonly Why[];
 }
 
 export type CallKey = 'pace' | Surprise | 'grab' | 'again' | 'push' | 'loosen';
@@ -65,6 +71,8 @@ export interface MeetOption {
   readonly key: MeetChoice;
   /** The chance that it works, where one is known. */
   readonly chance: number | null;
+  /** How exactly the craft would arrive after it, 0 to 1. Null where nothing has to be hit. */
+  readonly aim: number | null;
   /** What is left after it, 0 to 1. */
   readonly gas: number;
   readonly battery: number;
@@ -75,6 +83,10 @@ export interface MeetOption {
 export interface MeetCall {
   readonly key: CallKey;
   readonly options: readonly MeetOption[];
+  /** How exactly it would arrive as things are, 0 to 1. */
+  readonly aim: number | null;
+  /** What makes it hard now, or what made the last contact hard. */
+  readonly why: readonly Why[];
   /** What the crew does by itself if nobody says anything. */
   readonly crew: MeetChoice;
 }
@@ -167,6 +179,8 @@ export const HOLD = 5;
 export const THINK = 3;
 /** Half of it hangs on: a contact that is a little too much for the latches. */
 const HALF = 1.2;
+/** m/s at which two ports touch. */
+export const TOUCH = 0.12;
 const GLARE = 1.5;
 const DARK = 1.2;
 
@@ -237,6 +251,12 @@ class Run {
   tries = 0;
   chance: number | null = null;
   offset = 0;
+  /** How much harder the light makes it at the next contact, as far as anybody can know. */
+  seen = 1;
+  why: Why[] = [];
+  #late: Why[] = [];
+  /** Something still has to be hit. */
+  #aims: boolean;
   next: MeetCall | null = null;
   end: MeetEnd | null = null;
   #asked = 0;
@@ -257,6 +277,7 @@ class Run {
     this.rules = { ...rules, spread };
     this.gas = rules.gas;
     this.battery = rules.battery;
+    this.#aims = !this.releases;
     this.spread = spread;
     this.tilt = 1.4 + 1.8 * (luck[9] ?? 0);
     this.sun = plan.surprise === 'sun' ? SUNRISE : SUN_AT[kind];
@@ -293,6 +314,14 @@ class Run {
     this.turns.push({ at: this.now, angle: this.angleAt(this.now), rate });
   }
 
+  /** How exactly it arrives: the more it may miss, the less. 0.6 for a new crew that does nothing special. */
+  aim(seen = this.seen): number | null {
+    if (!this.#aims) return null;
+    const usual = SPREAD[this.tool] * this.latch.offset;
+    const exact = Math.log(usual / (this.spread * seen));
+    return Math.min(1, Math.max(0.06, 0.6 + 0.9 * exact));
+  }
+
   /** Thrust takes gas, m/s. */
   use(change: number): void {
     this.gas -= fuelFor(this.rules.mass, change, GAS_ISP);
@@ -314,6 +343,8 @@ class Run {
   ask(key: CallKey, options: readonly MeetChoice[], crew: MeetChoice): MeetChoice | null {
     this.track.wait(THINK);
     this.section('ask');
+    // Whoever looks ahead only learns of the light once it is in the picture.
+    if (key === 'grab' || key === 'sun') this.seen = this.#light();
     const said = this.choices[this.#asked];
     this.#asked += 1;
     if (said !== undefined) this.chance = null;
@@ -326,6 +357,8 @@ class Run {
       return {
         key: option,
         chance: then.chance,
+        // The light that is waiting further on is still a surprise.
+        aim: then.aim(key === 'pace' ? 1 : then.seen),
         gas: Math.max(0, then.gas / this.rules.gas),
         battery: Math.max(0, then.battery / this.rules.battery),
         minutes: (then.now - this.now) / 60,
@@ -335,7 +368,9 @@ class Run {
     const can = list.filter(({ possible }) => possible);
     const best = can.toSorted((one, two) => (two.chance ?? 0) - (one.chance ?? 0))[0]?.key;
     const usual = can.some((one) => one.key === crew) ? crew : best;
-    this.next = { key, options: list, crew: usual ?? crew };
+    const why =
+      key === 'again' ? this.#late : key === 'grab' ? [...this.why, ...this.#lightWhy] : [];
+    this.next = { key, options: list, aim: this.aim(), why, crew: usual ?? crew };
     return null;
   }
 
@@ -354,6 +389,7 @@ class Run {
       battery: Math.max(0, this.battery / this.rules.battery),
       minutes: this.now / 60,
       height,
+      ...(cause === 'missed' && { why: this.#late }),
     };
   }
 
@@ -368,6 +404,7 @@ class Run {
     if (!said) return;
     const pace = PACES[said] ?? { far: 0.45, near: 0.25, spread: 1 };
     this.spread *= pace.spread;
+    if (said === 'quick') this.why.push('quick');
     const early = surprise === 'sun' || surprise === 'stuck';
     const stop = early ? 60 : surprise === 'cover' ? HOLD : 22;
     if (surprise !== 'cover') {
@@ -403,6 +440,7 @@ class Run {
           while (sunAhead(this.sun, n, this.now) < 26) track.wait(20);
           this.use(0.06);
           this.section('sunrise');
+          this.seen = 1;
         }
         return true;
       }
@@ -417,8 +455,10 @@ class Run {
         if (said === 'fight') {
           // It blows until its valve is warm again, and the others blow against it.
           this.use(0.95);
-        } else if (said === 'close') this.spread *= 1.18;
-        else {
+        } else if (said === 'close') {
+          this.spread *= 1.18;
+          this.why.push('side');
+        } else {
           this.use(track.go({ ...STILL, y: stop.y - 30 }, 0.4, 25));
           track.wait(400);
         }
@@ -443,7 +483,7 @@ class Run {
           this.turns.push({ at: this.now, angle: -plan.facing * 0.2, rate: 0 });
           this.tilt = plan.facing * 0.2;
           this.section('along');
-        }
+        } else this.why.push('spins');
         return true;
       }
       case 'breaks': {
@@ -458,6 +498,7 @@ class Run {
           if (hit) {
             this.battery -= 11;
             this.spread *= 1.2;
+            this.why.push('hit');
           }
           this.section(hit ? 'hit' : 'passes');
           if (this.#guesses) return true;
@@ -474,9 +515,12 @@ class Run {
         this.section('silence');
         const said = this.ask('silence', ['alone', 'wait'], 'wait');
         if (!said) return false;
-        if (said === 'alone') this.spread *= 1.22;
-        else {
+        if (said === 'alone') {
+          this.spread *= 1.22;
+          this.why.push('alone');
+        } else {
           track.wait(540);
+          this.spread *= 0.9;
           this.section('waits');
         }
         return true;
@@ -529,7 +573,7 @@ class Run {
         this.spread *= 0.72;
         this.section('turn');
       }
-      let speed = 0.12;
+      let speed = TOUCH;
       if (this.tool === 'net') {
         track.wait(last);
         speed = 1.1;
@@ -539,8 +583,11 @@ class Run {
       }
       this.section('last');
       const angle = turns ? Math.abs(wrap(this.angleAt(this.now))) : this.tilt;
-      const seen = this.#light();
-      const spread = this.spread * seen;
+      this.seen = this.#light();
+      const spread = this.spread * this.seen;
+      const turned =
+        angle > latch.angle * 0.5 ? [turns ? ('turned' as const) : ('tilted' as const)] : [];
+      this.#late = [...this.why, ...this.#lightWhy, ...turned];
       this.chance = chanceToHold(latch, angle, speed, spread);
       this.tries += 1;
       if (this.#guesses) return;
@@ -588,9 +635,14 @@ class Run {
     return isGlare(sun, altitude) ? GLARE : isNight(sun, altitude) ? DARK : 1;
   }
 
+  get #lightWhy(): readonly Why[] {
+    return this.seen === GLARE ? ['sun'] : this.seen === DARK ? ['dark'] : [];
+  }
+
   /** It hangs on, well or only just. What follows belongs to the job. */
   #held(well: boolean): void {
     const { track, plan, rules } = this;
+    this.#aims = false;
     track.wait(12);
     this.section(well ? 'held' : 'crooked');
     if (plan.kind === 'rescue' || plan.kind === 'junk') {
@@ -668,25 +720,22 @@ class Run {
    */
   #loosen(what: 'wing' | 'cover'): boolean | null {
     const { track } = this;
-    const most = what === 'wing' ? 6.4 : 4.2;
-    const sticks = 1 + (most - 1) * (this.plan.luck[8] ?? 0.5);
+    let most = what === 'wing' ? 6.4 : 4.2;
+    let sticks = 1 + (most - 1) * (this.plan.luck[8] ?? 0.5);
     let least = 1;
     let soft = 1;
     const ways = what === 'wing' ? ['shake', 'spin', 'warm'] : ['shake', 'warm'];
     this.tries = 0;
     for (;;) {
       // Nobody tries again what cannot help any more. Warmth always helps with the next try.
-      const can = ways.filter((way) => way === 'warm' || pushOf(way, soft) > least);
+      const can = ways.filter((way) => way === 'warm' || pushOf(way, soft, what) > least);
       const said = this.ask(
         this.tries === 0 ? what : 'loosen',
         this.tries === 0 ? can : [...can, 'leave'],
         'shake',
       );
       if (!said) return null;
-      if (said === 'leave') {
-        this.section('leave');
-        return false;
-      }
+      if (said === 'leave') return false;
       if (said === 'warm') {
         track.wait(780);
       } else {
@@ -696,8 +745,8 @@ class Run {
         track.wait(spins ? 40 : 12);
       }
       this.section(`try-${said}`);
-      const push = pushOf(said, soft);
-      if (said === 'warm') soft *= 0.42;
+      const push = pushOf(said, soft, what);
+      if (said === 'warm') soft *= WARMTH[what];
       const chance = Math.min(1, (Math.min(push, most) - least) / (most - least));
       this.chance = chance > 0 ? chance : null;
       if (this.#guesses) return null;
@@ -707,6 +756,12 @@ class Run {
       }
       if (push >= sticks) return true;
       least = Math.max(least, push);
+      if (what === 'wing' && said !== 'warm') {
+        // Force bends a cold hinge, and then it sticks even more.
+        least += JAMS;
+        most += JAMS;
+        sticks += JAMS;
+      }
       track.wait(4);
       this.section('stays');
     }
@@ -728,14 +783,20 @@ const FREE: ReadonlySet<MeetChoice> = new Set([
 /** Nobody plans to use the last of the gas. */
 const RESERVE = 0.04;
 
+/** How stiff something frozen still is after a while in the Sun. A wing takes in more of it than a cover. */
+const WARMTH = { wing: 0.34, cover: 0.42 } as const;
+
+/** How much tighter a wing sits after somebody has pulled at it in vain. */
+const JAMS = 0.9;
+
 /** The chance that a broken piece flies past. */
 const HOLDS_STILL = 0.72;
 
 /** The meeting as far as the calls go. With all calls it has an end. */
 /** How hard something that sticks is pushed, against how stiff the cold makes it. */
-const pushOf = (way: MeetChoice, warmth: number) =>
+const pushOf = (way: MeetChoice, warmth: number, what: 'wing' | 'cover') =>
   (1 + (way === 'spin' ? 1.8 : way === 'shake' ? 1.1 : 0)) /
-  (way === 'warm' ? warmth * 0.42 : warmth);
+  (way === 'warm' ? warmth * WARMTH[what] : warmth);
 
 export function flyMeet(plan: MeetPlan, choices: readonly MeetChoice[]): MeetFlight {
   const run = new Run(plan, choices, false);

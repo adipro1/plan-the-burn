@@ -9,6 +9,7 @@ import { flyRocket } from '../../sim/rocketAscent.ts';
 import { rocketText as text } from '../../text/rocket.ts';
 import { seatsText } from '../../text/seats.ts';
 import { kg, kmPerHour, million } from '../format.ts';
+import { SMALL_EARTH, SmallEarth } from '../land/SmallEarth.tsx';
 import { orbitLine } from './orbitLine.ts';
 import { Running } from './Running.tsx';
 import { STARS } from './stars.ts';
@@ -146,21 +147,9 @@ function Way({ picture, good }: { picture: ReturnType<typeof orbitLine>; good: b
   return (
     <svg viewBox="-100 -100 200 200" className="rk-way" aria-hidden="true">
       <g
-        transform={`translate(${String(earth.x)} ${String(earth.y)}) scale(${String(earth.r / 58)})`}
+        transform={`translate(${String(earth.x)} ${String(earth.y)}) scale(${String(earth.r / SMALL_EARTH)})`}
       >
-        <circle r="63" className="rk-air" />
-        <circle r="60" className="rk-air" />
-        <circle r="58" className="rk-ocean" />
-        {/* The island with the pad is at the top. */}
-        <path
-          className="rk-lands"
-          d="M-9-56.500c5-1.800 13-1.800 18 0 1 3-3 5-7 4.500s-11-1-11-4.500zM24-40c8-3 17 2 20 9s-3 9-9 8-6 6-11 5-9-7-8-12 3-8 8-10zM36 6c7-2 14 3 13 11s-7 17-14 18-8-7-6-13 1-14 7-16zM-42-24c8-5 18-3 20 4s-5 9-7 15-8 9-14 6-9-9-8-14 4-8 9-11zM-22 14c9-3 20 1 21 9s-6 11-9 17-11 9-17 4-10-12-7-19 6-9 12-11zM6 38c6-2 11 2 10 7s-8 6-12 4-3-9 2-11z"
-        />
-        <path
-          className="rk-night"
-          d="M0-58A58 58 0 010 58 74 74 0 000-58z"
-          transform="rotate(38)"
-        />
+        <SmallEarth />
       </g>
       <path d={wanted} className="rk-wanted" />
       {round && (
