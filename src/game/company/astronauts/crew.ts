@@ -20,30 +20,10 @@ import type { Company } from '../state.ts';
 /**
  * The people who fly: who they are, how they feel, who gets on with whom.
  *
- * What joining this part has to do (nothing of it is done yet):
- * 1. company.ts: spread `astronautHandlers` (train.ts) into `handlers`. Without that `advance` stops
- *    at the first week, and save.ts throws away a game that has such entries in its calendar.
- * 2. save.ts: call `mendAstronauts(company)` (astronauts/save.ts) beside the check of the hangar and
- *    before `isCompany` looks at the calendar.
- * 3. land: the centre has a place of its own, like the launch pad, and is not in `buildings`. Its
- *    state is `centreOf(company)`: null, or { ready, step } with step 1 to 3 while it is built and 0
- *    when it is done. Draw it with `TrainingCentre` (render/land/training): add `group` to the
- *    middle of a flat place of 60 x 42 m whose front looks south, call `show(step)` when the state
- *    changes and `move(seconds)` in every picture, and draw the shadows again when `changed` is
- *    true. `spinning` and `flying` say whether somebody trains there (`week` of the astronauts).
- *    Make it before the first look at the land, so that nothing stutters. If it should count as a
- *    building, let `buildCentre` add one instead. money.ts: its upkeep (none yet).
- * 4. AgencyApp: a screen 'astronauts' with `<Astronauts company act onClose />` (ui/astronauts),
- *    loaded when it is needed, where `act` is `doIt` of the store. It chooses its own scene from the
- *    state. `corps.tells` and `corps.exam` wait for an answer: open the screen when one is set, and
- *    hold the time. `LostCard` (SecretCard.tsx) is what is shown after a loss.
- * 5. guide.ts: `beginChoice()` when chapter 3 begins, then `buildCentre()`, then the first test.
- * 6. text/agency.ts: words for the notices `astronaut-*` (astronautText.notices, values.person and
- *    values.other hold keys, `firstName` makes names of them) and for the refusals.
- * 7. settings: the switch `mortal` (`setMortal`, words in astronautText.mortal).
- * 8. flights: `reactionOf` and `tryCall` while it flies, then `cameBack(person, fate, cause)` for
- *    everybody on board, and `flightsStopped(company)` before any launch with people.
- * 9. render/land: `corps.lost` is the memorial on the headland.
+ * It is joined to the rest of the game, except for the flights. They still have to use `reactionOf`
+ * and `tryCall` while it flies, then `cameBack(person, fate, cause)` for everybody on board, and
+ * `flightsStopped(company)` before any launch with people. Closing the card after a loss begins the
+ * search for the cause (`findCause`), and `corps.lost` is the row of stones by the sea.
  */
 
 /** What the player has found out about somebody. */

@@ -113,6 +113,10 @@ function ready(): Company {
   return company;
 }
 
+const goals = (company: Company) => chaptersOf(company)[2]?.steps ?? [];
+const report = (more: object) => more as unknown as RocketReport;
+const again = (company: Company) => readSave(writeSave({ company, seen: 0 }))?.company ?? null;
+
 describe('the way into chapter 3', () => {
   it('stays closed for everybody until it is published', () => {
     expect(OPEN_CHAPTERS).toBe(2);
@@ -144,7 +148,6 @@ describe('the way into chapter 3', () => {
   });
 
   it('counts a goal only when it is reached, and never waits for one that is not built', () => {
-    const goals = (company: Company) => chaptersOf(company)[2]?.steps ?? [];
     expect(goals(begun()).every(({ done }) => !done)).toBe(true);
     const crew = chosen(begun());
     expect(goals(crew).find(({ key }) => key === 'crew')?.done).toBe(true);
@@ -230,7 +233,6 @@ describe('a first stage that comes back', () => {
 
   it('comes back before the rest of the flight goes on', () => {
     const open = { end: null };
-    const report = (more: object) => more as unknown as RocketReport;
     expect(stepOf(report({ back: open, phase: { kind: 'moon', end: null } }))).toBe('comeback');
     expect(stepOf(report({ back: { end: {} }, phase: { kind: 'moon', end: null } }))).toBe('moon');
     expect(stepOf(report({ back: { end: {} } }))).toBe('result');
@@ -261,8 +263,6 @@ describe('groceries', () => {
 });
 
 describe('saves of chapter 3', () => {
-  const again = (company: Company) => readSave(writeSave({ company, seen: 0 }))?.company ?? null;
-
   it('come back as they were at every step', () => {
     const letters = begun();
     const crew = chosen(letters);
