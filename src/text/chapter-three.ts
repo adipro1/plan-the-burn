@@ -84,6 +84,13 @@ export const chapterThreeText = {
     },
     dummy: (name: string, price: string) =>
       `${name} is ready. He always is. The crew at the pad costs ${price}.`,
+    investors: {
+      text: 'Somebody would pay for the big pad',
+      about: (lend: string, back: string) =>
+        `Three people from the city have seen your robot. They lend ${lend} today. When somebody walks on the Moon, they want ${back} back.`,
+      button: 'Shake hands',
+      no: 'We save ourselves',
+    },
     place: {
       text: 'Your rockets need a place to land',
       about: 'They have legs now. The sheep would rather not be the landing field.',

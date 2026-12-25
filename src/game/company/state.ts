@@ -376,4 +376,6 @@ export interface Company {
   orbital?: Orbital;
   /** The first people on the Moon, and what was said there. Missing until then. */
   moonwalk?: MoonMemory;
+  /** People from the city who lend money for the pad of the Moon rocket: the day of the last answer. */
+  investors?: { readonly day: number; readonly owed: number };
 }

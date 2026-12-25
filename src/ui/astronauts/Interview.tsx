@@ -17,9 +17,9 @@ const MOODS: Readonly<Record<string, readonly [open: Mood, ...answers: [Mood, Mo
   {
     ines: ['calm', 'calm', 'calm', 'worried', 'happy'],
     bogdan: ['happy', 'calm', 'calm', 'worried', 'worried'],
-    wanjiru: ['calm', 'happy', 'happy', 'angry', 'calm'],
+    wanjiru: ['calm', 'happy', 'calm', 'worried', 'calm'],
     emil: ['happy', 'worried', 'calm', 'worried', 'happy'],
-    soledad: ['calm', 'calm', 'calm', 'angry', 'worried'],
+    soledad: ['calm', 'calm', 'calm', 'worried', 'worried'],
     kenji: ['worried', 'worried', 'calm', 'angry', 'calm'],
     priya: ['happy', 'calm', 'happy', 'worried', 'calm'],
     callum: ['happy', 'calm', 'happy', 'happy', 'worried'],

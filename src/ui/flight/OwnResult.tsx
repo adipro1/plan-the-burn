@@ -296,6 +296,7 @@ function Paid({ report }: { report: Told }) {
     { name: text.money.before, money: advance },
     { name: text.money.seats, money: fares },
     { name: text.money.refund, money: -refund },
+    { name: text.money.owed, money: -(report.owed ?? 0) },
   ].filter(({ money }) => money !== 0);
   // Whoever flies for passengers or a satellite of their own has not flown for nothing.
   const quiet = rows.length > 0 || craft !== undefined || report.end === 'orbit';

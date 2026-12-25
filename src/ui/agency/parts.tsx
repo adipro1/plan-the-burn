@@ -4,8 +4,10 @@ import type { Step } from '../../game/company/guide.ts';
 import { savesForPad } from '../../game/company/rocket/hangar.ts';
 import { landForSale } from '../../game/company/land.ts';
 import type { Company } from '../../game/company/state.ts';
-import { open, runTime, useAgency } from '../../state/agencyStore.ts';
+import { doIt, open, runTime, useAgency } from '../../state/agencyStore.ts';
 import { agencyText as text, refusalText, stepText, waitText } from '../../text/agency.ts';
+import { answerInvestors } from '../../game/company/moonway.ts';
+import { chapterThreeText } from '../../text/chapter-three.ts';
 import { chapterTwoText } from '../../text/chapter-two.ts';
 import { levelText } from '../../text/levels.ts';
 import { MainButton, SideButton } from '../MainButton.tsx';
@@ -92,6 +94,11 @@ export function FollowButton({ step }: { step: Step }) {
     return (
       <>
         <MainButton onClick={action.go}>{action.name}</MainButton>
+        {step.kind === 'investors' && (
+          <SideButton onClick={() => doIt(answerInvestors(false))}>
+            {chapterThreeText.steps.investors.no}
+          </SideButton>
+        )}
         {/* A larger building can wait, so time can go on or be skipped all the same. */}
         {step.kind === 'enlarge' && (
           <>

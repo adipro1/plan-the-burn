@@ -552,7 +552,8 @@ function useAstronauts(company: Company, busy: boolean): boolean {
     // Whatever was said before the words were there is said again with them.
     if (begun) import('../orbital/words.ts').then(() => setReady(true)).catch(console.error);
   }, [begun]);
-  const asked = asksNow(company);
+  // After a loss nobody goes to the training rooms: the stone has a page of its own.
+  const asked = asksNow(company) && company.astronauts?.open === null;
   const elsewhere = useAgency((s) => s.screen !== 'astronauts');
   useEffect(() => {
     if (asked && elsewhere && !busy) open('astronauts');

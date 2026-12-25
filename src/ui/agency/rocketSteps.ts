@@ -1,3 +1,5 @@
+import { INVESTORS } from '../../data/company/moonwalk.ts';
+import { answerInvestors } from '../../game/company/moonway.ts';
 import { BUILDINGS, HEADLAND } from '../../data/company/buildings.ts';
 import type { Step } from '../../game/company/guide.ts';
 import { placeBuilding } from '../../game/company/land.ts';
@@ -91,6 +93,11 @@ export function rocketWords(
       const { button } = step.kind === 'fire' ? text.fire : text.rollOut;
       return { text: text.rollOut.text(rocketName(company)), about: aboutStand(company), button };
     }
+    case 'investors': {
+      const { text: line, about, button } = chapterThreeText.steps.investors;
+      const { lend, back } = INVESTORS;
+      return { text: line, about: about(million(lend), million(back)), button };
+    }
     case 'escape': {
       const { text: line, about, button } = chapterThreeText.steps.escape;
       const { cost, pay: pays } = ESCAPE_TEST;
@@ -156,6 +163,8 @@ export function rocketAction(step: Step, company: Company): (() => void) | null 
       };
     case 'escape':
       return () => void tryEscapeOwn(step.job);
+    case 'investors':
+      return () => void doIt(answerInvestors(true));
     case 'choose':
       return step.why === 'practise' ? () => open('astronauts') : null;
     case 'astronauts':

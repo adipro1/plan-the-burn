@@ -779,10 +779,17 @@ function payJob(company: Company, share: number, bonus = 0): void {
   if (job === LAST_JOB && hangar.jobs[job] === 1)
     tell(company, 'milestone-reached', { mission: job }, true);
   if (hangar.paid) delete hangar.paid[job];
+  // Whoever has lent the money for the pad was promised a part of this day.
+  const owed = job === 'moon-crew' ? (company.investors?.owed ?? 0) : 0;
+  if (owed > 0) {
+    company.investors = { day: company.day, owed: 0 };
+    book(company, 'contract', -owed);
+  }
   hangar.reports[hangar.reports.length - 1] = {
     ...report,
     pay,
     ...(advance > 0 && { advance }),
+    ...(owed > 0 && { owed }),
   };
   book(company, 'contract', pay);
   relieve(company);

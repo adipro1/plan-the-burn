@@ -316,6 +316,10 @@ export function stepText(step: Step): { text: string; about?: string; button: st
       const { text, button } = three.steps.escape;
       return { text, button };
     }
+    case 'investors': {
+      const { text, button } = three.steps.investors;
+      return { text, button };
+    }
     case 'place':
       return three.steps.place;
     case 'rocket':

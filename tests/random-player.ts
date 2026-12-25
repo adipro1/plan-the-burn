@@ -1,3 +1,4 @@
+import { answerInvestors } from '../src/game/company/moonway.ts';
 import { buyPlace } from '../src/game/company/rocket/again.ts';
 import { BUILDINGS, HEADLAND, OPENS, PLOT_ORDER } from '../src/data/company/buildings.ts';
 import { EXTRAS_FOR_SALE } from '../src/data/company/extras.ts';
@@ -185,6 +186,8 @@ function whatTheGameSays(company: Company, dice: () => number): Change | null {
       );
       return free === undefined ? buyPlot() : placeBuilding(step.building, free);
     }
+    case 'investors':
+      return answerInvestors(true);
     case 'sign':
     case 'free': {
       const offers = openOffers(company);

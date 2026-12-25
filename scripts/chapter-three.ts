@@ -42,6 +42,7 @@ import {
   COMEBACK_JOB,
   FIRST_HUMAN,
   WEEK_ABOVE,
+  answerInvestors,
   beginMoon,
   crewIsFit,
   moonStep,
@@ -497,6 +498,7 @@ export function playMoon(name: string, difficulty: Difficulty, seed: number): Sl
     // The dummy has shown what was wrong with the one for three.
     if (name !== 'reckless' && jobDone(now, 'dummy-three') && !capsuleOf(now).escape.includes(3))
       attempt(tryEscape(WEEK_ABOVE));
+    if (step?.kind === 'investors') attempt(answerInvestors(true));
     if (step?.kind === 'place')
       attempt(buyPlace(name === 'curious' && now.money > 9 ? 'ship' : 'field'));
     // Somebody who earns enough buys the other place, too.
