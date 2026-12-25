@@ -52,7 +52,7 @@ function prism(sides: number, r: number, long: number): BufferGeometry {
  * The port that all our craft share: a ring with a soft lip, three guiding petals, eight hooks and
  * a lamp on each side. It looks to +x, with its lip at 0.
  */
-function addPort(b: Build, r: number): void {
+export function addPort(b: Build, r: number): void {
   b.turned(
     'craft paint',
     [
@@ -106,7 +106,7 @@ function addSignals(kit: MeetKit, group: Group, x: number, y: number, z: number)
 }
 
 /** Panels on hinges, folded like a letter. One wing goes to +z and one to -z. */
-function addWings(
+export function addWings(
   kit: MeetKit,
   group: Group,
   {
@@ -1272,7 +1272,7 @@ export function buildStation(kit: MeetKit): Craft {
 }
 
 /** A curved plate around the long axis, with its middle at the top. */
-function curved(inner: number, outer: number, long: number, arc: number): BufferGeometry {
+export function curved(inner: number, outer: number, long: number, arc: number): BufferGeometry {
   const steps = 7;
   const b: BufferGeometry[] = [];
   for (let i = 0; i < steps; i++) {
