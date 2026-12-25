@@ -589,8 +589,8 @@ function moonGear(kit: Kit, { deck, half }: PadSize): void {
     [STAND.x + half - 0.7, STAND.z - 5.4],
     [STAND.x + half - 0.7, STAND.z + 5.4],
   ] as const) {
-    kit.tube([mx, deck, mz], 0.42, 34, 'gloss', { top: 0.26, sides: 10 });
-    kit.tube([mx, deck + 34, mz], 0.26, 32, 'red', { top: 0.07, sides: 8 });
+    kit.tube([mx, deck, mz], 0.26, 34, 'gloss', { top: 0.17, sides: 10 });
+    kit.tube([mx, deck + 34, mz], 0.17, 32, 'red', { top: 0.05, sides: 8 });
   }
 }
 

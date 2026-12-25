@@ -8,20 +8,38 @@ const FRAMES: Readonly<Record<MoonSite, { x: number; z: number; wide: number }>>
   tube: { x: HOLE.x - 30, z: HOLE.z + 25, wide: 330 },
 };
 
-const ROWS = 3;
+/** The photo in dots. */
+export const PHOTO = { width: 288, height: 150 } as const;
+/** Milliseconds of work between two pictures of the film. */
+const SLICE = 7;
+const pause = () => new Promise((next) => setTimeout(next, 0));
+
+/** Every photo is taken once. The first ones are developed while the crew still flies there. */
+const taken = new Map<MoonSite, Promise<ImageData>>();
+export const sitePhoto = (site: MoonSite): Promise<ImageData> => {
+  let photo = taken.get(site);
+  if (!photo) taken.set(site, (photo = develop(site)));
+  return photo;
+};
+/** One after the other, so that the film does not stop. */
+export async function prepareSites(): Promise<void> {
+  for (const site of Object.keys(FRAMES) as MoonSite[]) await sitePhoto(site);
+}
 
 /** The ground of a place from above, in its own light. It is the same ground that the film shows. */
-export async function drawSite(canvas: HTMLCanvasElement, site: MoonSite): Promise<void> {
-  const page = canvas.getContext('2d');
-  if (!page) return;
-  const { width, height } = canvas;
+async function develop(site: MoonSite): Promise<ImageData> {
+  const { width, height } = PHOTO;
+  // Not by rows: where pictures of the film are slow, a photo must not wait for fifty of them.
+  let until = performance.now() + SLICE;
   const { x, z, wide } = FRAMES[site];
   const land = new MoonLand(site, []);
   const step = wide / width;
   const high = new Float32Array(width * height);
   for (let j = 0; j < height; j++) {
-    // A few rows for every picture of the film, so that nothing stops.
-    if (j % ROWS === 0) await new Promise((next) => setTimeout(next, 12));
+    if (performance.now() > until) {
+      await pause();
+      until = performance.now() + SLICE;
+    }
     for (let i = 0; i < width; i++)
       high[j * width + i] = land.heightAt(
         x + (i - width / 2) * step,
@@ -38,9 +56,13 @@ export async function drawSite(canvas: HTMLCanvasElement, site: MoonSite): Promi
       Math.min(height - 1, Math.max(0, Math.round(j))) * width +
         Math.min(width - 1, Math.max(0, Math.round(i)))
     ] ?? 0;
-  const picture = page.createImageData(width, height);
+  const picture = new ImageData(width, height);
   const long = Math.hypot(1, up);
-  for (let j = 0; j < height; j++)
+  for (let j = 0; j < height; j++) {
+    if (performance.now() > until) {
+      await pause();
+      until = performance.now() + SLICE;
+    }
     for (let i = 0; i < width; i++) {
       const here = at(i, j);
       const [dx, dz] = [
@@ -59,5 +81,6 @@ export async function drawSite(canvas: HTMLCanvasElement, site: MoonSite): Promi
       picture.data[p + 2] = light * 0.955;
       picture.data[p + 3] = 255;
     }
-  page.putImageData(picture, 0, 0);
+  }
+  return picture;
 }

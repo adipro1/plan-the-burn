@@ -333,7 +333,7 @@ export class Ground {
   }
 
   /** Draws the shadows of hills and stones once. They stay as long as the Sun does. */
-  shade(gl: WebGLRenderer, scene: Scene): void {
+  shade(gl: WebGLRenderer, scene: Scene, which: readonly number[] = [0, 1, 2]): void {
     const sun = regolith.sun.value;
     const before = gl.getRenderTarget();
     const fresh = gl.shadowMap.needsUpdate;
@@ -343,7 +343,9 @@ export class Ground {
     scene.overrideMaterial = this.#plain;
     REACH.forEach((reach, i) => {
       const [camera, target] = [this.#cameras[i], this.#targets[i]];
-      if (!camera || !target) return;
+      if (!camera || !target || !which.includes(i)) return;
+      // Stones that are smaller than a dot of this shadow cost a lot and throw none.
+      this.#now.stones.forEach((one, kind) => (one.visible = kind > i));
       const wide = reach * 1.02;
       camera.left = camera.bottom = -wide;
       camera.right = camera.top = wide;
@@ -365,6 +367,7 @@ export class Ground {
         .multiply(camera.matrixWorldInverse);
       regolith.dots.value.setComponent(i, (2 * wide) / SHADE);
     });
+    for (const one of this.#now.stones) one.visible = true;
     scene.overrideMaterial = material;
     gl.shadowMap.needsUpdate = fresh;
     gl.setRenderTarget(before);

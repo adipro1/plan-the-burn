@@ -18,6 +18,7 @@ import { LONGS } from '../../data/company/moonwalk.ts';
 import type { LandStage } from '../../render/land/LandStage.ts';
 import type { CrewScene } from '../../render/land/own/crew/CrewScene.ts';
 import type { MoonScene } from '../../render/moon/MoonScene.ts';
+import { prepareSites } from '../../render/moon/sitePhoto.ts';
 import { shoreFilm, walkFilm } from '../../render/moon/walk/film.ts';
 import { firstName } from '../../text/astronauts.ts';
 import { moonCaption } from '../../text/moon.ts';
@@ -154,6 +155,7 @@ function There({
         ready.play(moon, film, Math.min(before, film.lasts));
         ready.rehearse(gl, screen);
         letGoOfMoonwalk();
+        prepareSites().catch(console.error);
         return ready;
       })
       .then((ready) => {

@@ -212,6 +212,8 @@ export class MoonScene implements Room {
   #place = '';
   #making = '';
   #shaded = false;
+  /** Their long shadows are still the ones of the place before. */
+  #mountains = false;
   #tracked = '';
   #seconds = 0;
   #clock = 0;
@@ -458,9 +460,14 @@ export class MoonScene implements Room {
       this.#place = this.#making;
       this.#shaded = false;
     }
-    if (this.#shaded) return;
-    this.#ground.shade(gl, this.#scene);
-    this.#shaded = true;
+    if (this.#shaded) {
+      // The mountains come one picture after the cut. All of it at once would be too much for one.
+      if (this.#mountains) this.#ground.shade(gl, this.#scene, [2]);
+      this.#mountains = false;
+      return;
+    }
+    this.#ground.shade(gl, this.#scene, [0, 1]);
+    this.#shaded = this.#mountains = true;
   }
 
   get film(): MoonFilm | null {

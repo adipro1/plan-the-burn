@@ -12,7 +12,7 @@ import {
 import type { LandStage } from '../../render/land/LandStage.ts';
 import type { MoonScene } from '../../render/moon/MoonScene.ts';
 import type { MoonBeat } from '../../render/moon/schedule.ts';
-import { drawSite } from '../../render/moon/sitePhoto.ts';
+import { PHOTO, prepareSites, sitePhoto } from '../../render/moon/sitePhoto.ts';
 import { moonCall, moonCaption, moonText as text } from '../../text/moon.ts';
 import { SideButton } from '../MainButton.tsx';
 import { Face } from '../agency/Face.tsx';
@@ -79,6 +79,7 @@ export default function OwnMoon({
         if (walk) ready.walk(moon.plan, moon.choices ?? []);
         else ready.start(moon.plan, moon.choices ?? []);
         letGoOfMoon();
+        prepareSites().catch(console.error);
         return ready;
       })
       .then((ready) => {
@@ -398,12 +399,13 @@ export function Left({ option: { left, misses } }: { option: MoonOption }) {
 export function SitePhoto({ site }: { site: MoonSite }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
-    // One after the other, so that the film does not stop.
-    const order = { plain: 40, crater: 160, tube: 280 }[site];
-    const timer = setTimeout(() => {
-      if (canvas.current) void drawSite(canvas.current, site);
-    }, order);
-    return () => clearTimeout(timer);
+    let wanted = true;
+    sitePhoto(site)
+      .then((photo) => wanted && canvas.current?.getContext('2d')?.putImageData(photo, 0, 0))
+      .catch(console.error);
+    return () => {
+      wanted = false;
+    };
   }, [site]);
-  return <canvas ref={canvas} className="moon-site" width={288} height={150} />;
+  return <canvas ref={canvas} className="moon-site" {...PHOTO} />;
 }

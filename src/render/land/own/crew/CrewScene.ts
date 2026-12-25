@@ -1,9 +1,10 @@
 import {
+  type BufferGeometry,
   DirectionalLight,
   Group,
   HalfFloatType,
   HemisphereLight,
-  type Mesh,
+  Mesh,
   type Object3D,
   PerspectiveCamera,
   PointLight,
@@ -486,6 +487,9 @@ export class CrewScene implements Room {
     this.#leave();
     this.#night?.dispose();
     this.#live.dispose();
+    this.#people.traverse(
+      (one) => one instanceof Mesh && (one.geometry as BufferGeometry).dispose(),
+    );
   }
 
   /** The land gets everything back. */
@@ -1038,6 +1042,7 @@ export class CrewScene implements Room {
         Math.PI / 2 + (dummy ? 0 : 0.5 * Math.sin(time * 0.7 + i * 1.8)),
         0,
       );
+      one.firm(true);
       one.stand(dummy ? 0 : time + i * 2);
       if (!dummy) one.wave(1, time * 0.92 + i * 1.3);
     }

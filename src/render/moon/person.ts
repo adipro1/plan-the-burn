@@ -1,4 +1,5 @@
 import {
+  type BufferGeometry,
   BufferAttribute,
   CanvasTexture,
   Color,
@@ -11,6 +12,7 @@ import {
   PlaneGeometry,
   SRGBColorSpace,
 } from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Livery } from '../rocket/looks.ts';
 import type { Corner, Shape } from '../rocket/Shape.ts';
 import type { Yard } from './craft.ts';
@@ -28,6 +30,8 @@ export interface Astronaut {
   salute(share: number): void;
   /** Waves with the whole arm. */
   wave(share: number, time: number): void;
+  /** Legs that only stand become one piece, which is cheaper. It holds until they have to walk again. */
+  firm(on: boolean): void;
 }
 
 const HIP = 0.98;
@@ -380,8 +384,35 @@ export function buildAstronaut(
     chest.rotation.set(0, 0, -0.07 + breath);
     head.rotation.set(0, 0, 0);
   };
+  let whole: Mesh | null = null;
+  const legs: Mesh[] = [];
   return {
     object,
+    firm(on) {
+      if (on && !whole) {
+        this.stand(0);
+        object.updateMatrixWorld(true);
+        const back = hips.matrixWorld.clone().invert();
+        for (const { thigh } of sides)
+          thigh.traverse((one) => one instanceof Mesh && legs.push(one));
+        for (const one of hips.children) if (one instanceof Mesh) legs.push(one);
+        const [first] = legs;
+        const shape = mergeGeometries(
+          legs.map((one) =>
+            (one.geometry as BufferGeometry)
+              .clone()
+              .applyMatrix4(back.clone().multiply(one.matrixWorld)),
+          ),
+        );
+        if (!first) return;
+        whole = new Mesh(shape, first.material);
+        [whole.castShadow, whole.receiveShadow] = [first.castShadow, first.receiveShadow];
+        whole.layers.mask = first.layers.mask;
+        hips.add(whole);
+      }
+      if (whole) whole.visible = on;
+      for (const one of legs) one.visible = !on;
+    },
     stand(time, look = 0) {
       rest(time);
       hips.rotation.y = 0.06 * Math.sin(time * 0.31);
