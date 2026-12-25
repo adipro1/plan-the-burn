@@ -181,6 +181,12 @@ export class LandStage {
   /** A room of a later chapter loads its things here while the land goes on. */
   readonly furnish = <T>(load: (gl: WebGLRenderer, screen: Screen) => Promise<T>): Promise<T> =>
     load(this.#gl, this.#screen);
+  /** Draws something a few times while a page covers everything. The picture behind it comes back. */
+  glimpse(draw: (gl: WebGLRenderer, screen: Screen, width: number, height: number) => void): void {
+    if (this.#ended || this.#width === 0) return;
+    draw(this.#gl, this.#screen, this.#width, this.#height);
+    this.#sized = '';
+  }
   /** The land itself, for a film that ends on its sea. */
   get world(): World {
     return this.#world;

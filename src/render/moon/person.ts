@@ -430,32 +430,6 @@ export function buildAstronaut(
     left.arm.rotation.set(0.62, 0, -0.12);
     left.fore.rotation.set(-0.5, 0, 1.45);
   };
-  /** Two bones from a joint to a point. The joint between them goes towards `pole`. */
-  const bend = (
-    joint: Group,
-    lower: Group,
-    parent: Quaternion,
-    from: Vector3,
-    to: Vector3,
-    [a, b]: readonly [number, number],
-    pole: Vector3,
-    way: 1 | -1,
-  ) => {
-    TO.copy(to).sub(from);
-    const far = Math.min(a + b - 0.002, TO.length());
-    TO.normalize();
-    const angle = Math.acos(Math.min(1, (a * a + far * far - b * b) / (2 * a * far)));
-    SIDE.copy(pole).addScaledVector(TO, -pole.dot(TO)).normalize();
-    UPPER_WAY.copy(TO).multiplyScalar(Math.cos(angle)).addScaledVector(SIDE, Math.sin(angle));
-    SIDE.addScaledVector(UPPER_WAY, -SIDE.dot(UPPER_WAY)).normalize().multiplyScalar(-way);
-    UPPER_WAY.negate();
-    ACROSS.crossVectors(SIDE, UPPER_WAY);
-    joint.quaternion
-      .setFromRotationMatrix(BASIS.makeBasis(SIDE, UPPER_WAY, ACROSS))
-      .premultiply(BACK.copy(parent).invert());
-    const open = Math.acos(Math.max(-1, Math.min(1, (a * a + b * b - far * far) / (2 * a * b))));
-    lower.rotation.set(0, 0, way * (Math.PI - open));
-  };
   let whole: Mesh | null = null;
   const legs: Mesh[] = [];
   return {
@@ -587,12 +561,12 @@ export function buildAstronaut(
           .add(at);
         FROM.y += 0.06;
         POLE.set(-0.35, -0.8, one.side * 0.55);
-        bend(one.arm, one.fore, chest.quaternion, FROM, hand, [UPPER, GRIP], POLE, 1);
+        reachTo(one.arm, one.fore, chest.quaternion, FROM, hand, [UPPER, GRIP], POLE, 1);
         FROM.set(0, -0.06, one.side * 0.115).add(at);
         GOAL.copy(foot);
         GOAL.y += 0.095;
         POLE.set(1, 0, one.side * 0.12);
-        bend(one.thigh, one.shin, hips.quaternion, FROM, GOAL, [THIGH, SHIN], POLE, -1);
+        reachTo(one.thigh, one.shin, hips.quaternion, FROM, GOAL, [THIGH, SHIN], POLE, -1);
         one.foot.quaternion
           .copy(one.thigh.quaternion)
           .multiply(one.shin.quaternion)
@@ -632,6 +606,33 @@ const GOAL = new Vector3();
 const POLE = new Vector3();
 const BASIS = new Matrix4();
 const BACK = new Quaternion();
+
+/** Two bones from a joint to a point. The joint between them goes towards `pole`. */
+const reachTo = (
+  joint: Group,
+  lower: Group,
+  parent: Quaternion,
+  from: Vector3,
+  to: Vector3,
+  [a, b]: readonly [number, number],
+  pole: Vector3,
+  way: 1 | -1,
+) => {
+  TO.copy(to).sub(from);
+  const far = Math.min(a + b - 0.002, TO.length());
+  TO.normalize();
+  const angle = Math.acos(Math.min(1, (a * a + far * far - b * b) / (2 * a * far)));
+  SIDE.copy(pole).addScaledVector(TO, -pole.dot(TO)).normalize();
+  UPPER_WAY.copy(TO).multiplyScalar(Math.cos(angle)).addScaledVector(SIDE, Math.sin(angle));
+  SIDE.addScaledVector(UPPER_WAY, -SIDE.dot(UPPER_WAY)).normalize().multiplyScalar(-way);
+  UPPER_WAY.negate();
+  ACROSS.crossVectors(SIDE, UPPER_WAY);
+  joint.quaternion
+    .setFromRotationMatrix(BASIS.makeBasis(SIDE, UPPER_WAY, ACROSS))
+    .premultiply(BACK.copy(parent).invert());
+  const open = Math.acos(Math.max(-1, Math.min(1, (a * a + b * b - far * far) / (2 * a * b))));
+  lower.rotation.set(0, 0, way * (Math.PI - open));
+};
 
 /** The flag of the agency. A rod along its top holds it open, because no wind will. */
 export interface Flag {

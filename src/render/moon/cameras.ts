@@ -119,14 +119,22 @@ export function aim(stage: Stage, key: MoonBeat, share: number): void {
         return put(camera, 46, 0.0004, film);
       }
       // From the ground, as if somebody had been here first.
-      stand(c.x + 4.2 * size, 11.2 * size, 1.25 * size);
+      const people = size > 1.2;
+      // Whoever comes with people lands closer, in front of the crater that would fill the picture.
+      if (people) stand(c.x + 4.2 * size, 7.4 * size, 1.5 * size);
+      else stand(c.x + 4.2 * size, 11.2 * size, 1.25 * size);
       const rest = smooth(0, 2.5, over);
       LOOK.set(
         c.x + mix(1.1, 0.5, rest) * size,
         mix(Math.max(1.5 * size, c.y * 0.62 + 1.1 * size), 1.35 * size, rest),
         c.z - 0.6 * size,
       );
-      return put(camera, mix(40, 36, rest), over < 0 ? 0.0005 : 0.004 * Math.exp(-over * 6), film);
+      return put(
+        camera,
+        people ? mix(52, 46, rest) : mix(40, 36, rest),
+        over < 0 ? 0.0005 : 0.004 * Math.exp(-over * 6),
+        film,
+      );
     }
     case 'still': {
       // Far away and long: the small craft in front of everything that nobody has ever stood on.

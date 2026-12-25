@@ -46,15 +46,19 @@ async function takeAgain(
     moonwalkScene(stage, plan),
     import('../../render/moon/walk/film.ts'),
   ]);
-  await stage.host((gl, screen) => {
-    const { plan: moon, film } = photoFilm(plan, company.moonwalk?.site ?? 'plain');
+  letGoOfMoonwalk();
+  const { plan: moon, film } = photoFilm(plan, company.moonwalk?.site ?? 'plain');
+  // No cut and no dark, because the result would leave the page with it.
+  stage.glimpse((gl, screen, width, height) => {
     scene.play(moon, film, 0);
     scene.rehearse(gl, screen);
-    letGoOfMoonwalk();
-    return Promise.resolve(scene);
+    scene.show(3);
+    // The shadows of the ground come one after the other.
+    for (let i = 0; i < 4; i++) scene.draw(gl, screen, 0, width, height);
+    scene.photograph((canvas) => retakeMoonwalk(canvas, company, then));
+    scene.draw(gl, screen, 0, width, height);
   });
-  // The shadows of the ground come one after the other.
-  setTimeout(() => scene.photograph((canvas) => retakeMoonwalk(canvas, company, then)), 1500);
+  scene.dispose();
 }
 
 function There({
