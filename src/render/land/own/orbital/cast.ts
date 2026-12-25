@@ -140,6 +140,14 @@ const TROUBLES: Readonly<Record<GuestKey, Role>> = {
   raincoats: role('living', [5.72, 0.08, 0, 2.7, 0, 'float'], 'happy'),
 };
 
+/** Where to look when something happens. Null: from outside. */
+export function placeOf(event: StationEvent, modules: readonly ModuleKey[]): RoomKey | null {
+  if (event.key === 'wing' || event.key === 'antenna') return null;
+  const { room } = SCENES[event.key][0];
+  return room === 'lab' || modules.includes(room as ModuleKey) ? room : 'lab';
+}
+export const troubleAt = (guest: GuestKey): RoomKey => TROUBLES[guest].room;
+
 export interface Household {
   readonly modules: readonly ModuleKey[];
   readonly people: readonly Dwells[];

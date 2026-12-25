@@ -82,6 +82,25 @@ export const MODULE_JOBS: Readonly<Record<string, RocketJobInfo>> = Object.fromE
   }),
 );
 
+/** Food and air for the people above. A job like every other, again and again. */
+export const SUPPLY_JOB = 'station-supplies';
+export const SUPPLY_JOBS: Readonly<Record<string, RocketJobInfo>> = {
+  [SUPPLY_JOB]: {
+    goal: 'low',
+    height: 0,
+    payload: STATION.supply + 300,
+    pay: 0,
+    again: 0,
+    gear: { price: 0.8, days: 12 },
+    flown: 0,
+    after: [moduleJob('living')],
+    either: [],
+    needs: ['rocket-engine', 'rocket-stages'],
+    flights: 1,
+    chapter: 3,
+  },
+};
+
 /** What can happen up there every few weeks. */
 export type EventKey =
   | 'hiss'

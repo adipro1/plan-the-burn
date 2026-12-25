@@ -49,6 +49,8 @@ export interface Orbital {
   modules: ModuleKey[];
   /** What the player wants next. The rocket for it is a normal job. */
   next: ModuleKey | null;
+  /** It has arrived, and the player has not yet seen how it docks. */
+  fresh?: ModuleKey | null;
   residents: Resident[];
   /** kg */
   food: number;

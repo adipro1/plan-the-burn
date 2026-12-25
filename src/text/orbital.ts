@@ -664,6 +664,16 @@ export const orbitalText = {
       ? `up here for ${String(days)} days`
       : `${String(Math.floor(days / 7))} weeks up here`,
   home: 'Bring home',
+  homeAbout: 'In the small ship that waits at the port.',
+  close: 'Close',
+  repair: 'Send somebody out',
+  letters: (n: number) => (n === 1 ? '1 letter' : `${String(n)} letters`),
+  waits: (name: string) => `${name} flies up with your next free rocket.`,
+  change: 'Something else',
+  arrives: (name: string) => `${name} is coming in`,
+  look: (name: string) => `Look into: ${name}`,
+  person: (name: string) => `${name}: how are you?`,
+  empty: 'Bring a crew up, and the lights go on.',
 
   walk: {
     who: 'Who goes out?',

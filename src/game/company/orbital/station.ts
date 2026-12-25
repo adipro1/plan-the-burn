@@ -184,6 +184,7 @@ export function dockModule(company: Company, key: ModuleKey): void {
   const orbital = orbitalOf(company);
   if (orbital.modules.includes(key)) return;
   orbital.modules.push(key);
+  orbital.fresh = key;
   if (orbital.next === key) orbital.next = null;
   for (const { person } of orbital.residents) {
     const one = personOf(company, person);
@@ -191,6 +192,14 @@ export function dockModule(company: Company, key: ModuleKey): void {
   }
   tell(company, 'orbital-module', { module: key });
 }
+/** The player has seen how it came. */
+export function seeModule(): Change {
+  return (company) => {
+    orbitalOf(company).fresh = null;
+    return null;
+  };
+}
+/** Food and air have arrived. */
 export function supply(company: Company, kg: number = STATION.supply): void {
   const orbital = orbitalOf(company);
   const room = roomOf(orbital);

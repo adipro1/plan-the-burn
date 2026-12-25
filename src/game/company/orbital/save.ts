@@ -50,6 +50,7 @@ export function mendOrbital(company: Company): void {
   const isPerson = (one: unknown) => typeof one === 'string' && crew.has(one);
   orbital.residents = orbital.residents.filter(({ person }) => crew.has(person));
   if (orbital.next !== null && !isModule(orbital.next)) orbital.next = null;
+  if (orbital.fresh && !orbital.modules.includes(orbital.fresh)) orbital.fresh = null;
   if (orbital.reminded !== null && !isNumber(orbital.reminded)) orbital.reminded = null;
   const isEvent = (one: unknown): boolean =>
     isRecord(one) &&
