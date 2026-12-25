@@ -19,8 +19,8 @@ export interface LaterView {
   readonly stones: number;
 }
 
-/** The first stone, and the way to the next one, m. */
-const STONES = [104, -189] as const;
+/** The first stone, alone on the grass by the sea, and the way to the next one, m. */
+const STONES = [286, -196] as const;
 const APART = 3.6;
 const REACH = 24;
 

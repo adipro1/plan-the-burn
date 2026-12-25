@@ -16,7 +16,7 @@ export default function MoonPhoto({ site, day }: { site: MoonSite; day: number }
     <li>
       <canvas ref={canvas} width={240} height={150} className="wall-moon" />
       <p>{text.wall}</p>
-      <p className="text-sm text-muted">{text.day(date(day))}</p>
+      <p className="wall-when">{text.day(date(day))}</p>
     </li>
   );
 }

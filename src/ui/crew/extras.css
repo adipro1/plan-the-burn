@@ -60,6 +60,11 @@
   font-weight: 650;
   line-height: 1.2;
 }
+.wall-photos .wall-when {
+  margin-top: 2px;
+  color: #5b6775;
+  font-weight: 500;
+}
 .wall-bar {
   height: 6px;
   margin-top: 7px;
