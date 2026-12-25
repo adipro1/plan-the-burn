@@ -719,6 +719,7 @@ export const astronautText = {
     fresh: 'Fresh',
     hurt: (days: number) => `At home for ${String(days)} days`,
     grounded: 'Does not fly any more',
+    above: 'Lives in your station',
     place: (name: string, room: string) => `${name}: ${room}`,
     passed: (n: number) => (n === 1 ? '1 test passed' : `${String(n)} tests passed`),
     flown: (n: number) => (n === 1 ? '1 flight' : `${String(n)} flights`),

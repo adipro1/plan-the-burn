@@ -413,6 +413,7 @@ export const agencyText = {
     craft: 'Spacecraft',
     rocket: 'Rocket',
     astronauts: 'Astronauts',
+    station: 'Station',
     people: 'Crew',
     research: 'Research',
     store: 'Parts',

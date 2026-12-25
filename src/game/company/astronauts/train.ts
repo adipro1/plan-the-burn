@@ -11,6 +11,7 @@ import {
 } from '../../../data/company/astronauts.ts';
 import { book, roll, schedule, tell } from '../engine.ts';
 import type { Change, Handlers } from '../engine.ts';
+import { isUp, onGround } from '../orbital/station.ts';
 import { addFame } from '../fame.ts';
 import type { Company } from '../state.ts';
 import {
@@ -44,7 +45,7 @@ import { reactionOf, tryCall } from './react.ts';
 export function sendTo(person: string, station: Station): Change {
   return (company) => {
     const one = company.astronauts?.crew.find((other) => other.person === person);
-    if (!one || !isReady(one)) return 'astronaut-away';
+    if (!one || !isReady(one) || isUp(company, person)) return 'astronaut-away';
     if (centreOf(company)?.step !== 0) return 'astronaut-no-centre';
     one.station = station;
     return null;
@@ -83,7 +84,7 @@ export function passWeek(company: Company): void {
   if (corps.weeks % 4 === 0 && corps.crew.length > 0)
     book(company, 'salaries', -CREW.salary * corps.crew.length);
   if (centreOf(company)?.step !== 0) return;
-  const here = corps.crew.filter(isReady);
+  const here = onGround(company);
   const news = meet(company, corps, here);
   for (const one of here) news.push(...train(company, corps, one, here));
   // One line a week is enough. What has happened comes before what is always the same.
@@ -241,7 +242,7 @@ export const beginExam: Change = (company) => {
   const corps = corpsOf(company);
   if (centreOf(company)?.step !== 0) return 'astronaut-no-centre';
   if (corps.exam || testIn(company) > 0) return 'astronaut-no-test';
-  const here = corps.crew.filter(isReady);
+  const here = onGround(company);
   if (here.length === 0) return 'astronaut-too-few';
   const keys = Object.keys(EXAMS) as ExamKey[];
   const key = keys[corps.tests % keys.length] as ExamKey;
@@ -258,7 +259,7 @@ export const beginExam: Change = (company) => {
   };
   corps.tested = company.day;
   corps.tests++;
-  offer(company, corps, corps.exam);
+  offer(company, corps.exam);
   return null;
 };
 
@@ -266,9 +267,9 @@ export const troubleOf = ({ key, step }: Exam): Situation =>
   EXAMS[key].steps[Math.min(2, step)] ?? EXAMS[key].steps[2];
 
 /** Each of them says what they would do. The dice for how they feel are thrown now. */
-function offer(company: Company, { crew }: Corps, exam: Exam): void {
+function offer(company: Company, exam: Exam): void {
   const situation = troubleOf(exam);
-  exam.offers = crew.filter(isReady).flatMap((one) => {
+  exam.offers = onGround(company).flatMap((one) => {
     const { calls, first, stress } = reactionOf(one, situation, () => roll(company));
     const mine = calls.find(({ call }) => call === first);
     return mine && !exam.out.includes(one.person) ? [{ person: one.person, stress, ...mine }] : [];
@@ -304,22 +305,22 @@ export function answerExam(person: string | null): Change {
     if (exam.left <= 0) exam.end = 'failed';
     else if (exam.step > 2) exam.end = exam.left < 6 ? 'close' : 'passed';
     else {
-      offer(company, corps, exam);
+      offer(company, exam);
       // All of them have tried. Then it begins again with whoever is still standing.
       if (exam.offers.length === 0) {
         exam.out = [];
-        offer(company, corps, exam);
+        offer(company, exam);
       }
     }
-    if (exam.end) finishExam(company, corps, exam);
+    if (exam.end) finishExam(company, exam);
     return null;
   };
 }
 
-function finishExam(company: Company, corps: Corps, exam: Exam): void {
+function finishExam(company: Company, exam: Exam): void {
   const passed = exam.end !== 'failed';
   exam.offers = [];
-  for (const one of corps.crew.filter(isReady)) {
+  for (const one of onGround(company)) {
     const mine = exam.said.filter(({ person }) => person === one.person);
     one.tired = share(one.tired + EXAM.tires);
     cheer(one, passed ? 0.1 : -0.08);

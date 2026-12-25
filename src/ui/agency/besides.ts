@@ -6,7 +6,7 @@ import {
   savingsForPad,
   type Step,
 } from '../../game/company/guide.ts';
-import { savingsForCentre } from '../../game/company/moonway.ts';
+import { savingsForCentre, stationHint } from '../../game/company/moonway.ts';
 import { landForSale } from '../../game/company/land.ts';
 import { moneyLasts } from '../../game/company/money.ts';
 import { hangarOf } from '../../game/company/rocket/hangar.ts';
@@ -27,7 +27,9 @@ export type Side =
   | 'pad'
   | 'works'
   | 'centre'
+  | 'home'
   | 'beside'
+  | 'station'
   | 'wait'
   | 'done'
   | 'news'
@@ -89,12 +91,14 @@ export function sidesOf(
     ['skip', now.skips ?? false],
     ['short', moneyLasts(company) !== null],
     ['late', lateJobOf(company) !== undefined],
+    ['home', stationHint(company) === 'home'],
     ['idle', now.idle ?? false],
     ['knocking', knocks(company)],
     ['pad', saves(savingsForPad(company))],
     ['works', saves(works) && !!works && !!chapterTwoText.works[works.why][works.building.kind]],
     ['centre', saves(savingsForCentre(company, LEFT))],
     ['beside', besideStep(company, step) !== null],
+    ['station', stationHint(company) !== null],
     ['wait', now.waits ?? false],
     ['done', chapterFlown(company) && lastRocket > company.day - 40],
     ['news', newsOf(company) !== undefined && step.kind !== 'sign'],
@@ -114,6 +118,7 @@ export function callsOf(company: Company): ReadonlySet<Area> {
     knocking: 'rocket',
     late: 'craft',
     sale: 'build',
+    home: 'station',
     beside: besides ? SCREENS[besides.kind] : undefined,
   };
   return new Set(

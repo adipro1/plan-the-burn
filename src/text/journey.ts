@@ -91,6 +91,7 @@ export const journeyText = {
     craft: 'To the satellites',
     rocket: 'To the rocket',
     astronauts: 'To the astronauts',
+    station: 'To the station',
     build: 'To the buildings',
     people: 'To the crew',
     research: 'To the research',

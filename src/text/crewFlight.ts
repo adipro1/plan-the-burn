@@ -185,8 +185,12 @@ const warnings: Readonly<Record<Warning, string>> = {
 };
 
 const choosing = {
-  title: { 1: 'Who goes first?', 3: 'Who goes?' } satisfies Record<Seats, string>,
+  title: { 1: 'Who goes first?', 2: 'Which two go?', 3: 'Who goes?' } satisfies Record<
+    Seats | 2,
+    string
+  >,
   seat: 'Free seat',
+  above: 'In your station',
   ready: 'Ready',
   calm: ['Very nervous', 'Nervous', 'Calm', 'Very calm'],
   ask: 'Before you say go',

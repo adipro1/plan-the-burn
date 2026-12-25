@@ -22,6 +22,7 @@ import {
 import type { RocketGoalKey, RocketJobInfo } from '../../../data/company/rockets.ts';
 import { ROCKET_FAULTS } from '../../../data/company/rockets.ts';
 import { CREW_JOBS, DUMMY_FOR, REFIT } from '../../../data/company/capsules.ts';
+import { STATION_JOBS } from '../../../data/company/orbital.ts';
 import { SEATS } from '../../../data/company/seats.ts';
 import { findMission } from '../../../data/company/missions.ts';
 import type { RocketFlight } from '../../../sim/rocketAscent.ts';
@@ -36,7 +37,8 @@ import { findDesign, massOf } from '../design.ts';
 import { addFame } from '../fame.ts';
 import { landOwn } from '../flight.ts';
 import { checkMoney, relieve } from '../money.ts';
-import { flightsStopped, isReady } from '../astronauts/crew.ts';
+import { flightsStopped } from '../astronauts/crew.ts';
+import { onGround, stationFlown, stationWants } from '../orbital/station.ts';
 import { careful, strength } from '../people.ts';
 import { checkGoals, famousRockets } from '../records.ts';
 import { knows } from '../research.ts';
@@ -218,7 +220,10 @@ export function rocketJobBoard(company: Company): RocketJobState[] {
   if (chapterOf(company) < 2) return [];
   return Object.entries(ROCKET_JOBS).flatMap(([key, info]) => {
     if ((info.chapter ?? 2) > chapterOf(company)) return [];
-    const again = jobDone(company, key);
+    const forStation = Object.hasOwn(STATION_JOBS, key);
+    if (forStation && !stationWants(company, key)) return [];
+    // The station never has enough of it.
+    const again = !forStation && jobDone(company, key);
     if (hangarOf(company).reports.length < info.flown) return [];
     if (!info.after.every((before) => jobDone(company, before))) return [];
     if (info.either.length > 0 && !info.either.some((one) => jobDone(company, one))) return [];
@@ -549,13 +554,11 @@ function flightOf(plan: RocketPlan, payload: number, goal: RocketGoalKey) {
 export function seatsToFill(company: Company): number {
   const { rocket } = hangarOf(company);
   const info = CREW_JOBS[rocket?.job ?? ''];
-  return rocket?.capsule && info && !info.dummy ? info.seats : 0;
+  return rocket?.capsule && info && !info.dummy ? (info.people ?? info.seats) : 0;
 }
 /** Whether there are enough healthy people for it, and nobody has stopped all flights. */
 export const canFillSeats = (company: Company, seats = seatsToFill(company)): boolean =>
-  seats === 0 ||
-  (flightsStopped(company) === null &&
-    (company.astronauts?.crew.filter(isReady).length ?? 0) >= seats);
+  seats === 0 || (flightsStopped(company) === null && onGround(company).length >= seats);
 
 /** Whether the capsule on the finished rocket can still be changed. */
 const isOpen = (rocket: BuiltRocket | null): rocket is BuiltRocket =>
@@ -599,7 +602,7 @@ export const boardCrew =
     const seats = seatsToFill(company);
     const stopped = seats > 0 ? flightsStopped(company) : null;
     if (stopped) return stopped;
-    const fit = company.astronauts?.crew.filter(isReady).map(({ person }) => person) ?? [];
+    const fit = onGround(company).map(({ person }) => person);
     if (new Set(people).size !== seats || people.length !== seats) return 'astronaut-seats';
     if (!people.every((one) => fit.includes(one))) return 'astronaut-seats';
     rocket.crew = [...people];
@@ -667,7 +670,7 @@ export const launchRocket = (): Change => (company) => {
             end: null,
           },
         }
-      : capsule && job !== null
+      : capsule && job !== null && !(success && Object.hasOwn(STATION_JOBS, job))
         ? {
             phase: {
               kind: 'crew' as const,
@@ -684,6 +687,7 @@ export const launchRocket = (): Change => (company) => {
             },
           }
         : success &&
+          !capsule &&
           info?.phase && { phase: planPhase(company, info, doneOf(company, job ?? '') + 1) }),
   };
   hangar.rocket = null;
@@ -705,6 +709,7 @@ export const launchRocket = (): Change => (company) => {
       ...Object.fromEntries(seats.map(({ key }) => [key, company.day])),
     };
   if (full) addFame(company, SEATS.full);
+  if (job !== null && Object.hasOwn(STATION_JOBS, job)) stationFlown(company, job, people, success);
   // With a capsule or another craft to meet, the job is not over yet.
   if (success && !report.phase) payJob(company, 1);
   if (craft) {

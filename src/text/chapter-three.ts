@@ -168,6 +168,46 @@ export const chapterThreeText = {
       client: 'The university, on tiptoe',
       text: 'A lander with a small rover inside. The better the place where it stands, the more they pay.',
     },
+    'module-living': {
+      name: 'A room to live in',
+      client: 'Your own station',
+      text: 'Three beds and a table. The rocket brings it, and it docks by itself.',
+    },
+    'module-power': {
+      name: 'Two large wings',
+      client: 'Your own station',
+      text: 'Everything up there wants power. This makes a lot of it.',
+    },
+    'module-greenhouse': {
+      name: 'A greenhouse',
+      client: 'Your own station',
+      text: 'Salad in space. It eats less money than it saves.',
+    },
+    'module-cupola': {
+      name: 'Seven windows',
+      client: 'Your own station',
+      text: 'A dome to look down from. Nobody will want to come home.',
+    },
+    'module-dock': {
+      name: 'A second port',
+      client: 'Your own station',
+      text: 'With a place for one more ship, and two more beds.',
+    },
+    'station-supplies': {
+      name: 'Food and air',
+      client: 'Your own station',
+      text: 'Over a ton of both. Somebody has asked for mustard.',
+    },
+    'station-crew': {
+      name: 'Two who stay',
+      client: 'Your own station',
+      text: 'They live and work up there until you call them home.',
+    },
+    'station-guest': {
+      name: 'A guest for the station',
+      client: 'Somebody very rich',
+      text: 'Two of your people bring the guest up and stay for the week.',
+    },
     'moon-lander-up': {
       name: 'A lander for two',
       client: 'Everybody who ever looked up',
@@ -179,6 +219,19 @@ export const chapterThreeText = {
       text: 'Three people, nine days. Two of them go all the way down.',
     },
   } as Readonly<Record<string, { name: string; client: string; text: string }>>,
+  /** What Toni says about the station above. */
+  station: {
+    grow: 'Your station has one room. It could have more, and people in it.',
+    people: 'There are beds in your station now, and nobody in them.',
+    home: 'The Moon needs three, and some of them live up there.',
+    go: 'To the station',
+    up: {
+      module: ['It is on its way to your station', 'The last metres are worth a look.'],
+      supplies: ['The groceries have arrived', 'Somebody is looking for the mustard.'],
+      crew: ['They have moved in', 'Both of them wanted the bed by the window.'],
+      guest: ['Your guest is there', 'A week above has begun.'],
+    },
+  },
   /** The price in the list of jobs, and what is in the way. */
   escapeJob: { costs: (price: string) => `No rocket needed. Costs ${price}` },
   goals: {

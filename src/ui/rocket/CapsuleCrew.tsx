@@ -2,13 +2,15 @@ import { useState } from 'react';
 import { CREW_JOBS, type Warning } from '../../data/company/capsules.ts';
 import { ROCKET_JOBS } from '../../data/company/rockets.ts';
 import type { Situation } from '../../data/company/astronauts.ts';
-import { type Astronaut, flightsStopped, isReady } from '../../game/company/astronauts/crew.ts';
+import { type Astronaut, flightsStopped } from '../../game/company/astronauts/crew.ts';
 import {
   type CapsuleDesign,
   capsuleOf,
   riskOf,
   warningsOf,
 } from '../../game/company/rocket/capsule.ts';
+import { GUEST_JOB } from '../../data/company/orbital.ts';
+import { isFree, isUp } from '../../game/company/orbital/station.ts';
 import { moonLaunchOf, moonWarnings } from '../../game/company/rocket/moonwalk.ts';
 import { speakerOf } from '../../game/company/rocket/crewFlight.ts';
 import { refusalText } from '../../text/agency.ts';
@@ -66,15 +68,24 @@ export default function CapsuleCrew({
   fixes,
 }: CapsuleCrewProps) {
   const company = useCompany();
-  const { days, seats } = CREW_JOBS[job] ?? { days: 1, seats: 1 as const };
+  const { days, ...needs } = CREW_JOBS[job] ?? { days: 1, seats: 1 as const };
+  const seats = needs.people ?? needs.seats;
   const crew = company.astronauts?.crew ?? [];
-  const [chosen, choose] = useState<readonly string[]>([]);
+  const free = (one: Astronaut) => isFree(company, one);
+  // The guest has met the two of the contract already.
+  const [chosen, choose] = useState<readonly string[]>(() =>
+    job === GUEST_JOB
+      ? (company.orbital?.visit?.crew ?? []).filter((person) =>
+          crew.some((one) => one.person === person && free(one)),
+        )
+      : [],
+  );
   const setChosen = (people: readonly string[]) => {
     choose(people);
     onChosen?.(people.length === seats ? people : null);
   };
   const stopped = flightsStopped(company);
-  const [seen, setSeen] = useState(crew.find(isReady)?.person ?? crew[0]?.person ?? '');
+  const [seen, setSeen] = useState(crew.find(free)?.person ?? crew[0]?.person ?? '');
   const [asks, setAsks] = useState(false);
   const flying = crew.filter(({ person }) => chosen.includes(person));
   const state = capsuleOf(company);
@@ -95,7 +106,7 @@ export default function CapsuleCrew({
   const pick = (person: string) => {
     setSeen(person);
     const who = crew.find((other) => other.person === person);
-    if (!who || !isReady(who)) return play('back');
+    if (!who || !free(who)) return play('back');
     const on = chosen.includes(person);
     play(on ? 'back' : 'stamp');
     if (on) setChosen(chosen.filter((other) => other !== person));
@@ -152,7 +163,7 @@ export default function CapsuleCrew({
         {crew.map((who) => {
           const { person } = who;
           const on = chosen.includes(person);
-          const ready = isReady(who);
+          const ready = free(who);
           return (
             <li key={person}>
               <button
@@ -166,11 +177,17 @@ export default function CapsuleCrew({
               >
                 <Portrait
                   person={person}
-                  mood={ready ? MOODS[calmOf(who)] : 'worried'}
+                  mood={ready || isUp(company, person) ? MOODS[calmOf(who)] : 'worried'}
                   suited={on}
                 />
                 <b>{firstName(person)}</b>
-                <small>{ready ? text.calm[calmOf(who)] : text.grounded}</small>
+                <small>
+                  {ready
+                    ? text.calm[calmOf(who)]
+                    : isUp(company, person)
+                      ? text.above
+                      : text.grounded}
+                </small>
               </button>
             </li>
           );

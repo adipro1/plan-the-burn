@@ -642,9 +642,16 @@ const LOOKS: Readonly<Record<string, Look>> = {
   },
 };
 
+/** Flights to the own station look like the ones that the player knows. */
+function likeStation(job: string): string {
+  if (job.startsWith('module-')) return 'station';
+  if (job === 'station-supplies') return 'groceries';
+  return job.startsWith('station-') ? 'week-above' : 'craft';
+}
+
 /** `small` shows only the middle of it. */
 export function JobPicture({ job, small = false }: { job: string; small?: boolean }) {
-  const { sky, art } = LOOKS[job] ?? (LOOKS['craft'] as Look);
+  const { sky, art } = LOOKS[job] ?? LOOKS[likeStation(job)] ?? (LOOKS['craft'] as Look);
   return (
     <svg
       viewBox={small ? '100 0 100 100' : '0 0 300 100'}

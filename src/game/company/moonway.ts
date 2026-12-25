@@ -1,11 +1,13 @@
 import { CREW } from '../../data/company/astronauts.ts';
 import { COMEBACK_NEEDS, LANDING_PLACES } from '../../data/company/comeback.ts';
+import { LIVE_JOB, STATION_CREW } from '../../data/company/orbital.ts';
 import { ROCKET_JOBS } from '../../data/company/rockets.ts';
 import { NOT_BUILT, TECHNOLOGIES } from '../../data/company/technologies.ts';
 import { CREW_JOBS, ESCAPE_TEST } from '../../data/company/capsules.ts';
-import { centreOf, flightsStopped, isReady } from './astronauts/crew.ts';
+import { centreOf, flightsStopped } from './astronauts/crew.ts';
 import { beginChoice, freePlaces } from './astronauts/choose.ts';
 import { testIn } from './astronauts/train.ts';
+import { onGround, stationWants } from './orbital/station.ts';
 import { chaptersOf } from './chapters.ts';
 import type { Change } from './engine.ts';
 import { canComeBack, placesIn } from './rocket/again.ts';
@@ -67,6 +69,24 @@ export const beginMoon = (): Change => (company) => {
 
 /** What there is to do with the astronauts, beside the rockets. */
 export type CrewWhy = 'letters' | 'centre' | 'train' | 'test' | 'cause' | 'more';
+const flown = (company: Company, job: string): boolean => (hangarOf(company).jobs[job] ?? 0) > 0;
+/** From the first person in space on, people can live in the own station. */
+export const hasStation = (company: Company): boolean =>
+  chapterOf(company) > 2 && flown(company, FIRST_HUMAN) && flown(company, 'docking');
+/** What Toni says about it: they are missed for the Moon, or it could grow, or be lived in. */
+export type StationHint = 'home' | 'grow' | 'people';
+export function stationHint(company: Company): StationHint | null {
+  if (!hasStation(company)) return null;
+  const { orbital } = company;
+  const free = onGround(company).length;
+  const flies = flown(company, 'moon-lander-up') && !flown(company, 'moon-crew');
+  if (flies && free < 3 && (orbital?.residents.length ?? 0) > 0) return 'home';
+  if (hangarOf(company).rocket) return null;
+  if (!orbital?.modules.length) return orbital?.next ? null : 'grow';
+  const empty = orbital.residents.length === 0 && stationWants(company, LIVE_JOB);
+  return empty && free >= STATION_CREW ? 'people' : null;
+}
+
 export type MoonStep =
   | { readonly kind: 'astronauts'; readonly why: CrewWhy }
   /** The dummy is home, and nobody knows yet whether the escape rocket of that capsule works. */
@@ -108,10 +128,8 @@ export function crewIsFit(company: Company, job: string): boolean {
   const info = CREW_JOBS[job];
   if (!info || info.dummy) return true;
   if (flightsStopped(company)) return false;
-  const fit = company.astronauts?.crew.filter(
-    (one) => isReady(one) && (one.tests > 0 || (one.weeks.simulator ?? 0) > 0),
-  );
-  return (fit?.length ?? 0) >= info.seats;
+  const fit = onGround(company).filter((one) => one.tests > 0 || (one.weeks.simulator ?? 0) > 0);
+  return fit.length >= (info.people ?? info.seats);
 }
 /** Whether somebody may be sent to this flight: with enough people, and in a capsule that was tried. */
 export function mayBeSent(company: Company, job: string): boolean {
@@ -132,7 +150,7 @@ function crewStep(company: Company, left: number): CrewWhy | null {
   const centre = centreOf(company);
   if (!centre) return company.money >= CREW.centre.cost + left ? 'centre' : null;
   if (centre.step !== 0) return null;
-  const ready = corps.crew.filter(isReady);
+  const ready = onGround(company);
   const weeks = corps.crew.map(({ weeks: all }) =>
     Object.entries(all).reduce((sum, [at, n]) => sum + (at === 'rest' ? 0 : n), 0),
   );

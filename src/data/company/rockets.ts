@@ -1,5 +1,6 @@
 import type { TestKind } from '../../game/company/state.ts';
 import { MOONWALK_JOBS } from './moonwalk.ts';
+import { STATION_JOBS } from './orbital.ts';
 import type { Chapter } from './technologies.ts';
 
 /**
@@ -821,6 +822,8 @@ export const ROCKET_JOBS: Readonly<Record<string, RocketJobInfo>> = {
   }),
   // The two flights with which people land there.
   ...MOONWALK_JOBS,
+  // What the own station asks for.
+  ...STATION_JOBS,
 };
 function job(
   info: Pick<RocketJobInfo, 'goal' | 'payload'> & Partial<RocketJobInfo>,

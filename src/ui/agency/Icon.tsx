@@ -71,6 +71,12 @@ const ICONS = {
       />
     </>
   ),
+  station: (
+    <>
+      <path d="M1 9h7v14H1zM24 9h7v14h-7z" opacity="0.45" />
+      <path d="M8 14.500h3v3H8zM21 14.500h3v3h-3zM12.500 7h7l2 3v12l-2 3h-7l-2-3V10zM14.500 2h3v4h-3zM14.500 26h3v4h-3z" />
+    </>
+  ),
   money: (
     <>
       <circle cx="16" cy="16" r="13" />

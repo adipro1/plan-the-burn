@@ -7,7 +7,6 @@ import {
   areFriends,
   buildCentre,
   centreOf,
-  isReady,
 } from '../../game/company/astronauts/crew.ts';
 import { beginExam, sendTo, testIn, weekFor } from '../../game/company/astronauts/train.ts';
 import type { Talk } from '../../game/company/astronauts/crew.ts';
@@ -20,6 +19,7 @@ import type { SceneProps } from './Astronauts.tsx';
 import { Note } from './Interview.tsx';
 import { Portrait } from './looks.tsx';
 import { RoomPicture } from './rooms.tsx';
+import { isFree, isUp } from '../../game/company/orbital/station.ts';
 import { useCarry } from './useCarry.ts';
 
 const text = astronautText.training;
@@ -72,7 +72,7 @@ export function TrainingRooms({
   const last = corps.talk.at(-1);
   const line = last && company.day - last.day < 14 ? lineOf(last) : null;
   const grabbing = (one: Astronaut) => (event: PointerEvent) => {
-    if (open && isReady(one)) grab(one.person, event);
+    if (open && isFree(company, one)) grab(one.person, event);
   };
   return (
     <section
@@ -111,7 +111,9 @@ export function TrainingRooms({
           <path d="M0 26H800V34H0Z" fill="#dfe7ef" />
         </svg>
         {STATIONS.map((station) => {
-          const inside = corps.crew.filter((one) => isReady(one) && one.station === station);
+          const inside = corps.crew.filter(
+            (one) => isFree(company, one) && one.station === station,
+          );
           return (
             <div
               key={station}
@@ -182,7 +184,7 @@ export function TrainingRooms({
             held={held === one.person}
             onGrab={grabbing(one)}
             onPick={() => {
-              if (wasCarried() || !open || !isReady(one)) return;
+              if (wasCarried() || !open || !isFree(company, one)) return;
               setHeld(held === one.person ? null : one.person);
             }}
           />
@@ -209,7 +211,7 @@ export function TrainingRooms({
           <div className="rooms-test">
             {wait > 0 && <p>{text.testIn(wait)}</p>}
             <MainButton
-              disabled={wait > 0 || !corps.crew.some(isReady)}
+              disabled={wait > 0 || !corps.crew.some((one) => isFree(company, one))}
               onClick={() => act(beginExam)}
             >
               {text.test}
@@ -251,7 +253,8 @@ function Person({
   const friend = others.find((other) => areFriends(corps, person, other.person));
   const enemy = others.find((other) => areEnemies(corps, person, other.person));
   const name = firstName(person);
-  const ready = isReady(one);
+  const above = isUp(company, person);
+  const ready = isFree(company, one);
   return (
     <li className="person" data-held={held || undefined} data-away={!ready || undefined}>
       <button
@@ -312,20 +315,25 @@ function Person({
             </dl>
           </>
         )}
-        <p className="person-state" data-bad={!ready || (!friend && !!enemy) || undefined}>
-          {!ready
-            ? one.until === null
-              ? text.grounded
-              : text.hurt(Math.ceil(one.until - company.day))
-            : friend
-              ? text.friends(firstName(friend.person))
-              : enemy
-                ? text.enemies(firstName(enemy.person))
-                : flights > 0
-                  ? text.flown(flights)
-                  : tests > 0
-                    ? text.passed(tests)
-                    : ''}
+        <p
+          className="person-state"
+          data-bad={(!ready && !above) || (!friend && !!enemy) || undefined}
+        >
+          {above
+            ? text.above
+            : !ready
+              ? one.until === null
+                ? text.grounded
+                : text.hurt(Math.ceil(one.until - company.day))
+              : friend
+                ? text.friends(firstName(friend.person))
+                : enemy
+                  ? text.enemies(firstName(enemy.person))
+                  : flights > 0
+                    ? text.flown(flights)
+                    : tests > 0
+                      ? text.passed(tests)
+                      : ''}
         </p>
       </div>
     </li>

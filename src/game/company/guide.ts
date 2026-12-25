@@ -19,7 +19,7 @@ import { firingChoice } from './rocket/firing.ts';
 import { padHolds, canFillSeats } from './rocket/agency.ts';
 import { chapterOf, hangarOf, savesForPad } from './rocket/hangar.ts';
 import { TECHNOLOGIES } from '../../data/company/technologies.ts';
-import { type MoonStep, moonStep } from './moonway.ts';
+import { type MoonStep, hasStation, moonStep } from './moonway.ts';
 import {
   couldFly,
   type FlightStep,
@@ -226,6 +226,7 @@ export type Area =
   | 'craft'
   | 'rocket'
   | 'astronauts'
+  | 'station'
   | 'build'
   | 'people'
   | 'research'
@@ -244,6 +245,7 @@ export function areasOf(company: Company): Area[] {
   // The workshop for rockets has a use as soon as there is a pad, or builders at one.
   if (chapterOf(company) > 1 && !savesForPad(company)) areas.splice(2, 0, 'rocket');
   if (company.astronauts) areas.splice(areas.indexOf('rocket') + 1, 0, 'astronauts');
+  if (hasStation(company)) areas.splice(areas.indexOf('astronauts') + 1, 0, 'station');
   // First the second job, then the things that nobody needs.
   if (flights > 1) areas.push('extras', 'wall');
   return areas;

@@ -101,6 +101,33 @@ export const SUPPLY_JOBS: Readonly<Record<string, RocketJobInfo>> = {
   },
 };
 
+/** Two who stay, and two who show somebody the way. Their ships find the station by themselves. */
+export const LIVE_JOB = 'station-crew';
+export const GUEST_JOB = 'station-guest';
+const ship = (after: string): RocketJobInfo => ({
+  goal: 'low',
+  height: 0,
+  payload: 2600,
+  pay: 0,
+  again: 0,
+  gear: { price: 4.6, days: 30 },
+  flown: 0,
+  after: [after],
+  either: [],
+  needs: ['rocket-engine', 'rocket-stages', 'precise-burns', 'radiators'],
+  flights: 1,
+  phase: 'crew',
+  chapter: 3,
+});
+export const STATION_JOBS: Readonly<Record<string, RocketJobInfo>> = {
+  ...MODULE_JOBS,
+  ...SUPPLY_JOBS,
+  [LIVE_JOB]: ship(moduleJob('living')),
+  [GUEST_JOB]: ship(moduleJob('living')),
+};
+/** People on each of these flights. The third seat is for food, or for the guest. */
+export const STATION_CREW = 2;
+
 /** What can happen up there every few weeks. */
 export type EventKey =
   | 'hiss'

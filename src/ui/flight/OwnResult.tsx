@@ -1,6 +1,7 @@
 import { chapterThreeText } from '../../text/chapter-three.ts';
 import { type CSSProperties, Suspense, lazy, useEffect, useMemo } from 'react';
 import { LAST_JOB, ROCKET_JOBS, SPACE } from '../../data/company/rockets.ts';
+import { GUEST_JOB, LIVE_JOB, SUPPLY_JOB } from '../../data/company/orbital.ts';
 import { flightOfReport } from '../../game/company/rocket/agency.ts';
 import { FIRST_HUMAN } from '../../game/company/moonway.ts';
 import { learnedInFlight } from '../../game/company/rocket/faults.ts';
@@ -15,7 +16,7 @@ import type { LandStage } from '../../render/land/LandStage.ts';
 import { ownFilm } from '../../render/land/own/schedule.ts';
 import { EARTH } from '../../data/bodies.ts';
 import { closeOwnResult } from '../../state/ownFlight.ts';
-import { useAgency } from '../../state/agencyStore.ts';
+import { open, useAgency } from '../../state/agencyStore.ts';
 import { firstName } from '../../text/astronauts.ts';
 import { crewText } from '../../text/crewFlight.ts';
 import { rocketText } from '../../text/rocket.ts';
@@ -35,7 +36,7 @@ import { FreshPatches } from './FreshPatches.tsx';
 import { FiringResult } from './OwnFiring.tsx';
 import { SmallEarth } from '../land/SmallEarth.tsx';
 import { enlarged } from '../land/scale.ts';
-import { MainButton } from '../MainButton.tsx';
+import { MainButton, SideButton } from '../MainButton.tsx';
 
 const MoonwalkResult = lazy(() => import('./MoonwalkResult.tsx'));
 
@@ -368,12 +369,14 @@ export function OwnResult({
   // The first person who has been up there and is back. It never happens a second time.
   const [pioneer] = crew?.people ?? [];
   const ever = report.job === FIRST_HUMAN && report.success && hangar?.jobs[FIRST_HUMAN] === 1;
+  // Whatever was for the own station is there now, and can be looked at.
+  const above = report.success ? stationUp(report.job) : null;
   const title =
     ever && pioneer
       ? crewText.firstEver(firstName(pioneer.person))
       : first
         ? text.title.first
-        : (words?.[0] ?? verdict.title);
+        : (words?.[0] ?? above?.[0] ?? verdict.title);
   const goal = goalAhead(report, hangar?.highest ?? 0);
   // Only what the rules have really counted.
   const safer = [...new Set(report.plan.stages.map(({ engine }) => engine))].find((engine) =>
@@ -442,6 +445,7 @@ export function OwnResult({
           </p>
         )}
         <FreshPatches report={report} />
+        {above && <p className="own-free">{above[1]}</p>}
         {cause && (
           <div className="own-cause">
             <p>{text.problems[cause.problem]}</p>
@@ -460,10 +464,36 @@ export function OwnResult({
         )}
       </div>
       <div className="outcome-buttons">
-        <MainButton onClick={leave}>{text.home}</MainButton>
+        {above ? (
+          <>
+            <SideButton onClick={leave}>{text.home}</SideButton>
+            <MainButton
+              onClick={() =>
+                stage.home(() => {
+                  closeOwnResult();
+                  forgetCrew();
+                  open('station');
+                })
+              }
+            >
+              {chapterThreeText.station.go}
+            </MainButton>
+          </>
+        ) : (
+          <MainButton onClick={leave}>{text.home}</MainButton>
+        )}
       </div>
     </dialog>
   );
+}
+
+/** What came of a good flight to the own station. */
+function stationUp(job: string | null): readonly [string, string] | null {
+  const { up } = chapterThreeText.station;
+  if (job?.startsWith('module-')) return up.module;
+  if (job === SUPPLY_JOB) return up.supplies;
+  if (job === LIVE_JOB) return up.crew;
+  return job === GUEST_JOB ? up.guest : null;
 }
 
 /** The card as soon as the film is over, or again after loading a game that was left with it. */

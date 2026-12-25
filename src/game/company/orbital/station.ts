@@ -6,10 +6,16 @@ import {
   type EventKey,
   GUESTS,
   GUEST_INFOS,
+  GUEST_JOB,
+  LIVE_JOB,
+  MODULES,
   MODULE_INFOS,
   type ModuleKey,
   STATION,
+  STATION_CREW,
+  SUPPLY_JOB,
   VISIT,
+  moduleJob,
 } from '../../../data/company/orbital.ts';
 import {
   type Astronaut,
@@ -29,6 +35,7 @@ import type { Change, Handlers, Refusal } from '../engine.ts';
 import { addFame } from '../fame.ts';
 import type { Company } from '../state.ts';
 import { type WalkChoice, endWalk, flyWalk, planWalk } from './spacewalk.ts';
+import { guestArrives, guestTurnsBack } from './tourists.ts';
 import type { Orbital, Resident, StationEvent } from './state.ts';
 
 /**
@@ -79,9 +86,48 @@ export function isUp({ orbital }: Company, person: string): boolean {
       visit.crew.includes(person))
   );
 }
+/** Healthy, and here. */
+export const isFree = (company: Company, one: Astronaut): boolean =>
+  isReady(one) && !isUp(company, one.person);
 /** Who could go up. */
 export const onGround = (company: Company): Astronaut[] =>
-  corpsOf(company).crew.filter((one) => isReady(one) && !isUp(company, one.person));
+  (company.astronauts?.crew ?? []).filter((one) => isFree(company, one));
+
+/** Whether the station asks for this flight now. Its jobs come from its own screen, not from a client. */
+export function stationWants(company: Company, job: string): boolean {
+  const { orbital } = company;
+  if (!orbital) return false;
+  if (job === SUPPLY_JOB) return Math.min(orbital.food, orbital.air) < roomOf(orbital) - 50;
+  if (job === GUEST_JOB) return orbital.visit?.stage === 'signed';
+  if (job === LIVE_JOB) {
+    const taken = orbital.residents.length + (orbital.visit ? STATION_CREW + 1 : 0);
+    return bedsOf(orbital) >= taken + STATION_CREW;
+  }
+  return orbital.next !== null && job === moduleJob(orbital.next);
+}
+/** A rocket with something for the station is up, or has not got there. */
+export function stationFlown(
+  company: Company,
+  job: string,
+  people: readonly string[],
+  there: boolean,
+): void {
+  const { visit } = orbitalOf(company);
+  if (job === GUEST_JOB) {
+    // Whoever really sits beside the guest looks after them.
+    const [a, b] = people;
+    if (visit && a !== undefined && b !== undefined)
+      orbitalOf(company).visit = { ...visit, crew: [a, b] };
+    if (there) guestArrives(company);
+    else guestTurnsBack(company);
+    return;
+  }
+  if (!there) return;
+  if (job === SUPPLY_JOB) return supply(company);
+  if (job === LIVE_JOB) return moveIn(company, people);
+  const key = MODULES.find((one) => moduleJob(one) === job);
+  if (key) dockModule(company, key);
+}
 
 const sum = (modules: readonly ModuleKey[], what: 'beds' | 'holds' | 'mood'): number =>
   modules.reduce((all, key) => all + (MODULE_INFOS[key][what] ?? 0), 0);
@@ -229,7 +275,10 @@ export function moveIn(company: Company, people: readonly string[]): void {
     if (orbital.residents.some((one) => one.person === person)) continue;
     orbital.residents.push({ person, since: company.day });
     const one = personOf(company, person);
-    if (one) cheer(one, 0.15);
+    if (!one) continue;
+    cheer(one, 0.15);
+    // Nobody has a place in the training centre from up there.
+    one.station = 'rest';
   }
   orbital.food = Math.min(roomOf(orbital), orbital.food + 30 * people.length);
 }

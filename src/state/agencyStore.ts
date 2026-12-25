@@ -53,6 +53,8 @@ export type Screen =
   | 'craft'
   | 'rocket'
   | 'astronauts'
+  /** The own station above. */
+  | 'station'
   /** Who sits in the rocket on the pad. */
   | 'crew'
   /** The first pages of the next chapter. */

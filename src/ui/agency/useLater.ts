@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from 'react';
 import { centreOf } from '../../game/company/astronauts/crew.ts';
 import { chapterOf, hangarOf } from '../../game/company/rocket/hangar.ts';
+import { isUp } from '../../game/company/orbital/station.ts';
 import type { Company } from '../../game/company/state.ts';
 import type { LandStage } from '../../render/land/LandStage.ts';
 import type { LaterView } from '../../render/land/Later.ts';
@@ -11,7 +12,9 @@ function seenOf(company: Company): LaterView | null {
   const { astronauts: corps } = company;
   const field = hangarOf(company).places?.field;
   const trains = (station: string) =>
-    !!corps?.crew.some((one) => one.status === 'ready' && one.station === station);
+    !!corps?.crew.some(
+      (one) => one.status === 'ready' && one.station === station && !isUp(company, one.person),
+    );
   return {
     centre: centreOf(company)?.step ?? null,
     spinning: trains('centrifuge'),

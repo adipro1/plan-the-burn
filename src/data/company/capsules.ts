@@ -121,6 +121,8 @@ export const DANGER = {
 export interface CrewJob {
   readonly days: number;
   readonly seats: Seats;
+  /** People on board, if one of the seats is for something else. */
+  readonly people?: 2;
   /** Nobody sits in it but the dummy. */
   readonly dummy?: true;
 }
@@ -131,6 +133,9 @@ export const CREW_JOBS: Readonly<Record<string, CrewJob>> = {
   'week-above': { days: 7, seats: 3 },
   // There, a day and a half on the ground, and back.
   'moon-crew': { days: 9, seats: 3 },
+  // They are there after a day.
+  'station-crew': { days: 2, seats: 3, people: 2 },
+  'station-guest': { days: 2, seats: 3, people: 2 },
 };
 /** M for changing the capsule on a rocket that is finished already. The crane has to come. */
 export const REFIT = 0.5;
@@ -138,6 +143,8 @@ export const REFIT = 0.5;
 export const DUMMY_FOR: Readonly<Record<string, string>> = {
   'first-human': 'dummy-first',
   'week-above': 'dummy-three',
+  'station-crew': 'dummy-three',
+  'station-guest': 'dummy-three',
 };
 /** Tried from the pad in one afternoon, without a rocket. The first time with each capsule somebody pays, M. */
 export const ESCAPE_TEST = { key: 'escape-test', cost: 1.2, pay: 2 } as const;

@@ -3,7 +3,7 @@ import { HEADLAND } from '../../data/company/buildings.ts';
 import { HOME } from '../../data/land.ts';
 import { areasOf, besideStep, lessonOf, nextStep, type Step } from '../../game/company/guide.ts';
 import { centreOf } from '../../game/company/astronauts/crew.ts';
-import { asksNow } from '../../game/company/moonway.ts';
+import { asksNow, stationHint } from '../../game/company/moonway.ts';
 import { chapterOf } from '../../game/company/rocket/hangar.ts';
 import { greatFlight } from '../../game/company/way.ts';
 import { chapterThreeText } from '../../text/chapter-three.ts';
@@ -105,6 +105,7 @@ const ChapterOpening = lazy(() =>
 const LettersOpening = lazy(() =>
   import('./LettersOpening.tsx').then((all) => ({ default: all.LettersOpening })),
 );
+const OwnStation = lazy(() => import('../orbital/Place.tsx'));
 const Astronauts = lazy(() => import('../astronauts/Screen.tsx'));
 const Loss = lazy(() => import('../astronauts/Loss.tsx'));
 const Boarding = lazy(() => import('../rocket/Boarding.tsx'));
@@ -143,6 +144,7 @@ export function AgencyApp() {
       made.dispose();
     };
   }, []);
+  const above = useAgency((s) => s.screen === 'station');
   const party = useParty();
   const page = useRef<HTMLElement>(null);
   useEffect(() => (page.current ? answerClicks(page.current) : undefined), []);
@@ -177,6 +179,7 @@ export function AgencyApp() {
       s.screen === 'rocket' ||
       s.screen === 'astronauts' ||
       s.screen === 'crew' ||
+      s.screen === 'station' ||
       s.screen === 'chapter',
   );
   const placing = useAgency((s) => s.placing);
@@ -233,7 +236,12 @@ export function AgencyApp() {
               <EscapeTried stage={stage} />
             </Suspense>
           )}
-          {mode === 'land' && !later && !tried && (
+          {above && (
+            <Suspense>
+              <OwnStation stage={stage} />
+            </Suspense>
+          )}
+          {mode === 'land' && !later && !tried && !above && (
             <Land stage={stage} company={company} party={party} />
           )}
           <JourneyMoments />
@@ -540,7 +548,7 @@ function useAstronauts(company: Company, busy: boolean): boolean {
   const [, setReady] = useState(false);
   useEffect(() => {
     // Whatever was said before the words were there is said again with them.
-    if (begun) import('../astronauts/words.ts').then(() => setReady(true)).catch(console.error);
+    if (begun) import('../orbital/words.ts').then(() => setReady(true)).catch(console.error);
   }, [begun]);
   const asked = asksNow(company);
   const elsewhere = useAgency((s) => s.screen !== 'astronauts');
@@ -605,6 +613,7 @@ function Screens({ screen, stage }: { screen: Screen; stage: LandStage }) {
     case 'rocket':
     case 'astronauts':
     case 'crew':
+    case 'station':
     case 'chapter':
       return null;
   }
@@ -878,6 +887,9 @@ function SideLine({
       return <CentreSavings />;
     case 'beside':
       return beside && <Beside step={beside} />;
+    case 'home':
+    case 'station':
+      return <StationLine company={company} />;
     case 'done':
       return (
         <p className="mt-3 text-muted">
@@ -889,6 +901,21 @@ function SideLine({
     case 'sale':
       return <SaleNews />;
   }
+}
+
+/** What the own station could need, once there are people who can fly. */
+function StationLine({ company }: { company: Company }) {
+  const hint = stationHint(company);
+  return (
+    hint && (
+      <p className="mt-3 border-t border-line pt-3 text-sm">
+        <span className="text-muted">{chapterThreeText.station[hint]} </span>
+        <button type="button" className="text-sky underline" onClick={() => open('station')}>
+          {chapterThreeText.station.go}
+        </button>
+      </p>
+    )
+  );
 }
 
 /** A satellite that waits as well, while Toni speaks of the rocket. */
