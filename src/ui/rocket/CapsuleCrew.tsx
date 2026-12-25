@@ -1,0 +1,165 @@
+import { useState } from 'react';
+import { CREW_JOBS } from '../../data/company/capsules.ts';
+import type { Situation } from '../../data/company/astronauts.ts';
+import { type Astronaut, isReady } from '../../game/company/astronauts/crew.ts';
+import { capsuleOf, riskOf, warningsOf } from '../../game/company/rocket/capsule.ts';
+import { speakerOf } from '../../game/company/rocket/crewFlight.ts';
+import { astronautText, astronauts, firstName } from '../../text/astronauts.ts';
+import { crewText, flyers } from '../../text/crewFlight.ts';
+import { Face } from '../agency/Face.tsx';
+import { play } from '../agency/effects.ts';
+import { useCompany } from '../agency/parts.tsx';
+import { Portrait } from '../astronauts/looks.tsx';
+import { MainButton, SideButton } from '../MainButton.tsx';
+import './capsule.css';
+
+const text = crewText.choosing;
+
+/** 0 to 3: how steady somebody is on such a morning. */
+const calmOf = ({ skills, tired, tests }: Astronaut): 0 | 1 | 2 | 3 => {
+  const steady = skills.nerve + (tests > 0 ? 1 : 0) - tired * 3;
+  return steady < 3 ? 0 : steady < 5 ? 1 : steady < 7.5 ? 2 : 3;
+};
+const MOODS = ['worried', 'worried', 'calm', 'happy'] as const;
+/** What somebody has handled in the simulator, the most often first. */
+const drilledOf = ({ drilled }: Astronaut): string[] =>
+  Object.entries(drilled)
+    .filter(([, times]) => times > 0)
+    .toSorted(([, a], [, b]) => b - a)
+    .slice(0, 3)
+    .map(([what]) => astronautText.short[what as Situation]);
+
+export interface CapsuleCrewProps {
+  /** Key of the job, which says how many go and for how long. */
+  readonly job: string;
+  /** These go, and the player has heard every warning. */
+  readonly onGo: (people: readonly string[]) => void;
+  readonly onBack: () => void;
+}
+
+/** Who flies: their faces, why each of them wants to go, and how they really are. */
+export default function CapsuleCrew({ job, onGo, onBack }: CapsuleCrewProps) {
+  const company = useCompany();
+  const { days, seats } = CREW_JOBS[job] ?? { days: 1, seats: 1 as const };
+  const crew = company.astronauts?.crew ?? [];
+  const [chosen, setChosen] = useState<readonly string[]>([]);
+  const [seen, setSeen] = useState(crew.find(isReady)?.person ?? crew[0]?.person ?? '');
+  const [asks, setAsks] = useState(false);
+  const flying = crew.filter(({ person }) => chosen.includes(person));
+  const warnings = warningsOf(riskOf(capsuleOf(company), days), flying);
+  const one = crew.find(({ person }) => person === seen);
+  const words = flyers[seen];
+  const pick = (person: string) => {
+    setSeen(person);
+    const who = crew.find((other) => other.person === person);
+    if (!who || !isReady(who)) return play('back');
+    const on = chosen.includes(person);
+    play(on ? 'back' : 'stamp');
+    if (on) setChosen(chosen.filter((other) => other !== person));
+    // With one seat the next one simply takes it.
+    else if (seats === 1) setChosen([person]);
+    else if (chosen.length < seats) setChosen([...chosen, person]);
+  };
+  const speaker = speakerOf(flying);
+
+  if (asks)
+    return (
+      <section className="crew-warns land-sheet pops" role="alertdialog" aria-label={text.ask}>
+        <header>
+          <span className="heard-face">
+            {speaker ? (
+              <Portrait person={speaker} mood="worried" suited />
+            ) : (
+              <Face portrait="toni" mood="worried" />
+            )}
+          </span>
+          <div>
+            <p className="text-sm font-semibold text-sky">
+              {speaker ? firstName(speaker) : crewText.warner}
+            </p>
+            <h1 className="text-2xl">{text.ask}</h1>
+          </div>
+        </header>
+        <ul>
+          {warnings.map((key, i) => (
+            <li key={key} style={{ animationDelay: `${String(0.15 + i * 0.35)}s` }}>
+              {crewText.warnings[key]}
+            </li>
+          ))}
+        </ul>
+        <footer>
+          <SideButton onClick={() => onGo(chosen)}>{text.still}</SideButton>
+          <MainButton onClick={onBack}>{text.back}</MainButton>
+        </footer>
+      </section>
+    );
+  const drilled = one ? drilledOf(one) : [];
+  return (
+    <section className="crew-choose" aria-label={text.title[seats]}>
+      <h1>{text.title[seats]}</h1>
+      <ul className="crew-faces" data-many={crew.length > 5}>
+        {crew.map((who) => {
+          const { person } = who;
+          const on = chosen.includes(person);
+          const ready = isReady(who);
+          return (
+            <li key={person}>
+              <button
+                type="button"
+                className="land-sheet crew-face"
+                aria-pressed={on}
+                data-seen={seen === person}
+                data-away={!ready}
+                data-silent
+                onClick={() => pick(person)}
+              >
+                <Portrait
+                  person={person}
+                  mood={ready ? MOODS[calmOf(who)] : 'worried'}
+                  suited={on}
+                />
+                <b>{firstName(person)}</b>
+                <small>{ready ? text.calm[calmOf(who)] : text.grounded}</small>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {one && words && (
+        <article key={seen} className="land-sheet crew-about">
+          <p className="crew-wish">{words.wish}</p>
+          <dl>
+            <div>
+              <dt>{text.takes}</dt>
+              <dd>{words.takes}</dd>
+            </div>
+            <div>
+              <dt>{astronauts[seen]?.job}</dt>
+              <dd>
+                {drilled.length > 0
+                  ? text.practised(drilled.join(', '))
+                  : one.tests > 0
+                    ? text.ready
+                    : text.never}
+                {one.tired > 0.6 && `. ${astronauts[seen]?.tired ?? ''}`}
+              </dd>
+            </div>
+          </dl>
+        </article>
+      )}
+      <footer className="crew-foot">
+        <SideButton onClick={onBack}>{text.back}</SideButton>
+        <MainButton
+          disabled={chosen.length !== seats}
+          onClick={() => {
+            if (warnings.length === 0) return onGo(chosen);
+            play('alarm');
+            setAsks(true);
+          }}
+        >
+          {text.go}
+        </MainButton>
+      </footer>
+    </section>
+  );
+}

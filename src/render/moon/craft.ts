@@ -1,6 +1,6 @@
 import { Group, Matrix4, Mesh, type MeshStandardMaterial, type Object3D } from 'three';
 import { DecalShape, drawDecals } from '../rocket/decals.ts';
-import { type Livery, looksOf } from '../rocket/looks.ts';
+import { type Livery, type Look, type LookName, looksOf } from '../rocket/looks.ts';
 import { shadeOf } from '../rocket/shade.ts';
 import { type Corner, Shape, type Spot } from '../rocket/Shape.ts';
 import { decalSurface } from '../rocket/surface.ts';
@@ -51,13 +51,20 @@ export class Yard {
   readonly livery: Livery;
   readonly #surface: MeshStandardMaterial;
   readonly #letters: MeshStandardMaterial;
-  constructor(surface: MeshStandardMaterial, livery: Livery) {
+  readonly #looks: Record<LookName, Look>;
+  /** `other` takes the place of some materials, as for a suit of another colour. */
+  constructor(
+    surface: MeshStandardMaterial,
+    livery: Livery,
+    other: Partial<Record<LookName, Look>> = {},
+  ) {
     this.livery = livery;
+    this.#looks = { ...looksOf(livery), ...other };
     this.#surface = surface;
     this.#letters = decalSurface(drawDecals(livery).picture);
   }
   make(add: (s: Shape, d: DecalShape) => void, fine = 0.012, quality = 1): Group {
-    const [shape, decals] = [new Shape(looksOf(this.livery), quality), new DecalShape()];
+    const [shape, decals] = [new Shape(this.#looks, quality), new DecalShape()];
     add(shape, decals);
     const group = new Group();
     const hull = new Mesh(

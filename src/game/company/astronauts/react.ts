@@ -130,7 +130,7 @@ export interface Risk {
  */
 export function fateOf(
   { danger, warned, escape, spare }: Risk,
-  one: Astronaut,
+  one: { readonly skills: Pick<Astronaut['skills'], 'nerve'> },
   mortal: boolean,
   dice: Dice,
 ): Fate {

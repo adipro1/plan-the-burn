@@ -26,6 +26,8 @@ export interface Astronaut {
   hold(share: number, high: number): void;
   /** Lifts one hand to the visor. */
   salute(share: number): void;
+  /** Waves with the whole arm. */
+  wave(share: number, time: number): void;
 }
 
 const HIP = 0.98;
@@ -52,7 +54,16 @@ const sleeve = (long: number, top: number, low: number): Corner[] => [
   [0, top * 0.75],
 ];
 
-export function buildAstronaut(yard: Yard, commander: boolean): Astronaut {
+/**
+ * `suit` is the thick one for the Moon with its life on the back, or the light one for the way up
+ * and down, with a dark window in the helmet.
+ */
+export function buildAstronaut(
+  yard: Yard,
+  commander: boolean,
+  suit: 'moon' | 'launch' = 'moon',
+): Astronaut {
+  const heavy = suit === 'moon';
   const object = new Group();
   const hips = new Group();
   hips.position.y = HIP;
@@ -120,6 +131,23 @@ export function buildAstronaut(yard: Yard, commander: boolean): Astronaut {
           ],
           { sides: 32 },
         );
+        if (!heavy) {
+          // Belts, a badge, and the tube that will bring air in the seat.
+          for (const z of [-1, 1])
+            s.pipe(
+              'rubber',
+              [
+                [0.14, 0.47, z * 0.12],
+                [0.188, 0.32, z * 0.12],
+                [0.165, 0.1, z * 0.13],
+              ],
+              0.016,
+              { sides: 8 },
+            );
+          s.box('white', [0.194, 0.34, 0.055], [0.012, 0.055, 0.075], 0.003);
+          s.bar('dull', [0.17, 0.22, -0.06], [0.205, 0.22, -0.06], 0.026, 16, 0.004);
+          return;
+        }
         // The box on the chest with its switches, and hoses from there to the back.
         s.box('white', [0.2, 0.3, 0], [0.1, 0.16, 0.25], 0.02);
         s.box('dark', [0.252, 0.325, 0], [0.006, 0.05, 0.17], 0.002);
@@ -173,7 +201,7 @@ export function buildAstronaut(yard: Yard, commander: boolean): Astronaut {
         s.at(0.036, 0.15, 0, () => {
           s.put(new Matrix4().makeRotationZ(-Math.PI / 2), () => {
             s.lathe(
-              'gold',
+              heavy ? 'gold' : 'glass',
               [
                 [0.133, 0.02],
                 [0.128, 0.07],
@@ -233,7 +261,7 @@ export function buildAstronaut(yard: Yard, commander: boolean): Astronaut {
   const sides = ([-1, 1] as const).map((side) => {
     const thigh = limb(hips, 0, -0.06, side * 0.115, (s) => {
       s.lathe('lining', sleeve(THIGH, 0.115, 0.092), { sides: 28, soft: true });
-      s.box('white', [0.095, -0.21, 0], [0.04, 0.17, 0.12], 0.014);
+      s.box(heavy ? 'white' : 'lining', [0.095, -0.21, 0], [0.04, 0.17, 0.12], 0.014);
       if (commander)
         s.lathe(
           'accent',
@@ -270,8 +298,8 @@ export function buildAstronaut(yard: Yard, commander: boolean): Astronaut {
         ],
         { sides: 26 },
       );
-      s.box('white', [0.045, -0.02, 0], [0.27, 0.09, 0.15], 0.04);
-      s.box('blue', [0.05, -0.067, 0], [0.31, 0.035, 0.168], 0.012);
+      s.box(heavy ? 'white' : 'dark', [0.045, -0.02, 0], [0.27, 0.09, 0.15], 0.04);
+      s.box(heavy ? 'blue' : 'rubber', [0.05, -0.067, 0], [0.31, 0.035, 0.168], 0.012);
       for (let i = 0; i < 7; i++)
         s.box('dark', [-0.075 + i * 0.042, -0.085, 0], [0.016, 0.012, 0.15], 0.002);
     });
@@ -423,6 +451,15 @@ export function buildAstronaut(yard: Yard, commander: boolean): Astronaut {
       arm.rotation.z += (0.75 - arm.rotation.z) * share;
       fore.rotation.z += (2.25 - fore.rotation.z) * share;
       fore.rotation.x += (0.55 - fore.rotation.x) * share;
+    },
+    wave(share, time) {
+      const right = sides[1];
+      if (!right) return;
+      const { arm, fore } = right;
+      arm.rotation.x += (-2.35 - arm.rotation.x) * share;
+      arm.rotation.z += (0.12 - arm.rotation.z) * share;
+      fore.rotation.z += (0.25 - fore.rotation.z) * share;
+      fore.rotation.x += (-0.25 + 0.42 * Math.sin(time * 6.2) - fore.rotation.x) * share;
     },
   };
 }

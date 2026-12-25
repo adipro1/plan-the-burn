@@ -39,6 +39,7 @@ import { Chute } from './Chute.ts';
 import { BURST, type Emit, type Vents, vent } from './Vapour.ts';
 import type { OwnPad } from './OwnPad.ts';
 import { type Part, type Partings, letGo, partingsOf, partsOf } from './Apart.ts';
+import { climbFilm } from './crew/schedule.ts';
 import { failuresOf, filmOf } from './orbitPlan.ts';
 import { type OwnFilm, type OwnMoment, momentAt, skipTo, stateOf, touchesAt } from './schedule.ts';
 
@@ -220,14 +221,21 @@ export class Film {
     const flight = flightOfReport(report);
     const goal = goalOf(report.goal);
     this.#heading = goal.polar === true ? -Math.PI / 2 : 0;
-    const film = filmOf(flight, goal, this.#dawn(flight));
+    const whole = filmOf(flight, goal, this.#dawn(flight));
+    const film = report.capsule ? climbFilm(whole) : whole;
     this.#flight = flight;
     this.film = film;
     this.#goal = goal;
     this.#apart = goal.kind === 'orbit' ? partingsOf(flight, film.release) : null;
     const pad = this.#pad;
     pad.filming = false;
-    pad.showRocket({ plan: report.plan, livery, stage: 'pad', share: 1 });
+    pad.showRocket({
+      plan: report.plan,
+      livery,
+      stage: 'pad',
+      share: 1,
+      ...(report.capsule && { capsule: report.capsule }),
+    });
     pad.filming = true;
     const rocket = pad.build(report.plan, livery);
     this.#rocket = rocket;
@@ -330,6 +338,14 @@ export class Film {
     this.#capsule = null;
     const stand = rocket.pieces.get('load')?.group;
     if (!stand) return;
+    const { crewTop } = this.#pad;
+    if (crewTop) {
+      // People sit up there, and nothing covers them.
+      this.#cargoLong = crewTop.high * 0.62;
+      crewTop.set(-1, 0, 0);
+      stand.traverse((part) => part.layers.enable(MOVING_LAYER));
+      return;
+    }
     // One job wants its payload back, so a capsule flies there.
     // It is the same one that the player sees from close by on its way home.
     this.#capsule = report.job === HOMEWARD ? buildCraft(this.#pad.surface, livery) : null;
@@ -766,6 +782,8 @@ export class Film {
   #carry({ beat, share, t }: OwnMoment): void {
     const cargo = this.#cargo;
     const apart = this.#apart;
+    const wing = beat.key === 'sunrise' ? 1 : beat.key === 'round' ? smooth(0.1, 0.55, share) : 0;
+    if (apart) this.#pad.crewTop?.set(t - apart.shell, this.#floats(t), wing);
     if (!apart || !cargo.parent) return;
     cargo.visible = t > Math.min(apart.shell, apart.stiff) - 0.2;
     const since = Math.max(0, t - apart.release);

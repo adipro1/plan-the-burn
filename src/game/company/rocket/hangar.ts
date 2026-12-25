@@ -11,6 +11,7 @@ import type {
   UsedStage,
 } from './comeback.ts';
 import type { RocketPlan, StagePlan } from './design.ts';
+import type { CapsuleDesign } from './capsule.ts';
 import type { HomeChoice, HomeEnd, HomePlan } from './home.ts';
 import type { MeetChoice, MeetEnd, MeetPlan } from './meet.ts';
 import type { MoonChoice, MoonEnd, MoonPlan, MoonSite, MoonStory } from './moon.ts';
@@ -110,6 +111,8 @@ export interface RocketReport {
   readonly refund?: number;
   /** No room was left: a small triumph. */
   readonly full?: true;
+  /** The crew capsule on its top, in the place of a nose. */
+  readonly capsule?: CapsuleDesign;
   /** What the player does after the climb. Until its `end` is known, the job is not over. */
   readonly phase?: RocketPhase;
   /** The way back of its first stage. It is over before anything of `phase` begins. */
