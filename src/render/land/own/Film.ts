@@ -20,6 +20,7 @@ import type { RocketFlight, RocketGoal } from '../../../sim/rocketAscent.ts';
 import { createRandom } from '../../../sim/rng.ts';
 import { NOSES } from '../../../data/company/rockets.ts';
 import { join } from './join.ts';
+import { Whole } from './Whole.ts';
 import { FOLDED, type HomeCraftModel, buildCraft } from './home/Craft.ts';
 import { type SatelliteKit, openWings } from '../../craft/Satellite.ts';
 import type { RocketModel } from '../../rocket/buildRocket.ts';
@@ -133,6 +134,7 @@ export class Film {
   #lows: number[] = [];
   /** The upper rims of the stages, m. */
   #joints: number[] = [];
+  #whole: Whole | null = null;
   /** Which way it flies, seen from above: 0 to the east, a quarter turn to the south. */
   #heading = 0;
   #vents: Vents | null = null;
@@ -247,6 +249,8 @@ export class Film {
     this.#chute.paint(livery.accent);
     this.#small = Math.min(1, Math.max(0.24, (long / BIG) * 2.4));
     this.#faults = faultsOf(flight);
+    this.#whole?.dispose();
+    this.#whole = new Whole(rocket);
     this.#light(rocket);
     this.#parts = partsOf(rocket);
     this.#measure(rocket);
@@ -394,6 +398,8 @@ export class Film {
     this.#rocket?.explode(0);
     for (const { piece, turn } of this.#parts) piece.group.quaternion.copy(turn);
     this.#launch.planet.heading = 0;
+    this.#whole?.dispose();
+    this.#whole = null;
     this.#rocket?.traverse((part) => (part.visible = true));
     outdoor.fireColor.value.setRGB(0, 0, 0);
     this.#front.environment = null;
@@ -682,6 +688,7 @@ export class Film {
     this.#body.position.copy(seen.at);
     this.#body.rotation.set(0, 0, down ? 0 : -seen.lean);
     this.#dress(moment, state, down, lost);
+    this.#whole?.update();
     seen.power = this.#burn(moment, state, time, lost, front);
     this.#lose(gl, lost, camera, space);
     this.#pad.arm = smooth(-1.1, 0.5, t);
