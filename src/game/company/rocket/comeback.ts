@@ -1,6 +1,5 @@
 import {
   COMEBACK_FAULTS,
-  COMEBACK_KITS,
   type ComebackFault,
   LANDING_PLACES,
   LEGS,

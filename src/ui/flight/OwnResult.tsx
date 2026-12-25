@@ -3,6 +3,7 @@ import { ROCKET_JOBS, SPACE } from '../../data/company/rockets.ts';
 import { flightOfReport } from '../../game/company/rocket/agency.ts';
 import { learnedInFlight } from '../../game/company/rocket/faults.ts';
 import { LOST, hangarOf, type RocketReport } from '../../game/company/rocket/hangar.ts';
+import type { ComebackEnd } from '../../game/company/rocket/comeback.ts';
 import type { HomeEnd } from '../../game/company/rocket/home.ts';
 import { goalOf } from '../../game/company/rocket/design.ts';
 import { adviceFor } from '../../game/company/rocket/preview.ts';
@@ -14,6 +15,8 @@ import { closeOwnResult } from '../../state/ownFlight.ts';
 import { useAgency } from '../../state/agencyStore.ts';
 import { rocketText } from '../../text/rocket.ts';
 import { homeText } from '../../text/home.ts';
+import { moonEndText, moonTitle } from '../../text/moon.ts';
+import { comebackText } from '../../text/comeback.ts';
 import { endText, endTitle } from '../../text/meet.ts';
 import { ownFlightText as text } from '../../text/own-flight.ts';
 import { play } from '../agency/effects.ts';
@@ -38,6 +41,7 @@ type Told = RocketReport & {
 function storyOf(phase: RocketReport['phase']): readonly [string, string] | null {
   if (!phase?.end) return null;
   if (phase.kind === 'home') return homeText.story[phase.end.story];
+  if (phase.kind === 'moon') return [moonTitle(phase.end), moonEndText(phase.end)];
   const { plan, end } = phase;
   return [endTitle(plan.kind, plan.leg, end), endText(plan.kind, end)];
 }
@@ -135,6 +139,18 @@ function CameDown({ orbit, end }: { orbit: Orbit; end: HomeEnd }) {
         </div>
       ))}
     </dl>
+  );
+}
+
+/** The first stage, which came back or tried to. */
+function CameBack({ end: { story, cause, outcome } }: { end: ComebackEnd }) {
+  const [title, words] = comebackText.story[story];
+  return (
+    <div className="own-back" data-good={outcome !== 'lost' || undefined}>
+      <span>{comebackText.stage}</span>
+      <b>{title}</b>
+      <p>{cause ? comebackText.lessons[cause] : words}</p>
+    </div>
   );
 }
 
@@ -264,6 +280,7 @@ export function OwnResult({ report, stage }: { report: RocketReport; stage: Land
         </div>
       )}
       {orbit && <Delivered report={report} />}
+      {report.back?.end && <CameBack end={report.back.end} />}
       <Paid report={report} />
       {safer && <p className="own-learned">{text.safer(rocketText.engines[safer] ?? safer)}</p>}
       <div className="outcome-buttons">

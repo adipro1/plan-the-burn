@@ -1,4 +1,5 @@
 import type { TestKind } from '../../game/company/state.ts';
+import type { Chapter } from './technologies.ts';
 
 /**
  * Everything a rocket of chapter 2 is made of. The engines are invented and carry the names of
@@ -595,8 +596,12 @@ export interface RocketJobInfo {
   /** Good flights until it is done. */
   readonly flights: number;
   /** What the player does after the climb: bring a capsule home, or meet another craft. */
-  readonly phase?: 'home' | 'meet';
+  readonly phase?: 'home' | 'meet' | 'moon';
   readonly meeting?: MeetKind;
+  /** Nobody asks before this chapter. Missing means the second one. */
+  readonly chapter?: Chapter;
+  /** M more for each step of what can be found where it lands. */
+  readonly bonus?: number;
 }
 
 /** The first flight into orbit. After it, own satellites and strangers can ride along. */
@@ -715,6 +720,19 @@ export const ROCKET_JOBS: Readonly<Record<string, RocketJobInfo>> = {
     meeting: 'dock',
     after: ['station'],
     needs: ['rocket-engine', 'rocket-stages', 'precise-burns'],
+  }),
+  // The lander with its rover, and the small stage that pushes it out of the orbit round the Earth.
+  'moon-robot': job({
+    goal: 'low',
+    payload: 2910,
+    pay: 24,
+    again: 12,
+    bonus: 3,
+    gear: { price: 11, days: 70 },
+    phase: 'moon',
+    chapter: 3,
+    after: ['docking'],
+    needs: ['radiators', 'landing-engine', 'landing-radar', 'large-dish'],
   }),
 };
 function job(

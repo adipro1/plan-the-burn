@@ -10,6 +10,7 @@ import {
 import { PARTS } from '../../data/company/parts.ts';
 import { HEADLAND } from '../../data/company/buildings.ts';
 import { HOME, LAND, OWN_PAD, PAD, PLOTS, placeOf } from '../../data/land.ts';
+import { stepOf } from '../../game/company/rocket/agency.ts';
 import type { BuiltRocket, RocketReport } from '../../game/company/rocket/hangar.ts';
 import { type Place, flightNow, ownNow, snapshots, useLand } from '../../state/landStore.ts';
 import { ChipClock, FrameMeter, Governor, STEPS } from './FrameMeter.ts';
@@ -597,7 +598,7 @@ export class LandStage {
     this.#playing = true;
     this.inWorkshop = this.workshop.on = false;
     this.#unseen = own.film.marks();
-    this.#goesOn = report.phase?.end === null;
+    this.#goesOn = stepOf(report) !== 'result';
     Object.assign(ownNow, { on: true, seconds: 0, t: -5, altitude: 0, speed: 0, beat: 'count' });
     Object.assign(ownNow, {
       power: 0,

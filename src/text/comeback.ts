@@ -109,6 +109,8 @@ export const comebackText = {
   story,
   causes,
   lessons,
+  /** On the card after the flight. */
+  stage: 'First stage',
   again: 'Once more, slowly.',
   timer: 'Seconds left to decide',
   height: 'Height',

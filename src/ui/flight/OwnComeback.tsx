@@ -34,6 +34,8 @@ interface Flown {
     | {
         readonly kind: 'comeback';
         readonly plan: ComebackPlan;
+        /** What the player had said before the page was loaded again. */
+        readonly choice?: ComebackChoice;
         readonly end: ComebackEnd | null;
         /** The rocket whose first stage it is, for its looks. */
         readonly rocket?: RocketPlan;
@@ -64,7 +66,7 @@ export function OwnComeback({
   const back = phase?.kind === 'comeback' ? phase : null;
   const plan = back?.plan ?? null;
   const rocket = back?.rocket ?? COMING_BACK;
-  const before = back?.end?.choice ?? {};
+  const before = back?.end?.choice ?? back?.choice ?? {};
   const [scene, setScene] = useState<ComebackScene | null>(null);
   const [choice, setChoice] = useState<ComebackChoice>(before);
   const [question, setQuestion] = useState<ComebackQuestion | null>(null);

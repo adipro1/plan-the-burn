@@ -1,16 +1,19 @@
 import { act } from '../game/company/engine.ts';
 import { nextFlight, play } from '../game/company/company.ts';
 import {
+  type PhaseChoice,
   answerPhase,
   fireEngines,
   launchRocket,
   readFiring,
   readReport,
   rollOut,
+  stepOf,
 } from '../game/company/rocket/agency.ts';
 import type { BuiltRocket, RocketReport } from '../game/company/rocket/hangar.ts';
-import type { HomeChoice } from '../game/company/rocket/home.ts';
-import { type MeetChoice, flyMeet } from '../game/company/rocket/meet.ts';
+import { comebackChoices } from '../game/company/rocket/comeback.ts';
+import { flyMeet } from '../game/company/rocket/meet.ts';
+import { flyMoon } from '../game/company/rocket/moon.ts';
 import type { Company, TestStrength } from '../game/company/state.ts';
 import { save, useAgency } from './agencyStore.ts';
 import { useLand } from './landStore.ts';
@@ -154,9 +157,7 @@ export function launchOwn(): boolean {
 export function endOwnFilm(): void {
   const { own } = useAgency.getState();
   if (own?.step !== 'film') return;
-  const { phase } = own.report;
-  const step = phase && phase.end === null ? phase.kind : 'result';
-  useAgency.setState({ company: own.after, own: { ...own, step } });
+  useAgency.setState({ company: own.after, own: { ...own, step: stepOf(own.report) } });
   save();
 }
 
@@ -165,9 +166,9 @@ export function endOwnFilm(): void {
  * comes of it. The scene goes on with the report that is returned: its phase knows the next choices,
  * and with the last answer the end.
  */
-export function answerOwn(choice: HomeChoice | MeetChoice): RocketReport | null {
+export function answerOwn(choice: PhaseChoice): RocketReport | null {
   const { own, company } = useAgency.getState();
-  if (!company || (own?.step !== 'home' && own?.step !== 'meet')) return null;
+  if (!company || !own || own.step === 'film' || own.step === 'result') return null;
   const answered = act(company, answerPhase(choice));
   const report = answered.ok && answered.company.hangar?.reports.at(-1);
   if (!answered.ok || !report) return null;
@@ -176,12 +177,16 @@ export function answerOwn(choice: HomeChoice | MeetChoice): RocketReport | null 
   return report;
 }
 
-/** The scene after the climb is over, and its card comes. Never while a question is still open. */
+/** A scene after the climb is over: the next one follows, or the card. Never with an open question. */
 export function endOwnPhase(): void {
+  const { own: before } = useAgency.getState();
+  if (!before || before.step === 'film' || before.step === 'result') return;
+  const { back } = before.report;
+  // A stage that burns up on its way leaves nobody anything to say.
+  if (back?.end === null && comebackChoices(back.plan, back.choice) === null) answerOwn({});
   const { own } = useAgency.getState();
-  if (own?.step !== 'home' && own?.step !== 'meet') return;
-  if (own.report.phase?.end === null) return;
-  useAgency.setState({ own: { ...own, step: 'result' } });
+  const step = own && stepOf(own.report);
+  if (step && step !== before.step) useAgency.setState({ own: { ...own, step } });
 }
 
 /**
@@ -189,13 +194,22 @@ export function endOwnPhase(): void {
  * it would do without a word from the player, and the card tells what came of it.
  */
 export function flyWithoutScene(): void {
-  for (let i = 0; i < 30 && useAgency.getState().own?.report.phase?.end === null; i++) {
-    const choice = crewsChoice(useAgency.getState().own?.report.phase);
+  const step = useAgency.getState().own?.step;
+  for (let i = 0; i < 30; i++) {
+    const { own } = useAgency.getState();
+    if (!own || stepOf(own.report) !== step) break;
+    const choice = crewsChoice(own.report);
     if (choice === null || !answerOwn(choice)) return;
   }
   endOwnPhase();
 }
-function crewsChoice(phase: RocketReport['phase']): HomeChoice | MeetChoice | null {
+function crewsChoice({ phase, back }: RocketReport): PhaseChoice | null {
+  if (back?.end === null) {
+    const question = comebackChoices(back.plan, back.choice);
+    if (question?.ask === 'place') return { place: question.options[0]?.key ?? 'ship' };
+    return question ? { end: 'land' } : {};
+  }
+  if (phase?.kind === 'moon') return flyMoon(phase.plan, phase.choices).next?.crew ?? null;
   if (phase?.kind === 'home') return phase.choice.way ? { line: 'wait' } : { way: 'middle' };
   return (phase && flyMeet(phase.plan, phase.choices).next?.crew) ?? null;
 }

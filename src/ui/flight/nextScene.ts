@@ -112,10 +112,19 @@ export const letGoOfMoon = (): void => {
 };
 
 /** Begins with it. Whatever goes wrong here is tried again when it is needed. */
-export function makeNext(stage: LandStage, { phase }: RocketReport): void {
-  if (!phase || phase.end) return;
-  const page = phase.kind === 'home' ? import('./OwnHome.tsx') : import('./OwnMeet.tsx');
-  page.catch(() => undefined);
-  const next = phase.kind === 'home' ? homeScene(stage) : meetRoom(stage, phase);
-  next.catch(() => undefined);
+export function makeNext(stage: LandStage, { phase, back }: RocketReport): void {
+  const all: Promise<unknown>[] = [];
+  if (back?.end === null) all.push(import('./OwnComeback.tsx'), comebackScene(stage));
+  if (phase?.end === null) all.push(...partsOf(stage, phase));
+  for (const one of all) one.catch(() => undefined);
+}
+function partsOf(stage: LandStage, phase: RocketPhase): readonly Promise<unknown>[] {
+  switch (phase.kind) {
+    case 'home':
+      return [import('./OwnHome.tsx'), homeScene(stage)];
+    case 'meet':
+      return [import('./OwnMeet.tsx'), meetRoom(stage, phase)];
+    case 'moon':
+      return [import('./OwnMoon.tsx'), moonScene(stage, phase.plan.craft)];
+  }
 }

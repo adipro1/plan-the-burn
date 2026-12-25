@@ -2,9 +2,18 @@ import type { RocketGoalKey } from '../../../data/company/rockets.ts';
 import type { Chapter } from '../../../data/company/technologies.ts';
 import type { RocketEnd, RocketFailure } from '../../../sim/rocketAscent.ts';
 import type { Company, TestStrength } from '../state.ts';
-import type { RocketPlan } from './design.ts';
+import type { ReturnPlace } from '../../../sim/boosterReturn.ts';
+import type {
+  ComebackChoice,
+  ComebackEnd,
+  ComebackLessons,
+  ComebackPlan,
+  UsedStage,
+} from './comeback.ts';
+import type { RocketPlan, StagePlan } from './design.ts';
 import type { HomeChoice, HomeEnd, HomePlan } from './home.ts';
 import type { MeetChoice, MeetEnd, MeetPlan } from './meet.ts';
+import type { MoonChoice, MoonEnd, MoonPlan, MoonSite, MoonStory } from './moon.ts';
 import type { EngineLessons, RocketFault, RocketRisk } from './faults.ts';
 import type { StandResult } from './stand.ts';
 
@@ -40,6 +49,8 @@ export interface BuiltRocket {
   seats?: SeatOffer[];
   /** What the rocket was called before a passenger gave it a new name. */
   before?: string;
+  /** Its first stage has flown before, and stood in the hall since then. */
+  used?: HallStage;
   /** Share of the shaking and vacuum faults that the large test centre has found. */
   checked?: number;
 }
@@ -101,6 +112,20 @@ export interface RocketReport {
   readonly full?: true;
   /** What the player does after the climb. Until its `end` is known, the job is not over. */
   readonly phase?: RocketPhase;
+  /** The way back of its first stage. It is over before anything of `phase` begins. */
+  readonly back?: ComingBack;
+  /** What its first stage had behind it, if it was not new. */
+  readonly used?: UsedStage;
+  /** The people on board, by their keys. */
+  readonly crew?: string[];
+}
+
+export interface ComingBack {
+  readonly kind: 'comeback';
+  readonly plan: ComebackPlan;
+  /** What the player has said so far. */
+  readonly choice: ComebackChoice;
+  readonly end: ComebackEnd | null;
 }
 
 export type RocketPhase =
@@ -117,7 +142,27 @@ export type RocketPhase =
       /** What the player has said so far, one call after the other. */
       readonly choices: readonly MeetChoice[];
       readonly end: MeetEnd | null;
+    }
+  | {
+      readonly kind: 'moon';
+      readonly plan: MoonPlan;
+      readonly choices: readonly MoonChoice[];
+      readonly end: MoonEnd | null;
     };
+
+/** A first stage that has come back and waits in the hall. */
+export interface HallStage extends UsedStage {
+  readonly id: number;
+  readonly stage: StagePlan;
+}
+/** What stands on the Moon, for the wall in the office. */
+export interface MoonVisit {
+  readonly day: number;
+  readonly story: MoonStory;
+  readonly site: MoonSite | null;
+  /** Degrees that it leans. */
+  readonly tilt: number;
+}
 
 export interface Hangar {
   /** The rocket on the drawing board, so that nothing is lost when the workshop is closed. */
@@ -140,6 +185,14 @@ export interface Hangar {
   paid?: Record<string, number>;
   /** Day on which a stranger rode along, by key. */
   rode?: Record<string, number>;
+  /** The day on which each place for landing first stages can be used, by its name. */
+  places?: Partial<Record<ReturnPlace, number>>;
+  /** What has been learned about first stages that come back. */
+  lessons?: ComebackLessons;
+  /** First stages that can fly again, oldest first. */
+  stages?: HallStage[];
+  /** Everything that has come down on the Moon in one piece or two. */
+  moon?: MoonVisit[];
   /** The flight whose card the player has not closed yet. Older saves know none. */
   unread?: number;
 }
@@ -151,7 +204,7 @@ export const chapterOf = (company: Company): Chapter => company.chapter ?? 1;
 
 /** Whether the money is meant for the launch pad: chapter 2 has begun, and there is none yet. */
 export const savesForPad = (company: Company): boolean =>
-  chapterOf(company) === 2 && company.buildings.every(({ kind }) => kind !== 'pad');
+  chapterOf(company) > 1 && company.buildings.every(({ kind }) => kind !== 'pad');
 
 export const hangarOf = (company: Company): Hangar =>
   company.hangar ?? {

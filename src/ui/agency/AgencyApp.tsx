@@ -142,7 +142,7 @@ export function AgencyApp() {
   const own = useAgency((s) => s.own !== null);
   /** The film of the climb is over, and the flight goes on in another scene. */
   const later = useAgency((s) =>
-    s.own?.step === 'home' || s.own?.step === 'meet' ? s.own.report : null,
+    s.own && s.own.step !== 'film' && s.own.step !== 'result' ? s.own.report : null,
   );
   const road = useAgency((s) => s.arrival !== null);
   const firing = useAgency((s) => s.firing !== null);
