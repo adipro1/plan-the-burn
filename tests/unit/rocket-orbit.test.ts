@@ -160,7 +160,8 @@ function answerAll(company: Company): Company {
     if (phase!.kind === 'home') {
       const question = homeChoices(phase!.plan, phase!.choice)!;
       now = must(now, answerPhase({ [question.ask]: question.options[0]!.key }));
-    } else now = must(now, answerPhase(meetChoices(phase!.plan, phase!.choices)[0]!));
+    } else if (phase!.kind === 'meet')
+      now = must(now, answerPhase(meetChoices(phase!.plan, phase!.choices)[0]!));
   }
   return now;
 }

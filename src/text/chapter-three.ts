@@ -94,7 +94,7 @@ export const chapterThreeText = {
     groceries: {
       name: 'Groceries for up there',
       client: 'Everybody who gets hungry',
-      text: 'Noodles, socks and 40 litres of soup for the station. 1.6 tons, please do not shake.',
+      text: 'Noodles, socks and 40 litres of soup for the station. 1.2 tons, please do not shake.',
     },
     'moon-robot': {
       name: 'A robot on the Moon',

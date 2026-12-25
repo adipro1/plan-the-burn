@@ -1,3 +1,4 @@
+import { buyPlace } from '../src/game/company/rocket/again.ts';
 import { BUILDINGS, HEADLAND, OPENS, PLOT_ORDER } from '../src/data/company/buildings.ts';
 import { EXTRAS_FOR_SALE } from '../src/data/company/extras.ts';
 import type { ExtraKey } from '../src/data/company/extras.ts';
@@ -207,6 +208,11 @@ function whatTheGameSays(company: Company, dice: () => number): Change | null {
       return launch(step.craft, { insured: false });
     case 'pad':
       return placeBuilding('pad', HEADLAND);
+    case 'place':
+      return buyPlace('field');
+    // Chapter 3 has a script of its own.
+    case 'astronauts':
+      return null;
     case 'rocket': {
       const small = step.why === 'first';
       const job = small ? null : (step.job ?? FIRST_ROCKET_JOB);

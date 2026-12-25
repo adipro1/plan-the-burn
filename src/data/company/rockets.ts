@@ -724,9 +724,9 @@ export const ROCKET_JOBS: Readonly<Record<string, RocketJobInfo>> = {
   // Somebody up there is always hungry. Heavy enough for a rocket whose first stage comes home.
   groceries: job({
     goal: 'low',
-    payload: 1600,
-    pay: 11,
-    again: 11,
+    payload: 1200,
+    pay: 9,
+    again: 9,
     chapter: 3,
     after: ['docking'],
     needs: ['rocket-engine', 'rocket-stages'],
@@ -735,10 +735,10 @@ export const ROCKET_JOBS: Readonly<Record<string, RocketJobInfo>> = {
   'moon-robot': job({
     goal: 'low',
     payload: 2910,
-    pay: 24,
-    again: 12,
+    pay: 26,
+    again: 13,
     bonus: 3,
-    gear: { price: 11, days: 70 },
+    gear: { price: 16, days: 70 },
     phase: 'moon',
     chapter: 3,
     after: ['docking'],

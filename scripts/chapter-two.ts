@@ -5,6 +5,7 @@
  * It shows whether anybody gets stuck, how long each part takes, and what the test stand is worth.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
 import { BUILDINGS, HEADLAND } from '../src/data/company/buildings.ts';
 import { FIRST_ORBIT, SHARED_RIDE } from '../src/data/company/rockets.ts';
 import { play } from '../src/game/company/company.ts';
@@ -49,6 +50,7 @@ import { homeChoices } from '../src/game/company/rocket/home.ts';
 import type { HomeChoice } from '../src/game/company/rocket/home.ts';
 import type { MeetChoice } from '../src/game/company/rocket/meet.ts';
 import { flyMeet, meetChoices } from '../src/game/company/rocket/meet.ts';
+import { flyMoon } from '../src/game/company/rocket/moon.ts';
 import { takeSeat } from '../src/game/company/rocket/seats.ts';
 import { canStart, isRunning, startResearch } from '../src/game/company/research.ts';
 import type { RocketPlan } from '../src/game/company/rocket/design.ts';
@@ -76,13 +78,13 @@ const bare = (plan: RocketPlan): RocketPlan => ({ ...plan, fins: false });
 
 /** Who uses the test stand: nobody, whoever listens to Toni, or everybody before every flight. */
 type Habit = 'never' | 'advised' | 'always';
-const wantsFiring = (company: Company, habit: Habit): boolean => {
+export const wantsFiring = (company: Company, habit: Habit): boolean => {
   const choice = habit === 'never' ? null : firingChoice(company);
   return choice?.how === 'normal' && (habit === 'always' || choice.advised);
 };
 
 /** What each of them draws, one rocket after the other. The last one is built until it works. */
-const PLAYERS: Readonly<
+export const PLAYERS: Readonly<
   Record<string, { readonly style: Style; readonly plans: RocketPlan[]; readonly fires: Habit }>
 > = {
   careful: { style: STYLES.careful, plans: [jump, space], fires: 'advised' },
@@ -184,7 +186,7 @@ interface Slice {
 
 /** The best rocket of the drawings for a job, as each kind of player sees it. */
 const thought = new Map<string, number>();
-function rocketFor(company: Company, job: string, reckless: boolean): RocketPlan | null {
+export function rocketFor(company: Company, job: string, reckless: boolean): RocketPlan | null {
   let best: RocketPlan | null = null;
   let most = 0;
   const { goal, payload } = taskOf(company, job);
@@ -212,7 +214,13 @@ function rocketFor(company: Company, job: string, reckless: boolean): RocketPlan
   return best;
 }
 
-function playSlice(name: string, difficulty: Difficulty, seed: number): Slice | null {
+/** `watch` gets the agency as it is at the end of the chapter. */
+export function playSlice(
+  name: string,
+  difficulty: Difficulty,
+  seed: number,
+  watch?: (company: Company) => void,
+): Slice | null {
   const player = PLAYERS[name];
   if (!player) throw new Error(name);
   const { plans } = player;
@@ -390,6 +398,7 @@ function playSlice(name: string, difficulty: Difficulty, seed: number): Slice | 
     now = play(now, now.day + 5);
     lowest = Math.min(lowest, now.money);
   }
+  watch?.(now);
   return {
     begin,
     done,
@@ -414,7 +423,7 @@ function playSlice(name: string, difficulty: Difficulty, seed: number): Slice | 
  * What a player does on the way home and beside another craft. A careful one listens to the signs and
  * to the crew, a curious one tries things, and a reckless one takes the quick way.
  */
-function answerOf(company: Company, name: string): HomeChoice | MeetChoice {
+export function answerOf(company: Company, name: string): HomeChoice | MeetChoice {
   const phase = openPhase(company)?.phase;
   if (!phase) throw new Error('Nothing to answer.');
   const any = <T>(list: readonly T[], about: number): T => {
@@ -434,6 +443,7 @@ function answerOf(company: Company, name: string): HomeChoice | MeetChoice {
     if (name === 'careful') return { line: phase.plan.looks === 'across' ? 'cut' : 'wait' };
     return { line: name === 'reckless' ? 'wait' : any(['cut', 'wait'] as const, 2) };
   }
+  if (phase.kind === 'moon') return flyMoon(phase.plan, phase.choices).next?.crew ?? '';
   const list = meetChoices(phase.plan, phase.choices);
   const call = flyMeet(phase.plan, phase.choices).next;
   if (name === 'reckless') return list[0] ?? any(list, 0);
@@ -446,61 +456,12 @@ function answerOf(company: Company, name: string): HomeChoice | MeetChoice {
   return any(list, phase.choices.length);
 }
 
-function range(numbers: number[], digits = 0): string {
+export function range(numbers: number[], digits = 0): string {
   const sorted = numbers.toSorted((a, b) => a - b);
   const at = (share: number) =>
     (sorted[Math.round(share * (sorted.length - 1))] ?? 0).toFixed(digits);
   return `${at(0.5)} (${at(0.1)}-${at(0.9)})`;
 }
-
-const games = Number(process.argv[2] ?? 40);
-/** One player and one level, if they are named, or `stand` for the test stand alone. */
-const [only, at] = process.argv.slice(3);
-console.log(
-  `${String(games)} games each. Middle game, with 10 and 90 percent. Days since chapter 1.`,
-);
-const steps = ['pad', 'fly', ...WAY.slice(0, 5), 'big', 'station', 'docking'];
-const more = [
-  'lowest M',
-  'M at end',
-  'rockets',
-  'lost',
-  'fired',
-  'satellites',
-  'own rides',
-  'seats',
-  'waits',
-  'longest',
-];
-const show = (cells: readonly string[]) =>
-  console.log(cells.map((cell, i) => cell.slice(0, 15).padEnd(i < 2 ? 9 : 16)).join(''));
-for (const name of Object.keys(PLAYERS))
-  for (const difficulty of ['easy', 'normal', 'hard'] as const) {
-    if (only === 'stand' || (only && only !== name) || (at && at !== difficulty)) continue;
-    const all = Array.from({ length: games }, (_, i) =>
-      playSlice(name, difficulty, (i + 1) * 7919),
-    ).filter((slice) => slice !== null);
-    const of = (value: (slice: Slice) => number, digits = 0) => range(all.map(value), digits);
-    show([name, difficulty, 'M at start', ...steps]);
-    show(['', '', of((s) => s.begin, 1), ...steps.map((key) => of((s) => s.done[key] ?? LONGEST))]);
-    show(['', '', ...more, 'rescues', 'stuck']);
-    show([
-      '',
-      '',
-      of((s) => s.lowest, 1),
-      of((s) => s.end, 1),
-      of((s) => s.rockets),
-      of((s) => s.lost),
-      of((s) => s.fired),
-      of((s) => s.satellites),
-      of((s) => s.riders),
-      of((s) => s.seats),
-      of((s) => s.waits),
-      of((s) => s.longest),
-      String(all.reduce((sum, { rescues }) => sum + rescues, 0)),
-      all.flatMap(({ stuckAt }) => stuckAt ?? []).join(' ') || '0',
-    ]);
-  }
 
 /**
  * The same rockets with three habits, without anything else going on: how many flights fail, and
@@ -581,30 +542,88 @@ const line = (cells: readonly string[]) =>
   console.log(cells.map((cell, i) => cell.padEnd(i === 0 ? 26 : 12)).join(''));
 const share = (part: number, of: number) => `${((100 * part) / Math.max(1, of)).toFixed(0)} %`;
 
-if (!only || only === 'stand') {
-  const from = afterFirstFlight();
-  const tries = games * 10;
-  console.log(`\nThe test stand: ${String(tries)} rockets each, flown again until one works.`);
-  line(['rocket', 'fires', 'failed', 'fired', 'blew up', 'M each', 'days each']);
-  const rockets = [
-    ['test, 26 km', jump, null],
-    ['weather job, 255 km', space, FIRST_ROCKET_JOB],
-    ['above 400 km', high, null],
-  ] as const;
-  for (const [what, plan, job] of rockets)
-    for (const habit of ['never', 'advised', 'always'] as const) {
-      const all: Rockets[] = Array.from({ length: tries }, (_, i) =>
-        rocketsOnly(from, plan, job, habit, (i + 1) * 7919),
-      );
-      const total = (key: keyof Rockets) => all.reduce((sum, one) => sum + one[key], 0);
-      line([
-        what,
-        habit,
-        share(total('failed'), total('flights')),
-        share(total('fired'), total('flights')),
-        share(total('blown'), total('fired')),
-        (total('money') / tries).toFixed(2),
-        (total('days') / tries).toFixed(1),
+function report(): void {
+  const games = Number(process.argv[2] ?? 40);
+  /** One player and one level, if they are named, or `stand` for the test stand alone. */
+  const [only, at] = process.argv.slice(3);
+  console.log(
+    `${String(games)} games each. Middle game, with 10 and 90 percent. Days since chapter 1.`,
+  );
+  const steps = ['pad', 'fly', ...WAY.slice(0, 5), 'big', 'station', 'docking'];
+  const more = [
+    'lowest M',
+    'M at end',
+    'rockets',
+    'lost',
+    'fired',
+    'satellites',
+    'own rides',
+    'seats',
+    'waits',
+    'longest',
+  ];
+  const show = (cells: readonly string[]) =>
+    console.log(cells.map((cell, i) => cell.slice(0, 15).padEnd(i < 2 ? 9 : 16)).join(''));
+  for (const name of Object.keys(PLAYERS))
+    for (const difficulty of ['easy', 'normal', 'hard'] as const) {
+      if (only === 'stand' || (only && only !== name) || (at && at !== difficulty)) continue;
+      const all = Array.from({ length: games }, (_, i) =>
+        playSlice(name, difficulty, (i + 1) * 7919),
+      ).filter((slice) => slice !== null);
+      const of = (value: (slice: Slice) => number, digits = 0) => range(all.map(value), digits);
+      show([name, difficulty, 'M at start', ...steps]);
+      show([
+        '',
+        '',
+        of((s) => s.begin, 1),
+        ...steps.map((key) => of((s) => s.done[key] ?? LONGEST)),
+      ]);
+      show(['', '', ...more, 'rescues', 'stuck']);
+      show([
+        '',
+        '',
+        of((s) => s.lowest, 1),
+        of((s) => s.end, 1),
+        of((s) => s.rockets),
+        of((s) => s.lost),
+        of((s) => s.fired),
+        of((s) => s.satellites),
+        of((s) => s.riders),
+        of((s) => s.seats),
+        of((s) => s.waits),
+        of((s) => s.longest),
+        String(all.reduce((sum, { rescues }) => sum + rescues, 0)),
+        all.flatMap(({ stuckAt }) => stuckAt ?? []).join(' ') || '0',
       ]);
     }
+
+  if (!only || only === 'stand') {
+    const from = afterFirstFlight();
+    const tries = games * 10;
+    console.log(`\nThe test stand: ${String(tries)} rockets each, flown again until one works.`);
+    line(['rocket', 'fires', 'failed', 'fired', 'blew up', 'M each', 'days each']);
+    const rockets = [
+      ['test, 26 km', jump, null],
+      ['weather job, 255 km', space, FIRST_ROCKET_JOB],
+      ['above 400 km', high, null],
+    ] as const;
+    for (const [what, plan, job] of rockets)
+      for (const habit of ['never', 'advised', 'always'] as const) {
+        const all: Rockets[] = Array.from({ length: tries }, (_, i) =>
+          rocketsOnly(from, plan, job, habit, (i + 1) * 7919),
+        );
+        const total = (key: keyof Rockets) => all.reduce((sum, one) => sum + one[key], 0);
+        line([
+          what,
+          habit,
+          share(total('failed'), total('flights')),
+          share(total('fired'), total('flights')),
+          share(total('blown'), total('fired')),
+          (total('money') / tries).toFixed(2),
+          (total('days') / tries).toFixed(1),
+        ]);
+      }
+  }
 }
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) report();

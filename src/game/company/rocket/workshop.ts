@@ -27,7 +27,7 @@ import {
 import type { RocketTask } from './agency.ts';
 import { MOST_STAGES, checkRocket, engineRoom, measureRocket, needsOfRocket } from './design.ts';
 import type { RocketNumbers, RocketPlan, RocketProblem } from './design.ts';
-import { hangarOf } from './hangar.ts';
+import { chapterOf, hangarOf } from './hangar.ts';
 import type { Hangar } from './hangar.ts';
 import { previewRocket } from './preview.ts';
 import { SAMPLES } from './samples.ts';
@@ -618,8 +618,9 @@ export function rocketOffers(company: Company): RocketOffers {
   const locked = board.find(({ state, again }) => state === 'locked' && !again);
   // Whoever has not been in space yet does not have to know what the station needs.
   const waits = Object.entries(ROCKET_JOBS).find(
-    ([key, { after }]) =>
+    ([key, { after, chapter = 2 }]) =>
       board.length > 0 &&
+      chapter <= chapterOf(company) &&
       !board.some((one) => one.key === key) &&
       !jobDone(company, key) &&
       key !== SHARED_RIDE &&

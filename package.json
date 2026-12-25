@@ -43,6 +43,7 @@
     "physics": "node scripts/physics.ts",
     "balance": "node scripts/balance.ts",
     "chapter-one": "node scripts/chapter-one.ts",
-    "chapter-two": "node scripts/chapter-two.ts"
+    "chapter-two": "node scripts/chapter-two.ts",
+    "chapter-three": "node scripts/chapter-three.ts"
   }
 }

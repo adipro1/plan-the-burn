@@ -75,7 +75,7 @@ const nearDays = new Intl.DateTimeFormat('en', { day: 'numeric', month: 'short',
 const dayText = (day: number) => nearDays.format(Date.UTC(2027, 2, 1 + day));
 
 /** One sentence for everything that the agency reports. */
-export function noticeText({ kind, values }: Pick<Notice, 'kind' | 'values'>): {
+export function noticeText({ kind, values }: Notice): {
   title: string;
   text: string;
 } {
