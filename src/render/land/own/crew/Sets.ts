@@ -148,26 +148,104 @@ export class TownPlace {
     ground.receiveShadow = true;
     const kit = new Kit();
     const random = createRandom(9);
-    const walls: readonly LookName[] = ['cream', 'white', 'sand', 'cream', 'gloss'];
+    const walls: readonly LookName[] = ['cream', 'petal', 'sand', 'gloss', 'yellow'];
     const doors: readonly LookName[] = ['blue', 'green', 'red', 'navy'];
+    const tiles: readonly LookName[] = ['orange', 'roof', 'orange', 'plank'];
+    let count = 0;
     const house = (x: number, z: number, turn: number, wide: number, high: number) => {
+      const own = count++;
+      const cloth = doors[own % 3] ?? 'red';
+      const shutter = doors[(own * 3 + 1) % 4] ?? 'blue';
+      const roof = tiles[own % 4] ?? 'orange';
       kit.at(x, z, turn);
-      kit.box([0, 0, -4], [wide, high, 8], walls[Math.floor(random() * walls.length)] ?? 'white');
-      // A tiled roof with its ridge along the street.
-      kit.beam([-wide / 2, high + 0.5, -4], [wide / 2, high + 0.5, -4], 5.4, 'wood', 3);
+      kit.box([0, 0, -4], [wide, high, 8], walls[(own * 2) % 5] ?? 'white');
+      // A plinth of stone, corners of stone, a band over the shops and one below the roof.
+      kit.box([0, 0, -3.95], [wide + 0.1, 0.55, 8.1], 'stone');
+      for (const side of [-1, 1])
+        kit.box([side * (wide / 2 - 0.17), 0.55, 0.03], [0.34, high - 0.55, 0.1], 'white');
+      kit.box([0, 2.95, 0.06], [wide, 0.16, 0.2], 'white');
+      kit.box([0, high - 0.22, 0.14], [wide + 0.2, 0.26, 0.42], 'white');
       const rows = Math.floor(high / 3);
-      const across = Math.max(2, Math.floor(wide / 2.3));
+      const steep = own % 3 !== 1;
+      const top = steep ? 3.1 : 2.2;
+      // Two slopes of tiles over the street, with the ridge and the rows that one can count.
+      const lean = Math.atan2(top, 4.5);
+      const long = Math.hypot(top, 4.5);
+      for (const side of [-1, 1])
+        kit.tilted(
+          [0, high + top / 2, -4 + side * 2.25],
+          [wide + 0.5, 0.18, long + 0.3],
+          roof,
+          side * lean,
+        );
+      for (let k = 1; k < 9; k++)
+        kit.box(
+          [0, high + (top * k) / 9 + 0.1, 0.5 - (4.5 * k) / 9],
+          [wide + 0.52, 0.07, 0.09],
+          'dark',
+        );
+      kit.box([0, high + top - 0.02, -4], [wide + 0.6, 0.24, 0.36], 'stone');
+      // The gables close the attic at both ends.
+      for (let k = 0; k < 6; k++)
+        kit.box(
+          [0, high + (top * k) / 6, -4],
+          [wide - 0.1, top / 6 + 0.02, 8.6 * (1 - (k + 0.75) / 6)],
+          walls[(own * 2) % 5] ?? 'white',
+        );
+      const chimney = (own % 2 ? -1 : 1) * wide * 0.3;
+      kit.box([chimney, high + top * 0.55, -3], [0.8, top * 0.45 + 1.1, 0.7], 'red');
+      kit.box([chimney, high + top + 1.05, -3], [0.98, 0.14, 0.88], 'stone');
+      for (const side of [-0.2, 0.2])
+        kit.tube([chimney + side, high + top + 1.19, -3], 0.11, 0.36, 'orange', { sides: 8 });
+      if (steep)
+        for (const at of own % 2 ? [-wide * 0.22, wide * 0.22] : [0]) {
+          // A small window that looks out of the roof.
+          kit.box([at, high + 0.55, -0.9], [1.5, 1.35, 1.9], 'white');
+          kit.box([at, high + 0.75, 0.07], [0.9, 0.95, 0.06], 'room', { lamp: random() });
+          kit.box([at, high + 0.75, 0.11], [0.06, 0.95, 0.04], 'white');
+          kit.beam([at, high + 2.02, -2], [at, high + 2.02, 0.3], 1.12, roof, 3);
+        }
+      const across = Math.max(2, Math.floor(wide / 2.6));
+      const shop = own % 3 !== 2;
       for (let j = 0; j < rows; j++)
         for (let i = 0; i < across; i++) {
           const at = -wide / 2 + ((i + 0.5) * wide) / across;
           if (j === 0 && i === Math.floor(across / 2)) {
-            kit.box([at, 0, 0.02], [1.1, 2.2, 0.1], doors[Math.floor(random() * 4)] ?? 'blue');
+            kit.box([at, 0, 0.05], [1.5, 2.55, 0.12], 'white');
+            kit.box([at, 0, 0.1], [1.15, 2.15, 0.1], shutter);
+            kit.box([at, 2.2, 0.1], [1.15, 0.28, 0.08], 'room', { lamp: random() });
+            kit.box([at, 0, 0.45], [1.7, 0.16, 0.8], 'stone');
             continue;
           }
-          kit.box([at, j * 3 + 0.95, 0.02], [0.95, 1.4, 0.08], 'room', { lamp: random() });
-          for (const side of [-0.68, 0.68])
-            kit.box([at + side, j * 3 + 0.9, 0.04], [0.36, 1.5, 0.05], doors[j % 4] ?? 'blue');
-          if (j > 0 && random() > 0.55) kit.box([at, j * 3 + 0.78, 0.3], [1.3, 0.07, 0.6], 'dark');
+          if (j === 0 && shop) {
+            // A shop: one large window, and striped cloth over it.
+            kit.box([at, 0.55, 0.05], [2.1, 2.05, 0.12], shutter);
+            kit.box([at, 0.75, 0.1], [1.86, 1.7, 0.08], 'room', { lamp: 0.4 + 0.6 * random() });
+            const stripes = 7;
+            for (let k = 0; k < stripes; k++) {
+              const px = at - 1.2 + ((k + 0.5) * 2.4) / stripes;
+              const look = k % 2 ? 'gloss' : cloth;
+              kit.tilted([px, 2.62, 0.72], [2.4 / stripes, 0.05, 1.4], look, 0.42);
+              kit.box([px, 2.12, 1.36], [2.4 / stripes, 0.24, 0.04], look);
+            }
+            continue;
+          }
+          const y = j * 3 + 0.95;
+          kit.box([at, y - 0.09, 0.04], [1.16, 1.68, 0.1], 'white');
+          kit.box([at, y, 0.08], [0.94, 1.48, 0.06], 'room', { lamp: random() });
+          kit.box([at, y, 0.12], [0.06, 1.48, 0.04], 'white');
+          kit.box([at, y + 0.9, 0.12], [0.94, 0.05, 0.04], 'white');
+          kit.box([at, y - 0.16, 0.16], [1.4, 0.1, 0.3], 'stone');
+          for (const side of [-0.84, 0.84])
+            kit.box([at + side, y - 0.04, 0.07], [0.44, 1.56, 0.07], shutter);
+          // Flowers in some of the windows.
+          if (j > 0 && (i + j + own) % 3 === 0) {
+            kit.box([at, y - 0.06, 0.3], [1.1, 0.2, 0.26], 'plank');
+            for (let k = 0; k < 4; k++)
+              kit.ball([at - 0.4 + k * 0.27, y + 0.2, 0.32], 0.14, k % 2 ? 'red' : 'leaf', {
+                sides: 6,
+              });
+          }
         }
     };
     for (let i = 0; i < 6; i++) house(-30 + i * 12, -32, 0, 11.6, 7 + ((i * 3) % 4) * 1.4);
@@ -176,10 +254,15 @@ export class TownPlace {
       house(27, -22 + i * 13, -Math.PI / 2, 12.6, 8 + ((i + 1) % 3) * 1.5);
     }
     // The church, and the frame that holds the screen in front of it.
-    kit.at(13, -44).box([0, 0, 0], [6, 21, 6], 'cream').cone([0, 21, 0], 4.4, 7, 'wood', 4);
+    kit.at(13, -44).box([0, 0, 0], [6, 21, 6], 'cream').cone([0, 21, 0], 4.4, 7, 'roof', 4);
+    for (const y of [6.5, 11.6, 20.7]) kit.box([0, y, 0], [6.3, 0.3, 6.3], 'stone');
+    for (const side of [-2.85, 2.85]) kit.box([side, 0, 2.95], [0.5, 21, 0.3], 'stone');
     kit
       .box([0, 15.4, 3.02], [1.9, 3, 0.1], 'dark')
-      .tube([0, 12.6, 3.02], 1.1, 0.1, 'gloss', { lying: 'z', sides: 26 });
+      .tube([0, 13.4, 3.06], 1.25, 0.12, 'stone', { lying: 'z', sides: 26 })
+      .tube([0, 13.4, 3.12], 1.08, 0.12, 'gloss', { lying: 'z', sides: 26 })
+      .beam([0, 13.4, 3.22], [0, 14.15, 3.22], 0.1, 'black')
+      .beam([0, 13.4, 3.22], [-0.5, 13.15, 3.22], 0.13, 'black');
     kit.at(0, 0);
     const { x, y, z, wide, high } = SCREEN;
     kit.box([x, y - high / 2 - 0.25, z - 0.3], [wide + 0.6, high + 0.5, 0.5], 'black');

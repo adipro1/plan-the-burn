@@ -6,7 +6,9 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { chromium } from '@playwright/test';
 
-const KINDS = ['office', 'hall', 'lab', 'tests', 'warehouse', 'control', 'station'];
+const ALL = ['office', 'hall', 'lab', 'tests', 'warehouse', 'control', 'station'];
+// `ONLY=pad` leaves the pictures of all others as they are.
+const KINDS = process.env.ONLY === 'pad' ? [] : ALL;
 const executablePath = process.env.CHROMIUM_PATH;
 const browser = await chromium.launch({
   args: ['--enable-unsafe-swiftshader'],
@@ -25,8 +27,7 @@ const photos = await page.evaluate(async (kinds) => {
   for (const kind of kinds)
     for (const level of [1, 2, 3])
       taken[`${kind}-${level}`] = camera.building({ kind, level, stage: 0 }, [480, 300]);
-  // The pad looks the same at every size.
-  taken['pad-1'] = await camera.pad([480, 300]);
+  for (const level of [1, 2, 3]) taken[`pad-${level}`] = await camera.pad([480, 300], level);
   return taken;
 }, KINDS);
 mkdirSync('public/land/pictures', { recursive: true });

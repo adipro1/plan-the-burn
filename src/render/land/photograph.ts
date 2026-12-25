@@ -10,13 +10,35 @@ import { NOTHING } from './Life.ts';
 import { World } from './World.ts';
 import { exposureAt, sunAt } from './light.ts';
 
-/** The rocket in the picture of the pad: two small engines, as most players build it. */
-const ROCKET: RocketPlan = {
-  stages: [{ engine: 'wren', count: 2, width: 'slim', tank: 1.8 }],
-  booster: null,
-  fins: true,
-  nose: 'test-nose',
+/** The rockets in the pictures of the pad, one for each level, as most players build them. */
+const ROCKETS: Readonly<Record<1 | 2 | 3, RocketPlan>> = {
+  1: {
+    stages: [{ engine: 'wren', count: 2, width: 'slim', tank: 1.8 }],
+    booster: null,
+    fins: true,
+    nose: 'test-nose',
+  },
+  2: {
+    stages: [
+      { engine: 'gannet', count: 2, width: 'wide', tank: 15 },
+      { engine: 'petrel', count: 1, width: 'medium', tank: 4 },
+    ],
+    booster: null,
+    fins: false,
+    nose: 'large-fairing',
+  },
+  3: {
+    stages: [
+      { engine: 'gannet', count: 9, width: 'huge', tank: 24 },
+      { engine: 'gannet', count: 1, width: 'wide', tank: 15 },
+    ],
+    booster: null,
+    fins: false,
+    nose: 'large-fairing',
+  },
 };
+/** How far the camera stands back for each of them, and how high it looks, m. */
+const PAD_VIEWS = { 1: [1, 5.4], 2: [1.7, 16], 3: [2.6, 29] } as const;
 
 type Point = readonly [x: number, y: number, z: number];
 
@@ -77,21 +99,33 @@ export class LandPhotos {
     return this.canvas.toDataURL('image/webp', 0.86);
   }
 
-  /** The agency's own launch pad on the headland, with a first rocket on it. */
-  async pad(size: readonly [number, number]): Promise<string> {
+  /** The agency's own launch pad on the headland, with a rocket on it that needs this level. */
+  async pad(size: readonly [number, number], level: 1 | 2 | 3 = 1): Promise<string> {
     const launch = new LaunchView(this.world);
     await launch.load(this.gl);
     const { pad, needsRoom } = await loadOwn(this.world, launch);
     this.world.showPlots([]);
     this.world.makeRoom(needsRoom);
-    pad.show({ level: 1, stage: 0 });
-    pad.showRocket({ plan: ROCKET, livery: liveryOf({ name: 'Field' }), stage: 'pad', share: 1 });
+    pad.show({ level, stage: 0 });
+    pad.showRocket({
+      plan: ROCKETS[level],
+      livery: liveryOf({ name: 'Field' }),
+      stage: 'pad',
+      share: 1,
+    });
     const { x, y, z } = pad.middle;
     const shoot = (time: number) => {
-      const eye: Point = [x - 27, y + 13, z + 38];
+      const [far, up] = PAD_VIEWS[level];
+      const eye: Point = [x - 27 * far, y + 13 * far ** 0.8, z + 38 * far];
       this.camera.position.set(...eye);
       pad.update(time, 0.02, this.camera);
-      return this.take(eye, [x + 1, y + 5.4, z - 2], { size, fov: 34, hour: 9.6, time });
+      return this.take(eye, [x + 1, y + up, z - 2], {
+        size,
+        fov: 34,
+        hour: 9.6,
+        time,
+        reach: 60 * far,
+      });
     };
     shoot(900);
     const taken = shoot(905);

@@ -15,8 +15,7 @@ import { Sheet, Small, useCompany, WorkBar } from './parts.tsx';
 
 /** The building as it stands on the land, taken with `scripts/photograph-buildings.mjs`. */
 export function BuildingPicture({ kind, level }: { kind: BuildingKind; level: number }) {
-  // The pad looks the same at every size.
-  const size = kind === 'pad' ? 1 : Math.max(1, level);
+  const size = Math.max(1, level);
   return (
     <img
       src={`${import.meta.env.BASE_URL}land/pictures/${kind}-${String(size)}.webp`}
