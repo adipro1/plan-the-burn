@@ -46,9 +46,9 @@ export function aim(stage: Stage, key: MoonBeat, share: number): void {
     // Never behind a rise either: from here the feet of the craft can be seen.
     for (let i = 1; i < 8; i++) {
       const k = i / 8;
-      const over = stage.heightAt(x + (c.x - x) * k, z + (c.z - z) * k) + 0.12 * size;
+      const rise = stage.heightAt(x + (c.x - x) * k, z + (c.z - z) * k) + 0.12 * size;
       const feet = stage.heightAt(c.x, c.z) + 0.25 * size;
-      y = Math.max(y, feet + (over - feet) / (1 - k));
+      y = Math.max(y, feet + (rise - feet) / (1 - k));
     }
     EYE.set(x, Math.min(y, stage.heightAt(x, z) + 14 * size), z);
   };
@@ -122,7 +122,7 @@ export function aim(stage: Stage, key: MoonBeat, share: number): void {
       const rest = smooth(0, 2.5, over);
       LOOK.set(
         c.x + mix(1.1, 0.5, rest) * size,
-        mix(Math.max(1.5 * size, c.y * 0.62 + 1.1 * size), 1.35 * size, rest) + c.y * 0,
+        mix(Math.max(1.5 * size, c.y * 0.62 + 1.1 * size), 1.35 * size, rest),
         c.z - 0.6 * size,
       );
       return put(camera, mix(40, 36, rest), over < 0 ? 0.0005 : 0.004 * Math.exp(-over * 6), film);

@@ -123,8 +123,12 @@ export class MoonScene implements Room {
     days: 0,
   };
   /** Called once when the film needs an answer, and once when it is over. */
-  onAsk: () => void = () => undefined;
-  onEnd: () => void = () => undefined;
+  #onAsk: () => void = () => undefined;
+  #onEnd: () => void = () => undefined;
+  listen({ onAsk, onEnd }: { onAsk?: () => void; onEnd?: () => void } = {}): void {
+    this.#onAsk = onAsk ?? (() => undefined);
+    this.#onEnd = onEnd ?? (() => undefined);
+  }
   /** The film stands still while somebody looks at one moment of it. */
   frozen = false;
 
@@ -159,10 +163,10 @@ export class MoonScene implements Room {
   #asked = false;
   #ended = false;
 
-  private constructor(yard: Yard, baked: Baked, noise: Texture, craft: 'robot' | 'crew') {
-    regolith.tile.value = baked.tile;
+  private constructor(yard: Yard, pictures: Baked, noise: Texture, craft: 'robot' | 'crew') {
+    regolith.tile.value = pictures.tile;
     this.#yard = yard;
-    this.#space = new Space(baked.moon, baked.tile, baked.earth, LIGHT);
+    this.#space = new Space(pictures.moon, pictures.tile, pictures.earth, LIGHT);
     this.#robot = craft === 'robot' ? buildRobot(yard) : null;
     this.#crew = craft === 'crew' ? buildCrewLander(yard) : null;
     const lander = this.#robot ?? this.#crew;
@@ -367,10 +371,10 @@ export class MoonScene implements Room {
     if (this.frozen) return;
     if (this.#seconds >= film.asks && !this.#asked) {
       this.#asked = true;
-      this.onAsk();
+      this.#onAsk();
     } else if (this.#seconds >= film.lasts && !this.#ended && film.asks === Infinity) {
       this.#ended = true;
-      this.onEnd();
+      this.#onEnd();
     }
   }
 
@@ -630,12 +634,13 @@ export class MoonScene implements Room {
     const { reach } = MOON_CRAFTS[this.#plan?.craft ?? 'robot'].feet;
     let lift = -Infinity;
     for (let i = 0; i < 4; i++) {
-      const a = Math.PI / 4 + (i * Math.PI) / 2;
+      // The ladder of the crew runs down one leg, so theirs stand straight ahead and to the sides.
+      const a = (this.#crew ? 0 : Math.PI / 4) + (i * Math.PI) / 2;
       FOOT.set(Math.cos(a) * reach, 0, Math.sin(a) * reach).applyQuaternion(quaternion);
       lift = Math.max(lift, this.#ground.heightAt(x + FOOT.x, FOOT.z) - FOOT.y);
     }
     // On its side it lies on two feet and on the edge of its deck.
-    for (let i = 0; over && i < 8; i++) {
+    for (let i = 0; i < (over ? 8 : 0); i++) {
       const a = (i * Math.PI) / 4;
       const { size } = this.#stage;
       FOOT.set(Math.cos(a) * 0.9 * size, 1.28 * size, Math.sin(a) * 0.9 * size);

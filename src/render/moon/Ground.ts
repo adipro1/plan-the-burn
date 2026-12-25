@@ -28,7 +28,7 @@ import type { MoonLand } from './heights.ts';
 import { REACH, moonSurface, regolith } from './regolith.ts';
 
 /** Rings around the lander, each a little larger than the one before, out to the horizon. */
-const AROUND = 192;
+const AROUND = 176;
 const FIRST = 0.42;
 const GROWS = 1.0405;
 const RINGS = Math.ceil(Math.log(250000 / FIRST) / Math.log(GROWS));
@@ -87,6 +87,10 @@ function stone(detail: number, seed: number): BufferGeometry {
   }
   return cut;
 }
+
+/** Where a corner of the mesh is in its list. */
+const spot = (j: number, i: number) =>
+  j < 0 ? 0 : (1 + Math.min(RINGS - 1, j) * AROUND + ((i + AROUND) % AROUND)) * 3;
 
 interface Copy {
   readonly group: Group;
@@ -215,7 +219,7 @@ export class Ground {
   look(camera: PerspectiveCamera): void {
     const { sectors } = this.#now;
     camera.getWorldDirection(WAY);
-    const steep = WAY.y < -0.62;
+    const steep = WAY.y < -0.84;
     const flat = Math.hypot(WAY.x, WAY.z) || 1;
     const half = Math.atan(Math.tan((camera.fov * Math.PI) / 360) * camera.aspect);
     const most = Math.cos(Math.min(3.1, half / Math.max(0.5, flat) + 0.2));
@@ -268,8 +272,6 @@ export class Ground {
       }
     }
     // How every corner leans, from its neighbours on the ring and on the rings beside it.
-    const spot = (j: number, i: number) =>
-      j < 0 ? 0 : (1 + Math.min(RINGS - 1, j) * AROUND + ((i + AROUND) % AROUND)) * 3;
     normal.set([0, 1, 0]);
     for (let j = 0; j < RINGS; j++) {
       for (let i = 0; i < AROUND; i++) {

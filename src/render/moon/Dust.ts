@@ -154,20 +154,21 @@ function grains(): BufferGeometry {
   return shape;
 }
 
+const make = (vertexShader: string, fragmentShader: string) =>
+  new ShaderMaterial({
+    uniforms: shared,
+    vertexShader,
+    fragmentShader,
+    transparent: true,
+    depthWrite: false,
+    side: DoubleSide,
+    blending: NormalBlending,
+  });
+
 export class Dust {
   readonly group = new Group();
 
   constructor() {
-    const make = (vertexShader: string, fragmentShader: string) =>
-      new ShaderMaterial({
-        uniforms: shared,
-        vertexShader,
-        fragmentShader,
-        transparent: true,
-        depthWrite: false,
-        side: DoubleSide,
-        blending: NormalBlending,
-      });
     const sheet = new Mesh(funnel(), make(SHEET_VERTEX, SHEET_FRAGMENT));
     const lines = new LineSegments(grains(), make(GRAIN_VERTEX, GRAIN_FRAGMENT));
     sheet.renderOrder = 4;

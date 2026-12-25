@@ -1,0 +1,54 @@
+/* A landing on the Moon. The rest is shared with the meetings in orbit. */
+.moon-sign {
+  margin-top: 2px;
+  color: var(--foil);
+  font-size: 16px;
+  font-weight: 600;
+}
+.moon-site {
+  width: 100%;
+  margin-bottom: 6px;
+  border-radius: 6px;
+  background: #0b0b0c;
+  aspect-ratio: 288 / 150;
+}
+.moon-left {
+  display: grid;
+  gap: 4px;
+  margin-top: 6px;
+  color: var(--mist);
+  font-size: 13px;
+}
+.moon-left [data-low='true']:not(.trouble-gauge > *) {
+  color: var(--alarm);
+}
+
+/* The first photo: a white frame closes around the picture. */
+.moon-photo {
+  position: absolute;
+  inset: 0;
+  border: 22px solid var(--white);
+  border-bottom-width: 84px;
+  animation: moon-photo 0.5s ease-out;
+}
+.moon-photo figcaption {
+  position: absolute;
+  right: 0;
+  bottom: -58px;
+  left: 0;
+  color: var(--night);
+  font-size: 22px;
+  font-weight: 650;
+  text-align: center;
+}
+@keyframes moon-photo {
+  from {
+    border-color: #fff;
+    background: #fff;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .moon-photo {
+    animation: none;
+  }
+}

@@ -146,7 +146,8 @@ export class MoonLand {
       // Terraces and slides on the inner wall.
       const wall = smooth(0.45, 0.8, d) * (1 - smooth(0.9, 1, d));
       // Four billion years have rounded its rim.
-      const rim = (crater(d - 0.03, 0.86) + 2 * crater(d, 0.86) + crater(d + 0.03, 0.86)) / 4;
+      const rim =
+        (crater(Math.max(0, d - 0.03), 0.86) + 2 * crater(d, 0.86) + crater(d + 0.03, 0.86)) / 4;
       h += GREAT.r * rim + wall * 90 * hills(x / 420, z / 420, 7);
       const peak = Math.exp(-(((x - GREAT.x - 240) / 520) ** 2) - ((z - GREAT.z + 130) / 400) ** 2);
       h += peak * (170 + 90 * hills(x / 330, z / 330, 8));

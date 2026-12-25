@@ -1,3 +1,4 @@
+import { createRoot } from 'react-dom/client';
 import { ACESFilmicToneMapping, PCFShadowMap, WebGLRenderer } from 'three';
 import {
   type MoonCraftKey,
@@ -13,6 +14,7 @@ import { createNoise } from '../../render/noise.ts';
 import { liveryOf } from '../../render/rocket/livery.ts';
 import { createRandom } from '../../sim/rng.ts';
 import '../styles.css';
+import { Landing } from './OwnMoon.tsx';
 
 /**
  * A page for trying a landing on the Moon alone. The address says which one:
@@ -82,6 +84,18 @@ const lab = {
     scene.draw(gl, screen, 0, wide, high);
     return true;
   },
+  /** Flies on by some seconds and gives back the most triangles and shaders of a picture. */
+  run(seconds: number, step = 0.25) {
+    scene.frozen = false;
+    let most = 0;
+    for (let left = seconds; left > 0; left -= step) {
+      gl.info.reset();
+      scene.draw(gl, screen, step, wide, high);
+      most = Math.max(most, gl.info.render.triangles);
+    }
+    scene.frozen = true;
+    return { most, programs: gl.info.programs?.length, beat: scene.now.beat };
+  },
   play() {
     scene.frozen = false;
   },
@@ -97,3 +111,22 @@ const tick = (now: number) => {
   scene.draw(gl, screen, seconds, wide, high);
 };
 requestAnimationFrame(tick);
+
+const root = document.querySelector('#root');
+if (root && !wish.has('bare'))
+  createRoot(root).render(
+    <div className="agency" style={{ position: 'fixed', inset: 0 }}>
+      <Landing
+        plan={plan}
+        said={said}
+        scene={scene}
+        who={{ portrait: 'toni', name: 'Toni', short: 'Toni' }}
+        onAnswer={(choice) => {
+          said = [...said, choice];
+        }}
+        onDone={() => {
+          document.title = 'done';
+        }}
+      />
+    </div>,
+  );

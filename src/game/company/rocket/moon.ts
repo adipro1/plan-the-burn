@@ -193,13 +193,14 @@ const pick = <T>(list: readonly T[], value: number) =>
   list[Math.min(list.length - 1, Math.floor(value * list.length))] as T;
 const round = (value: number, steps: number) => Math.round(value * steps) / steps;
 
+const ground = (value: number, most: number) => Math.round((value * 2 - 1) * most);
+
 /** Everything that is hidden, in one go. Always the same number of dice. */
 export function planMoon(dice: Dice, craft: MoonCraftKey = 'robot', skill = 0): MoonPlan {
   const surprise = pick(['alarm', 'radar', 'boulders', 'dust'] as const, dice());
   const weak = dice() < 0.35;
   const [seen, how, again, stops] = [dice(), dice(), dice() < 0.5, dice()];
   const [a, b, c] = [dice(), dice(), dice()];
-  const ground = (value: number, most: number) => Math.round((value * 2 - 1) * most);
   const spots = (site: MoonSite): MoonSpot[] =>
     [0, 1, 2].map((i) => {
       const [tilt, size, under, dark, more] = [dice(), dice(), dice(), dice(), dice()];
@@ -474,14 +475,14 @@ class Run {
     return Math.max(0, this.flight.x - planned(this.plan.craft, how)) / 1000;
   }
 
-  #finish(story: MoonStory, tilt: number, over: boolean): void {
+  #finish(story: MoonStory, tilt: number, tipped: boolean): void {
     const { flight, craft, site } = this;
     const last = flight.path.at(-1);
     const [fall, side] = this.back ? [0, 0] : [Math.abs(last?.vh ?? 0), Math.abs(last?.vx ?? 0)];
     const outcome = story === 'soft' ? 'success' : BAD.has(story) ? 'lost' : 'partial';
     const there = !this.back && outcome !== 'lost' && this.miss() <= NEAR ? site : null;
     const worth = there ? SITES[there].worth : 0;
-    const stands = !over && tilt < 25 && fall < craft.breaks && !BAD.has(story);
+    const stands = !tipped && tilt < 25 && fall < craft.breaks && !BAD.has(story);
     this.end = {
       outcome,
       story,
@@ -525,7 +526,16 @@ const upperReaches = (): boolean => (reaches ??= inOrbit(flyUp()));
 export function flyMoon(plan: MoonPlan, choices: readonly MoonChoice[]): MoonFlight {
   const run = new Run(plan, choices).play();
   const { flight, parts, next, end, site, spot } = run;
-  return { plan, site, path: flight.path, parts, next, end, spot, far: !run.back && run.miss() > NEAR };
+  return {
+    plan,
+    site,
+    path: flight.path,
+    parts,
+    next,
+    end,
+    spot,
+    far: !run.back && run.miss() > NEAR,
+  };
 }
 /** The next call the player has to make, or null when there is none any more. */
 export const moonChoices = (plan: MoonPlan, soFar: readonly MoonChoice[] = []) =>
@@ -541,12 +551,13 @@ export function endMoon(plan: MoonPlan, choices: readonly MoonChoice[]): MoonEnd
   }
 }
 
+const shrinks = (push: number, isp: number) => 1 / massAfter(1, push, isp);
+
 /** kg in the orbit round the Earth that such a landing needs, with the stage that pushes it. */
 export function moonWeight(craft: MoonCraftKey): { readonly lander: number; readonly all: number } {
   const { lander, tug } = MOON_CRAFTS[craft];
   const { leaving, arriving } = moonWay();
   const low = lander.dry + lander.propellant;
-  const shrinks = (push: number, isp: number) => 1 / massAfter(1, push, isp);
   // Either the stage brakes at the Moon and then drops off, or the lander does it alone.
   if (tug.brakes)
     return { lander: low, all: (low + tug.dry) * shrinks(leaving + arriving, tug.isp) };

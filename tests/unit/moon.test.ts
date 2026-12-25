@@ -27,7 +27,7 @@ import { createRandom } from '../../src/sim/rng.ts';
 describe('the way to the Moon', () => {
   const way = moonWay();
   it('needs the pushes that real flights needed', () => {
-    // Apollo 11 left the Earth with 3.05 to 3.15 km/s, and braked with 0.89 km/s.
+    // Apollo flights left the Earth with 3.05 to 3.15 km/s, and braked with 0.89 km/s.
     // Chang'e 3 braked with 0.81 km/s into 100 km.
     expect(way.leaving).toBeGreaterThan(3050);
     expect(way.leaving).toBeLessThan(3200);
@@ -129,6 +129,12 @@ describe('the descent', () => {
 
 describe('four feet on the ground', () => {
   const feet = { reach: 1.35, middle: 0.95 };
+  /** m/s to the side at which it falls over. */
+  const side = (slope: number) => {
+    let v = 0;
+    while (!standAfter(feet, { slope, stone: 0, side: v, fall: 2 }).over) v += 0.05;
+    return v;
+  };
   it('leans with the slope and with a stone', () => {
     const flat = standAfter(feet, { slope: 0, stone: 0, side: 0.1, fall: 2 });
     expect(flat).toEqual({ tilt: 0, over: false });
@@ -137,10 +143,6 @@ describe('four feet on the ground', () => {
     );
   });
   it('falls over when it slides too fast, sooner on a slope', () => {
-    const side = (slope: number) => {
-      for (let v = 0; ; v += 0.05)
-        if (standAfter(feet, { slope, stone: 0, side: v, fall: 2 }).over) return v;
-    };
     expect(side(0)).toBeGreaterThan(0.8);
     expect(side(0)).toBeLessThan(1.6);
     expect(side(0.25)).toBeLessThan(side(0));
