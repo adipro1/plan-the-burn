@@ -35,8 +35,6 @@ export const LEGS = { holds: 4, breaks: 7 } as const;
 export const REUSE = {
   check: { price: 0.1, more: 0.015, days: 10, longer: 3 },
   overhaul: { price: 0.35, days: 40 },
-  /** Crushed legs are new ones. */
-  legs: 1,
   /** How much each flight since the last overhaul adds to its hidden faults. */
   risk: 0.16,
   /** Nobody trusts it any longer after this many. */

@@ -1,0 +1,31 @@
+/* The way back of a first stage. The rest of its looks comes from flight.css and home.css. */
+.comeback-tank {
+  position: relative;
+  display: block;
+  width: 96px;
+  height: 9px;
+  margin-top: 7px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: rgb(255 255 255 / 0.13);
+}
+.comeback-tank::before {
+  position: absolute;
+  inset: 0;
+  border-radius: 5px;
+  background: var(--sky);
+  clip-path: inset(0 calc(100% - 100% * var(--left, 0)) 0 0 round 5px);
+  content: '';
+}
+.comeback-tank[data-low='true']::before {
+  background: var(--alarm);
+}
+.comeback-why {
+  display: grid;
+  gap: 2px;
+}
+.comeback-why b {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--sky);
+}

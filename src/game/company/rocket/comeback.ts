@@ -160,6 +160,7 @@ const LEARNS = 0.8;
 /** Of a fault that was understood, so much is left. */
 const KNOWN = 0.08;
 
+const tenth = (x: number) => Math.round(x * 10) / 10;
 const cents = (amount: number) => Math.round(amount * 100) / 100;
 
 /** The parts for coming back, kg and M. */
@@ -348,7 +349,6 @@ export function planComeback(
     FAULTY * LEARNS ** lessons.tries * (fault !== null && lessons.seen.includes(fault) ? KNOWN : 1);
   if (kind >= chance) fault = null;
   const water: ComebackSea = sea < 0.5 ? 'calm' : sea < 0.82 ? 'swell' : 'rough';
-  const tenth = (x: number) => Math.round(x * 10) / 10;
   return {
     stage,
     start,

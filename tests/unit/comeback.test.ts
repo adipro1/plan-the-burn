@@ -44,6 +44,16 @@ const GOOD: ComebackPlan = {
 const field: ComebackChoice = { place: 'field', end: 'land' };
 const ship: ComebackChoice = { place: 'ship', end: 'land' };
 
+const changed = (change: Partial<ComebackPlan>) => endComeback({ ...GOOD, ...change }, ship);
+/** The share of the tries that end well. */
+const lands = (lessons: ComebackLessons) => {
+  const random = createRandom(7);
+  let good = 0;
+  for (let i = 0; i < 40; i++)
+    if (endComeback(planComeback(random, base, lessons), ship).outcome !== 'lost') good++;
+  return good / 40;
+};
+
 describe('a first stage that comes back', () => {
   it('costs payload: about a fifth for the ship and two fifths for the field, as for Falcon 9', () => {
     const { thrown, ship: sea, field: coast } = payloadsOf(COMING_BACK, 'low');
@@ -91,21 +101,19 @@ describe('a first stage that comes back', () => {
 
   it('fails for the reasons that are there', () => {
     const luck = { ...PERFECT, heave: 0.2 };
-    const end = (change: Partial<ComebackPlan>, choice = ship) =>
-      endComeback({ ...GOOD, ...change }, choice);
-    expect(end({ fault: 'leg' })).toMatchObject({ story: 'leg', cause: 'leg' });
-    expect(end({ fault: 'spark', luck: { ...luck, dark: true } })).toMatchObject({
+    expect(changed({ fault: 'leg' })).toMatchObject({ story: 'leg', cause: 'leg' });
+    expect(changed({ fault: 'spark', luck: { ...luck, dark: true } })).toMatchObject({
       story: 'dark',
       cause: 'spark',
     });
-    expect(end({ fault: 'valve', luck: { ...luck, sticky: 2.4 } }).outcome).not.toBe('success');
-    expect(end({ luck: { ...luck, drift: 40 } })).toMatchObject({
+    expect(changed({ fault: 'valve', luck: { ...luck, sticky: 2.4 } }).outcome).not.toBe('success');
+    expect(changed({ luck: { ...luck, drift: 40 } })).toMatchObject({
       story: 'missed',
       cause: 'clumsy',
       repair: { price: 0 },
     });
-    expect(end({ luck: { ...luck, bias: 6 } }).story).toBe('fast');
-    expect(end({ slope: 0.9 }).cause).toBe('sea');
+    expect(changed({ luck: { ...luck, bias: 6 } }).story).toBe('fast');
+    expect(changed({ slope: 0.9 }).cause).toBe('sea');
   });
 
   it('gives up the stage to save the ship, without any repair', () => {
@@ -115,13 +123,6 @@ describe('a first stage that comes back', () => {
   });
 
   it('gets better with every try, visibly', () => {
-    const lands = (lessons: ComebackLessons) => {
-      const random = createRandom(7);
-      let good = 0;
-      for (let i = 0; i < 40; i++)
-        if (endComeback(planComeback(random, base, lessons), ship).outcome !== 'lost') good++;
-      return good / 40;
-    };
     const first = lands(NO_TRIES);
     const third = lands({ tries: 3, landed: 1, seen: ['fins', 'valve'] });
     const eighth = lands({ tries: 8, landed: 5, seen: ['fins', 'valve', 'leg', 'spark'] });
