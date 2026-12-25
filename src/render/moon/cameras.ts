@@ -119,10 +119,11 @@ export function aim(stage: Stage, key: MoonBeat, share: number): void {
     }
     case 'still': {
       // Far away and long: the small craft in front of everything that nobody has ever stood on.
-      const far = mix(27, 23, s) * size;
-      stand(c.x - far * 0.86, far * 0.44, mix(2.4, 2, s) * size);
-      LOOK.set(c.x + 4 * size, c.y + 2.9 * size, c.z - 2.4 * size);
-      return put(camera, 30);
+      // Across the light, so that every stone and the craft itself lay down their long shadows.
+      const far = mix(25, 21, s) * size;
+      stand(c.x + far * 0.36, far * 0.93, mix(2.3, 1.9, s) * size);
+      LOOK.set(c.x + 1.6 * size, c.y + 2.9 * size, c.z - 2.4 * size);
+      return put(camera, 26);
     }
     case 'rover':
       stand(c.x + mix(6.8, 7.8, s) * size, mix(4.2, 3.6, s) * size, 0.62 * size);

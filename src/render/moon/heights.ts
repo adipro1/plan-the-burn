@@ -78,9 +78,9 @@ interface Place {
   readonly stones: number;
 }
 export const PLACES: Readonly<Record<MoonSite, Place>> = {
-  plain: { hills: 0.45, craters: 0.62, sun: 17, from: 0.42, earth: [24, -0.5], stones: 5 },
-  crater: { hills: 1, craters: 0.72, sun: 10.5, from: 0.62, earth: [11, -0.34], stones: 9 },
-  tube: { hills: 1.25, craters: 0.7, sun: 13.5, from: 0.5, earth: [19, -0.42], stones: 17 },
+  plain: { hills: 0.45, craters: 0.62, sun: 11.5, from: 0.42, earth: [24, -1.65], stones: 5 },
+  crater: { hills: 1, craters: 0.72, sun: 8, from: 0.62, earth: [12, -1.5], stones: 9 },
+  tube: { hills: 1.25, craters: 0.7, sun: 9.5, from: 0.5, earth: [19, -1.6], stones: 17 },
 };
 
 /** Mean radius, m. */

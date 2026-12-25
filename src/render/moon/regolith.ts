@@ -58,8 +58,8 @@ const PARTS = /* glsl */ `
     vec3 q = p.xyz / p.w;
     if (any(greaterThan(abs(q.xy - 0.5), vec2(0.497)))) return 1.0;
     float dot_ = 1.0 / 2048.0;
-    return (texture(map, q + vec3(-0.4, -0.7, 0.0) * dot_) + texture(map, q + vec3(0.7, -0.4, 0.0) * dot_)
-      + texture(map, q + vec3(0.4, 0.7, 0.0) * dot_) + texture(map, q + vec3(-0.7, 0.4, 0.0) * dot_)) * 0.25;
+    return (texture(map, q + vec3(-0.6, -1.1, 0.0) * dot_) + texture(map, q + vec3(1.1, -0.6, 0.0) * dot_)
+      + texture(map, q + vec3(0.6, 1.1, 0.0) * dot_) + texture(map, q + vec3(-1.1, 0.6, 0.0) * dot_)) * 0.25;
   }
   // The shadow that hills, rims and stones throw, from the finest picture that reaches here.
   float shadeAt(vec3 at, vec3 up) {

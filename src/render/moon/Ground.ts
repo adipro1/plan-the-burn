@@ -14,9 +14,9 @@ import {
   type MeshLambertMaterial,
   NearestFilter,
   OrthographicCamera,
+  type PerspectiveCamera,
   Quaternion,
   type Scene,
-  Sphere,
   UnsignedIntType,
   Vector3,
   type WebGLRenderer,
@@ -28,11 +28,13 @@ import type { MoonLand } from './heights.ts';
 import { REACH, moonSurface, regolith } from './regolith.ts';
 
 /** Rings around the lander, each a little larger than the one before, out to the horizon. */
-const AROUND = 208;
+const AROUND = 192;
 const FIRST = 0.42;
-const GROWS = 1.0362;
+const GROWS = 1.0405;
 const RINGS = Math.ceil(Math.log(250000 / FIRST) / Math.log(GROWS));
-const SECTORS = 8;
+const SECTORS = 16;
+/** The rings around the lander are always drawn, and the wide ones only where the camera looks. */
+const NEAR_RINGS = Math.ceil(Math.log(40 / FIRST) / Math.log(GROWS));
 const CORNERS = 1 + RINGS * AROUND;
 /** The ground itself throws its shadow only into its own pictures. Cameras for those see this layer. */
 export const THROWS = 3;
@@ -42,8 +44,12 @@ const SHADE = 2048;
 const STONES = [
   { count: 850, detail: 0, from: 1.1, to: 17, small: 0.02, large: 0.09 },
   { count: 130, detail: 2, from: 2.6, to: 40, small: 0.1, large: 0.75 },
-  { count: 330, detail: 1, from: 30, to: 330, small: 0.35, large: 2.6 },
+  { count: 250, detail: 1, from: 30, to: 330, small: 0.35, large: 2.6 },
 ] as const;
+
+const WAY = new Vector3();
+/** Where along a sector the camera asks whether it sees it, m. */
+const LOOKS = [38, 90, 400, 200000] as const;
 
 /** One stone: a ball that was cut and hit until it had sides. */
 function stone(detail: number, seed: number): BufferGeometry {
@@ -66,15 +72,27 @@ function stone(detail: number, seed: number): BufferGeometry {
     }
     place.setXYZ(i, p.x, p.y * 0.72, p.z * 0.9);
   }
+  // Broken stone has sides, but the edges between them are worn.
   shape.computeVertexNormals();
-  return shape;
+  const cut = shape.toNonIndexed();
+  const flat = cut.clone();
+  flat.computeVertexNormals();
+  const [soft, hard] = [cut.getAttribute('normal'), flat.getAttribute('normal')];
+  const n = new Vector3();
+  for (let i = 0; i < soft.count; i++) {
+    n.fromBufferAttribute(soft, i).multiplyScalar(0.4);
+    p.fromBufferAttribute(hard, i);
+    n.add(p).normalize();
+    soft.setXYZ(i, n.x, n.y, n.z);
+  }
+  return cut;
 }
 
 interface Copy {
   readonly group: Group;
   readonly place: BufferAttribute;
   readonly normal: BufferAttribute;
-  readonly sectors: readonly BufferGeometry[];
+  readonly sectors: readonly Mesh<BufferGeometry>[];
   readonly stones: readonly InstancedMesh[];
   centre: { x: number; z: number };
   land: MoonLand | null;
@@ -118,11 +136,13 @@ export class Ground {
 
   #index(): BufferAttribute[] {
     const wide = AROUND / SECTORS;
-    return Array.from({ length: SECTORS }, (_, s) => {
+    // The last one is the middle, all around.
+    return Array.from({ length: SECTORS + 1 }, (_, s) => {
       const list: number[] = [];
-      for (let j = 0; j < RINGS; j++)
-        for (let k = 0; k < wide; k++) {
-          const i = s * wide + k;
+      const middle = s === SECTORS;
+      for (let j = middle ? 0 : NEAR_RINGS; j < (middle ? NEAR_RINGS : RINGS); j++)
+        for (let k = 0; k < (middle ? AROUND : wide); k++) {
+          const i = middle ? k : s * wide + k;
           const next = (i + 1) % AROUND;
           const a = 1 + j * AROUND + i;
           const b = 1 + j * AROUND + next;
@@ -143,18 +163,18 @@ export class Ground {
       shape.setAttribute('position', place);
       shape.setAttribute('normal', normal);
       shape.setIndex(list);
-      shape.boundingSphere = new Sphere(new Vector3(), 1);
       const mesh = new Mesh(shape, this.#materials[0]);
       mesh.receiveShadow = true;
       mesh.layers.enable(THROWS);
+      mesh.frustumCulled = false;
       group.add(mesh);
-      return shape;
+      return mesh;
     });
     const stones = STONES.map(({ count }, i) => {
       const mesh = new InstancedMesh(shapes[i], this.#materials[1], count);
       mesh.receiveShadow = true;
       // Only the near ones are so small that they need the finest shadow.
-      mesh.castShadow = i < 2;
+      mesh.castShadow = i === 1;
       if (i > 0) mesh.layers.enable(THROWS);
       mesh.frustumCulled = false;
       group.add(mesh);
@@ -190,6 +210,29 @@ export class Ground {
     });
     const { centre } = this.#now;
     regolith.moved.value.set(centre.x, 0, centre.z);
+  }
+  /** Leaves out the wide ground that this camera cannot see. */
+  look(camera: PerspectiveCamera): void {
+    const { sectors } = this.#now;
+    camera.getWorldDirection(WAY);
+    const steep = WAY.y < -0.62;
+    const flat = Math.hypot(WAY.x, WAY.z) || 1;
+    const half = Math.atan(Math.tan((camera.fov * Math.PI) / 360) * camera.aspect);
+    const most = Math.cos(Math.min(3.1, half / Math.max(0.5, flat) + 0.2));
+    for (let s = 0; s < SECTORS; s++) {
+      const mesh = sectors[s];
+      if (!mesh) continue;
+      let seen = steep;
+      for (let k = 0; !seen && k <= 4; k++) {
+        const a = ((s + k / 4) / SECTORS) * 2 * Math.PI;
+        for (const r of LOOKS) {
+          const x = Math.cos(a) * r - camera.position.x;
+          const z = -Math.sin(a) * r - camera.position.z;
+          if ((x * WAY.x + z * WAY.z) / (flat * (Math.hypot(x, z) || 1)) > most) seen = true;
+        }
+      }
+      mesh.visible = seen;
+    }
   }
   get #now(): Copy {
     return this.#copies[this.#shown === 0 ? 0 : 1];
@@ -245,15 +288,6 @@ export class Ground {
       yield;
     }
     copy.place.needsUpdate = copy.normal.needsUpdate = true;
-    const wide = AROUND / SECTORS;
-    for (const [s, shape] of copy.sectors.entries()) {
-      // Every sector reaches from the lander to the horizon, so its ball is as large as that.
-      const a = ((s * wide + wide / 2) / AROUND) * 2 * Math.PI;
-      shape.boundingSphere?.set(
-        new Vector3(Math.cos(a) * 125000, 0, -Math.sin(a) * 125000),
-        126500,
-      );
-    }
     yield* this.#throwStones(copy, land, centre, level, foot);
   }
 
@@ -303,6 +337,7 @@ export class Ground {
     const fresh = gl.shadowMap.needsUpdate;
     gl.shadowMap.needsUpdate = false;
     const material = scene.overrideMaterial;
+    for (const one of this.#now.sectors) one.visible = true;
     scene.overrideMaterial = this.#plain;
     REACH.forEach((reach, i) => {
       const [camera, target] = [this.#cameras[i], this.#targets[i]];
@@ -339,7 +374,7 @@ export class Ground {
       target.dispose();
     }
     for (const { sectors, stones } of this.#copies) {
-      for (const one of sectors) one.dispose();
+      for (const one of sectors) one.geometry.dispose();
       for (const one of stones) {
         one.geometry.dispose();
         one.dispose();

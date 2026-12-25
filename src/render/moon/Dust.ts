@@ -60,8 +60,8 @@ const SHEET_VERTEX = /* glsl */ `
   void main() {
     at = position;
     float r = 0.5 + position.y * 64.0;
-    float rise = 0.012 + 0.042 * position.z;
-    vec3 p = vec3(cos(position.x) * r, 0.05 + 0.1 * position.z + r * rise, -sin(position.x) * r);
+    float rise = 0.005 + 0.012 * position.z;
+    vec3 p = vec3(cos(position.x) * r, 0.05 + 0.07 * position.z + r * rise, -sin(position.x) * r);
     vec4 world = modelMatrix * vec4(p, 1.0);
     there = world.xyz;
     gl_Position = projectionMatrix * viewMatrix * world;

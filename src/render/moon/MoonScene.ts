@@ -403,6 +403,7 @@ export class MoonScene implements Room {
     else if (WALK.has(key)) this.#poseWalk(key, share);
     else this.#pose(film, key, share, t, beat.from, beat.to, beat.spot);
     aim(stage, key, share);
+    if (!space) this.#ground.look(camera);
     this.#sight(key, share, flight);
 
     // Near the ground the eye is close, and high above it nothing is.
@@ -415,7 +416,7 @@ export class MoonScene implements Room {
     camera.updateMatrixWorld();
     this.#throwShadow(space);
     screen.begin(gl, space);
-    gl.toneMappingExposure = EXPOSURE[key] ?? 0.62;
+    gl.toneMappingExposure = EXPOSURE[key] ?? 0.4;
     this.#space.draw(gl, camera);
     this.#scene.environmentIntensity = space ? 0.32 : 0.8;
     gl.shadowMap.needsUpdate = true;
@@ -523,6 +524,8 @@ export class MoonScene implements Room {
   #poseSpace(key: MoonBeat, share: number, flight: MoonFlight): void {
     const { position, rotation } = this.#body;
     position.set(0, 0, 0);
+    this.#driveRover(key, 0, 0);
+    this.#robot?.ramp(0);
     this.#lander.legs(key === 'away' ? smooth(0.55, 0.8, share) : 1);
     this.#lander.dish(key === 'away' ? 0 : 1);
     const burns = key === 'behind' ? smooth(0.1, 0.16, share) * (1 - smooth(0.8, 0.83, share)) : 0;
@@ -618,10 +621,10 @@ export class MoonScene implements Room {
     const { position, quaternion } = this.#body;
     const sway = Math.exp(-since * 1.9) * Math.sin(since * 6.5) * 0.035;
     const falls = over ? Math.min(1, (since / 2.6) ** 2.4) : 0;
-    const leans = over ? 0.12 + 1.5 * falls : tilt * smooth(0, 0.6, since) + sway;
+    const leans = over ? 0.12 + 1.42 * falls : tilt * smooth(0, 0.6, since) + sway;
     // It rolls the way that it slid.
     AXIS.set(Math.sin(SLOPES_TO), 0, -Math.cos(SLOPES_TO));
-    if (over) AXIS.set(0.25, 0, side < 0 ? 1 : -1).normalize();
+    if (over) AXIS.set(0.06, 0, side < 0 ? 1 : -1).normalize();
     quaternion.setFromAxisAngle(AXIS, leans);
     const { reach } = MOON_CRAFTS[this.#plan?.craft ?? 'robot'].feet;
     let lift = -Infinity;
@@ -630,8 +633,14 @@ export class MoonScene implements Room {
       FOOT.set(Math.cos(a) * reach, 0, Math.sin(a) * reach).applyQuaternion(quaternion);
       lift = Math.max(lift, this.#ground.heightAt(x + FOOT.x, FOOT.z) - FOOT.y);
     }
-    // On its side, the deck lies on the ground and not a foot.
-    if (over) lift += 0.62 * this.#stage.size * smooth(0.5, 1, falls);
+    // On its side it lies on two feet and on the edge of its deck.
+    for (let i = 0; over && i < 8; i++) {
+      const a = (i * Math.PI) / 4;
+      const { size } = this.#stage;
+      FOOT.set(Math.cos(a) * 0.9 * size, 1.28 * size, Math.sin(a) * 0.9 * size);
+      FOOT.applyQuaternion(quaternion);
+      lift = Math.max(lift, this.#ground.heightAt(x + FOOT.x, FOOT.z) - FOOT.y);
+    }
     position.set(x, lift, 0);
   }
 
@@ -667,7 +676,8 @@ export class MoonScene implements Room {
   #driveRover(key: MoonBeat, share: number, x: number): void {
     const rover = this.#robot?.rover;
     if (!rover || !this.#robot) return;
-    const drives = key === 'rover' || key === 'photo';
+    const drives =
+      (key === 'rover' || key === 'photo') && this.#film?.flight.end?.outcome === 'success';
     const { object, wheels, mast } = rover;
     if (!drives) {
       if (object.parent !== this.#robot.object) this.#robot.object.add(object);
@@ -849,7 +859,7 @@ export class MoonScene implements Room {
 /** m that both feet together move ahead in one walk around. */
 const STRIDE = 1.5;
 /** Where down is at the first landing place, rad from +x towards +z. */
-const SLOPES_TO = 0.9;
+const SLOPES_TO = 0.3;
 
 /** How bright each view is taken. The ground is bright, and deep space is not. */
 const EXPOSURE: Partial<Record<MoonBeat, number>> = {

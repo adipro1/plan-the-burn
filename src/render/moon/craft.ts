@@ -353,8 +353,20 @@ export function buildRobot(yard: Yard): RobotLander {
         [0, deck - 0.035],
         [wide * 1.04, deck - 0.035],
         [wide * 1.04, deck],
-        [0, deck],
+        [wide * 0.9, deck],
       ]);
+      octagon(s, 'blanket', [
+        [wide * 0.92, deck - 0.01],
+        [wide * 0.9, deck + 0.004],
+        [0, deck + 0.004],
+      ]);
+      // Seams of the blanket, and the rails that everything on it is bolted to.
+      for (const z of [-0.46, 0.13, 0.62])
+        s.box('dull', [0, deck + 0.008, z], [1.3 - Math.abs(z) * 0.5, 0.012, 0.018], 0.002);
+      for (const x of [-0.52, -0.05, 0.6])
+        s.box('dull', [x, deck + 0.008, 0], [0.018, 0.012, 1.3 - Math.abs(x) * 0.5], 0.002);
+      s.box('foil', [-0.28, deck + 0.012, 0.2], [0.5, 0.012, 0.5], 0.004);
+      s.box('carbon', [0.36, deck + 0.01, -0.2], [0.42, 0.012, 0.36], 0.003);
       octagon(s, 'dull', [
         [wide * 0.7, low - 0.05],
         [wide, low - 0.045],

@@ -142,7 +142,7 @@ const FRAGMENT = /* glsl */ `
     vec3 air = vec3(0.20, 0.42, 1.0) * (0.07 + 0.62 * pow(1.0 - facing, 3.2));
     color = (color * (1.0 - 0.4 * pow(1.0 - facing, 3.0)) + air) * day * sunPower * 0.36;
     // The edge of day glows in the colours of a sunset.
-    color += vec3(1.0, 0.42, 0.16) * 0.05 * exp(-abs(toSun) * 22.0) * sunPower * 0.3;
+    color += vec3(1.0, 0.42, 0.16) * 0.014 * exp(-abs(toSun) * 22.0) * sunPower * 0.3;
     float dark = smoothstep(0.02, -0.14, toSun);
     color += vec3(1.0, 0.68, 0.36) * pow(textureLod(nightMap, at, lod).r, 1.4) * dark * 0.5;
     return color;
