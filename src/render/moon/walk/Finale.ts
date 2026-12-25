@@ -40,7 +40,7 @@ const LOW = 420;
 const PLACES_AWAY: Readonly<Record<MoonSite, { readonly x: number; readonly z: number }>> = {
   plain: { x: 48, z: -205 },
   crater: { x: 250, z: -70 },
-  tube: { x: HOLE.x - 25.8, z: HOLE.z + 18.8 },
+  tube: { x: HOLE.x + 28.5, z: HOLE.z - 14.5 },
 };
 
 const SPACE: readonly MoonBeat[] = [
@@ -118,7 +118,7 @@ export class Finale implements MoonGuest {
     holder.scale.setScalar(TUG / 1.9);
     this.#second = holder.clone();
     const bells = {
-      tug: [0.42 * TUG, holder, -3.4],
+      tug: [0.42 * TUG, holder, -3.4 * 1.9],
       ship: [0.17 * craft.size.r, craft.service, -craft.low],
       upper: [0.34, set.lander.upper, 1.44],
     } as const;
@@ -182,6 +182,7 @@ export class Finale implements MoonGuest {
     const laid = this.#laid;
     this.rest(set);
     this.#laid = laid;
+    set.power = 1;
     body.visible = true;
     tug.visible = false;
     tug.rotation.set(0, 0, 0);
@@ -318,11 +319,11 @@ export class Finale implements MoonGuest {
         this.#burn('tug', power, time);
         now.engine = power;
         below(LOW + 160 * s, 0.05 + 0.03 * s, 0.12);
-        lightFrom(sun, 9 + 5 * s, 2.42);
+        lightFrom(sun, 10 + 4 * s, 1.5);
         look(
-          [-15.5 - 3 * s, 2.5 + 0.8 * s, 11.5 - 1.4 * s],
-          [5, -0.4, -4.6],
-          44,
+          [11.5 + 3 * s, 2.2 + 0.7 * s, 10.5 - 1.2 * s],
+          [-5.6 - 1.5 * s, -0.9, -2.4],
+          46,
           0.0011 * power,
         );
         set.exposure = 0.55;
@@ -372,8 +373,8 @@ export class Finale implements MoonGuest {
         lander.legs(smooth(0.42, 0.72, share));
         overMoon(MOON_BELOW[1], 0.03 + (1.63 * 5 * share * 10) / MOON.radius);
         rises(0.13, -2.72);
-        lightFrom(sun, 24, 0.35);
-        look([7.4 + 0.8 * s, 2.15, 3.5], [-6.4, -1.15, -2.1], 46);
+        lightFrom(sun, 26, 2.3);
+        look([4.4 + 1.2 * s, 1.5, 6.6 - 0.4 * s], [-5.6 - 1.4 * s, -0.7, -1.3], 46);
         set.exposure = 0.5;
         return;
       }
@@ -387,9 +388,9 @@ export class Finale implements MoonGuest {
         now.height = 15000 + 9000 * share;
         overMoon(MOON_BELOW[2], (1.2 * 2 * share * 5) / MOON.radius, 14 + 9 * share);
         rises(0.3, 2.4, 14);
-        lightFrom(sun, 14, 0.6);
+        lightFrom(sun, 9, 0.6);
         look([-7.4 - 2 * s, 4.6 + 0.6 * s, 6.4], [0.6, -1.7, -1], 44, 0.0009);
-        set.exposure = 0.48;
+        set.exposure = 0.38;
         return;
       }
       case 'found': {
@@ -401,9 +402,9 @@ export class Finale implements MoonGuest {
         body.position.y -= gap * 0.34;
         overMoon(MOON_BELOW[0], 0.05 + (1.63 * 4 * share * 10) / MOON.radius);
         rises(0.02 + 0.1 * s, -2.55);
-        lightFrom(sun, 15, 0.55);
-        look([8.8 - 1.4 * s, 2.7, 7.4 + 2.6 * s], [-5.4 + 2.6 * s, -0.7, -2.2], 42);
-        set.exposure = 0.55;
+        lightFrom(sun, 17, 2.2);
+        look([5.4 - 0.4 * s, 2.1, 8.4 + 1.6 * s], [-5.8 + 3.6 * s, -0.6, -1.6], 44);
+        set.exposure = 0.44;
         return;
       }
       case 'homeward': {
@@ -411,7 +412,7 @@ export class Finale implements MoonGuest {
         const power = smooth(0.18, 0.26, share);
         lander.lower.visible = false;
         this.#ship.visible = true;
-        this.#ship.position.set(-1 + 1.6 * share, 0, 0);
+        this.#ship.position.set(-2 + 2.4 * share, 0, 0);
         this.#ship.rotation.set(0.1, 0, -Math.PI / 2);
         body.position.set(-9 - 7 * share, -2.4 - 2.6 * share, -4 - 2 * share);
         body.rotation.set(0.5 * share, 0.3, 1.2 + 0.5 * share);
@@ -419,8 +420,8 @@ export class Finale implements MoonGuest {
         now.engine = power;
         overMoon(MOON_BELOW[1], 0.08 + (1.63 * 4 * share * 8) / MOON.radius, ORBIT + 30 * share);
         rises(0.2, 0.62);
-        lightFrom(sun, 14, 2.5);
-        look([-7 - s, 2.2, 7.6], [2.6, -0.5, -1.4], 44, 0.0008 * power);
+        lightFrom(sun, 16, 1.9);
+        look([7.4 + s, 1.9, 6.4 - 0.6 * s], [-2.4, -0.7, -1.2], 44, 0.0008 * power);
         set.exposure = 0.55;
         return;
       }
@@ -500,7 +501,7 @@ export class Finale implements MoonGuest {
         this.#porthole.visible = true;
         this.#porthole.position.set(0, 0, -1.28);
         toEarth.set(0.05 - 0.012 * share, 0.035, -1).normalize().multiplyScalar(way.fromEarth);
-        lightFrom(sun, 34, 2.35);
+        lightFrom(sun, 22, -2.1);
         look([0.05 - 0.05 * s, 0.03, 0.12 - 0.12 * s], [0.03, 0, -1.28], 40);
         set.exposure = 0.72;
         return;
@@ -512,7 +513,7 @@ export class Finale implements MoonGuest {
         sight.stars = 0.85;
         return;
       case 'moon':
-        toMoon.set(0.9, -0.2, -0.5).normalize().multiplyScalar(way.fromMoon);
+        toMoon.set(0.93, -0.12, -0.17).normalize().multiplyScalar(way.fromMoon);
         sight.high = way.fromMoon - MOON.radius;
         moonTurn.setFromMatrix4(TURN.makeRotationFromEuler(MOON_NEAR));
         toEarth.set(-1, 0.1, 0.3).multiplyScalar(way.fromEarth);
@@ -525,9 +526,9 @@ export class Finale implements MoonGuest {
         this.#ship.visible = true;
         this.#ship.position.set(0, 0, 0);
         this.#ship.rotation.set(0.1, 0, -Math.PI / 2);
-        toEarth.set(0.93, -0.12, -0.42).normalize().multiplyScalar(way.fromEarth);
-        lightFrom(sun, 14, 2.05);
-        look([-6.4 - 0.6 * s, 1.7, 4.1], [3.4, -0.2, -1.5], 42);
+        toEarth.set(0.9, 0.0, -0.36).normalize().multiplyScalar(way.fromEarth);
+        lightFrom(sun, 14, 1.75);
+        look([-6.6 - 0.8 * s, 1.5, 7.4], [4.6, 0.1, -2.6], 42);
         set.exposure = 0.55;
     }
   }
@@ -539,7 +540,7 @@ export class Finale implements MoonGuest {
   }
 
   #walk(set: MoonSet, key: MoonBeat, share: number): void {
-    const { lander, body, people, flag, prints, ground, camera, time, shade, dust, sun } = set;
+    const { lander, body, people, flag, prints, ground, camera, time, shade, dust } = set;
     const [first, second] = people;
     if (!first || !second) return;
     const s = smooth(0, 1, share);
@@ -567,6 +568,7 @@ export class Finale implements MoonGuest {
     const away = key === 'ice' || key === 'hole' || key === 'far';
     if (!away) {
       body.position.set(0, 0, 0);
+      lander.legs(1);
       set.stand();
       lander.hatch.rotation.y = -1.9;
     }
@@ -602,12 +604,12 @@ export class Finale implements MoonGuest {
         const up = Math.max(0, 0.62 - 0.81 * falls * falls);
         first.stand(time * 0.5, 0.1);
         first.hold(1 - smooth(4.4, 5.6, seconds), 1.4 - 0.05 * (0.62 - up));
-        put(first, LADDER.x + 0.36, 0, Math.PI, up);
+        put(first, LADDER.x + 0.36 + (FOOT - LADDER.x - 0.36) * smooth(0, 0.9, falls), 0, Math.PI, up);
         prints.show(0);
-        const rises = smooth(3.2, 6.5, seconds);
+        const rises = smooth(3.4, 6.5, seconds);
         look(
-          [5.05 + 0.7 * rises, 0.3 + 0.35 * rises, 1.7 + 1.5 * rises],
-          [LADDER.x + 0.28, 0.24 + 0.62 * rises, 0],
+          [FOOT + 1.15 + 1.1 * rises, 0.26 + 0.5 * rises, 1.9 + 1.7 * rises],
+          [FOOT - 0.3, 0.2 + 0.72 * rises, 0],
           40,
           0.0016 * Math.exp(-Math.max(0, falls - 0.86) * 7) * (up === 0 ? 1 : 0),
         );
@@ -617,27 +619,28 @@ export class Finale implements MoonGuest {
         // One person on a whole world.
         const seconds = share * 9;
         const goes = smooth(0.2, 2.6, seconds);
-        const x = LADDER.x + 0.36 + 1.75 * goes;
+        const x = FOOT + 1.4 * goes;
         if (goes > 0 && goes < 1) first.walk(1.15 * goes, 0.55);
         else first.stand(time * 0.7, 0.35);
         put(first, x, 0.35 * goes, mix(Math.PI, Math.PI * 0.62, smooth(0, 2.2, seconds)));
         prints.show(2 + 1.15 * goes * 5);
-        look([10.5 + 1.2 * s, 0.7, 17.5 + 2.5 * s], [4.4, 3.5, 0], 36);
+        const [ex, ez] = [9.4 + 0.8 * s, 12 + 1.6 * s];
+        look([ex, 0.6, ez], [3.7, high(ex, ez) + 3.4, 0], 40);
         return;
       }
       case 'looks': {
         // Over the shoulder, up to where everybody is.
         flagStands();
         first.stand(time * 0.6, 0.12);
-        put(first, 7.55, 0.6, Math.PI / 2 + 0.03);
+        put(first, 10.7, -0.6, Math.PI / 2 + 0.03);
         const { toEarth } = set.space.sight;
-        P.copy(toEarth).normalize();
-        const from = V.set(7.93, high(7.93, 2.1) + 1.52, 2.32 - 0.22 * s);
-        LOOK.copy(from).addScaledVector(P, 30);
-        LOOK.y -= 30 * mix(0.1, 0.07, s);
-        LOOK.x -= 1.6;
-        aimAt(camera, [from.x, from.y, from.z], [LOOK.x, LOOK.y, LOOK.z], 34 - 3 * s, 0, time);
-        Object.assign(shade, { x: 7.5, z: 0.6, wide: 5 });
+        P.copy(toEarth).setY(0).normalize();
+        V.set(11 - P.x * 3.3 + 0.85, 0, -0.6 - P.z * (3.3 - 0.35 * s));
+        V.y = high(V.x, V.z) + 1.3;
+        LOOK.copy(V).addScaledVector(P, 30);
+        LOOK.y += 30 * Math.tan(0.19 + 0.02 * s);
+        aimAt(camera, [V.x, V.y, V.z], [LOOK.x, LOOK.y, LOOK.z], 40 - 2 * s, 0, time);
+        Object.assign(shade, { x: 10.7, z: -0.6, wide: 5 });
         return;
       }
       case 'call': {
@@ -690,17 +693,17 @@ export class Finale implements MoonGuest {
         this.#standFar(set, 'tube');
         first.stand(time * 0.5, 0.1);
         first.hold(1, 1.02);
-        put(first, 0.6, -0.5, 0.62);
+        put(first, -3.1, 1.55, -2.67);
         second.stand(time * 0.5 + 2, 0);
         second.hold(1, 1.0);
-        put(second, -3.3, 2.3, 0.62);
+        put(second, 1.5, -0.9, -2.67);
         this.#tie(set, second, first);
         const { target } = this.#lamp;
-        this.#lamp.position.set(0.9, high(0.6, -0.5) + 1.75, -0.7);
-        target.position.set(15, -26, -11);
+        this.#lamp.position.set(-3.5, high(-3.1, 1.55) + 1.75, 1.75);
+        target.position.set(-34, -17, 17);
         target.updateMatrixWorld();
-        this.#lamp.intensity = 5200 * smooth(0.2, 0.4, share);
-        look([-7.6 + 0.6 * s, 2.7 + 0.5 * s, 4.9], [6, -0.6, -4.6], 46);
+        this.#lamp.intensity = 9000 * smooth(0.2, 0.4, share);
+        look([5.6 - 0.8 * s, 1.5 + 0.5 * s, 6.6 - 0.4 * s], [-6.5, 0.2, 1.2], 46);
         Object.assign(shade, { x: 0, y: 1, z: 0, wide: 8 });
         return;
       }
@@ -716,14 +719,14 @@ export class Finale implements MoonGuest {
         this.#lamp.position.set(0.25, high(0, 0) + 1.72, 0.05);
         target.position.set(3.6, high(3.6, 0.3), 0.3 + 0.7 * Math.sin(time * 0.35));
         target.updateMatrixWorld();
-        this.#lamp.intensity = 420;
+        this.#lamp.intensity = 260;
         this.#frost.visible = true;
         this.#frost.position.set(3.3, 0, 0.2);
         this.#frost.material.uniforms['time']!.value = time;
         this.#frost.material.uniforms['shown']!.value = smooth(0.25, 0.6, share);
         look([5.9 - 0.5 * s, 1.05, 4.6 - 0.4 * s], [1.0, 0.75, -0.3], 42);
-        sun.set(-0.95, -0.02, 0.3).normalize();
-        set.exposure = 1.15;
+        set.power = 0.012;
+        set.exposure = 0.9;
         Object.assign(shade, { x: 1, y: 1, z: 0, wide: 6 });
         return;
       }
@@ -817,7 +820,7 @@ export class Finale implements MoonGuest {
         add(i, x + Math.cos(a) * r, z + Math.sin(a) * r, i * 1.9);
       }
     };
-    const foot = LADDER.x + 0.41;
+    const foot = FOOT + 0.05;
     if (key === 'rung' || key === 'step') return;
     if (key === 'said') {
       for (const side of [0, 1]) add(side, foot - 0.04, side ? 0.14 : -0.14, Math.PI);
@@ -853,6 +856,8 @@ export class Finale implements MoonGuest {
 
 /** Where the flag stands, as in the film of the landing, and the robot that came before them. */
 const FLAG = { x: 8.4, z: 2.7 } as const;
+/** Where the first boot comes down, beside the foot of the lander. */
+const FOOT = 3.98;
 const ROBOT = { x: 15.5, z: -8.5 } as const;
 
 const X = new Vector3(1, 0, 0);

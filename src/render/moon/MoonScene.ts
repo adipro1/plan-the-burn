@@ -92,6 +92,8 @@ export interface MoonSet {
   /** Seconds that never stop. */
   time: number;
   exposure: number;
+  /** Share of the sunlight that comes here. */
+  power: number;
   /** The middle of the finest shadow, and how far it reaches, m. */
   readonly shade: { x: number; y: number; z: number; wide: number };
   /** The lander on its feet, as it stands since the landing. */
@@ -311,6 +313,7 @@ export class MoonScene implements Room {
       now: this.now,
       time: 0,
       exposure: 0.4,
+      power: 1,
       shade: { x: 0, y: 0, z: 0, wide: 9 },
       stand: () =>
         this.#stand(99, 0, false, ((this.#film?.flight.end?.tilt ?? 0) * Math.PI) / 180, 0),
@@ -561,7 +564,9 @@ export class MoonScene implements Room {
     screen.begin(gl, space);
     gl.toneMappingExposure = shared?.exposure ?? EXPOSURE[key] ?? 0.4;
     this.#space.draw(gl, camera);
-    this.#scene.environmentIntensity = space ? 0.32 : 0.8;
+    const sunny = shared?.power ?? 1;
+    this.#sun.color.copy(SUN).multiplyScalar(sunny);
+    this.#scene.environmentIntensity = (space ? 0.32 : 0.8) * Math.min(1, 0.03 + sunny);
     gl.shadowMap.needsUpdate = true;
     gl.render(this.#scene, camera);
     screen.end(gl);
