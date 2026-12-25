@@ -5,6 +5,7 @@ import { MOMENTS } from '../../data/company/moments.ts';
 import { PARTS } from '../../data/company/parts.ts';
 import { mendAstronauts } from './astronauts/save.ts';
 import { handlers } from './company.ts';
+import { mendOrbital } from './orbital/save.ts';
 import { homeChoices } from './rocket/home.ts';
 import { comebackChoices } from './rocket/comeback.ts';
 import { meetChoices } from './rocket/meet.ts';
@@ -33,8 +34,10 @@ export function readSave(text: string | null): Save | null {
     if (!isRecord(save) || save['version'] !== SAVE_VERSION) return null;
     const { company, seen } = save;
     // Broken people cost the astronauts, not the agency. Their entries in the calendar go first.
-    if (isRecord(company) && Array.isArray(company['calendar']))
+    if (isRecord(company) && Array.isArray(company['calendar'])) {
       mendAstronauts(company as unknown as Company);
+      mendOrbital(company as unknown as Company);
+    }
     if (!isCompany(company) || !isNumber(seen)) return null;
     // The crew's opinions are not worth losing a game for: whatever is odd is left out.
     if (company.crew !== undefined && !isCrew(company.crew)) delete company.crew;

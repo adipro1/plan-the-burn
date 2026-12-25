@@ -7,6 +7,8 @@ import type { Handlers } from './engine.ts';
 import { flightHandlers } from './flight.ts';
 import { landHandlers } from './land.ts';
 import { moneyHandlers, startMoney, startMonths } from './money.ts';
+import { orbitalHandlers } from './orbital/station.ts';
+import { touristHandlers } from './orbital/tourists.ts';
 import { peopleHandlers, startPeople } from './people.ts';
 import { researchHandlers } from './research.ts';
 import { rocketHandlers } from './rocket/agency.ts';
@@ -27,6 +29,8 @@ export const handlers: Handlers = {
   ...flightHandlers,
   ...rocketHandlers,
   ...astronautHandlers,
+  ...orbitalHandlers,
+  ...touristHandlers,
   ...crewHandlers,
   ...taxHandlers,
   week(company, about) {
