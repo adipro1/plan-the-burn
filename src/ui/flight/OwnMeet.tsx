@@ -137,15 +137,17 @@ export function Meeting({
   const [lit, setLit] = useState(false);
   const lamps = useRef(0);
   const [stays, setStays] = useState(false);
-  const skip = () => (stays ? onDone() : room.skip());
+  /** The page that comes next shows the picture, so it is put away before that opens. */
+  const leave = () => {
+    if (room.picture) keepStation(room.picture);
+    onDone();
+  };
+  const skip = () => {
+    if (stays) leave();
+    else room.skip();
+  };
   const { kind, junk, leg } = plan;
-  const finish = useEffectEvent(onDone);
-  useEffect(
-    () => () => {
-      if (room.picture) keepStation(room.picture);
-    },
-    [room],
-  );
+  const finish = useEffectEvent(leave);
   const over = useEffectEvent(() => {
     if (kind === 'telescope' && plan.surprise === 'cover' && flight.end?.outcome !== 'lost')
       setPicture(true);

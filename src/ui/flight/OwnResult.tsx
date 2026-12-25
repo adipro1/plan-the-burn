@@ -41,7 +41,7 @@ function storyOf(phase: RocketReport['phase']): readonly [string, string] | null
   if (!phase?.end) return null;
   if (phase.kind === 'home') return homeText.story[phase.end.story];
   const { plan, end } = phase;
-  return [endTitle(plan.kind, plan.leg, end), endText(plan.kind, end)];
+  return [endTitle(plan.kind, plan.leg, end), endText(plan.kind, end, plan.leg)];
 }
 
 /** What a flight was, in the fewest words. Higher than ever counts only if it came back whole. */

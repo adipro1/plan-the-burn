@@ -95,7 +95,7 @@ export const chapterTwoText = {
       text: 'Your station is waiting',
       about: 'Three tons and a round window. Your largest rocket, and the loudest.',
     },
-    pieces: (done: number, all: number) => `${String(done)} of ${String(all)} pieces are up there`,
+    pieces: (done: number, all: number) => `${String(done)} of ${String(all)} pieces up there`,
     dock: {
       text: 'Somebody has to go after it',
       about: 'Your station is alone up there. Send a second craft, and let them shake hands.',

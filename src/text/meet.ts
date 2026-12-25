@@ -333,7 +333,7 @@ export function endTitle(kind: MeetKind, leg: number, { outcome, cause }: MeetEn
 }
 
 /** One sentence about how it ended, for the card and the news. */
-export function endText(kind: MeetKind, end: MeetEnd): string {
+export function endText(kind: MeetKind, end: MeetEnd, leg = 1): string {
   const { outcome, cause, why = [] } = end;
   if (outcome === 'lost' && cause === 'missed' && why.length > 0 && kind !== 'telescope')
     return `${whyText(why)}${kind === 'dock' ? ' The station is still there.' : ''}`;
@@ -362,7 +362,9 @@ export function endText(kind: MeetKind, end: MeetEnd): string {
         : 'One green light. It holds, but nobody should shake it.';
     case 'telescope':
       return outcome === 'success'
-        ? 'The piece is in its place.'
+        ? leg === 3
+          ? 'All three pieces are one eye now, and it is wide open.'
+          : 'The piece is in its place.'
         : cause === 'half-open'
           ? 'It works, but only half of it is open.'
           : 'The piece sits a little crooked.';
