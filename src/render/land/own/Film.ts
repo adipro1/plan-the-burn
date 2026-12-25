@@ -973,7 +973,8 @@ export class Film {
     list.length = 0;
     const { t, beat } = moment;
     if (this.#vents && VENTED.has(beat.key)) this.#vent(moment);
-    if (beat.key !== 'cough' && !(beat.key === 'why' && this.#faults.length > 0)) return;
+    const near = beat.key === 'cough' || beat.key === 'proud';
+    if (!near && !(beat.key === 'why' && this.#faults.length > 0)) return;
     const { at, nose, lean } = this.#seen;
     const [c, s] = [Math.cos(lean), Math.sin(lean)];
     for (const { weak, at: broke, nozzle } of this.#faults) {

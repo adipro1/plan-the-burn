@@ -592,6 +592,8 @@
 }
 .rk-each {
   display: flex;
+  flex-wrap: wrap;
+  row-gap: 6px;
   justify-content: space-between;
   margin-top: 10px;
 }
@@ -1198,8 +1200,9 @@
   display: flex;
   align-items: center;
   gap: 5px;
-  margin-right: auto;
-  padding-left: 12px;
+  /* On a line of its own, below how well the engine is known. */
+  order: 1;
+  flex-basis: 100%;
 }
 
 /* Four engines side by side: a name of two words takes two lines. */
