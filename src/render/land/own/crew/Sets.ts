@@ -56,7 +56,7 @@ export function meadowCrowd(
   const way = Math.atan2(to[1] - eye[1], to[0] - eye[0]);
   const [ax, az] = [Math.cos(way), Math.sin(way)];
   const list: Somebody[] = [];
-  for (let tries = 0; list.length < 150 && tries < 2400; tries++) {
+  for (let tries = 0; list.length < 112 && tries < 2400; tries++) {
     const ahead = 3.2 + random() ** 1.2 * 24;
     const aside = (random() - 0.5) * (5 + ahead * 1.3);
     // A gap in the middle, so that the camera sees what they see.
@@ -211,7 +211,7 @@ export class TownPlace {
     addGlow(this.screen.material);
     this.group.add(this.screen);
     const list: Somebody[] = [];
-    for (let tries = 0; list.length < 170 && tries < 3000; tries++) {
+    for (let tries = 0; list.length < 116 && tries < 3000; tries++) {
       const [px, pz] = [(random() - 0.5) * 36, 7 - random() * 24];
       if (pz > 0.5 && Math.abs(px) < 1.5) continue;
       if (list.some(({ at }) => Math.hypot(at[0] - TOWN[0] - px, at[2] - TOWN[2] - pz) < 0.68))
@@ -285,7 +285,7 @@ export class ParadePlace {
     this.truck.add(kit.mesh('parade truck'));
     const random = createRandom(23);
     const list: Somebody[] = [];
-    for (let tries = 0; list.length < 170 && tries < 3000; tries++) {
+    for (let tries = 0; list.length < 116 && tries < 3000; tries++) {
       const side = random() < 0.5 ? -1 : 1;
       const x = STREET.x + side * (2.7 + random() ** 1.7 * 5);
       const z = STREET.from + 4 - random() * (STREET.from - STREET.to + 26);

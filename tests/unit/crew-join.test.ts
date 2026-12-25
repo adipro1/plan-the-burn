@@ -135,7 +135,11 @@ describe('a flight with people', () => {
     const home = flown(must(company, launchRocket()));
     const { phase, success, pay } = last(home);
     if (phase?.kind !== 'crew') throw new Error('Nobody was on board.');
-    expect(phase.plan.lift.how).not.toBe('orbit');
+    const { lift } = phase.plan;
+    if (lift.how === 'orbit') throw new Error('It has reached orbit.');
+    // They leave the rocket where it broke, and not at the pad.
+    expect(lift.height).toBeGreaterThan(200);
+    expect(lift.height / 1000).toBeCloseTo(last(home).highest, 0);
     expect(phase.end?.people.map(({ fate }) => fate)).not.toContain('lost');
     expect([success, pay]).toEqual([false, 0]);
     expect(jobDone(home, 'first-human')).toBe(false);

@@ -594,7 +594,9 @@ export const launchRocket = (): Change => (company) => {
   const body = bodyOf(plan, payload);
   const { lean } = flightOf(plan, payload, goal);
   const failures = showFaults(rocket.faults, () => roll(company));
-  const flight = flyRocket(body, goalOf(goal), lean, { failures, record: plan.back !== undefined });
+  // What comes back begins its own way where the climb was, so that has to be written down.
+  const record = plan.back !== undefined || capsule !== undefined;
+  const flight = flyRocket(body, goalOf(goal), lean, { failures, record });
   const task = taskOf(company, job);
   const success = flight.delivered && flight.highest >= task.height;
   const crew = crewPrice(company);
