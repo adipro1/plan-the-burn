@@ -15,7 +15,14 @@ import { Bay } from '../../../rocket/hall/Bay.ts';
 import type { Livery } from '../../../rocket/looks.ts';
 import type { Room } from '../../LandStage.ts';
 import type { Screen } from '../../Screen.ts';
-import { type CapsulePiece, type CapsuleSize, hingeOf, piecesOf, sizeOfCapsule, towerTop } from './Capsule.ts';
+import {
+  type CapsulePiece,
+  type CapsuleSize,
+  hingeOf,
+  piecesOf,
+  sizeOfCapsule,
+  towerTop,
+} from './Capsule.ts';
 
 /** The capsule stands so high over the floor, m, on a ring that holds its rim. */
 const TABLE = 0.78;

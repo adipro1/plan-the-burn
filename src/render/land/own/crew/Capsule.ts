@@ -68,13 +68,7 @@ function addShield(s: Shape, { r }: CapsuleSize, deep: number, burnt: boolean): 
 }
 
 /** One of the rows of tiles between two heights, over a part of the circle. */
-function addWall(
-  s: Shape,
-  size: CapsuleSize,
-  from: number,
-  arc: number,
-  burnt: boolean,
-): void {
+function addWall(s: Shape, size: CapsuleSize, from: number, arc: number, burnt: boolean): void {
   const wall = wallOf(size);
   const { foot, neck } = size;
   const rows = 8;
@@ -215,7 +209,12 @@ function addLid(s: Shape, { roof, neck, lid }: CapsuleSize, spare: boolean, burn
     { bevel: 0.016, every: 0.07, coat },
   );
   s.ring(spare ? 4 : 2, 0, 0, () => {
-    s.box('dark', [0, neck + (lid - neck) * 0.5, roof - 0.04], [0.075, lid - neck - 0.12, 0.02], 0.006);
+    s.box(
+      'dark',
+      [0, neck + (lid - neck) * 0.5, roof - 0.04],
+      [0.075, lid - neck - 0.12, 0.02],
+      0.006,
+    );
     s.box(burnt ? 'dull' : 'red', [0, neck + 0.09, roof - 0.022], [0.09, 0.045, 0.022], 0.006);
   });
   s.bolts(18, roof - 0.12, lid - 0.018, 0.014);
@@ -226,7 +225,9 @@ function addCouch(s: Shape, z: number, floor: number, long: number): void {
   s.put(new Matrix4().makeScale(long, long, 1).setPosition(0, floor, z), () => {
     // The shell of the couch is formed like a chair that has fallen over.
     s.box('carbon', [-0.18, 0.05, 0], [1.06, 0.05, 0.46], 0.02);
-    s.along([0.3, 0.06, 0], [0.52, 0.46, 0], (l) => s.box('carbon', [0, l / 2, 0], [0.44, l, 0.05], 0.02));
+    s.along([0.3, 0.06, 0], [0.52, 0.46, 0], (l) =>
+      s.box('carbon', [0, l / 2, 0], [0.44, l, 0.05], 0.02),
+    );
     s.box('lining', [-0.16, 0.1, 0], [0.9, 0.07, 0.4], 0.03);
     for (const side of [-1, 1]) s.box('dull', [-0.1, 0.13, side * 0.22], [0.8, 0.07, 0.035], 0.012);
     const orange = () => [0.78, 0.2, 0.04] as const;
@@ -430,7 +431,14 @@ function addService(s: Shape, { r }: CapsuleSize): void {
         [0, 0.055],
         [0, -0.055],
       ] as const)
-        s.bar('dark', [x, low - 0.32 * r + y, r * 0.97], [x * 1.5, low - 0.32 * r + y * 1.5, r * 0.97 + 0.045], 0.022, 14, 0.003);
+        s.bar(
+          'dark',
+          [x, low - 0.32 * r + y, r * 0.97],
+          [x * 1.5, low - 0.32 * r + y * 1.5, r * 0.97 + 0.045],
+          0.022,
+          14,
+          0.003,
+        );
     },
     0.5,
   );
@@ -453,7 +461,12 @@ function addService(s: Shape, { r }: CapsuleSize): void {
     s.box('dull', [side * r * 1.86, y, 0], [1.42 * r, 0.6 * r, 0.02], 0.005);
     for (let i = 0; i < 5; i++)
       for (const v of [-0.145, 0.145])
-        s.box('glass', [side * r * (1.3 + i * 0.28), y + v * r, 0], [0.265 * r, 0.275 * r, 0.03], 0.004);
+        s.box(
+          'glass',
+          [side * r * (1.3 + i * 0.28), y + v * r, 0],
+          [0.265 * r, 0.275 * r, 0.03],
+          0.004,
+        );
   }
 }
 
@@ -478,7 +491,13 @@ function addTower(s: Shape, d: DecalShape, size: CapsuleSize): void {
     s.bar('red', leg(k, low), leg(k, high), 0.024 * r + 0.006, 14);
     for (let i = 0; i < steps; i++) {
       s.bar('red', leg(k, low + i * rise), leg(k + 1, low + (i + 1) * rise), 0.011 * r + 0.003, 10);
-      s.bar('red', leg(k, low + (i + 1) * rise), leg(k + 1, low + (i + 1) * rise), 0.011 * r + 0.003, 10);
+      s.bar(
+        'red',
+        leg(k, low + (i + 1) * rise),
+        leg(k + 1, low + (i + 1) * rise),
+        0.011 * r + 0.003,
+        10,
+      );
     }
     s.at(...leg(k, low), () => s.box('steel', [0, -0.01, 0], [0.09, 0.07, 0.09], 0.012));
   }
@@ -541,7 +560,12 @@ function addTower(s: Shape, d: DecalShape, size: CapsuleSize): void {
 function addBags(s: Shape, { roof, neck }: CapsuleSize, spare: boolean): void {
   const bag = (look: 'white' | 'red', x: number, w: number) => {
     const h = 0.26 * (roof / 0.38);
-    s.box(look === 'white' ? 'lining' : look, [x, neck + 0.05 + h / 2, 0], [w, h, roof * 1.15], 0.05);
+    s.box(
+      look === 'white' ? 'lining' : look,
+      [x, neck + 0.05 + h / 2, 0],
+      [w, h, roof * 1.15],
+      0.05,
+    );
     for (const z of [-0.5, 0, 0.5])
       s.box('dark', [x, neck + 0.05 + h / 2, z * roof * 0.8], [w + 0.012, h + 0.012, 0.03], 0.006);
     s.bar('steel', [x, neck + 0.05 + h, 0], [x, neck + 0.09 + h, 0], 0.03, 16);
