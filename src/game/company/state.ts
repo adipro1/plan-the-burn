@@ -1,3 +1,4 @@
+import type { Corps } from './astronauts/crew.ts';
 import type { Ending } from '../../data/company/troubles.ts';
 import type { Chapter } from '../../data/company/technologies.ts';
 import type { Hangar } from './rocket/hangar.ts';
@@ -362,4 +363,8 @@ export interface Company {
   chapter?: Chapter;
   /** Everything about rockets of its own. Missing before chapter 2. Read it with `hangarOf`. */
   hangar?: Hangar;
+  /** The people who fly. Missing before chapter 3. */
+  astronauts?: Corps;
+  /** Whether astronauts can die. Missing means yes. */
+  mortal?: boolean;
 }
