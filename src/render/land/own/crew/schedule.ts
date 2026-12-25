@@ -10,6 +10,7 @@ import {
 } from '../../../../game/company/rocket/crewFlight.ts';
 import type { EscapeFlight } from '../../../../sim/escape.ts';
 import { type HomeFlight, homeTime } from '../../../../sim/reentry.ts';
+import type { OwnFilm } from '../schedule.ts';
 
 /** The views of a flight with people, from the morning of the launch to the way through the town. */
 export type CrewBeat =
@@ -217,6 +218,25 @@ export function crewFilm(plan: CrewPlan, choices: readonly CrewChoice[]): CrewFi
   cut.add('boat', 6.6, time + 7, time + 13.6);
   if (isWell(end) && end.outcome === 'success') cut.add('parade', dummy ? 7 : 11);
   return done();
+}
+
+/**
+ * The climb with a capsule on top. A break is never shown twice, and the way of the capsule goes on at
+ * once. In orbit the climb ends when the capsule flies alone, because from there on this film tells it.
+ */
+export function climbFilm(film: OwnFilm): OwnFilm {
+  const kept = film.beats.filter(
+    ({ key }) => key !== 'again' && key !== 'why' && key !== 'round' && key !== 'sunrise',
+  );
+  let start = 0;
+  const beats = kept.map((one) => {
+    const lasts = one.key === 'loss' ? Math.min(one.lasts, 2.4) : one.lasts;
+    const to = one.key === 'loss' ? Math.min(one.to, one.from + lasts) : one.to;
+    const beat = { ...one, start, lasts, to };
+    start += lasts;
+    return beat;
+  });
+  return { ...film, beats, lasts: start };
 }
 
 export function crewBeatAt(

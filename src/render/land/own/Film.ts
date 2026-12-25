@@ -39,6 +39,7 @@ import { Chute } from './Chute.ts';
 import { BURST, type Emit, type Vents, vent } from './Vapour.ts';
 import type { OwnPad } from './OwnPad.ts';
 import { type Part, type Partings, letGo, partingsOf, partsOf } from './Apart.ts';
+import { climbFilm } from './crew/schedule.ts';
 import { failuresOf, filmOf } from './orbitPlan.ts';
 import { type OwnFilm, type OwnMoment, momentAt, skipTo, stateOf, touchesAt } from './schedule.ts';
 
@@ -220,7 +221,8 @@ export class Film {
     const flight = flightOfReport(report);
     const goal = goalOf(report.goal);
     this.#heading = goal.polar === true ? -Math.PI / 2 : 0;
-    const film = filmOf(flight, goal, this.#dawn(flight));
+    const whole = filmOf(flight, goal, this.#dawn(flight));
+    const film = report.capsule ? climbFilm(whole) : whole;
     this.#flight = flight;
     this.film = film;
     this.#goal = goal;

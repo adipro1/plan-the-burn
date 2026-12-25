@@ -5,6 +5,7 @@ import { startCompany } from '../../game/company/company.ts';
 import {
   type CapsuleDesign,
   FIRST_CAPSULE,
+  capsuleMass,
   escapeFlight,
 } from '../../game/company/rocket/capsule.ts';
 import {
@@ -13,16 +14,20 @@ import {
   endCrew,
   planOfCompany,
 } from '../../game/company/rocket/crewFlight.ts';
-import type { RocketPlan } from '../../game/company/rocket/design.ts';
+import { type RocketPlan, bodyOf, goalOf } from '../../game/company/rocket/design.ts';
+import type { RocketReport } from '../../game/company/rocket/hangar.ts';
+import { SAMPLES } from '../../game/company/rocket/samples.ts';
 import type { Company } from '../../game/company/state.ts';
 import { LandStage } from '../../render/land/LandStage.ts';
 import { liveryOf } from '../../render/rocket/livery.ts';
 import { createRandom } from '../../sim/rng.ts';
+import { planLean } from '../../sim/rocketSearch.ts';
 import { useAgency } from '../../state/agencyStore.ts';
-import { useLand } from '../../state/landStore.ts';
+import { ownNow, useLand } from '../../state/landStore.ts';
 import CapsuleCrew from '../rocket/CapsuleCrew.tsx';
 import CapsuleWorkshop from '../rocket/CapsuleWorkshop.tsx';
 import { CabinPicture, OwnCrew, OwnEscapeTest, OwnMorning } from './OwnCrew.tsx';
+import { OwnNumbers } from './OwnNumbers.tsx';
 import { crewScene } from './crewScene.ts';
 import '../styles.css';
 import '../workshop/workshop.css';
@@ -58,15 +63,8 @@ function Room() {
   );
 }
 
-const ROCKET: RocketPlan = {
-  stages: [
-    { engine: 'heron', count: 3, width: 'medium', tank: 8 },
-    { engine: 'swift-long', count: 1, width: 'medium', tank: 3 },
-  ],
-  booster: null,
-  fins: false,
-  nose: 'medium-fairing',
-};
+// What people really fly on: only the large one carries a capsule into orbit.
+const ROCKET = (SAMPLES.find(({ key }) => key === 'large') ?? SAMPLES[0])?.plan as RocketPlan;
 const people = (asked.get('crew') ?? 'ines').split(',').filter((one) => one !== 'nobody');
 const LIFTS: Readonly<Record<string, Lift>> = {
   orbit: { how: 'orbit' },
@@ -112,6 +110,13 @@ function Views({ view, stage, plan }: { view: string; stage: LandStage; plan: Cr
   if (view === 'choose')
     return <CapsuleCrew job={asked.get('job') ?? 'first-human'} onGo={done} onBack={done} />;
   if (view === 'cabin') return <CabinPicture crew={people} />;
+  if (view === 'climb')
+    return (
+      <>
+        <CabinPicture crew={people} />
+        <OwnNumbers stage={stage} />
+      </>
+    );
   if (view === 'morning')
     return <OwnMorning stage={stage} design={design} crew={people} onDone={done} />;
   if (view === 'test')
@@ -178,6 +183,32 @@ if (canvas && root) {
       return beat ? key : film.film?.beats.map((one) => one.key).join(' ');
     };
     lab['film'] = film;
+  }
+  if (view === 'climb') {
+    // The way up with the capsule in the place of the nose, and the small picture from inside.
+    const payload = capsuleMass(design);
+    const { lean } = planLean(bodyOf(ROCKET, payload), goalOf('low'));
+    const report: RocketReport = {
+      id: 1,
+      day: 900,
+      name: 'Test',
+      plan: ROCKET,
+      goal: 'low',
+      payload,
+      job: 'first-human',
+      lean: asked.has('breaks') ? 0.5 : lean,
+      failures: [],
+      end: 'orbit',
+      highest: 200,
+      success: true,
+      record: true,
+      pay: 0,
+      cost: 0,
+      capsule: design,
+    };
+    void stage.playOwn(report, liveryOf(company)).then(() => {
+      lab['film'] = ownNow;
+    });
   }
   const host = stage.host.bind(stage);
   stage.host = async (ready) => {
