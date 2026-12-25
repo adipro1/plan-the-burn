@@ -29,7 +29,7 @@ import '../styles.css';
 /**
  * The astronauts without the game around them. The address says where it begins:
  *   ?at=letters | talks | choice | others | plan | training | exam | secret | lost | faces
- *   &seed=  &crew=ines,davi,odile  &mood= (faces)
+ *   &seed=  &crew=ines,davi,odile  &mood= (faces)  &tests= (exam)
  * `window.lab.pass(7)` lets a week pass.
  */
 const asked = new URLSearchParams(location.search);
@@ -73,6 +73,8 @@ function begin(): Company {
   schedule(company, company.day + 7, 'astronaut-week');
   if (at === 'plan') return company;
   corps.centre = 0;
+  // Every test has its own trouble: &tests=0 to 3.
+  corps.tests = Number(asked.get('tests') ?? 0);
   if (at === 'exam') go(beginExam);
   if (at === 'secret') corps.tells = people[0] ?? null;
   if (at === 'training') {

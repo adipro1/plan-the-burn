@@ -784,10 +784,10 @@ export const astronautText = {
     dark: 'The power is gone. It is dark and very quiet.',
     weightless: 'Up is gone. So is breakfast.',
     injury: 'A deep cut. The blood floats about in balls.',
-    dock: 'The other ship comes closer, and a bit crooked.',
+    dock: 'The other ship arrives a bit crooked.',
     outside: 'The glove is caught. Outside.',
-    return: 'You come in too steep. The window turns orange.',
-    splash: 'You are down. Upside down. The hatch is wet.',
+    return: 'Too steep. The window turns orange.',
+    splash: 'Down. Upside down. The hatch is wet.',
     moon: 'There is a boulder where you wanted to land.',
   } satisfies Record<Situation, string>,
   short: {
