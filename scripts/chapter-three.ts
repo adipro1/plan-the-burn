@@ -12,6 +12,7 @@ import { act } from '../src/game/company/engine.ts';
 import type { Change } from '../src/game/company/engine.ts';
 import {
   answerLetters,
+  beginChoice,
   ask,
   invite,
   letThemIn,
@@ -64,6 +65,7 @@ import {
   jobDone,
   launchRocket,
   openPhase,
+  readFiring,
   readReport,
   rocketJobs,
   rollOut,
@@ -73,6 +75,7 @@ import {
 import {
   FIRST_CAPSULE,
   capsuleOf,
+  readEscape,
   saveCapsule,
   tryEscape,
 } from '../src/game/company/rocket/capsule.ts';
@@ -236,6 +239,9 @@ export function playMoon(name: string, difficulty: Difficulty, seed: number): Sl
     if (!corps) return;
     if (corps.tells) attempt(answerSecret(name === 'reckless' ? 'leave' : 'stay'));
     if (corps.open !== null) attempt(findCause());
+    // Somebody has left or is gone, and the postman has more letters.
+    const step = moonStep(now, keep);
+    if (step?.kind === 'astronauts' && step.why === 'more') attempt(beginChoice());
     const { choice } = now.astronauts ?? {};
     if (choice) {
       const shift = name === 'careful' ? 0 : name === 'curious' ? 2 : 4;
@@ -345,7 +351,7 @@ export function playMoon(name: string, difficulty: Difficulty, seed: number): Sl
   const over = () => jobDone(now, 'moon-robot') && jobDone(now, FIRST_HUMAN);
   /** The week of three is no part of the way. Whoever wants it gets another year. */
   let ends = Infinity;
-  while (!jobDone(now, WEEK_ABOVE) && now.day < Math.min(ends, start + LONGEST)) {
+  while (!(over() && jobDone(now, WEEK_ABOVE)) && now.day < Math.min(ends, start + LONGEST)) {
     if (over()) ends = Math.min(ends, now.day + 360);
     if (now.rescue) {
       rescues += 1;
@@ -378,6 +384,8 @@ export function playMoon(name: string, difficulty: Difficulty, seed: number): Sl
     if (idea && (!busy || name !== 'careful') && now.money > 1 && canStart(now, idea) === null)
       attempt(startResearch(idea));
     buildNext();
+    attempt(readFiring());
+    attempt(readEscape());
     if (wantsFiring(now, player.fires)) attempt(fireEngines('normal'));
     attempt(rollOut());
     const rocket = hangarOf(now).rocket;
