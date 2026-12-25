@@ -323,7 +323,8 @@ export class ComebackScene implements Room {
     this.#onShip = place === 'ship';
     const story = this.#end?.story;
     const miss = this.#film.flight.touchdown.miss;
-    this.#wet = story === 'aside' || (this.#onShip && Math.abs(miss) > DECK.x);
+    this.#wet =
+      story === 'aside' || story === 'missed' || (this.#onShip && Math.abs(miss) > DECK.x);
     if (this.#onShip) {
       const [x, z] = SEA;
       // The sea bends down with the Earth, so its water lies a little lower out there.
