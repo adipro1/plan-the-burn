@@ -47,17 +47,20 @@ export default function OwnMeet({
   stage,
   onAnswer,
   onDone,
+  onFail = onDone,
 }: {
   report: MeetReport;
   stage: LandStage;
   onAnswer: (choice: MeetChoice) => void;
   onDone: () => void;
+  /** The scene could not be shown. */
+  onFail?: () => void;
 }) {
   const who = speaker(useCompany());
   const [phase] = useState(report.phase);
   const [room, setRoom] = useState<MeetRoom | null>(null);
   const meet = phase?.kind === 'meet' ? phase : null;
-  const leave = useEffectEvent(onDone);
+  const leave = useEffectEvent(onFail);
   useEffect(() => {
     if (!meet) return undefined;
     let wanted = true;

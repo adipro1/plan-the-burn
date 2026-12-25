@@ -51,11 +51,14 @@ export function OwnHome({
   stage,
   onAnswer,
   onDone,
+  onFail = onDone,
 }: {
   report: Flown;
   stage: LandStage;
   onAnswer: (choice: HomeChoice) => void;
   onDone: () => void;
+  /** The scene could not be shown. */
+  onFail?: () => void;
 }) {
   // Its answers come back with the report, and they do not begin the film again.
   const [phase] = useState(report.phase);
@@ -74,6 +77,7 @@ export function OwnHome({
     else film.choose(choice);
   });
   const end = useEffectEvent(onDone);
+  const fail = useEffectEvent(onFail);
   useEffect(() => {
     let gone = false;
     if (!plan) return undefined;
@@ -102,7 +106,7 @@ export function OwnHome({
       .catch((error: unknown) => {
         // Nobody has to miss the result because a file did not arrive.
         console.error(error);
-        if (!gone) end();
+        if (!gone) fail();
       });
     return () => {
       gone = true;

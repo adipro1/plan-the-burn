@@ -1,7 +1,7 @@
 import { Suspense, lazy } from 'react';
 import type { RocketReport } from '../../game/company/rocket/hangar.ts';
 import type { LandStage } from '../../render/land/LandStage.ts';
-import { answerOwn, endOwnPhase } from '../../state/ownFlight.ts';
+import { answerOwn, endOwnPhase, flyWithoutScene } from '../../state/ownFlight.ts';
 
 const OwnHome = lazy(() => import('./OwnHome.tsx').then((all) => ({ default: all.OwnHome })));
 const OwnMeet = lazy(() => import('./OwnMeet.tsx'));
@@ -17,6 +17,7 @@ export function OwnPhase({ report, stage }: { report: RocketReport; stage: LandS
         stage={stage}
         onAnswer={answerOwn}
         onDone={endOwnPhase}
+        onFail={flyWithoutScene}
       />
     </Suspense>
   );

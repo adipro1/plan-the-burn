@@ -22,7 +22,7 @@ vi.stubGlobal('localStorage', box());
 vi.stubGlobal('sessionStorage', box());
 const { isRunning, newAgency, playSlot, save, useAgency } =
   await import('../../src/state/agencyStore.ts');
-const { answerOwn, closeOwnResult, endOwnFilm, endOwnPhase, launchOwn } =
+const { answerOwn, closeOwnResult, endOwnFilm, endOwnPhase, flyWithoutScene, launchOwn } =
   await import('../../src/state/ownFlight.ts');
 
 /** A small rocket without a fault on its pad. */
@@ -114,6 +114,15 @@ describe('a flight that is not over with the climb', () => {
     closeOwnResult();
     expect(state().own).toBeNull();
     expect(hangarOf(state().company!).unread).toBeUndefined();
+  });
+
+  it('ends with the choices of the crew when the way home cannot be shown', () => {
+    begin(onPad({}));
+    endOwnFilm();
+    expect(state().own?.step).toBe('home');
+    flyWithoutScene();
+    expect(state().own?.step).toBe('result');
+    expect(state().own?.report.phase).toMatchObject({ end: { choice: { way: 'middle' } } });
   });
 
   it('shows the card of a satellite after the card of its rocket', () => {

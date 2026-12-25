@@ -4,6 +4,9 @@ import { flyNext, nextFlight, play } from '../../src/game/company/company.ts';
 import { readSave, writeSave } from '../../src/game/company/save.ts';
 import { agencyText, buildingText, lessonText } from '../../src/text/agency.ts';
 import { flightText, troubleText } from '../../src/text/flight.ts';
+import { chapterTwoText } from '../../src/text/chapter-two.ts';
+import { homeText } from '../../src/text/home.ts';
+import { ownFlightText } from '../../src/text/own-flight.ts';
 import { en } from '../../src/text/en.ts';
 import { NEW_NAME, landText as text } from '../../src/text/land.ts';
 import { soundText } from '../../src/text/sound.ts';
@@ -11,7 +14,7 @@ import { photoText } from '../../src/text/jobs.ts';
 import { savesText, titleText } from '../../src/text/screens.ts';
 import { km } from '../../src/ui/format.ts';
 import { toTheLaunch } from '../first-launch.ts';
-import { badEve, troubledEve } from '../games.ts';
+import { badEve, capsuleEve, troubledEve } from '../games.ts';
 
 // Without a graphics card a picture takes up to a second, so everything here gets a lot of time.
 const LOADING = 120_000;
@@ -356,6 +359,51 @@ test('a loss that nobody watched is explained, and the player finds the cause', 
     outcome: 'lost',
     solved: 'right',
   });
+  expect(problems).toEqual([]);
+});
+
+test('an own rocket goes into orbit, and its capsule comes home as the player says', async ({
+  page,
+}) => {
+  const { save, answers } = capsuleEve();
+  const { way = 'middle' } = answers[0] ?? {};
+  const { line = 'wait' } = answers[1] ?? {};
+  await page.addInitScript((game) => {
+    if (!localStorage.getItem('field-to-orbit/1')) localStorage.setItem('field-to-orbit/1', game);
+  }, save);
+  const problems = await openLand(page);
+  await press(page.locator('.pennant .action-tag'));
+  await press(button(page, chapterTwoText.launch.button));
+  const ask = (says: string) => page.getByRole('alertdialog', { name: says });
+  /** Escape goes on through the films, but never past a question. */
+  const skipTo = async (wanted: Locator) => {
+    await expect
+      .poll(
+        async () => {
+          if (await wanted.isVisible()) return true;
+          await page.keyboard.press('Escape');
+          return false;
+        },
+        { timeout: LOADING, intervals: [400] },
+      )
+      .toBe(true);
+  };
+  const phase = async () => (await saved(page))?.hangar?.reports.at(-1)?.phase;
+  await skipTo(ask(homeText.way.says));
+  await press(
+    ask(homeText.way.says).getByRole('button').nth(['steep', 'middle', 'flat'].indexOf(way)),
+  );
+  expect(await phase()).toMatchObject({ choice: { way }, end: null });
+
+  await skipTo(ask(homeText.line.says));
+  await expect(ask(homeText.way.says)).toHaveCount(0);
+  await press(ask(homeText.line.says).getByRole('button').nth(['cut', 'wait'].indexOf(line)));
+  const card = page.getByRole('dialog', { name: homeText.story.soft[0] });
+  await skipTo(card);
+  expect(await phase()).toMatchObject({ end: { outcome: 'success', choice: { way, line } } });
+  await press(button(page, ownFlightText.home));
+  await expect(card).toHaveCount(0, { timeout: SLOW });
+  await expect(button(page, agencyText.screens.jobs)).toBeVisible({ timeout: SLOW });
   expect(problems).toEqual([]);
 });
 

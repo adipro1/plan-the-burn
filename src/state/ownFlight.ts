@@ -176,18 +176,24 @@ export function answerOwn(choice: HomeChoice | MeetChoice): RocketReport | null 
   return report;
 }
 
-/**
- * The scene after the climb is over, and its card comes. If the scene could not be shown at all, the
- * crew does what it would do without a word from the player.
- */
+/** The scene after the climb is over, and its card comes. Never while a question is still open. */
 export function endOwnPhase(): void {
+  const { own } = useAgency.getState();
+  if (own?.step !== 'home' && own?.step !== 'meet') return;
+  if (own.report.phase?.end === null) return;
+  useAgency.setState({ own: { ...own, step: 'result' } });
+}
+
+/**
+ * The scene could not be shown at all, for example because a file did not arrive. The crew does what
+ * it would do without a word from the player, and the card tells what came of it.
+ */
+export function flyWithoutScene(): void {
   for (let i = 0; i < 30 && useAgency.getState().own?.report.phase?.end === null; i++) {
     const choice = crewsChoice(useAgency.getState().own?.report.phase);
     if (choice === null || !answerOwn(choice)) return;
   }
-  const { own } = useAgency.getState();
-  if (own?.step !== 'home' && own?.step !== 'meet') return;
-  useAgency.setState({ own: { ...own, step: 'result' } });
+  endOwnPhase();
 }
 function crewsChoice(phase: RocketReport['phase']): HomeChoice | MeetChoice | null {
   if (phase?.kind === 'home') return phase.choice.way ? { line: 'wait' } : { way: 'middle' };
