@@ -6,6 +6,9 @@ import type { Astronaut, Fate } from '../astronauts/crew.ts';
 import { fateOf, reactionOf } from '../astronauts/react.ts';
 import type { Dice } from '../rocket/faults.ts';
 
+/** Ends whose words say that it is repaired. */
+const DONE: ReadonlySet<string> = new Set(['clean', 'night', 'glove', 'screw', 'late']);
+
 /**
  * Somebody goes outside to repair something by hand. Air, battery and the Sun are calculated minute
  * by minute from what the body does; the dice are thrown before the hatch opens. As with a meeting,
@@ -329,7 +332,8 @@ export function flyWalk(plan: WalkPlan, said: readonly WalkChoice[]): WalkFlight
     else if (story === 'drifted' || story === 'fetched') fate = plan.nerve > 6 ? 'fine' : 'scared';
     else if (outcome === 'success') fate = 'proud';
     if (danger > 0) story = 'thin';
-    else if (story === 'clean' && outcome !== 'success') story = done >= 0.5 ? 'half' : 'called';
+    // Whatever went well on the way: what is not finished is not repaired.
+    else if (DONE.has(story) && outcome !== 'success') story = done >= 0.5 ? 'half' : 'called';
     return {
       plan,
       hold,

@@ -128,14 +128,14 @@ export const DOWN_PRICES: Readonly<Record<Call, MoonPrice>> = {
   book: 'time',
   hand: 'stress',
   ear: 'stress',
-  head: 'stress',
+  head: 'time',
   bold: 'risk',
-  help: 'time',
+  help: 'stress',
 };
 export const MOON_PRICES = {
   /** Days of air for an answer that takes its time, and how much surer it is. */
   days: 0.3,
-  calm: 0.04,
+  calm: 0.02,
   /** Seconds of hovering that are gone when the two craft meet: by hand, after a scrape, after a miss. */
   fuel: { hand: 15, half: 30, badly: 60 },
   /** Seconds of hovering that the lander gives up for everything that two people need down there,
@@ -151,7 +151,7 @@ export const MOON_PRICES = {
  * How sure somebody with practice is of something up there. Nothing is ever certain so far from home:
  * the best of an ordinary crew reaches 8 in 10, and only great skill makes 9 of it.
  */
-export const MOON_ODDS = { least: 0.08, share: 0.72, from: 6, more: 0.0225, most: 0.92 } as const;
+export const MOON_ODDS = { least: 0.08, share: 0.72, from: 7, more: 0.025, most: 0.92 } as const;
 
 /** How bad it is for the two of them if a landing goes wrong that somebody has warned about. */
 export const MOON_DANGER = 0.9;

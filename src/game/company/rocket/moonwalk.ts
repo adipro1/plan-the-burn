@@ -909,7 +909,7 @@ class Run {
       const most = Math.max(...pair.map((one) => one[skill]));
       const tired = this.state.toll.tired * MOON_PRICES.tired;
       return within(
-        0.36 + 0.055 * most + together(plan, pilot, other) - tired,
+        0.33 + 0.055 * most + together(plan, pilot, other) - tired,
         0.1,
         MOON_ODDS.most,
       );

@@ -113,7 +113,7 @@ function Seats({
         <b className="orbital-pay">{text.pay(million(pay))}</b>
       </div>
       <div className="orbital-beside">
-        <h2 className="text-xl">{text.seats}</h2>
+        <h2 className="text-xl">{!beds || able.length < 2 ? text.notYet : text.seats}</h2>
         {!beds || able.length < 2 ? (
           <p className="mt-2">{beds ? text.noCrew : text.noBeds}</p>
         ) : (

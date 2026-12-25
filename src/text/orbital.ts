@@ -59,7 +59,7 @@ const events: Readonly<Record<EventKey | 'telescope', EventWords>> = {
       },
       {
         name: 'Work out where the air took it',
-        price: 'A pencil and a map of all fans',
+        price: 'A pencil. If not: a new one',
         well: (a) =>
           `${a} drew an arrow, opened the third filter, and held out a hand. There it was.`,
         badly: (a) => `By ${a}'s numbers it is now on the Moon. We are sending a new one.`,
@@ -77,7 +77,7 @@ const events: Readonly<Record<EventKey | 'telescope', EventWords>> = {
       },
       {
         name: 'Open the panel at once',
-        price: 'Quick, if the hand is steady',
+        price: 'Quick. If not: smoke for weeks',
         well: (a) => `${a} had it open in four seconds and blew it out like a candle.`,
         badly: (a) => `The smoke was quicker than ${a}. Everything smells of toast now. For weeks.`,
       },
@@ -111,7 +111,7 @@ const events: Readonly<Record<EventKey | 'telescope', EventWords>> = {
       },
       {
         name: 'They have to say it aloud',
-        price: 'It may get loud',
+        price: 'If not: tape on the wall',
         well: (a, b) => `It was about a spoon. ${a} apologised to ${b}, and then to the spoon.`,
         badly: (a, b) => `${b} now has a line of tape on the wall. ${a} is not to cross it.`,
       },
@@ -161,7 +161,7 @@ const events: Readonly<Record<EventKey | 'telescope', EventWords>> = {
     answers: [
       {
         name: 'Repair it here',
-        price: 'Gloves, goggles, courage',
+        price: 'If not: everybody smells it',
         well: (a) => `${a} came out after three hours and was applauded. Nobody shook hands.`,
         badly: (a) => `${a} has found out how it works. By now everybody has.`,
       },
@@ -749,6 +749,7 @@ export const orbitalText = {
     pay: (money: string) => `pays ${money}`,
     advance: (money: string) => `${money} now, the rest after the week`,
     seats: 'Who sits beside them?',
+    notYet: 'Not yet',
     pick: 'Two of your astronauts',
     peace: ['It will be a long week', 'It could work', 'They will get on'] as const,
     fits: { '1': 'good match', '0': 'all right', '-1': 'hard work' } as Readonly<
