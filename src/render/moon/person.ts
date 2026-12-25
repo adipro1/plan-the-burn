@@ -10,7 +10,9 @@ import {
   MeshStandardMaterial,
   type Object3D,
   PlaneGeometry,
+  Quaternion,
   SRGBColorSpace,
+  Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Livery } from '../rocket/looks.ts';
@@ -27,6 +29,8 @@ export interface Astronaut {
   walk(steps: number, size?: number): void;
   /** Holds both hands in front of it, 0 to 1, as around a pole at this height over the ground. */
   hold(share: number, high: number): void;
+  /** Hands and feet are exactly where they are wanted, as on a ladder. */
+  reach(pose: Reach): void;
   /** Lifts one hand to the visor. */
   salute(share: number): void;
   /** Waves with the whole arm. */
@@ -39,6 +43,19 @@ export interface Astronaut {
   face(feels: Feeling, time: number, x?: number, y?: number): void;
   /** Turns the head to its left, rad. */
   glance(turn: number): void;
+}
+
+/** Where everything is that holds on to something, in the space of the person, m. Left comes first. */
+export interface Reach {
+  readonly hips: Vector3;
+  /** Forwards, rad. */
+  readonly lean: number;
+  /** Where the head looks: to its left and up, rad. */
+  readonly head: readonly [number, number];
+  readonly hands: readonly [Vector3, Vector3];
+  /** The soles below the ankles, and how far the toes point down, rad. */
+  readonly feet: readonly [Vector3, Vector3];
+  readonly toes: readonly [number, number];
 }
 
 const HIP = 0.98;
@@ -401,6 +418,7 @@ export function buildAstronaut(
     const breath = 0.006 * Math.sin(time * 1.5);
     hips.position.set(0, HIP - 0.035, 0);
     hips.rotation.set(0, 0, 0);
+    for (const one of sides) one.thigh.rotation.y = one.foot.rotation.y = 0;
     chest.rotation.set(0, 0, -0.07 + breath);
     head.rotation.set(0, 0, 0);
   };
@@ -411,6 +429,32 @@ export function buildAstronaut(
     if (!carries || !left) return;
     left.arm.rotation.set(0.62, 0, -0.12);
     left.fore.rotation.set(-0.5, 0, 1.45);
+  };
+  /** Two bones from a joint to a point. The joint between them goes towards `pole`. */
+  const bend = (
+    joint: Group,
+    lower: Group,
+    parent: Quaternion,
+    from: Vector3,
+    to: Vector3,
+    [a, b]: readonly [number, number],
+    pole: Vector3,
+    way: 1 | -1,
+  ) => {
+    TO.copy(to).sub(from);
+    const far = Math.min(a + b - 0.002, TO.length());
+    TO.normalize();
+    const angle = Math.acos(Math.min(1, (a * a + far * far - b * b) / (2 * a * far)));
+    SIDE.copy(pole).addScaledVector(TO, -pole.dot(TO)).normalize();
+    UPPER_WAY.copy(TO).multiplyScalar(Math.cos(angle)).addScaledVector(SIDE, Math.sin(angle));
+    SIDE.addScaledVector(UPPER_WAY, -SIDE.dot(UPPER_WAY)).normalize().multiplyScalar(-way);
+    UPPER_WAY.negate();
+    ACROSS.crossVectors(SIDE, UPPER_WAY);
+    joint.quaternion
+      .setFromRotationMatrix(BASIS.makeBasis(SIDE, UPPER_WAY, ACROSS))
+      .premultiply(BACK.copy(parent).invert());
+    const open = Math.acos(Math.max(-1, Math.min(1, (a * a + b * b - far * far) / (2 * a * b))));
+    lower.rotation.set(0, 0, way * (Math.PI - open));
   };
   let whole: Mesh | null = null;
   const legs: Mesh[] = [];
@@ -530,6 +574,32 @@ export function buildAstronaut(
         fore.rotation.set(0, 0, mix(fore.rotation.z, Math.PI - bend));
       }
     },
+    reach({ hips: at, lean, head: [turn, up], hands, feet, toes }) {
+      hips.position.copy(at);
+      hips.rotation.set(0, 0, 0);
+      chest.rotation.set(0, 0, -lean);
+      head.rotation.set(0, turn, up);
+      sides.forEach((one, i) => {
+        const [hand, foot] = [hands[i], feet[i]];
+        if (!hand || !foot) return;
+        FROM.set(0, 0.4, one.side * 0.235)
+          .applyQuaternion(chest.quaternion)
+          .add(at);
+        FROM.y += 0.06;
+        POLE.set(-0.35, -0.8, one.side * 0.55);
+        bend(one.arm, one.fore, chest.quaternion, FROM, hand, [UPPER, GRIP], POLE, 1);
+        FROM.set(0, -0.06, one.side * 0.115).add(at);
+        GOAL.copy(foot);
+        GOAL.y += 0.095;
+        POLE.set(1, 0, one.side * 0.12);
+        bend(one.thigh, one.shin, hips.quaternion, FROM, GOAL, [THIGH, SHIN], POLE, -1);
+        one.foot.quaternion
+          .copy(one.thigh.quaternion)
+          .multiply(one.shin.quaternion)
+          .invert()
+          .multiply(BACK.setFromAxisAngle(ACROSS.set(0, 0, 1), -(toes[i] ?? 0)));
+      });
+    },
     salute(share) {
       const right = sides[1];
       if (!right) return;
@@ -550,6 +620,18 @@ export function buildAstronaut(
     },
   };
 }
+
+/** From the elbow to what the fingers hold, m. */
+const GRIP = 0.355;
+const TO = new Vector3();
+const SIDE = new Vector3();
+const UPPER_WAY = new Vector3();
+const ACROSS = new Vector3();
+const FROM = new Vector3();
+const GOAL = new Vector3();
+const POLE = new Vector3();
+const BASIS = new Matrix4();
+const BACK = new Quaternion();
 
 /** The flag of the agency. A rod along its top holds it open, because no wind will. */
 export interface Flag {

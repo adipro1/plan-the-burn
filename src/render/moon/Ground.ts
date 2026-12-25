@@ -47,6 +47,9 @@ const STONES = [
   { count: 250, detail: 1, from: 30, to: 330, small: 0.35, large: 2.6 },
 ] as const;
 
+/** So far around the craft lies no stone, m. */
+const CLEAN = 7;
+
 const WAY = new Vector3();
 /** Where along a sector the camera asks whether it sees it, m. */
 const LOOKS = [38, 90, 400, 200000] as const;
@@ -310,10 +313,13 @@ export class Ground {
       const share = Math.min(1, land.place.stones / 17) ** 0.6;
       for (let i = 0; i < kind.count; i++) {
         // Most lie near by, where they can be seen.
-        const far = kind.from + (kind.to - kind.from) * random() ** (n === 2 ? 1.1 : 0.85);
+        let far = kind.from + (kind.to - kind.from) * random() ** (n === 2 ? 1.1 : 0.85);
         const a = random() * 6.2832;
+        let wide = kind.small + (kind.large - kind.small) * random() ** (n === 0 ? 2 : 5);
+        // The engine has blown the place clean. Only grains are left there.
+        if (n === 0 && far < CLEAN) wide = Math.min(wide, 0.028);
+        else if (far < CLEAN + wide) far = CLEAN + wide + random() * 6;
         const [x, z] = [Math.cos(a) * far, Math.sin(a) * far];
-        const wide = kind.small + (kind.large - kind.small) * random() ** (n === 0 ? 2 : 5);
         const here = random() < share || n === 0;
         const y = here ? land.heightAt(centre.x + x, centre.z + z, 0.2) - level : -900;
         at.set(x, y + wide * (0.32 - 0.36 * random()), z);

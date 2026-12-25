@@ -23,11 +23,12 @@ import { Flame } from '../../land/Flame.ts';
 import { type CrewCapsule, buildCrewCapsule } from '../../land/own/crew/Capsule.ts';
 import { type Porthole, buildPorthole } from '../../land/own/crew/Sets.ts';
 import type { MoonGuest, MoonSet } from '../MoonScene.ts';
-import { LADDER, type RobotLander, buildRobot } from '../craft.ts';
+import { type RobotLander, buildRobot } from '../craft.ts';
 import { HOLE } from '../heights.ts';
 import type { Astronaut } from '../person.ts';
 import { regolith } from '../regolith.ts';
 import type { MoonBeat } from '../schedule.ts';
+import { AFTER, CLIMB, PRINT, STEP, TOUCHES, climbDown, firstStep } from './Climb.ts';
 
 /** The port on the roof of the lander, over its feet, m. */
 const PORT = { x: 0.2, y: 4.48 } as const;
@@ -512,6 +513,15 @@ export class Finale implements MoonGuest {
     this.#lamp.color.setRGB(0.72, 0.85, 1);
     this.#lamp.intensity = power * Math.hypot(x, y, z) ** 1.6;
   }
+  /** What the bright ground around the lander throws back into its shadow. */
+  #bounce(x: number, y: number, z: number): void {
+    const { target } = this.#lamp;
+    this.#lamp.position.set(x + 4.5, y - 1.2, z + 7);
+    target.position.set(x, y, z);
+    target.updateMatrixWorld();
+    this.#lamp.color.setRGB(1, 0.95, 0.88);
+    this.#lamp.intensity = 85;
+  }
   /** Inside, at the window, with these people. */
   #inside({ body, time }: MoonSet, people: readonly string[], share: number): void {
     this.#ship.visible = this.#second.visible = false;
@@ -658,53 +668,57 @@ export class Finale implements MoonGuest {
     if (key === 'looks') this.#prepare(set);
     switch (key) {
       case 'rung': {
-        // Four rungs down. Then there is one left.
-        const steps = Math.min(4, share * 5.2);
-        const whole = Math.floor(steps);
-        const y = 1.58 - 0.24 * (whole + smooth(0.25, 0.85, steps - whole));
-        const x = 2.55 + (2.05 - y) * 0.18 + 0.36;
-        first.stand(time * 0.6, 0.16);
-        first.hold(1, 1.36 + 0.05 * Math.sin(steps * Math.PI * 2));
-        put(first, x, 0, Math.PI, Math.max(0.62, y));
+        // Hand under hand, and every boot on its rung. The last one is higher than it looked.
+        body.updateMatrixWorld(true);
+        const y = climbDown(first, body, share * CLIMB);
         prints.show(0);
-        look([4.7 - 0.25 * s, 0.75 + 0.1 * s, 6.4 - 0.7 * s], [3.75, 2.5 - 0.25 * s, 0], 47);
+        this.#bounce(3.2, high(3, 0) + 1.6, 0);
+        look(
+          [5.7 - 0.5 * s, 0.6 + 0.25 * s, 3.7 - 0.5 * s],
+          [3.5 + 0.1 * s, mix(2.55, 1.55, smooth(2.5, 1.02, y)), -0.1],
+          mix(44, 42, s),
+          0.003 * Math.exp(-Math.max(0, share * CLIMB - 8.2) * 7) * (share * CLIMB > 8.2 ? 1 : 0),
+        );
+        Object.assign(shade, { x: 3.2, y: 1.6, wide: 5 });
         return;
       }
       case 'step': {
-        // The fall takes almost a second. After it, nobody says anything.
-        const seconds = share * 6.5;
-        const falls = Math.max(0, seconds - 1.5);
-        const up = Math.max(0, 0.62 - 0.81 * falls * falls);
-        first.stand(time * 0.5, 0.1);
-        first.hold(1 - smooth(4.4, 5.6, seconds), 1.4 - 0.05 * (0.62 - up));
-        put(
-          first,
-          LADDER.x + 0.36 + (FOOT - LADDER.x - 0.36) * smooth(0, 0.9, falls),
-          0,
-          Math.PI,
-          up,
-        );
-        prints.show(0);
-        const rises = smooth(3.4, 6.5, seconds);
+        // Nobody says anything. Then the boot goes on, and what it leaves stays for good.
+        const seconds = share * STEP;
+        body.updateMatrixWorld(true);
+        firstStep(first, body, seconds, high);
+        prints.show((seconds > TOUCHES ? 1 : 0) + (seconds > 5.9 ? 1 : 0));
+        this.#bounce(3.2, high(3, 0) + 0.9, 0.5);
+        const near = smooth(0.6, 3.6, seconds);
+        const print = smooth(5.6, 10.4, seconds);
+        const [px, pz] = [PRINT.x, PRINT.z];
         look(
-          [FOOT + 1.15 + 1.1 * rises, 0.26 + 0.5 * rises, 1.9 + 1.7 * rises],
-          [FOOT - 0.3, 0.2 + 0.72 * rises, 0],
-          40,
-          0.0016 * Math.exp(-Math.max(0, falls - 0.86) * 7) * (up === 0 ? 1 : 0),
+          [
+            mix(mix(4.7, 4.15, near), px + 0.12, print),
+            mix(0.62, 0.5, near) + 0.34 * print,
+            mix(mix(3.5, 2.75, near), pz + 1.25, print),
+          ],
+          [
+            mix(3.2, px + 0.03, near),
+            high(px, pz) + mix(mix(0.8, 0.42, near), 0.02, print),
+            mix(0.1, pz - 0.12, near),
+          ],
+          mix(40, 38, print),
+          0.0012 * Math.exp(-Math.max(0, seconds - TOUCHES) * 6) * (seconds > TOUCHES ? 1 : 0),
         );
+        Object.assign(shade, { x: 3.4, y: 0.6, z: 0.7, wide: 2.6 });
         return;
       }
       case 'said': {
         // One person on a whole world.
         const seconds = share * 9;
-        const goes = smooth(0.2, 2.6, seconds);
-        const x = FOOT + 1.4 * goes;
-        if (goes > 0 && goes < 1) first.walk(1.15 * goes, 0.55);
-        else first.stand(time * 0.7, 0.35);
-        put(first, x, 0.35 * goes, mix(Math.PI, Math.PI * 0.62, smooth(0, 2.2, seconds)));
-        prints.show(2 + 1.15 * goes * 5);
+        const goes = smooth(0.2, 2.8, seconds);
+        if (goes > 0 && goes < 1) first.walk(1.1 * goes, 0.55);
+        else first.stand(time * 0.7, 0.3);
+        put(first, AFTER.x + 1.15 * goes, AFTER.z + 0.45 * goes, AFTER.turn + 0.25 * goes);
+        prints.show(4 + 5 * goes);
         const [ex, ez] = [9.4 + 0.8 * s, 12 + 1.6 * s];
-        look([ex, 0.6, ez], [3.7, high(ex, ez) + 3.4, 0], 40);
+        look([ex, 0.6, ez], [4.1, high(ex, ez) + 3.4, 0], 38);
         return;
       }
       case 'looks': {
@@ -901,10 +915,15 @@ export class Finale implements MoonGuest {
       }
     };
     const foot = FOOT + 0.05;
-    if (key === 'rung' || key === 'step') return;
-    if (key === 'said') {
-      for (const side of [0, 1]) add(side, foot - 0.04, side ? 0.14 : -0.14, Math.PI);
-      line(foot + 0.25, 0.08, -0.2, 1.7, 0.3);
+    if (key === 'rung') return;
+    if (key === 'step' || key === 'said') {
+      // The very first one is the left one.
+      add(1, PRINT.x, PRINT.z, Math.PI);
+      add(0, PRINT.x + 0.04, PRINT.z - 0.27, Math.PI);
+      if (key === 'step') return;
+      add(1, 3.72, 1.2, AFTER.turn - 0.5);
+      add(0, AFTER.x, 0.86, AFTER.turn);
+      line(AFTER.x + 0.1, AFTER.z + 0.05, AFTER.turn + 0.2, 1.2, 0.26);
       return;
     }
     if (key === 'far') return line(3.6, -3.6, Math.PI / 2 + 0.28 + Math.PI, 16);
@@ -943,7 +962,7 @@ export class Finale implements MoonGuest {
 
 /** Where the flag stands, as in the film of the landing, and the robot that came before them. */
 const FLAG = { x: 8.4, z: 2.7 } as const;
-/** Where the first boot comes down, beside the foot of the lander. */
+/** Where the ground is trodden later, beside the foot of the lander. */
 const FOOT = 3.98;
 /** The patch of ice, from where they stand in the shadow. */
 const ICE = { x: 2.5, z: 0.5 } as const;
@@ -981,6 +1000,26 @@ function lightFrom(sun: Vector3, up: number, from: number): void {
   const a = (up * Math.PI) / 180;
   sun.set(-Math.cos(a) * Math.cos(from), Math.sin(a), Math.cos(a) * Math.sin(from));
 }
+
+/**
+ * The Sun so many degrees up, on the left of whoever looks at the Earth. The Earth is lit as it is on
+ * the ground later, so it has one phase for the whole way.
+ */
+function sameSun(sun: Vector3, toEarth: Vector3, up: number, opposite = false): void {
+  const long = toEarth.length();
+  const way = opposite ? -1 : 1;
+  const [x, y, z] = [toEarth.x / long, toEarth.y / long, toEarth.z / long];
+  const a = (up * Math.PI) / 180;
+  const flat = Math.hypot(x, z);
+  const aside = Math.acos(
+    Math.max(-1, Math.min(1, (-PHASE * way - y * Math.sin(a)) / (flat * Math.cos(a)))),
+  );
+  // Left of a way (x, z) is (z, -x).
+  const [along, left] = [Math.cos(aside) / flat, Math.sin(aside) / flat];
+  sun.set((x * along + z * left) * Math.cos(a), Math.sin(a), (z * along - x * left) * Math.cos(a));
+}
+/** How far the Sun stands behind whoever looks at the Earth: 1 is a full Earth, and 0 is half of it. */
+const PHASE = 0.24;
 
 function aimAt(
   camera: PerspectiveCamera,

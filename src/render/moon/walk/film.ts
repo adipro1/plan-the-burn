@@ -11,6 +11,7 @@ import {
 import { type MoonFlight, type MoonPlan, flyMoon } from '../../../game/company/rocket/moon.ts';
 import { homeTime } from '../../../sim/reentry.ts';
 import type { CrewBeat, CrewFilm, CrewMoment } from '../../land/own/crew/schedule.ts';
+import { CLIMB, STEP } from './Climb.ts';
 import { type Beat, type MoonBeat, type MoonFilm, moonFilm } from '../schedule.ts';
 
 /** The way to the Moon and the days there, as far as it is decided. */
@@ -63,13 +64,13 @@ export function walkFilm(plan: MoonwalkPlan, choices: readonly MoonwalkChoice[])
     add('turned', 6);
     return cut();
   }
-  add('leave', 8);
-  add('small', 8);
+  add('leave', 5.5);
+  add('small', 5.5);
   add('smaller', 9);
   add('smallest', 8);
   add('moon', 7);
-  add('lunar', 9);
-  add('above', 5);
+  add('lunar', 6);
+  add('above', 3.4);
   if (!state.stays) return cut();
   add('part', 10);
   if (!state.looked) {
@@ -102,14 +103,14 @@ export function walkFilm(plan: MoonwalkPlan, choices: readonly MoonwalkChoice[])
     landing && !landing.pulled && !landing.gone && landing.flight.end?.story !== 'aborted';
   if (stood) {
     if (!state.first) return cut();
-    add('rung', 8);
+    add('rung', CLIMB);
     if (state.words === null) return cut();
-    add('step', 6.5);
+    add('step', STEP);
     add('said', 9);
     add('two', 8);
     add('flag', 9);
     add('stand', 8);
-    add('looks', 9);
+    add('looks', 11);
     if (!state.errand) return cut();
     add(state.errand.key, 10);
     add('leaving', 6);
