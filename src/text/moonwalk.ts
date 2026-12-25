@@ -423,7 +423,7 @@ const leftOver = ({ toll, air, ask }: MoonwalkQuestion): string => {
   if (ask === 'go' && toll.fuel > 0) return 'There is a little less fuel for the landing now.';
   if (air < 1) return 'The air is only just enough.';
   if (toll.tired >= 2) return 'They are worn out. Everything is harder now.';
-  return toll.tired === 1 ? 'They have not slept.' : '';
+  return toll.tired === 1 ? 'They are tired.' : '';
 };
 /** The words of one question. */
 export function moonwalkCall(question: MoonwalkQuestion, snag: Snag) {
