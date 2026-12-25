@@ -580,14 +580,16 @@ export class LandStage {
   }
 
   #later: Later | null = null;
-  #laterLoads: Promise<void> | null = null;
+  #laterLoads = false;
   #laterView: LaterView | null = null;
   #laterRoom: ReturnType<typeof roomFor> | null = null;
   /** What chapter 3 adds. It is fetched when there is something to show, and drawn once in the dark. */
   showLater(seen: LaterView | null): void {
     this.#laterView = seen;
-    if (!this.#later && seen)
-      this.#laterLoads ??= import('./Later.ts')
+    if (this.#later) this.#dressLater();
+    else if (seen && !this.#laterLoads) {
+      this.#laterLoads = true;
+      import('./Later.ts')
         .then(async ({ Later, roomFor }) => {
           const later = new Later(this.#world);
           this.#roomFor = roomFor;
@@ -598,9 +600,9 @@ export class LandStage {
         })
         .catch((error: unknown) => {
           console.error(error);
-          this.#laterLoads = null;
+          this.#laterLoads = false;
         });
-    else this.#dressLater();
+    }
   }
   #roomFor: typeof roomFor | null = null;
   #dressLater(): void {

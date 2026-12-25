@@ -103,7 +103,7 @@ export function Back({
           ) : works ? (
             <>
               <small>
-                {text.less(kg(Math.round(carries.back)), kg(Math.round(carries.thrown)))}
+                {text.less(kg(Math.floor(carries.back)), kg(Math.floor(carries.thrown)))}
               </small>
               <small>
                 {plan.back?.places[0] === 'ship'

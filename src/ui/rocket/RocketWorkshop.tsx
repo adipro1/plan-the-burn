@@ -252,7 +252,8 @@ function Table({
   );
   useEffect(() => {
     // The nose is part of every drawing, but nobody sees it here.
-    const alone = { nose: 'test-nose', fins: false, booster: null };
+    const back = { kept: 0, places: [] };
+    const alone = { nose: 'test-nose', fins: false, booster: null, back };
     hall.park(spare ? designOf({ ...alone, stages: [spare.stage] }, livery) : null);
   }, [hall, spare, livery]);
   useEffect(() => {

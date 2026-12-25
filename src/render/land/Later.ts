@@ -107,7 +107,7 @@ export class Later {
 }
 
 function clear(group: Group): void {
-  for (const part of [...group.children]) {
+  for (const part of group.children.slice()) {
     part.removeFromParent();
     if (part instanceof Mesh && part.name !== 'field crane') part.geometry.dispose();
   }
