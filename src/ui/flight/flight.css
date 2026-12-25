@@ -690,6 +690,59 @@
     animation: none;
   }
 }
+/* The player's own station fills the page, exactly where the film has stopped. */
+.chapter-own {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.chapter-station-page:has(.chapter-own) {
+  isolation: isolate;
+  animation: none;
+}
+.chapter-words {
+  grid-column: 2;
+}
+.chapter-own ~ .chapter-words {
+  justify-self: end;
+  width: min(100%, 440px);
+  padding: 26px 28px;
+  border-radius: 14px;
+  background: var(--night);
+  animation: words-in 0.7s 0.4s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+@keyframes words-in {
+  from {
+    opacity: 0;
+    transform: translateX(40px);
+  }
+}
+.agency .chapter .chapter-words h1 {
+  font-size: 38px;
+}
+.chapter-touch {
+  margin-top: 14px;
+  color: var(--mist);
+}
+.chapter-touch b {
+  color: var(--white);
+}
+.chapter-pay {
+  margin-top: 14px;
+  color: var(--mist);
+}
+.chapter-pay strong {
+  color: var(--foil);
+  font-size: 30px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .chapter-words {
+    animation: none !important;
+  }
+}
 .agency .chapter h1 {
   font-size: 46px;
   line-height: 1.05;

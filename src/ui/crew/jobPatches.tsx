@@ -114,6 +114,257 @@ export const JOB_LOOKS = {
       </>
     ),
   },
+  /** The beacon that sings all the way round. */
+  'first-orbit': {
+    cloth: '#0f5f73',
+    edge: GOLD,
+    shape: 'round',
+    picture: (
+      <>
+        <circle cx="50" cy="54" r="21" fill="#2f86c9" />
+        <path
+          d="M36 46c5-5 13-4 15 1s-3 8-7 10-10 0-10-4 0-5 2-7zM56 60c5-2 10 0 10 4s-6 6-9 4-5-6-1-8z"
+          fill="#4fae6a"
+        />
+        <ellipse
+          cx="50"
+          cy="54"
+          rx="39"
+          ry="14"
+          stroke={GOLD}
+          strokeWidth="3.500"
+          transform="rotate(-20 50 54)"
+          {...line}
+        />
+        <path d="M50 33a21 21 0 0117 9l-34 12a21 21 0 0117-21z" fill="#2f86c9" />
+        <circle cx="79" cy="33" r="9" fill={CREAM} />
+        <path d="M76 38V28l7-2v9" stroke={NIGHT} strokeWidth="2.400" {...line} />
+        {dot(74.5, 38, 2.4, NIGHT)}
+        {dot(81.5, 35.5, 2.4, NIGHT)}
+        <path d="M64 22l-7-6M70 17l-4-8" stroke={CREAM} strokeWidth="3" {...line} />
+      </>
+    ),
+  },
+  /** Strangers on one frame. */
+  'shared-ride': {
+    cloth: '#3f4f7a',
+    edge: GOLD,
+    shape: 'square',
+    picture: (
+      <>
+        <path d="M46 14h8v74h-8z" fill="#c3d0de" />
+        <path d="M22 26h24v20H22z" fill="#d8432f" />
+        <path d="M54 26h24v20H54z" fill="#4fae6a" />
+        <path d="M22 54h24v20H22z" fill={GOLD} />
+        <path d="M54 54h24v20H54z" fill="#5cc0ff" />
+        <path d="M28 32h12M28 38h8M66 31v10M61 36h10" stroke={CREAM} strokeWidth="3" {...line} />
+        <circle cx="34" cy="64" r="5" fill={NIGHT} />
+        <path d="M60 68l6-8 6 8z" fill={NIGHT} />
+        <path d="M38 88h24l-5-8H43z" fill="#8fa0b8" />
+      </>
+    ),
+  },
+  /** Norman looks out of his window. */
+  'there-and-back': {
+    cloth: '#e2643a',
+    edge: CREAM,
+    shape: 'round',
+    picture: (
+      <>
+        {sea('#12507e', 78)}
+        <path d="M20 30L40 48M80 30L60 48M50 30v16" stroke={CREAM} strokeWidth="1.800" {...line} />
+        <path d="M18 31c0-28 64-28 64 0-7-5-14-5-21 0-7-5-15-5-22 0-7-5-14-5-21 0z" fill={CREAM} />
+        <path d="M39 31c0-26 22-26 22 0-7-5-15-5-22 0z" fill={GOLD} />
+        <path d="M40 45h20l13 31c-12 7-34 7-46 0z" fill={CREAM} />
+        <path d="M27 76c12 7 34 7 46 0l-3 7c-11 5-29 5-40 0z" fill="#5a3a28" />
+        <circle cx="50" cy="62" r="12" fill={NIGHT} />
+        <circle cx="50" cy="63" r="8.500" fill={GOLD} />
+        <path d="M50 54.500v17M41.500 63h17" stroke={NIGHT} strokeWidth="1" />
+        <path
+          d="M50 54.500a8.500 8.500 0 018.500 8.500H50zM50 71.500a8.500 8.500 0 01-8.500-8.500H50z"
+          fill={NIGHT}
+        />
+      </>
+    ),
+  },
+  'polar-weather': {
+    cloth: '#5b3f8f',
+    edge: '#d6effa',
+    shape: 'shield',
+    picture: (
+      <>
+        <circle cx="50" cy="50" r="27" fill="#2f86c9" />
+        <path d="M31 31c12-9 27-9 38 0-6 7-11 3-18 8-7-4-13 1-20-8z" fill="#fff" />
+        <path d="M32 70c11-6 25-6 36 0-10 9-26 9-36 0z" fill="#fff" />
+        <path d="M27 47c8-5 16-2 17 5s-6 9-14 8c-3-4-4-9-3-13z" fill="#4fae6a" />
+        <path
+          d="M52 52c6-5 13 2 19-2M50 60c6-4 10 2 16-1"
+          stroke="#fff"
+          strokeWidth="3.500"
+          {...line}
+        />
+        <ellipse cx="50" cy="50" rx="12" ry="40" stroke={GOLD} strokeWidth="3" {...line} />
+        <path d="M58 12h9v9h-9z" fill={GOLD} />
+        <path d="M49 13h7v7h-7zM69 13h7v7h-7z" fill="#24508c" stroke={CREAM} strokeWidth="1.200" />
+      </>
+    ),
+  },
+  /** The tug holds the sinking satellite and pushes it up. */
+  'lost-satellite': {
+    cloth: '#0f3f52',
+    edge: '#5ed08d',
+    shape: 'shield',
+    picture: (
+      <>
+        <path d="M0 84q50-18 100 0v16H0z" fill="#2f86c9" />
+        <path
+          d="M22 26h15v12H22zM63 26h15v12H63z"
+          fill="#5b8fd6"
+          stroke={CREAM}
+          strokeWidth="1.600"
+        />
+        <path d="M40 20h20v24H40z" fill="#a8b6c8" />
+        <path d="M46 28q4-5 8 0M44 36h12" stroke={NIGHT} strokeWidth="2.200" {...line} />
+        <path d="M42 54V46M58 54V46" stroke={GOLD} strokeWidth="5" {...line} />
+        <path d="M34 53h32v18H34z" fill="#ff8a3d" />
+        <path d="M50 53h16v18H50z" fill="#d8662a" />
+        <circle cx="50" cy="62" r="5" fill={NIGHT} />
+        <path d="M42 71h16l4 5H38z" fill="#8fa0b8" />
+        <path d="M41 77h18l-9 16z" fill="#ffe27a" />
+        <path
+          d="M18 62V48M12 54l6-7 6 7M82 62V48M76 54l6-7 6 7"
+          stroke="#5ed08d"
+          strokeWidth="4"
+          {...line}
+        />
+      </>
+    ),
+  },
+  /** One piece of junk, well caught. */
+  sweeping: {
+    cloth: '#2f6b4f',
+    edge: '#ffe27a',
+    shape: 'triangle',
+    picture: (
+      <>
+        <path d="M44 17h12v13H44z" fill={GOLD} />
+        <path d="M50 30v8" stroke={CREAM} strokeWidth="3" {...line} />
+        <g transform="translate(50 63) rotate(-28)">
+          <path d="M-16-9h25c7 2 9 6 9 9s-2 7-9 9h-25z" fill="#a8b6c8" />
+          <path d="M-16-9h8V9h-8z" fill="#d8432f" />
+          <path d="M-16-5l-8-5v20l8-5z" fill="#5a6475" />
+        </g>
+        <path
+          d="M50 38c-18 4-29 17-28 34 14 13 42 13 56 0 1-17-10-30-28-34zM50 38c-8 12-11 28-8 43M50 38c8 12 11 28 8 43M29 52c14 5 28 5 42 0M22 68c18 7 38 7 56 0"
+          stroke={CREAM}
+          strokeWidth="2.200"
+          {...line}
+        />
+      </>
+    ),
+  },
+  /** The telescope is an eye. */
+  'the-eye': {
+    cloth: '#2a1b57',
+    edge: '#b99cf0',
+    shape: 'round',
+    picture: (
+      <>
+        {dot(28, 24, 2)}
+        {dot(74, 22, 2.4)}
+        {dot(50, 15, 1.7)}
+        {dot(22, 76, 1.7)}
+        {dot(78, 78, 2.2)}
+        <path d="M10 50c18-30 62-30 80 0-18 30-62 30-80 0z" fill={CREAM} />
+        <circle cx="50" cy="50" r="19" fill="#5cc0ff" />
+        <circle cx="50" cy="50" r="19" stroke={NIGHT} strokeWidth="3" fill="none" />
+        <circle cx="50" cy="50" r="10" fill={NIGHT} />
+        <path d="M50 31v7M50 62v7M31 50h7M62 50h7" stroke={NIGHT} strokeWidth="2.600" {...line} />
+        <path
+          d="M54 41l1.600 3.900 3.900 1.600-3.900 1.600L54 52l-1.600-3.900-3.900-1.600 3.900-1.600z"
+          fill="#ffe27a"
+        />
+      </>
+    ),
+  },
+  /** High over one spot, and it never moves. */
+  'far-watcher': {
+    cloth: '#0b1a33',
+    edge: '#ff9ad0',
+    shape: 'triangle',
+    picture: (
+      <>
+        {dot(32, 52, 1.8)}
+        {dot(70, 48, 2)}
+        <path d="M50 34L36 80h28z" fill="#ff9ad0" opacity="0.4" />
+        <circle cx="50" cy="96" r="24" fill="#2f86c9" />
+        <path d="M42 80c6-5 14-3 16 1s-4 7-9 6-10-4-7-7z" fill="#ffe27a" />
+        <path
+          d="M29 24h13v10H29zM58 24h13v10H58z"
+          fill="#5b8fd6"
+          stroke={CREAM}
+          strokeWidth="1.500"
+        />
+        <path d="M43 19h14v19H43z" fill={GOLD} />
+        <circle cx="50" cy="28" r="4.500" fill={NIGHT} />
+        <path
+          d="M14 82Q22 62 36 48"
+          stroke={CREAM}
+          strokeWidth="2.600"
+          strokeDasharray="1 6"
+          {...line}
+        />
+      </>
+    ),
+  },
+  /** One room, two wings and a round window with light in it. */
+  station: {
+    cloth: '#1c5f8c',
+    edge: '#ffffff',
+    shape: 'square',
+    picture: (
+      <>
+        <path d="M0 78q50-16 100 0v22H0z" fill="#8fd4ff" />
+        {[14, 72].map((x) => (
+          <g key={x} fill={NIGHT} stroke={CREAM} strokeWidth="1.600">
+            <path d={`M${String(x)} 20h14v44h-14z`} />
+            <path d={`M${String(x)} 31h14M${String(x)} 42h14M${String(x)} 53h14`} />
+          </g>
+        ))}
+        <path d="M26 39h48v6H26z" fill="#8fa0b8" />
+        <path d="M35 26c0-9 30-9 30 0v34c0 9-30 9-30 0z" fill={CREAM} />
+        <path d="M50 19c8 0 15 3 15 7v34c0 4-7 7-15 7z" fill="#cfd5dc" />
+        <path d="M35 54h30v6H35z" fill="#d8432f" />
+        <circle cx="50" cy="38" r="9" fill="#5a6475" />
+        <circle cx="50" cy="38" r="6" fill={GOLD} />
+      </>
+    ),
+  },
+  /** Two craft nose to nose, and two green lamps. */
+  docking: {
+    cloth: '#101d38',
+    edge: '#43d692',
+    shape: 'round',
+    picture: (
+      <>
+        <path d="M0 80q50-14 100 0v20H0z" fill="#24508c" />
+        <path d="M4 42h34l8 8v10l-8 8H4z" fill={CREAM} />
+        <path d="M4 55h42v5l-8 8H4z" fill="#cfd5dc" />
+        <path d="M27 42h6v26h-6z" fill="#ff8a3d" />
+        <circle cx="16" cy="54" r="5" fill={GOLD} />
+        <path d="M96 45H64l-8 6v8l8 6h32z" fill={GOLD} />
+        <path d="M56 55h40v10H64l-8-6z" fill="#d18e00" />
+        <path d="M46 47h10v16H46z" fill="#5a6475" />
+        <path d="M42 39l4 8M60 39l-4 8" stroke="#8fa0b8" strokeWidth="3" {...line} />
+        <circle cx="39" cy="30" r="13" fill="#43d692" opacity="0.28" />
+        <circle cx="63" cy="30" r="13" fill="#43d692" opacity="0.28" />
+        <circle cx="39" cy="30" r="8" fill="#43d692" />
+        <circle cx="63" cy="30" r="8" fill="#43d692" />
+        {dot(36.5, 27.5, 2.2)}
+        {dot(60.5, 27.5, 2.2)}
+      </>
+    ),
+  },
   'edge-of-space': {
     cloth: '#0b1a33',
     edge: '#5cc0ff',

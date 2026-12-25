@@ -463,7 +463,10 @@ export class HomeScene implements Room {
     const night = 1 - smooth(-0.32, 0.05, sun.y);
     // Fire is so bright that everything else gets darker beside it.
     gl.toneMappingExposure = (1 + 1.5 * night) * (1 - 0.62 * Math.min(1, glow * 1.3));
-    this.#launch.planet.draw(gl, camera, altitude, angle, sun);
+    const { planet } = this.#launch;
+    planet.moon = 1;
+    planet.draw(gl, camera, altitude, angle, sun);
+    planet.moon = 0;
     gl.toneMappingExposure = 1;
 
     this.#sun.color

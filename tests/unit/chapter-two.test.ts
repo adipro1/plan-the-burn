@@ -269,13 +269,13 @@ describe('the way from the first height to the station', () => {
     expect(chapterFlown(up)).toBe(false);
   });
 
-  it('ends, and somebody still calls', () => {
+  it('ends, and the next great thing waits', () => {
     const all = [...FLOWN, 'docking'];
     const over = enlarged(enlarged(after(all, 8), 'hall', 3), 'pad', 2);
     expect(chapterFlown(over)).toBe(true);
     expect(chaptersOf(over)[1]?.state).toBe('done');
-    expect(nextStep(over)).toEqual({ kind: 'choose', why: 'more' });
-    expect(chosenJobs(over)).toContain('the-eye');
+    expect(nextStep(over)).toEqual({ kind: 'rocket', why: 'great', job: 'the-eye' });
+    expect(chosenJobs(over)).toEqual(['the-eye']);
   });
 
   it('looks for money on the way when the next step costs too much', () => {

@@ -19,6 +19,7 @@ import { chapterTwoText } from '../../text/chapter-two.ts';
 import { hangarOf } from '../../game/company/rocket/hangar.ts';
 import { usePhoto } from '../flight/Photo.tsx';
 import { photoOf } from '../flight/photos.ts';
+import { stationPhoto } from '../flight/stationPhoto.ts';
 import { Snapshot } from '../flight/Snapshot.tsx';
 import { climbed, kg, million } from '../format.ts';
 import { Patch } from '../agency/Patch.tsx';
@@ -60,6 +61,7 @@ export function WallSheet({ stage }: { stage: LandStage }) {
     [text.record.dearest, dearest && million(dearest.value), dearest?.mission],
     [text.record.run, longestRun > 1 ? text.row(longestRun) : null, undefined],
   ] as const;
+  const station = stationPhoto(company);
   return (
     <Sheet icon="wall" title={agencyText.screens.wall} wide>
       <div className="wall">
@@ -81,6 +83,12 @@ export function WallSheet({ stage }: { stage: LandStage }) {
           </ul>
           <Heading>{text.photos}</Heading>
           <ul className="wall-photos">
+            {station && (
+              <li>
+                <img src={station} alt="" />
+                <p>{chapterTwoText.photo.station}</p>
+              </li>
+            )}
             {rockets.length > 0 && (
               <Suspense>
                 {rockets.toReversed().map((report) => (

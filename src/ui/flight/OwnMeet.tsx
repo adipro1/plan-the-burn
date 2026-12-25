@@ -18,6 +18,7 @@ import { percent } from '../format.ts';
 import { FirstPicture } from './FirstPicture.tsx';
 import { speaker } from './film.ts';
 import { letGoOfMeeting, meetRoom } from './nextScene.ts';
+import { keepStation } from './stationPhoto.ts';
 import { useEscape } from './useEscape.ts';
 import './meet.css';
 
@@ -135,8 +136,16 @@ export function Meeting({
   /** The lights of the station are on. Nobody speaks of them before. */
   const [lit, setLit] = useState(false);
   const lamps = useRef(0);
+  const [stays, setStays] = useState(false);
+  const skip = () => (stays ? onDone() : room.skip());
   const { kind, junk, leg } = plan;
   const finish = useEffectEvent(onDone);
+  useEffect(
+    () => () => {
+      if (room.picture) keepStation(room.picture);
+    },
+    [room],
+  );
   const over = useEffectEvent(() => {
     if (kind === 'telescope' && plan.surprise === 'cover' && flight.end?.outcome !== 'lost')
       setPicture(true);
@@ -162,7 +171,9 @@ export function Meeting({
       },
       onEnd: () => {
         // The station hangs there with its lights on, and nobody says a word.
-        timer = setTimeout(over, kind === 'dock' && room.now.joined ? HOLDS : 700);
+        const last = kind === 'dock' && room.now.joined;
+        setStays(last);
+        timer = setTimeout(over, last ? HOLDS : 700);
       },
     });
     return () => {
@@ -186,7 +197,7 @@ export function Meeting({
 
   useEscape(() => {
     if (picture) onDone();
-    else if (!asks) room.skip();
+    else if (!asks) skip();
   });
 
   const caption = section === 'lamps' && !lit ? '' : captionOf(kind, section, junk, leg);
@@ -215,7 +226,7 @@ export function Meeting({
           </output>
           {!picture && (
             <div className="absolute right-4 bottom-4">
-              <SideButton onClick={() => room.skip()}>{text.skip}</SideButton>
+              <SideButton onClick={skip}>{text.skip}</SideButton>
             </div>
           )}
         </>

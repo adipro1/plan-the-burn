@@ -104,6 +104,8 @@ const between = (low: number, high: number, x: number) => soft((x - low) / (high
 /** The meeting of two craft in orbit. It plays what was calculated and stops for every call. */
 export class MeetRoom implements Room {
   on = false;
+  /** The last picture of the docking: the player's own station with its lights on. */
+  picture: HTMLCanvasElement | null = null;
   readonly camera = new PerspectiveCamera(40, 1.8, 0.05, 900);
   readonly now: MeetNow = {
     section: '',
@@ -528,13 +530,17 @@ export class MeetRoom implements Room {
     const place = BELOW[this.#plan.kind] ?? BELOW['dock'];
     const stars = planet.stars;
     planet.stars = 0.35 + 0.65 * (1 - this.#day);
+    planet.moon = 1 - 0.75 * this.#dusk;
     planet.draw(gl, camera, altitude, track.n * (this.#t - this.#contact()), SUN, place);
     planet.stars = stars;
+    planet.moon = 0;
     gl.shadowMap.needsUpdate = true;
     gl.clearDepth();
     gl.render(this.#scene, camera);
     screen.end(gl);
     gl.toneMappingExposure = exposure;
+    if (this.#ended && section.key === 'lamps' && !this.picture)
+      this.picture = copyOf(gl.domElement);
   }
 
   /** The moment for which the ground below was chosen. */
@@ -568,7 +574,7 @@ export class MeetRoom implements Room {
     const { section } = this.now;
     const waits = section === 'evening' || (section === 'lamps' && this.#film < 2.2) ? 1 : 0;
     this.#dusk += (waits - this.#dusk) * 0.03;
-    const moon = (1 - this.#day) * (1 - 0.8 * this.#dusk);
+    const moon = (1 - this.#day) * (1 - 0.9 * this.#dusk);
     this.#moon.intensity = 2.6 * moon;
     this.#sky.color.multiplyScalar(1 + 1.1 * moon);
     this.#sky.groundColor.multiplyScalar(1 + 2.4 * moon);
@@ -948,11 +954,11 @@ export class MeetRoom implements Room {
       if (this.#crooked) lit.red = 1;
       else lit.right = 1;
     }
-    for (const craft of [lamps, other]) {
-      set(craft['left'], lit.left);
-      set(craft['right'], lit.right);
-      set(craft['red'], lit.red * (Math.sin(this.#clock * 6) > -0.2 ? 1 : 0.15));
-    }
+    // One pair says it. A second one beside it would only make four.
+    const pair = other['left'] ? other : lamps;
+    set(pair['left'], lit.left);
+    set(pair['right'], lit.right);
+    set(pair['red'], lit.red * (Math.sin(this.#clock * 6) > -0.2 ? 1 : 0.15));
 
     // The station: dark until the night has come and somebody is there.
     const wakes = this.#plan.kind === 'dock' && key === 'lamps' ? this.#film : 0;
@@ -1088,6 +1094,15 @@ function paintWhite(mesh: Mesh): void {
   const count = geometry.getAttribute('position').count;
   const white = new Float32Array(count * 3).fill(0.95);
   geometry.setAttribute('color', geometry.getAttribute('position').clone().copyArray(white));
+}
+
+/** What stands on the canvas, taken right after it was drawn. */
+function copyOf(from: HTMLCanvasElement): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.min(1600, from.width);
+  canvas.height = Math.round((canvas.width * from.height) / from.width);
+  canvas.getContext('2d')?.drawImage(from, 0, 0, canvas.width, canvas.height);
+  return canvas;
 }
 
 const set = (lamp: Lamp | undefined, power: number) => lamp?.set(power);

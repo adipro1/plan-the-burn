@@ -31,6 +31,8 @@ const WAY: readonly (readonly string[])[] = [
   ['station'],
   ['docking'],
 ];
+/** What is still great after the last craft has docked. One after the other becomes the next goal. */
+const GREAT = ['the-eye', 'far-watcher', 'polar-weather', 'lost-satellite', 'sweeping'] as const;
 /** What the lab needs to know for all of them, in this order. */
 export const WAY_IDEAS = [
   'light-frame',
@@ -60,7 +62,8 @@ const worksFor = (job: string): readonly Works[] =>
   job === FIRST_ROCKET_JOB ? [] : job === 'station' ? FOR_STATION : FOR_ORBIT;
 
 /** What the next rocket is for. */
-export type RocketWhy = 'first' | 'again' | 'job' | 'orbit' | 'home' | 'meet' | 'station' | 'dock';
+export type RocketWhy =
+  'first' | 'again' | 'job' | 'orbit' | 'home' | 'meet' | 'station' | 'dock' | 'great';
 const WHY: Readonly<Record<string, RocketWhy>> = {
   [FIRST_ROCKET_JOB]: 'job',
   [FIRST_ORBIT]: 'orbit',
@@ -243,9 +246,13 @@ export function flightStep(company: Company): FlightStep | null {
 
 function wantedFlight(company: Company): FlightStep | null {
   if (hangarOf(company).reports.length === 0) return { kind: 'rocket', why: 'first', job: null };
-  if (chapterFlown(company)) return newToDo(company) ? { kind: 'choose', why: 'more' } : null;
   const again = onceMore(company);
   if (again) return again;
+  if (chapterFlown(company)) {
+    const great = GREAT.find((job) => !jobDone(company, job) && canFlyFor(company, job));
+    if (great) return { kind: 'rocket', why: 'great', job: great };
+    return newToDo(company) ? { kind: 'choose', why: 'more' } : null;
+  }
   const earn = () =>
     earners(company).length > 0 ? ({ kind: 'choose', why: 'earn' } as const) : null;
   const ready = worksDone(company) ? aimOf(company).filter((job) => canFlyFor(company, job)) : [];
