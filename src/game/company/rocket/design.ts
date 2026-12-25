@@ -249,6 +249,8 @@ export function checkRocket(
   payload: number,
   goal: RocketGoalKey,
   means: RocketMeans,
+  /** A crew capsule sits on the rocket itself, so nothing has to fit under the nose. */
+  capsule = false,
 ): RocketProblem[] {
   const found: RocketProblem[] = [];
   const add = (problem: string, change: string, stage?: number) =>
@@ -285,7 +287,7 @@ export function checkRocket(
   const bottom = stages[0];
   if (top && !nose.fits.includes(top.width)) add('nose-does-not-fit', 'choose-nose');
   if (ROCKET_GOALS[goal].kind === 'orbit' && !nose.opens) add('nose-stays-shut', 'use-fairing');
-  if (payload > nose.holds) add('payload-does-not-fit', 'larger-nose');
+  if (!capsule && payload > nose.holds) add('payload-does-not-fit', 'larger-nose');
   if (booster) {
     const info = BOOSTERS[booster.kind];
     if (!info || !BOOSTER_COUNTS.includes(booster.count)) add('no-booster', 'choose-booster');

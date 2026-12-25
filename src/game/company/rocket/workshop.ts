@@ -89,8 +89,8 @@ type Finding = Omit<RocketLook, 'fix' | 'look' | 'at' | 'numbers'>;
 const NOWHERE = { flight: null, carries: 0, lean: undefined } as const;
 
 function find(company: Company, plan: RocketPlan, task: RocketTask, near?: number): Finding {
-  const { payload, goal, height } = task;
-  const problems = checkRocket(plan, payload, goal, meansOf(company));
+  const { payload, goal, height, capsule } = task;
+  const problems = checkRocket(plan, payload, goal, meansOf(company), capsule);
   const own = problems.find(({ problem }) => !AROUND.has(problem));
   const blocked = problems[0] ?? null;
   if (own) {
@@ -384,8 +384,12 @@ function* orbitFixOf(
 const LEAST_SHARE = 0.2;
 
 /** How much of a rocket cannot work together. Being too heavy to leave the ground is the least. */
-const oddness = (company: Company, plan: RocketPlan, { payload, goal }: RocketTask): number =>
-  checkRocket(plan, payload, goal, meansOf(company)).reduce(
+const oddness = (
+  company: Company,
+  plan: RocketPlan,
+  { payload, goal, capsule }: RocketTask,
+): number =>
+  checkRocket(plan, payload, goal, meansOf(company), capsule).reduce(
     (sum, { problem }) => sum + (AROUND.has(problem) ? 0 : problem === 'too-weak' ? 1 : 10),
     0,
   );
@@ -625,7 +629,16 @@ export const drawingForJob = (
   company: Company,
   names: readonly string[],
   job: string | null,
-): NonNullable<Hangar['draft']> => ({ ...drawingOf(company, names), job });
+): NonNullable<Hangar['draft']> => {
+  const drawing = { ...drawingOf(company, names), job };
+  const { payload, capsule } = taskOf(company, job);
+  if (!capsule || hangarOf(company).draft?.job === job) return drawing;
+  // People go on the rocket that has shown last that it can lift their capsule.
+  const proven = hangarOf(company).reports.findLast(
+    (one) => one.end === 'orbit' && one.goal === 'low' && one.payload >= payload && !one.plan.back,
+  );
+  return proven && readable(proven.plan) ? { ...drawing, plan: proven.plan } : drawing;
+};
 
 /** What the next own rocket could be for. Few at a time, the most important one first. */
 export interface RocketOffers {

@@ -114,6 +114,8 @@ export interface RocketTask {
   readonly payload: number;
   /** M for this flight in all. A part of it may have been paid when the building began. */
   readonly pay: number;
+  /** It is a crew capsule, which needs no nose around it. */
+  readonly capsule?: true;
 }
 
 /** The job of a rocket that carries a satellite of the player's own, in place of a rented seat. */
@@ -157,7 +159,8 @@ export function taskOf(company: Company, job: string | null): RocketTask {
   const { goal, height } = info;
   const capsule = capsuleFor(company, job);
   const payload = capsule ? capsuleMass(capsule) : info.payload;
-  return { goal, height, payload, pay: payOfJob(company, job, info) };
+  const pay = payOfJob(company, job, info);
+  return { goal, height, payload, pay, ...(capsule && { capsule: true }) };
 }
 
 const doneOf = (company: Company, job: string): number => hangarOf(company).jobs[job] ?? 0;
@@ -326,8 +329,8 @@ export const problemsOf = (
   plan: RocketPlan,
   job: string | null,
 ): RocketProblem[] => {
-  const { goal, payload } = taskOf(company, job);
-  const found = checkRocket(plan, payload, goal, meansOf(company));
+  const { goal, payload, capsule } = taskOf(company, job);
+  const found = checkRocket(plan, payload, goal, meansOf(company), capsule);
   return hasBridge(company, job)
     ? found
     : [...found, { problem: 'needs-bridge', change: 'upgrade-pad' }];

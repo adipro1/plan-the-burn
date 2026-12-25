@@ -136,6 +136,10 @@ export const chapterTwoText = {
       text: 'Big plans need money',
       about: 'Somebody out there would pay for your next flight. Pick the one you like.',
     },
+    practise: {
+      text: 'Your crew is not ready yet',
+      about: 'They need a little longer. Somebody else would pay for a flight in the meantime.',
+    },
     more: {
       text: 'People still call',
       about: 'You have a station, and they have a wish. Some of them pay very well.',

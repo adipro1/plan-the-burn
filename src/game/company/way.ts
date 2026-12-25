@@ -116,7 +116,7 @@ const WHY: Readonly<Record<string, RocketWhy>> = {
   'moon-crew': 'moon',
 };
 /** Several clients call, and the player says who comes first. */
-export type ChooseWhy = 'meet' | 'earn' | 'more';
+export type ChooseWhy = 'meet' | 'earn' | 'more' | 'practise';
 
 export type FlightStep =
   | { readonly kind: 'rocket'; readonly why: RocketWhy; readonly job: string | null }
@@ -323,7 +323,8 @@ function wantedFlight(company: Company): FlightStep | null {
     const [other] = MOON_JOBS.filter((job) => !CREW_JOBS[job] && !jobDone(company, job));
     if (other !== undefined && isNext(company, other))
       return { kind: 'rocket', why: WHY[other] ?? 'job', job: other };
-    return earn();
+    // They still practise, or somebody has to get well.
+    return earn() && { kind: 'choose', why: 'practise' };
   }
   const ready = worksDone(company) ? aimOf(company).filter((job) => canFlyFor(company, job)) : [];
   if (ready.length > 1)
