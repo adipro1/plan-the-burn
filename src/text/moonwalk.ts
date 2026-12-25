@@ -178,6 +178,11 @@ const FIRST: Readonly<Record<Nature, readonly [string, string, string]>> = {
     'It was only far away until today.',
     'I have been here so often. Now I am here.',
   ],
+  miser: [
+    'It was worth every coin.',
+    'One small stone for me. The rest is for everybody.',
+    'Nothing here belongs to anybody. That is the best part.',
+  ],
 };
 const natureOf = (person: string): Nature => ASTRONAUTS[person]?.nature ?? 'optimist';
 export const proposalsFor = (person: string) => FIRST[natureOf(person)];
@@ -208,7 +213,8 @@ const captions: Readonly<Record<string, string>> = {
   up: 'The lower half stays. It has done its work.',
   found: '',
   growing: 'It gets bigger again.',
-  round: 'Home, then.',
+  homeward: 'Home, then.',
+  turned: 'No Moon today. All three are fine.',
   quiet: '',
   // At home, at night.
   glow: 'Eleven kilometres a second. The first air.',

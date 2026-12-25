@@ -48,6 +48,8 @@ export type CrewBeat =
   | 'splash'
   | 'boat'
   | 'parade'
+  /** Everybody by the sea at night, under the Moon that they come from. */
+  | 'beach'
   /** For whoever does not come back. */
   | 'shore';
 

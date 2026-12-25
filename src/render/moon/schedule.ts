@@ -35,7 +35,36 @@ export type MoonBeat =
   | 'ladder'
   | 'two'
   | 'flag'
-  | 'stand';
+  | 'stand'
+  // The way of three people, there and back.
+  | 'meet'
+  | 'joined'
+  | 'leave'
+  | 'small'
+  | 'smaller'
+  | 'smallest'
+  | 'moon'
+  | 'lunar'
+  | 'above'
+  | 'part'
+  | 'alone'
+  | 'rung'
+  | 'step'
+  | 'said'
+  | 'looks'
+  | 'ice'
+  | 'hole'
+  | 'far'
+  | 'robot'
+  | 'call'
+  | 'leaving'
+  | 'rise'
+  | 'up'
+  | 'found'
+  | 'homeward'
+  | 'growing'
+  | 'turned'
+  | 'quiet';
 
 export interface Beat {
   readonly key: MoonBeat;
@@ -70,8 +99,11 @@ const WAY = [
 ] as const;
 
 /** The film as far as the player has decided. */
-export function moonFilm(plan: MoonPlan, choices: readonly MoonChoice[]): MoonFilm {
-  const flight = flyMoon(plan, choices);
+export function moonFilm(
+  plan: MoonPlan,
+  choices: readonly MoonChoice[],
+  flight: MoonFlight = flyMoon(plan, choices),
+): MoonFilm {
   const { path, parts, next, end } = flight;
   const beats: Beat[] = [];
   let start = 0;

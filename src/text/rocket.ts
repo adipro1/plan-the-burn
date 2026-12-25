@@ -372,7 +372,7 @@ export const rocketText = {
     things: {
       engines: (count: number, name: string) => `${String(count)} ${name}${count === 1 ? '' : 's'}`,
       tank: (length: number) => `the ${metres(length)} tank`,
-      width: { slim: 'a slim', medium: 'a medium', wide: 'a wide' },
+      width: { slim: 'a slim', medium: 'a medium', wide: 'a wide', huge: 'a huge' },
       wide: (width: string, length: number) => `${width} tank of ${metres(length)}`,
       boosters: (count: number) => (count === 0 ? 'no boosters' : `${String(count)} boosters`),
     },
