@@ -16,7 +16,7 @@ import { POOR } from './money.ts';
 import { headcount, hireLeader, people, setTeamSize } from './people.ts';
 import { canStart, knows, runningProjects } from './research.ts';
 import { firingChoice } from './rocket/firing.ts';
-import { canFillSeats } from './rocket/agency.ts';
+import { padHolds, canFillSeats } from './rocket/agency.ts';
 import { chapterOf, hangarOf, savesForPad } from './rocket/hangar.ts';
 import { TECHNOLOGIES } from '../../data/company/technologies.ts';
 import { type MoonStep, moonStep } from './moonway.ts';
@@ -89,7 +89,7 @@ export function finishedRocket(company: Company): Step | null {
   if (!rocket || level === 0) return null;
   // It waits for the satellite that it was built for.
   const waits = company.crafts.some(({ id, stage }) => id === rocket.craft && stage !== 'ready');
-  if (rocket.stage === 'ready' && waits) return null;
+  if (rocket.stage === 'ready' && (waits || !padHolds(company))) return null;
   if (rocket.stage === 'ready')
     return { kind: firingChoice(company)?.advised ? 'fire' : 'roll-out' };
   // With people on board it also waits until enough of them are well.

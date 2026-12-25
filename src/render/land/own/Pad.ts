@@ -43,7 +43,10 @@ const LARGE: PadSize = {
   tower: { x: STAND.x - 5.7, high: 36, wide: 2.5 },
   legs: 4.3,
 };
-export const sizeOf = (level: number): PadSize => (level >= 2 ? LARGE : SMALL);
+/** The rocket for the Moon is 54 m high, and its nine engines still fit over the same trench. */
+const HIGHEST: PadSize = { ...LARGE, tower: { ...LARGE.tower, high: 62 } };
+export const sizeOf = (level: number): PadSize =>
+  level >= 3 ? HIGHEST : level >= 2 ? LARGE : SMALL;
 /** Where cold oxygen steams out of the tank. */
 export const VENT: Spot = [18.6, 4.4, -12];
 /** Behind this wall the crew waits. */
@@ -67,6 +70,7 @@ export function padKit(level = 1): Kit {
   tower(kit, size.tower.high, size);
   if (level >= 2) curtainPipes(kit, size);
   tanks(kit, level);
+  if (level >= 3) moonGear(kit, size);
   lights(kit);
   shelter(kit);
   fence(kit);
@@ -83,8 +87,8 @@ const alike = (step: number) => [1, 2, 4, 5][Math.min(4, Math.max(1, step)) - 1]
 export const growingCrane = (step: number): Spot | null =>
   step < 2 ? null : craneAt(Math.max(3, alike(step)));
 
-export function growingKit(step: number): Kit {
-  const kit = padKit(1);
+export function growingKit(step: number, from = 1): Kit {
+  const kit = padKit(from);
   const at = alike(step);
   // Earth from the larger trench, and the bars for its walls.
   for (const [x, z, r] of [
@@ -110,7 +114,7 @@ export function growingKit(step: number): Kit {
   const pieces = [0, 0, 1, 2, 3, 3][at] ?? 0;
   for (let k = 0; k < pieces; k++)
     lattice(kit, [-20 - (k % 2) * 3.4, 0, -5.8 + Math.floor(k / 2) * 3.8], 2.5, k === 0 ? 10 : 7.6);
-  if (at >= 4) {
+  if (at >= 4 && from < 2) {
     saddles(kit, 17, -7.9);
     kit.tube([17, 2.2, -7.9], 1.5, 7, 'gloss', { lying: 'x', sides: 24 });
     for (const side of [-1, 1])
@@ -492,7 +496,7 @@ const saddles = (kit: Kit, x: number, z: number) => {
 
 /** Cold oxygen in a white tank with ice on it, fuel in a smaller one, and water on legs. */
 function tanks(kit: Kit, level: number): void {
-  const more = Math.min(2, level - 1);
+  const more = Math.min(1, level - 1);
   for (let n = 0; n <= more; n++) {
     const x = 17;
     const z = -12 + n * 4.1;
@@ -557,6 +561,37 @@ function tanks(kit: Kit, level: number): void {
     0.2,
     'sky',
   );
+}
+
+/** What only the largest pad has: a ball of very cold hydrogen white as snow, and two rods against lightning. */
+function moonGear(kit: Kit, { deck, half }: PadSize): void {
+  const [x, z] = [15.6, 6.6];
+  for (let k = 0; k < 6; k++) {
+    const a = (k / 6) * Math.PI * 2;
+    const [sx, sz] = [Math.sin(a) * 2.5, Math.cos(a) * 2.5];
+    kit.beam([x + sx, 0, z + sz], [x + sx, 4.2, z + sz], 0.24, 'steel', 6);
+  }
+  kit.ball([x, 4.4, z], 3, 'gloss', { sides: 30 });
+  kit.tube([x, 4.3, z], 3.03, 0.3, 'red', { sides: 32 });
+  kit.tube([x, 7.3, z], 0.16, 1, 'chrome', { sides: 8 });
+  kit.pipe(
+    [
+      [x - 1, 1.6, z],
+      [x - 1, 0.35, z],
+      [STAND.x + half + 0.6, 0.35, z],
+      [STAND.x + half + 0.6, 0.35, STAND.z + 5.4],
+    ],
+    0.16,
+    'gloss',
+  );
+  // Higher than the tower, so that no lightning ever looks for the rocket.
+  for (const [mx, mz] of [
+    [STAND.x + half - 0.7, STAND.z - 5.4],
+    [STAND.x + half - 0.7, STAND.z + 5.4],
+  ] as const) {
+    kit.tube([mx, deck, mz], 0.42, 34, 'gloss', { top: 0.26, sides: 10 });
+    kit.tube([mx, deck + 34, mz], 0.26, 32, 'red', { top: 0.07, sides: 8 });
+  }
 }
 
 /** Four masts with floodlights that look at the middle. None is where a rocket is raised. */

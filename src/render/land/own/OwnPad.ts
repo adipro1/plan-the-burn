@@ -193,7 +193,7 @@ export class OwnPad {
     this.group.add(this.#road);
     const grows = this.#done && view.larger === true && view.stage > 0;
     const kit = grows
-      ? growingKit(view.stage)
+      ? growingKit(view.stage, view.level)
       : this.#done
         ? padKit(view.level)
         : siteKit(view.stage);

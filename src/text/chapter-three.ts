@@ -242,6 +242,7 @@ export const chapterThreeText = {
   refusals: {
     'place-there': 'You have that one already.',
     'astronaut-seats': 'Every seat needs somebody who is well.',
+    'rocket-pad-too-weak': 'The builders are still at work on the pad that can carry it.',
     'rocket-needs-bridge':
       'People need a bridge to their hatch. That is the second level of the pad.',
     'no-escape-rocket': 'There is no escape rocket on this capsule.',

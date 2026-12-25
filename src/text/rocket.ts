@@ -337,6 +337,7 @@ export const rocketText = {
       'one-big-boosted': { name: 'With boosters', about: 'Four pushes for heavy days' },
       'three-steps': { name: 'Three steps', about: 'The small one on top goes very far' },
       large: { name: 'The large one', about: 'As tall as a church' },
+      'moon-rocket': { name: 'The big one', about: 'Nine engines, and one more' },
       'large-boosted': { name: 'Everything we have', about: 'Bring ear plugs' },
     } as Readonly<Record<string, { readonly name: string; readonly about: string }>>,
   },

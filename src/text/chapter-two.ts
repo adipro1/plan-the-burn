@@ -190,7 +190,7 @@ export const chapterTwoText = {
       },
       pad: {
         text: 'A pad for the Moon rocket',
-        about: 'It weighs more than 300 tons when it is full. The old pad would become a hole.',
+        about: 'It weighs 412 tons when it is full. The old pad would become a hole.',
         saving: 'Launch pad for the Moon',
       },
     },

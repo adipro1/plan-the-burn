@@ -131,4 +131,20 @@ export const SAMPLES: readonly SampleRocket[] = [
       nose: 'large-fairing',
     },
   },
+  // Nine large engines for the way to the Moon.
+  {
+    key: 'moon-rocket',
+    goal: 'low',
+    payload: 14_000,
+    pad: 3,
+    plan: {
+      stages: [
+        { engine: 'gannet', count: 9, width: 'huge', tank: 24 },
+        { engine: 'gannet', count: 1, width: 'wide', tank: 15 },
+      ],
+      booster: null,
+      fins: false,
+      nose: 'large-fairing',
+    },
+  },
 ];

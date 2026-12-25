@@ -35,6 +35,7 @@ import {
   testIn,
 } from '../src/game/company/astronauts/train.ts';
 import { chaptersOf } from '../src/game/company/chapters.ts';
+import { upgrade } from '../src/game/company/land.ts';
 import { takeRescue } from '../src/game/company/money.ts';
 import {
   COMEBACK_JOB,
@@ -87,7 +88,7 @@ import { hangarOf } from '../src/game/company/rocket/hangar.ts';
 import { SAMPLES } from '../src/game/company/rocket/samples.ts';
 import { writeSave } from '../src/game/company/save.ts';
 import type { Company, Difficulty } from '../src/game/company/state.ts';
-import { chosenJobs, neededFor, nextIdea } from '../src/game/company/way.ts';
+import { chosenJobs, neededFor, nextIdea, worksStep } from '../src/game/company/way.ts';
 import { decide } from './chapter-one.ts';
 import { PLAYERS, answerOf, playSlice, range, rocketFor, wantsFiring } from './chapter-two.ts';
 
@@ -407,6 +408,8 @@ export function playMoon(name: string, difficulty: Difficulty, seed: number): Sl
     const busy = now.research.some(({ technology }) => isRunning(now, technology));
     if (idea && (!busy || name !== 'careful') && now.money > 1 && canStart(now, idea) === null)
       attempt(startResearch(idea));
+    const works = worksStep(now);
+    if (works) attempt(upgrade(works.id));
     buildNext();
     attempt(readFiring());
     attempt(readEscape());

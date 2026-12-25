@@ -42,7 +42,7 @@ import { checkGoals, famousRockets } from '../records.ts';
 import { knows } from '../research.ts';
 import type { Company, Craft, TestStrength } from '../state.ts';
 import type { ComebackChoice } from './comeback.ts';
-import { bodyOf, checkRocket, goalOf, priceOfRocket, thrownAway } from './design.ts';
+import { bodyOf, checkRocket, goalOf, measureRocket, priceOfRocket, thrownAway } from './design.ts';
 import type { RocketMeans, RocketPlan, RocketProblem } from './design.ts';
 import { rocketChance, rocketRisks, showFaults, throwFaults } from './faults.ts';
 import type { RocketExperience } from './faults.ts';
@@ -425,12 +425,22 @@ export function buildRocket(
 const craftOn = (company: Company, rocket: BuiltRocket | null): Craft | undefined =>
   company.crafts.find(({ id }) => id === rocket?.craft);
 
+/** Whether the pad, as it stands today, carries the finished rocket. The builders may still be at work. */
+export function padHolds(company: Company): boolean {
+  const { rocket } = hangarOf(company);
+  const level = levelOf(company, 'pad');
+  return (
+    !rocket || level === 0 || measureRocket(rocket.plan, rocket.payload).mass <= PADS[level].holds
+  );
+}
+
 /** Brings the finished rocket to the pad. */
 export const rollOut = (): Change => (company) => {
   const { rocket } = open(company);
   if (rocket?.stage !== 'ready') return 'rocket-not-ready';
   if (levelOf(company, 'pad') === 0) return 'rocket-no-pad';
   if (rocket.capsule && levelOf(company, 'pad') < PAD_FOR_PEOPLE) return 'rocket-needs-bridge';
+  if (!padHolds(company)) return 'rocket-pad-too-weak';
   const craft = craftOn(company, rocket);
   if (craft && craft.stage !== 'ready') return 'rocket-waits-for-satellite';
   if (craft) craft.stage = 'waiting';

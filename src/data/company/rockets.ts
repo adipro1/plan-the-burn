@@ -176,7 +176,8 @@ export const ENGINES: Readonly<Record<string, EngineInfo>> = {
     restarts: 0,
     steers: true,
     pressureFed: false,
-    longestBurn: 200,
+    // Long enough for one of them on top of the rocket for the Moon.
+    longestBurn: 330,
     faults: 0.32,
     needs: 'radiators',
   },

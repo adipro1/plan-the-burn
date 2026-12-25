@@ -176,6 +176,7 @@ function roughPrice(job: string | null): number {
   // The first one of all is the smallest that there is.
   if (!info) return 0.6;
   if (info.goal === 'height') return 1;
+  if (info.payload > 10_000) return 22.9;
   if (info.payload > 1000) return 7.6;
   if (info.goal === 'transfer') return 3.6;
   return info.payload > 230 ? 2.8 : 2.5;
@@ -184,7 +185,7 @@ function roughPrice(job: string | null): number {
 /** M that have to be there before the building of that rocket begins, with something left over. */
 export function neededFor(company: Company, job: string | null): number {
   const { gear, advance } = gearBill(company, job);
-  return roughPrice(job) + gear - advance + KEEP;
+  return Math.max(0, roughPrice(job) + gear - advance) + KEEP;
 }
 const canPay = (company: Company, job: string | null) => company.money >= neededFor(company, job);
 

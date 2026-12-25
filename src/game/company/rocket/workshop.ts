@@ -624,6 +624,8 @@ export function drawingOf(
   return { name: freshRocketName(names, used), plan, job };
 }
 
+/** kg that only one of the finished drawings can lift. */
+const HEAVY = 5000;
 /** The drawing for a flight that the player has just asked for, with a name that is still free. */
 export const drawingForJob = (
   company: Company,
@@ -632,7 +634,13 @@ export const drawingForJob = (
 ): NonNullable<Hangar['draft']> => {
   const drawing = { ...drawingOf(company, names), job };
   const { payload, capsule } = taskOf(company, job);
-  if (!capsule || hangarOf(company).draft?.job === job) return drawing;
+  if (hangarOf(company).draft?.job === job) return drawing;
+  if (!capsule) {
+    // Nothing that has flown so far lifts 14 tons, and nobody has to guess where to begin.
+    const [large] = SAMPLES.filter((one) => one.payload >= payload);
+    const isHuge = drawing.plan.stages.some(({ width }) => width === 'huge');
+    return payload > HEAVY && large && !isHuge ? { ...drawing, plan: large.plan } : drawing;
+  }
   // People go on the rocket that has shown last that it can lift their capsule.
   const proven = hangarOf(company).reports.findLast(
     (one) => one.end === 'orbit' && one.goal === 'low' && one.payload >= payload && !one.plan.back,
