@@ -41,7 +41,17 @@ export function aim(stage: Stage, key: MoonBeat, share: number): void {
   const s = smooth(0, 1, share);
   const c = craft;
   /** Never below the ground, however the ground is. */
-  const stand = (x: number, z: number, high: number) => EYE.set(x, stage.heightAt(x, z) + high, z);
+  const stand = (x: number, z: number, high: number) => {
+    let y = stage.heightAt(x, z) + high;
+    // Never behind a rise either: from here the feet of the craft can be seen.
+    for (let i = 1; i < 8; i++) {
+      const k = i / 8;
+      const over = stage.heightAt(x + (c.x - x) * k, z + (c.z - z) * k) + 0.12 * size;
+      const feet = stage.heightAt(c.x, c.z) + 0.25 * size;
+      y = Math.max(y, feet + (over - feet) / (1 - k));
+    }
+    EYE.set(x, Math.min(y, stage.heightAt(x, z) + 14 * size), z);
+  };
   const by = (x: number, y: number, z: number) =>
     EYE.set(c.x + x * size, c.y + y * size, c.z + z * size);
   const at = (x: number, y: number, z: number) =>
@@ -126,8 +136,8 @@ export function aim(stage: Stage, key: MoonBeat, share: number): void {
       return put(camera, 26);
     }
     case 'rover':
-      stand(c.x + mix(6.8, 7.8, s) * size, mix(4.2, 3.6, s) * size, 0.62 * size);
-      LOOK.set(c.x + mix(1.6, 3.4, s) * size, c.y + mix(0.95, 0.72, s) * size, c.z - 0.4 * size);
+      stand(c.x + mix(6.6, 8.6, s) * size, mix(4.2, 4.6, s) * size, 0.7 * size);
+      LOOK.set(c.x + mix(1.6, 4.1, s) * size, c.y + mix(0.95, 0.72, s) * size, c.z - 0.6 * size);
       return put(camera, 40);
     case 'photo': {
       // The first photo: the craft and the Earth, both in one picture.
@@ -143,7 +153,9 @@ export function aim(stage: Stage, key: MoonBeat, share: number): void {
     }
     case 'gone': {
       stand(c.x + 9 * size, 21 * size, 2 * size);
-      LOOK.set(c.x + 1, mix(Math.max(2, c.y * 0.6), 2.4, smooth(0, 1.6, over)), c.z - 2);
+      // It follows what flies away.
+      const away = 12 * smooth(0, 4.5, over);
+      LOOK.set(c.x + 1 + away, mix(Math.max(2, c.y * 0.6), 2.2, smooth(0, 1.6, over)), c.z - 2);
       return put(camera, 42, over > 0 ? 0.006 * Math.exp(-over * 2.6) : 0, film);
     }
     case 'ladder':
@@ -160,13 +172,14 @@ export function aim(stage: Stage, key: MoonBeat, share: number): void {
       LOOK.set(mix(4.6, 8.6, s), 1.25, 1.4);
       return put(camera, 38);
     case 'flag':
-      stand(mix(5.2, 4.9, s), mix(4.4, 3.9, s), 1.15);
-      LOOK.set(7.5, 1.3, -1.6);
-      return put(camera, 40);
-    case 'stand':
-      stand(mix(-0.4, 0.2, s), mix(7.4, 6.7, s), 0.9);
-      LOOK.set(6.6, 2.3, -1.2);
+      stand(mix(6.4, 6.1, s), mix(8.9, 8.4, s), 1.05);
+      LOOK.set(8.2, 1.55, 2.4);
       return put(camera, 42);
+    case 'stand':
+      // Both of them in front of the Earth. It is as high in the sky as it really is.
+      stand(mix(7.3, 6.7, s), mix(9.6, 11.4, s), 0.75);
+      LOOK.set(mix(6.6, 5.9, s), 3.1, 0);
+      return put(camera, 44);
   }
 }
 const AHEAD = new Vector3();

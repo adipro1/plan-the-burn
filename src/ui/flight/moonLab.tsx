@@ -23,7 +23,7 @@ import '../styles.css';
  */
 const wish = new URLSearchParams(location.search);
 const craft = (wish.get('craft') ?? 'robot') as MoonCraftKey;
-const said = (wish.get('say') ?? '').split(',').filter(Boolean);
+let said = (wish.get('say') ?? '').split(',').filter(Boolean);
 const story = wish.get('end');
 const surprise = wish.get('surprise');
 
@@ -49,6 +49,8 @@ gl.shadowMap.autoUpdate = false;
 gl.info.autoReset = false;
 
 const plan = findPlan();
+// A flight that has to end in some way is flown to its end.
+if (story) said = [...endMoon(plan, said).choices];
 const screen = new Screen();
 const [wide, high] = [innerWidth, innerHeight];
 screen.resize(gl, wide, high, 1, 1);

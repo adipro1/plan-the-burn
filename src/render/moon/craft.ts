@@ -466,7 +466,7 @@ export function buildRobot(yard: Yard): RobotLander {
         s.bar('dark', [0.48, deck + 0.57, z], [0.51, deck + 0.57, z], 0.034, 22, 0.004);
         s.bar('glass', [0.495, deck + 0.57, z], [0.514, deck + 0.57, z], 0.025, 20, 0.005);
       }
-      s.bar('steel', [-0.55, deck, 0.05], [-0.58, deck + 0.7, 0.05], 0.007, 8);
+      s.bar('steel', [-0.55, deck, 0.05], [-0.58, deck + 0.7, 0.05], 0.011, 8);
       d.wrap('badge', () => face + 0.075, 0.001, (deck + low) / 2 + 0.02, 0.23, 0.23);
     }),
   );

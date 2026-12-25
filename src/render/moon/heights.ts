@@ -13,6 +13,8 @@ export interface Flat {
   readonly towards: number;
   /** m along the flight that it goes on, because a craft may drift while it sinks. */
   readonly long: number;
+  /** Larger craft need more of it: 1 for the robot. */
+  readonly wide: number;
 }
 
 /** Four numbers between 0 and 1 for a cell, always the same. */
@@ -106,7 +108,7 @@ export class MoonLand {
     // Where the legs stand, the ground is as flat as the landing found it.
     for (const flat of this.flats) {
       const past = Math.min(flat.long, Math.max(0, x - flat.x));
-      const far = Math.hypot(x - flat.x - past, z - flat.z);
+      const far = Math.hypot(x - flat.x - past, z - flat.z) / flat.wide;
       if (far > 13) continue;
       const level = this.#levelOf(flat);
       const down = (x - flat.x) * Math.cos(flat.towards) + (z - flat.z) * Math.sin(flat.towards);
@@ -143,9 +145,11 @@ export class MoonLand {
       const d = Math.hypot(x - GREAT.x, z - GREAT.z) / GREAT.r;
       // Terraces and slides on the inner wall.
       const wall = smooth(0.45, 0.8, d) * (1 - smooth(0.9, 1, d));
-      h += GREAT.r * crater(d, 0.86) + wall * 90 * hills(x / 420, z / 420, 7);
-      const peak = Math.max(0, 1 - Math.hypot(x - GREAT.x - 240, z - GREAT.z + 130) / 900);
-      h += 420 * peak ** 1.5 * (1 + 0.5 * hills(x / 160, z / 160, 8));
+      // Four billion years have rounded its rim.
+      const rim = (crater(d - 0.03, 0.86) + 2 * crater(d, 0.86) + crater(d + 0.03, 0.86)) / 4;
+      h += GREAT.r * rim + wall * 90 * hills(x / 420, z / 420, 7);
+      const peak = Math.exp(-(((x - GREAT.x - 240) / 520) ** 2) - ((z - GREAT.z + 130) / 400) ** 2);
+      h += peak * (170 + 90 * hills(x / 330, z / 330, 8));
     }
     if (site === 'tube') {
       const d = Math.hypot(x - HOLE.x, z - HOLE.z) + 2.6 * hills(x / 9, z / 9, 9);

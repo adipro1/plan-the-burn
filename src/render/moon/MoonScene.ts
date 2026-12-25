@@ -83,7 +83,7 @@ const HIGH: ReadonlySet<MoonBeat> = new Set(['brake', 'high', 'stopped', 'look',
 const WALK: ReadonlySet<MoonBeat> = new Set(['ladder', 'two', 'flag', 'stand']);
 const FRAME = 1 / 60;
 /** Where the flag stands. */
-const POLE = { x: 7.4, z: -1.6 } as const;
+const POLE = { x: 8.4, z: 2.7 } as const;
 const PIECES = 34;
 
 interface Baked {
@@ -309,8 +309,9 @@ export class MoonScene implements Room {
       x: gaps[i] ?? 0,
       z: 0,
       slope,
-      towards: SLOPES_TO + i * 2.1,
+      towards: SLOPES_TO,
       long: plan.surprise === 'dust' ? 15 : 3,
+      wide: plan.craft === 'crew' ? 2 : 1,
     }));
     this.#ground.prepare(new MoonLand(real, flats), { x: gaps[spot] ?? 0, z: 0 }, foot);
   }
@@ -798,8 +799,8 @@ export class MoonScene implements Room {
     first.stand(time, 0.25);
     first.salute(smooth(0.2, 0.42, share) * (1 - smooth(0.82, 0.95, share)));
     second.stand(time + 3, -0.1);
-    put(first, POLE.x - 1.15, POLE.z + 0.25, 0.55);
-    put(second, POLE.x - 1.75, POLE.z + 1.5, 0.45);
+    put(first, POLE.x - 0.75, POLE.z + 0.35, 1.45);
+    put(second, POLE.x - 1.75, POLE.z + 0.55, 1.3);
   }
 
   /** The prints that lie there when a view begins, and those that its walk will leave. */
@@ -859,10 +860,12 @@ export class MoonScene implements Room {
 /** m that both feet together move ahead in one walk around. */
 const STRIDE = 1.5;
 /** Where down is at the first landing place, rad from +x towards +z. */
-const SLOPES_TO = 0.3;
+const SLOPES_TO = 2.3;
 
 /** How bright each view is taken. The ground is bright, and deep space is not. */
 const EXPOSURE: Partial<Record<MoonBeat, number>> = {
+  rover: 0.47,
+  round: 0.36,
   away: 0.6,
   near: 0.5,
   behind: 0.75,
@@ -876,7 +879,7 @@ const SUNS: Partial<Record<MoonBeat, readonly [number, number]>> = {
   behind: [9, 0.9],
   orbit: [12, 0.75],
   low: [9, 0.8],
-  round: [16, 0.9],
+  round: [9, 0.9],
 };
 
 /** How each ball is turned: what of it can be seen. */

@@ -91,6 +91,14 @@ export function moonFilm(plan: MoonPlan, choices: readonly MoonChoice[]): MoonFi
   let braked = false;
   parts.forEach(({ key, from, to }, i) => {
     const final = down && i === parts.length - 1;
+    if (final && end.outcome === 'lost') {
+      // It comes down too fast to watch more of it.
+      const seen = Math.min(3.5, to - from);
+      if (key === 'over') add('over', 7, Math.max(from, to - 38), to - seen);
+      add('gone', seen + 6.5, to - seen, to + 6.5);
+      lands = start - 6.5;
+      return;
+    }
     if (key === 'brake') {
       if (!braked) add('brake', 6.5, from, Math.min(to, from + 6.5));
       // The last seconds before something happens. Without that the film goes straight on.
@@ -111,18 +119,11 @@ export function moonFilm(plan: MoonPlan, choices: readonly MoonChoice[]): MoonFi
       add('round', 5);
     } else if (key === 'sink' && !final) add('sink', 5, Math.max(from, to - 9), to);
     else if (key === 'sink') {
-      if (end?.outcome === 'lost') {
-        // It comes down too fast to watch more of it.
-        const seen = Math.min(3.5, to - from);
-        add('gone', seen + 6.5, to - seen, to + 6.5);
-        lands = start - 6.5;
-      } else {
-        // The last metres, at first quicker than they are, and the contact as it is.
-        const quick = Math.max(from, to - 26);
-        if (to - quick > 8) add('sink', 6.5, quick, to - 5);
-        add('sink', 7.5, Math.max(from, to - 5), Math.max(from, to - 5) + 7.5);
-        lands = start - 7.5 + Math.min(5, to - from);
-      }
+      // The last metres, at first quicker than they are, and the contact as it is.
+      const quick = Math.max(from, to - 26);
+      if (to - quick > 8) add('sink', 6.5, quick, to - 5);
+      add('sink', 7.5, Math.max(from, to - 5), Math.max(from, to - 5) + 7.5);
+      lands = start - 7.5 + Math.min(5, to - from);
     }
   });
   if (down && end.outcome !== 'lost') {

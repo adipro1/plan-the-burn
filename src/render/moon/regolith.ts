@@ -81,10 +81,13 @@ const PARTS = /* glsl */ `
 const GROUND_NORMAL = /* glsl */ `
   vec3 up = normalize(upHere);
   vec2 q = onMoon.xz + groundMoved.xz;
+  // On a wall the pattern runs down it, and layers of old lava show.
+  float wall = smoothstep(0.78, 0.55, up.y);
+  if (up.y < 0.66) q = vec2(dot(onMoon.xz, normalize(vec2(-up.z, up.x) + 1e-4)), onMoon.y * 1.7);
   float far = length(onMoon.xz);
   float dot_ = max(length(dFdx(onMoon.xz)), length(dFdy(onMoon.xz)));
   vec2 lean = vec2(0.0);
-  float tone = 0.0;
+  float tone = -0.75 * wall * (0.7 + 0.6 * texture2D(tileMap, vec2(q.x * 0.004, onMoon.y * 0.09)).b);
   float size = 0.86;
   mat2 turn = mat2(0.8, 0.6, -0.6, 0.8);
   // The mesh itself has everything that is larger than a thirtieth of the distance.
