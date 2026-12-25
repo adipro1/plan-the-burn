@@ -17,9 +17,19 @@ interface Carry {
   readonly from: Spot | null;
   /** Goals that a card has told of already. They need no moment of their own. */
   readonly told: readonly ChapterGoal[];
+  /** A badge is on the screen, or is about to come. */
+  readonly badge: boolean;
+  /** Everybody celebrates a flight that nobody will forget, and nobody speaks of work. */
+  readonly great: boolean;
 }
 
-export const useCarry = create<Carry>()(() => ({ goal: null, from: null, told: [] }));
+export const useCarry = create<Carry>()(() => ({
+  goal: null,
+  from: null,
+  told: [],
+  badge: false,
+  great: false,
+}));
 
 /** A card is being closed: its patch sets off from where it lies. */
 export function sendOff(): void {

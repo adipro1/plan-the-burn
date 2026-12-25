@@ -653,6 +653,7 @@ export const astronautText = {
     cancel: 'Cancel the visit',
     full: 'Five chairs, five visitors.',
     meet: 'Let them in',
+    least: (n: number) => `Invite at least ${String(n)}`,
     age: (years: number) => `${String(years)} years old`,
     chair: 'Free chair',
     pick: (name: string) => `Letter from ${name}`,
@@ -680,7 +681,6 @@ export const astronautText = {
     take: 'These three',
     pick: (name: string) => `Take ${name}`,
     drop: (name: string) => `Leave ${name} out`,
-    unknown: 'Not asked',
   },
   others: {
     title: 'And the others?',

@@ -1082,6 +1082,67 @@
 .own-people li[data-fate='lost'] svg {
   filter: grayscale(1) brightness(0.8);
 }
+.first-human {
+  width: 268px;
+  margin: 14px auto 0;
+  padding: 9px 9px 10px;
+  border-radius: 3px;
+  color: #23303f;
+  background: #fbf8f0;
+  box-shadow: 0 10px 24px rgb(4 10 22 / 0.5);
+  rotate: -1.4deg;
+}
+.first-human > div {
+  position: relative;
+  height: 212px;
+  overflow: hidden;
+  background: #04070f;
+}
+.first-human canvas {
+  position: absolute;
+  top: 12px;
+  left: 84px;
+  width: 300px;
+}
+.first-human span {
+  position: absolute;
+  bottom: -6px;
+  left: 4px;
+  width: 172px;
+}
+.first-human span > svg {
+  display: block;
+  width: 100%;
+}
+.first-human span > .crew-helmet {
+  position: absolute;
+  inset: 0;
+}
+.first-human figcaption {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 3px 0;
+  font-weight: 700;
+}
+.first-human small {
+  font-weight: 500;
+  color: #5b6776;
+}
+.first-words {
+  margin-top: 20px;
+  font-size: 19px;
+  font-weight: 650;
+  text-wrap: balance;
+}
+.first-words small {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--mist);
+  font-size: 13px;
+  font-weight: 500;
+}
 .own-learned {
   margin-top: 6px;
   font-weight: 650;

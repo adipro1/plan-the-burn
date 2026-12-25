@@ -72,10 +72,9 @@ export const chapterThreeText = {
     },
     escape: {
       text: 'Pull it off the pad, once',
-      about:
-        'The escape rocket gets people out if everything else goes wrong. Better if somebody has seen it work. The insurance pays.',
-      button: (price: string) => `Try it for ${price}`,
-      short: 'Try it',
+      about: (cost: string, pays: string) =>
+        `The escape rocket gets people out if everything else goes wrong. Costs ${cost}, and the insurance pays ${pays} for the show.`,
+      button: 'Try it',
     },
     /** A finished rocket on its pad that carries people. */
     people: {
@@ -240,7 +239,7 @@ export const chapterThreeText = {
     },
   },
   /** The price in the list of jobs, and what is in the way. */
-  escapeJob: { costs: (price: string) => `No rocket needed. Costs ${price}` },
+  escapeJob: { costs: (price: string) => `No rocket needed. Costs ${price}, the insurance pays` },
   goals: {
     crew: 'Your first astronauts',
     'first-human': 'First human in space',
@@ -306,6 +305,7 @@ export const chapterThreeText = {
     'rocket-needs-bridge':
       'People need a bridge to their hatch. That is the second level of the pad.',
     'no-escape-rocket': 'There is no escape rocket on this capsule.',
+    'guest-needs-escape': 'No guest flies without an escape rocket.',
     'pad-not-free': 'The pad has to be free for it.',
     'no-such-stage': 'No used stage fits this rocket.',
     'rocket-cannot-come-back': 'This rocket cannot bring its first stage back.',

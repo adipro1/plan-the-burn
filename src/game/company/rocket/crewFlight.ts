@@ -107,6 +107,8 @@ export interface CrewOption {
   /** 0 to 1 */
   readonly exact: number;
   readonly seconds: number;
+  /** Tenths that the way home gets harder, because it costs them the night. */
+  readonly price: 0 | 1 | 2;
 }
 export interface CrewQuestion {
   readonly ask: 'above' | 'down';
@@ -255,6 +257,7 @@ const optionsOf = (plan: CrewPlan, which: 'above' | 'down', unsure: number): Cre
       call,
       exact: within(exact + (call === 'hand' ? view : 0) - unsure, 0.05, 0.97),
       seconds,
+      price: which === 'above' ? priceOf(seconds) : 0,
     })),
   );
   if (plan.crew.length < 2) return all;
@@ -272,6 +275,15 @@ const ownIdea = (plan: CrewPlan, which: 'above' | 'down', options: readonly Crew
     .find((key) => options.some((one) => one.key === key));
   return first ?? options[0]?.key ?? '';
 };
+
+/** Whoever works on it for long has slept badly before the way home. */
+const priceOf = (seconds: number): 0 | 1 | 2 => (seconds >= 22 ? 2 : seconds >= 14 ? 1 : 0);
+const priceOfCall = ({ options, crew }: CrewQuestion, choice: CrewChoice): number =>
+  (options.find(({ key }) => key === choice) ?? options.find(({ key }) => key === crew))?.price ??
+  0;
+/** How much less exact everybody is on the way home, after this call and what came of it. */
+const spoiled = (above: CrewQuestion, choice: CrewChoice, how: CallEnd): number =>
+  UNSURE[how] + priceOfCall(above, choice) / 10;
 
 /** How far a bad moment up there spoils the hands on the way down. */
 const UNSURE: Readonly<Record<CallEnd, number>> = { well: 0, half: 0.06, badly: 0.15 };
@@ -304,19 +316,19 @@ export function crewChoices(
   if (first === undefined) return above;
   const how = doneAs(above, first, plan.tries[0]);
   if (second !== undefined || airLeft(plan, how) < 0) return null;
-  return questionOf(plan, 'down', UNSURE[how]);
+  return questionOf(plan, 'down', spoiled(above, first, how));
 }
 
 /** How the calls went, as far as they have been made. Whoever says nothing gets the crew's own. */
 export function callsOf(plan: CrewPlan, choices: readonly CrewChoice[]) {
   if (plan.crew.length === 0 || plan.lift.how !== 'orbit') return { above: null, down: null };
   const [first, second] = choices;
-  const above =
-    first === undefined ? null : doneAs(questionOf(plan, 'above'), first, plan.tries[0]);
+  const question = questionOf(plan, 'above');
+  const above = first === undefined ? null : doneAs(question, first, plan.tries[0]);
   const down =
-    above === null || second === undefined
+    above === null || first === undefined || second === undefined
       ? null
-      : doneAs(questionOf(plan, 'down', UNSURE[above]), second, plan.tries[1]);
+      : doneAs(questionOf(plan, 'down', spoiled(question, first, above)), second, plan.tries[1]);
   return { above, down };
 }
 

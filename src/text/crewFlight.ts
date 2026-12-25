@@ -1,4 +1,4 @@
-import type { Call } from '../data/company/astronauts.ts';
+import type { Call, Skill } from '../data/company/astronauts.ts';
 import type { Seats, Warning } from '../data/company/capsules.ts';
 import { DUMMY } from './home.ts';
 
@@ -192,6 +192,19 @@ const choosing = {
   seat: 'Free seat',
   above: 'In your station',
   ready: 'Ready',
+  /** What somebody can do best and worst of what may happen on a flight. */
+  good: {
+    pilot: 'Can stop a spin',
+    hands: 'Finds smoke and leaks',
+    science: 'Gets the power back',
+    nerve: 'Steady on the way down',
+  } satisfies Record<Skill, string>,
+  bad: {
+    pilot: 'Bad at steering',
+    hands: 'Clumsy when it smokes',
+    science: 'Lost without power',
+    nerve: 'Shaky on the way down',
+  } satisfies Record<Skill, string>,
   calm: ['Very nervous', 'Nervous', 'Calm', 'Very calm'],
   ask: 'Before you say go',
   still: 'Fly anyway',
@@ -236,6 +249,12 @@ const captions: Readonly<Record<string, string>> = {
 /** The first question: something happens up there. */
 const above = {
   says: 'What do they do?',
+  /** What the time that it takes means for the way home, in tenths. */
+  price: [
+    'Over in a moment',
+    'Takes the evening. The way home gets 1 in 10 harder',
+    'Takes the whole night. The way home gets 2 in 10 harder',
+  ],
   one: (name: string) => `What do you tell ${name}?`,
   idle: (name: string) => `Say nothing, and ${name} decides.`,
 };
@@ -342,6 +361,10 @@ export const crewText = {
   },
   /** Over the card of the greatest day so far. */
   firstEver: (name: string) => `${name} was in space`,
+  /** Under the photo of that day, and over what was said up there. */
+  photo: (name: string) => `${name}, one of us`,
+  firstWords: 'First words from space',
+  paid: (money: string) => `The flight brought ${money}`,
   /** On the wall of the capsule, where somebody of the workshop has stuck it. */
   note: ['Breathe.', 'Then look', 'outside.'],
   seconds: (s: number) => `${String(s)} s`,

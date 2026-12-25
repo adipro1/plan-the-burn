@@ -389,6 +389,13 @@
   color: var(--mist);
   font-size: 14px;
 }
+.crew-face > small:first-of-type {
+  color: var(--go);
+  font-weight: 600;
+}
+.crew-face[data-away='true'] > small:first-of-type {
+  color: var(--mist);
+}
 .crew-about {
   width: min(680px, 100%);
   padding: 16px 22px;

@@ -6,6 +6,7 @@ import { CREW_JOBS } from '../../data/company/capsules.ts';
 import {
   COMEBACK_JOB,
   crewIsFit,
+  shouldPractise,
   mayBeSent,
   MOON_IDEAS,
   MOON_JOBS,
@@ -336,7 +337,7 @@ function wantedFlight(company: Company): FlightStep | null {
     if (other !== undefined && isNext(company, other))
       return { kind: 'rocket', why: WHY[other] ?? 'job', job: other };
     // They still practise, or somebody has to get well.
-    return earn() && { kind: 'choose', why: 'practise' };
+    return shouldPractise(company, people) ? { kind: 'choose', why: 'practise' } : earn();
   }
   const ready = worksDone(company) ? aimOf(company).filter((job) => canFlyFor(company, job)) : [];
   if (ready.length > 1)

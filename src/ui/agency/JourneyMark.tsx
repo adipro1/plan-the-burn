@@ -231,7 +231,9 @@ export function JourneyMoments() {
       return unlock ? { picture: unlock, title: text.unlocks[unlock], line: text.unlocked } : null;
     };
     const timer = setInterval(() => {
-      if (goals.length + unlocks.length === 0 && until === 0) return;
+      const badge = goals.length + unlocks.length > 0 || until > 0;
+      if (useCarry.getState().badge !== badge) useCarry.setState({ badge });
+      if (!badge) return;
       const now = performance.now();
       if (!isFree()) {
         // Whoever goes on playing has seen enough of it.

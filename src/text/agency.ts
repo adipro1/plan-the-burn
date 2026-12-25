@@ -313,8 +313,8 @@ export function stepText(step: Step): { text: string; about?: string; button: st
     case 'astronauts':
       return three.steps[step.why];
     case 'escape': {
-      const { text, about, short } = three.steps.escape;
-      return { text, about, button: short };
+      const { text, button } = three.steps.escape;
+      return { text, button };
     }
     case 'place':
       return three.steps.place;
@@ -327,7 +327,10 @@ export function stepText(step: Step): { text: string; about?: string; button: st
         button: two.rocket.button,
       };
     case 'choose':
-      return { ...two.choose[step.why], button: two.choose.button };
+      return {
+        ...two.choose[step.why],
+        button: step.why === 'practise' ? two.choose.plan : two.choose.button,
+      };
     case 'fire':
       return { text: two.rollOut.text(two.nameless), button: two.fire.button };
     case 'roll-out': {

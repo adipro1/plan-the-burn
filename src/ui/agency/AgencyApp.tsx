@@ -82,6 +82,7 @@ import { Face } from './Face.tsx';
 import { CentreSavings, Savings, WorksSavings } from './Headland.tsx';
 import { callsOf, lateJobOf, newsOf, type Side, sidesOf } from './besides.ts';
 import { GreatGoal } from './GreatGoal.tsx';
+import { useCarry } from './carry.ts';
 import { Icon } from './Icon.tsx';
 import { Knocking } from './Knocking.tsx';
 import { NextChapter } from './NextChapter.tsx';
@@ -434,6 +435,7 @@ function Land({
 }) {
   const state = useAgency();
   const { screen, launchDay, result, after } = state;
+  const great = useCarry((s) => s.great);
   const alert = party ? null : alertOf(state);
   const lateJob = useLateJob(alert);
   const { moment, told: ending } = (party ? null : company.crew) ?? {};
@@ -527,7 +529,7 @@ function Land({
         // The end of a chapter comes after the fireworks, and nobody speaks of work until then.
         screen === null &&
         !busy &&
-        !(party && chapterEnds(state)) && <Next company={company} stage={stage} />
+        !(party && (great || chapterEnds(state))) && <Next company={company} stage={stage} />
       )}
       {!busy &&
         !company.rescue &&
@@ -573,13 +575,28 @@ function useParty(): boolean {
       useAgency.subscribe(({ result, own, company }, before) => {
         if (before.result && !result && before.result.outcome === 'success') setParty(true);
         const flown = own === null && before.own?.step === 'result' ? before.own.report : null;
-        if (flown && company && greatFlight(company, flown)) setParty(true);
+        if (flown && company && greatFlight(company, flown)) {
+          setParty(true);
+          useCarry.setState({ great: true });
+        }
       }),
     [],
   );
   useEffect(() => {
     if (!party || !seen) return undefined;
-    const timer = setTimeout(() => setParty(false), PARTY_TIME);
+    let timer = 0;
+    const end = () => {
+      // The badge of the day has the land for itself, too. Nothing waits longer than that.
+      const { badge } = useCarry.getState();
+      const waits = badge && alertOf(useAgency.getState()) === null && performance.now() < last;
+      if (waits) timer = window.setTimeout(end, 300);
+      else {
+        setParty(false);
+        useCarry.setState({ great: false });
+      }
+    };
+    const last = performance.now() + PARTY_TIME * 2;
+    timer = window.setTimeout(end, PARTY_TIME);
     return () => clearTimeout(timer);
   }, [party, seen]);
   return party;

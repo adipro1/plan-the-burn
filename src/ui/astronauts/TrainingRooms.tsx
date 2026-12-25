@@ -283,10 +283,10 @@ function Person({
         </p>
         {turned ? (
           <ul className="person-notes">
+            <Note person={person} what="doubt" />
             {known.map((what) => (
               <Note key={what} person={person} what={what} />
             ))}
-            {known.length === 0 && <li className="note">{astronautText.choice.unknown}</li>}
           </ul>
         ) : (
           <>

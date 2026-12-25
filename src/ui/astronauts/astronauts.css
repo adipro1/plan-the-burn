@@ -172,11 +172,15 @@
   clear: both;
   padding-top: 4px;
   font-family: 'Old Standard', Georgia, serif;
-  font-size: 15px;
+  font-size: 18px;
   font-style: italic;
-  line-height: 20px;
-  max-height: 84px;
-  overflow: hidden;
+  line-height: 22px;
+  text-wrap: balance;
+}
+
+/* The lines and staves of a paper stay below its writing. */
+.letter > .letter-lines {
+  border-radius: 3px;
 }
 
 /* The papers. */

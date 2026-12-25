@@ -104,3 +104,13 @@
   font-size: 15px;
   line-height: 1.3;
 }
+
+/* What a safe answer costs later. */
+.crew-price {
+  color: var(--mist);
+  font-size: 13.5px;
+  line-height: 1.25;
+}
+.crew-price[data-price='2'] {
+  color: var(--foil);
+}

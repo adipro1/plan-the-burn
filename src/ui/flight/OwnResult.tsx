@@ -38,6 +38,7 @@ import { SmallEarth } from '../land/SmallEarth.tsx';
 import { enlarged } from '../land/scale.ts';
 import { MainButton, SideButton } from '../MainButton.tsx';
 
+const FirstHuman = lazy(() => import('./FirstHuman.tsx'));
 const MoonwalkResult = lazy(() => import('./MoonwalkResult.tsx'));
 
 /** What later flights bring along. Reports of old games know none of it. */
@@ -369,6 +370,8 @@ export function OwnResult({
   // The first person who has been up there and is back. It never happens a second time.
   const [pioneer] = crew?.people ?? [];
   const ever = report.job === FIRST_HUMAN && report.success && hangar?.jobs[FIRST_HUMAN] === 1;
+  /** Then the card is about that person, and about nothing else. */
+  const hero = ever ? (pioneer?.person ?? null) : null;
   // Whatever was for the own station is there now, and can be looked at.
   const above = report.success ? stationUp(report.job) : null;
   const title =
@@ -425,8 +428,13 @@ export function OwnResult({
           </p>
         )}
         {moon && <OnTheMoon />}
-        {crew && <p className="own-free">{words?.[1] ?? storyOf(phase)?.[1]}</p>}
-        {crew && (
+        {hero && (
+          <Suspense>
+            <FirstHuman report={report} person={hero} />
+          </Suspense>
+        )}
+        {crew && !hero && <p className="own-free">{words?.[1] ?? storyOf(phase)?.[1]}</p>}
+        {crew && !hero && (
           <OnBoard end={crew} found={phase?.kind === 'crew' && phase.end ? phase.end.found : []} />
         )}
         {orbit && !fell && !touched && !moon && !crew && <InOrbit orbit={orbit} first={first} />}
@@ -444,7 +452,7 @@ export function OwnResult({
             )}
           </p>
         )}
-        <FreshPatches report={report} />
+        {!hero && <FreshPatches report={report} />}
         {above && <p className="own-free">{above[1]}</p>}
         {cause && (
           <div className="own-cause">
@@ -458,8 +466,11 @@ export function OwnResult({
         {held && <p className="own-held">{held}</p>}
         {orbit && !crew && <Delivered report={report} />}
         {report.back?.end && <CameBack end={report.back.end} />}
-        {!lost && <Paid report={report} />}
-        {safer && !lost && (
+        {hero && pay > 0 && (
+          <p className="mt-3 text-sm text-muted">{crewText.paid(million(pay))}</p>
+        )}
+        {!lost && !hero && <Paid report={report} />}
+        {safer && !lost && !hero && (
           <p className="own-learned">{text.safer(rocketText.engines[safer] ?? safer)}</p>
         )}
       </div>

@@ -93,7 +93,8 @@ export function rocketWords(
     }
     case 'escape': {
       const { text: line, about, button } = chapterThreeText.steps.escape;
-      return { text: line, about, button: button(million(ESCAPE_TEST.cost)) };
+      const { cost, pay: pays } = ESCAPE_TEST;
+      return { text: line, about: about(million(cost), million(pays)), button };
     }
     case 'launch': {
       const { about, button } = text.launch;
@@ -155,6 +156,8 @@ export function rocketAction(step: Step, company: Company): (() => void) | null 
       };
     case 'escape':
       return () => void tryEscapeOwn(step.job);
+    case 'choose':
+      return step.why === 'practise' ? () => open('astronauts') : null;
     case 'astronauts':
       return step.why === 'more'
         ? () => {

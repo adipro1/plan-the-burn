@@ -131,6 +131,18 @@ export function crewIsFit(company: Company, job: string): boolean {
   const fit = onGround(company).filter((one) => one.tests > 0 || (one.weeks.simulator ?? 0) > 0);
   return fit.length >= (info.people ?? info.seats);
 }
+/** Whether the player should send more people to the simulator, so that enough can fly. */
+export function shouldPractise(company: Company, job: string): boolean {
+  const info = CREW_JOBS[job];
+  if (!info || flightsStopped(company) || centreOf(company)?.step !== 0) return false;
+  const needed = info.people ?? info.seats;
+  const well = onGround(company);
+  const learns = well.filter(
+    ({ tests, weeks, station }) =>
+      tests > 0 || (weeks.simulator ?? 0) > 0 || station === 'simulator',
+  );
+  return well.length >= needed && learns.length < needed;
+}
 /** Whether somebody may be sent to this flight: with enough people, and in a capsule that was tried. */
 export function mayBeSent(company: Company, job: string): boolean {
   const info = CREW_JOBS[job];

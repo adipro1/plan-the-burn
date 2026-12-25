@@ -3,6 +3,7 @@ import { ASTRONAUTS, CREW } from '../../data/company/astronauts.ts';
 import { fewest, invite, letThemIn } from '../../game/company/astronauts/choose.ts';
 import type { Choice } from '../../game/company/astronauts/crew.ts';
 import { astronautText, astronauts, firstName } from '../../text/astronauts.ts';
+import { visitors } from '../../text/visitors.ts';
 import { MainButton, SideButton } from '../MainButton.tsx';
 import { play } from '../agency/effects.ts';
 import type { SceneProps } from './Astronauts.tsx';
@@ -137,7 +138,7 @@ export function LettersTable({ choice, act }: SceneProps & { choice: Choice }) {
               act(letThemIn);
             }}
           >
-            {text.meet}
+            {invited.length < fewest(choice) ? text.least(fewest(choice)) : text.meet}
           </MainButton>
         </div>
       </div>
@@ -176,9 +177,7 @@ function LetterTop({ person }: { person: string }) {
         <span className="letter-name">{words.name}</span>
         <span className="letter-job">{words.job}</span>
       </span>
-      <span className="letter-lines" aria-hidden="true">
-        {words.letter.join(' ')}
-      </span>
+      <span className="letter-lines">{visitors[person]?.line}</span>
     </>
   );
 }
