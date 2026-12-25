@@ -12,6 +12,7 @@ import type {
 } from './comeback.ts';
 import type { RocketPlan, StagePlan } from './design.ts';
 import type { CapsuleDesign } from './capsule.ts';
+import type { CrewPhase } from './crewFlight.ts';
 import type { HomeChoice, HomeEnd, HomePlan } from './home.ts';
 import type { MeetChoice, MeetEnd, MeetPlan } from './meet.ts';
 import type { MoonChoice, MoonEnd, MoonPlan, MoonSite, MoonStory } from './moon.ts';
@@ -50,6 +51,10 @@ export interface BuiltRocket {
   seats?: SeatOffer[];
   /** What the rocket was called before a passenger gave it a new name. */
   before?: string;
+  /** The crew capsule on its top. It stays as it was when the building began. */
+  capsule?: CapsuleDesign;
+  /** Who has said good morning. They fly, also after the page was loaded again. */
+  crew?: string[];
   /** Its first stage has flown before, and stood in the hall since then. */
   used?: HallStage;
   /** Share of the shaking and vacuum faults that the large test centre has found. */
@@ -151,7 +156,8 @@ export type RocketPhase =
       readonly plan: MoonPlan;
       readonly choices: readonly MoonChoice[];
       readonly end: MoonEnd | null;
-    };
+    }
+  | CrewPhase;
 
 /** A first stage that has come back and waits in the hall. */
 export interface HallStage extends UsedStage {

@@ -191,6 +191,9 @@ export function newAstronaut(person: string, known: readonly Known[]): Astronaut
   };
 }
 
+/** Whoever does not fly any more, and stays all the same. */
+export const hasRetired = ({ status, until }: Astronaut): boolean =>
+  status === 'grounded' && until === null;
 export const isReady = ({ status }: Astronaut): boolean => status === 'ready';
 export const share = (value: number): number => Math.min(1, Math.max(0, value));
 export const cheer = (one: Astronaut, by: number): void => {

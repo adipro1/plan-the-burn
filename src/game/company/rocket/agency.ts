@@ -3,8 +3,10 @@ import {
   FIRST_ORBIT,
   GEAR_AGAIN,
   HIGHEST_OWN_SATELLITE,
+  HOME_LATITUDE,
   LAST_JOB,
   PADS,
+  PAD_FOR_PEOPLE,
   ROCKET_ADVANCE,
   ROCKET_AGAIN,
   ROCKET_CHECK,
@@ -19,6 +21,7 @@ import {
 } from '../../../data/company/rockets.ts';
 import type { RocketGoalKey, RocketJobInfo } from '../../../data/company/rockets.ts';
 import { ROCKET_FAULTS } from '../../../data/company/rockets.ts';
+import { CREW_JOBS } from '../../../data/company/capsules.ts';
 import { SEATS } from '../../../data/company/seats.ts';
 import { findMission } from '../../../data/company/missions.ts';
 import type { RocketFlight } from '../../../sim/rocketAscent.ts';
@@ -33,6 +36,7 @@ import { findDesign, massOf } from '../design.ts';
 import { addFame } from '../fame.ts';
 import { landOwn } from '../flight.ts';
 import { checkMoney, relieve } from '../money.ts';
+import { flightsStopped, isReady } from '../astronauts/crew.ts';
 import { careful, strength } from '../people.ts';
 import { checkGoals, famousRockets } from '../records.ts';
 import { knows } from '../research.ts';
@@ -47,6 +51,9 @@ import type { BuiltRocket, Hangar, RocketPhase, RocketReport } from './hangar.ts
 import { answeredBack, comingBack, endOfBack, fitted, placeHandlers, stageFor } from './again.ts';
 import { daysAgain, priceAgain, riskOf } from './again.ts';
 import type { StageUse } from './again.ts';
+import { capsuleFor, capsuleMass } from './capsule.ts';
+import { bookCrew, crewChoices, endCrew, liftOf, planOfCompany } from './crewFlight.ts';
+import type { CrewChoice } from './crewFlight.ts';
 import { endHome, homeChoices, planHome } from './home.ts';
 import type { HomeChoice } from './home.ts';
 import { endMeet, meetChoices, planMeet } from './meet.ts';
@@ -147,7 +154,9 @@ export function taskOf(company: Company, job: string | null): RocketTask {
   }
   const info = job === null ? undefined : ROCKET_JOBS[job];
   if (job === null || !info) return { goal: 'height', height: 0, payload: TEST_PAYLOAD, pay: 0 };
-  const { goal, height, payload } = info;
+  const { goal, height } = info;
+  const capsule = capsuleFor(company, job);
+  const payload = capsule ? capsuleMass(capsule) : info.payload;
   return { goal, height, payload, pay: payOfJob(company, job, info) };
 }
 
@@ -316,8 +325,14 @@ export const problemsOf = (
   job: string | null,
 ): RocketProblem[] => {
   const { goal, payload } = taskOf(company, job);
-  return checkRocket(plan, payload, goal, meansOf(company));
+  const found = checkRocket(plan, payload, goal, meansOf(company));
+  return hasBridge(company, job)
+    ? found
+    : [...found, { problem: 'needs-bridge', change: 'upgrade-pad' }];
 };
+/** Whether the pad is good enough for this job, or will be: people have to get up to their hatch. */
+const hasBridge = (company: Company, job: string | null): boolean =>
+  CREW_JOBS[job ?? ''] === undefined || meansOf(company).pad >= PAD_FOR_PEOPLE;
 
 export const saveRocketDraft =
   (draft: Hangar['draft']): Change =>
@@ -353,6 +368,7 @@ export function buildRocket(
     const id = newId(company);
     const craft = craftOfJob(job);
     const checked = checkOf(company);
+    const capsule = capsuleFor(company, job);
     const rocket: BuiltRocket = {
       id,
       name: name.trim(),
@@ -366,6 +382,7 @@ export function buildRocket(
       faults: [],
       cost: total,
       ...(craft !== null && { craft }),
+      ...(capsule && { capsule }),
       ...(checked > 0 && { checked }),
       ...(used && { used }),
     };
@@ -378,8 +395,8 @@ export function buildRocket(
     }
     book(company, 'rockets', -total);
     // Nobody books a seat with somebody who has never been in orbit.
-    if (ROCKET_GOALS[goal].kind === 'orbit' && goal !== 'transfer' && hangar.orbits > 0)
-      sellSeats(company, rocket, until);
+    const orbits = ROCKET_GOALS[goal].kind === 'orbit' && goal !== 'transfer';
+    if (orbits && !capsule && hangar.orbits > 0) sellSeats(company, rocket, until);
     schedule(company, until, 'rocket-built', id);
     return null;
   };
@@ -394,6 +411,7 @@ export const rollOut = (): Change => (company) => {
   const { rocket } = open(company);
   if (rocket?.stage !== 'ready') return 'rocket-not-ready';
   if (levelOf(company, 'pad') === 0) return 'rocket-no-pad';
+  if (rocket.capsule && levelOf(company, 'pad') < PAD_FOR_PEOPLE) return 'rocket-needs-bridge';
   const craft = craftOn(company, rocket);
   if (craft && craft.stage !== 'ready') return 'rocket-waits-for-satellite';
   if (craft) craft.stage = 'waiting';
@@ -498,6 +516,34 @@ function flightOf(plan: RocketPlan, payload: number, goal: RocketGoalKey) {
   return planLean(bodyOf(plan, payload), goalOf(goal));
 }
 
+/** So many people have to sit in the rocket of the hangar before it can fly. The dummy asks nobody. */
+export function seatsToFill(company: Company): number {
+  const { rocket } = hangarOf(company);
+  const info = CREW_JOBS[rocket?.job ?? ''];
+  return rocket?.capsule && info && !info.dummy ? info.seats : 0;
+}
+/** Whether there are enough healthy people for it, and nobody has stopped all flights. */
+export const canFillSeats = (company: Company, seats = seatsToFill(company)): boolean =>
+  seats === 0 ||
+  (flightsStopped(company) === null &&
+    (company.astronauts?.crew.filter(isReady).length ?? 0) >= seats);
+
+/** These people fly. The player has chosen them, and has heard every warning. */
+export const boardCrew =
+  (people: readonly string[]): Change =>
+  (company) => {
+    const { rocket } = open(company);
+    if (rocket?.stage !== 'pad') return 'rocket-not-on-pad';
+    const seats = seatsToFill(company);
+    const stopped = seats > 0 ? flightsStopped(company) : null;
+    if (stopped) return stopped;
+    const fit = company.astronauts?.crew.filter(isReady).map(({ person }) => person) ?? [];
+    if (new Set(people).size !== seats || people.length !== seats) return 'astronaut-seats';
+    if (!people.every((one) => fit.includes(one))) return 'astronaut-seats';
+    rocket.crew = [...people];
+    return null;
+  };
+
 /**
  * The player says go. All dice are thrown here, and the calculated flight decides everything else.
  * The interface shows it first with `flightOfReport` and lets the result count afterwards.
@@ -507,7 +553,9 @@ export const launchRocket = (): Change => (company) => {
   const { rocket } = hangar;
   if (rocket?.stage !== 'pad') return 'rocket-not-on-pad';
   if (company.money < crewPrice(company)) return 'not-enough-money';
-  const { id, name, plan, goal, payload, job } = rocket;
+  const people = rocket.crew ?? [];
+  if (people.length !== seatsToFill(company)) return 'astronaut-seats';
+  const { id, name, plan, goal, payload, job, capsule } = rocket;
   const body = bodyOf(plan, payload);
   const { lean } = flightOf(plan, payload, goal);
   const failures = showFaults(rocket.faults, () => roll(company));
@@ -543,8 +591,26 @@ export const launchRocket = (): Change => (company) => {
     ...(full && { full }),
     ...(back && { back }),
     ...(rocket.used && { used: { flights: rocket.used.flights, since: rocket.used.since } }),
-    ...(success &&
-      info?.phase && { phase: planPhase(company, info, doneOf(company, job ?? '') + 1) }),
+    ...(capsule && { capsule, crew: people }),
+    // Whoever sits in a capsule has a flight of their own, also when their rocket is gone.
+    ...(capsule && job !== null
+      ? {
+          phase: {
+            kind: 'crew' as const,
+            plan: planOfCompany(
+              company,
+              job,
+              people,
+              liftOf(flight, HOME_LATITUDE),
+              () => roll(company),
+              capsule,
+            ),
+            choices: [],
+            end: null,
+          },
+        }
+      : success &&
+        info?.phase && { phase: planPhase(company, info, doneOf(company, job ?? '') + 1) }),
   };
   hangar.rocket = null;
   hangar.reports = [...hangar.reports, report];
@@ -631,7 +697,7 @@ export function stepOf({ back, phase }: RocketReport): FlightStep {
   if (back && back.end === null) return 'comeback';
   return phase && phase.end === null ? phase.kind : 'result';
 }
-export type PhaseChoice = HomeChoice | MeetChoice | ComebackChoice;
+export type PhaseChoice = HomeChoice | MeetChoice | ComebackChoice | CrewChoice;
 
 /**
  * One answer of the player on the way home or beside another craft. It counts at once and for good.
@@ -655,8 +721,15 @@ export const answerPhase =
     if (!phase) return 'no-such-answer';
     const { reports } = open(company);
     const outcome = phase.end?.outcome;
-    reports[reports.length - 1] = { ...report, phase, success: outcome !== 'lost' };
+    // Whoever was pulled away from a broken rocket is safe, but nobody was up there.
+    const flew = phase.kind !== 'crew' || phase.plan.lift.how === 'orbit';
+    reports[reports.length - 1] = { ...report, phase, success: flew && outcome !== 'lost' };
     if (outcome === undefined) return null;
+    if (phase.kind === 'crew' && phase.end) bookCrew(company, phase.plan, phase.end);
+    if (!flew) {
+      checkGoals(company);
+      return null;
+    }
     const moon = phase.kind === 'moon' ? phase.end : null;
     const bonus = (moon?.worth ?? 0) * (ROCKET_JOBS[report.job ?? '']?.bonus ?? 0);
     if (outcome !== 'lost') payJob(company, outcome === 'partial' ? ROCKET_PARTIAL : 1, bonus);
@@ -682,6 +755,15 @@ function answered(phase: RocketPhase, choice: PhaseChoice): RocketPhase | null {
     return { ...phase, choice: now, end: over ? endHome(phase.plan, now) : null };
   }
   if (typeof choice !== 'string') return null;
+  if (phase.kind === 'crew') {
+    const { plan, choices: before } = phase;
+    const next = crewChoices(plan, before);
+    // With nobody on board, or without a rocket, there is nothing to say. An empty word ends it.
+    const said = next ? [...before, choice] : before;
+    if (next ? !next.options.some(({ key }) => key === choice) : choice !== '') return null;
+    const over = !next || crewChoices(plan, said) === null;
+    return { ...phase, choices: said, end: over ? endCrew(plan, said) : null };
+  }
   if (phase.kind === 'moon') {
     const next = moonChoices(phase.plan, phase.choices);
     if (!next?.options.some(({ key }) => key === choice)) return null;

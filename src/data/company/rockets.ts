@@ -600,7 +600,7 @@ export interface RocketJobInfo {
   /** Good flights until it is done. */
   readonly flights: number;
   /** What the player does after the climb: bring a capsule home, or meet another craft. */
-  readonly phase?: 'home' | 'meet' | 'moon';
+  readonly phase?: 'home' | 'meet' | 'moon' | 'crew';
   readonly meeting?: MeetKind;
   /** Nobody asks before this chapter. Missing means the second one. */
   readonly chapter?: Chapter;
@@ -614,6 +614,11 @@ export const FIRST_ORBIT = 'first-orbit';
 export const LAST_JOB = 'docking';
 /** A flight that is only for strangers. Its own payload is the frame that holds them. */
 export const SHARED_RIDE = 'shared-ride';
+
+/** What has to be known before anybody can sit on a rocket. */
+const FOR_PEOPLE = ['rocket-engine', 'rocket-stages', 'precise-burns', 'radiators'];
+/** The bridge to the hatch and the lift to it belong to the second level of the pad. */
+export const PAD_FOR_PEOPLE = 2;
 
 /** In the order in which they lead through the chapter. */
 export const ROCKET_JOBS: Readonly<Record<string, RocketJobInfo>> = {
@@ -737,6 +742,50 @@ export const ROCKET_JOBS: Readonly<Record<string, RocketJobInfo>> = {
     chapter: 3,
     after: ['docking'],
     needs: ['rocket-engine', 'rocket-stages'],
+  }),
+  // The dummy tries the capsule that people will sit in. What it weighs is up to the player.
+  'dummy-first': job({
+    goal: 'low',
+    payload: 1200,
+    pay: 9,
+    gear: { price: 2.4, days: 24 },
+    phase: 'crew',
+    chapter: 3,
+    after: ['docking'],
+    needs: FOR_PEOPLE,
+  }),
+  'first-human': job({
+    goal: 'low',
+    payload: 1200,
+    pay: 22,
+    again: 13,
+    gear: { price: 2.4, days: 20 },
+    phase: 'crew',
+    chapter: 3,
+    after: ['dummy-first'],
+    needs: FOR_PEOPLE,
+  }),
+  // The same for the large capsule. Nobody has to do it, and Toni says so aloud before the launch.
+  'dummy-three': job({
+    goal: 'low',
+    payload: 2600,
+    pay: 14,
+    gear: { price: 4.6, days: 30 },
+    phase: 'crew',
+    chapter: 3,
+    after: ['first-human'],
+    needs: FOR_PEOPLE,
+  }),
+  'week-above': job({
+    goal: 'low',
+    payload: 2600,
+    pay: 28,
+    again: 18,
+    gear: { price: 4.6, days: 30 },
+    phase: 'crew',
+    chapter: 3,
+    after: ['first-human'],
+    needs: FOR_PEOPLE,
   }),
   // The lander with its rover, and the small stage that pushes it out of the orbit round the Earth.
   'moon-robot': job({

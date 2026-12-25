@@ -1,5 +1,6 @@
 import {
   CAPSULE,
+  CREW_JOBS,
   CREW_ODDS,
   DANGER,
   ESCAPE_TEST,
@@ -15,6 +16,7 @@ import { type Capsule, type HomeFlight, type WayDown, comeHome } from '../../../
 import { type Change, book, roll } from '../engine.ts';
 import type { Company } from '../state.ts';
 import type { Astronaut } from '../astronauts/crew.ts';
+import { levelOf } from '../land.ts';
 
 /** The crew capsule on the drawing board: what the player chooses, its weight and its danger. */
 export interface CapsuleDesign {
@@ -70,6 +72,20 @@ export function fitCapsule({
     spare,
     windows: within(Math.round(windows), 1, CAPSULE.windows.length),
   };
+}
+
+/** Days of air beyond the plan that are enough for everything that can take longer. */
+const SPARE_AIR = 2;
+/** The capsule for a job, or null for one without people: as it was drawn, with the seats that it needs. */
+export function capsuleFor(
+  company: Pick<Company, 'capsule'>,
+  job: string | null,
+): CapsuleDesign | null {
+  const needs = CREW_JOBS[job ?? ''];
+  if (!needs) return null;
+  const { design } = capsuleOf(company);
+  const air = design.air < needs.days ? needs.days + SPARE_AIR : design.air;
+  return fitCapsule({ ...design, seats: needs.seats, air });
 }
 
 /** kg of each part that the player chooses. */
@@ -280,21 +296,39 @@ export const saveCapsule =
     return null;
   };
 
+/** Whether the escape rocket of the capsule was never tried, though it has one. */
+export function wantsEscapeTest(company: Company, job: string | null = null): boolean {
+  const { design, escape } = capsuleOf(company);
+  const { seats } = capsuleFor(company, job) ?? design;
+  return design.escape && !escape.includes(seats);
+}
+/** Why it cannot be tried now, or null. */
+export function escapeClosed(company: Company): string | null {
+  if (!capsuleOf(company).design.escape) return 'no-escape-rocket';
+  if (levelOf(company, 'pad') === 0) return 'rocket-no-pad';
+  const stage = company.hangar?.rocket?.stage;
+  if (stage === 'pad' || stage === 'rolling') return 'pad-not-free';
+  return company.money < ESCAPE_TEST.cost ? 'not-enough-money' : null;
+}
 /** Fires the escape rocket on the pad. The dice are thrown here, and the film shows what they said. */
-export const tryEscape = (): Change => (company) => {
-  const state = capsuleOf(company);
-  const { design } = state;
-  if (!design.escape) return 'nothing-to-answer';
-  if (company.money < ESCAPE_TEST.cost) return 'not-enough-money';
-  book(company, 'tests', -ESCAPE_TEST.cost);
-  const late = roll(company) < CREW_ODDS.late.untried;
-  company.capsule = {
-    ...state,
-    escape: [...new Set([...state.escape, design.seats])],
-    test: { design, late },
+export const tryEscape =
+  (job: string | null = null): Change =>
+  (company) => {
+    const closed = escapeClosed(company);
+    if (closed) return closed;
+    const state = capsuleOf(company);
+    const design = capsuleFor(company, job) ?? state.design;
+    book(company, 'tests', -ESCAPE_TEST.cost);
+    // Everybody wants to see it once, and the insurance pays for the seats.
+    if (wantsEscapeTest(company, job)) book(company, 'contract', ESCAPE_TEST.pay);
+    const late = roll(company) < CREW_ODDS.late.untried;
+    company.capsule = {
+      ...state,
+      escape: [...new Set([...state.escape, design.seats])],
+      test: { design, late },
+    };
+    return null;
   };
-  return null;
-};
 /** The player has seen the test. */
 export const readEscape = (): Change => (company) => {
   delete company.capsule?.test;
@@ -304,12 +338,24 @@ export const readEscape = (): Change => (company) => {
 /** Whether a saved capsule can be used. One that is broken is thrown away, and a new one is drawn. */
 export function isCapsule(value: unknown): value is CapsuleState {
   if (typeof value !== 'object' || value === null) return false;
-  const { design, dummy, escape } = value as Partial<Record<keyof CapsuleState, unknown>>;
-  if (typeof design !== 'object' || design === null) return false;
-  if (!Array.isArray(dummy) || !Array.isArray(escape)) return false;
-  const now = design as CapsuleDesign;
+  const { design, dummy, escape, test } = value as Partial<Record<keyof CapsuleState, unknown>>;
+  const isTest = (one: unknown) =>
+    typeof one === 'object' && one !== null && isDesign((one as EscapeTest).design);
+  return (
+    isDesign(design) &&
+    Array.isArray(dummy) &&
+    Array.isArray(escape) &&
+    (test === undefined || isTest(test))
+  );
+}
+export function isDesign(value: unknown): value is CapsuleDesign {
+  if (typeof value !== 'object' || value === null) return false;
+  const now = value as CapsuleDesign;
+  const fit = fitCapsule(now);
   return (
     [now.air, now.shield, now.windows].every(Number.isFinite) &&
-    JSON.stringify(fitCapsule(now)) === JSON.stringify(now)
+    typeof now.escape === 'boolean' &&
+    typeof now.spare === 'boolean' &&
+    (Object.keys(fit) as (keyof CapsuleDesign)[]).every((key) => fit[key] === now[key])
   );
 }

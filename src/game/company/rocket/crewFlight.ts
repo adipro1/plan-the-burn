@@ -30,6 +30,7 @@ import {
   LATE,
   type Steered,
   TRAINED,
+  capsuleFor,
   capsuleOf,
   crewHome,
   dangerOf,
@@ -431,9 +432,11 @@ export function planOfCompany(
   people: readonly string[],
   lift: Lift,
   dice: Dice,
+  /** The one on the rocket. On the drawing board there may be another one by now. */
+  design: CapsuleDesign = capsuleFor(company, job) ?? capsuleOf(company).design,
 ): CrewPlan {
   const { days, dummy } = CREW_JOBS[job] ?? { days: 1 };
-  const risk = riskOf(capsuleOf(company), days);
+  const risk = riskOf({ ...capsuleOf(company), design }, days);
   const crew = dummy
     ? []
     : (company.astronauts?.crew.filter(({ person }) => people.includes(person)) ?? []);

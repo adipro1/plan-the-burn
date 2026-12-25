@@ -3,7 +3,15 @@ import { book, roll, schedule } from '../engine.ts';
 import type { Change } from '../engine.ts';
 import { addFame } from '../fame.ts';
 import type { Company } from '../state.ts';
-import { type Choice, type Known, corpsOf, draw, newAstronaut } from './crew.ts';
+import {
+  type Choice,
+  type Corps,
+  type Known,
+  corpsOf,
+  draw,
+  hasRetired,
+  newAstronaut,
+} from './crew.ts';
 
 /** From 4000 letters to three people. */
 
@@ -28,12 +36,20 @@ const choiceOf = (company: Company, step: Choice['step']): Choice | null => {
   return choice?.step === step ? choice : null;
 };
 
+/** Free places in the crew. Whoever does not fly any more keeps none. */
+export const freePlaces = ({ crew }: Pick<Corps, 'crew'>): number =>
+  CREW.taken - crew.filter((one) => !hasRetired(one)).length;
+
 /** The letters come onto the table. */
 export function beginChoice(): Change {
   return (company) => {
     const corps = corpsOf(company);
-    const places = CREW.taken - corps.crew.length;
-    const free = Object.keys(ASTRONAUTS).filter((one) => !corps.written.includes(one));
+    const places = freePlaces(corps);
+    const known = [...corps.crew, ...corps.lost].map(({ person }) => person);
+    const others = Object.keys(ASTRONAUTS).filter((one) => !known.includes(one));
+    const fresh = others.filter((one) => !corps.written.includes(one));
+    // Once everybody has had an answer, whoever got a no writes again.
+    const free = fresh.length >= places ? fresh : others;
     if (corps.choice || places <= 0 || free.length === 0) return 'astronaut-no-choice';
     const letters = draw(company, free, CREW.letters);
     // They lie on the table in the order of the post.

@@ -7,6 +7,8 @@ import { mendAstronauts } from './astronauts/save.ts';
 import { handlers } from './company.ts';
 import { homeChoices } from './rocket/home.ts';
 import { comebackChoices } from './rocket/comeback.ts';
+import { capsuleFor, isCapsule, isDesign } from './rocket/capsule.ts';
+import { crewChoices, endCrew } from './rocket/crewFlight.ts';
 import { meetChoices } from './rocket/meet.ts';
 import { moonChoices } from './rocket/moon.ts';
 import type { ComingBack, RocketReport } from './rocket/hangar.ts';
@@ -50,6 +52,7 @@ export function readSave(text: string | null): Save | null {
       company.calendar = company.calendar.filter(({ type }) => !type.startsWith('rocket-'));
     }
     mendStages(company);
+    mendCapsules(company);
     dropBrokenPhase(company);
     company.research = company.research.map(asToday);
     return { company, seen };
@@ -79,6 +82,12 @@ function dropBrokenPhase({ hangar }: Company): void {
   try {
     const { phase } = last;
     if (phase.end !== null) return;
+    if (phase.kind === 'crew') {
+      // Both have to work: the next question, and the end without any.
+      crewChoices(phase.plan, phase.choices);
+      endCrew(phase.plan, phase.choices);
+      return;
+    }
     if (phase.kind === 'home' && homeChoices(phase.plan, phase.choice)) return;
     if (phase.kind === 'moon' && moonChoices(phase.plan, phase.choices)) return;
     if (phase.kind === 'meet' && meetChoices(phase.plan, phase.choices).length > 0) return;
@@ -96,6 +105,27 @@ function isBackWhole({ plan, choice }: ComingBack): boolean {
   } catch {
     return false;
   }
+}
+/** A capsule that nobody can read is drawn anew. The one on a rocket gets the drawing of today. */
+function mendCapsules(company: Company): void {
+  if (company.capsule !== undefined && !isCapsule(company.capsule)) delete company.capsule;
+  const { hangar } = company;
+  if (!hangar) return;
+  const { rocket } = hangar;
+  if (rocket) {
+    const wanted = capsuleFor(company, rocket.job);
+    if (!wanted) delete rocket.capsule;
+    else if (!isDesign(rocket.capsule)) rocket.capsule = wanted;
+    const { crew } = rocket;
+    const known = company.astronauts?.crew.map(({ person }) => person) ?? [];
+    if (crew !== undefined && !(Array.isArray(crew) && crew.every((one) => known.includes(one))))
+      delete rocket.crew;
+  }
+  hangar.reports = hangar.reports.map((report) => {
+    if (report.capsule === undefined || isDesign(report.capsule)) return report;
+    const { capsule: _, crew: _crew, phase: _phase, ...rest } = report;
+    return rest;
+  });
 }
 /** Whatever is odd about landings and used stages is left out. The rockets stay. */
 function mendStages({ hangar }: Company): void {

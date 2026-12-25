@@ -16,6 +16,7 @@ import { POOR } from './money.ts';
 import { headcount, hireLeader, people, setTeamSize } from './people.ts';
 import { canStart, knows, runningProjects } from './research.ts';
 import { firingChoice } from './rocket/firing.ts';
+import { canFillSeats } from './rocket/agency.ts';
 import { chapterOf, hangarOf, savesForPad } from './rocket/hangar.ts';
 import { TECHNOLOGIES } from '../../data/company/technologies.ts';
 import { type MoonStep, moonStep } from './moonway.ts';
@@ -91,7 +92,10 @@ export function finishedRocket(company: Company): Step | null {
   if (rocket.stage === 'ready' && waits) return null;
   if (rocket.stage === 'ready')
     return { kind: firingChoice(company)?.advised ? 'fire' : 'roll-out' };
-  return rocket.stage === 'pad' && company.money >= PADS[level].crew ? { kind: 'launch' } : null;
+  // With people on board it also waits until enough of them are well.
+  return rocket.stage === 'pad' && company.money >= PADS[level].crew && canFillSeats(company)
+    ? { kind: 'launch' }
+    : null;
 }
 
 /** From so many days before a deadline on, the player is reminded of it. */

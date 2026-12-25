@@ -127,7 +127,8 @@ export interface CrewJob {
 export const CREW_JOBS: Readonly<Record<string, CrewJob>> = {
   'dummy-first': { days: 1, seats: 1, dummy: true },
   'first-human': { days: 1, seats: 1 },
+  'dummy-three': { days: 7, seats: 3, dummy: true },
   'week-above': { days: 7, seats: 3 },
 };
-/** Tried from the pad, without a rocket: M and days. */
-export const ESCAPE_TEST = { key: 'escape-test', cost: 1.2, days: 9 } as const;
+/** Tried from the pad in one afternoon, without a rocket. The first time with each capsule somebody pays, M. */
+export const ESCAPE_TEST = { key: 'escape-test', cost: 1.2, pay: 2 } as const;
