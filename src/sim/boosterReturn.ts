@@ -576,21 +576,19 @@ export function orderReturn(
       }
       back = (low + high) / 2;
     }
-    const cool = (seconds: number) =>
-      fly({ back, entry: seconds }).strongestHeat < STANDS_HEAT * CAREFUL;
-    if (cool(0)) entry = 0;
-    else {
-      let [low, high] = [0, Math.max(0, most - back)];
-      if (!cool(high)) entry = high;
-      else {
-        for (let i = 0; i < (rough ? 7 : 12); i++) {
-          const middle = (low + high) / 2;
-          if (cool(middle)) high = middle;
-          else low = middle;
-        }
-        entry = high;
+    const heatAfter = (seconds: number) => fly({ back, entry: seconds }).strongestHeat;
+    let [low, high] = [0, Math.max(0, most - back)];
+    // From some point on a longer burn does not make it any cooler, it only empties the tanks. If
+    // the careful limit lies beyond that point, the shortest burn that gets as cool will do.
+    const limit = Math.max(STANDS_HEAT * CAREFUL, heatAfter(high) * 1.02);
+    if (heatAfter(0) < limit) high = 0;
+    else
+      for (let i = 0; i < (rough ? 7 : 12); i++) {
+        const middle = (low + high) / 2;
+        if (heatAfter(middle) < limit) high = middle;
+        else low = middle;
       }
-    }
+    entry = high;
   }
   if (place === 'field' && !rough) {
     // The last burn has moved the place a little.

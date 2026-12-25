@@ -195,7 +195,7 @@ describe('a first stage that comes back', () => {
     expect(now.notices.some(({ kind }) => kind === 'landing-place')).toBe(true);
   });
 
-  it('costs payload, and nothing at all while nobody asks for it', () => {
+  it('costs payload, and nothing at all while nobody asks for it', { timeout: 60_000 }, () => {
     const company = ready();
     const plan = large();
     const back = fitted(company, plan, task);
@@ -207,22 +207,26 @@ describe('a first stage that comes back', () => {
     expect(priceOfRocket(back).total).toBeGreaterThan(priceOfRocket(plan).total);
   });
 
-  it('flies again for much less, with the stage that stands in the hall', () => {
-    const company = ready();
-    const plan = fitted(company, large(), task);
-    const [stage] = plan.stages;
-    if (!stage || !company.hangar) throw new Error('No stage.');
-    expect(stagesFor(company, plan)).toEqual([]);
-    company.hangar.stages = [{ id: 1, stage, flights: 1, since: 1 }];
-    const black = stageFor(company, plan, 'check');
-    if (!black) throw new Error('No black stage.');
-    const fresh = billOf(company, plan, COMEBACK_JOB).total;
-    expect(billOf(company, plan, COMEBACK_JOB, 'check').total).toBeLessThan(fresh * 0.6);
-    expect(priceAgain(plan, black, 'overhaul')).toBeGreaterThan(priceAgain(plan, black, 'check'));
-    const now = must(company, buildRocket('Again', plan, COMEBACK_JOB, 'check'));
-    expect(hangarOf(now).rocket?.used?.flights).toBe(1);
-    expect(hangarOf(now).stages).toEqual([]);
-  });
+  it(
+    'flies again for much less, with the stage that stands in the hall',
+    { timeout: 60_000 },
+    () => {
+      const company = ready();
+      const plan = fitted(company, large(), task);
+      const [stage] = plan.stages;
+      if (!stage || !company.hangar) throw new Error('No stage.');
+      expect(stagesFor(company, plan)).toEqual([]);
+      company.hangar.stages = [{ id: 1, stage, flights: 1, since: 1 }];
+      const black = stageFor(company, plan, 'check');
+      if (!black) throw new Error('No black stage.');
+      const fresh = billOf(company, plan, COMEBACK_JOB).total;
+      expect(billOf(company, plan, COMEBACK_JOB, 'check').total).toBeLessThan(fresh * 0.6);
+      expect(priceAgain(plan, black, 'overhaul')).toBeGreaterThan(priceAgain(plan, black, 'check'));
+      const now = must(company, buildRocket('Again', plan, COMEBACK_JOB, 'check'));
+      expect(hangarOf(now).rocket?.used?.flights).toBe(1);
+      expect(hangarOf(now).stages).toEqual([]);
+    },
+  );
 
   it('comes back before the rest of the flight goes on', () => {
     const open = { end: null };

@@ -21,7 +21,7 @@ import {
   tooOld,
 } from '../../src/game/company/rocket/comeback.ts';
 import { SAMPLES } from '../../src/game/company/rocket/samples.ts';
-import { PERFECT, type ReturnPlace } from '../../src/sim/boosterReturn.ts';
+import { PERFECT, type ReturnPlace, flyBack, orderReturn } from '../../src/sim/boosterReturn.ts';
 import { createRandom } from '../../src/sim/rng.ts';
 
 const rocket = rocketThatReturns(COMING_BACK, 2200, 'low', 'field');
@@ -62,6 +62,24 @@ describe('a first stage that comes back', () => {
     expect(coast / thrown).toBeGreaterThan(0.5);
     expect(coast / thrown).toBeLessThan(0.7);
   }, 30000);
+
+  it('has enough to land with whatever was kept for it, for every payload and both places', () => {
+    const plans = [COMING_BACK, ...SAMPLES.map(({ plan }) => plan)];
+    let tried = 0;
+    for (const payload of [400, 1200, 2000])
+      for (const place of ['ship', 'field'] as const)
+        for (const plan of plans) {
+          const found = rocketThatReturns(plan, payload, 'low', place);
+          if (!found) continue;
+          const orders = orderReturn(found.stage, found.start, place);
+          if (!orders) throw new Error('No way back.');
+          const flight = flyBack(found.stage, found.start, orders);
+          expect(flight).toMatchObject({ end: 'down', dry: false });
+          expect(flight.touchdown.sinks).toBeLessThan(5);
+          tried++;
+        }
+    expect(tried).toBeGreaterThan(10);
+  }, 60_000);
 
   it('is nothing for a rocket with one stage', () => {
     const jump = SAMPLES.find(({ key }) => key === 'first-jump');
