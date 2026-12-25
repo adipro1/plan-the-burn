@@ -145,7 +145,6 @@ export function Meeting({
       },
       onAsk: () => {
         setAsks(true);
-        room.cover(250);
       },
       onSound: (what) => SOUNDS[what](),
       onEnd: () => {
@@ -161,7 +160,6 @@ export function Meeting({
   const answer = (choice: MeetChoice) => {
     if (!asks) return;
     setAsks(false);
-    room.cover(0);
     said.current.push(choice);
     // It is saved before anybody sees what comes of it.
     onAnswer(choice);
@@ -381,10 +379,20 @@ function Question({
       window.removeEventListener('keydown', press);
     };
   }, [crew, time]);
+  const card = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (card.current) now.cover(innerHeight - card.current.getBoundingClientRect().top);
+    return () => now.cover(0);
+  }, [now]);
   const [had] = useState(() => ({ gas: now.now.gas, battery: now.now.battery }));
 
   return (
-    <section className="trouble land-sheet meet-call" role="alertdialog" aria-label={words.says}>
+    <section
+      ref={card}
+      className="trouble land-sheet meet-call"
+      role="alertdialog"
+      aria-label={words.says}
+    >
       <header className="trouble-head">
         <span className="trouble-face">
           <Face portrait={who.portrait} mood={calm || key === 'grab' ? 'calm' : 'worried'} />

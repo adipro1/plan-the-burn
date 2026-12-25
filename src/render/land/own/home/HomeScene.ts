@@ -276,6 +276,7 @@ export class HomeScene implements Room {
       if (beat) this.#seconds = beat.start;
     }
     this.#asked = this.#ended = false;
+    this.#covered = this.#lifted = 0;
     // Until the first picture stands, nobody should see or hear the end of the last film.
     Object.assign(this.now, { beat: 'night', push: 0, heat: 0, worn: 0, seconds: this.#seconds });
   }
@@ -304,6 +305,14 @@ export class HomeScene implements Room {
   get film(): HomeFilm | null {
     return this.#film;
   }
+
+  /** So many pixels at the lower edge lie under a card. The picture moves up. */
+  cover(pixels: number): void {
+    this.#covered = pixels;
+  }
+  #covered = 0;
+  /** Thousandths of the height of the picture. */
+  #lifted = 0;
 
   /** To the next question, or to the end. */
   skip(): void {
@@ -334,6 +343,8 @@ export class HomeScene implements Room {
     if (!film) return;
     this.#clock += seconds;
     if (!this.frozen) this.#seconds = Math.min(film.lasts, film.asks, this.#seconds + seconds);
+    const lift = Math.min(700, (this.#covered / Math.max(1, height)) * 1000) / 2;
+    this.#lifted += (lift - this.#lifted) * (1 - Math.exp(-seconds * 4));
     this.#paint(gl, screen, width / Math.max(1, height) || 16 / 9);
     if (this.#seconds >= film.asks && !this.#asked) {
       this.#asked = true;
@@ -374,7 +385,9 @@ export class HomeScene implements Room {
     now.engine = key === 'burn' ? smooth(0.04, 0.12, share) * (1 - smooth(0.86, 0.92, share)) : 0;
     const camera = this.#camera;
     camera.aspect = aspect;
-    if (camera.view) camera.clearViewOffset();
+    if (this.#lifted > 0.5)
+      camera.setViewOffset(1000 * aspect, 1000, 0, this.#lifted, 1000 * aspect, 1000);
+    else if (camera.view) camera.clearViewOffset();
     screen.begin(gl, space || inside);
     gl.toneMappingExposure = 1;
     const fire = Math.min(1, (state.heat / FIERCE) ** 0.85);

@@ -127,7 +127,13 @@ export function OwnHome({
     <>
       <Numbers scene={scene} />
       {question ? (
-        <Question key={question.ask} plan={plan} question={question} onAnswer={answer} />
+        <Question
+          key={question.ask}
+          plan={plan}
+          question={question}
+          covers={(pixels) => scene.cover(pixels)}
+          onAnswer={answer}
+        />
       ) : (
         <>
           <Words scene={scene} plan={plan} choice={choice} />
@@ -268,10 +274,13 @@ function Words({ scene, plan, choice }: { scene: HomeScene; plan: HomePlan; choi
 function Question({
   plan,
   question,
+  covers,
   onAnswer,
 }: {
   plan: HomePlan;
   question: HomeQuestion;
+  /** Says how much of the picture lies under the card. */
+  covers: (pixels: number) => void;
   onAnswer: (choice: HomeChoice) => void;
 }) {
   const company = useAgency((s) => s.company);
@@ -324,6 +333,13 @@ function Question({
     };
   }, [question, time]);
 
+  const card = useRef<HTMLElement>(null);
+  const cover = useEffectEvent(covers);
+  useEffect(() => {
+    if (card.current) cover(innerHeight - card.current.getBoundingClientRect().top);
+    return () => cover(0);
+  }, []);
+
   const words = text[question.ask];
   const sign =
     question.ask === 'way'
@@ -331,6 +347,7 @@ function Question({
       : `${text.line.signs[plan.looks]} ${text.line.sea[question.sea]}`;
   return (
     <section
+      ref={card}
       className="trouble land-sheet home-ask"
       data-ask={question.ask}
       role="alertdialog"

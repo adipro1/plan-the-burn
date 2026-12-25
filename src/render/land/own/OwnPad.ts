@@ -257,12 +257,9 @@ export class OwnPad {
     return this.#rockets.build({ ...designOf(plan, livery), soot: 1 }, 'flight');
   }
 
-  /** A capsule that belongs on this rocket, alone. Whoever asks for it has to throw it away. */
-  capsule(plan: RocketPlan, livery: Livery): RocketModel {
-    return this.#rockets.build(
-      { ...designOf(plan, livery), boosters: null, nose: { kind: 'capsule' } },
-      'flight',
-    );
+  /** The paint of all rockets, for whatever they carry. */
+  get surface() {
+    return this.#rockets.surface;
   }
 
   showRocket(view: RocketOnLand | null): void {

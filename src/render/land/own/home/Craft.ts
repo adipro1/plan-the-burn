@@ -164,7 +164,7 @@ function addCapsule(s: Shape, d: DecalShape, burnt: boolean): void {
   d.wrap('badge', wall, -0.78, at + 0.02, 0.24, 0.24);
 }
 
-/** The part with the engine, the tanks and two small wings. It hides the shield until the end. */
+/** The part with the engine and the tanks. It hides the shield until the end. */
 function addService(s: Shape): void {
   s.lathe(
     'foil',
@@ -227,6 +227,10 @@ function addService(s: Shape): void {
     ]),
     { bevel: 0.003, sides: 40 },
   );
+}
+
+/** Its two small wings. */
+function addWings(s: Shape): void {
   for (const side of [-1, 1]) {
     s.bar('steel', [side * 0.5, -0.27, 0], [side * 0.72, -0.27, 0], 0.014, 12);
     s.box('dull', [side * 1.13, -0.27, 0], [0.84, 0.36, 0.014], 0.004);
@@ -247,13 +251,19 @@ export interface HomeCraftModel {
   readonly fresh: Group;
   readonly burnt: Group;
   readonly service: Group;
+  /** The wings of that part. As narrow as `FOLDED` they are hidden in it. */
+  readonly wings: Group;
   /** Everything of it, for one place in the scene. */
   readonly body: Group;
+  dispose(): void;
 }
+export const FOLDED = 0.34;
 
 export function buildCraft(surface: MeshStandardMaterial, livery: Livery): HomeCraftModel {
   const looks = looksOf(livery);
-  const letters = decalSurface(drawDecals(livery).picture);
+  const { picture } = drawDecals(livery);
+  const letters = decalSurface(picture);
+  const shapes: { dispose(): void }[] = [picture, letters];
   const make = (add: (s: Shape, d: DecalShape) => void): Group => {
     const [shape, decals] = [new Shape(looks), new DecalShape()];
     add(shape, decals);
@@ -264,9 +274,11 @@ export function buildCraft(surface: MeshStandardMaterial, livery: Livery): HomeC
     );
     hull.castShadow = hull.receiveShadow = true;
     group.add(hull);
+    shapes.push(hull.geometry);
     if (!decals.empty) {
       const badge = new Mesh(decals.finish(), letters);
       badge.receiveShadow = true;
+      shapes.push(badge.geometry);
       group.add(badge);
     }
     return group;
@@ -278,9 +290,20 @@ export function buildCraft(surface: MeshStandardMaterial, livery: Livery): HomeC
     addCapsule(s, d, true);
   });
   const service = make(addService);
+  const wings = make(addWings);
+  service.add(wings);
   const body = new Group();
   body.add(fresh, burnt, service);
-  return { fresh, burnt, service, body };
+  return {
+    fresh,
+    burnt,
+    service,
+    wings,
+    body,
+    dispose: () => {
+      for (const one of shapes) one.dispose();
+    },
+  };
 }
 
 /** An outline that is written from the top, for faces that look inwards or down. */
