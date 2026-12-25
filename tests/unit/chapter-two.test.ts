@@ -34,6 +34,7 @@ import { readSave, writeSave } from '../../src/game/company/save.ts';
 import {
   chapterFlown,
   chosenJobs,
+  earners,
   greatFlight,
   nextIdea,
   savingsForWorks,
@@ -288,6 +289,15 @@ describe('the way from the first height to the station', () => {
     const broke = { ...large, hangar: { ...hangar!, reports: [lost], paid: { station: 4.2 } } };
     expect(nextStep(broke)).toEqual({ kind: 'choose', why: 'earn' });
     expect(nextStep({ ...broke, money: 60 })).toMatchObject({ why: 'again', job: 'station' });
+  });
+
+  it('suggests no rocket into orbit while the hall is too small for one', () => {
+    const choice = enlarged(after(FLOWN.slice(0, 3), 8), 'hall', 2);
+    expect(nextStep(choice)).toEqual({ kind: 'choose', why: 'meet' });
+    // Somebody sold the large hall and built a small one.
+    const small = { ...choice, buildings: finished().buildings.concat(pad) };
+    expect(earners(small)).toEqual([]);
+    expect(nextStep(small)).toMatchObject({ kind: 'enlarge', building: 'hall', why: 'orbit' });
   });
 
   it('celebrates only the first of its kind', () => {

@@ -121,7 +121,7 @@ describe('the card that tells of a goal', () => {
 describe('the words of the journey', () => {
   it('say how close the next chapter is', () => {
     expect(journeyText.left(1, 'rocket')).toBe('One goal left until your own rocket');
-    expect(journeyText.left(3, 'moon')).toBe('Three goals left until the Moon');
+    expect(journeyText.left(3, 'moon')).toBe('Three goals left until your first astronauts');
   });
 
   it('name every chapter, and promise three things for each that is still to come', () => {

@@ -50,13 +50,14 @@ interface Works {
   readonly level: Level;
   readonly why: WorksFor;
 }
-const WORKS: Readonly<Record<string, readonly Works[]>> = {
-  [FIRST_ORBIT]: [{ kind: 'hall', level: 2, why: 'orbit' }],
-  station: [
-    { kind: 'hall', level: 3, why: 'station' },
-    { kind: 'pad', level: 2, why: 'station' },
-  ],
-};
+const FOR_ORBIT: readonly Works[] = [{ kind: 'hall', level: 2, why: 'orbit' }];
+const FOR_STATION: readonly Works[] = [
+  { kind: 'hall', level: 3, why: 'station' },
+  { kind: 'pad', level: 2, why: 'station' },
+];
+/** Every rocket into orbit needs the larger hall, also when somebody has sold it since the first one. */
+const worksFor = (job: string): readonly Works[] =>
+  job === FIRST_ROCKET_JOB ? [] : job === 'station' ? FOR_STATION : FOR_ORBIT;
 
 /** What the next rocket is for. */
 export type RocketWhy = 'first' | 'again' | 'job' | 'orbit' | 'home' | 'meet' | 'station' | 'dock';
@@ -131,7 +132,7 @@ const canPay = (company: Company, job: string | null) => company.money >= needed
 /** The buildings that the next step still needs and that nobody works on yet. */
 function missingWorks(company: Company): (Works & { readonly building: Building })[] {
   return aimOf(company).flatMap((job) =>
-    (WORKS[job] ?? []).flatMap((one) => {
+    worksFor(job).flatMap((one) => {
       const building = company.buildings.find(({ kind }) => kind === one.kind);
       if (!building || building.works || levelOf(company, one.kind) >= one.level) return [];
       return [{ ...one, building }];
@@ -141,7 +142,7 @@ function missingWorks(company: Company): (Works & { readonly building: Building 
 /** Whether all buildings for the next step are open. */
 const worksDone = (company: Company): boolean =>
   aimOf(company).every((job) =>
-    (WORKS[job] ?? []).every(({ kind, level }) => levelOf(company, kind) >= level),
+    worksFor(job).every(({ kind, level }) => levelOf(company, kind) >= level),
   );
 
 const costOf = ({ kind, level }: Works) => BUILDINGS[kind][level].cost;
@@ -195,7 +196,7 @@ const winOf = (company: Company, job: string): number =>
 
 /** Jobs beside the way that bring more than they cost and could begin today. */
 export function earners(company: Company): string[] {
-  if (hangarOf(company).orbits === 0) return [];
+  if (hangarOf(company).orbits === 0 || levelOf(company, 'hall') < 2) return [];
   const aim = aimOf(company);
   return rocketJobs(company).filter(
     (key) => !aim.includes(key) && winOf(company, key) > WORTH && canPay(company, key),

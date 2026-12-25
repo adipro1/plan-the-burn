@@ -300,7 +300,9 @@ export function troublesOf(company: Company): string[] {
   const built = company.buildings.map(({ plot }) => plot);
   need(new Set(built).size === built.length, 'two buildings in one place');
   need(
-    built.every((plot) => ownPlots(company).includes(plot)),
+    company.buildings.every(({ kind, plot }) =>
+      kind === 'pad' ? plot === HEADLAND : ownPlots(company).includes(plot),
+    ),
     'a building on the land of somebody else',
   );
   for (const team of TEAMS) {
