@@ -54,6 +54,9 @@ export const watts = (value: number) => `${number(value)} W`;
 export const kg = (value: number) => `${number(value)} kg`;
 /** A share, as in 0.4 %. */
 export const percent = (value: number) => `${Number((value * 100).toFixed(1))} %`;
+/** The chance of a rocket: the middle of the estimate, everywhere in the same words. */
+export const chanceOf = ([low, high]: readonly [number, number]) =>
+  percent(Math.round(((low + high) / 2) * 100) / 100);
 export const degrees = (value: number) => `${value}°`;
 export const kilonewtons = (value: number) => `${number(value / 1000)} kN`;
 /** A length of time in the largest units that fit, as in 14 min or 5 h 20 min. */

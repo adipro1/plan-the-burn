@@ -1,16 +1,8 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { HEADLAND } from '../../data/company/buildings.ts';
 import { HOME } from '../../data/land.ts';
-import {
-  areasOf,
-  besideStep,
-  DUE_SOON,
-  lessonOf,
-  nextStep,
-  type Step,
-} from '../../game/company/guide.ts';
-import { hangarOf } from '../../game/company/rocket/hangar.ts';
-import { chapterFlown, greatFlight } from '../../game/company/way.ts';
+import { areasOf, besideStep, lessonOf, nextStep, type Step } from '../../game/company/guide.ts';
+import { greatFlight } from '../../game/company/way.ts';
 import { chapterTwoText } from '../../text/chapter-two.ts';
 import { restOf } from '../../game/company/contracts.ts';
 import { fixedCosts, moneyLasts, rescueOptions } from '../../game/company/money.ts';
@@ -43,7 +35,6 @@ import {
   lessonText,
   noticeText,
   refusalText,
-  stepText,
 } from '../../text/agency.ts';
 import { NEW_NAME, landText as text } from '../../text/land.ts';
 import { skipText } from '../../text/skips.ts';
@@ -85,6 +76,7 @@ import { useSound } from '../audio/useSound.ts';
 import { answerClicks, play } from './effects.ts';
 import { Face } from './Face.tsx';
 import { Savings, WorksSavings } from './Headland.tsx';
+import { callsOf, lateJobOf, newsOf, type Side, sidesOf } from './besides.ts';
 import { Icon } from './Icon.tsx';
 import { Knocking } from './Knocking.tsx';
 import { NextChapter } from './NextChapter.tsx';
@@ -95,7 +87,7 @@ import { waitWords } from './waits.ts';
 import { workshopNow } from '../workshop/place.ts';
 import { enlarged } from '../land/scale.ts';
 import { WorkshopScreen } from '../workshop/WorkshopScreen.tsx';
-import { actionOf, FollowButton, SCREENS, useCompany, WorkBar, wordsOf } from './parts.tsx';
+import { actionOf, FollowButton, useCompany, WorkBar, wordsOf } from './parts.tsx';
 import { Sewing, Title } from '../title/Title.tsx';
 import { Elsewhere, Unsaved, useLandPicture } from '../title/Unsaved.tsx';
 
@@ -339,6 +331,9 @@ function Tags({
     const { name } = buildingText(kind);
     return works && company ? `${name}, ${agencyText.building(works.ready - company.day)}` : name;
   };
+  // Beside an open building or card the names would only lie over its walls.
+  const looks = useAgency((s) => s.screen !== null && s.placing === null);
+  const quiet = !placing && (looks || place !== null);
   const offer = company && !lesson && !placing ? landForSale(company)[0] : undefined;
   const tags: (readonly [Place, string])[] = [
     ...plots.map((one) => [one.plot, nameOf(one)] as const),
@@ -359,7 +354,7 @@ function Tags({
           <button
             type="button"
             onClick={() => goTo(stage, key)}
-            hidden={place === key}
+            hidden={quiet || place === key}
             tabIndex={lesson && !asked(key) ? -1 : 0}
             className={`land-tag ${hovered === key && !lesson ? 'land-tag-on' : ''} ${working(key) || (offer?.ready && key === offer.plot) ? 'land-tag-stays' : ''} ${asked(key) ? 'land-tag-act' : ''}`}
           >
@@ -619,7 +614,7 @@ function Dock({ company }: { company: Company }) {
   const areas = areasOf(company);
   const { bar, screens } = agencyText;
   if (areas.length === 0) return null;
-  const calls = SCREENS[nextStep(company).kind];
+  const calls = useMemo(() => callsOf(company), [company]);
   return (
     <nav
       className="land-sheet dock"
@@ -631,7 +626,7 @@ function Dock({ company }: { company: Company }) {
           key={key}
           type="button"
           aria-pressed={screen === key}
-          data-calls={calls === key && screen !== key ? '' : undefined}
+          data-calls={calls.has(key) && screen !== key ? '' : undefined}
           // From one building the way leads back to all of them.
           onClick={() => open(screen === key && plot === null ? null : key)}
           className="dock-button"
@@ -677,15 +672,6 @@ function SpeedButton({
   );
 }
 
-/** The last thing worth knowing that did not stop the clock. */
-const NEWS: readonly string[] = [
-  'new-offer',
-  'delivery-late',
-  'team-tired',
-  'satellite-retired',
-  'tax-none',
-];
-
 /** The one thing to do next, or what everybody is waiting for. */
 function Next({ company, stage }: { company: Company; stage: LandStage }) {
   const placing = useAgency((s) => s.placing);
@@ -694,7 +680,6 @@ function Next({ company, stage }: { company: Company; stage: LandStage }) {
   const offer = useOffer(company);
   // Toni is here already, so what he has to say stands on his card and not in a bubble.
   const speech = useSpeech((s) => (s.speech?.person === TONI ? s.speech : null));
-  const news = company.notices.findLast((one) => NEWS.includes(one.kind));
   // While a skip runs, the card goes on naming what it is for.
   const skipFor = useAgency((s) => s.skipFor);
   const wait = skipFor ?? waitNow(company);
@@ -704,20 +689,44 @@ function Next({ company, stage }: { company: Company; stage: LandStage }) {
   // A finished rocket is work for everybody as soon as the player says so.
   const idle = useAgency((s) => s.idle) && !['fire', 'roll-out', 'launch'].includes(step.kind);
   const choosing = standsBeforeChoice(step, company);
-  const beside = besideStep(company, step);
-  const lastRocket = hangarOf(company).reports.at(-1)?.day ?? -Infinity;
-  const lasts = moneyLasts(company);
   if (placing) return <Placing kind={placing} />;
   if (offer) return <NextChapter />;
-  // A job that is not yet on its way to the rocket and has little time left.
-  const late = company.contracts.find(
-    ({ id, stage: state, deadline }) =>
-      state === 'signed' &&
-      deadline !== null &&
-      deadline >= company.day &&
-      deadline - company.day <= DUE_SOON &&
-      !company.crafts.some((one) => one.contract === id && one.stage === 'waiting'),
-  );
+  const more = wait !== null && !waiting;
+  // One main thing and one line beside it. All the rest are red dots on the menu.
+  const [side] = sidesOf(company, step, { idle, skips: more && skipFor !== null, waits: more });
+  const going = () =>
+    wait &&
+    waits && (
+      <>
+        {/* A hint stands above, so this line says what time goes on for. */}
+        <p className="mt-4 -mb-1 text-muted">{waits.text}</p>
+        <WorkBar name={waits.name} until={wait.until}>
+          {waits.day(monthDay(wait.until))}
+        </WorkBar>
+      </>
+    );
+  const news = newsOf(company);
+  const late = lateJobOf(company);
+  const beside = besideStep(company, step);
+  const sideCards: Readonly<Record<Side, () => ReactNode>> = {
+    skip: going,
+    wait: going,
+    short: () => <Short company={company} days={moneyLasts(company) ?? 0} />,
+    late: () =>
+      late && (
+        <p className="mt-3 text-danger">
+          {agencyText.jobs.due(jobName(late), (late.deadline ?? 0) - company.day)}
+        </p>
+      ),
+    idle: () => <p className="mt-3 text-danger">{shortText.idle(million(fixedCosts(company)))}</p>,
+    knocking: () => <Knocking company={company} />,
+    pad: () => <Savings />,
+    works: () => <WorksSavings />,
+    beside: () => beside && <Beside step={beside} />,
+    done: () => <p className="mt-3 text-muted">{chapterTwoText.done}</p>,
+    news: () => news && <p className="mt-3 text-muted">{noticeText(news).title}</p>,
+    sale: () => <SaleNews />,
+  };
   return (
     <section
       className="land-sheet absolute top-[84px] left-4 w-[348px] p-4"
@@ -743,36 +752,12 @@ function Next({ company, stage }: { company: Company; stage: LandStage }) {
         {!choosing && <FollowButton step={step} />}
         {place !== null && <SideButton onClick={() => stage.visit(null)}>{text.back}</SideButton>}
       </div>
-      {wait && waits && (
-        <>
-          {/* A hint stands above, so this line says what time goes on for. */}
-          {!waiting && <p className="mt-4 -mb-1 text-muted">{waits.text}</p>}
-          <WorkBar name={waits.name} until={wait.until}>
-            {waits.day(monthDay(wait.until))}
-          </WorkBar>
-        </>
+      {wait && waits && waiting && (
+        <WorkBar name={waits.name} until={wait.until}>
+          {waits.day(monthDay(wait.until))}
+        </WorkBar>
       )}
-      <Savings />
-      {beside && <Beside step={beside} />}
-      <Knocking company={company} />
-      <WorksSavings />
-      {chapterFlown(company) && lastRocket > company.day - 40 && (
-        <p className="mt-3 text-muted">{chapterTwoText.done}</p>
-      )}
-      {idle && <p className="mt-3 text-danger">{shortText.idle(million(fixedCosts(company)))}</p>}
-      {!idle && lasts !== null && <Short company={company} days={lasts} />}
-      {late && (
-        <p className="mt-3 text-danger">
-          {agencyText.jobs.due(jobName(late), (late.deadline ?? 0) - company.day)}
-        </p>
-      )}
-      {!late &&
-        !idle &&
-        lasts === null &&
-        news &&
-        news.day > company.day - 10 &&
-        step.kind !== 'sign' && <p className="mt-3 text-muted">{noticeText(news).title}</p>}
-      {!late && !idle && lasts === null && stepText(step).button === null && <SaleNews />}
+      {side && sideCards[side]()}
     </section>
   );
 }

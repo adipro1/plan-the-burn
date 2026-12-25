@@ -246,7 +246,7 @@ function scenesOf(
     else if (kind === 'engine-stop' || kind === 'weak-engine') {
       add('cough', t, 0.9, 3, 4.2);
       // The others go on without it. That is what they are nine for.
-      if (kind === 'engine-stop' && !near('burnout', t, 1)) add('proud', t + 3, 0, 5, 3.4);
+      if (!near('burnout', t, 1)) add('proud', t + 3, 0, 5, 3.4);
     }
   }
   if (spaceAt < Infinity) add('line', spaceAt, 0.9, 2.7, 3.4);

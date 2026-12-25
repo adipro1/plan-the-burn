@@ -7,7 +7,7 @@ import { doIt, open } from '../../state/agencyStore.ts';
 import { agencyText, buildingText } from '../../text/agency.ts';
 import { levelText as text } from '../../text/levels.ts';
 import { chapterTwoText } from '../../text/chapter-two.ts';
-import { MainButton } from '../MainButton.tsx';
+import { MainButton, SideButton } from '../MainButton.tsx';
 import { million, monthDay } from '../format.ts';
 import { rocketAction, rocketName, rocketWords } from './rocketSteps.ts';
 import { bestOf, gains, type Growth, growthOf } from './growth.ts';
@@ -252,7 +252,7 @@ function Works({ left, days, opens }: { left: number; days: number; opens: boole
 /** The price of the next level, or what is in the way. */
 function Offer({ building, growth }: { building: Building; growth: Growth }) {
   const company = useCompany();
-  const { locked, needs, cost, days, short } = growth;
+  const { locked, needs, cost, days, short, left, wise } = growth;
   if (locked === 'chapter-not-open')
     return <p className="mt-4">{text.chapterText(needs.chapter)}</p>;
   if (locked === 'more-wins') {
@@ -269,11 +269,23 @@ function Offer({ building, growth }: { building: Building; growth: Growth }) {
   }
   return (
     <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
-      <MainButton disabled={short > 0} onClick={() => doIt(upgrade(building.id))}>
-        {text.buy(million(cost))}
-      </MainButton>
+      {short > 0 || wise ? (
+        <MainButton disabled={short > 0} onClick={() => doIt(upgrade(building.id))}>
+          {text.buy(million(cost))}
+        </MainButton>
+      ) : (
+        // It can be paid, but it would leave too little to live on.
+        <SideButton onClick={() => doIt(upgrade(building.id))}>
+          {text.buy(million(cost))}
+        </SideButton>
+      )}
       <p className={short > 0 ? 'text-danger' : 'text-muted'}>
         {short > 0 ? text.tooDear(million(short)) : text.terms(days)}
+        {short === 0 && (
+          <span className={wise ? 'block' : 'block font-semibold text-foil'}>
+            {text.leaves(million(left))}
+          </span>
+        )}
       </p>
     </div>
   );

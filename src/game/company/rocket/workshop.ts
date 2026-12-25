@@ -502,6 +502,8 @@ export interface RocketDrawingBoard {
   /** kg that it carries to the goal of this flight. */
   readonly carries: number;
   readonly price: number;
+  /** Hall and pad can take it today. */
+  readonly possible: boolean;
 }
 const MOST_DRAWINGS = 4;
 /**
@@ -513,7 +515,7 @@ export function* drawingsFor(
   task: Pick<RocketTask, 'goal' | 'payload'>,
 ): Generator<undefined, RocketDrawingBoard[]> {
   const known = (technology: string) => knows(company, technology);
-  const all: (RocketDrawingBoard & { readonly heavy: boolean })[] = [];
+  const all: RocketDrawingBoard[] = [];
   for (const { key, plan: sample } of SAMPLES) {
     if (sample.stages.length < 2 || !needsOfRocket(sample).every(known)) continue;
     const plan = readyFor(company, sample, task);
@@ -523,19 +525,51 @@ export function* drawingsFor(
       ...task,
     });
     yield undefined;
-    all.push({ key, plan, carries, price: numbers.price, heavy: blocked !== null });
+    all.push({ key, plan, carries, price: numbers.price, possible: blocked === null });
   }
   // What is too weak goes first, then what nobody can lift.
   const rank = (one: (typeof all)[number]) =>
-    (one.carries >= task.payload ? 0 : 2) + (one.heavy ? 1 : 0);
+    (one.carries >= task.payload ? 0 : 2) + (one.possible ? 0 : 1);
   // Nobody has to look at drawings that cannot do it, as long as others can.
   const strong = all.filter(({ carries }) => carries >= task.payload);
   return (strong.length > 0 ? strong : all)
     .toSorted((a, b) => rank(a) - rank(b))
     .slice(0, MOST_DRAWINGS)
-    .toSorted((a, b) => a.price - b.price)
-    .map(({ key, plan, carries, price }) => ({ key, plan, carries, price }));
+    .toSorted((a, b) => a.price - b.price);
 }
+
+/** So much more chance is worth a higher price. */
+const WORTH_MORE = 0.04;
+/**
+ * The drawing that Toni would take, or null: of those that can be built, paid and get there, the one
+ * with the best chance. If two are about as good, it is the cheaper one.
+ */
+export function tipOf(
+  drawings: readonly (RocketDrawingBoard & { readonly chance: number })[],
+  { payload }: Pick<RocketTask, 'payload'>,
+  money: number,
+): string | null {
+  const good = drawings.filter(
+    ({ possible, carries, price }) => possible && carries >= payload && price <= money,
+  );
+  const best = Math.max(...good.map(({ chance }) => chance));
+  return (
+    good
+      .toSorted((a, b) => a.price - b.price)
+      .find(({ chance }) => chance > 0 && chance >= best - WORTH_MORE)?.key ?? null
+  );
+}
+
+/** A rocket that carries far more than it has to, with so many parts that it seldom gets there. */
+export const isTooMuch = (
+  plan: RocketPlan,
+  carries: number,
+  { payload }: Pick<RocketTask, 'payload'>,
+): boolean =>
+  carries - payload >= Math.max(LEAST_SPARE, payload / 2) &&
+  (plan.booster !== null || plan.stages.some(({ count }) => count > 1));
+/** kg */
+const LEAST_SPARE = 60;
 
 /** An older save may know a part that the rules do not know any more. */
 const readable = ({ stages, nose, booster }: RocketPlan): boolean =>

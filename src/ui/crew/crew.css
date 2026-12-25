@@ -304,7 +304,8 @@
 /* One line in passing. */
 .bubble {
   position: absolute;
-  bottom: 16px;
+  /* The menu lies below it. */
+  bottom: 108px;
   left: 16px;
   z-index: 1;
   display: flex;
@@ -351,12 +352,6 @@
   border-right-color: #fff;
 }
 
-/* In a narrow window the menu reaches under it. */
-@media (max-width: 1200px) {
-  .bubble {
-    bottom: 108px;
-  }
-}
 /* Beside a question there is no room for it, so it moves up under the money. */
 @media (max-width: 1290px) {
   .agency:has(.guide) .bubble {

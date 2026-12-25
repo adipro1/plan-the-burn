@@ -13,7 +13,14 @@ export function growingHall(company: Company) {
   const hall = bestOf(company, 'hall');
   if (!hall) return null;
   if (hall.works)
-    return { hall, opens: hall.works.ready - company.day, ready: false, cost: 0, note: '' };
+    return {
+      hall,
+      opens: hall.works.ready - company.day,
+      ready: false,
+      wise: false,
+      cost: 0,
+      note: '',
+    };
   const growth = growthOf(company, hall);
   if (!growth || growth.locked === 'chapter-not-open') return null;
   const words = text.hall;
@@ -21,23 +28,25 @@ export function growingHall(company: Company) {
     ? words.wins(Math.max(1, growth.needs.wins - winsOf(company)))
     : growth.short > 0
       ? words.short(million(company.money))
-      : words.days(growth.days);
-  return { hall, opens: null, ready: growth.ready, cost: growth.cost, note };
+      : growth.wise
+        ? words.days(growth.days)
+        : words.leaves(million(growth.left));
+  return { hall, opens: null, ready: growth.ready, wise: growth.wise, cost: growth.cost, note };
 }
 
 /** Leads to the card of the hall, where the player sees what a larger one does, and decides. */
 export function EnlargeHall({
   hall,
   cost,
-  ready,
+  wise,
   note,
 }: {
   hall: Building;
   cost: number;
-  ready: boolean;
+  wise: boolean;
   note: string;
 }) {
-  const Button = ready ? MainButton : SideButton;
+  const Button = wise ? MainButton : SideButton;
   return (
     <div className="rk-build">
       <Button onClick={() => open('build', { plot: hall.plot })}>

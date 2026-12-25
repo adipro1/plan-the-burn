@@ -775,11 +775,6 @@
 .own-way > circle:first-child {
   fill: rgb(8 17 32 / 0.62);
 }
-.own-way > circle:nth-child(2) {
-  fill: #1d4672;
-  stroke: rgb(163 181 204 / 0.5);
-  stroke-width: 1;
-}
 .own-way > path {
   fill: none;
   stroke: rgb(255 255 255 / 0.85);
@@ -805,9 +800,27 @@
     opacity: 0;
   }
 }
-/* What came of it. There is no patch on this card, so it needs less room on top. */
+/* What came of it. There is no patch on this card, so it needs less room on top. The words scroll
+   if they have to, and the button always stays in sight below them. */
 .own-result {
+  display: flex;
+  flex-direction: column;
+  top: calc(50% + 24px);
+  max-height: calc(100dvh / var(--big) - 72px);
   padding-top: 26px;
+}
+.own-body {
+  flex: 0 1 auto;
+  min-height: 0;
+  margin-inline: -10px;
+  padding-inline: 10px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--night-3) transparent;
+}
+.own-held {
+  margin-top: 12px;
+  text-wrap: balance;
 }
 .own-height {
   display: grid;
@@ -889,11 +902,7 @@
   justify-self: center;
   margin-top: 12px;
 }
-.own-orbit circle:first-child {
-  fill: #1d4672;
-  stroke: rgb(163 181 204 / 0.5);
-}
-.own-orbit circle:nth-child(2) {
+.own-orbit .own-ring {
   fill: none;
   stroke: var(--foil);
   stroke-width: 3;
@@ -901,7 +910,7 @@
   rotate: -90deg;
   animation: own-ring 1.3s 0.2s cubic-bezier(0.4, 0, 0.3, 1) backwards;
 }
-.own-orbit g {
+.own-orbit .own-round {
   fill: #fff;
   animation: own-round 9s 0.2s linear infinite;
 }
@@ -1110,8 +1119,8 @@
 @media (prefers-reduced-motion: reduce) {
   .own-edge,
   .own-climb i::before,
-  .own-orbit circle,
-  .own-orbit g,
+  .own-orbit .own-ring,
+  .own-orbit .own-round,
   .firing-chance:last-child i::before,
   .firing-chance:last-child i::after,
   .own-height em {
@@ -1119,11 +1128,15 @@
   }
 }
 
+/* Under the money and the calendar there is less room, and the card still ends inside the window. */
+.hud ~ .own-result {
+  top: calc(50% + 34px);
+  max-height: calc(100dvh / var(--big) - 100px);
+}
+
 /* In a low window the card of an own flight keeps everything, only closer together. */
-@media (max-height: 640px) {
+@media (max-height: 780px) {
   .own-result {
-    top: calc(50% + 24px);
-    max-height: calc(100dvh / var(--big) - 72px);
     padding: 14px 22px 16px;
   }
   .own-result .mission-patch {
