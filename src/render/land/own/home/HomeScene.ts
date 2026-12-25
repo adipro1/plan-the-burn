@@ -586,6 +586,8 @@ export class HomeScene implements Room {
 
     const after = wet ? Math.min(1, over / 1.2) : 0;
     aim(camera, { key, share, at, place, time, after, speed, dry });
+    // The question is about the parachute, so all of it stays in view above the card.
+    if (key === 'bang') camera.fov = wider(camera.fov, 1 + this.#lifted / 260);
     camera.near = 0.3;
     camera.far = 700000;
     camera.updateProjectionMatrix();
@@ -750,6 +752,10 @@ const smooth = (from: number, to: number, x: number) => {
   return s * s * (3 - 2 * s);
 };
 const mix = (a: number, b: number, s: number) => a + (b - a) * s;
+
+/** The angle that shows so many times as much. */
+const wider = (fov: number, times: number): number =>
+  (Math.atan(Math.tan((fov * Math.PI) / 360) * times) * 360) / Math.PI;
 
 function put(camera: PerspectiveCamera, fov: number, shake: number, time: number): void {
   camera.position.copy(EYE);

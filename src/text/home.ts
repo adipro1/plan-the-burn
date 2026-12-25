@@ -33,6 +33,8 @@ const line = {
     cut: ['Cut it off, take the spare', 'The spare is small, and it always opens.'],
     wait: ['Give it time', 'It frees itself, or it never does.'],
   },
+  /** What waiting means once a line can be seen. */
+  caught: 'He goes in with half a parachute.',
   lands: 'Hits the water at',
   worst: 'If not',
   speed: (metres: number) => `${String(Math.round(metres))} m/s`,

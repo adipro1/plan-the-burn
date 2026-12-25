@@ -735,10 +735,7 @@ class Run {
         'shake',
       );
       if (!said) return null;
-      if (said === 'leave') {
-        this.section('leave');
-        return false;
-      }
+      if (said === 'leave') return false;
       if (said === 'warm') {
         track.wait(780);
       } else {

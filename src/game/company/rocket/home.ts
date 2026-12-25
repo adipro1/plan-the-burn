@@ -209,7 +209,10 @@ export function homeChoices(plan: HomePlan, soFar: HomeChoice = {}): HomeQuestio
     cracks: CRACKS - (plan.sea === 'rough' ? WAVES : 0),
     options: [
       { key: 'cut', lands: lands(Infinity, THINKS), worst: null },
-      { key: 'wait', lands: lands(0, null), worst: lands(Infinity, null) },
+      // With a line across it there is nothing to hope for.
+      plan.looks === 'across'
+        ? { key: 'wait', lands: lands(Infinity, null), worst: null }
+        : { key: 'wait', lands: lands(0, null), worst: lands(Infinity, null) },
     ],
   };
 }

@@ -405,7 +405,9 @@ function Question({
                 data-silent
               >
                 <span className="title text-lg">{text.line.choices[key][0]}</span>
-                <span className="trouble-price">{text.line.choices[key][1]}</span>
+                <span className="trouble-price">
+                  {key === 'wait' && worst === null ? text.line.caught : text.line.choices[key][1]}
+                </span>
                 <span className="home-gauges" data-wide="true">
                   <Bar
                     name={text.line.lands}

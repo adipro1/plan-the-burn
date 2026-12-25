@@ -193,7 +193,8 @@ export function writeAbout(shelf: Shelf, slot: Slot, about: Partial<About>): voi
 
 export function deleteSlot(shelf: Shelf, slot: Slot): void {
   remove(shelf, keyOf(slot));
-  for (const part of ['earlier', 'about', 'tab', 'station'] as const) remove(shelf, keyOf(slot, part));
+  for (const part of ['earlier', 'about', 'tab', 'station'] as const)
+    remove(shelf, keyOf(slot, part));
 }
 
 /** Copies a game into an empty slot, with its picture. */
