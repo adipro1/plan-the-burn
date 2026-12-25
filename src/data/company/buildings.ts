@@ -53,7 +53,7 @@ export const BUILDINGS: Readonly<Record<BuildingKind, Readonly<Record<Level, Bui
   pad: {
     1: { cost: 3, upkeep: 0.06, days: 45, room: 1 },
     2: { cost: 10, upkeep: 0.3, days: 60, room: 2 },
-    3: { cost: 60, upkeep: 0.8, days: 270, room: 3 },
+    3: { cost: 24, upkeep: 0.5, days: 120, room: 3 },
   },
 };
 

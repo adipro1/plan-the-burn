@@ -24,6 +24,7 @@ import { liveryOf } from '../../render/rocket/livery.ts';
 import { createRandom } from '../../sim/rng.ts';
 import { useAgency } from '../../state/agencyStore.ts';
 import { useLand } from '../../state/landStore.ts';
+import '../crew/extras.css';
 import '../styles.css';
 import { crewScene } from './crewScene.ts';
 import { moonwalkScene } from './moonwalkScene.ts';
@@ -31,6 +32,7 @@ import { moonwalkScene } from './moonwalkScene.ts';
 /**
  * The landing with people without the game around it. The address says which one:
  *   ?view=moon (only its pictures) | shore (the way home) | play (everything) | end (the last page)
+ *   | wall (photo and stone)
  *   &crew=ines,priya,kenji  &seed=  &site=plain | crater | tube  &errand=ice | robot | ...
  *   &until=errand (stops at this question)  &end=walked | alone | turned | lost  &robot=plain
  * For pictures, window.lab.go(view, share) stops the film at one moment.
@@ -153,7 +155,7 @@ if (canvas && root) {
       crew: people.map((one) => ({ ...newAstronaut(one, []), tests: 1 })),
     };
     company.day = 2310;
-    if (view === 'end') bookMoonwalk(company, plan, endMoonwalk(plan, said));
+    if (view === 'end' || view === 'wall') bookMoonwalk(company, plan, endMoonwalk(plan, said));
     useAgency.setState({ company, title: null });
     const lab: Record<string, unknown> = { stage, plan, said, end: endMoonwalk(plan, said) };
     if (view === 'shore') {
@@ -172,6 +174,15 @@ if (canvas && root) {
       };
     }
     Object.assign(window, { lab });
+    if (view === 'wall') {
+      const { default: Wall } = await import('../crew/MoonwalkWall.tsx');
+      const { moonwalk } = company;
+      createRoot(root).render(
+        <div className="agency absolute inset-x-10 top-10">
+          <ul className="wall-photos">{moonwalk && <Wall memory={moonwalk} />}</ul>
+        </div>,
+      );
+    }
     if (view === 'play' || view === 'end') {
       const page = await (view === 'end' ? import('./MoonEnd.tsx') : import('./OwnMoonwalk.tsx'));
       const props = {
