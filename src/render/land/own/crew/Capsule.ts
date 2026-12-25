@@ -220,6 +220,7 @@ function addLid(s: Shape, { roof, neck, lid }: CapsuleSize, spare: boolean, burn
   s.bolts(18, roof - 0.12, lid - 0.018, 0.014);
 }
 
+const orange = () => [0.78, 0.2, 0.04] as const;
 /** Somebody who lies on their back in a couch, with their knees up. The head is at -x. */
 function addCouch(s: Shape, z: number, floor: number, long: number): void {
   s.put(new Matrix4().makeScale(long, long, 1).setPosition(0, floor, z), () => {
@@ -230,7 +231,6 @@ function addCouch(s: Shape, z: number, floor: number, long: number): void {
     );
     s.box('lining', [-0.16, 0.1, 0], [0.9, 0.07, 0.4], 0.03);
     for (const side of [-1, 1]) s.box('dull', [-0.1, 0.13, side * 0.22], [0.8, 0.07, 0.035], 0.012);
-    const orange = () => [0.78, 0.2, 0.04] as const;
     const soft = { soft: true, tint: orange, sides: 32 } as const;
     // Body, thighs, shins and arms in an orange suit.
     s.along([0.24, 0.22, 0], [-0.36, 0.25, 0], (l) =>

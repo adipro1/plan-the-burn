@@ -56,6 +56,15 @@ export class CapsuleRoom implements Room {
   readonly camera = new PerspectiveCamera(30, 1.8, 1, 60);
   /** A part has reached its place. */
   onSeat: (part: CapsulePiece['name']) => void = () => undefined;
+  /** Somebody wants to know about both. The answer forgets them again. */
+  hear({ seat, tap }: { seat: () => void; tap: () => void }): () => void {
+    this.onSeat = seat;
+    this.onTap = tap;
+    return () => {
+      this.onSeat = () => undefined;
+      this.onTap = () => undefined;
+    };
+  }
   readonly #bay = new Bay();
   readonly #yard: Yard;
   readonly #made = new Map<string, Group>();

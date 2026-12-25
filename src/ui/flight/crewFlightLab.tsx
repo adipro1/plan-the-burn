@@ -7,7 +7,12 @@ import {
   FIRST_CAPSULE,
   escapeFlight,
 } from '../../game/company/rocket/capsule.ts';
-import { type CrewPlan, type Lift, planOfCompany } from '../../game/company/rocket/crewFlight.ts';
+import {
+  type CrewPlan,
+  type Lift,
+  endCrew,
+  planOfCompany,
+} from '../../game/company/rocket/crewFlight.ts';
 import type { RocketPlan } from '../../game/company/rocket/design.ts';
 import type { Company } from '../../game/company/state.ts';
 import { LandStage } from '../../render/land/LandStage.ts';
@@ -15,7 +20,9 @@ import { liveryOf } from '../../render/rocket/livery.ts';
 import { createRandom } from '../../sim/rng.ts';
 import { useAgency } from '../../state/agencyStore.ts';
 import { useLand } from '../../state/landStore.ts';
+import CapsuleCrew from '../rocket/CapsuleCrew.tsx';
 import CapsuleWorkshop from '../rocket/CapsuleWorkshop.tsx';
+import { CabinPicture, OwnCrew, OwnEscapeTest, OwnMorning } from './OwnCrew.tsx';
 import { crewScene } from './crewScene.ts';
 import '../styles.css';
 import '../workshop/workshop.css';
@@ -23,7 +30,8 @@ import '../rocket/rocket.css';
 
 /**
  * The crew capsule and its flights without the game around them. `view=room` shows where the capsule
- * is put together. Everything about it can be said in the address: `seats`, `air`, `shield`,
+ * is put together, `choose` who flies, `morning`, `flight` and `test` the films with their words, and
+ * `film` only one still picture of them. Everything about it can be said in the address: `seats`, `air`, `shield`,
  * `windows`, `escape=no`, `spare=no`.
  */
 const asked = new URLSearchParams(location.search);
@@ -90,6 +98,32 @@ function planned(company: Company): CrewPlan {
   };
 }
 
+/** Everything with its words and buttons, one `view` after the other. */
+function Views({ view, stage, plan }: { view: string; stage: LandStage; plan: CrewPlan }) {
+  const [over, setOver] = useState('');
+  const [choices, setChoices] = useState<readonly string[]>(asked.get('calls')?.split(',') ?? []);
+  const done = () => setOver(JSON.stringify(endCrew(plan, choices), null, 2));
+  if (over) return <pre className="relative p-8 text-sm">{over}</pre>;
+  if (view === 'room') return <Room />;
+  if (view === 'choose')
+    return <CapsuleCrew job={asked.get('job') ?? 'first-human'} onGo={done} onBack={done} />;
+  if (view === 'cabin') return <CabinPicture crew={people} />;
+  if (view === 'morning')
+    return <OwnMorning stage={stage} design={design} crew={people} onDone={done} />;
+  if (view === 'test')
+    return <OwnEscapeTest stage={stage} design={design} late={asked.has('late')} onDone={done} />;
+  if (view === 'flight')
+    return (
+      <OwnCrew
+        report={{ phase: { kind: 'crew', plan, choices, end: null } }}
+        stage={stage}
+        onAnswer={(choice) => setChoices((old) => [...old, choice])}
+        onDone={done}
+      />
+    );
+  return null;
+}
+
 const canvas = document.querySelector('canvas');
 const root = document.querySelector('#root');
 if (canvas && root) {
@@ -101,12 +135,25 @@ if (canvas && root) {
   useLand.setState({ loaded: true, dark: false });
   const company = startCompany('Aurora', 'normal', 1);
   company.capsule = { design, dummy: [], escape: [] };
-  company.astronauts = { ...corpsOf(company), crew: people.map((one) => newAstronaut(one, [])) };
+  company.astronauts = {
+    ...corpsOf(company),
+    crew: people.map((one, i) => ({
+      ...newAstronaut(one, []),
+      tests: i % 2,
+      tired: 0.1 + i * 0.13,
+    })),
+  };
   useAgency.setState({ company, title: null });
-  if (view !== 'room') {
+  if (view !== 'room' && view !== 'choose') {
     const pad = await stage.pad();
     pad?.show({ level: 2, stage: 0 });
-    pad?.showRocket({ plan: ROCKET, livery: liveryOf(company), stage: 'pad', share: 1 });
+    pad?.showRocket({
+      plan: ROCKET,
+      livery: liveryOf(company),
+      stage: 'pad',
+      share: 1,
+      capsule: design,
+    });
   }
   if (view === 'film') {
     // Only the pictures. `part` is the morning, the flight or the test.
@@ -128,6 +175,16 @@ if (canvas && root) {
     };
     lab['film'] = film;
   }
-  lab['ready'] = true;
-  createRoot(root).render(<StrictMode>{view === 'room' && <Room />}</StrictMode>);
+  const host = stage.host.bind(stage);
+  stage.host = async (ready) => {
+    const film = await host(ready);
+    lab['film'] = film;
+    return film;
+  };
+  lab['ready'] = view === 'room' || view === 'choose' || view === 'cabin' || view === 'film';
+  createRoot(root).render(
+    <StrictMode>
+      <Views view={view} stage={stage} plan={planned(company)} />
+    </StrictMode>,
+  );
 }

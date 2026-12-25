@@ -156,6 +156,15 @@ export interface CrewEnd {
   readonly found: readonly ('shield' | 'parachute')[];
 }
 
+/** The part of a flight that begins after the climb, as a report keeps it. */
+export interface CrewPhase {
+  readonly kind: 'crew';
+  readonly plan: CrewPlan;
+  /** What the player has said so far, one call after the other. */
+  readonly choices: readonly CrewChoice[];
+  readonly end: CrewEnd | null;
+}
+
 /** What the flight of the rocket means for the capsule on top of it. */
 export function liftOf(flight: RocketFlight, latitude: number): Lift {
   const { end, events, samples } = flight;

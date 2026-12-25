@@ -131,7 +131,7 @@ export class Cabin {
     if (sees) {
       this.#outside = new Mesh(
         new PlaneGeometry(0.23, 0.23),
-        new MeshBasicMaterial({ map: bend() }),
+        new MeshBasicMaterial({ map: earth() }),
       );
       this.#outside.material.color.setScalar(1.5);
       this.#outside.position.set(...PANE).add(OUT.set(-0.0095, 0, 0.0085));
@@ -354,7 +354,7 @@ const smooth = (from: number, to: number, x: number) => {
 };
 
 /** The sea, a few clouds and the thin blue line, for the small window. */
-const bend = () =>
+const earth = () =>
   draw(256, 256, (page) => {
     page.fillStyle = '#01030a';
     page.fillRect(0, 0, 256, 256);

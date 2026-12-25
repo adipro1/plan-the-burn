@@ -328,3 +328,120 @@
     transition: none !important;
   }
 }
+
+/* Who flies. */
+.crew-choose {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 16px;
+  padding: 16px;
+  background: rgb(5 12 24 / 0.62);
+  animation: ws-in 0.3s;
+}
+.crew-choose > h1 {
+  font-size: 32px;
+}
+.crew-faces {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  max-width: 1080px;
+}
+.crew-face {
+  display: grid;
+  justify-items: center;
+  width: 176px;
+  padding: 10px 10px 12px;
+  border: 3px solid transparent;
+  cursor: pointer;
+  transition:
+    translate 0.18s var(--bounce),
+    border-color 0.15s;
+}
+.crew-faces[data-many='true'] .crew-face {
+  width: 138px;
+}
+.crew-face > svg {
+  width: 100%;
+  border-radius: 8px;
+  background: var(--night-3);
+}
+.crew-face:hover,
+.crew-face:focus-visible,
+.crew-face[data-seen='true'] {
+  translate: 0 -5px;
+}
+.crew-face[aria-pressed='true'] {
+  border-color: var(--foil);
+}
+.crew-face[data-away='true'] {
+  opacity: 0.55;
+}
+.crew-face > b {
+  margin-top: 8px;
+  font-size: 18px;
+}
+.crew-face > small {
+  color: var(--mist);
+  font-size: 14px;
+}
+.crew-about {
+  width: min(680px, 100%);
+  padding: 16px 22px;
+  animation: ws-in 0.2s;
+}
+.crew-wish {
+  font-size: 21px;
+  font-weight: 650;
+  text-align: center;
+}
+.crew-about dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+  margin-top: 12px;
+}
+.crew-about dt {
+  color: var(--mist);
+  font-size: 14px;
+}
+.crew-foot,
+.crew-warns > footer {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+/* The words before the launch, one after the other. */
+.crew-warns {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(520px, calc(100vw / var(--big) - 32px));
+  padding: 20px 24px;
+  translate: -50% -50%;
+}
+.crew-warns > header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.crew-warns > ul {
+  display: grid;
+  gap: 10px;
+  margin: 16px 0 20px;
+}
+.crew-warns li {
+  padding: 10px 14px;
+  border-left: 4px solid var(--alarm);
+  border-radius: 6px;
+  background: var(--night-3);
+  font-size: 17px;
+  animation: ws-in 0.4s backwards;
+}
+.crew-warns > footer {
+  justify-content: flex-end;
+}

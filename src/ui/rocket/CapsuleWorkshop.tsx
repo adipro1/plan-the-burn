@@ -25,7 +25,6 @@ import { openCapsule } from './openCapsule.ts';
 import './capsule.css';
 
 const text = crewText.capsule;
-const nothing = () => undefined;
 
 export interface CapsuleWorkshopProps {
   /** Key of the job that it is built for. It says how many seats and days are needed. */
@@ -109,14 +108,15 @@ function Bench({
   useEffect(() => room.show(design), [room, design]);
   useEffect(() => room.open(inside), [room, inside]);
   useEffect(() => {
-    room.onSeat = () => play('snap');
-    room.onTap = () => {
-      play('tap');
-      setInside((old) => !old);
-    };
+    const forget = room.hear({
+      seat: () => play('snap'),
+      tap: () => {
+        play('tap');
+        setInside((old) => !old);
+      },
+    });
     return () => {
-      room.onSeat = nothing;
-      room.onTap = nothing;
+      forget();
       room.open(false);
     };
   }, [room]);
@@ -223,7 +223,7 @@ function Bench({
         </fieldset>
 
         <Row name={text.air} says={text.days(design.air)} mass={weights.air}>
-          <div className="cap-bottles" role="group" aria-label={text.air}>
+          <fieldset className="cap-bottles" aria-label={text.air}>
             {Array.from({ length: CAPSULE.air.most }, (_, i) => (
               <button
                 key={i}
@@ -236,7 +236,7 @@ function Bench({
                 onClick={() => change({ air: i + 1 })}
               />
             ))}
-          </div>
+          </fieldset>
         </Row>
 
         <Row name={text.shield} says={text.thick(design.shield)} mass={weights.shield}>
@@ -277,7 +277,7 @@ function Bench({
         </Switch>
 
         <Row name={text.windows} says="" mass={weights.windows}>
-          <div className="cap-panes" role="group" aria-label={text.windows}>
+          <fieldset className="cap-panes" aria-label={text.windows}>
             {CAPSULE.windows.map((count) => (
               <button
                 key={count}
@@ -289,7 +289,7 @@ function Bench({
                 onClick={() => change({ windows: count })}
               />
             ))}
-          </div>
+          </fieldset>
         </Row>
       </section>
 

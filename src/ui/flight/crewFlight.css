@@ -1,0 +1,100 @@
+/* A flight with people. The rest of its looks comes from flight.css and home.css. */
+.crew-bar {
+  transition: opacity 0.4s;
+}
+.crew-bar[data-bare='true'] {
+  opacity: 0;
+}
+.crew-tried {
+  position: absolute;
+  bottom: 24px;
+  left: 50%;
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+  width: min(440px, calc(100vw / var(--big) - 32px));
+  padding: 20px 24px;
+  text-align: center;
+  translate: -50% 0;
+}
+.crew-idea {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+  color: var(--mist);
+  font-size: 14px;
+  font-weight: 600;
+}
+.crew-small {
+  width: 34px;
+  height: 34px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--night-3);
+}
+.crew-cabin {
+  position: absolute;
+  bottom: 16px;
+  left: 16px;
+  width: 188px;
+  margin: 0;
+  padding: 8px;
+  animation: ws-in 0.4s;
+}
+.crew-cabin-picture {
+  position: relative;
+  height: 128px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: radial-gradient(circle at 50% 38%, #31517a, #0c1728 78%);
+}
+.crew-cabin-picture > svg {
+  display: block;
+  width: 150px;
+  margin: 2px auto 0;
+  transform: translate(var(--dx, 0), var(--dy, 0)) scale(1.06);
+}
+.crew-cabin[data-state='floats'] .crew-cabin-picture > svg {
+  animation: crew-float 5s ease-in-out infinite alternate;
+}
+@keyframes crew-float {
+  from {
+    transform: translate(-3px, 4px) rotate(-2deg);
+  }
+  to {
+    transform: translate(4px, -4px) rotate(2.5deg);
+  }
+}
+/* The lines of a small camera that was not made for this. */
+.crew-cabin-picture::after {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(rgb(255 255 255 / 0.05) 0 1px, transparent 1px 3px);
+  content: '';
+}
+.crew-cabin-picture > b {
+  position: absolute;
+  top: 7px;
+  left: 8px;
+  padding: 1px 7px;
+  border-radius: 5px;
+  background: var(--alarm);
+  color: var(--white);
+  font-size: 12px;
+  font-weight: 700;
+}
+.crew-cabin-picture > p {
+  display: grid;
+  height: 100%;
+  place-items: center;
+  color: var(--mist);
+  font-size: 15px;
+}
+.crew-cabin figcaption {
+  display: grid;
+  gap: 1px;
+  padding: 7px 4px 2px;
+  font-size: 15px;
+  line-height: 1.3;
+}

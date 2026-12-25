@@ -337,6 +337,7 @@ export const crewText = {
   live: 'Live',
   noSignal: 'No signal',
   skip: 'Skip',
+  done: 'Good',
   waits: 'The engine does not light. They try again tomorrow.',
   day: (day: number) => `Day ${String(day)}`,
   /** Under the picture of the parade. */

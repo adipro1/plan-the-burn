@@ -38,7 +38,7 @@ import { Plasma } from '../home/Plasma.ts';
 import { Splash } from '../home/Splash.ts';
 import type { OwnPad } from '../OwnPad.ts';
 import { STAND } from '../Pad.ts';
-import { type CrewCapsule, TOWER_FIRE, buildCrewCapsule, towerTop } from './Capsule.ts';
+import { type CrewCapsule, TOWER_FIRE, buildCrewCapsule } from './Capsule.ts';
 import {
   type Crowd,
   ParadePlace,
@@ -50,6 +50,7 @@ import {
   cageKit,
   meadowCrowd,
 } from './Sets.ts';
+import { buildRing, ringHigh } from './OnTop.ts';
 import { THINGS } from './things.ts';
 import {
   type CrewBeat,
@@ -204,31 +205,7 @@ export class CrewScene implements Room {
     this.#craft = buildCrewCapsule(yard, design);
     const { size, body, service, tower, low } = this.#craft;
     this.#k = Math.max(size.r / 0.58, size.lid);
-    this.#ring = yard.make((s) => {
-      // Up to the wall of the service part, so that no engine can be seen.
-      const top = low - 0.72 * size.r;
-      s.lathe(
-        'paint',
-        [
-          [pad.wide, 0],
-          [pad.wide + 0.01, 0.04],
-          [size.r * 0.97, top - 0.05],
-          [size.r * 0.97, top],
-        ],
-        { every: 0.12, around: 4, bevel: 0.01 },
-      );
-      s.bolts(40, size.r * 0.972, top - 0.04, 0.012, true);
-      s.lathe(
-        'accent',
-        [
-          [size.r * 0.974, top - 0.16],
-          [size.r * 0.98, top - 0.155],
-          [size.r * 0.98, top - 0.09],
-          [size.r * 0.974, top - 0.085],
-        ],
-        { bevel: 0.003 },
-      );
-    });
+    this.#ring = buildRing(yard, size, low, pad.topWide);
     this.#plasma = new Plasma(noise, size.r);
     this.#flame = new Flame(noise, 0.17 * size.r, true, 1.6);
     this.#flame.mesh.position.y = -low;
@@ -521,6 +498,7 @@ export class CrewScene implements Room {
   }
   #undress(): void {
     this.#pad.rocket?.traverse((part) => (part.visible = true));
+    this.#pad.crewTop?.set(-1, 0, 0);
   }
   /** Where the origin of the capsule is while it stands on its rocket, m. */
   #topOf(target: Vector3): Vector3 {
@@ -535,8 +513,7 @@ export class CrewScene implements Room {
   }
   /** From the foot of the ring to the rim of the shield. */
   get #ringHigh(): number {
-    const { low, size } = this.#craft;
-    return low - 0.72 * size.r + 0.92 * size.r - 0.02;
+    return ringHigh(this.#craft);
   }
 
   #paint(gl: WebGLRenderer, screen: Screen, aspect: number): void {
@@ -1312,11 +1289,6 @@ export class CrewScene implements Room {
     this.#puffs.mesh.visible = list.length > 0;
     this.#puffs.setFloor(test ? this.#pad.middle.y : -1e6, 1);
     this.#puffs.fireColor.setRGB(1.6, 0.7, 0.24);
-  }
-
-  /** The height of the whole thing on the pad over its table, m. */
-  get high(): number {
-    return this.#ringHigh + towerTop(this.#craft.size);
   }
 }
 

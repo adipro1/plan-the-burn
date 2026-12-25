@@ -15,6 +15,7 @@ import {
 } from 'three';
 import { WIDTHS } from '../../../data/company/rockets.ts';
 import { OWN_PAD } from '../../../data/land.ts';
+import type { CapsuleDesign } from '../../../game/company/rocket/capsule.ts';
 import type { RocketPlan } from '../../../game/company/rocket/design.ts';
 import { designOf } from '../../rocket/fromPlan.ts';
 import { RocketKit, type RocketModel } from '../../rocket/buildRocket.ts';
@@ -22,6 +23,7 @@ import type { Livery } from '../../rocket/looks.ts';
 import { contactMaterial } from '../Paint.ts';
 import { jib } from '../Works.ts';
 import { type Puff, Puffs } from '../Puffs.ts';
+import { CrewTop } from './crew/OnTop.ts';
 import {
   type Lying,
   type PadSize,
@@ -52,6 +54,8 @@ export interface RocketOnLand {
   readonly stage: 'rolling' | 'pad';
   /** How far it has come, 0 to 1. */
   readonly share: number;
+  /** The crew capsule that stands on it in the place of a nose. */
+  readonly capsule?: CapsuleDesign;
 }
 
 export interface PadView {
@@ -231,6 +235,7 @@ export class OwnPad {
     this.wide = first ? WIDTHS[first.width].across / 2 : 0.6;
     const last = plan.stages.at(-1);
     this.#top = last ? WIDTHS[last.width].across / 2 : this.wide;
+    this.wear(null, livery);
     this.rocket?.removeFromParent();
     this.rocket?.dispose();
     this.#recipe = recipe;
@@ -247,6 +252,22 @@ export class OwnPad {
     this.#sides = design.boosters?.count === 2;
     this.#setTable();
     return this.rocket;
+  }
+
+  /** The crew capsule on the rocket, if people are to fly with it. */
+  crewTop: CrewTop | null = null;
+  #worn = '';
+  /** Puts a crew capsule on the rocket, or its own nose back on it. */
+  wear(design: CapsuleDesign | null, livery: Livery): void {
+    const wanted = design && this.rocket ? JSON.stringify([design, livery]) : '';
+    if (wanted === this.#worn) return;
+    this.#worn = wanted;
+    this.changed = true;
+    this.crewTop?.dispose();
+    this.crewTop =
+      design && this.rocket
+        ? new CrewTop(this.rocket, this.#rockets.surface, livery, design, this.#top)
+        : null;
   }
 
   /** Whether a booster stands where the lower arm would come. */
@@ -272,6 +293,8 @@ export class OwnPad {
       return;
     }
     const rocket = this.build(view.plan, view.livery);
+    this.wear(view.capsule ?? null, view.livery);
+    this.crewTop?.set(-1, 0, 0);
     rocket.visible = true;
     rocket.explode(0);
     if (view.stage === 'pad') {
@@ -429,6 +452,9 @@ export class OwnPad {
   /** Whether the lower arm has something to hold, and half the width of the top stage. */
   #two = false;
   #top = 0.6;
+  get topWide(): number {
+    return this.#top;
+  }
 
   update(time: number, seconds: number, camera: Camera): void {
     if (!this.group.visible) return;

@@ -2,6 +2,7 @@ import type { RocketGoalKey } from '../../../data/company/rockets.ts';
 import type { Chapter } from '../../../data/company/technologies.ts';
 import type { RocketEnd, RocketFailure } from '../../../sim/rocketAscent.ts';
 import type { Company, TestStrength } from '../state.ts';
+import type { CapsuleDesign } from './capsule.ts';
 import type { RocketPlan } from './design.ts';
 import type { HomeChoice, HomeEnd, HomePlan } from './home.ts';
 import type { MeetChoice, MeetEnd, MeetPlan } from './meet.ts';
@@ -99,6 +100,8 @@ export interface RocketReport {
   readonly refund?: number;
   /** No room was left: a small triumph. */
   readonly full?: true;
+  /** The crew capsule on its top, in the place of a nose. */
+  readonly capsule?: CapsuleDesign;
   /** What the player does after the climb. Until its `end` is known, the job is not over. */
   readonly phase?: RocketPhase;
 }
