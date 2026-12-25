@@ -34,6 +34,8 @@ export interface RocketDesign {
     readonly length?: number;
     /** Shows a stand-in satellite inside. The game leaves it out and puts in the real one. */
     readonly load?: boolean;
+    /** The frame for strangers below the load, with whoever sits on its three places. */
+    readonly riders?: readonly (string | null)[];
   };
   readonly fins: 'none' | 'fixed' | 'steering' | 'both';
   readonly livery: Livery;

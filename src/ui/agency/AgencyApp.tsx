@@ -86,6 +86,7 @@ import { answerClicks, play } from './effects.ts';
 import { Face } from './Face.tsx';
 import { Savings, WorksSavings } from './Headland.tsx';
 import { Icon } from './Icon.tsx';
+import { Knocking } from './Knocking.tsx';
 import { NextChapter } from './NextChapter.tsx';
 import { StandChoice, standsBeforeChoice } from './StandChoice.tsx';
 import { Talk } from './Talk.tsx';
@@ -753,6 +754,7 @@ function Next({ company, stage }: { company: Company; stage: LandStage }) {
       )}
       <Savings />
       {beside && <Beside step={beside} />}
+      <Knocking company={company} />
       <WorksSavings />
       {chapterFlown(company) && lastRocket > company.day - 40 && (
         <p className="mt-3 text-muted">{chapterTwoText.done}</p>

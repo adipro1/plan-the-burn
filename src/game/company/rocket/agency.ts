@@ -47,7 +47,7 @@ import { endHome, homeChoices, planHome } from './home.ts';
 import type { HomeChoice } from './home.ts';
 import { endMeet, meetChoices, planMeet } from './meet.ts';
 import type { MeetChoice } from './meet.ts';
-import { askStrangers, isFull, seatClosed } from './seats.ts';
+import { isFull, letStrangerIn, seatClosed, sellSeats } from './seats.ts';
 import { fire, learnFrom, standOffer } from './stand.ts';
 import type { StandOffer } from './stand.ts';
 
@@ -346,7 +346,7 @@ export function buildRocket(name: string, plan: RocketPlan, job: string | null):
     book(company, 'rockets', -total);
     // Nobody books a seat with somebody who has never been in orbit.
     if (ROCKET_GOALS[goal].kind === 'orbit' && goal !== 'transfer' && hangar.orbits > 0)
-      rocket.offers = askStrangers(company);
+      sellSeats(company, rocket, until);
     schedule(company, until, 'rocket-built', id);
     return null;
   };
@@ -679,6 +679,7 @@ export const rocketHandlers: Handlers = {
       );
     tell(company, 'rocket-built', { name: rocket.name }, true);
   },
+  'rocket-stranger': letStrangerIn,
   'rocket-fired'(company, id) {
     const { rocket } = open(company);
     if (rocket?.id !== id) return;

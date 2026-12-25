@@ -35,9 +35,11 @@ import { SAMPLES } from '../../src/game/company/rocket/samples.ts';
 import {
   askStrangers,
   giveSeatBack,
+  knocking,
   roomFor,
   takeSeat,
 } from '../../src/game/company/rocket/seats.ts';
+import { drawingForJob, rocketOffers } from '../../src/game/company/rocket/workshop.ts';
 import { readSave, writeSave } from '../../src/game/company/save.ts';
 import type { Company } from '../../src/game/company/state.ts';
 import { seatsText } from '../../src/text/seats.ts';
@@ -488,5 +490,45 @@ describe('saves of chapter 2', () => {
     expect(read.hangar?.reports).toHaveLength(2);
     expect(openPhase(read)).toBeNull();
     expect(act(read, readReport()).ok).toBe(true);
+  });
+});
+
+describe('the list of flights for the own rocket', () => {
+  it('puts one story in front, and says what comes after it', () => {
+    const offers = rocketOffers(agency({ 'weather-balloon': 1, 'first-orbit': 1 }));
+    expect(offers.great).toBe('there-and-back');
+    expect(offers.more).toContain('shared-ride');
+    expect(offers.later).toContain('weather-balloon');
+    expect(offers.next?.after).toBe('there-and-back');
+  });
+
+  it('shows only a few new clients at once and loses none', () => {
+    const company = agency({
+      'weather-balloon': 1,
+      'first-orbit': 1,
+      'there-and-back': 1,
+      'lost-satellite': 1,
+    });
+    const { great, more, later } = rocketOffers(company);
+    expect(more.length).toBeLessThanOrEqual(3);
+    expect([great, ...more, ...later].toSorted()).toEqual(rocketJobs(company).toSorted());
+  });
+
+  it('opens the drawing for the flight that was asked for', () => {
+    const company = agency({ 'weather-balloon': 1, 'first-orbit': 1 });
+    const { name } = drawingForJob(company, ['Old', 'New'], 'polar-weather');
+    expect(name).toBe('New');
+    expect(drawingForJob(company, ['New'], 'polar-weather').job).toBe('polar-weather');
+  });
+
+  it('lets strangers knock only when somebody fits', () => {
+    const company = agency({ 'weather-balloon': 1, 'first-orbit': 1 }, { money: 90 });
+    expect(knocking(company)).toEqual([]);
+    const built = must(company, buildRocket('Two', strong, 'there-and-back'));
+    expect(knocking(built)).toHaveLength(SEATS.offers);
+    const full = structuredClone(built);
+    const { rocket } = hangarOf(full);
+    if (rocket) rocket.payload = 5000;
+    expect(knocking(full)).toEqual([]);
   });
 });

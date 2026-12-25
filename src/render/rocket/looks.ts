@@ -47,6 +47,14 @@ export const LOOKS = {
   red: look(0xc43524, 0.42, 0, { wear: 0.3 }),
   blue: look(0x2c6fae, 0.4, 0.2, { wear: 0.3 }),
   white: look(0xe9e8e3, 0.38, 0, { wear: 0.4 }),
+  // Only strangers paint their satellites like this.
+  yellow: look(0xf2b01e, 0.42, 0, { wear: 0.3 }),
+  green: look(0x5f8a34, 0.36, 0, { wear: 0.3 }),
+  sky: look(0x58b4ea, 0.4, 0, { wear: 0.2 }),
+  cream: look(0xefe2c4, 0.7, 0, { wear: 0.2 }),
+  crust: look(0xc07a35, 0.62, 0, { wear: 0.7 }),
+  bark: look(0x6d4022, 0.66, 0, { wear: 0.4 }),
+  glow: look(0xffc64d, 0.2, 0, { wear: 0 }),
 } as const satisfies Record<string, Look>;
 
 export type Fixed = keyof typeof LOOKS;

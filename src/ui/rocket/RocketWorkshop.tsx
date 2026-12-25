@@ -10,8 +10,10 @@ import {
 } from '../../game/company/rocket/agency.ts';
 import type { RocketPlan } from '../../game/company/rocket/design.ts';
 import { hangarOf } from '../../game/company/rocket/hangar.ts';
+import { sellingRocket } from '../../game/company/rocket/seats.ts';
 import {
   additions,
+  drawingLike,
   drawingOf,
   freshRocketName,
   glanceAtRocket,
@@ -29,6 +31,7 @@ import type { Livery } from '../../render/rocket/looks.ts';
 import { doIt, open, useAgency } from '../../state/agencyStore.ts';
 import { refusalText } from '../../text/agency.ts';
 import { rocketRefusal, rocketText as text } from '../../text/rocket.ts';
+import { seatsText } from '../../text/seats.ts';
 import { kg, km, price } from '../format.ts';
 import { MainButton, SideButton } from '../MainButton.tsx';
 import { play } from '../agency/effects.ts';
@@ -40,9 +43,9 @@ import { EnlargeHall, growingHall, InHall } from './Building.tsx';
 import { Climb } from './Climb.tsx';
 import { Drawings } from './Drawings.tsx';
 import { Orbit } from './Orbit.tsx';
-import type { SeatsSlot } from './Orbit.tsx';
 import { PartChoices, nextRockets } from './Parts.tsx';
 import { Purposes } from './Purposes.tsx';
+import { Seats } from './Seats.tsx';
 import { Tags } from './Tags.tsx';
 import type { Choice } from './Tags.tsx';
 import { openHall } from './openHall.ts';
@@ -60,15 +63,15 @@ const inHall = (plan: RocketPlan, livery: Livery): RocketDesign => {
 };
 
 /**
- * The hall where the player builds an own rocket. It opens on the screen `rocket`. `seats` is the
- * place for strangers who want to ride along: it gets the kg that are still free.
+ * The hall where the player builds an own rocket. It opens on the screen `rocket`. While a rocket
+ * for an orbit is in there, strangers come and ask for a seat.
  */
-export function RocketWorkshop({ seats }: { seats?: SeatsSlot }) {
+export function RocketWorkshop() {
   const [round, setRound] = useState(0);
-  return <Door key={round} seats={seats} onRetry={() => setRound(round + 1)} />;
+  return <Door key={round} onRetry={() => setRound(round + 1)} />;
 }
 
-function Door({ seats, onRetry }: { seats: SeatsSlot | undefined; onRetry: () => void }) {
+function Door({ onRetry }: { onRetry: () => void }) {
   const company = useCompany();
   const [state, setState] = useState<Awaited<ReturnType<typeof openHall>> | null>(null);
   const [failed, setFailed] = useState(false);
@@ -96,7 +99,13 @@ function Door({ seats, onRetry }: { seats: SeatsSlot | undefined; onRetry: () =>
     LandStage.now?.rest(true);
     return () => LandStage.now?.rest(false);
   }, [waiting]);
-  if (state) return <Table {...state} seats={seats} />;
+  const [drawing, setDrawing] = useState(() => sellingRocket(company) === null);
+  if (state)
+    return drawing || !sellingRocket(company) ? (
+      <Table {...state} onSell={() => setDrawing(false)} />
+    ) : (
+      <Seats {...state} onBoard={() => setDrawing(true)} />
+    );
   return (
     <div className="rk-opening">
       <output className="title">{failed ? text.failed : text.opening}</output>
@@ -127,11 +136,12 @@ function choiceOf({ look, at }: RocketLook, { stages }: RocketPlan): Choice | nu
 function Table({
   stage,
   hall,
-  seats,
+  onSell,
 }: {
   stage: LandStage;
   hall: RocketHall;
-  seats: SeatsSlot | undefined;
+  /** To the strangers who want a seat on the rocket in the hall. */
+  onSell: () => void;
 }) {
   const company = useCompany();
   const why = useAgency((s) => s.why);
@@ -301,8 +311,10 @@ function Table({
   );
   const bar = useRef<HTMLDivElement>(null);
   const build = () => {
-    if (able && doIt(buildRocket(name.trim() || suggested, plan, job))) open(null);
-    else shake(bar.current);
+    if (!able || !doIt(buildRocket(name.trim() || suggested, plan, job))) shake(bar.current);
+    // Whoever wants a seat has seen the light in the hall and comes in at once.
+    else if (sells()) onSell();
+    else open(null);
   };
   const rename = () => {
     const used = new Set([...hangar.reports.map((one) => one.name), name]);
@@ -403,6 +415,11 @@ function Table({
             </p>
           </div>
         </div>
+        {busy && sellingRocket(company) && !papers && (
+          <button type="button" className="rk-quiet" onClick={onSell}>
+            {seatsText.back}
+          </button>
+        )}
         {orbit && !papers && (
           <button
             type="button"
@@ -424,7 +441,7 @@ function Table({
           look={look}
           dream={flight !== null && blocked !== null}
           waits={papers}
-          seats={seats}
+          strangers={now.hangar !== undefined && now.hangar.orbits > 0 && task.goal !== 'transfer'}
         />
       ) : (
         <Climb
@@ -475,7 +492,9 @@ function Table({
             {says}
           </Says>
           {fix && answers && !papers && (
-            <FixButton onClick={() => change(fix)}>{fixText(plan, fix)}</FixButton>
+            <FixButton onClick={() => change(fix)}>
+              {fixText(plan, fix, drawingLike(now, fix, task))}
+            </FixButton>
           )}
           {orbit && problem && !heavy && !fix && sure && !papers && (
             <SideButton onClick={() => setPapers(true)}>{text.drawings.open}</SideButton>
@@ -501,6 +520,11 @@ function Table({
   );
 }
 
+const sells = (): boolean => {
+  const { company } = useAgency.getState();
+  return company !== null && sellingRocket(company) !== null;
+};
+
 /** The reason stays where it is and shakes its head. */
 function shake(bar: HTMLElement | null): void {
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -509,9 +533,20 @@ function shake(bar: HTMLElement | null): void {
     one.animate(way, { duration: 380, easing: 'ease-out' });
 }
 
+const differences = (a: RocketPlan, b: RocketPlan): number =>
+  Math.abs(a.stages.length - b.stages.length) +
+  a.stages.filter((one, i) => b.stages[i] && JSON.stringify(one) !== JSON.stringify(b.stages[i]))
+    .length +
+  Number(a.fins !== b.fins) +
+  Number(a.nose !== b.nose) +
+  Number(JSON.stringify(a.booster) !== JSON.stringify(b.booster));
+
 /** What the fixing button does, read from the difference between the two rockets. */
-function fixText(plan: RocketPlan, fix: RocketPlan): string {
+function fixText(plan: RocketPlan, fix: RocketPlan, drawn: string | null): string {
   const words = text.fix;
+  // More than one thing is different, so it is one of the finished drawings.
+  const name = drawn === null ? undefined : text.drawings.names[drawn]?.name;
+  if (name !== undefined && differences(plan, fix) > 1) return words.drawing(name);
   if (plan.stages.length !== fix.stages.length)
     return plan.stages.length < fix.stages.length ? words.stage : words.lessStage;
   if (plan.fins !== fix.fins) return words.fins;

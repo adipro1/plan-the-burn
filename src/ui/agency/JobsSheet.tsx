@@ -13,7 +13,7 @@ import {
   sign,
   stakeOf,
 } from '../../game/company/contracts.ts';
-import { areasOf, MILESTONE, openJobs } from '../../game/company/guide.ts';
+import { areasOf, MILESTONE, nextStep, openJobs } from '../../game/company/guide.ts';
 import { knows } from '../../game/company/research.ts';
 import type { Contract } from '../../game/company/state.ts';
 import { doIt, open } from '../../state/agencyStore.ts';
@@ -49,7 +49,10 @@ export function JobsSheet() {
   const later = offers.filter((one) => missing(one).length > 0 && one !== goal);
   const waiting = openJobs(company);
   // Only the most urgent one is made of gold.
-  const urgent = waiting.toSorted((x, y) => (x.deadline ?? Infinity) - (y.deadline ?? Infinity))[0];
+  const rockets = nextStep(company).kind === 'rocket';
+  const urgent = rockets
+    ? undefined
+    : waiting.toSorted((x, y) => (x.deadline ?? Infinity) - (y.deadline ?? Infinity))[0];
   // A job that is taken while the list is open gets its patch sewn on.
   const [known] = useState(() => signed.map(({ id }) => id));
   const stake = stakeOf(company);

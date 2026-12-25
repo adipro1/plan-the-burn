@@ -5,6 +5,7 @@ import {
   PADS,
   ROCKET_GOALS,
   ROCKET_JOBS,
+  SHARED_RIDE,
   WIDTHS,
 } from '../../../data/company/rockets.ts';
 import type { Width } from '../../../data/company/rockets.ts';
@@ -12,7 +13,17 @@ import type { RocketFlight } from '../../../sim/rocketAscent.ts';
 import { LEAST_LIFT } from '../../../sim/rocketAscent.ts';
 import { knows } from '../research.ts';
 import type { Company } from '../state.ts';
-import { meansOf, rocketJobs, taskOf } from './agency.ts';
+import { chosenJobs } from '../way.ts';
+import {
+  canFlyFor,
+  craftJob,
+  craftsToCarry,
+  jobDone,
+  meansOf,
+  rocketJobBoard,
+  rocketJobs,
+  taskOf,
+} from './agency.ts';
 import type { RocketTask } from './agency.ts';
 import { MOST_STAGES, checkRocket, engineRoom, measureRocket, needsOfRocket } from './design.ts';
 import type { RocketNumbers, RocketPlan, RocketProblem } from './design.ts';
@@ -30,6 +41,7 @@ import {
   withBoosters,
   withCount,
   withEngine,
+  withStage,
   withStageBelow,
   withStageOnTop,
   withTank,
@@ -332,16 +344,18 @@ function* orbitFixOf(
   near: number | undefined,
 ): Generator<undefined, RocketPlan | null> {
   let better: RocketPlan | null = null;
-  let most = margin + LEAST_GAIN;
+  // Whoever is far away needs large steps. Many small ones only wear the player out.
+  let most = margin + Math.max(LEAST_GAIN, -margin * LEAST_SHARE);
   let freed: RocketPlan | null = null;
+  const odd = oddness(company, plan, task);
   const asked = changed(company, plan, task, problem);
   for (const one of asked) {
     const { problem: now, flight } = find(company, one, task, near);
     yield undefined;
     if (now === null) return one;
     if (flight && flight.margin > most) [better, most] = [one, flight.margin];
-    else if (!flight && (now.problem !== problem.problem || now.stage !== problem.stage))
-      freed ??= one;
+    // A change that only brings back an earlier problem would lead round in a circle.
+    else if (!flight && oddness(company, one, task) < odd) freed ??= one;
   }
   // First the parts have to work together at all. Then it can be made better.
   if (margin === -Infinity && (better ?? freed)) return better ?? freed;
@@ -355,7 +369,60 @@ function* orbitFixOf(
       if (cost < price) [better, price] = [one, cost];
     } else if (price === Infinity && flight.margin > most) [better, most] = [one, flight.margin];
   }
-  return better;
+  return better ?? (yield* drawnFixOf(company, plan, task));
+}
+
+/** Share of what is missing that one change has to bring. */
+const LEAST_SHARE = 0.2;
+
+/** How much of a rocket cannot work together. Being too heavy to leave the ground is the least. */
+const oddness = (company: Company, plan: RocketPlan, { payload, goal }: RocketTask): number =>
+  checkRocket(plan, payload, goal, meansOf(company)).reduce(
+    (sum, { problem }) => sum + (AROUND.has(problem) ? 0 : problem === 'too-weak' ? 1 : 10),
+    0,
+  );
+
+/**
+ * No single change helps a rocket like this. Then a stage from a finished drawing takes the place of
+ * one of its own, or, if that is not enough, the whole drawing does. The least change that flies.
+ */
+function* drawnFixOf(
+  company: Company,
+  plan: RocketPlan,
+  task: RocketTask,
+): Generator<undefined, RocketPlan | null> {
+  const strong = (yield* drawingsFor(company, task)).filter(
+    ({ carries }) => carries >= task.payload,
+  );
+  const top = plan.stages.length - 1;
+  const parts = strong.flatMap(({ plan: drawn }) => {
+    const first = drawn.stages[0];
+    const last = drawn.stages.at(-1);
+    return first && last && top > 0
+      ? [withStage(plan, 0, first), withStage(plan, top, last)].map((one) =>
+          readyFor(company, one, task),
+        )
+      : [];
+  });
+  for (const one of parts) {
+    const { problem } = find(company, one, task);
+    yield undefined;
+    if (problem === null) return one;
+  }
+  return strong[0]?.plan ?? null;
+}
+
+/** The key of the finished drawing that a rocket is, or null for everything else. */
+export function drawingLike(
+  company: Company,
+  plan: RocketPlan,
+  task: Pick<RocketTask, 'goal' | 'payload'>,
+): string | null {
+  const said = JSON.stringify(plan);
+  return (
+    SAMPLES.find(({ plan: one }) => JSON.stringify(readyFor(company, one, task)) === said)?.key ??
+    null
+  );
 }
 
 /** The parts that the agency can use now for a stage, and how many it cannot use yet. */
@@ -503,12 +570,88 @@ export function drawingOf(
     return {
       ...draft,
       plan,
-      job: draft.job !== null && offers.includes(draft.job) ? draft.job : null,
+      job: canFlyFor(company, draft.job) ? draft.job : null,
     };
   // Somebody who pays comes before strangers with an empty seat.
   const paid = offers.filter((key) => (ROCKET_JOBS[key]?.pay ?? 0) > 0);
   const job = paid.find((key) => !jobs[key]) ?? null;
   return { name: freshRocketName(names, used), plan, job };
+}
+
+/** The drawing for a flight that the player has just asked for, with a name that is still free. */
+export const drawingForJob = (
+  company: Company,
+  names: readonly string[],
+  job: string | null,
+): NonNullable<Hangar['draft']> => ({ ...drawingOf(company, names), job });
+
+/** What the next own rocket could be for. Few at a time, the most important one first. */
+export interface RocketOffers {
+  /** The one that everybody talks about: somebody waits for it, and it has never been done. */
+  readonly great: string | null;
+  /** The others, own satellites and strangers among them. */
+  readonly more: readonly string[];
+  /** All the rest, and whoever wants the same once more. */
+  readonly later: readonly string[];
+  /** What comes after that, with the technologies or the job that it waits for. */
+  readonly next: {
+    readonly job: string;
+    readonly missing: readonly string[];
+    readonly after: string | null;
+  } | null;
+}
+/** So many new clients at once. */
+const FEW = 3;
+export function rocketOffers(company: Company): RocketOffers {
+  const board = rocketJobBoard(company);
+  const open = board.filter(({ state }) => state === 'open');
+  // What Toni speaks of comes first, and what tells a story comes before what only pays.
+  const chosen = chosenJobs(company);
+  const first = open
+    .filter(({ key, again }) => !again && key !== SHARED_RIDE)
+    .toSorted(
+      (a, b) =>
+        Number(!chosen.includes(a.key)) - Number(!chosen.includes(b.key)) ||
+        Number(!ROCKET_JOBS[a.key]?.phase) - Number(!ROCKET_JOBS[b.key]?.phase),
+    )
+    .map(({ key }) => key);
+  const locked = board.find(({ state, again }) => state === 'locked' && !again);
+  // Whoever has not been in space yet does not have to know what the station needs.
+  const waits = Object.entries(ROCKET_JOBS).find(
+    ([key, { after }]) =>
+      board.length > 0 &&
+      !board.some((one) => one.key === key) &&
+      !jobDone(company, key) &&
+      key !== SHARED_RIDE &&
+      after.filter((one) => !jobDone(company, one)).length === 1 &&
+      after.every((one) => jobDone(company, one) || open.some(({ key: now }) => now === one)),
+  );
+  const next = locked
+    ? { job: locked.key, missing: locked.missing, after: null }
+    : waits
+      ? {
+          job: waits[0],
+          missing: [],
+          after: waits[1].after.find((one) => !jobDone(company, one)) ?? null,
+        }
+      : null;
+  const crafts =
+    knows(company, 'rocket-stages') && knows(company, 'rocket-engine')
+      ? craftsToCarry(company).map(({ id }) => craftJob(id))
+      : [];
+  return {
+    great: first[0] ?? null,
+    more: [
+      ...first.slice(1, FEW),
+      ...crafts,
+      ...open.flatMap(({ key }) => (key === SHARED_RIDE ? [key] : [])),
+    ],
+    later: [
+      ...first.slice(FEW),
+      ...open.flatMap(({ key, again }) => (again && key !== SHARED_RIDE ? [key] : [])),
+    ],
+    next,
+  };
 }
 
 export function freshRocketName(names: readonly string[], used: ReadonlySet<string>): string {

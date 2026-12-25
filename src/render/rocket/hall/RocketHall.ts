@@ -19,11 +19,15 @@ import {
   type RocketModel,
 } from '../buildRocket.ts';
 import type { RocketDesign } from '../design.ts';
+import type { Livery } from '../looks.ts';
 import { castSimply } from '../shadow.ts';
-import { Bay, STAND } from './Bay.ts';
+import { frameOf, PLACES } from '../riders.ts';
+import { Bay, EYE, STAND } from './Bay.ts';
+import { photographRiders } from './portraits.ts';
 
 /** What the player can point at. Stages count from 1, from the ground up. */
-export type PartName = 'nose' | 'fins' | 'boosters' | `tank-${number}` | `engine-${number}`;
+export type PartName =
+  'nose' | 'fins' | 'boosters' | `tank-${number}` | `engine-${number}` | `rider-${number}`;
 /** A whole stage can be pointed at too. */
 export type PointName = PartName | `stage-${number}`;
 /** The number in the name of a part, or 1. */
@@ -39,7 +43,7 @@ const BELOW = 0.5;
 const CLOSEST = 4.9;
 const TICK = 1 / 120;
 
-type Kind = 'nose' | 'fairing' | 'tank' | 'engine' | 'fins' | 'boosters';
+type Kind = 'nose' | 'fairing' | 'tank' | 'engine' | 'fins' | 'boosters' | 'rider';
 /** The way that a part comes from, and by which it leaves again. */
 const COMES_FROM: Readonly<Record<Kind, number>> = {
   nose: 1.5,
@@ -48,6 +52,7 @@ const COMES_FROM: Readonly<Record<Kind, number>> = {
   engine: -0.95,
   fins: 0.95,
   boosters: 1.6,
+  rider: 1.1,
 };
 /** When each part comes in while the hall opens, s. */
 const FIRST: Readonly<Record<Kind, number>> = {
@@ -57,6 +62,7 @@ const FIRST: Readonly<Record<Kind, number>> = {
   fairing: 0.75,
   fins: 0.8,
   boosters: 0.8,
+  rider: 1,
 };
 /** Seconds between the stages while the hall opens. */
 const NEXT_STAGE = 0.22;
@@ -64,23 +70,33 @@ const NEXT_STAGE = 0.22;
 const CRANE = 3.4;
 /** How far the shell stands open while the player looks at the load, as a share of its radius. */
 const OPEN = 0.95;
+/** The same while strangers look for a seat, so that nothing stands in front of their places. */
+const WIDE_OPEN = 1.95;
+/**
+ * Up there the picture shows at least so much, in sizes of one little satellite, and this share of
+ * it lies below their middle.
+ */
+const UP_THERE = { high: 4.7, wide: 7.5, below: 0.36 } as const;
 
 const kindOf = (key: string): Kind =>
   key === 'nose' || key === 'load'
     ? 'nose'
-    : key.startsWith('fairing')
-      ? 'fairing'
-      : key.startsWith('booster')
-        ? 'boosters'
-        : key.startsWith('fin') || key.startsWith('steering')
-          ? 'fins'
-          : key.endsWith('engines')
-            ? 'engine'
-            : 'tank';
+    : key.startsWith('rider')
+      ? 'rider'
+      : key.startsWith('fairing')
+        ? 'fairing'
+        : key.startsWith('booster')
+          ? 'boosters'
+          : key.startsWith('fin') || key.startsWith('steering')
+            ? 'fins'
+            : key.endsWith('engines')
+              ? 'engine'
+              : 'tank';
 const levelOf = (key: string): number => Number(/^stage-(\d)/.exec(key)?.[1] ?? 1);
 const partOf = (key: string): PartName => {
   const kind = kindOf(key);
   if (kind === 'fairing') return 'nose';
+  if (kind === 'rider') return key as PartName;
   return kind === 'tank' || kind === 'engine' ? `${kind}-${levelOf(key)}` : kind;
 };
 const isAt = (part: PartName, wanted: PointName | null): boolean =>
@@ -178,6 +194,9 @@ export class RocketHall implements Room {
   #calling: PointName | null = null;
   /** Shows in blue where fins would go. */
   wished = false;
+  /** The player is up at the nose, where strangers get their seats. */
+  #upThere = false;
+  #eye: number = EYE.height;
 
   private constructor(kit: RocketKit) {
     this.#kit = kit;
@@ -240,6 +259,7 @@ export class RocketHall implements Room {
     this.#bay.hang(null);
     this.#chosen = this.#hovered = this.#calling = null;
     this.wished = false;
+    this.#upThere = false;
   }
 
   /** Brings the rocket up to date. `first` lets every part come in one after the other. */
@@ -418,6 +438,47 @@ export class RocketHall implements Room {
 
   cover(left: number, right: number, top: number, below: number): void {
     Object.assign(this.#covered, { left, right, top, below });
+  }
+
+  /** Goes up to the open nose, or back to the whole rocket. */
+  visitNose(on: boolean): void {
+    this.#upThere = on;
+    this.#move(0.2);
+  }
+
+  /** The frame for strangers: its middle over the floor, and the size of what it holds, m. */
+  #frameAt(): { y: number; ring: number; size: number } {
+    const last = this.#design?.stages.at(-1)?.diameter ?? 1.2;
+    const { ring, size, y } = frameOf((last / 2) * 0.9, this.#noseRadius());
+    return { ring, size, y: STAND + (this.#model?.pieces.get('load')?.home.y ?? 0) + y };
+  }
+
+  /** Where the middle of a place for a stranger is, in pixels of the page. */
+  placeOf(place: number): { x: number; y: number } {
+    const { ring, size, y } = this.#frameAt();
+    const turn = (PLACES[place] ?? 0) + this.#turn;
+    return this.#pixelOf(Math.sin(turn) * (ring + size * 0.6), y - (Math.cos(turn) * size) / 9);
+  }
+
+  /** Pictures of the satellites of these strangers. */
+  photograph(gl: WebGLRenderer, livery: Livery, who: readonly string[]): Map<string, string> {
+    const pictures = photographRiders(gl, this.#bay, this.#kit, livery, who);
+    this.#move(0.2);
+    return pictures;
+  }
+
+  /** Everything is taken: sparks all around the open nose. */
+  celebrate(): void {
+    const [low, high] = this.#spanOf('nose');
+    const r = this.#noseRadius() * 1.6;
+    for (let i = 0; i < 9; i++) {
+      const turn = -1.5 + (i / 8) * 3;
+      this.#bits.sparks(
+        new Vector3(Math.sin(turn) * r, low + (high - low) * 0.42, Math.cos(turn) * r),
+        22,
+        2.6,
+      );
+    }
   }
 
   setHour(hour: number): void {
@@ -634,7 +695,8 @@ export class RocketHall implements Room {
     }
     const size = this.#grand();
     // The shell stands open while the player looks at what is inside.
-    const open = this.#chosen === 'nose' ? OPEN * this.#noseRadius() : 0;
+    const open =
+      (this.#upThere ? WIDE_OPEN : this.#chosen === 'nose' ? OPEN : 0) * this.#noseRadius();
     for (const one of this.#placed.values()) {
       if (one.high !== 0) {
         one.sinks = (one.sinks - one.high * 170 * dt) * Math.exp(-17 * dt);
@@ -680,7 +742,12 @@ export class RocketHall implements Room {
   #seat(part: PartName): void {
     const [low, high] = this.#spanOf(part);
     const r = this.#radius();
-    if (part === 'fins' || part === 'boosters') {
+    if (part.startsWith('rider')) {
+      const turn = (PLACES[stageOf(part) - 1] ?? 0) + this.#turn;
+      const way = this.#noseRadius() * 0.5;
+      const y = this.#footOf(part);
+      this.#bits.sparks(new Vector3(Math.sin(turn) * way, y, Math.cos(turn) * way), 26, 1.8);
+    } else if (part === 'fins' || part === 'boosters') {
       for (const side of [-1, 1])
         this.#bits.sparks(new Vector3(side * r, (low + high) / 2, r), 14, 2);
     } else if (part.startsWith('engine')) this.#sparkle(high, 18, stageOf(part) - 1);
@@ -759,11 +826,11 @@ export class RocketHall implements Room {
       const way = SIDE_NOW.copy(SIDE).applyAxisAngle(UP, -this.#turn);
       group.position.addScaledVector(way, off);
       group.position.y += off * 0.16;
-    } else if (kind === 'fins' || kind === 'boosters' || kind === 'fairing') {
+    } else if (kind === 'fins' || kind === 'boosters' || kind === 'fairing' || kind === 'rider') {
       const turn =
         kind === 'boosters'
           ? Math.atan2(home.x, home.z)
-          : kind === 'fairing'
+          : kind === 'fairing' || kind === 'rider'
             ? group.rotation.y
             : finTurn(this.#design, group.name);
       group.position.x += Math.sin(turn) * off;
@@ -782,10 +849,18 @@ export class RocketHall implements Room {
     const floor = BELOW * Math.max(1, tall / 12);
     const need = Math.max(CLOSEST, STAND + tall * 1.02 + ABOVE + floor);
     const reach = this.#design?.boosters || tall > 7 ? this.#reach() * 2 + 4.2 : 3;
-    const high = Math.max(need / free, reach / wide) * height;
+    // Up at the nose the frame with its three places counts, and the load that stands on it.
+    const at = this.#frameAt();
+    const seen = at.size * UP_THERE.high;
+    const across = at.size * UP_THERE.wide;
+    const high = this.#upThere
+      ? Math.max(seen / free, across / wide) * height
+      : Math.max(need / free, reach / wide) * height;
     const scale = high / Math.max(1, height);
     const x = (width / 2 - (left + wide / 2)) * scale;
-    const y = -floor - below * scale + high / 2;
+    const foot = this.#upThere ? at.y - free * scale * UP_THERE.below : -floor;
+    const y = foot - below * scale + high / 2;
+    const eye = this.#upThere ? at.y + at.size * 2.6 : EYE.height;
     const ease = this.#jump || seconds === 0 ? 1 : 1 - Math.exp(-seconds * 5);
     this.#bay.carry(this.#reach() + 0.35, tall, this.#jump ? 0 : seconds);
     this.#jump = false;
@@ -793,12 +868,14 @@ export class RocketHall implements Room {
     view.x += (x - view.x) * ease;
     view.y += (y - view.y) * ease;
     view.high += (high - view.high) * ease;
+    this.#eye += (eye - this.#eye) * ease;
     this.#bay.frame(
       this.camera,
       view.x,
       view.y,
       (view.high * width) / Math.max(1, height),
       view.high,
+      this.#eye,
     );
   }
 
@@ -847,7 +924,9 @@ export class RocketHall implements Room {
 }
 
 const UP = new Vector3(0, 1, 0);
-const detailOf = ({ stages }: RocketDesign): Detail => (stages.length > 1 ? 'hall' : 'workshop');
+const detailOf = ({ stages, nose }: RocketDesign): Detail =>
+  // Up at the nose the player is so near that every bolt counts.
+  stages.length > 1 && !nose.riders ? 'hall' : 'workshop';
 /** From where the crane brings a stage: from the left and a little from behind. */
 const SIDE = new Vector3(-0.94, 0, -0.34);
 const SIDE_NOW = new Vector3();

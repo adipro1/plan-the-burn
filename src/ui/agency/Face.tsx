@@ -1,6 +1,7 @@
 import type { Nature } from '../../data/company/moments.ts';
 import { LOOKS, type Mood, natureOfPortrait } from '../crew/looks.tsx';
 import { NEIGHBOUR_LOOKS } from '../crew/neighbours.tsx';
+import { STRANGER_LOOKS } from '../crew/strangers.tsx';
 
 export type { Mood } from '../crew/looks.tsx';
 
@@ -103,7 +104,7 @@ export function Face({
   mood?: Mood;
   facing?: -1 | 0 | 1;
 }) {
-  const look = LOOKS[portrait] ?? NEIGHBOUR_LOOKS[portrait];
+  const look = LOOKS[portrait] ?? NEIGHBOUR_LOOKS[portrait] ?? STRANGER_LOOKS[portrait];
   if (!look) return null;
   const { skin, hair, brow, nose } = look;
   const nature = look.nature ?? natureOfPortrait(portrait);
