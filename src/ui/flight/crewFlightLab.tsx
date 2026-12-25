@@ -77,14 +77,19 @@ const LIFTS: Readonly<Record<string, Lift>> = {
 };
 /** The plan of a flight, as the launch would make it, with whatever the address says instead. */
 function planned(company: Company): CrewPlan {
-  const dice = createRandom(number('seed', 1));
-  const plan = planOfCompany(
-    company,
-    asked.get('job') ?? '',
-    people,
-    LIFTS[asked.get('lift') ?? 'orbit'] ?? { how: 'orbit' },
-    dice,
-  );
+  const wanted = asked.get('trouble');
+  const roll = (seed: number) =>
+    planOfCompany(
+      company,
+      asked.get('job') ?? '',
+      people,
+      LIFTS[asked.get('lift') ?? 'orbit'] ?? { how: 'orbit' },
+      createRandom(seed),
+    );
+  // What everybody can do belongs to the trouble, so the dice are thrown until it is the asked one.
+  let seed = number('seed', 1);
+  let plan = roll(seed);
+  for (let i = 0; wanted && plan.trouble !== wanted && i < 200; i++) plan = roll(++seed);
   return {
     ...plan,
     days: number('days', plan.days),
@@ -93,7 +98,6 @@ function planned(company: Company): CrewPlan {
     tied: asked.has('tied') || plan.tied,
     late: asked.has('late') || plan.late,
     mortal: asked.get('mortal') !== 'no',
-    trouble: (asked.get('trouble') as CrewPlan['trouble'] | null) ?? plan.trouble,
     tries: [number('try1', plan.tries[0]), number('try2', plan.tries[1])],
   };
 }

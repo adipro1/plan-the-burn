@@ -136,7 +136,11 @@ export default function CapsuleCrew({ job, onGo, onBack }: CapsuleCrewProps) {
             <div>
               <dt>{astronauts[seen]?.job}</dt>
               <dd>
-                {drilled.length > 0 ? text.practised(drilled.join(', ')) : text.never}
+                {drilled.length > 0
+                  ? text.practised(drilled.join(', '))
+                  : one.tests > 0
+                    ? text.ready
+                    : text.never}
                 {one.tired > 0.6 && `. ${astronauts[seen]?.tired ?? ''}`}
               </dd>
             </div>

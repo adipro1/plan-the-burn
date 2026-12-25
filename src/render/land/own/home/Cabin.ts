@@ -1,4 +1,5 @@
 import {
+  CircleGeometry,
   CanvasTexture,
   Color,
   Group,
@@ -78,7 +79,7 @@ export class Cabin {
   readonly #panel = new PointLight(0x9fd0ff, 0.05, 0, 1.3);
   readonly #string: Mesh;
   /** The bend of the Earth behind the window, as long as nothing burns there. */
-  readonly #outside: Mesh<PlaneGeometry, MeshBasicMaterial> | null = null;
+  readonly #outside: Mesh<CircleGeometry, MeshBasicMaterial> | null = null;
 
   constructor(
     surface: MeshStandardMaterial,
@@ -130,7 +131,7 @@ export class Cabin {
     this.#pane.rotation.y = -0.62;
     if (sees) {
       this.#outside = new Mesh(
-        new PlaneGeometry(0.23, 0.23),
+        new CircleGeometry(0.108, 40),
         new MeshBasicMaterial({ map: earth() }),
       );
       this.#outside.material.color.setScalar(1.5);
@@ -380,9 +381,10 @@ const earth = () =>
     page.filter = 'blur(2px)';
     page.fillStyle = 'rgb(255 255 255 / 0.75)';
     for (let i = 0; i < 60; i++) {
-      const y = 134 + ((i * 47) % 116);
+      const y = 128 + 122 * ((i * 0.7549) % 1) ** 1.3;
       page.beginPath();
-      page.ellipse((i * 83) % 256, y, 4 + (y - 120) * 0.16, 1 + (y - 120) * 0.035, -0.2, 0, 7);
+      const wide = (3 + (y - 120) * 0.17) * (0.4 + 1.5 * ((i * 0.5698) % 1) ** 2);
+      page.ellipse(256 * ((i * 0.3247 + 0.1 * Math.sin(i)) % 1), y, wide, wide * 0.24, -0.25, 0, 7);
       page.fill();
     }
   });
