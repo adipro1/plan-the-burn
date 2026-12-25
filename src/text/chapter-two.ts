@@ -165,7 +165,6 @@ export const chapterTwoText = {
     caption: 'Your station, with the second craft at its door',
     orbits: (n: number) => [String(n), n === 1 ? 'rocket in orbit' : 'rockets in orbit'] as const,
     jobs: (n: number) => [String(n), n === 1 ? 'client flown' : 'clients flown'] as const,
-    highest: (km: string) => [km, 'at the highest point'] as const,
     button: 'Sew it on the map',
   },
   /** When the last craft has docked. */

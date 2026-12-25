@@ -11,9 +11,15 @@ import { Heading, Small, useCompany } from './parts.tsx';
 
 const text = chapterTwoText;
 
-/** Every kind of flight has the patch of the goal that it is most like. */
+/** Every kind of flight has a patch, and the large ones that of their goal. */
 const PATCHES: Readonly<Record<string, PictureName>> = {
   'weather-balloon': 'edge-of-space',
+  'first-orbit': 'song',
+  'polar-weather': 'poles',
+  'lost-satellite': 'rescue',
+  sweeping: 'sweeping',
+  'the-eye': 'telescope',
+  'far-watcher': 'far',
   'there-and-back': 'capsule',
   station: 'station',
   docking: 'station',

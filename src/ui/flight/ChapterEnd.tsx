@@ -17,7 +17,6 @@ import { Treats } from '../agency/JourneyScreen.tsx';
 import { Patch } from '../agency/Patch.tsx';
 import { play } from '../agency/effects.ts';
 import { useCompany } from '../agency/parts.tsx';
-import { climbed } from '../format.ts';
 import { paintEarth } from './paintEarth.ts';
 
 const SIZE = 900;
@@ -137,7 +136,7 @@ function Summary({ onClose }: { onClose: () => void }) {
 /** The station over the night side of the Earth, and what it took to get there. */
 function StationPage({ onClose }: { onClose: () => void }) {
   const company = useCompany();
-  const { orbits, jobs, highest } = hangarOf(company);
+  const { orbits, jobs } = hangarOf(company);
   const text = chapterTwoText.end;
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
@@ -149,7 +148,6 @@ function StationPage({ onClose }: { onClose: () => void }) {
     flightText.chapter.days(company.day),
     text.orbits(orbits),
     text.jobs(Object.values(jobs).reduce((sum, times) => sum + times, 0)),
-    text.highest(climbed(highest)),
   ];
   return (
     <dialog open aria-label={text.title} className="chapter">
@@ -192,7 +190,7 @@ function Station() {
   return (
     <svg viewBox="-50 -50 100 100" aria-hidden="true" className="chapter-station">
       <path d="M-49 14a50 13 -18 0198-32" fill="none" stroke="#ffb71b" strokeWidth=".45" />
-      <g transform="translate(4 -2) rotate(-18)">
+      <g transform="translate(-6 1) rotate(-18) scale(.8)">
         <path d="M18-19v38" stroke="#9aa9bb" strokeWidth="1.600" />
         <g transform="translate(14 0)">{[-21, -11.5, 3.5, 13].map(wing)}</g>
         <path d="M-8-6h26c3 0 5 3 5 6s-2 6-5 6H-8z" fill="#f3f0e6" />

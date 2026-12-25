@@ -440,7 +440,10 @@ function Land({
       ) : launchDay !== null && after === null ? (
         <LaunchCard craft={launchDay} onWatch={() => watch(stage)} onSkip={() => tell(stage)} />
       ) : (
-        screen === null && !busy && <Next company={company} stage={stage} />
+        // The end of a chapter comes after the fireworks, and nobody speaks of work until then.
+        screen === null &&
+        !busy &&
+        !(party && chapterEnds(state)) && <Next company={company} stage={stage} />
       )}
       {!busy &&
         !company.rescue &&
@@ -451,6 +454,9 @@ function Land({
     </>
   );
 }
+
+const chapterEnds = (state: ReturnType<typeof useAgency.getState>): boolean =>
+  alertOf(state)?.kind === 'milestone-reached';
 
 /** The fireworks have the land for themselves for so long, ms. */
 const PARTY_TIME = 8000;
