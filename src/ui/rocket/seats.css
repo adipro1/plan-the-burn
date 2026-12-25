@@ -25,17 +25,17 @@
   gap: 8px;
   margin-top: 14px;
 }
-.st-free b {
+.st .st-free b {
   color: var(--go);
   font-size: 34px;
   font-stretch: 115%;
   font-weight: 780;
   line-height: 1.1;
 }
-.st-free[data-none] b {
+.st .st-free[data-none] b {
   color: var(--mist);
 }
-.st-free span {
+.st-free > span {
   color: var(--mist);
   font-size: 14px;
 }
@@ -154,7 +154,8 @@
   width: 112px;
   height: 126px;
   margin-left: -72px;
-  overflow: hidden;
+  /* Hats and bees may stand out at the top. */
+  clip-path: inset(-40px -20px 0);
   transform-origin: 50% 90%;
   transition: translate 0.25s var(--bounce);
 }
@@ -364,7 +365,7 @@
 /* Not a gap left. */
 .st-full {
   position: absolute;
-  top: 88px;
+  bottom: 192px;
   left: 50%;
   display: flex;
   align-items: center;

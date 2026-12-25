@@ -10,6 +10,7 @@ import {
   isFull,
   roomFor,
   seatClosed,
+  sellingRocket,
   takeSeat,
 } from '../../game/company/rocket/seats.ts';
 import type { Company } from '../../game/company/state.ts';
@@ -37,12 +38,6 @@ import './seats.css';
 const nothing = () => undefined;
 type Places = readonly (string | null)[];
 const FREE: Places = Array.from({ length: SEATS.most }, () => null);
-
-/** The rocket that strangers can still get into, or null. */
-export function sellingRocket(company: Company): BuiltRocket | null {
-  const { rocket } = hangarOf(company);
-  return rocket?.offers && rocket.stage !== 'rolling' && rocket.stage !== 'pad' ? rocket : null;
-}
 
 const designWith = (rocket: BuiltRocket, livery: Livery, riders: Places): RocketDesign => {
   const design = designOf(rocket.plan, livery);

@@ -65,6 +65,18 @@ export function letStrangerIn(company: Company, id: number): void {
   tell(company, 'rocket-stranger', { stranger: next.key });
 }
 
+/** The rocket that strangers can still get into, or null. */
+export function sellingRocket(company: Company): BuiltRocket | null {
+  const rocket = inHall(company);
+  return typeof rocket !== 'string' && rocket.offers ? rocket : null;
+}
+
+/** Who stands in front of the hall while at least one of them could ride along. */
+export function knocking(company: Company): readonly SeatOffer[] {
+  const offers = sellingRocket(company)?.offers ?? [];
+  return offers.some(({ key }) => seatClosed(company, key) === null) ? offers : [];
+}
+
 /** kg that the rocket could still carry, as the calculated flight says, and places that are left. */
 export function roomFor({ plan, goal, payload, seats = [] }: BuiltRocket): {
   readonly places: number;

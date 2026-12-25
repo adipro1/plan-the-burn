@@ -75,6 +75,12 @@ export const seatsText = {
   /** News on the land, while the rocket is being built. */
   knocks: (stranger: string): string =>
     `${STRANGERS[stranger]?.name ?? 'Somebody'} would like a seat on your rocket.`,
+  /** In front of the hall. */
+  door: {
+    wait: (name: string, others: number): string =>
+      others === 0 ? `${name} would like a seat.` : `${String(others + 1)} strangers want a seat.`,
+    open: 'Let them in',
+  },
   /** The screen in which they get on board. */
   free: 'Still free',
   places: (left: number) =>

@@ -86,6 +86,7 @@ import { answerClicks, play } from './effects.ts';
 import { Face } from './Face.tsx';
 import { Dream, Savings } from './Headland.tsx';
 import { Icon } from './Icon.tsx';
+import { Knocking } from './Knocking.tsx';
 import { NextChapter } from './NextChapter.tsx';
 import { StandChoice, standsBeforeChoice } from './StandChoice.tsx';
 import { Talk } from './Talk.tsx';
@@ -671,7 +672,6 @@ const NEWS: readonly string[] = [
   'team-tired',
   'satellite-retired',
   'tax-none',
-  'rocket-stranger',
 ];
 
 /** The one thing to do next, or what everybody is waiting for. */
@@ -742,6 +742,7 @@ function Next({ company, stage }: { company: Company; stage: LandStage }) {
       )}
       <Savings />
       {beside && <Beside step={beside} />}
+      <Knocking company={company} />
       <Dream />
       {rocketsDone(company) && lastRocket > company.day - 40 && (
         <p className="mt-3 text-muted">{chapterTwoText.done}</p>

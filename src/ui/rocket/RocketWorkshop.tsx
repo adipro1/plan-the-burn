@@ -10,6 +10,7 @@ import {
 } from '../../game/company/rocket/agency.ts';
 import type { RocketPlan } from '../../game/company/rocket/design.ts';
 import { hangarOf } from '../../game/company/rocket/hangar.ts';
+import { sellingRocket } from '../../game/company/rocket/seats.ts';
 import {
   additions,
   drawingLike,
@@ -44,7 +45,7 @@ import { Drawings } from './Drawings.tsx';
 import { Orbit } from './Orbit.tsx';
 import { PartChoices, nextRockets } from './Parts.tsx';
 import { Purposes } from './Purposes.tsx';
-import { Seats, sellingRocket } from './Seats.tsx';
+import { Seats } from './Seats.tsx';
 import { Tags } from './Tags.tsx';
 import type { Choice } from './Tags.tsx';
 import { openHall } from './openHall.ts';
