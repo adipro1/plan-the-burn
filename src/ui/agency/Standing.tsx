@@ -104,7 +104,9 @@ export function Standing({ building }: { building: Building }) {
       )}
       {kind === 'pad' && <OnPad />}
       {!works && !growth && (
-        <p className="mt-4 text-muted">{kind === 'pad' ? text.padLater : text.highest}</p>
+        <p className="mt-4 text-muted">
+          {kind === 'pad' && level < 2 ? text.padLater : text.highest}
+        </p>
       )}
       {!works && growth && <Offer building={building} growth={growth} />}
       {!onlyHall && <Sell building={building} />}

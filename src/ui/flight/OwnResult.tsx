@@ -1,5 +1,5 @@
 import { type CSSProperties, useEffect, useMemo } from 'react';
-import { ROCKET_JOBS, SPACE } from '../../data/company/rockets.ts';
+import { LAST_JOB, ROCKET_JOBS, SPACE } from '../../data/company/rockets.ts';
 import { flightOfReport } from '../../game/company/rocket/agency.ts';
 import { learnedInFlight } from '../../game/company/rocket/faults.ts';
 import { LOST, hangarOf, type RocketReport } from '../../game/company/rocket/hangar.ts';
@@ -14,10 +14,12 @@ import { closeOwnResult } from '../../state/ownFlight.ts';
 import { useAgency } from '../../state/agencyStore.ts';
 import { rocketText } from '../../text/rocket.ts';
 import { homeText } from '../../text/home.ts';
-import { endText, endTitle } from '../../text/meet.ts';
+import { TOUCH } from '../../game/company/rocket/meet.ts';
+import { endText, endTitle, meetText } from '../../text/meet.ts';
 import { ownFlightText as text } from '../../text/own-flight.ts';
 import { play } from '../agency/effects.ts';
 import { climbed, climbedOf, duration, kg, million } from '../format.ts';
+import { StationPage } from './ChapterEnd.tsx';
 import { FreshPatches } from './FreshPatches.tsx';
 import { FiringResult } from './OwnFiring.tsx';
 import { SmallEarth } from '../land/SmallEarth.tsx';
@@ -40,7 +42,7 @@ function storyOf(phase: RocketReport['phase']): readonly [string, string] | null
   if (!phase?.end) return null;
   if (phase.kind === 'home') return homeText.story[phase.end.story];
   const { plan, end } = phase;
-  return [endTitle(plan.kind, plan.leg, end), endText(plan.kind, end)];
+  return [endTitle(plan.kind, plan.leg, end), endText(plan.kind, end, plan.leg)];
 }
 
 /** What a flight was, in the fewest words. Higher than ever counts only if it came back whole. */
@@ -217,6 +219,13 @@ export function OwnResult({ report, stage }: { report: RocketReport; stage: Land
   // The rocket has done its part, so nothing about it has to be better.
   const { phase } = report;
   const over = phase !== undefined;
+  /** Two craft have touched at walking pace, or slower. A net has flown on its own. */
+  const touched =
+    phase?.kind === 'meet' &&
+    phase.end !== null &&
+    ['rescue', 'telescope', 'dock'].includes(phase.plan.kind) &&
+    phase.plan.kind + String(phase.plan.leg) !== 'telescope1' &&
+    phase.end.outcome !== 'lost';
   const fell = phase?.kind === 'home' ? phase.end : null;
   const cause = over || report.success ? null : causeOf(report, flight);
   const held = !over && report.success ? heldOf(report, flight) : null;
@@ -252,7 +261,14 @@ export function OwnResult({ report, stage }: { report: RocketReport; stage: Land
       <h1 className="text-2xl">{title}</h1>
       <div className="own-body">
         {orbit && fell && <CameDown orbit={orbit} end={fell} />}
-        {orbit && !fell && <InOrbit orbit={orbit} first={first} />}
+        {touched && (
+          <p className="own-height">
+            <span>{meetText.touch.name}</span>
+            <strong>{meetText.touch.value(TOUCH)}</strong>
+            <small className="text-muted">{meetText.touch.like}</small>
+          </p>
+        )}
+        {orbit && !fell && !touched && <InOrbit orbit={orbit} first={first} />}
         {end !== 'no-liftoff' && !orbit && (
           <p className="own-height" data-good={good || undefined}>
             <span>{text.highest}</span>
@@ -296,5 +312,8 @@ export function OwnOutcome({ stage }: { stage: LandStage }) {
   const firing = fired?.rocket.firings?.at(-1);
   if (fired?.step === 'result' && firing)
     return <FiringResult rocket={fired.rocket} firing={firing} stage={stage} />;
+  // The end of the chapter is told on a page of its own, over the picture of the station.
+  if (own?.step === 'result' && own.report.job === LAST_JOB && own.report.success)
+    return <StationPage onClose={() => stage.home(closeOwnResult)} />;
   return own?.step === 'result' ? <OwnResult report={own.report} stage={stage} /> : null;
 }

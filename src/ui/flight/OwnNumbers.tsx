@@ -79,7 +79,9 @@ export function OwnNumbers({ stage }: { stage: LandStage }) {
         (now === 'climb' && altitude < THIN) ||
         (now === 'chute' && t < opens + UNFOLDS) ||
         (now === 'splash' && seconds < touches);
-      setBeat(now === 'line' && altitude < EDGE ? 'rise' : early ? 'early' : now);
+      const view = now === 'line' && altitude < EDGE ? 'rise' : early ? 'early' : now;
+      // Nobody says that the engine is off while it burns.
+      setBeat(view === 'rise' && t < cutoff ? 'early' : view);
     };
     // The panel comes with its numbers and never empty.
     write();

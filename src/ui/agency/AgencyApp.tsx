@@ -77,6 +77,7 @@ import { answerClicks, play } from './effects.ts';
 import { Face } from './Face.tsx';
 import { Savings, WorksSavings } from './Headland.tsx';
 import { callsOf, lateJobOf, newsOf, type Side, sidesOf } from './besides.ts';
+import { GreatGoal } from './GreatGoal.tsx';
 import { Icon } from './Icon.tsx';
 import { Knocking } from './Knocking.tsx';
 import { NextChapter } from './NextChapter.tsx';
@@ -715,6 +716,7 @@ function Next({ company, stage }: { company: Company; stage: LandStage }) {
       ) : (
         about && <p className="mt-2 text-muted">{about}</p>
       )}
+      <GreatGoal step={step} />
       {choosing && <StandChoice />}
       <div className="mt-3 flex flex-wrap gap-3 empty:hidden">
         {!choosing && <FollowButton step={step} />}

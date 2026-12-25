@@ -198,17 +198,17 @@ export const ownFlightText = {
     craft: 'Your satellite flies on its own now.',
     seats: (count: number, full: boolean) =>
       full
-        ? `All ${String(count)} passengers are set free. Not one seat was empty.`
+        ? `All ${String(count)} guests are set free. Not one seat was empty.`
         : count === 1
-          ? 'Your passenger is set free.'
-          : `Your ${String(count)} passengers are set free.`,
+          ? 'The guest on board is set free.'
+          : `The ${String(count)} guests on board are set free.`,
   },
   /** What the way home was like, under its story. */
   down: { orbit: 'Orbit', push: 'Hardest push', touch: 'Speed at the end' },
   money: {
     before: 'Paid when they signed',
-    seats: 'Paid by your passengers',
-    refund: 'Given back to your passengers',
+    seats: 'Paid by the others on board',
+    refund: 'Given back to the others on board',
   },
   home: 'Back to the land',
   replay: 'Again, slowly',
