@@ -5,6 +5,7 @@ import {
   PADS,
   ROCKET_GOALS,
   ROCKET_JOBS,
+  SHARED_RIDE,
   WIDTHS,
 } from '../../../data/company/rockets.ts';
 import type { Width } from '../../../data/company/rockets.ts';
@@ -12,7 +13,16 @@ import type { RocketFlight } from '../../../sim/rocketAscent.ts';
 import { LEAST_LIFT } from '../../../sim/rocketAscent.ts';
 import { knows } from '../research.ts';
 import type { Company } from '../state.ts';
-import { canFlyFor, meansOf, rocketJobs, taskOf } from './agency.ts';
+import {
+  canFlyFor,
+  craftJob,
+  craftsToCarry,
+  jobDone,
+  meansOf,
+  rocketJobBoard,
+  rocketJobs,
+  taskOf,
+} from './agency.ts';
 import type { RocketTask } from './agency.ts';
 import { MOST_STAGES, checkRocket, engineRoom, measureRocket, needsOfRocket } from './design.ts';
 import type { RocketNumbers, RocketPlan, RocketProblem } from './design.ts';
@@ -565,6 +575,77 @@ export function drawingOf(
   const paid = offers.filter((key) => (ROCKET_JOBS[key]?.pay ?? 0) > 0);
   const job = paid.find((key) => !jobs[key]) ?? null;
   return { name: freshRocketName(names, used), plan, job };
+}
+
+/** The drawing for a flight that the player has just asked for, with a name that is still free. */
+export const drawingForJob = (
+  company: Company,
+  names: readonly string[],
+  job: string | null,
+): NonNullable<Hangar['draft']> => ({ ...drawingOf(company, names), job });
+
+/** What the next own rocket could be for. Few at a time, the most important one first. */
+export interface RocketOffers {
+  /** The one that everybody talks about: somebody waits for it, and it has never been done. */
+  readonly great: string | null;
+  /** The others, own satellites and strangers among them. */
+  readonly more: readonly string[];
+  /** All the rest, and whoever wants the same once more. */
+  readonly later: readonly string[];
+  /** What comes after that, with the technologies or the job that it waits for. */
+  readonly next: {
+    readonly job: string;
+    readonly missing: readonly string[];
+    readonly after: string | null;
+  } | null;
+}
+/** So many new clients at once. */
+const FEW = 3;
+export function rocketOffers(company: Company): RocketOffers {
+  const board = rocketJobBoard(company);
+  const open = board.filter(({ state }) => state === 'open');
+  // What tells a story comes before what only pays.
+  const first = open
+    .filter(({ key, again }) => !again && key !== SHARED_RIDE)
+    .toSorted((a, b) => Number(!ROCKET_JOBS[a.key]?.phase) - Number(!ROCKET_JOBS[b.key]?.phase))
+    .map(({ key }) => key);
+  const locked = board.find(({ state, again }) => state === 'locked' && !again);
+  // Whoever has not been in space yet does not have to know what the station needs.
+  const waits = Object.entries(ROCKET_JOBS).find(
+    ([key, { after }]) =>
+      board.length > 0 &&
+      !board.some((one) => one.key === key) &&
+      !jobDone(company, key) &&
+      key !== SHARED_RIDE &&
+      after.filter((one) => !jobDone(company, one)).length === 1 &&
+      after.every((one) => jobDone(company, one) || open.some(({ key: now }) => now === one)),
+  );
+  const next = locked
+    ? { job: locked.key, missing: locked.missing, after: null }
+    : waits
+      ? {
+          job: waits[0],
+          missing: [],
+          after: waits[1].after.find((one) => !jobDone(company, one)) ?? null,
+        }
+      : null;
+  const crafts =
+    knows(company, 'rocket-stages') && knows(company, 'rocket-engine')
+      ? craftsToCarry(company).map(({ id }) => craftJob(id))
+      : [];
+  return {
+    great: first[0] ?? null,
+    more: [
+      ...first.slice(1, FEW),
+      ...crafts,
+      ...open.flatMap(({ key }) => (key === SHARED_RIDE ? [key] : [])),
+    ],
+    later: [
+      ...first.slice(FEW),
+      ...open.flatMap(({ key, again }) => (again && key !== SHARED_RIDE ? [key] : [])),
+    ],
+    next,
+  };
 }
 
 export function freshRocketName(names: readonly string[], used: ReadonlySet<string>): string {

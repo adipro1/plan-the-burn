@@ -304,7 +304,7 @@ export function Seats({
         <output className="st-full">
           <b>{text.full.stamp}</b>
           <div>
-            <h2 className="title">{text.full.title}</h2>
+            <h2 className="title">{free.places === 0 ? text.full.places : text.full.title}</h2>
             <p>{text.full.about}</p>
           </div>
         </output>

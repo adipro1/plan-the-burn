@@ -1,0 +1,139 @@
+/* Flights for the own rocket: one great one with its picture, the others in a short list. */
+.rj {
+  margin-bottom: 28px;
+}
+.rj-great {
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--night-2);
+}
+.rj-great .job-picture {
+  transition: scale 0.5s var(--land);
+}
+.rj-great:hover .job-picture {
+  scale: 1.035;
+}
+.rj-great > div {
+  position: relative;
+  padding: 12px 14px 14px;
+  background: var(--night-2);
+}
+.rj-great h3 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 21px;
+  line-height: 1.2;
+}
+.rj-great h3 em {
+  color: var(--go);
+  font-size: 24px;
+  font-style: normal;
+  white-space: nowrap;
+}
+.rj-great h3 + p {
+  margin-top: 5px;
+  line-height: 1.4;
+}
+.rj-great footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+}
+.rj-great small {
+  color: var(--mist);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.rj-great small > * {
+  display: block;
+  font-weight: 600;
+}
+.rj-great footer > button {
+  flex: none;
+}
+.rj ul {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+}
+.rj-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 14px 8px 8px;
+  border-radius: 10px;
+  background: var(--night-2);
+  line-height: 1.3;
+  text-align: left;
+}
+.rj-row > :nth-child(2) {
+  flex: 1;
+  min-width: 0;
+}
+.rj-row b {
+  display: block;
+  font-weight: 650;
+}
+.rj-row small,
+.rj-row p {
+  color: var(--mist);
+  font-size: 13px;
+}
+.rj-row em {
+  color: var(--go);
+  font-size: 18px;
+  font-style: normal;
+  font-weight: 700;
+  text-align: right;
+}
+button.rj-row {
+  cursor: pointer;
+  transition: background-color 0.12s;
+}
+button.rj-row:hover {
+  background: var(--night-3);
+}
+.rj-again {
+  margin-top: 8px;
+  color: var(--sky);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.rj-again:hover {
+  text-decoration: underline;
+}
+.rj-next {
+  margin-top: 8px;
+  background: none;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.13);
+}
+.rj-next .job-picture {
+  opacity: 0.45;
+  filter: grayscale(0.7);
+}
+.rj-making {
+  margin-bottom: 8px;
+  padding: 0 14px 14px 0;
+  border-radius: 12px;
+  background: var(--night-2);
+}
+.rj-making:not(:has(.knocking)) {
+  padding: 0;
+}
+.rj-making .knocking {
+  margin: 4px 0 0 14px;
+}
+.rj-making .rj-row {
+  background: none;
+}
+.rj-busy {
+  margin-top: 10px;
+  color: var(--mist);
+  font-size: 14px;
+}

@@ -65,7 +65,8 @@ export function Orbit({
   const missing = good || !flight || early ? 0 : Math.max(1, -flight.margin);
   const share = !flight || early ? 0 : Math.max(0.02, 1 - missing / ORBIT_SPEED);
   const words = text.orbit;
-  const title = words.title(words.goals[goal] ?? '');
+  // Before there is a rocket, only what it will have to do counts.
+  const title = waits ? words.needs : words.title(words.goals[goal] ?? '');
   return (
     <section
       className="rk-climb rk-orbit land-sheet"
@@ -80,18 +81,18 @@ export function Orbit({
           data-state={waits ? 'dream' : good ? (dream ? 'dream' : 'space') : 'bad'}
           aria-live="polite"
         >
-          <Running value={Math.max(0, load)} say={kg} />
+          <Running value={waits ? Math.ceil(payload) : Math.max(0, load)} say={kg} />
         </p>
-        <dl>
-          <dt>{words.needs}</dt>
-          <dd>{kg(Math.ceil(payload))}</dd>
-          {!waits && (
-            <>
-              <dt>{free >= 0 ? words.free : words.short}</dt>
-              <dd data-state={free >= 0 ? 'good' : 'bad'}>{kg(Math.abs(free))}</dd>
-            </>
-          )}
-        </dl>
+        {waits ? (
+          <p className="rk-goes">{text.where[goal]}</p>
+        ) : (
+          <dl>
+            <dt>{words.needs}</dt>
+            <dd>{kg(Math.ceil(payload))}</dd>
+            <dt>{free >= 0 ? words.free : words.short}</dt>
+            <dd data-state={free >= 0 ? 'good' : 'bad'}>{kg(Math.abs(free))}</dd>
+          </dl>
+        )}
         {strangers && !waits && free >= SEATS.gap && (
           <p className="rk-strangers">{seatsText.hint(million(SEAT))}</p>
         )}

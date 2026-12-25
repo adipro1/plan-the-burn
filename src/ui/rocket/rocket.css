@@ -92,8 +92,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 10px;
   min-height: 52px;
-  padding: 6px 12px;
+  padding: 6px 12px 6px 6px;
   border-radius: 10px;
   background: var(--night-2);
   line-height: 1.25;
@@ -121,6 +122,26 @@
 .rk-purpose small {
   color: var(--mist);
   font-size: 13px;
+}
+.rk-purpose label > span {
+  flex: 1;
+  min-width: 0;
+}
+.rk-later {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px;
+  line-height: 1.25;
+}
+.rk-purpose .job-picture,
+.rk-later .job-picture {
+  width: 44px;
+  height: 44px;
+}
+.rk-later .job-picture {
+  opacity: 0.45;
+  filter: grayscale(0.7);
 }
 .rk-purpose em {
   margin-left: 8px;
@@ -878,6 +899,7 @@
   gap: 6px;
 }
 .rk-purpose[data-open] > div {
+  grid-auto-rows: max-content;
   max-height: min(330px, 46vh);
   overflow-y: auto;
   scrollbar-width: thin;
@@ -1104,4 +1126,9 @@
   align-content: start;
   text-align: center;
   white-space: normal;
+}
+
+.rk-goes {
+  color: var(--mist);
+  font-size: 14px;
 }

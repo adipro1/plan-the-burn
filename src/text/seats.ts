@@ -104,6 +104,8 @@ export const seatsText = {
   hint: (pay: string) => `Strangers pay about ${pay} for a seat.`,
   full: {
     title: 'Not a gap left',
+    /** Something could still go up, but there is no place for it. */
+    places: 'Every place is taken',
     stamp: 'Full',
     about: 'The people from the market want to know how you do it.',
   },

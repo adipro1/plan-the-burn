@@ -4,10 +4,12 @@ import { placeBuilding } from '../../game/company/land.ts';
 import { crewPrice, saveRocketDraft, taskOf } from '../../game/company/rocket/agency.ts';
 import { firingChoice } from '../../game/company/rocket/firing.ts';
 import { hangarOf } from '../../game/company/rocket/hangar.ts';
+import { drawingForJob } from '../../game/company/rocket/workshop.ts';
 import type { Company } from '../../game/company/state.ts';
 import { doIt, open } from '../../state/agencyStore.ts';
 import { fireOwn, launchOwn, rollOutOwn } from '../../state/ownFlight.ts';
 import { chapterTwoText as text } from '../../text/chapter-two.ts';
+import { rocketText } from '../../text/rocket.ts';
 import { climbed, million, pay } from '../format.ts';
 
 export const rocketName = (company: Company): string =>
@@ -81,8 +83,8 @@ export const buildPad = (): boolean => doIt(placeBuilding('pad', HEADLAND));
 
 /** Opens the drawing board, for a client if there is one. */
 export function toRocketWorkshop(company: Company, job: string | null): void {
-  const { draft } = hangarOf(company);
-  if (draft && draft.job !== job) doIt(saveRocketDraft({ ...draft, job }));
+  if (!hangarOf(company).rocket)
+    doIt(saveRocketDraft(drawingForJob(company, rocketText.names, job)));
   open('rocket');
 }
 
