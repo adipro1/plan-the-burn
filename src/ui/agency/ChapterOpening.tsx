@@ -1,19 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { beginRockets } from '../../game/company/rocket/agency.ts';
-import { chaptersOf } from '../../game/company/chapters.ts';
 import { LATER_LAUNCH_PRICE, LAUNCH_PRICE } from '../../game/company/flight.ts';
 import type { LandStage } from '../../render/land/LandStage.ts';
 import { doIt, open } from '../../state/agencyStore.ts';
 import { chapterTwoText } from '../../text/chapter-two.ts';
-import { journeyText } from '../../text/journey.ts';
 import { MainButton } from '../MainButton.tsx';
 import { price } from '../format.ts';
 import { useRest } from './carry.ts';
 import { play } from './effects.ts';
-import { JourneyCloth, JourneyPatch } from './JourneyPictures.tsx';
+import { Mug, Planks, Start } from './openings.tsx';
 import { Talk } from './Talk.tsx';
 import { WrenDrawing } from './WrenDrawing.tsx';
-import { useCompany } from './parts.tsx';
 import './opening.css';
 
 const text = chapterTwoText.opening;
@@ -69,7 +66,7 @@ export function ChapterOpening({ stage }: { stage: LandStage }) {
           </section>
         </>
       ) : (
-        <Start onBegin={begin} />
+        <Start number={2} line={text.line} button={text.begin} onBegin={begin} />
       )}
     </dialog>
   );
@@ -80,63 +77,13 @@ function begin(): void {
   open(null);
 }
 
-/** The name of the chapter, and the goals that nobody has reached yet. */
-function Start({ onBegin }: { onBegin: () => void }) {
-  const chapter = chaptersOf({ ...useCompany(), chapter: 2 })[1];
-  useEffect(() => {
-    const timer = setTimeout(() => play('confirm'), 350);
-    return () => clearTimeout(timer);
-  }, []);
-  if (!chapter) return null;
-  return (
-    <section className="opening-start">
-      <JourneyCloth />
-      <JourneyPatch name={chapter.key} className="opening-patch" />
-      <div className="land-sheet opening-title">
-        <p className="font-semibold text-sky">{journeyText.chapter(chapter.number)}</p>
-        <h1>{journeyText.names[chapter.key]}</h1>
-        <p className="mt-2 text-lg text-muted">{text.line}</p>
-        <ol>
-          {chapter.goals.map((goal) => (
-            <li key={goal}>
-              <JourneyPatch name={goal} sewn={0} />
-              <span>{journeyText.goals[goal]}</span>
-            </li>
-          ))}
-        </ol>
-        <MainButton onClick={onBegin}>{text.begin}</MainButton>
-      </div>
-    </section>
-  );
-}
-
-const PLANKS = [0, 148, 306, 452, 610, 760, 912];
-
 /** Toni's table from above. Everything on it is a flat piece, like on the patches. */
 function Table() {
   const { letter } = text;
   const lines = letter.lines(price(LATER_LAUNCH_PRICE), price(LAUNCH_PRICE));
   return (
     <svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-      <path d="M0 0h1600v900H0z" fill="#8a5a36" />
-      {PLANKS.map((y, i) => (
-        <g key={y} transform={`translate(0 ${String(y)})`}>
-          <path d="M0 0h1600v156H0z" fill={i % 2 ? '#94623c' : '#875733'} />
-          <path d="M0 0h1600v4H0z" fill="#5b3820" />
-          <g fill="none" stroke="#6f4526" strokeWidth="2.500" opacity=".55">
-            <path d={`M0 42c300-${String(14 + i * 2)} 520 18 900 0s480-12 700 6`} />
-            <path d={`M0 96c260 16 620-${String(20 - i)} 980 4s420 10 620-8`} />
-            <path d={`M${String(160 + i * 190)} 70c40-22 90-22 130 0-40 20-90 20-130 0z`} />
-          </g>
-        </g>
-      ))}
-      <path
-        d="M700 0h5v148h-5zM1180 306h5v146h-5zM380 452h5v158h-5zM940 760h5v140h-5z"
-        fill="#5b3820"
-      />
-      {/* The lamp hangs over the middle. */}
-      <ellipse cx="800" cy="380" rx="760" ry="470" fill="#ffd98a" opacity=".1" />
-      <ellipse cx="800" cy="380" rx="520" ry="330" fill="#ffd98a" opacity=".1" />
+      <Planks />
 
       {/* Rings of old coffee, a pencil, and what is left of the cake. */}
       <circle cx="1300" cy="700" r="62" fill="none" stroke="#5b3820" strokeWidth="6" opacity=".5" />
@@ -216,21 +163,6 @@ function Table() {
     </svg>
   );
 }
-
-/** Coffee, seen from above. From the second page on it makes room, and stands on its old ring. */
-const Mug = () => (
-  <>
-    <circle cx="12" cy="16" r="70" fill="#0b1526" opacity=".35" />
-    <path d="M58-16h40c16 0 16 32 0 32H58z" fill="none" stroke="#e8eef5" strokeWidth="13" />
-    <circle r="68" fill="#f4f7fb" />
-    <circle r="58" fill="#c3cfde" />
-    <circle r="54" fill="#4a2716" />
-    <path d="M-38-10c12-24 44-30 62-14-20-6-44 0-52 20-2 8-14 4-10-6z" fill="#7a4a2c" />
-    <g fill="none" stroke="#e9cfae" strokeWidth="3.500" strokeLinecap="round">
-      <path d="M8 18c10 4 20 0 24-8" />
-    </g>
-  </>
-);
 
 const Cake = () => (
   <g transform="translate(300 170)">

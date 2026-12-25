@@ -58,11 +58,14 @@ export function AlertCard({ notice, stage }: { notice: Notice; stage: LandStage 
     'test-done': 'craft',
     'deadline-missed': 'jobs',
     'tax-letter': 'money',
+    'astronaut-centre': 'astronauts',
+    'astronaut-hurt': 'astronauts',
+    'astronaut-tired': 'astronauts',
   } as const;
   const screen = look[notice.kind as keyof typeof look];
   return (
     <Card title={title}>
-      <p className="mt-2">{text}</p>
+      {text !== '' && <p className="mt-2">{text}</p>}
       <div className="mt-5 flex gap-3">
         {screen && (
           <MainButton

@@ -118,6 +118,10 @@ export function savingsForCentre(
   return { have: Math.max(0, Math.min(needed, company.money)), needed };
 }
 
+/** Whether one of the astronauts waits for an answer, so that no day passes until there is one. */
+export const asksNow = ({ astronauts: corps }: Company): boolean =>
+  !!corps && (corps.exam !== null || corps.tells !== null || corps.open !== null);
+
 /** Whether the next rocket should bring its first stage home, because none has come back yet. */
 export const wantsComeback = (company: Company): boolean =>
   canComeBack(company) &&

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { showTitle, useAgency } from '../../state/agencyStore.ts';
 import { type Look, useLand } from '../../state/landStore.ts';
 import { agencyText } from '../../text/agency.ts';
@@ -10,12 +10,14 @@ import { SideButton } from '../MainButton.tsx';
 import { SmoothPanel } from '../land/SmoothPanel.tsx';
 import { Heading, More, Sheet } from './parts.tsx';
 
+const Mortal = lazy(() => import('../astronauts/Mortal.tsx'));
 const LOOKS: readonly Look[] = ['auto', 'smooth', 'beautiful'];
 
 export function SettingsSheet() {
   const { hour: chosen, skyHour, look } = useLand();
   const hour = skyHour ?? chosen;
   const title = useAgency((s) => s.title);
+  const people = useAgency((s) => s.company?.astronauts !== undefined);
   const [credits, setCredits] = useState(false);
   return (
     <Sheet
@@ -58,6 +60,11 @@ export function SettingsSheet() {
             className="land-slider mt-1 w-full"
           />
           <p className="mt-1 text-sm text-muted">{land.help}</p>
+          {people && (
+            <Suspense>
+              <Mortal />
+            </Suspense>
+          )}
           <div className="mt-8 flex items-center gap-4">
             <SideButton onClick={() => showTitle('home')}>{text.title}</SideButton>
             <p className="text-muted">{text.saved}</p>

@@ -79,6 +79,8 @@ export const chapterThreeText = {
       about: 'The next flight makes the capsule safe enough for a person.',
     },
   },
+  /** Everything of the chapter has been done. */
+  done: 'There is a robot on the Moon, and it is yours. It would like some company.',
   savings: { text: 'A place to practise', about: 'Your crew trains on the stairs for now.' },
   centreKeep: (keep: string) => `Training centre, and ${keep} to live on`,
   ideas: {

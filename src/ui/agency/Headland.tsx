@@ -1,9 +1,11 @@
 import { BUILDINGS } from '../../data/company/buildings.ts';
 import { nextStep, savingsForPad } from '../../game/company/guide.ts';
 import { LEFT, savingsForWorks } from '../../game/company/way.ts';
+import { savingsForCentre } from '../../game/company/moonway.ts';
 import { open } from '../../state/agencyStore.ts';
 import { agencyText, buildingText } from '../../text/agency.ts';
 import { chapterTwoText } from '../../text/chapter-two.ts';
+import { chapterThreeText } from '../../text/chapter-three.ts';
 import { MainButton } from '../MainButton.tsx';
 import { million } from '../format.ts';
 import { buildPad } from './rocketSteps.ts';
@@ -76,6 +78,25 @@ export function WorksSavings() {
         </button>
       </p>
       <SavingsBar {...savings} saving={keep(words.saving, million(LEFT))} />
+    </div>
+  );
+}
+
+/** The training centre costs more than most people of the agency have ever seen at once. */
+export function CentreSavings() {
+  const savings = savingsForCentre(useCompany(), LEFT);
+  if (!savings || savings.have >= savings.needed) return null;
+  const { savings: words, centreKeep, steps } = chapterThreeText;
+  return (
+    <div className="mt-4 border-t border-line pt-3">
+      <p className="font-bold">{words.text}</p>
+      <p className="mb-2 text-sm text-muted">
+        {words.about}{' '}
+        <button type="button" className="text-sky underline" onClick={() => open('astronauts')}>
+          {steps.centre.button}
+        </button>
+      </p>
+      <SavingsBar {...savings} saving={centreKeep(million(LEFT))} />
     </div>
   );
 }

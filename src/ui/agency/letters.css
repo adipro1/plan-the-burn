@@ -1,0 +1,48 @@
+/* The heap of letters at the beginning of chapter 3. Only whole waves move, never single letters. */
+.post-wave {
+  animation: post-falls 0.5s var(--late) cubic-bezier(0.3, 0.7, 0.4, 1) backwards;
+}
+@keyframes post-falls {
+  from {
+    opacity: 0;
+    transform: translateY(-420px) rotate(-5deg);
+  }
+}
+.post-page,
+.post-best {
+  animation: post-lands 0.32s var(--late) cubic-bezier(0.3, 0.8, 0.4, 1) backwards;
+}
+@keyframes post-lands {
+  from {
+    opacity: 0;
+    transform: translateY(-60px) scale(1.12);
+  }
+}
+.opening .post-pages text {
+  fill: #26324a;
+  font-size: 30px;
+  font-style: italic;
+}
+.opening .post-pages .post-advert {
+  font-size: 34px;
+  font-style: normal;
+  font-weight: 800;
+}
+.post-nine {
+  display: none;
+}
+.post[data-page='1'] .post-nine,
+.post[data-page='2'] .post-nine {
+  display: block;
+}
+.post[data-page='1'] .post-pages,
+.post[data-page='2'] .post-pages {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .post-wave,
+  .post-page,
+  .post-best {
+    animation: none;
+  }
+}

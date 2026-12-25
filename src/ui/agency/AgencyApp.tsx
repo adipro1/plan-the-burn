@@ -9,8 +9,10 @@ import {
   nextStep,
   type Step,
 } from '../../game/company/guide.ts';
-import { hangarOf } from '../../game/company/rocket/hangar.ts';
+import { asksNow } from '../../game/company/moonway.ts';
+import { chapterOf, hangarOf } from '../../game/company/rocket/hangar.ts';
 import { chapterFlown, greatFlight } from '../../game/company/way.ts';
+import { chapterThreeText } from '../../text/chapter-three.ts';
 import { chapterTwoText } from '../../text/chapter-two.ts';
 import { restOf } from '../../game/company/contracts.ts';
 import { fixedCosts, moneyLasts, rescueOptions } from '../../game/company/money.ts';
@@ -84,7 +86,7 @@ import { MomentScene, MomentTold } from '../crew/MomentScene.tsx';
 import { useSound } from '../audio/useSound.ts';
 import { answerClicks, play } from './effects.ts';
 import { Face } from './Face.tsx';
-import { Savings, WorksSavings } from './Headland.tsx';
+import { CentreSavings, Savings, WorksSavings } from './Headland.tsx';
 import { Icon } from './Icon.tsx';
 import { Knocking } from './Knocking.tsx';
 import { NextChapter } from './NextChapter.tsx';
@@ -103,6 +105,12 @@ const RocketWorkshop = lazy(() => import('../rocket/RocketWorkshop.tsx'));
 const ChapterOpening = lazy(() =>
   import('./ChapterOpening.tsx').then((all) => ({ default: all.ChapterOpening })),
 );
+
+const LettersOpening = lazy(() =>
+  import('./LettersOpening.tsx').then((all) => ({ default: all.LettersOpening })),
+);
+const Astronauts = lazy(() => import('../astronauts/Screen.tsx'));
+const Loss = lazy(() => import('../astronauts/Loss.tsx'));
 
 export function AgencyApp() {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -157,6 +165,7 @@ export function AgencyApp() {
       s.result !== null ||
       s.own !== null ||
       s.screen === 'rocket' ||
+      s.screen === 'astronauts' ||
       s.screen === 'chapter',
   );
   const placing = useAgency((s) => s.placing);
@@ -407,11 +416,30 @@ function Land({
     }, 2500);
     return () => clearTimeout(timer);
   }, [wantsHall]);
+  const asked = useAstronauts(company, busy);
   const inWorkshop = alert ? null : workshopNow(state);
+  if (company.astronauts && company.astronauts.open !== null && !busy)
+    return (
+      <Suspense>
+        <Loss />
+      </Suspense>
+    );
+  if (screen === 'astronauts' && !busy && (!alert || asked))
+    return (
+      <Suspense fallback={<div className="rk-opening" />}>
+        <Astronauts />
+      </Suspense>
+    );
   if ((screen === 'rocket' && !alert && !busy) || screen === 'chapter')
     return (
       <Suspense>
-        {screen === 'rocket' ? <RocketWorkshop /> : <ChapterOpening stage={stage} />}
+        {screen === 'rocket' ? (
+          <RocketWorkshop />
+        ) : chapterOf(company) === 2 ? (
+          <LettersOpening stage={stage} />
+        ) : (
+          <ChapterOpening stage={stage} />
+        )}
       </Suspense>
     );
   if (inWorkshop) return <WorkshopScreen key={inWorkshop.kind} stage={stage} what={inWorkshop} />;
@@ -461,6 +489,25 @@ function Land({
         )}
     </>
   );
+}
+
+/**
+ * Loads what chapter 3 says as soon as it has begun, and brings the player to whoever waits for an
+ * answer: somebody at the door, or a test that is not over. Gives back whether somebody does.
+ */
+function useAstronauts(company: Company, busy: boolean): boolean {
+  const begun = chapterOf(company) > 2;
+  const [, setReady] = useState(false);
+  useEffect(() => {
+    // Whatever was said before the words were there is said again with them.
+    if (begun) import('../astronauts/words.ts').then(() => setReady(true)).catch(console.error);
+  }, [begun]);
+  const asked = asksNow(company);
+  const elsewhere = useAgency((s) => s.screen !== 'astronauts');
+  useEffect(() => {
+    if (asked && elsewhere && !busy) open('astronauts');
+  }, [asked, elsewhere, busy]);
+  return asked;
 }
 
 const chapterEnds = (state: ReturnType<typeof useAgency.getState>): boolean =>
@@ -516,6 +563,7 @@ function Screens({ screen, stage }: { screen: Screen; stage: LandStage }) {
       return <SettingsSheet />;
     // These fill the whole window and have been shown instead of the land.
     case 'rocket':
+    case 'astronauts':
     case 'chapter':
       return null;
   }
@@ -684,6 +732,10 @@ const NEWS: readonly string[] = [
   'team-tired',
   'satellite-retired',
   'tax-none',
+  'astronaut-back',
+  'astronaut-letter',
+  'astronaut-friends',
+  'astronaut-quarrel',
 ];
 
 /** The one thing to do next, or what everybody is waiting for. */
@@ -756,8 +808,11 @@ function Next({ company, stage }: { company: Company; stage: LandStage }) {
       {beside && <Beside step={beside} />}
       <Knocking company={company} />
       <WorksSavings />
+      <CentreSavings />
       {chapterFlown(company) && lastRocket > company.day - 40 && (
-        <p className="mt-3 text-muted">{chapterTwoText.done}</p>
+        <p className="mt-3 text-muted">
+          {chapterOf(company) > 2 ? chapterThreeText.done : chapterTwoText.done}
+        </p>
       )}
       {idle && <p className="mt-3 text-danger">{shortText.idle(million(fixedCosts(company)))}</p>}
       {!idle && lasts !== null && <Short company={company} days={lasts} />}

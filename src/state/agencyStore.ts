@@ -18,6 +18,7 @@ import {
 } from '../game/company/skips.ts';
 import { isIdle, isWaiting, lessonOf } from '../game/company/guide.ts';
 import { type FlightStep, stepOf, unreadReport } from '../game/company/rocket/agency.ts';
+import { asksNow } from '../game/company/moonway.ts';
 import type { BuiltRocket, RocketReport } from '../game/company/rocket/hangar.ts';
 import type {
   BuildingKind,
@@ -411,6 +412,8 @@ const QUIET = [
   'test-done',
   'moment',
   'moment-end',
+  // Whoever wants to say something is at the door already.
+  'astronaut-secret',
 ];
 const isAlert = ({ stop, kind, values }: Notice) =>
   stop &&
@@ -584,6 +587,7 @@ export function isRunning(state: AgencyState): boolean {
     state.placing === null &&
     !state.advert &&
     !state.company.crew?.moment &&
+    !asksNow(state.company) &&
     // How a quarrel ended can be told after a skip.
     (!state.company.crew?.told || state.skipTo !== null) &&
     state.launchDay === null &&

@@ -1,3 +1,4 @@
+import { chapterOf } from '../../game/company/rocket/hangar.ts';
 import { useEffect, useMemo } from 'react';
 import { HEADLAND } from '../../data/company/buildings.ts';
 import { ROCKET_WORK } from '../../data/company/rockets.ts';
@@ -61,4 +62,4 @@ export function useOwn(stage: LandStage | null, company: Company | null, loaded:
 
 /** Whether the headland can be clicked: from chapter 2 on, or when something stands there. */
 export const seesHeadland = (company: Company): boolean =>
-  company.chapter === 2 || company.buildings.some(({ plot }) => plot === HEADLAND);
+  chapterOf(company) >= 2 || company.buildings.some(({ plot }) => plot === HEADLAND);
