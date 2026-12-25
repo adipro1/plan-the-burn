@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CREW_JOBS } from '../../data/company/capsules.ts';
+import { CREW_JOBS, type Warning } from '../../data/company/capsules.ts';
 import type { Situation } from '../../data/company/astronauts.ts';
 import { type Astronaut, flightsStopped, isReady } from '../../game/company/astronauts/crew.ts';
 import {
@@ -45,10 +45,19 @@ export interface CapsuleCrewProps {
   /** These go, and the player has heard every warning. */
   readonly onGo: (people: readonly string[]) => void;
   readonly onBack: () => void;
+  /** What can still be done about a warning, if anything can. */
+  readonly fixes?: (warning: Warning) => { readonly name: string; readonly go: () => void } | null;
 }
 
 /** Who flies: their faces, why each of them wants to go, and how they really are. */
-export default function CapsuleCrew({ job, design, onChosen, onGo, onBack }: CapsuleCrewProps) {
+export default function CapsuleCrew({
+  job,
+  design,
+  onChosen,
+  onGo,
+  onBack,
+  fixes,
+}: CapsuleCrewProps) {
   const company = useCompany();
   const { days, seats } = CREW_JOBS[job] ?? { days: 1, seats: 1 as const };
   const crew = company.astronauts?.crew ?? [];
@@ -97,11 +106,19 @@ export default function CapsuleCrew({ job, design, onChosen, onGo, onBack }: Cap
           </div>
         </header>
         <ul>
-          {warnings.map((key, i) => (
-            <li key={key} style={{ animationDelay: `${String(0.15 + i * 0.35)}s` }}>
-              {crewText.warnings[key]}
-            </li>
-          ))}
+          {warnings.map((key, i) => {
+            const fix = fixes?.(key);
+            return (
+              <li key={key} style={{ animationDelay: `${String(0.15 + i * 0.35)}s` }}>
+                {crewText.warnings[key]}
+                {fix && (
+                  <button type="button" className="rk-quiet" onClick={fix.go}>
+                    {fix.name}
+                  </button>
+                )}
+              </li>
+            );
+          })}
         </ul>
         <footer>
           <SideButton onClick={() => onGo(chosen)}>{text.still}</SideButton>

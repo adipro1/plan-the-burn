@@ -979,6 +979,37 @@
   border-radius: 10px;
   background: rgb(5 12 24 / 0.45);
 }
+.own-people {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px;
+  margin-top: 14px;
+}
+.own-people li {
+  display: grid;
+  width: 112px;
+  justify-items: center;
+  gap: 2px;
+  line-height: 1.25;
+  text-align: center;
+}
+.own-people svg {
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  background: var(--night-3);
+}
+.own-people small {
+  color: var(--mist);
+  font-size: 13px;
+}
+.own-people li[data-fate='proud'] small {
+  color: var(--go);
+}
+.own-people li[data-fate='lost'] svg {
+  filter: grayscale(1) brightness(0.8);
+}
 .own-learned {
   margin-top: 6px;
   font-weight: 650;

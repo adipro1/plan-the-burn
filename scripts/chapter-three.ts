@@ -1,8 +1,8 @@
 /**
  * npm run chapter-three: automatic players go on from the end of chapter 2. They choose three people
  * out of the letters, build the training centre, teach a rocket to land, and send a robot to the
- * Moon. The flights with people are left out as long as they are not in the game.
- * It shows whether anybody gets stuck, how long each part takes, and whether money stays a question.
+ * Moon. Somebody of theirs flies, too: a careful player listens to every warning, a reckless one to
+ * none. It shows whether anybody gets stuck, how long each part takes, and whether money stays a question.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -18,7 +18,13 @@ import {
   stopTalking,
   take,
 } from '../src/game/company/astronauts/choose.ts';
-import { buildCentre, centreOf, findCause, isReady } from '../src/game/company/astronauts/crew.ts';
+import {
+  buildCentre,
+  centreOf,
+  findCause,
+  flightsStopped,
+  isReady,
+} from '../src/game/company/astronauts/crew.ts';
 import {
   answerExam,
   answerSecret,
@@ -29,8 +35,17 @@ import {
 } from '../src/game/company/astronauts/train.ts';
 import { chaptersOf } from '../src/game/company/chapters.ts';
 import { takeRescue } from '../src/game/company/money.ts';
-import { COMEBACK_JOB, beginMoon, moonStep, wantsComeback } from '../src/game/company/moonway.ts';
+import {
+  COMEBACK_JOB,
+  FIRST_HUMAN,
+  WEEK_ABOVE,
+  beginMoon,
+  crewIsFit,
+  moonStep,
+  wantsComeback,
+} from '../src/game/company/moonway.ts';
 import { rankedRescues } from '../src/game/company/rescue.ts';
+import { nextStep } from '../src/game/company/guide.ts';
 import { canStart, isRunning, startResearch } from '../src/game/company/research.ts';
 import {
   buyPlace,
@@ -43,6 +58,7 @@ import type { StageUse } from '../src/game/company/rocket/again.ts';
 import {
   answerPhase,
   billOf,
+  boardCrew,
   buildRocket,
   fireEngines,
   jobDone,
@@ -51,8 +67,16 @@ import {
   readReport,
   rocketJobs,
   rollOut,
+  seatsToFill,
   taskOf,
 } from '../src/game/company/rocket/agency.ts';
+import {
+  FIRST_CAPSULE,
+  capsuleOf,
+  saveCapsule,
+  tryEscape,
+} from '../src/game/company/rocket/capsule.ts';
+import { CREW_JOBS } from '../src/data/company/capsules.ts';
 import { comebackChoices } from '../src/game/company/rocket/comeback.ts';
 import type { RocketPlan } from '../src/game/company/rocket/design.ts';
 import { hangarOf } from '../src/game/company/rocket/hangar.ts';
@@ -66,6 +90,9 @@ import { PLAYERS, answerOf, playSlice, range, rocketFor, wantsFiring } from './c
 /** Whoever is not on the Moon after four years is stuck. */
 const LONGEST = 1440;
 const large = SAMPLES.find(({ key }) => key === 'large')?.plan as RocketPlan;
+
+const onPad = (now: Company, job: string) =>
+  hangarOf(now).rocket?.stage === 'pad' && hangarOf(now).rocket?.job === job;
 
 /** Moments that are worth a look in the real game. With SAVES=folder in front, each is written down. */
 const WALK: Readonly<Record<string, (company: Company) => boolean>> = {
@@ -85,6 +112,15 @@ const WALK: Readonly<Record<string, (company: Company) => boolean>> = {
   '32-moon-on-pad': (now) =>
     hangarOf(now).rocket?.stage === 'pad' && hangarOf(now).rocket?.job === 'moon-robot',
   '33-moon': (now) => openPhase(now)?.phase?.kind === 'moon',
+  '40-dummy-on-pad': (now) => onPad(now, 'dummy-first'),
+  '41-dummy-above': (now) => openPhase(now)?.job === 'dummy-first',
+  '42-escape-test': (now) => moonStep(now, 0)?.kind === 'escape',
+  '43-human-to-build': (now) =>
+    !hangarOf(now).rocket && nextStep(now).kind === 'rocket' && chosenJobs(now)[0] === FIRST_HUMAN,
+  '44-human-on-pad': (now) => onPad(now, FIRST_HUMAN),
+  '45-human-above': (now) => openPhase(now)?.job === FIRST_HUMAN,
+  '46-human-home': (now) => jobDone(now, FIRST_HUMAN) && !openPhase(now),
+  '47-week-on-pad': (now) => onPad(now, WEEK_ABOVE),
   '34-moon-done': (now) => jobDone(now, 'moon-robot') && !openPhase(now),
 };
 const saves = process.env['SAVES'];
@@ -112,9 +148,27 @@ interface Slice {
   readonly again: number;
   readonly satellites: number;
   readonly longest: number;
+  /** People who flew, who were hurt, and who did not come back, with what had been said before. */
+  readonly flew: number;
+  readonly hurt: number;
+  readonly dead: readonly string[];
   readonly stuckAt: string | null;
 }
-const STEPS = ['crew', 'centre', 'test', 'legs', 'place', 'try', 'lands', 'again', 'ideas', 'moon'];
+const STEPS = [
+  'crew',
+  'centre',
+  'test',
+  'dummy',
+  'human',
+  'week',
+  'legs',
+  'place',
+  'try',
+  'lands',
+  'again',
+  'ideas',
+  'moon',
+];
 
 /** What a rocket keeps for the way back is a long search, and the same question comes every day. */
 const fits = new Map<string, RocketPlan>();
@@ -171,6 +225,8 @@ export function playMoon(name: string, difficulty: Difficulty, seed: number): Sl
     if (is) done[key] ??= now.day - start;
   };
   let lowest = now.money;
+  let [flew, hurt] = [0, 0];
+  const dead: string[] = [];
   let [rescues, rockets, lost, backs, stood, again] = [0, 0, 0, 0, 0, 0];
   const keep = { careful: 2.5, curious: 1.5, reckless: 0.5 }[name] ?? 2;
 
@@ -222,7 +278,12 @@ export function playMoon(name: string, difficulty: Difficulty, seed: number): Sl
       name === 'careful'
         ? [...chosenJobs(now)]
         : [
+            ...(jobDone(now, FIRST_HUMAN) && name === 'reckless' ? [WEEK_ABOVE] : []),
+            FIRST_HUMAN,
+            'dummy-first',
             'moon-robot',
+            'dummy-three',
+            WEEK_ABOVE,
             COMEBACK_JOB,
             'far-watcher',
             'the-eye',
@@ -230,14 +291,16 @@ export function playMoon(name: string, difficulty: Difficulty, seed: number): Sl
             'there-and-back',
             'sweeping',
           ].filter(
-            (job) => rocketJobs(now).includes(job) && !(job === 'moon-robot' && jobDone(now, job)),
+            (job) =>
+              rocketJobs(now).includes(job) &&
+              !((job === 'moon-robot' || job in CREW_JOBS) && jobDone(now, job)),
           );
     if (failed && !failed.success && failed.job !== null && rocketJobs(now).includes(failed.job))
       jobs.unshift(failed.job);
     // Whoever has a black stage in the hall flies it where it fits.
     if ((hangarOf(now).stages?.length ?? 0) > 0) jobs.push(COMEBACK_JOB);
     for (const job of jobs) {
-      if (!rocketJobs(now).includes(job)) continue;
+      if (!rocketJobs(now).includes(job) || !crewIsFit(now, job)) continue;
       const wants = canComeBack(now) && placesIn(now).length > 0 && job === COMEBACK_JOB;
       const back = wants ? returning(now, large, job) : null;
       const plan = back ?? rocketFor(now, job, name === 'reckless');
@@ -264,7 +327,26 @@ export function playMoon(name: string, difficulty: Difficulty, seed: number): Sl
     }
   };
 
-  while (!jobDone(now, 'moon-robot') && now.day < start + LONGEST) {
+  /** Who sits in it, or false if nobody can today. */
+  const board = (): boolean => {
+    const seats = seatsToFill(now);
+    if (seats === 0) return true;
+    if (flightsStopped(now)) return false;
+    const fit = (now.astronauts?.crew ?? []).filter(
+      (one) => isReady(one) && (name === 'reckless' || one.tired <= 0.6),
+    );
+    const people = fit.toSorted((a, b) => b.skills.nerve - a.skills.nerve).slice(0, seats);
+    return attempt(boardCrew(people.map(({ person }) => person)));
+  };
+  // Whoever thinks that nothing will happen leaves out what is heavy.
+  if (name === 'reckless')
+    attempt(saveCapsule({ ...FIRST_CAPSULE, escape: false, spare: false, shield: 20 }));
+
+  const over = () => jobDone(now, 'moon-robot') && jobDone(now, FIRST_HUMAN);
+  /** The week of three is no part of the way. Whoever wants it gets another year. */
+  let ends = Infinity;
+  while (!jobDone(now, WEEK_ABOVE) && now.day < Math.min(ends, start + LONGEST)) {
+    if (over()) ends = Math.min(ends, now.day + 360);
     if (now.rescue) {
       rescues += 1;
       const [option] = rankedRescues(now).best;
@@ -273,6 +355,10 @@ export function playMoon(name: string, difficulty: Difficulty, seed: number): Sl
     }
     crewWork();
     const step = moonStep(now, keep);
+    if (step?.kind === 'escape' && name !== 'reckless') attempt(tryEscape(step.job));
+    // The dummy has shown what was wrong with the one for three.
+    if (name !== 'reckless' && jobDone(now, 'dummy-three') && !capsuleOf(now).escape.includes(3))
+      attempt(tryEscape(WEEK_ABOVE));
     if (step?.kind === 'place')
       attempt(buyPlace(name === 'curious' && now.money > 9 ? 'ship' : 'field'));
     // Somebody who earns enough buys the other place, too.
@@ -294,7 +380,8 @@ export function playMoon(name: string, difficulty: Difficulty, seed: number): Sl
     buildNext();
     if (wantsFiring(now, player.fires)) attempt(fireEngines('normal'));
     attempt(rollOut());
-    if (attempt(launchRocket())) {
+    const rocket = hangarOf(now).rocket;
+    if (rocket?.stage === 'pad' && board() && attempt(launchRocket())) {
       rockets += 1;
       for (let i = 0; openPhase(now) && i < 40; i++) {
         const open = openPhase(now);
@@ -318,6 +405,13 @@ export function playMoon(name: string, difficulty: Difficulty, seed: number): Sl
       }
       const flown = hangarOf(now).reports.at(-1);
       if (!flown?.success) lost += 1;
+      if (flown?.phase?.kind === 'crew')
+        for (const { fate } of flown.phase.end?.people ?? []) {
+          flew += 1;
+          if (fate === 'hurt' || fate === 'retired') hurt += 1;
+          if (fate === 'lost')
+            dead.push(`${flown.phase.end?.story ?? ''}:${flown.phase.plan.warned.join('+')}`);
+        }
       if (flown?.back) {
         backs += 1;
         if (flown.back.end?.outcome !== 'lost') stood += 1;
@@ -334,6 +428,9 @@ export function playMoon(name: string, difficulty: Difficulty, seed: number): Sl
     mark('again', again > 0);
     mark('ideas', rocketJobs(now).includes('moon-robot'));
     mark('moon', jobDone(now, 'moon-robot'));
+    mark('dummy', jobDone(now, 'dummy-first'));
+    mark('human', jobDone(now, FIRST_HUMAN));
+    mark('week', jobDone(now, WEEK_ABOVE));
     lowest = Math.min(lowest, now.money);
     now = play(now, now.day + 5);
     keepSave(now);
@@ -352,6 +449,9 @@ export function playMoon(name: string, difficulty: Difficulty, seed: number): Sl
     again,
     satellites: now.reports.length - flights,
     longest,
+    flew,
+    hurt,
+    dead,
     stuckAt: goals.find((goal) => !goal.done && !goal.later)?.key ?? null,
   };
 }
@@ -391,6 +491,9 @@ function report(games: number, only?: string, at?: string): void {
         'longest',
         'rescues',
         'stuck',
+        'flew',
+        'hurt',
+        'dead',
       ]);
       show([
         '',
@@ -406,7 +509,14 @@ function report(games: number, only?: string, at?: string): void {
         of((s) => s.longest),
         String(all.reduce((sum, { rescues }) => sum + rescues, 0)),
         all.flatMap(({ stuckAt }) => stuckAt ?? []).join(' ') || '0',
+        ...[
+          all.reduce((sum, { flew }) => sum + flew, 0),
+          all.reduce((sum, { hurt }) => sum + hurt, 0),
+          all.reduce((sum, { dead }) => sum + dead.length, 0),
+        ].map(String),
       ]);
+      const warned = new Set(all.flatMap(({ dead }) => dead));
+      if (warned.size > 0) console.log('  lost after:', [...warned].join(', '));
     }
 }
 

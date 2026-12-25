@@ -442,6 +442,15 @@
   font-size: 17px;
   animation: ws-in 0.4s backwards;
 }
+.crew-warns li > button {
+  display: block;
+  margin-top: 6px;
+}
+.crew-stopped {
+  max-width: 560px;
+  padding: 10px 16px;
+  text-align: center;
+}
 .crew-warns > footer {
   justify-content: flex-end;
 }

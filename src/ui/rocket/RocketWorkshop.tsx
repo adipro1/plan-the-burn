@@ -1,4 +1,14 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { CREW_JOBS } from '../../data/company/capsules.ts';
+import {
+  Suspense,
+  lazy,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { ABOVE_STATIONS, ROCKET_GOALS, SPACE } from '../../data/company/rockets.ts';
 import {
   billOf,
@@ -8,6 +18,7 @@ import {
   saveRocketDraft,
   taskOf,
 } from '../../game/company/rocket/agency.ts';
+import type { Company } from '../../game/company/state.ts';
 import type { RocketPlan } from '../../game/company/rocket/design.ts';
 import { hangarOf } from '../../game/company/rocket/hangar.ts';
 import { sellingRocket } from '../../game/company/rocket/seats.ts';
@@ -54,6 +65,8 @@ import { openHall } from './openHall.ts';
 import { useChance, useRocketLook } from './useRocketLook.ts';
 import './rocket.css';
 
+const CapsulePlace = lazy(() => import('./CapsulePlace.tsx'));
+
 const nothing = () => undefined;
 
 /** The rocket as the hall shows it, with a load under its shell. */
@@ -73,8 +86,15 @@ export function RocketWorkshop() {
   return <Door key={round} onRetry={() => setRound(round + 1)} />;
 }
 
+/** The capsule of a job with people that nobody has built yet. It is what the player comes for. */
+const newCapsule = (company: Company): boolean => {
+  const { job } = drawingOf(company, text.names);
+  return !company.capsule && !hangarOf(company).rocket && job !== null && job in CREW_JOBS;
+};
+
 function Door({ onRetry }: { onRetry: () => void }) {
   const company = useCompany();
+  const [capsule, setCapsule] = useState(() => newCapsule(company));
   const [state, setState] = useState<Awaited<ReturnType<typeof openHall>> | null>(null);
   const [failed, setFailed] = useState(false);
   // Only the agency that opens the door decides what is prepared.
@@ -102,9 +122,18 @@ function Door({ onRetry }: { onRetry: () => void }) {
     return () => LandStage.now?.rest(false);
   }, [waiting]);
   const [drawing, setDrawing] = useState(() => sellingRocket(company) === null);
+  if (state && capsule) {
+    const { job, plan } = drawingOf(company, text.names);
+    if (job !== null)
+      return (
+        <Suspense fallback={<div className="rk-opening" />}>
+          <CapsulePlace job={job} plan={plan} onDone={() => setCapsule(false)} />
+        </Suspense>
+      );
+  }
   if (state)
     return drawing || !sellingRocket(company) ? (
-      <Table {...state} onSell={() => setDrawing(false)} />
+      <Table {...state} onSell={() => setDrawing(false)} onCapsule={() => setCapsule(true)} />
     ) : (
       <Seats {...state} onBoard={() => setDrawing(true)} />
     );
@@ -139,11 +168,14 @@ function Table({
   stage,
   hall,
   onSell,
+  onCapsule,
 }: {
   stage: LandStage;
   hall: RocketHall;
   /** To the strangers who want a seat on the rocket in the hall. */
   onSell: () => void;
+  /** To the capsule for people that this rocket carries. */
+  onCapsule: () => void;
 }) {
   const company = useCompany();
   const why = useAgency((s) => s.why);
@@ -202,6 +234,7 @@ function Table({
     if (round !== orbit) setPart(null);
     setPapers(round && !madeForOrbit(ready));
   };
+  const forPeople = job !== null && job in CREW_JOBS && !hangar.rocket;
   // The drawing board keeps everything, also when the player just leaves.
   const fresh = useRef(true);
   const latest = useRef(drawing);
@@ -443,6 +476,18 @@ function Table({
               setDrawing((old) => ({ ...old, plan: next }));
             }}
           />
+        )}
+        {forPeople && !papers && (
+          <button
+            type="button"
+            className="rk-quiet"
+            onClick={() => {
+              doIt(saveRocketDraft(drawing));
+              onCapsule();
+            }}
+          >
+            {text.capsule}
+          </button>
         )}
         {busy && sellingRocket(company) && !papers && (
           <button type="button" className="rk-quiet" onClick={onSell}>

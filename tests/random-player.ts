@@ -24,6 +24,7 @@ import {
   withPart,
   withSupplier,
 } from '../src/game/company/draft.ts';
+import { tryEscape } from '../src/game/company/rocket/capsule.ts';
 import { act } from '../src/game/company/engine.ts';
 import type { Change } from '../src/game/company/engine.ts';
 import { buyExtra } from '../src/game/company/extras.ts';
@@ -227,6 +228,8 @@ function whatTheGameSays(company: Company, dice: () => number): Change | null {
       return fireEngines('normal');
     case 'roll-out':
       return rollOut();
+    case 'escape':
+      return tryEscape(step.job);
     case 'launch':
       return launchRocket();
     case 'wait':

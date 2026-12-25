@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { CAPSULE, CREW_JOBS, ESCAPE_TEST, HULLS, type Seats } from '../../data/company/capsules.ts';
 import {
   type CapsuleDesign,
+  capsuleFor,
   capsuleMass,
   capsuleOf,
   capsuleWeights,
@@ -84,10 +85,9 @@ function Bench({
   const why = useAgency((s) => s.why);
   const state = capsuleOf(company);
   const needs = CREW_JOBS[job ?? ''];
-  const [design, setDesign] = useState<CapsuleDesign>(() => ({
-    ...state.design,
-    ...(needs && { seats: needs.seats, air: Math.max(state.design.air, needs.days) }),
-  }));
+  const [design, setDesign] = useState<CapsuleDesign>(
+    () => capsuleFor(company, job ?? null) ?? state.design,
+  );
   const [inside, setInside] = useState(false);
   const days = needs?.days ?? 1;
   const weights = useMemo(() => capsuleWeights(design), [design]);
@@ -312,7 +312,12 @@ function Bench({
             <p>{says}</p>
           </div>
           {tests && (
-            <SideButton onClick={onTry}>
+            <SideButton
+              onClick={() => {
+                doIt(saveCapsule(design));
+                onTry();
+              }}
+            >
               {`${text.trying.title}, ${price(ESCAPE_TEST.cost)}`}
             </SideButton>
           )}

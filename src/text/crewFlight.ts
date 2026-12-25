@@ -193,6 +193,8 @@ const choosing = {
   still: 'Fly anyway',
   back: 'Go back',
   go: 'Good morning',
+  /** What still helps, beside the warning that it helps against. */
+  fix: { capsule: 'Change it', dummy: `${DUMMY} first`, test: 'Try it first' },
   takes: 'Takes along',
   practised: (things: string) => `Has practised ${things}`,
   never: 'Has never practised an emergency',
@@ -329,6 +331,11 @@ export const crewText = {
   story,
   dummy,
   fates,
+  /** What the flight has shown. It is mended before the next one. */
+  found: {
+    shield: 'A block of the shield was loose. The new ones are glued twice.',
+    parachute: 'The parachute stayed tied up. It is packed another way now.',
+  },
   /** On the wall of the capsule, where somebody of the workshop has stuck it. */
   note: ['Breathe.', 'Then look', 'outside.'],
   seconds: (s: number) => `${String(s)} s`,

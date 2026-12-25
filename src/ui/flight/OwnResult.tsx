@@ -5,6 +5,7 @@ import { flightOfReport } from '../../game/company/rocket/agency.ts';
 import { learnedInFlight } from '../../game/company/rocket/faults.ts';
 import { LOST, hangarOf, type RocketReport } from '../../game/company/rocket/hangar.ts';
 import type { ComebackEnd } from '../../game/company/rocket/comeback.ts';
+import type { CrewEnd } from '../../game/company/rocket/crewFlight.ts';
 import type { HomeEnd } from '../../game/company/rocket/home.ts';
 import { goalOf } from '../../game/company/rocket/design.ts';
 import { adviceFor } from '../../game/company/rocket/preview.ts';
@@ -14,6 +15,8 @@ import { ownFilm } from '../../render/land/own/schedule.ts';
 import { EARTH } from '../../data/bodies.ts';
 import { closeOwnResult } from '../../state/ownFlight.ts';
 import { useAgency } from '../../state/agencyStore.ts';
+import { firstName } from '../../text/astronauts.ts';
+import { crewText } from '../../text/crewFlight.ts';
 import { rocketText } from '../../text/rocket.ts';
 import { homeText } from '../../text/home.ts';
 import { moonEndText, moonTitle } from '../../text/moon.ts';
@@ -22,6 +25,9 @@ import { endText, endTitle } from '../../text/meet.ts';
 import { ownFlightText as text } from '../../text/own-flight.ts';
 import { play } from '../agency/effects.ts';
 import { climbed, climbedOf, duration, kg, million } from '../format.ts';
+import { Portrait } from '../astronauts/looks.tsx';
+import { DummyFace } from './DummyFace.tsx';
+import { forgetCrew } from './crewScene.ts';
 import { FreshPatches } from './FreshPatches.tsx';
 import { FiringResult } from './OwnFiring.tsx';
 import { enlarged } from '../land/scale.ts';
@@ -42,6 +48,8 @@ type Told = RocketReport & {
 function storyOf(phase: RocketReport['phase']): readonly [string, string] | null {
   if (!phase?.end) return null;
   if (phase.kind === 'home') return homeText.story[phase.end.story];
+  if (phase.kind === 'crew')
+    return (phase.plan.crew.length > 0 ? crewText.story : crewText.dummy)[phase.end.story];
   if (phase.kind === 'moon') return [moonTitle(phase.end), moonEndText(phase.end)];
   const { plan, end } = phase;
   return [endTitle(plan.kind, plan.leg, end), endText(plan.kind, end)];
@@ -166,6 +174,62 @@ function CameDown({ orbit, end }: { orbit: Orbit; end: HomeEnd }) {
   );
 }
 
+const FACES = {
+  proud: 'happy',
+  fine: 'happy',
+  scared: 'worried',
+  hurt: 'worried',
+  retired: 'calm',
+  lost: 'calm',
+} as const;
+
+/** Whoever was on board, and how they are. */
+function OnBoard({ end: { people, push, touchdown, found } }: { end: CrewEnd }) {
+  // Nobody reads numbers beside somebody who did not come back.
+  const quiet = people.some(({ fate }) => fate === 'lost');
+  const { down } = text;
+  return (
+    <>
+      <ul className="own-people">
+        {people.map(({ person, fate }) => (
+          <li key={person} data-fate={fate}>
+            <Portrait person={person} mood={FACES[fate]} suited={fate === 'proud'} />
+            <b>{firstName(person)}</b>
+            <small>{crewText.fates[fate]}</small>
+          </li>
+        ))}
+        {people.length === 0 && (
+          <li>
+            <DummyFace />
+            <b>{homeText.name}</b>
+          </li>
+        )}
+      </ul>
+      {!quiet && (
+        <dl className="own-rows own-down">
+          {push > 0.5 && (
+            <div>
+              <dt>{down.push}</dt>
+              <dd>{homeText.g(push)}</dd>
+            </div>
+          )}
+          {touchdown > 0 && (
+            <div>
+              <dt>{down.touch}</dt>
+              <dd>{homeText.line.speed(touchdown)}</dd>
+            </div>
+          )}
+        </dl>
+      )}
+      {found.map((what) => (
+        <p key={what} className="own-learned">
+          {crewText.found[what]}
+        </p>
+      ))}
+    </>
+  );
+}
+
 /** The first stage, which came back or tried to. */
 function CameBack({ end: { story, cause, outcome } }: { end: ComebackEnd }) {
   const [title, words] = comebackText.story[story];
@@ -247,7 +311,14 @@ export function OwnResult({ report, stage }: { report: RocketReport; stage: Land
   const over = phase !== undefined;
   const fell = phase?.kind === 'home' ? phase.end : null;
   const moon = phase?.kind === 'moon' && phase.end !== null && STANDS.has(phase.end.story);
-  const cause = over || (good && report.failures.length === 0) ? null : causeOf(report, flight);
+  const crew = phase?.kind === 'crew' ? phase.end : null;
+  /** Somebody did not come back. Then this card is quiet. */
+  const lost = crew?.people.some(({ fate }) => fate === 'lost') ?? false;
+  const broke = phase?.kind === 'crew' && phase.plan.lift.how !== 'orbit';
+  const cause =
+    lost || (over && !broke) || (!broke && good && report.failures.length === 0)
+      ? null
+      : causeOf(report, flight);
   const { highest, pay, end } = report;
   const company = useAgency((s) => s.company);
   const hangar = company && hangarOf(company);
@@ -274,14 +345,27 @@ export function OwnResult({ report, stage }: { report: RocketReport; stage: Land
     const timer = setTimeout(() => play('coin'), 900);
     return () => clearTimeout(timer);
   }, [pay]);
-  const leave = () => stage.home(closeOwnResult);
+  // Whoever comes home for the first time gets more than a stamp.
+  const great = crew?.outcome === 'success' && crew.people.length > 0;
+  useEffect(() => {
+    if (!great) return undefined;
+    const timer = setTimeout(() => play('win'), 700);
+    return () => clearTimeout(timer);
+  }, [great]);
+  const leave = () =>
+    stage.home(() => {
+      closeOwnResult();
+      forgetCrew();
+    });
   return (
     <dialog open aria-label={title} className="outcome own-result land-sheet m-0 ml-auto text-text">
       <h1 className="text-2xl">{title}</h1>
       {orbit && fell && <CameDown orbit={orbit} end={fell} />}
       {moon && <OnTheMoon />}
-      {orbit && !fell && !moon && <InOrbit orbit={orbit} first={first} />}
-      {end !== 'no-liftoff' && !orbit && (
+      {crew && <p className="own-free">{storyOf(phase)?.[1]}</p>}
+      {crew && <OnBoard end={crew} />}
+      {orbit && !fell && !moon && !crew && <InOrbit orbit={orbit} first={first} />}
+      {end !== 'no-liftoff' && !orbit && !crew && (
         <p className="own-height" data-good={good || undefined}>
           <span>{text.highest}</span>
           <strong>{climbed(highest)}</strong>
@@ -305,9 +389,9 @@ export function OwnResult({ report, stage }: { report: RocketReport; stage: Land
           </p>
         </div>
       )}
-      {orbit && <Delivered report={report} />}
+      {orbit && !crew && <Delivered report={report} />}
       {report.back?.end && <CameBack end={report.back.end} />}
-      <Paid report={report} />
+      {!lost && <Paid report={report} />}
       {safer && <p className="own-learned">{text.safer(rocketText.engines[safer] ?? safer)}</p>}
       <div className="outcome-buttons">
         <MainButton onClick={leave}>{text.home}</MainButton>

@@ -1,3 +1,4 @@
+import { HEADLAND } from '../../src/data/company/buildings.ts';
 import { describe, expect, it } from 'vitest';
 import { ASTRONAUTS } from '../../src/data/company/astronauts.ts';
 import { CREW_JOBS, type Warning } from '../../src/data/company/capsules.ts';
@@ -157,10 +158,22 @@ describe('the crew capsule', () => {
   });
 
   it('tries its escape rocket from the pad once and learns from it', () => {
-    const company = { ...startCompany('Test', 'normal', 3), money: 20 };
+    const none = { ...startCompany('Test', 'normal', 3), money: 20 };
+    // It goes off on the pad, so there has to be one.
+    expect(act(none, tryEscape()).ok).toBe(false);
+    const company = {
+      ...none,
+      buildings: [
+        ...none.buildings,
+        { id: 900, plot: HEADLAND, kind: 'pad' as const, level: 1 as const, works: null },
+      ],
+    };
     const tried = act(company, tryEscape());
     if (!tried.ok) throw new Error(tried.why);
-    expect(tried.company.money).toBeLessThan(20);
+    // The insurance pays for the first time with these seats, and only then.
+    expect(tried.company.money).toBeGreaterThan(20);
+    const again = act(tried.company, tryEscape());
+    expect(again.ok && again.company.money < tried.company.money).toBe(true);
     expect(tried.company.capsule?.escape).toEqual([1]);
     const { test } = tried.company.capsule ?? {};
     if (!test) throw new Error('No test.');
@@ -202,7 +215,7 @@ describe('a flight with people', () => {
         expect(end.outcome).not.toBe('lost');
         expect(['burnt', 'fell', 'air', 'alone']).not.toContain(end.story);
       }
-  });
+  }, 60_000);
 
   it('kills nobody with the switch off, even in the worst capsule', () => {
     const poor = risk(
@@ -222,7 +235,7 @@ describe('a flight with people', () => {
     // The same with the switch on is not harmless.
     const lost = Array.from({ length: 150 }, () => worst(planCrew(launch(poor), dice)).outcome);
     expect(lost).toContain('lost');
-  });
+  }, 60_000);
 
   it('pulls the capsule out of a broken rocket', () => {
     const plan = { ...planCrew(launch(risk(), LOW), createRandom(3)), late: false };

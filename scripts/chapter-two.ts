@@ -50,6 +50,7 @@ import { homeChoices } from '../src/game/company/rocket/home.ts';
 import type { HomeChoice } from '../src/game/company/rocket/home.ts';
 import type { MeetChoice } from '../src/game/company/rocket/meet.ts';
 import { flyMeet, meetChoices } from '../src/game/company/rocket/meet.ts';
+import { type CrewChoice, crewChoices } from '../src/game/company/rocket/crewFlight.ts';
 import { flyMoon } from '../src/game/company/rocket/moon.ts';
 import { takeSeat } from '../src/game/company/rocket/seats.ts';
 import { canStart, isRunning, startResearch } from '../src/game/company/research.ts';
@@ -423,7 +424,7 @@ export function playSlice(
  * What a player does on the way home and beside another craft. A careful one listens to the signs and
  * to the crew, a curious one tries things, and a reckless one takes the quick way.
  */
-export function answerOf(company: Company, name: string): HomeChoice | MeetChoice {
+export function answerOf(company: Company, name: string): HomeChoice | MeetChoice | CrewChoice {
   const phase = openPhase(company)?.phase;
   if (!phase) throw new Error('Nothing to answer.');
   const any = <T>(list: readonly T[], about: number): T => {
@@ -442,6 +443,12 @@ export function answerOf(company: Company, name: string): HomeChoice | MeetChoic
     }
     if (name === 'careful') return { line: phase.plan.looks === 'across' ? 'cut' : 'wait' };
     return { line: name === 'reckless' ? 'wait' : any(['cut', 'wait'] as const, 2) };
+  }
+  if (phase.kind === 'crew') {
+    const question = crewChoices(phase.plan, phase.choices);
+    if (!question || name === 'reckless') return question?.options.at(-1)?.key ?? '';
+    if (name === 'careful') return question.crew;
+    return any(question.options, phase.choices.length).key;
   }
   if (phase.kind === 'moon') return flyMoon(phase.plan, phase.choices).next?.crew ?? '';
   const list = meetChoices(phase.plan, phase.choices);
