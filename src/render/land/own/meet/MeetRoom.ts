@@ -560,6 +560,10 @@ export class MeetRoom implements Room {
     const shine = between(-0.3, 0.7, SUN.y);
     this.#sky.color.setRGB(0.11 - 0.03 * shine, 0.14 - 0.02 * shine, 0.21 - 0.01 * shine);
     this.#sky.groundColor.setRGB(0.55, 0.8, 1.15).multiplyScalar(0.035 + 2.2 * shine);
+    // The eye may open on the night side. The Moon shows what everybody has waited for.
+    const { section } = this.now;
+    if (section === 'eye' || section === 'half-eye')
+      this.#sky.color.multiplyScalar(1 + 6 * (1 - between(-0.3, 0.1, SUN.y)));
     this.#scene.environmentIntensity = 0.03 + 0.97 * between(-0.35, 0.55, SUN.y);
   }
 

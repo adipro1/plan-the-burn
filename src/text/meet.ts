@@ -277,7 +277,7 @@ export function endTitle(kind: MeetKind, leg: number, { outcome, cause }: MeetEn
     case 'junk':
       return whole ? 'Swept clean' : 'Lower, at least';
     case 'station':
-      return whole ? 'Your station is up' : 'Up, on one wing';
+      return whole ? 'Your own station' : 'One wing short';
     case 'dock':
       return whole ? 'Docked' : 'Docked, just about';
     case 'telescope':

@@ -141,7 +141,8 @@
   gap: 10px;
   padding: 0 12px 14px;
 }
-.trouble-choices[data-many='2'] {
+.trouble-choices[data-many='2'],
+.trouble-choices[data-many='4'] {
   grid-template-columns: repeat(2, 1fr);
 }
 .trouble-choice {
