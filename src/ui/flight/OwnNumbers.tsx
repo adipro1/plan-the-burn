@@ -61,13 +61,9 @@ export function OwnNumbers({ stage }: { stage: LandStage }) {
       if (height.current) height.current.textContent = gone ? '–' : climbed(altitude);
       if (speed.current) speed.current.textContent = gone ? '–' : kmPerHour(v);
       // The words come when it has passed the line, not before.
-      setBeat(
-        now === 'line' && altitude < EDGE
-          ? 'rise'
-          : now === 'cutoff' && t < cutoff
-            ? 'burning'
-            : now,
-      );
+      const view = now === 'line' && altitude < EDGE ? 'rise' : now;
+      // Nobody says that the engine is off while it burns.
+      setBeat((view === 'cutoff' || view === 'rise') && t < cutoff ? 'burning' : view);
     };
     write();
     const timer = setInterval(write, 80);

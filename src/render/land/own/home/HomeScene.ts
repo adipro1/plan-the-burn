@@ -96,6 +96,8 @@ export class HomeScene implements Room {
   readonly #front = new Scene();
   readonly #sun = new DirectionalLight(0xffffff, 1);
   readonly #sky = new HemisphereLight(0xffffff, 0x000000, 1);
+  /** By night the Moon stands behind it, so that its edge can be seen against the dark. */
+  readonly #moon = new DirectionalLight(0xa8c6ff, 0);
   readonly #blaze = new PointLight(0xffffff, 0, 0, 1.6);
   readonly #sunHere = new Vector3();
   readonly #craft: HomeCraftModel;
@@ -172,6 +174,7 @@ export class HomeScene implements Room {
       this.#sun,
       this.#sun.target,
       this.#sky,
+      this.#moon,
       this.#blaze,
       this.#plasma.mesh,
       this.#pieces.mesh,
@@ -468,10 +471,14 @@ export class HomeScene implements Room {
       .multiplyScalar(SUN_POWER * Math.PI);
     // By night the Moon and the lamps of the cities have to be enough.
     const day = Math.max(0, sun.y);
-    this.#sky.color.setRGB(0.05 + 0.34 * night, 0.07 + 0.42 * night, 0.1 + 0.6 * night);
+    this.#sky.color.setRGB(0.05 + 0.5 * night, 0.07 + 0.62 * night, 0.1 + 0.86 * night);
+    this.#moon.intensity = 2.8 * night;
+    this.#moon.position
+      .set(0.6, 0.8, 1)
+      .multiply(BEHIND.set(1, 1, -Math.sign(camera.position.z) || 1));
     this.#sky.groundColor
       .setRGB(0.55, 0.8, 1.15)
-      .multiplyScalar(2.4 * Math.max(day, 0.08) * (1 - night) + 0.1 * night);
+      .multiplyScalar(2.4 * Math.max(day, 0.08) * (1 - night) + 0.34 * night);
     this.#front.environment = this.#launch.mirror;
     this.#front.environmentIntensity = 0.1 + 0.9 * (1 - night);
     if (this.now.engine > 0) {
@@ -731,6 +738,7 @@ const SOUTH = new Vector3(0, 0, 1);
 const SEA_AT = new Vector3(SEA.x, -(SEA.x ** 2 + SEA.z ** 2) / (2 * 6371000), SEA.z);
 const FIELD_AT = new Vector3(...FIELD);
 const DECK = new Vector3();
+const BEHIND = new Vector3();
 const LIDDED = new Vector3();
 const EYE = new Vector3();
 const LOOK = new Vector3();

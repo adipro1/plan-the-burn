@@ -54,7 +54,7 @@ export interface HomePlan {
   readonly sea: 'calm' | 'rough';
   /** Seconds until the parachute frees itself. Null: a line lies across it, and it never will. */
   readonly held: number | null;
-  /** How that looks from inside, through a sooty window. */
+  /** How that looks from below. A line that can be seen is really there, but it can be missed. */
   readonly looks: 'breathes' | 'across';
 }
 
@@ -151,7 +151,8 @@ export function planHome(dice: Dice, craft: HomeCraftKey = 'dummy'): HomePlan {
   // A wrong sensor hides the trouble, but it never invents one.
   const sign = honest < HONEST ? trouble : 'green';
   const tangled = line < 0.4;
-  const clear = seen < HONEST;
+  // Whoever sees a line there is right. It can only be missed.
+  const across = tangled && seen < HONEST;
   return {
     craft,
     sign,
@@ -160,7 +161,7 @@ export function planHome(dice: Dice, craft: HomeCraftKey = 'dummy'): HomePlan {
     wind: Math.round((wind * 2 - 1) * 90) / 10,
     sea: sea < 0.65 ? 'calm' : 'rough',
     held: tangled ? null : Math.round(25 + 45 * long),
-    looks: tangled === clear ? 'across' : 'breathes',
+    looks: across ? 'across' : 'breathes',
   };
 }
 

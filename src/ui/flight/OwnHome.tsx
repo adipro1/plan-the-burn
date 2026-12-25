@@ -25,7 +25,7 @@ import { useEscape } from './useEscape.ts';
 import './home.css';
 
 /** Time to decide, s: the first call is made in peace, the second while it falls. */
-const TIME = { way: 25, line: 16 } as const;
+const TIME = { way: 25, line: 26 } as const;
 /** The bars end here: g and W/m² that count as full, and m/s at the water. */
 const FULL = { push: 12, heat: 7.5e5, speed: 20 } as const;
 
@@ -238,6 +238,7 @@ function Words({ scene, plan, choice }: { scene: HomeScene; plan: HomePlan; choi
       line = end.story === 'sunk' || end.story === 'hard' ? text.hits[end.story] : '';
     if (beat === 'field' && landed && end.land) line = text.field(end.land);
     if (beat === 'visit') [line, own] = [dummy['field'] ?? '', true];
+    if (beat === 'lone') [line, own] = [dummy['far'] ?? '', true];
     if (beat === 'cheer')
       [line, own] =
         end.days > 0 && !read

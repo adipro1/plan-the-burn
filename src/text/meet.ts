@@ -1,4 +1,4 @@
-import type { MeetEnd, MeetKind, MeetOption } from '../game/company/rocket/meet.ts';
+import type { MeetEnd, MeetKind, MeetOption, Why } from '../game/company/rocket/meet.ts';
 
 /** Two craft meet in orbit: what mission control says, and what the player can answer. */
 
@@ -26,9 +26,9 @@ const calls: Readonly<Record<string, Call>> = {
   pace: {
     says: 'How fast do we go?',
     choices: {
-      quick: ['Quick', 'Takes gas, and is less exact'],
+      quick: ['Quick', 'Saves battery, takes gas'],
       steady: ['Steady', 'As in the training'],
-      slow: ['Slow', 'Exact, but the battery runs down'],
+      slow: ['Slow', 'Takes its time, and the battery'],
     },
   },
   sun: {
@@ -41,7 +41,7 @@ const calls: Readonly<Record<string, Call>> = {
   stuck: {
     says: 'A thruster is stuck open!',
     choices: {
-      close: ['Shut that side off', 'The rest is less exact'],
+      close: ['Shut that side off', 'We steer with half of them'],
       fight: ['Push against it', 'Costs a lot of gas'],
       back: ['Back off and restart', 'Costs time and gas'],
     },
@@ -64,8 +64,8 @@ const calls: Readonly<Record<string, Call>> = {
   silence: {
     says: 'We lose the radio in a minute.',
     choices: {
-      alone: ['Let it fly alone', 'It is less exact without us'],
-      wait: ['Wait for the radio', 'Costs battery'],
+      alone: ['Let it fly alone', 'It has never done that'],
+      wait: ['Wait for the radio', 'Costs battery, and it gets dark'],
     },
   },
   grab: {
@@ -88,22 +88,22 @@ const calls: Readonly<Record<string, Call>> = {
     says: 'Ready. How hard do we push it off?',
     choices: {
       soft: ['Gently', 'Takes a while to be clear'],
-      firm: ['Firmly', 'It will tumble, and that takes gas'],
+      firm: ['Firmly', 'It tumbles. That gas may be missing later'],
     },
   },
   wing: {
     says: 'One wing does not open!',
     choices: {
-      shake: ['Shake it', 'A few short puffs'],
-      spin: ['Spin the whole thing', 'Costs a lot of gas'],
-      warm: ['Turn it to the Sun', 'Everything gets easier when it is warm'],
+      shake: ['Shake it', 'If it fails, the wing jams tighter'],
+      spin: ['Spin the whole thing', 'If it fails, the wing jams tighter'],
+      warm: ['Turn it to the Sun', 'Even if it stays shut, it is nearly free then'],
     },
   },
   cover: {
     says: 'The cover of the eye is stuck!',
     choices: {
       shake: ['Shake it', 'A few short puffs'],
-      warm: ['Turn it to the Sun', 'Everything gets easier when it is warm'],
+      warm: ['Turn it to the Sun', 'The next push works far better'],
     },
   },
   loosen: {
@@ -111,7 +111,7 @@ const calls: Readonly<Record<string, Call>> = {
     choices: {
       shake: ['Shake it', 'A few short puffs'],
       spin: ['Spin the whole thing', 'Costs a lot of gas'],
-      warm: ['Turn it to the Sun', 'Everything gets easier when it is warm'],
+      warm: ['Turn it to the Sun', 'The next push works far better'],
       leave: ['Leave it like that', 'Half is better than nothing'],
     },
   },
@@ -147,6 +147,44 @@ export function callText(
     choice: ({ key }, tool) =>
       CHOICES[`${kind} ${key} ${tool}`] ?? usual?.choices[key] ?? [key, ''],
   };
+}
+
+/** What made it hard, in the words of whoever steers. */
+const WHY: Readonly<Record<Why, string>> = {
+  quick: 'too fast',
+  side: 'half of the thrusters were off',
+  spins: 'it spun too fast to follow',
+  hit: 'our panel was bent',
+  alone: 'nobody was on the radio',
+  sun: 'the Sun was in the way',
+  dark: 'it was dark',
+  turned: 'it was turned away from us',
+  tilted: 'we were not lined up',
+};
+/** Why it slipped off: the two things that counted most. The light first, then what was said. */
+export function whyText(why: readonly Why[]): string {
+  const [first, second] = why.slice(0, 2).map((one) => WHY[one]);
+  if (first === undefined) return 'Nobody did anything wrong. A hand too far to the left.';
+  const line = second === undefined ? first : `${first}, and ${second}`;
+  return `${line.charAt(0).toUpperCase()}${line.slice(1)}.`;
+}
+/** The same while it can still be mended. */
+const HARD: Readonly<Record<Why, string>> = {
+  quick: 'we came in fast',
+  side: 'half of the thrusters are off',
+  spins: 'it spins too fast to follow',
+  hit: 'our panel is bent',
+  alone: 'nobody is on the radio',
+  sun: 'the Sun is in the way',
+  dark: 'it is dark',
+  turned: 'it is turned away from us',
+  tilted: 'we are not lined up',
+};
+export function hardText(why: readonly Why[]): string {
+  const [first, second] = why.slice(0, 2).map((one) => HARD[one]);
+  if (first === undefined) return '';
+  const line = second === undefined ? first : `${first}, and ${second}`;
+  return `Not easy: ${line}.`;
 }
 
 /** One line for each part of the film. Empty where the picture says it all. */
@@ -244,6 +282,7 @@ export const meetText = {
   speedUnit: 'm/s',
   gas: 'Gas',
   battery: 'Battery',
+  aim: 'Aim',
   skip: 'Skip',
   timer: 'Time to decide',
   idle: 'If you say nothing, the crew decides.',
@@ -254,6 +293,12 @@ export const meetText = {
   lights: 'Both lights are green',
   picture: 'The first picture. Nobody has seen this one before.',
   blurred: 'A little blurred. Still nobody has seen it before.',
+  /** Under the numbers of a contact. Walking is ten times as fast. */
+  touch: {
+    name: 'Speed at touch',
+    value: (value: number) => `${value.toFixed(2)} m/s`,
+    like: 'Slower than a tortoise in a hurry',
+  },
   /** What is painted on the things that float around. */
   painted: {
     stage: 'RapidSpace',
@@ -289,13 +334,15 @@ export function endTitle(kind: MeetKind, leg: number, { outcome, cause }: MeetEn
 
 /** One sentence about how it ended, for the card and the news. */
 export function endText(kind: MeetKind, end: MeetEnd): string {
-  const { outcome, cause } = end;
+  const { outcome, cause, why = [] } = end;
+  if (outcome === 'lost' && cause === 'missed' && why.length > 0 && kind !== 'telescope')
+    return `${whyText(why)}${kind === 'dock' ? ' The station is still there.' : ''}`;
   if (outcome === 'lost')
     return kind === 'dock'
       ? 'The two never came together. The station is still there.'
       : kind === 'telescope'
         ? 'The piece is lost, and the eye still waits for it.'
-        : 'It slipped away, and there was no gas for another try.';
+        : 'It slipped away, and nobody could follow.';
   switch (kind) {
     case 'rescue':
       return outcome === 'success'

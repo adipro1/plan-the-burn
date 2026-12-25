@@ -129,6 +129,9 @@ export class MeetRoom implements Room {
   readonly #scene = new Scene();
   readonly #sun = new DirectionalLight(0xffffff, 1);
   readonly #sky = new HemisphereLight(0xffffff, 0x000000, 1);
+  /** By night the Moon stands behind both, so that nobody loses sight of their edges. */
+  readonly #moon = new DirectionalLight(0x9fc0ff, 0);
+  #dusk = 0;
   readonly #near = new PointLight(0xffe0b0, 0, 14, 1.6);
   /** Both craft once they hang together, turning around the place where they touch. */
   readonly #pair = new Group();
@@ -188,7 +191,8 @@ export class MeetRoom implements Room {
     this.#turning.add(craft.target.object);
     if (craft.before) this.#turning.add(craft.before);
     this.#pair.add(this.#turning, craft.chaser.object);
-    scene.add(this.#pair, this.#sun, this.#sun.target, this.#sky, this.#near);
+    scene.add(this.#pair, this.#sun, this.#sun.target, this.#sky, this.#moon, this.#near);
+    this.#moon.position.set(0.35, 0.75, -1);
     this.#sun.castShadow = true;
     this.#sun.shadow.mapSize.set(2048, 2048);
     this.#sun.shadow.radius = 1.6;
@@ -324,7 +328,7 @@ export class MeetRoom implements Room {
       one.visible = true;
     this.#net?.fold(1.5);
     this.#flame.set(1, 0);
-    this.#near.intensity = 1;
+    this.#near.intensity = this.#moon.intensity = 1;
     this.#puffs.jet(new Vector3(), X, 1);
     this.#puffs.update(0.01, 100);
     gl.shadowMap.needsUpdate = true;
@@ -560,8 +564,15 @@ export class MeetRoom implements Room {
     const shine = between(-0.3, 0.7, SUN.y);
     this.#sky.color.setRGB(0.11 - 0.03 * shine, 0.14 - 0.02 * shine, 0.21 - 0.01 * shine);
     this.#sky.groundColor.setRGB(0.55, 0.8, 1.15).multiplyScalar(0.035 + 2.2 * shine);
-    // The eye may open on the night side. The Moon shows what everybody has waited for.
+    // Only the seconds before the lamps of the station are really dark.
     const { section } = this.now;
+    const waits = section === 'evening' || (section === 'lamps' && this.#film < 2.2) ? 1 : 0;
+    this.#dusk += (waits - this.#dusk) * 0.03;
+    const moon = (1 - this.#day) * (1 - 0.8 * this.#dusk);
+    this.#moon.intensity = 2.6 * moon;
+    this.#sky.color.multiplyScalar(1 + 1.1 * moon);
+    this.#sky.groundColor.multiplyScalar(1 + 2.4 * moon);
+    // The eye may open on the night side. The Moon shows what everybody has waited for.
     if (section === 'eye' || section === 'half-eye')
       this.#sky.color.multiplyScalar(1 + 6 * (1 - between(-0.3, 0.1, SUN.y)));
     this.#scene.environmentIntensity = 0.03 + 0.97 * between(-0.35, 0.55, SUN.y);
