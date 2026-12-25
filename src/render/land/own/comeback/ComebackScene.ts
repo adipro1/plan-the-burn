@@ -222,7 +222,7 @@ export class ComebackScene implements Room {
       [{ ...plan, fault: 'leg' as const }, { place: 'ship', end: 'land' }, 'ship'],
       [calm, { place: 'ship', end: 'aside' }, 'water'],
     ] as const) {
-      this.#set(one, choice);
+      const T1=performance.now();this.#set(one, choice);console.log('T: set',Math.round(performance.now()-T1));
       for (const { key, start, lasts } of this.#film?.beats ?? []) {
         // The place looks the same from every view of it, and nothing else depends on it.
         const view = key === 'land' ? `${key} ${shows}` : key;
@@ -232,7 +232,7 @@ export class ComebackScene implements Room {
         await new Promise((resolve) => setTimeout(resolve, 0));
         for (const share of key === 'land' ? [0.38, 0.97] : [0.5]) {
           this.#seconds = start + lasts * share;
-          this.#paint(gl, screen, 16 / 9);
+          const T0=performance.now();this.#paint(gl, screen, 16 / 9);gl.getContext().finish();console.log('T:',view,share,Math.round(performance.now()-T0),gl.info.programs?.length);
         }
       }
     }
