@@ -24,7 +24,6 @@ import {
   centreOf,
   findCause,
   flightsStopped,
-  isReady,
 } from '../src/game/company/astronauts/crew.ts';
 import {
   answerExam,
@@ -38,6 +37,8 @@ import { chaptersOf } from '../src/game/company/chapters.ts';
 import { upgrade } from '../src/game/company/land.ts';
 import { takeRescue } from '../src/game/company/money.ts';
 import {
+  hasStation,
+  stationHint,
   COMEBACK_JOB,
   FIRST_HUMAN,
   WEEK_ABOVE,
@@ -80,6 +81,37 @@ import {
   saveCapsule,
   tryEscape,
 } from '../src/game/company/rocket/capsule.ts';
+import {
+  GUEST_JOB,
+  LIVE_JOB,
+  MODULES,
+  STATION_JOBS,
+  SUPPLY_JOB,
+  moduleJob,
+} from '../src/data/company/orbital.ts';
+import { flyWalk } from '../src/game/company/orbital/spacewalk.ts';
+import {
+  answerEvent,
+  answerWalk,
+  beginWalk,
+  chooseModule,
+  closeEvent,
+  closeWalk,
+  comeHome,
+  daysLeft,
+  isFree,
+  lettersOf,
+  moduleClosed,
+  onGround,
+  seeModule,
+  walkers,
+} from '../src/game/company/orbital/station.ts';
+import {
+  answerGuest,
+  answerWish,
+  closeReview,
+  signGuest,
+} from '../src/game/company/orbital/tourists.ts';
 import { CREW_JOBS } from '../src/data/company/capsules.ts';
 import { moonwalkChoices } from '../src/game/company/rocket/moonwalk.ts';
 import { comebackChoices } from '../src/game/company/rocket/comeback.ts';
@@ -92,8 +124,8 @@ import { chosenJobs, neededFor, nextIdea, worksStep } from '../src/game/company/
 import { decide } from './chapter-one.ts';
 import { PLAYERS, answerOf, playSlice, range, rocketFor, wantsFiring } from './chapter-two.ts';
 
-/** Whoever is not on the Moon after four years is stuck. */
-const LONGEST = 1440;
+/** Whoever has nobody on the Moon after six years is stuck. The robot alone had four. */
+const LONGEST = 2160;
 const large = SAMPLES.find(({ key }) => key === 'large')?.plan as RocketPlan;
 
 const onPad = (now: Company, job: string) =>
@@ -144,6 +176,16 @@ const WALK: Readonly<Record<string, (company: Company) => boolean>> = {
   '70-down': (now) => asks(now) === 'down',
   '71-card': (now) => now.moonwalk !== undefined && hangarOf(now).unread !== undefined,
   '72-moon-end': (now) => now.moonwalk !== undefined && hangarOf(now).unread === undefined,
+  '73-station-opens': (now) => hasStation(now) && !now.orbital && !hangarOf(now).rocket,
+  '74-module-on-pad': (now) => onPad(now, moduleJob('living')),
+  '75-module-docked': (now) => now.orbital?.fresh === 'living' && !hangarOf(now).unread,
+  '76-crew-on-pad': (now) => onPad(now, LIVE_JOB),
+  '77-crew-above': (now) => (now.orbital?.residents.length ?? 0) > 0 && !hangarOf(now).unread,
+  '78-event': (now) => (now.orbital?.event ?? null) !== null,
+  '79-letters': (now) => lettersOf(now).length > 0,
+  '80-guest-on-pad': (now) => onPad(now, GUEST_JOB),
+  '81-guest-trouble': (now) => now.orbital?.visit?.stage === 'trouble',
+  '82-review': (now) => now.orbital?.visit?.stage === 'home',
   '34-moon-done': (now) => jobDone(now, 'moon-robot') && !openPhase(now),
 };
 const saves = process.env['SAVES'];
@@ -284,7 +326,7 @@ export function playMoon(name: string, difficulty: Difficulty, seed: number): Sl
     if (centreOf(now)?.step !== 0) return;
     const rooms = STATIONS.filter((one) => one !== 'rest');
     for (const [i, one] of (now.astronauts?.crew ?? []).entries()) {
-      if (!isReady(one)) continue;
+      if (!isFree(now, one)) continue;
       const tired = one.tired > (name === 'reckless' ? 0.8 : 0.45);
       const room = tired ? 'rest' : rooms[(i + (now.astronauts?.weeks ?? 0)) % rooms.length];
       if (room && room !== one.station) attempt(sendTo(one.person, room));
@@ -297,6 +339,54 @@ export function playMoon(name: string, difficulty: Difficulty, seed: number): Sl
       }
       attempt(closeExam);
     }
+  };
+
+  let guests = 0;
+  /** Only the curious one builds a home up there, and answers whoever calls. */
+  const stationWork = (): void => {
+    if (name !== 'curious' || !hasStation(now)) return;
+    const { modules = [], next = null, event, told, walk, broken = [], visit } = now.orbital ?? {};
+    const wanted = MODULES.find((key) => !modules.includes(key) && moduleClosed(now, key) === null);
+    if (next === null && wanted) attempt(chooseModule(wanted));
+    if (now.orbital?.fresh) attempt(seeModule());
+    if (event) attempt(answerEvent(0));
+    if (told) attempt(closeEvent());
+    const [damage] = broken;
+    const [who] = walkers(now);
+    if (!walk && damage && who) attempt(beginWalk(damage, who.person));
+    for (let i = 0; i < 20 && now.orbital?.walk && !now.orbital.walk.end; i++) {
+      const { plan, choices } = now.orbital.walk;
+      attempt(answerWalk(flyWalk(plan, choices).next?.options[0]?.key ?? ''));
+    }
+    if (now.orbital?.walk?.end) attempt(closeWalk());
+    const [guest] = lettersOf(now);
+    const [a, b] = onGround(now);
+    if (guest && a && b && !visit) attempt(signGuest(guest, [a.person, b.person]));
+    if (now.orbital?.visit?.stage === 'signed' && now.orbital.visit.wish === null)
+      attempt(answerWish(true));
+    if (now.orbital?.visit?.stage === 'trouble') attempt(answerGuest(0));
+    if (now.orbital?.visit?.stage === 'home') {
+      guests += 1;
+      attempt(closeReview());
+    }
+    // Three are missing for the Moon.
+    if (stationHint(now) === 'home')
+      attempt(comeHome((now.orbital?.residents ?? []).map(({ person }) => person)));
+  };
+  /** What the station needs now, after everything that leads to the Moon. */
+  const forStation = (): string[] => {
+    if (name !== 'curious' || !now.orbital) return [];
+    const walked = jobDone(now, 'moon-crew');
+    const flies = jobDone(now, 'moon-lander-up') && !walked;
+    // One room, two people and one guest. The rest of it waits until somebody was on the Moon.
+    if (!walked && guests > 0) return [];
+    const low = now.orbital.residents.length > 0 && daysLeft(now.orbital) < 120;
+    return [
+      ...(low ? [SUPPLY_JOB] : []),
+      GUEST_JOB,
+      ...(now.orbital.residents.length === 0 && !flies ? [LIVE_JOB] : []),
+      ...(walked ? MODULES : MODULES.slice(0, 1)).map(moduleJob),
+    ].filter((job) => rocketJobs(now).includes(job));
   };
 
   const buildNext = (): void => {
@@ -326,6 +416,9 @@ export function playMoon(name: string, difficulty: Difficulty, seed: number): Sl
               rocketJobs(now).includes(job) &&
               !((job.startsWith('moon-') || job in CREW_JOBS) && jobDone(now, job)),
           );
+    // What leads to the Moon comes first, then the home up there, then everything else.
+    const last = jobs.findLastIndex((job) => job.startsWith('moon-') || job === FIRST_HUMAN);
+    jobs.splice(last + 1, 0, ...forStation());
     if (failed && !failed.success && failed.job !== null && rocketJobs(now).includes(failed.job))
       jobs.unshift(failed.job);
     // Whoever has a black stage in the hall flies it where it fits.
@@ -345,7 +438,11 @@ export function playMoon(name: string, difficulty: Difficulty, seed: number): Sl
       const { total, advance } = billOf(now, plan, job, use);
       // The workshop says what it costs, so nobody flies the same thing again to lose money.
       const practice = job === COMEBACK_JOB && (hangarOf(now).lessons?.landed ?? 0) === 0;
-      if (!practice && jobDone(now, job) && taskOf(now, job).pay < total + 0.8) continue;
+      const home = Object.hasOwn(STATION_JOBS, job);
+      // Between the robot and the people on the Moon even the reckless one saves for the large pad.
+      const saves = jobDone(now, 'moon-robot') && !job.startsWith('moon-');
+      const known = jobDone(now, job) || (saves && !(job in CREW_JOBS));
+      if (!(practice && !saves) && !home && known && taskOf(now, job).pay < total + 0.8) continue;
       if (
         now.money + advance <
         Math.max(total + keep, name === 'careful' && !used ? neededFor(now, job) : 0)
@@ -364,7 +461,7 @@ export function playMoon(name: string, difficulty: Difficulty, seed: number): Sl
     if (seats === 0) return true;
     if (flightsStopped(now)) return false;
     const fit = (now.astronauts?.crew ?? []).filter(
-      (one) => isReady(one) && (name === 'reckless' || one.tired <= 0.6),
+      (one) => isFree(now, one) && (name === 'reckless' || one.tired <= 0.6),
     );
     const people = fit.toSorted((a, b) => b.skills.nerve - a.skills.nerve).slice(0, seats);
     return attempt(boardCrew(people.map(({ person }) => person)));
@@ -376,7 +473,8 @@ export function playMoon(name: string, difficulty: Difficulty, seed: number): Sl
   const over = () => jobDone(now, 'moon-crew') && jobDone(now, FIRST_HUMAN) && stood > 0;
   /** The week of three is no part of the way. Whoever wants it gets another year. */
   let ends = Infinity;
-  while (!(over() && jobDone(now, WEEK_ABOVE)) && now.day < Math.min(ends, start + LONGEST)) {
+  const seen = () => jobDone(now, WEEK_ABOVE) && (name !== 'curious' || guests > 0);
+  while (!(over() && seen()) && now.day < Math.min(ends, start + LONGEST)) {
     if (over()) ends = Math.min(ends, now.day + 360);
     if (now.rescue) {
       rescues += 1;
@@ -385,6 +483,7 @@ export function playMoon(name: string, difficulty: Difficulty, seed: number): Sl
       continue;
     }
     crewWork();
+    stationWork();
     const step = moonStep(now, keep);
     if (step?.kind === 'escape' && name !== 'reckless') attempt(tryEscape(step.job));
     // The dummy has shown what was wrong with the one for three.

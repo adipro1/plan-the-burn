@@ -11,6 +11,7 @@ import {
 import type { Width } from '../../../data/company/rockets.ts';
 import type { RocketFlight } from '../../../sim/rocketAscent.ts';
 import { LEAST_LIFT } from '../../../sim/rocketAscent.ts';
+import { stationCalls } from '../orbital/station.ts';
 import { knows } from '../research.ts';
 import type { Company } from '../state.ts';
 import { chosenJobs } from '../way.ts';
@@ -669,7 +670,7 @@ export function rocketOffers(company: Company): RocketOffers {
   const board = rocketJobBoard(company);
   const open = board.filter(({ state }) => state === 'open');
   // What Toni speaks of comes first, and what tells a story comes before what only pays.
-  const chosen = chosenJobs(company);
+  const chosen = [...stationCalls(company), ...chosenJobs(company)];
   const first = open
     .filter(({ key, again }) => !again && key !== SHARED_RIDE)
     .toSorted(

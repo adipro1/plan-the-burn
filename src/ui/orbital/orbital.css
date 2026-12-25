@@ -61,7 +61,7 @@
 .orbital-views {
   position: absolute;
   top: 16px;
-  right: 16px;
+  right: 68px;
   display: flex;
   gap: 12px;
 }

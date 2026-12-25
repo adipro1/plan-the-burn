@@ -612,6 +612,7 @@ const ends: Readonly<Record<WalkEnd['story'], WalkEndWords>> = {
 export const orbitalText = {
   title: 'Your station',
   leave: 'Back to the ground',
+  toHall: 'Build its rocket',
   outside: 'From outside',
   inside: 'Look inside',
   back: 'Whole station',

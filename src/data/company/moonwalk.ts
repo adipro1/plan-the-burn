@@ -97,6 +97,8 @@ export const MOONWALK_JOBS: Readonly<Record<'moon-lander-up' | 'moon-crew', Rock
     again: 0,
     gear: { price: 12, days: 80 },
     advance: 0.75,
+    // Whoever has lost one could not save for the next for years.
+    second: 0.4,
     flown: 0,
     after: ['moon-robot'],
     either: [],
@@ -112,6 +114,7 @@ export const MOONWALK_JOBS: Readonly<Record<'moon-lander-up' | 'moon-crew', Rock
     again: 0,
     gear: { price: 9, days: 60 },
     advance: 0.6,
+    second: 0.4,
     flown: 0,
     after: ['moon-lander-up'],
     either: [],

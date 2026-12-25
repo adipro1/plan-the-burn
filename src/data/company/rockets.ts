@@ -604,6 +604,8 @@ export interface RocketJobInfo {
   readonly gear: { readonly price: number; readonly days: number } | null;
   /** Share of the pay that comes when the building begins. Missing means `ROCKET_ADVANCE` with gear, and nothing without. */
   readonly advance?: number;
+  /** The same for the next try after a loss or a flight that turned back. Most clients pay only once. */
+  readonly second?: number;
   /** Flights of own rockets, good or bad, before anybody asks. */
   readonly flown: number;
   /** Jobs that have to be done before. */

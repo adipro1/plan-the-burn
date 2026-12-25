@@ -68,7 +68,13 @@ export function OwnStation({
   act,
   stage,
   onClose,
-}: SceneProps & { readonly stage: OrbitStage; readonly onClose: () => void }) {
+  onBuild,
+}: SceneProps & {
+  readonly stage: OrbitStage;
+  readonly onClose: () => void;
+  /** To the workshop with the next module, if the hall is free. */
+  readonly onBuild?: () => void;
+}) {
   const walk = company.orbital?.walk;
   if (walk)
     return (
@@ -80,7 +86,7 @@ export function OwnStation({
         walk={walk}
       />
     );
-  return <Station company={company} act={act} stage={stage} onClose={onClose} />;
+  return <Station company={company} act={act} stage={stage} onClose={onClose} onBuild={onBuild} />;
 }
 
 function lookOf(company: Company): StationLook {
@@ -154,7 +160,12 @@ function Station({
   act,
   stage,
   onClose,
-}: SceneProps & { stage: OrbitStage; onClose: () => void }) {
+  onBuild,
+}: SceneProps & {
+  stage: OrbitStage;
+  onClose: () => void;
+  onBuild: (() => void) | undefined;
+}) {
   const orbital = company.orbital;
   const look = lookOf(company);
   const { event, people, modules, arriving, trouble, guest } = look;
@@ -313,7 +324,8 @@ function Station({
   };
 
   const left = MODULES.filter((key) => !modules.includes(key));
-  const first = broken ? 'walk' : letters > 0 && !visit ? 'letters' : 'grow';
+  const builds = orbital.next !== null && onBuild !== undefined;
+  const first = broken ? 'walk' : letters > 0 && !visit ? 'letters' : builds ? null : 'grow';
   const buttons: readonly (readonly [Exclude<Panel, object | null>, string])[] = [
     ...(broken && walkers(company).length > 0 ? [['walk', text.repair] as const] : []),
     ...(letters > 0 && !visit ? [['letters', text.letters(letters)] as const] : []),
@@ -377,6 +389,12 @@ function Station({
                 </SideButton>
               ),
             )}
+            {builds &&
+              (first === null ? (
+                <MainButton onClick={onBuild}>{text.toHall}</MainButton>
+              ) : (
+                <SideButton onClick={onBuild}>{text.toHall}</SideButton>
+              ))}
           </div>
         </footer>
       )}

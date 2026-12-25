@@ -319,8 +319,10 @@ export function gearBill(
 ): Pick<RocketBill, 'gear' | 'advance'> {
   const { price: gear } = gearFor(company, job);
   const paid = job !== null && hangarOf(company).paid?.[job] !== undefined;
-  const part = (job !== null && ROCKET_JOBS[job]?.advance) || (gear > 0 ? ROCKET_ADVANCE : 0);
-  const advance = part > 0 && !paid ? tenth(taskOf(company, job).pay * part) : 0;
+  const info = job === null ? undefined : ROCKET_JOBS[job];
+  const first = info?.advance ?? (gear > 0 ? ROCKET_ADVANCE : 0);
+  const part = paid ? (info?.second ?? 0) : first;
+  const advance = part > 0 ? tenth(taskOf(company, job).pay * part) : 0;
   return { gear, advance };
 }
 
@@ -735,7 +737,15 @@ function payForTry(company: Company, share: number): void {
   if (!report || report.job === null) return;
   const { job } = report;
   const advance = hangar.paid?.[job] ?? 0;
-  const sum = Math.max(advance, tenth(taskOf(company, job).pay * share));
+  // Turning back is paid once. Nobody lives from it.
+  const before = hangar.reports.some(
+    (one) =>
+      one !== report &&
+      one.job === job &&
+      one.phase?.kind === 'moonwalk' &&
+      one.phase.end?.outcome === 'partial',
+  );
+  const sum = before ? advance : Math.max(advance, tenth(taskOf(company, job).pay * share));
   const pay = tenth(sum - advance);
   hangar.paid = { ...hangar.paid, [job]: sum };
   hangar.reports[hangar.reports.length - 1] = {

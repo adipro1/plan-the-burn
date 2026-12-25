@@ -846,7 +846,12 @@ export class CrewScene implements Room {
     world.update(gl, time, camera.position);
     this.#pad.update(time, 0.016, camera);
     gl.toneMappingExposure = exposure || exposureAt(sunAt(hour, this.#sunHere).y);
+    // The street of the parade looks away from the pad, so nothing there has to be drawn.
+    const { group } = this.#pad;
+    const { visible } = group;
+    if (key === 'parade') group.visible = false;
     gl.render(scene, camera);
+    group.visible = visible;
   }
 
   /** The capsule on its rocket, or alone on the table of the pad. */

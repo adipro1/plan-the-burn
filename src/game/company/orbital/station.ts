@@ -105,6 +105,18 @@ export function stationWants(company: Company, job: string): boolean {
   }
   return orbital.next !== null && job === moduleJob(orbital.next);
 }
+/** What the player has asked for up there, or what is missing. It stands on top of the jobs. */
+export function stationCalls(company: Company): string[] {
+  const { orbital } = company;
+  if (!orbital) return [];
+  const low = orbital.residents.length > 0 && daysLeft(orbital) <= STATION.reminds * 2;
+  return [
+    ...(low ? [SUPPLY_JOB] : []),
+    GUEST_JOB,
+    ...(orbital.next ? [moduleJob(orbital.next)] : []),
+    ...(orbital.residents.length === 0 ? [LIVE_JOB] : []),
+  ].filter((job) => stationWants(company, job));
+}
 /** A rocket with something for the station is up, or has not got there. */
 export function stationFlown(
   company: Company,
