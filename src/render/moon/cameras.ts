@@ -132,6 +132,13 @@ export function aim(stage: Stage, key: MoonBeat, share: number): void {
       // Far away and long: the small craft in front of everything that nobody has ever stood on.
       // Across the light, so that every stone and the craft itself lay down their long shadows.
       const far = mix(25, 21, s) * size;
+      if (size > 1.2) {
+        // The one of the crew is large enough to come near. Below it there is room for a question.
+        const near = mix(11.5, 9.4, s) * size;
+        stand(c.x + near * 0.5, near * 0.86, mix(2.5, 2.1, s) * size);
+        LOOK.set(c.x + 0.7 * size, c.y + 0.1 * size, c.z);
+        return put(camera, 34);
+      }
       stand(c.x + far * 0.36, far * 0.93, mix(2.3, 1.9, s) * size);
       LOOK.set(c.x + 1.6 * size, c.y + 2.9 * size, c.z - 2.4 * size);
       return put(camera, 26);

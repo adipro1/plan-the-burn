@@ -350,7 +350,7 @@ export class Finale implements MoonGuest {
         now.engine = power;
         overMoon(MOON_BELOW[0], (1.63 * 5 * share * 9) / MOON.radius);
         rises(-0.05 + 0.24 * Math.max(0, share - 0.36), -0.6);
-        lightFrom(sun, 9, 0.9);
+        sameSun(sun, toEarth, 9);
         this.#rim(-6, -14, -10, 12);
         look(
           [-9.5 + 1.4 * s, 3.2 - 0.6 * s, 15.6 - 1.4 * s],
@@ -365,7 +365,7 @@ export class Finale implements MoonGuest {
         this.#dock(set, 0);
         overMoon(MOON_BELOW[1], (1.63 * 4 * share * 5) / MOON.radius);
         rises(0.3, 1.9);
-        lightFrom(sun, 16, 0.8);
+        lightFrom(sun, 14, 0.5);
         look([-12 + s, 9.6, 14.4], [1.6, -3.6, -1.6], 44);
         set.exposure = 0.5;
         return;
@@ -401,7 +401,7 @@ export class Finale implements MoonGuest {
         lander.legs(smooth(0.42, 0.72, share));
         overMoon(MOON_BELOW[1], 0.03 + (1.63 * 5 * share * 10) / MOON.radius);
         rises(0.13, -2.72);
-        lightFrom(sun, 26, 2.3);
+        sameSun(sun, toEarth, 24);
         look([4.4 + 1.2 * s, 1.5, 6.6 - 0.4 * s], [-5.6 - 1.4 * s, -0.7, -1.3], 46);
         set.exposure = 0.5;
         return;
@@ -447,7 +447,7 @@ export class Finale implements MoonGuest {
         body.position.y -= gap * 0.34;
         overMoon(MOON_BELOW[0], 0.05 + (1.63 * 4 * share * 10) / MOON.radius);
         rises(0.02 + 0.1 * s, -2.55);
-        lightFrom(sun, 17, 2.2);
+        sameSun(sun, toEarth, 17);
         look([5.4 - 0.4 * s, 2.1, 8.4 + 1.6 * s], [-5.8 + 3.6 * s, -0.6, -1.6], 44);
         set.exposure = 0.44;
         return;
@@ -567,7 +567,6 @@ export class Finale implements MoonGuest {
     toMoon.set(1, 0.3, 0.6).normalize().multiplyScalar(way.fromMoon);
     this.#dock(set, 0);
     set.exposure = 0.58;
-    lightFrom(sun, 24, 1.25);
     switch (key) {
       case 'small': {
         // Back over both of them. The empty stage stays behind.
@@ -578,7 +577,8 @@ export class Finale implements MoonGuest {
         tug.quaternion.copy(body.quaternion);
         tug.rotateZ(0.03 * apart);
         tug.rotateX(0.02 * apart);
-        toEarth.set(-0.93, 0.13, -0.36).normalize().multiplyScalar(way.fromEarth);
+        toEarth.set(-1, 0.03, -0.13).normalize().multiplyScalar(way.fromEarth);
+        sameSun(sun, toEarth, 16);
         look([9.2 + 1.3 * s, 2.4, 5.8 - 0.5 * s], [-9, 0.5, -2.4], 40);
         return;
       }
@@ -589,7 +589,10 @@ export class Finale implements MoonGuest {
           .set(0.05 - 0.012 * share, 0.035, -1)
           .normalize()
           .multiplyScalar(way.fromEarth);
-        lightFrom(sun, 22, -2.1);
+        // Its light does not come in here. It only shows how much of the Earth has its day.
+        sameSun(sun, toEarth, 20);
+        set.power = 0.02;
+        this.#warmth(17);
         look([0.05 - 0.05 * s, 0.03, 0.12 - 0.12 * s], [0.03, 0, -1.28], 40);
         set.exposure = 0.72;
         return;
@@ -597,7 +600,8 @@ export class Finale implements MoonGuest {
         // All of them, and everything that they have ever known.
         this.#ship.visible = true;
         toEarth.set(0.31, 0.17, -1).normalize().multiplyScalar(way.fromEarth);
-        this.#rim(12, 7, -16, 18);
+        sameSun(sun, toEarth, 20);
+        this.#rim(6, 9, 22, 22);
         look([6.5, 2.6, 33 + 4 * s], [7.4, 3.1, 0], 30);
         sight.stars = 0.85;
         return;
@@ -606,8 +610,8 @@ export class Finale implements MoonGuest {
         sight.high = way.fromMoon - MOON.radius;
         moonTurn.setFromMatrix4(TURN.makeRotationFromEuler(MOON_NEAR));
         toEarth.set(-1, 0.1, 0.3).multiplyScalar(way.fromEarth);
-        lightFrom(sun, 10, 1.72);
-        this.#rim(15, 3, -14, 16);
+        sameSun(sun, toMoon, 10, true);
+        this.#rim(-9, 7, 16, 26);
         look([-11.6 + s, 3.2, 7.4], [4.6, -0.5, -2.6], 42);
         return;
       default:
@@ -617,7 +621,7 @@ export class Finale implements MoonGuest {
         this.#ship.position.set(0, 0, 0);
         this.#ship.rotation.set(0.1, 0, -Math.PI / 2);
         toEarth.set(0.9, 0.0, -0.36).normalize().multiplyScalar(way.fromEarth);
-        lightFrom(sun, 14, 1.75);
+        sameSun(sun, toEarth, 14);
         this.#rim(14, 4, -14, 14);
         look([-5.6 - 0.7 * s, 1.3, 6.2], [4.6, 0.1, -2.6], 42);
         set.exposure = 0.55;
