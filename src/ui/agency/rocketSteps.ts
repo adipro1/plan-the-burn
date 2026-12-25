@@ -49,6 +49,10 @@ export function rocketWords(
           about: last.failures.length > 0 ? text.fault : text.lessons[last.end],
           button,
         };
+      if (step.why === 'great') {
+        const words = text.great[step.job ?? ''];
+        return words ? { ...words, button } : null;
+      }
       if (step.why !== 'first' && step.why !== 'again')
         return { ...{ ...text.rocket, ...chapterThreeText.rocket }[step.why], button };
       const { first } = text.rocket;

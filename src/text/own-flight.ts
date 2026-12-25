@@ -32,7 +32,7 @@ const captions: Readonly<Record<string, string>> = {
   shell: 'The nose opens. No air left to hide from.',
   stiff: 'The nose should open now.',
   leak: 'Something runs out of the tank.',
-  proud: 'Eight still burn, and that is enough.',
+  proud: 'The others still burn. It goes on.',
   push: 'Faster now, not higher.',
   coast: 'It coasts up to the top of its path.',
   relight: 'The engine lights once more.',
@@ -58,7 +58,12 @@ const why: Readonly<Record<string, string>> = {
 /** Said instead of the usual words, where a flight went another way. */
 const instead = {
   /** With this many engines still burning, in words. */
-  proud: (left: number) => `${COUNTS[left] ?? String(left)} still burn, and that is enough.`,
+  proud: (left: number) =>
+    left === 1
+      ? 'One still burns. It goes on.'
+      : `${COUNTS[left] ?? String(left)} still burn. It goes on.`,
+  /** One that has only lost some of its strength. */
+  weak: 'It has less push now. It goes on.',
   cutoff: 'Engine off. Now it coasts up.',
   drift: 'It believes that it is fast enough. It is not.',
   stray: 'It goes round the Earth, but not where it should.',
@@ -67,6 +72,15 @@ const instead = {
   fall: 'It comes down again, very fast.',
 } as const;
 const COUNTS = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight'] as const;
+
+/** Something broke and the flight went well all the same: what the rest of the rocket did. */
+const held = {
+  engines: (stopped: number, left: number) =>
+    `${COUNTS[stopped] ?? String(stopped)} ${stopped === 1 ? 'engine' : 'engines'} stopped. ${
+      COUNTS[left] ?? String(left)
+    } ${left === 1 ? 'was' : 'were'} enough.`,
+  other: (problem: string) => `${problem} It arrived all the same.`,
+} as const;
 
 /**
  * What helps against a fault that only a test finds. The stand fires engines, but nobody can shake a
@@ -128,7 +142,6 @@ const stand = {
   chance: 'Chance that it works',
   before: 'Before',
   now: 'Now',
-  between: (low: string, high: string) => `${low} to ${high} %`,
   cost: 'Cost',
   took: 'Time',
   days: (days: number) => (days === 1 ? '1 day' : `${String(days)} days`),
@@ -141,6 +154,7 @@ export const ownFlightText = {
   road,
   stand,
   problems: rocketText.problems,
+  held,
   changes,
   height: 'Height',
   speed: 'Speed',
@@ -184,17 +198,17 @@ export const ownFlightText = {
     craft: 'Your satellite flies on its own now.',
     seats: (count: number, full: boolean) =>
       full
-        ? `All ${String(count)} passengers are set free. Not one seat was empty.`
+        ? `All ${String(count)} guests are set free. Not one seat was empty.`
         : count === 1
-          ? 'Your passenger is set free.'
-          : `Your ${String(count)} passengers are set free.`,
+          ? 'The guest on board is set free.'
+          : `The ${String(count)} guests on board are set free.`,
   },
   /** What the way home was like, under its story. */
   down: { orbit: 'Orbit', push: 'Hardest push', touch: 'Speed at the end' },
   money: {
     before: 'Paid when they signed',
-    seats: 'Paid by your passengers',
-    refund: 'Given back to your passengers',
+    seats: 'Paid by the others on board',
+    refund: 'Given back to the others on board',
   },
   home: 'Back to the land',
   replay: 'Again, slowly',

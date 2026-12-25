@@ -54,7 +54,7 @@
 }
 .meet-gauges {
   display: grid;
-  grid-template-columns: auto 92px;
+  grid-template-columns: auto 110px;
   align-items: center;
   gap: 8px 10px;
 }
@@ -62,9 +62,9 @@
 .meet-left i {
   position: relative;
   display: block;
-  height: 7px;
+  height: 12px;
   overflow: hidden;
-  border-radius: 4px;
+  border-radius: 6px;
   background: var(--night-3);
 }
 .meet-gauges i::after,
@@ -73,37 +73,56 @@
   position: absolute;
   inset: 0;
   width: calc(var(--full, 1) * 100%);
-  border-radius: 4px;
+  border-radius: 6px;
   background: var(--sky);
 }
 .meet-gauges i[data-low='true']::after,
-.meet-left i[data-low='true']::after {
+.meet-left i[data-low]::after {
   background: var(--alarm);
 }
 
-/* What a choice leaves over. The hatched part is what it takes. */
+/* What a choice leaves over, on the same bars as above. What it takes stays as a pale end. */
 .meet-left {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 14px;
-  margin-top: 6px;
+  gap: 6px;
+  margin-top: 8px;
 }
 .meet-left > span {
-  display: flex;
+  display: grid;
+  grid-template-columns: 50px 1fr;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   color: var(--mist);
-  font-size: 12.5px;
-}
-.meet-left i {
-  flex: 1;
+  font-size: 13px;
+  line-height: 1;
 }
 .meet-left i::before {
   content: '';
   position: absolute;
   inset: 0;
   width: calc(var(--had, 1) * 100%);
-  background: repeating-linear-gradient(115deg, rgb(163 181 204 / 0.75) 0 2px, transparent 2px 5px);
+  background: rgb(255 98 81 / 0.55);
+}
+.meet-left i:not([data-less])::before {
+  display: none;
+}
+/* What a choice brings back is green. */
+.meet-left i[data-more]::before {
+  display: block;
+  z-index: 1;
+  background: var(--sky);
+  border-radius: 6px 0 0 6px;
+}
+.meet-left i[data-more]::after {
+  background: var(--go);
+}
+.trouble-choice:is(:hover, :focus-visible) .meet-left i[data-less]::before {
+  animation: goes 0.7s ease-in-out infinite alternate;
+}
+@keyframes goes {
+  to {
+    background: rgb(255 98 81 / 0.12);
+  }
 }
 .meet-call .trouble-choice:disabled {
   opacity: 0.45;
@@ -207,7 +226,8 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .first-picture,
-  .first-picture canvas {
-    animation: none;
+  .first-picture canvas,
+  .meet-left i::before {
+    animation: none !important;
   }
 }

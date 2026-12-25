@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { type CSSProperties, useEffect, useEffectEvent, useRef, useState } from 'react';
 import {
   type MeetCall,
   type MeetChoice,
@@ -8,7 +8,7 @@ import {
 } from '../../game/company/rocket/meet.ts';
 import type { LandStage } from '../../render/land/LandStage.ts';
 import type { MeetRoom } from '../../render/land/own/meet/MeetRoom.ts';
-import { callText, captionOf, meetText as text } from '../../text/meet.ts';
+import { callText, captionOf, hardText, meetText as text, whyText } from '../../text/meet.ts';
 import { SideButton } from '../MainButton.tsx';
 import { Face } from '../agency/Face.tsx';
 import { play } from '../agency/effects.ts';
@@ -18,6 +18,7 @@ import { percent } from '../format.ts';
 import { FirstPicture } from './FirstPicture.tsx';
 import { speaker } from './film.ts';
 import { letGoOfMeeting, meetRoom } from './nextScene.ts';
+import { keepStation } from './stationPhoto.ts';
 import { useEscape } from './useEscape.ts';
 import './meet.css';
 
@@ -98,6 +99,9 @@ export default function OwnMeet({
   );
 }
 
+/** How long the last picture of the docking stays, ms. */
+const HOLDS = 5000;
+
 const SOUNDS = {
   puff: () => shot('parting', { gain: 0.05 }),
   touch: () => shot('snap-metal', { gain: 0.8 }),
@@ -129,8 +133,21 @@ export function Meeting({
   const [section, setSection] = useState('');
   const [asks, setAsks] = useState(false);
   const [picture, setPicture] = useState(false);
+  /** The lights of the station are on. Nobody speaks of them before. */
+  const [lit, setLit] = useState(false);
+  const lamps = useRef(0);
+  const [stays, setStays] = useState(false);
+  /** The page that comes next shows the picture, so it is put away before that opens. */
+  const leave = () => {
+    if (room.picture) keepStation(room.picture);
+    onDone();
+  };
+  const skip = () => {
+    if (stays) leave();
+    else room.skip();
+  };
   const { kind, junk, leg } = plan;
-  const finish = useEffectEvent(onDone);
+  const finish = useEffectEvent(leave);
   const over = useEffectEvent(() => {
     if (kind === 'telescope' && plan.surprise === 'cover' && flight.end?.outcome !== 'lost')
       setPicture(true);
@@ -149,9 +166,16 @@ export function Meeting({
       onAsk: () => {
         setAsks(true);
       },
-      onSound: (what) => SOUNDS[what](),
+      onSound: (what) => {
+        SOUNDS[what]();
+        // First the windows, and then the floodlight.
+        if (what === 'lamps' && ++lamps.current > 1) setLit(true);
+      },
       onEnd: () => {
-        timer = setTimeout(over, 700);
+        // The station hangs there with its lights on, and nobody says a word.
+        const last = kind === 'dock' && room.now.joined;
+        setStays(last);
+        timer = setTimeout(over, last ? HOLDS : 700);
       },
     });
     return () => {
@@ -175,10 +199,10 @@ export function Meeting({
 
   useEscape(() => {
     if (picture) onDone();
-    else if (!asks) room.skip();
+    else if (!asks) skip();
   });
 
-  const caption = captionOf(kind, section, junk, leg);
+  const caption = section === 'lamps' && !lit ? '' : captionOf(kind, section, junk, leg);
   const call = asks ? flight.next : null;
   return (
     <div className="meet">
@@ -204,7 +228,7 @@ export function Meeting({
           </output>
           {!picture && (
             <div className="absolute right-4 bottom-4">
-              <SideButton onClick={() => room.skip()}>{text.skip}</SideButton>
+              <SideButton onClick={skip}>{text.skip}</SideButton>
             </div>
           )}
         </>
@@ -337,7 +361,8 @@ function Question({
   who: Speaker;
   onAnswer: (choice: MeetChoice) => void;
 }) {
-  const { key, options, crew } = call;
+  const { key, options, crew, why, aim } = call;
+  const sign = key === 'again' ? whyText(why) : key === 'grab' ? hardText(why) : '';
   const words = callText(plan.kind, key, plan.junk);
   const calm = key === 'pace' || key === 'push';
   const time = calm ? CALM : TIME;
@@ -389,7 +414,7 @@ function Question({
     if (card.current) now.cover(innerHeight - card.current.getBoundingClientRect().top);
     return () => now.cover(0);
   }, [now]);
-  const [had] = useState(() => ({ gas: now.now.gas, battery: now.now.battery }));
+  const [had] = useState(() => ({ gas: now.now.gas, battery: now.now.battery, aim: aim ?? 0 }));
 
   return (
     <section
@@ -405,6 +430,7 @@ function Question({
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold text-sky">{who.name}</p>
           <h1 className="text-2xl">{words.says}</h1>
+          {sign && <p className="trouble-sign">{sign}</p>}
         </div>
         <div className="trouble-clock" role="timer" aria-label={text.timer}>
           <svg viewBox="0 0 64 64" aria-hidden="true">
@@ -446,30 +472,32 @@ function Question({
   );
 }
 
-/** What would be left of the gas and the battery. The part that goes is hatched. */
+/** What would be left of the gas, the battery and the aim. The part that goes flashes under the hand. */
 function Left({
   option,
   had,
 }: {
   option: MeetCall['options'][number];
-  had: { readonly gas: number; readonly battery: number };
+  had: { readonly gas: number; readonly battery: number; readonly aim: number };
 }) {
   return (
     <span className="meet-left">
-      {(['gas', 'battery'] as const).map((what) => (
-        <span key={what}>
-          {text[what]}
-          <i
-            style={
-              {
-                '--full': option[what],
-                '--had': Math.max(had[what], option[what]),
-              } as React.CSSProperties
-            }
-            data-low={option[what] < 0.2}
-          />
-        </span>
-      ))}
+      {(['gas', 'battery', 'aim'] as const).map((what) => {
+        const left = option[what];
+        if (left === null) return null;
+        const style = { '--full': left, '--had': had[what] } as CSSProperties;
+        return (
+          <span key={what}>
+            {text[what]}
+            <i
+              style={style}
+              data-less={had[what] - left > 0.015 || undefined}
+              data-more={left - had[what] > 0.015 || undefined}
+              data-low={left < 0.2 || undefined}
+            />
+          </span>
+        );
+      })}
     </span>
   );
 }

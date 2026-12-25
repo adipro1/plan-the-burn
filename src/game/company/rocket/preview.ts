@@ -1,6 +1,6 @@
 import { BOOSTERS, ENGINES } from '../../../data/company/rockets.ts';
 import type { RocketGoalKey } from '../../../data/company/rockets.ts';
-import type { RocketFlight } from '../../../sim/rocketAscent.ts';
+import type { FailureKind, RocketFlight } from '../../../sim/rocketAscent.ts';
 import { payloadFor } from '../../../sim/rocketEquation.ts';
 import { mostPayload, planLean } from '../../../sim/rocketSearch.ts';
 import { GOOD_LIFT, bodyOf, engineRoom, goalOf, measureRocket } from './design.ts';
@@ -49,10 +49,18 @@ export const payloadTo = (plan: RocketPlan, goal: RocketGoalKey): number =>
  * cause after a flight. A failure of a part comes before everything else, because the rocket itself
  * may have been fine.
  */
-export function adviceFor(plan: RocketPlan, flight: RocketFlight): RocketProblem | null {
+export function adviceFor(
+  plan: RocketPlan,
+  flight: RocketFlight,
+  /** How often the engines of this rocket had been on the stand. */
+  fired = 0,
+): RocketProblem | null {
   if (flight.delivered) return null;
   const broken = flight.failures[0];
-  if (broken) return { problem: broken.kind, change: FIXES[broken.kind], stage: broken.stage };
+  if (broken) {
+    const { kind, stage } = broken;
+    return { problem: kind, change: cureOf(plan, kind, stage, fired), stage };
+  }
   const bottom = plan.stages[0];
   const more = (at: number) => {
     const one = plan.stages[at];
@@ -109,6 +117,18 @@ const fitsBooster = ({ booster, stages }: RocketPlan): boolean =>
       fits.includes(stages[0].width) &&
       length <= stages[0].tank + (ENGINES[stages[0].engine]?.length ?? 0) + 1,
   );
+
+/** What helps against a fault that has shown itself. Nobody hears of a test that was done already. */
+function cureOf(plan: RocketPlan, kind: FailureKind, stage: number, fired: number): string {
+  const change = FIXES[kind];
+  // Only the engines of the first stage can be fired on the stand.
+  if (change !== 'fire-on-the-stand' || (fired === 0 && stage === 0)) return change;
+  const { engine = '', count = 1, width } = plan.stages[stage] ?? {};
+  // One of several may stop. An only one may not.
+  if (kind !== 'explosion' && count === 1 && width && engineRoom(engine, width) > 1)
+    return 'spare-engine';
+  return stage === 0 && fired === 1 ? 'fire-twice' : 'learn-by-flying';
+}
 
 /** What would have found or avoided each failure. */
 const FIXES = {

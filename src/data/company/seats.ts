@@ -48,3 +48,9 @@ export const SEATS = {
   /** kg. With less room than this the rocket counts as full, as with all places taken. */
   gap: 40,
 } as const;
+
+const pays = Object.values(STRANGERS).map(({ pay }) => pay);
+/** M that a rocket with nothing but strangers brings, about. */
+export const SHARED_PAY = Math.round(
+  (SEATS.most * pays.reduce((sum, pay) => sum + pay, 0)) / pays.length,
+);

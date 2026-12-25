@@ -62,6 +62,7 @@ export const levelText = {
     `${building}, level ${String(level)}${possible ? ', enlarge' : ''}`,
   buy: (price: string) => `Enlarge for ${price}`,
   terms: (days: number) => `Takes ${String(days)} days`,
+  leaves: (left: string) => `Leaves you ${left}`,
   meanwhile: 'The old part stays open',
   tooDear: (amount: string) => `You are ${amount} short.`,
   wins: (count: number) =>

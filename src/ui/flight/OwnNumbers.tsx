@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flightOfReport } from '../../game/company/rocket/agency.ts';
 import { goalOf } from '../../game/company/rocket/design.ts';
 import type { RocketReport } from '../../game/company/rocket/hangar.ts';
@@ -16,16 +16,22 @@ import { OwnWay } from './OwnWay.tsx';
 function wordsOf(report: RocketReport): Readonly<Record<string, string>> {
   const flight = flightOfReport(report);
   const goal = goalOf(report.goal);
-  if (goal.kind === 'height') return {};
+  const failures = failuresOf(flight);
+  const [first] = failures;
+  const { instead } = text;
+  const stopped = failures.filter(
+    ({ kind, stage }) => kind === 'engine-stop' && stage === first?.stage,
+  );
+  const engines = report.plan.stages[first?.stage ?? 0]?.count ?? 1;
+  const proud =
+    first?.kind === 'weak-engine' ? instead.weak : instead.proud(engines - stopped.length);
+  if (goal.kind === 'height') return { proud };
   const { why } = filmOf(flight, goal);
   const reason = why ? (text.why[why] ?? '') : '';
-  const quiet = failuresOf(flight).filter(({ kind }) => kind === 'engine-stop').length;
-  const engines = report.plan.stages[0]?.count ?? 1;
-  const { instead } = text;
   return {
     cutoff: instead.cutoff,
     fall: instead.fall,
-    proud: instead.proud(engines - quiet),
+    proud,
     stray: flight.end === 'orbit' ? instead.shut : instead.stray,
     loss: flight.events.some(({ kind }) => kind === 'burns-up')
       ? instead.end
@@ -34,6 +40,11 @@ function wordsOf(report: RocketReport): Readonly<Record<string, string>> {
     ...(reason && { again: reason, why: reason }),
   };
 }
+
+/** km. From here on the sky gets dark. */
+const THIN = 10;
+/** s until the cloth is full of air. */
+const UNFOLDS = 0.6;
 
 /** Height and speed of an own rocket, straight from its calculated flight, without React. */
 export function OwnNumbers({ stage }: { stage: LandStage }) {
@@ -52,37 +63,39 @@ export function OwnNumbers({ stage }: { stage: LandStage }) {
   const special = useMemo(() => (report ? wordsOf(report) : {}), [report]);
   const orbits = report !== undefined && goalOf(report.goal).kind === 'orbit';
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    if (dark) return;
     const write = () => {
-      const { t, altitude, speed: v, beat: now, lossAt, cutoff } = ownNow;
+      const { t, altitude, speed: v, beat: now, lossAt, cutoff, opens } = ownNow;
+      const { seconds, touches } = ownNow;
       const gone = t >= lossAt;
       if (clock.current)
         clock.current.textContent = t < 0 ? `T−${countdown(-t)}` : `T+${countdown(Math.floor(t))}`;
       if (height.current) height.current.textContent = gone ? '–' : climbed(altitude);
       if (speed.current) speed.current.textContent = gone ? '–' : kmPerHour(v);
       // The words come when it has passed the line, not before.
-      setBeat(
-        now === 'line' && altitude < EDGE
-          ? 'rise'
-          : now === 'cutoff' && t < cutoff
-            ? 'burning'
-            : now,
-      );
+      const early =
+        (now === 'cutoff' && t < cutoff) ||
+        (now === 'climb' && altitude < THIN) ||
+        (now === 'chute' && t < opens + UNFOLDS) ||
+        (now === 'splash' && seconds < touches);
+      const view = now === 'line' && altitude < EDGE ? 'rise' : early ? 'early' : now;
+      // Nobody says that the engine is off while it burns.
+      setBeat(view === 'rise' && t < cutoff ? 'early' : view);
     };
+    // The panel comes with its numbers and never empty.
     write();
     const timer = setInterval(write, 80);
     return () => clearInterval(timer);
-  }, []);
+  }, [dark]);
 
   if (beat !== said.at) setSaid({ at: beat, before: [...said.before, said.at] });
   if (dark) return null;
-  // Low flights never leave the thick air behind.
-  const words =
-    said.before.includes(beat) || (beat === 'climb' && highest < 9)
-      ? ''
-      : beat === 'highest'
-        ? text.peak(climbed(highest))
-        : (special[beat] ?? text.captions[beat] ?? '');
+  const words = said.before.includes(beat)
+    ? ''
+    : beat === 'highest'
+      ? text.peak(climbed(highest))
+      : (special[beat] ?? text.captions[beat] ?? '');
   return (
     <>
       <section className="land-panel flight-bar">

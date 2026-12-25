@@ -96,6 +96,8 @@ export class HomeScene implements Room {
   readonly #front = new Scene();
   readonly #sun = new DirectionalLight(0xffffff, 1);
   readonly #sky = new HemisphereLight(0xffffff, 0x000000, 1);
+  /** By night the Moon stands behind it, so that its edge can be seen against the dark. */
+  readonly #moon = new DirectionalLight(0xa8c6ff, 0);
   readonly #blaze = new PointLight(0xffffff, 0, 0, 1.6);
   readonly #sunHere = new Vector3();
   readonly #craft: HomeCraftModel;
@@ -172,6 +174,7 @@ export class HomeScene implements Room {
       this.#sun,
       this.#sun.target,
       this.#sky,
+      this.#moon,
       this.#blaze,
       this.#plasma.mesh,
       this.#pieces.mesh,
@@ -460,7 +463,10 @@ export class HomeScene implements Room {
     const night = 1 - smooth(-0.32, 0.05, sun.y);
     // Fire is so bright that everything else gets darker beside it.
     gl.toneMappingExposure = (1 + 1.5 * night) * (1 - 0.62 * Math.min(1, glow * 1.3));
-    this.#launch.planet.draw(gl, camera, altitude, angle, sun);
+    const { planet } = this.#launch;
+    planet.moon = 1;
+    planet.draw(gl, camera, altitude, angle, sun);
+    planet.moon = 0;
     gl.toneMappingExposure = 1;
 
     this.#sun.color
@@ -468,10 +474,14 @@ export class HomeScene implements Room {
       .multiplyScalar(SUN_POWER * Math.PI);
     // By night the Moon and the lamps of the cities have to be enough.
     const day = Math.max(0, sun.y);
-    this.#sky.color.setRGB(0.05 + 0.34 * night, 0.07 + 0.42 * night, 0.1 + 0.6 * night);
+    this.#sky.color.setRGB(0.05 + 0.5 * night, 0.07 + 0.62 * night, 0.1 + 0.86 * night);
+    this.#moon.intensity = 2.8 * night;
+    this.#moon.position
+      .set(0.6, 0.8, 1)
+      .multiply(BEHIND.set(1, 1, -Math.sign(camera.position.z) || 1));
     this.#sky.groundColor
       .setRGB(0.55, 0.8, 1.15)
-      .multiplyScalar(2.4 * Math.max(day, 0.08) * (1 - night) + 0.1 * night);
+      .multiplyScalar(2.4 * Math.max(day, 0.08) * (1 - night) + 0.34 * night);
     this.#front.environment = this.#launch.mirror;
     this.#front.environmentIntensity = 0.1 + 0.9 * (1 - night);
     if (this.now.engine > 0) {
@@ -576,6 +586,8 @@ export class HomeScene implements Room {
 
     const after = wet ? Math.min(1, over / 1.2) : 0;
     aim(camera, { key, share, at, place, time, after, speed, dry });
+    // The question is about the parachute, so all of it stays in view above the card.
+    if (key === 'bang') camera.fov = wider(camera.fov, 1 + this.#lifted / 260);
     camera.near = 0.3;
     camera.far = 700000;
     camera.updateProjectionMatrix();
@@ -731,6 +743,7 @@ const SOUTH = new Vector3(0, 0, 1);
 const SEA_AT = new Vector3(SEA.x, -(SEA.x ** 2 + SEA.z ** 2) / (2 * 6371000), SEA.z);
 const FIELD_AT = new Vector3(...FIELD);
 const DECK = new Vector3();
+const BEHIND = new Vector3();
 const LIDDED = new Vector3();
 const EYE = new Vector3();
 const LOOK = new Vector3();
@@ -739,6 +752,10 @@ const smooth = (from: number, to: number, x: number) => {
   return s * s * (3 - 2 * s);
 };
 const mix = (a: number, b: number, s: number) => a + (b - a) * s;
+
+/** The angle that shows so many times as much. */
+const wider = (fov: number, times: number): number =>
+  (Math.atan(Math.tan((fov * Math.PI) / 360) * times) * 360) / Math.PI;
 
 function put(camera: PerspectiveCamera, fov: number, shake: number, time: number): void {
   camera.position.copy(EYE);

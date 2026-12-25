@@ -13,11 +13,15 @@ import { journeyText } from '../../text/journey.ts';
 import { MainButton, SideButton } from '../MainButton.tsx';
 import { useRest } from '../agency/carry.ts';
 import { JourneyMap } from '../agency/JourneyMap.tsx';
-import { JourneyPatch } from '../agency/JourneyPictures.tsx';
 import { Treats } from '../agency/JourneyScreen.tsx';
 import { Patch } from '../agency/Patch.tsx';
 import { play } from '../agency/effects.ts';
 import { useCompany } from '../agency/parts.tsx';
+import { TOUCH } from '../../game/company/rocket/meet.ts';
+import { meetText } from '../../text/meet.ts';
+import { ownFlightText } from '../../text/own-flight.ts';
+import { million } from '../format.ts';
+import { dockingOf, stationPhoto } from './stationPhoto.ts';
 import { paintEarth } from './paintEarth.ts';
 
 const SIZE = 900;
@@ -34,7 +38,8 @@ export function ChapterEnd({
   onClose: () => void;
 }) {
   useRest(stage, 900);
-  const [ahead, setAhead] = useState(false);
+  // The page of the station has come right after its film, and the map follows the fireworks.
+  const [ahead, setAhead] = useState(mission === LAST_JOB && pageRead);
   const Page = mission === LAST_JOB ? StationPage : Summary;
   return ahead ? <Ahead onClose={onClose} /> : <Page onClose={() => setAhead(true)} />;
 }
@@ -134,32 +139,46 @@ function Summary({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** The station over the night side of the Earth, and what it took to get there. */
-function StationPage({ onClose }: { onClose: () => void }) {
+/** Whether the page of the station has been read since this page was loaded. */
+let pageRead = false;
+
+/** The player's own station with its lights on, what it took to get there, and what it paid. */
+export function StationPage({ onClose }: { onClose: () => void }) {
   const company = useCompany();
   const { orbits, jobs } = hangarOf(company);
   const text = chapterTwoText.end;
+  const [picture] = useState(() => stationPhoto(company));
   const canvas = useRef<HTMLCanvasElement>(null);
+  const report = dockingOf(company);
+  const { pay = 0 } = report ?? {};
   useEffect(() => {
     play('confirm');
     if (canvas.current)
       paintEarth(canvas.current, { latitude: 41, longitude: 4 }).catch(console.error);
-  }, []);
+    const timer = pay > 0 ? setTimeout(() => play('coin'), 1100) : undefined;
+    return () => clearTimeout(timer);
+  }, [pay]);
   const numbers = [
     flightText.chapter.days(company.day),
     text.orbits(orbits),
     text.jobs(Object.values(jobs).reduce((sum, times) => sum + times, 0)),
   ];
+  const whole = report?.phase?.end?.outcome !== 'partial';
+  const title = whole ? text.title : text.oneLight;
   return (
-    <dialog open aria-label={text.title} className="chapter">
-      <div className="chapter-photo" data-station>
-        <canvas ref={canvas} width={SIZE} height={SIZE} aria-label={text.caption} />
-        <Station />
-      </div>
-      <div>
-        <JourneyPatch name="station" size={112} />
-        <h1 className="mt-5">{text.title}</h1>
-        <p className="mt-3 text-xl">{text.text(company.name)}</p>
+    <dialog open aria-label={title} className="chapter chapter-station-page">
+      {picture ? (
+        <img src={picture} alt={text.caption} className="chapter-own" />
+      ) : (
+        <div className="chapter-photo" data-station>
+          <canvas ref={canvas} width={SIZE} height={SIZE} aria-label={text.caption} />
+          <Station />
+        </div>
+      )}
+      <div className="chapter-words">
+        <Patch mission={LAST_JOB} size={92} />
+        <h1 className="mt-4">{title}</h1>
+        <p className="mt-3 text-lg">{text.text(company.name)}</p>
         <ul className="chapter-numbers">
           {numbers.map(([value, what]) => (
             <li key={what}>
@@ -167,8 +186,24 @@ function StationPage({ onClose }: { onClose: () => void }) {
             </li>
           ))}
         </ul>
-        <div className="mt-7">
-          <MainButton onClick={onClose}>{text.button}</MainButton>
+        <p className="chapter-touch">
+          <b>{meetText.touch.value(TOUCH)}</b> {meetText.touch.name.toLowerCase()}.{' '}
+          {meetText.touch.like}.
+        </p>
+        {pay > 0 && (
+          <p className="chapter-pay">
+            <strong className="title">{million(pay)}</strong> {ownFlightText.paid}
+          </p>
+        )}
+        <div className="mt-6">
+          <MainButton
+            onClick={() => {
+              pageRead = true;
+              onClose();
+            }}
+          >
+            {text.button}
+          </MainButton>
         </div>
       </div>
     </dialog>
