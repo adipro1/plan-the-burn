@@ -174,8 +174,8 @@ export function aim(stage: Stage, key: MoonBeat, share: number): void {
       return put(camera, 38);
     case 'flag':
       stand(mix(6.4, 6.1, s), mix(8.9, 8.4, s), 1.05);
-      LOOK.set(8.2, 1.55, 2.4);
-      return put(camera, 42);
+      LOOK.set(8.2, 1.95, 2.4);
+      return put(camera, 44);
     case 'stand': {
       // The Earth between the two of them. It is as high in the sky as it really is.
       const away = mix(9.6, 11.4, s);

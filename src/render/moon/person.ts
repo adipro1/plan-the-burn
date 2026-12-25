@@ -496,9 +496,18 @@ export function buildFlag(yard: Yard, livery: Livery): Flag {
     CLOTH.top - CLOTH.high / 2,
     0,
   );
+  const map = paintFlag(livery);
   const cloth = new Mesh(
     shape,
-    new MeshStandardMaterial({ map: paintFlag(livery), roughness: 0.82, side: DoubleSide }),
+    new MeshStandardMaterial({
+      map,
+      roughness: 0.82,
+      side: DoubleSide,
+      // Thin cloth: against the Sun some of the light comes through.
+      emissive: 0xffffff,
+      emissiveMap: map,
+      emissiveIntensity: 0.4,
+    }),
   );
   cloth.castShadow = cloth.receiveShadow = true;
   object.add(cloth);

@@ -178,17 +178,27 @@ if (canvas && root) {
         stage,
         report: { phase: { kind: 'moonwalk', plan, choices: said, end: null } },
         onAnswer: (choice: string) => (lab['said'] = [...(lab['said'] as string[]), choice]),
-        onDone: () => (lab['done'] = true),
+        onDone: () => {
+          // The booking comes after the film, as in the game, and then the last page.
+          bookMoonwalk(company, plan, endMoonwalk(plan, lab['said'] as string[]));
+          useAgency.setState({ company: { ...company } });
+          if (company.moonwalk) show(true);
+          else lab['done'] = true;
+        },
         onClose: () => (lab['done'] = true),
       };
       const Page = page.default as FunctionComponent<typeof props>;
       // It is the same one that the page asks for a moment later.
       if (view === 'play') void moonwalkScene(stage, plan).then((scene) => (lab['scene'] = scene));
-      createRoot(root).render(
-        <div className="agency">
-          <Page {...props} />
-        </div>,
-      );
+      const { default: End } = await import('./MoonEnd.tsx');
+      const place = createRoot(root);
+      const show = (last: boolean) =>
+        place.render(
+          <div className="agency">
+            {last ? <End onClose={() => (lab['done'] = true)} /> : <Page {...props} />}
+          </div>,
+        );
+      show(false);
     }
   }
 }

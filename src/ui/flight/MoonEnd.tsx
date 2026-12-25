@@ -46,32 +46,32 @@ function There({ onClose }: { onClose: () => void }) {
       {picture ? (
         <img src={picture} alt="" className="moon-end-picture" />
       ) : (
-        <canvas ref={canvas} width={900} height={900} className="moon-mars" />
+        <canvas ref={canvas} width={900} height={900} className="moon-mars" data-left />
       )}
       <div className="moon-end-shade" />
       <div className="moon-end-words">
-        <div>
-          <blockquote>
-            {memoryWords(moonwalk)} <cite>{firstName(first)}</cite>
-          </blockquote>
-          <h1>{text.title}</h1>
-          <p className="mt-3 text-lg">
-            {text.text(company.name, firstName(first), firstName(second), firstName(stayed))}
+        <blockquote>
+          {memoryWords(moonwalk)} <cite>{firstName(first)}</cite>
+        </blockquote>
+        <h1>{text.title}</h1>
+        <p className="mt-3 text-lg">
+          {text.text(company.name, firstName(first), firstName(second), firstName(stayed))}
+        </p>
+        <ul className="chapter-numbers">
+          {numbers.map(([value, what]) => (
+            <li key={what}>
+              <strong className="title">{value}</strong> {what}
+            </li>
+          ))}
+        </ul>
+        {lost.length > 0 && (
+          <p className="moon-end-lost">
+            {text.lost(lost.map(({ person }) => firstName(person)).join(', '))}
           </p>
-          <ul className="chapter-numbers">
-            {numbers.map(([value, what]) => (
-              <li key={what}>
-                <strong className="title">{value}</strong> {what}
-              </li>
-            ))}
-          </ul>
-          {lost.length > 0 && (
-            <p className="moon-end-lost">
-              {text.lost(lost.map(({ person }) => firstName(person)).join(', '))}
-            </p>
-          )}
+        )}
+        <div className="mt-7">
+          <MainButton onClick={onClose}>{text.button}</MainButton>
         </div>
-        <MainButton onClick={onClose}>{text.button}</MainButton>
       </div>
     </dialog>
   );

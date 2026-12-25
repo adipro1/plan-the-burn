@@ -192,7 +192,7 @@ function There({
   const state = flyMoonwalk(plan, choices);
   return (
     <div className="meet">
-      <Numbers scene={scene} />
+      <Dials scene={scene} />
       {question ? (
         <Question
           key={`${question.ask} ${String(choices.length)}`}
@@ -211,6 +211,15 @@ function There({
       )}
     </div>
   );
+}
+
+const LANDS: ReadonlySet<string> = new Set(
+  'orbit low brake high stopped over hover sink climb'.split(' '),
+);
+/** Height, speed and fuel, only while they mean something. */
+function Dials({ scene }: { scene: MoonScene }) {
+  const { beat } = useNow(() => ({ beat: scene.now.beat, share: 0 }));
+  return LANDS.has(beat) ? <Numbers scene={scene} /> : null;
 }
 
 /** Somebody says something, with their face beside it. */
