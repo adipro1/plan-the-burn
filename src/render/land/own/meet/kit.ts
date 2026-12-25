@@ -207,7 +207,7 @@ export class Build {
     return this.bar('craft paint', to, lift(to), 0.012, 0.012, color, 8);
   }
 
-  done(kit: MeetKit): Group {
+  done(kit: Pick<MeetKit, 'material'>): Group {
     const group = new Group();
     for (const [look, shapes] of this.#shapes) {
       const mesh = new Mesh(mergeGeometries(shapes), kit.material(look));

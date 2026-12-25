@@ -103,7 +103,8 @@ function addWindows(b: Build, object: Group, lamp: Lamp, xs: readonly number[], 
       const pane = new CircleGeometry(0.165, 26);
       if (side < 0) pane.rotateY(Math.PI);
       pane.rotateX(lean);
-      lamp.put(object, pane, [x, y * 1.055, z * 1.055], 1);
+      const out = (r + 0.068) / r;
+      lamp.put(object, pane, [x, y * out, z * out], 1);
     }
 }
 
@@ -163,7 +164,11 @@ function buildDish(kit: MeetKit): Dish {
 }
 
 /** Each module at its own place on the station. */
-function buildModule(kit: MeetKit, key: ModuleKey): { group: Group; lamps: Lamp[] } {
+function buildModule(
+  kit: MeetKit,
+  key: ModuleKey,
+  has: (key: ModuleKey) => boolean = () => false,
+): { group: Group; lamps: Lamp[] } {
   const group = new Group();
   const b = new Build();
   const panes = kit.lamp(key === 'greenhouse' ? PINK : WARM);
@@ -183,9 +188,9 @@ function buildModule(kit: MeetKit, key: ModuleKey): { group: Group; lamps: Lamp[
       b.ball('craft paint', knot.r, [knot.x, 0, 0], 0xe7e6e0);
       b.ring('craft paint', knot.r + 0.005, 0.024, knot.x, 0xb8bdc5);
       // Every place that is still free has a port, so that something can come.
-      b.put(upright(knot.x, 1.12), () => addPort(b, 0.46));
-      b.put(upright(knot.x, -1.12, false), () => addPort(b, 0.46));
-      b.put(place(9.85), () => addPort(b, 0.46));
+      if (!has('greenhouse')) b.put(upright(knot.x, 1.12), () => addPort(b, 0.46));
+      if (!has('cupola')) b.put(upright(knot.x, -1.12, false), () => addPort(b, 0.46));
+      if (!has('dock')) b.put(place(9.85), () => addPort(b, 0.46));
       break;
     }
     case 'power': {
@@ -438,6 +443,8 @@ export function buildOutside(
   modules: readonly ModuleKey[],
   arriving: ModuleKey | null,
   accent: number,
+  /** The ships are never cut open, so they have materials of their own. */
+  harbour: MeetKit = kit,
 ): Outside {
   const object = new Group();
   const still = new Group();
@@ -464,7 +471,11 @@ export function buildOutside(
   flood?.set(0.7);
   let coming: Group | null = null;
   for (const key of modules) {
-    const { group, lamps } = buildModule(kit, key);
+    const { group, lamps } = buildModule(
+      kit,
+      key,
+      (one) => one !== arriving && modules.includes(one),
+    );
     windows.push(...lamps);
     if (key === arriving) coming = flatten(group);
     else still.add(group);
@@ -487,8 +498,8 @@ export function buildOutside(
     object.add(dish.object);
   }
   const ships = {
-    crew: flatten(wrap(buildShip(kit, accent))),
-    guest: flatten(wrap(buildShip(kit, 0x2f7fd0))),
+    crew: flatten(wrap(buildShip(harbour, accent))),
+    guest: flatten(wrap(buildShip(harbour, 0x2f7fd0))),
   };
   object.add(ships.crew, ships.guest);
   return { object, windows, beacon: beacon ?? null, dish, wing, arriving: coming, ships };

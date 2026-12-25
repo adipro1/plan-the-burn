@@ -1,6 +1,5 @@
 import type { Damage, EventKey, GuestKey, ModuleKey } from '../data/company/orbital.ts';
 import type { AskKey, SectionKey, WalkEnd } from '../game/company/orbital/spacewalk.ts';
-import { astronautText } from './astronauts.ts';
 
 /** The own station: what the people up there say, who wants to visit, and work outside. */
 
@@ -125,7 +124,7 @@ const events: Readonly<Record<EventKey | 'telescope', EventWords>> = {
       { name: 'Straighten it by hand', price: 'Somebody goes outside', well: () => 'Suit on.' },
       {
         name: 'Leave it',
-        price: 'A third of the old power is gone until it is repaired',
+        price: 'Half of the old power is gone until it is repaired',
         well: () => 'The lamps are a little yellow now. Somebody calls it cosy.',
       },
     ],
@@ -506,12 +505,6 @@ const asks: Readonly<Record<AskKey, AskWords>> = {
     says: 'One bolt does not turn. It is looking at me.',
     from: 'person',
     answers: {
-      ...Object.fromEntries(
-        Object.entries(astronautText.calls.outside).map(([key, name]) => [
-          key,
-          [name, ''] as const,
-        ]),
-      ),
       book: ['Go through the list', 'Slow and sure'],
       hand: ['Feel for the thread', 'Needs good hands'],
       ear: ['Listen through the glove', 'Metal says when it gives'],
@@ -649,7 +642,7 @@ export const orbitalText = {
     beds: (n: number) => `${String(n)} beds`,
     makes: (kw: number) => `${String(kw)} kW more`,
     takes: (kw: number) => `needs ${String(kw)} kW`,
-    food: 'a third less food from the ground',
+    food: '40 % less food from the ground',
     mood: 'better mood',
     holds: (kg: string) => `${kg} more supplies`,
   },
