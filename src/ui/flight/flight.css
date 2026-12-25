@@ -690,6 +690,69 @@
     animation: none;
   }
 }
+/* The player's own station fills the page, exactly where the film has stopped. */
+.chapter-own {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  /* It glides aside for the words, and the stars end softly under them. */
+  mask-image: linear-gradient(90deg, #000 84%, transparent);
+  transform: translateX(-15%);
+  animation: moves-over 1.1s 0.3s cubic-bezier(0.3, 0, 0.2, 1) backwards;
+}
+@keyframes moves-over {
+  from {
+    transform: none;
+  }
+}
+.chapter-station-page:has(.chapter-own) {
+  isolation: isolate;
+  animation: none;
+}
+.chapter-words {
+  grid-column: 2;
+}
+.chapter-own ~ .chapter-words {
+  justify-self: end;
+  width: min(100%, 440px);
+  padding: 26px 28px;
+  border-radius: 14px;
+  background: var(--night);
+  animation: words-in 0.7s 0.4s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+@keyframes words-in {
+  from {
+    opacity: 0;
+    transform: translateX(40px);
+  }
+}
+.agency .chapter .chapter-words h1 {
+  font-size: 38px;
+}
+.chapter-touch {
+  margin-top: 14px;
+  color: var(--mist);
+}
+.chapter-touch b {
+  color: var(--white);
+}
+.chapter-pay {
+  margin-top: 14px;
+  color: var(--mist);
+}
+.chapter-pay strong {
+  color: var(--foil);
+  font-size: 30px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .chapter-own,
+  .chapter-words {
+    animation: none !important;
+  }
+}
 .agency .chapter h1 {
   font-size: 46px;
   line-height: 1.05;
@@ -775,11 +838,6 @@
 .own-way > circle:first-child {
   fill: rgb(8 17 32 / 0.62);
 }
-.own-way > circle:nth-child(2) {
-  fill: #1d4672;
-  stroke: rgb(163 181 204 / 0.5);
-  stroke-width: 1;
-}
 .own-way > path {
   fill: none;
   stroke: rgb(255 255 255 / 0.85);
@@ -805,9 +863,27 @@
     opacity: 0;
   }
 }
-/* What came of it. There is no patch on this card, so it needs less room on top. */
+/* What came of it. There is no patch on this card, so it needs less room on top. The words scroll
+   if they have to, and the button always stays in sight below them. */
 .own-result {
+  display: flex;
+  flex-direction: column;
+  top: calc(50% + 24px);
+  max-height: calc(100dvh / var(--big) - 72px);
   padding-top: 26px;
+}
+.own-body {
+  flex: 0 1 auto;
+  min-height: 0;
+  margin-inline: -10px;
+  padding-inline: 10px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--night-3) transparent;
+}
+.own-held {
+  margin-top: 12px;
+  text-wrap: balance;
 }
 .own-height {
   display: grid;
@@ -912,11 +988,7 @@
   justify-self: center;
   margin-top: 12px;
 }
-.own-orbit circle:first-child {
-  fill: #1d4672;
-  stroke: rgb(163 181 204 / 0.5);
-}
-.own-orbit circle:nth-child(2) {
+.own-orbit .own-ring {
   fill: none;
   stroke: var(--foil);
   stroke-width: 3;
@@ -924,7 +996,7 @@
   rotate: -90deg;
   animation: own-ring 1.3s 0.2s cubic-bezier(0.4, 0, 0.3, 1) backwards;
 }
-.own-orbit g {
+.own-orbit .own-round {
   fill: #fff;
   animation: own-round 9s 0.2s linear infinite;
 }
@@ -1164,8 +1236,8 @@
 @media (prefers-reduced-motion: reduce) {
   .own-edge,
   .own-climb i::before,
-  .own-orbit circle,
-  .own-orbit g,
+  .own-orbit .own-ring,
+  .own-orbit .own-round,
   .firing-chance:last-child i::before,
   .firing-chance:last-child i::after,
   .own-height em {
@@ -1173,11 +1245,15 @@
   }
 }
 
+/* Under the money and the calendar there is less room, and the card still ends inside the window. */
+.hud ~ .own-result {
+  top: calc(50% + 34px);
+  max-height: calc(100dvh / var(--big) - 100px);
+}
+
 /* In a low window the card of an own flight keeps everything, only closer together. */
-@media (max-height: 640px) {
+@media (max-height: 780px) {
   .own-result {
-    top: calc(50% + 24px);
-    max-height: calc(100dvh / var(--big) - 72px);
     padding: 14px 22px 16px;
   }
   .own-result .mission-patch {

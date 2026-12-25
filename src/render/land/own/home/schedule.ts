@@ -1,5 +1,5 @@
 import type { HomeChoice, HomePlan } from '../../../../game/company/rocket/home.ts';
-import { flightHome } from '../../../../game/company/rocket/home.ts';
+import { endHome, flightHome } from '../../../../game/company/rocket/home.ts';
 import { type HomeFlight, homeTime } from '../../../../sim/reentry.ts';
 
 /** The views of the way home, in the order in which they can come. */
@@ -25,6 +25,8 @@ export type HomeBeat =
   | 'under'
   | 'splash'
   | 'cheer'
+  /** Nobody is there. */
+  | 'lone'
   | 'field'
   | 'visit'
   | 'drift';
@@ -125,7 +127,9 @@ export function homeFilm(plan: HomePlan, choice: HomeChoice, land: boolean): Hom
     add('visit', 5.6, time + 4, time + 9.6);
   } else {
     add('splash', 6.2, time - 2.2, time + 4);
-    add('cheer', 6, time + 7, time + 13);
+    const { story } = endHome(plan, choice);
+    if (story === 'far') add('lone', 7.5, time + 7, time + 14.5);
+    else add('cheer', 6, time + 7, time + 13);
   }
   return done();
 }

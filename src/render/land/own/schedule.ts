@@ -226,7 +226,12 @@ export function ownFilm(flight: RocketFlight): OwnFilm {
 
   // Trouble that the rocket survives is watched in its own time.
   const troubles = flight.events.filter(({ kind, t }) => kind === 'failure' && t < flown - 0.5);
+  const kinds = failuresAt(flight);
   for (const { t } of troubles.slice(0, 2)) insert(drafts, t);
+  // The engines beside it go on, and everybody sees that they do.
+  const ill = troubles.find(({ t }) => kinds(t) === 'engine-stop' || kinds(t) === 'weak-engine');
+  if (ill && flown - ill.t > 5 && !troubles.some(({ t }) => t > ill.t && t < ill.t + 6))
+    insert(drafts, ill.t + SHOCK, 'proud');
 
   const high = heightAt(flight, cutoff) > 14;
   // Every view begins where the one before has ended.
@@ -324,12 +329,22 @@ function cutAt(drafts: Draft[], t: number): void {
   };
 }
 
+const failuresAt = ({ events, failures }: RocketFlight) => {
+  const times = events.filter(({ kind }) => kind === 'failure');
+  return (t: number) => failures[times.findIndex((one) => one.t === t)]?.kind;
+};
+
+/** So long after an engine has failed the others get their view, s. */
+const SHOCK = 2.8;
 /** Puts a view at the pace of a watch into the middle of a faster one. */
 function insert(drafts: Draft[], t: number, key: BeatKey = 'cough'): void {
   const i = drafts.findIndex(({ from, to }) => t >= from && t < to);
   const one = drafts[i];
   if (!one) return;
-  const [from, to] = [Math.max(one.from, t - 0.9), Math.min(one.to, t + 2.7)];
+  const [from, to] = [
+    Math.max(one.from, t - (key === 'proud' ? 0 : 0.9)),
+    Math.min(one.to, t + 2.7),
+  ];
   const part = (a: number, b: number): Draft[] =>
     b - a < 0.3
       ? []

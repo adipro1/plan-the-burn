@@ -8,7 +8,7 @@ import { closeFiring } from '../../state/ownFlight.ts';
 import { ownFlightText } from '../../text/own-flight.ts';
 import { MainButton, SideButton } from '../MainButton.tsx';
 import { play } from '../agency/effects.ts';
-import { price } from '../format.ts';
+import { chanceOf, price } from '../format.ts';
 import { enlarged } from '../land/scale.ts';
 
 const { stand: text } = ownFlightText;
@@ -77,15 +77,12 @@ export function findingsOf({ end, found, broke }: EngineFiring): string[] {
   return end === 'clean' ? [text.clean] : lines;
 }
 
-const percent = (value: number) => String(Math.round(value * 100));
-
 function Chance({ name, range }: { name: string; range: readonly [number, number] }) {
   const [low, high] = range;
-  const [a, b] = [percent(low), percent(high)];
   return (
     <div className="firing-chance">
       <dt>{name}</dt>
-      <dd>{a === b ? `${a} %` : text.between(a, b)}</dd>
+      <dd>{chanceOf(range)}</dd>
       <i style={{ '--low': low, '--high': high } as CSSProperties} />
     </div>
   );
@@ -120,27 +117,29 @@ export function FiringResult({
       className="outcome own-result firing-result land-sheet m-0 ml-auto text-text"
     >
       <h1 className="text-2xl">{title}</h1>
-      <div className="firing-found" data-end={end}>
-        {findingsOf(firing).map((line) => (
-          <p key={line}>{line}</p>
-        ))}
-        {!good && <p>{text.better}</p>}
+      <div className="own-body">
+        <div className="firing-found" data-end={end}>
+          {findingsOf(firing).map((line) => (
+            <p key={line}>{line}</p>
+          ))}
+          {!good && <p>{text.better}</p>}
+        </div>
+        <dl className="firing-chances">
+          <p>{text.chance}</p>
+          <Chance name={text.before} range={before} />
+          <Chance name={text.now} range={chanceOfRocket(rocket)} />
+        </dl>
+        <dl className="firing-costs">
+          <div>
+            <dt>{text.cost}</dt>
+            <dd>{price(firing.price)}</dd>
+          </div>
+          <div>
+            <dt>{text.took}</dt>
+            <dd>{text.days(days)}</dd>
+          </div>
+        </dl>
       </div>
-      <dl className="firing-chances">
-        <p>{text.chance}</p>
-        <Chance name={text.before} range={before} />
-        <Chance name={text.now} range={chanceOfRocket(rocket)} />
-      </dl>
-      <dl className="firing-costs">
-        <div>
-          <dt>{text.cost}</dt>
-          <dd>{price(firing.price)}</dd>
-        </div>
-        <div>
-          <dt>{text.took}</dt>
-          <dd>{text.days(days)}</dd>
-        </div>
-      </dl>
       <div className="outcome-buttons">
         <MainButton onClick={() => stage.home(closeFiring)}>{ownFlightText.home}</MainButton>
       </div>

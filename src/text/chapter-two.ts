@@ -96,12 +96,36 @@ export const chapterTwoText = {
       text: 'Your station is waiting',
       about: 'Three tons and a round window. Your largest rocket, and the loudest.',
     },
+    pieces: (done: number, all: number) => `${String(done)} of ${String(all)} pieces up there`,
     dock: {
       text: 'Somebody has to go after it',
       about: 'Your station is alone up there. Send a second craft, and let them shake hands.',
     },
     button: 'Open the workshop',
   },
+  /** After the end of the chapter: the great jobs that nobody has finished yet. */
+  great: {
+    'the-eye': {
+      text: 'Now open the eye',
+      about: 'A telescope in three pieces, and nobody has ever looked through it.',
+    },
+    'far-watcher': {
+      text: 'Ninety times as high',
+      about: 'The islands want somebody to stand above them, 36,000 km up, and never leave.',
+    },
+    'polar-weather': {
+      text: 'The poles have weather, too',
+      about: 'Nobody up there sees it coming. A radar over both of them would.',
+    },
+    'lost-satellite': {
+      text: 'One is still sinking',
+      about: 'The telephone company has not given up on its satellite. Have you?',
+    },
+    sweeping: {
+      text: 'It is untidy up there',
+      about: 'You have a station now, and junk flies by. Somebody should sweep.',
+    },
+  } as Readonly<Record<string, { readonly text: string; readonly about: string }>>,
   /** Several clients call at once. */
   choose: {
     meet: {
@@ -173,6 +197,8 @@ export const chapterTwoText = {
   end: {
     notice: 'Chapter 2 is complete',
     title: 'Two lights, both green.',
+    /** One latch holds and the other does not. */
+    oneLight: 'One green light. It holds.',
     text: (name: string) =>
       `Up there flies a station of ${name}. You began with one small engine from an attic.`,
     caption: 'Your station, with the second craft at its door',
@@ -318,6 +344,7 @@ export const chapterTwoText = {
     brings: (money: string) => `Admirers send ${money}`,
   },
   photo: {
+    station: 'Our station, with the light on',
     first: 'First in space',
     highest: 'Highest so far',
   },
@@ -325,6 +352,8 @@ export const chapterTwoText = {
   /** In the lab, once everything is known that the game has a use for. */
   lab: 'You know all there is to know, until somebody wants to go up there in person.',
   /** Everything for the next goal has been found out. */
+  /** The same once the station has been docked with. */
+  labOver: 'It flies up there now, with the light on. The lab has done its part.',
   labDone: 'The lab has done its part. Now it needs a rocket.',
   /** An idea that can be seen in the lab, but not begun yet. */
   locked: (after: readonly string[]) => `First: ${after.join(' and ')}`,

@@ -28,6 +28,7 @@ import {
   drawingOf,
   freshRocketName,
   glanceAtRocket,
+  isTooMuch,
   madeForOrbit,
   readyFor,
   tooHeavy,
@@ -376,8 +377,14 @@ function Table({
   const tooHeavyIn = heavy?.by === 'hall';
   const growing = tooHeavyIn ? growingHall(company) : null;
   const enlarges = growing !== null && growing.opens === null;
-  const FixButton = enlarges && growing.ready ? SideButton : MainButton;
-  const Build = problem ? SideButton : MainButton;
+  const FixButton = enlarges && growing.wise ? SideButton : MainButton;
+  // Whoever builds this has been told that it will not do what it is for.
+  const hopeless = problem !== null && flight !== null && !flight.delivered;
+  const tooLow = problem !== null && flight !== null && flight.highest < height;
+  const useless = hopeless || tooLow;
+  const risky = !useless && chance?.state === 'bad' && !chance.none;
+  const tooMuch = orbit && risky && isTooMuch(plan, look.carries, task);
+  const Build = problem || tooMuch ? SideButton : MainButton;
 
   let says: string;
   let mood: 'happy' | 'worried' | 'calm' = 'happy';
@@ -397,7 +404,14 @@ function Table({
   else if (poor) [says, mood] = [text.short(price(cost), price(company.money)), 'worried'];
   else if (orbit) {
     const free = Math.floor(look.carries) - Math.ceil(payload);
-    says = free >= 20 ? text.says.orbit : text.says.orbitFull;
+    says = tooMuch
+      ? text.says.tooMuch
+      : risky
+        ? text.says.poor
+        : free >= 20
+          ? text.says.orbit
+          : text.says.orbitFull;
+    if (risky) mood = 'worried';
   } else if (height > 0) says = text.says.job;
   else {
     const highest = flight?.highest ?? 0;
@@ -542,6 +556,7 @@ function Table({
         <Drawings
           company={now}
           task={task}
+          job={job}
           onTake={(next) => {
             setPapers(false);
             change(next);
@@ -562,7 +577,7 @@ function Table({
       )}
       <div className="ws-bottom rk-bottom">
         <div ref={bar} className="rk-bar land-sheet">
-          <Says mood={mood} bad={mood === 'worried'}>
+          <Says mood={mood} bad={mood === 'worried' && !risky}>
             {says}
           </Says>
           {fix && answers && !papers && (
@@ -579,13 +594,19 @@ function Table({
           ) : (
             <div className="rk-build">
               {able ? (
-                <Build onClick={build}>{text.build(price(cost))}</Build>
+                <Build onClick={build}>{useless ? text.anyway : text.build(price(cost))}</Build>
               ) : (
                 <button type="button" className="rk-no" aria-disabled="true" onClick={build}>
                   {text.build(price(cost))}
                 </button>
               )}
-              <p>{able ? text.days(buildingDays(now, plan, job, use)) : cannot}</p>
+              <p data-bad={(able && useless) || undefined}>
+                {!able
+                  ? cannot
+                  : useless
+                    ? text.hopeless[job === null ? 'test' : 'job'](price(cost))
+                    : text.days(buildingDays(now, plan, job, use))}
+              </p>
             </div>
           )}
         </div>
@@ -635,11 +656,25 @@ function fixText(plan: RocketPlan, fix: RocketPlan, drawn: string | null): strin
   const several = plan.stages.length > 1;
   const said = (change: string) =>
     several ? words.at(at + 1, change.charAt(0).toLowerCase() + change.slice(1)) : change;
+  const { things } = words;
+  const strap = JSON.stringify(plan.booster) !== JSON.stringify(fix.booster);
+  // Every real change has its name, so that nobody gets a larger rocket than the button says.
+  const parts = [
+    ...(old.engine !== next.engine || old.count !== next.count
+      ? [things.engines(next.count, text.engines[next.engine] ?? '')]
+      : []),
+    ...(old.width !== next.width
+      ? [things.wide(things.width[next.width], next.tank)]
+      : old.tank !== next.tank
+        ? [things.tank(next.tank)]
+        : []),
+    ...(strap ? [things.boosters(fix.booster?.count ?? 0)] : []),
+  ];
+  if (parts.length > 1) return said(words.use(parts));
   if (old.width !== next.width)
     return said(old.width === 'wide' || next.width === 'slim' ? words.slimmer : words.wider);
   if (old.engine !== next.engine)
     return said(words.engine(next.count, text.engines[next.engine] ?? ''));
-  if (old.count !== next.count && old.tank !== next.tank) return words.lighter;
   if (old.count === next.count)
     return several ? words.at(at + 1, words.longTank(next.tank)) : words.tank(next.tank);
   return said(words.engines(next.count));

@@ -319,7 +319,13 @@ export function stepText(step: Step): { text: string; about?: string; button: st
     case 'place':
       return three.steps.place;
     case 'rocket':
-      return { text: { ...two.rocket, ...three.rocket }[step.why].text, button: two.rocket.button };
+      return {
+        text:
+          step.why === 'great'
+            ? two.choose.more.text
+            : { ...two.rocket, ...three.rocket }[step.why].text,
+        button: two.rocket.button,
+      };
     case 'choose':
       return { ...two.choose[step.why], button: two.choose.button };
     case 'fire':

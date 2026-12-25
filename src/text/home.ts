@@ -25,14 +25,16 @@ const way = {
 const line = {
   says: 'Only half of it has opened!',
   signs: {
-    breathes: 'It looks tied together, and it breathes. The window is sooty.',
-    across: 'It looks like a line lies right across it. The window is sooty.',
+    breathes: 'It is still moving. It may open by itself.',
+    across: 'A line lies across it. It will not open.',
   },
   sea: { calm: 'The sea is calm.', rough: 'Big waves come up to meet him.' },
   choices: {
     cut: ['Cut it off, take the spare', 'The spare is small, and it always opens.'],
     wait: ['Give it time', 'It frees itself, or it never does.'],
   },
+  /** What waiting means once a line can be seen. */
+  caught: 'He goes in with half a parachute.',
   lands: 'Hits the water at',
   worst: 'If not',
   speed: (metres: number) => `${String(Math.round(metres))} m/s`,
@@ -63,7 +65,7 @@ const dummy: Readonly<Record<string, string>> = {
   soft: 'Was that all?',
   splash: 'I have had worse Mondays.',
   late: 'I did not go anywhere.',
-  far: 'I did not go anywhere.',
+  far: 'Lovely view. No boat.',
   hard: 'I used to be taller.',
   leak: 'It smells of burnt cork in here.',
   field: 'Is this the sea?',

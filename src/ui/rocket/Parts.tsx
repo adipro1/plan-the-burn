@@ -76,7 +76,9 @@ export function PartChoices({
         : text.about.upper
       : kind === 'nose' && orbit
         ? text.about.shell
-        : text.about[kind];
+        : kind === 'add'
+          ? aboutAdding(additions(job.company, plan, job.task).map(({ key }) => key))
+          : text.about[kind];
   return (
     <section className="rk-choices land-sheet" aria-labelledby={title}>
       <h2 id={title}>{kind === 'stage' ? text.stage(at + 1) : text.parts[kind]}</h2>
@@ -110,6 +112,26 @@ export function PartChoices({
     </section>
   );
 }
+
+/** Asks only for what is really on offer. */
+function aboutAdding(offered: readonly string[]): string {
+  const { add, addBoth, addSide } = text.about;
+  const stage = offered.includes('top') || offered.includes('below');
+  if (!stage) return addSide;
+  return offered.includes('boosters') ? addBoth : add;
+}
+
+/** N at the place where the stage works. */
+const forceOf = (engine: string, at: number) =>
+  ENGINES[engine]?.[at === 0 ? 'seaThrust' : 'thrust'] ?? 0;
+
+const Wheel = () => (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <circle cx="12" cy="12" r="9.500" />
+    <circle cx="12" cy="12" r="2.200" />
+    <path d="M2.500 11.500h7.300M14.200 11.500h7.300M12 14.200v7.300" />
+  </svg>
+);
 
 /** A whole stage: first its engines, and its tank on a second page. */
 function Stage({
@@ -162,6 +184,7 @@ function Engines({
   const { engine, count, width } = one;
   const { across } = WIDTHS[width];
   const { engines, locked } = rocketParts(company, width, { at, now: engine });
+  const most = Math.max(...engines.map((key) => forceOf(key, at)));
   const known = knownAs(hangarOf(company).engines[engine]);
   const counts = Array.from({ length: engineRoom(engine, width) }, (_, i) => i + 1);
   const why = counts.map((value) => lock(withCount(plan, value, at))).find(Boolean) ?? null;
@@ -174,6 +197,16 @@ function Engines({
               key={key}
               on={key === engine}
               label={text.engines[key] ?? key}
+              title={`${text.engines[key] ?? key}. ${ENGINES[key]?.steers ? text.steers : text.steersNot}`}
+              below={
+                <span className="rk-force">
+                  <i
+                    title={text.strength}
+                    style={{ '--force': Math.max(0.06, forceOf(key, at) / most) } as CSSProperties}
+                  />
+                  {ENGINES[key]?.steers && <Wheel />}
+                </span>
+              }
               onClick={() => onChange(readyFor(company, withEngine(plan, key, at), task))}
             >
               <EnginesFromBelow engine={key} count={1} across={across} />
@@ -206,6 +239,12 @@ function Engines({
           </span>
           {text.known[known]}
         </span>
+        {task.goal !== 'height' && (
+          <span className="rk-steer">
+            {ENGINES[engine]?.steers && <Wheel />}
+            {ENGINES[engine]?.steers ? text.steers : text.steersNot}
+          </span>
+        )}
         <span>{text.each(price(ENGINES[engine]?.price ?? 0))}</span>
       </p>
       <Later why={why ?? (locked > 0 ? text.later.engine : null)} />
@@ -395,6 +434,7 @@ function Card({
   label,
   title,
   heavy = null,
+  below,
   onClick,
   children,
 }: {
@@ -403,6 +443,8 @@ function Card({
   title?: string;
   /** Why it cannot be built today. */
   heavy?: string | null;
+  /** Under the name. */
+  below?: ReactNode;
   onClick: () => void;
   children: ReactNode;
 }) {
@@ -419,6 +461,7 @@ function Card({
     >
       {children}
       <span>{label}</span>
+      {below}
       {heavy && <Sign name="lock" className="rk-lock" />}
     </button>
   );

@@ -7,6 +7,7 @@ import { glanceAtRocket, repairRocket } from '../../game/company/rocket/workshop
 import type { RocketLook } from '../../game/company/rocket/workshop.ts';
 import type { Company } from '../../game/company/state.ts';
 import { rocketText as text } from '../../text/rocket.ts';
+import { chanceOf } from '../format.ts';
 import { GOOD_CHANCE, POOR_CHANCE } from '../workshop/pieces.tsx';
 
 /** ms of work before the page may draw and listen again. */
@@ -66,8 +67,6 @@ export function useRocketLook(
   return { look: { ...glance, ...repair }, sure, task };
 }
 
-const whole = (value: number) => String(Math.round(value * 100));
-
 /** The estimate flies every kind of failure once, so it comes a moment after the click. */
 export function useChance(
   company: Company,
@@ -90,12 +89,8 @@ export function useChance(
   const middle = (low + high) / 2;
   const { gauges } = text;
   return {
-    text:
-      high === 0
-        ? gauges.none
-        : low > 0.99
-          ? gauges.certain
-          : gauges.between(whole(low), `${whole(high)} %`),
+    text: high === 0 ? gauges.none : chanceOf(range),
+    none: high === 0,
     state: middle < POOR_CHANCE ? 'bad' : middle < GOOD_CHANCE ? 'open' : 'good',
   };
 }

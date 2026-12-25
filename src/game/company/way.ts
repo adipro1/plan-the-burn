@@ -44,6 +44,8 @@ const WAY: readonly (readonly string[])[] = [
 /** With the jobs of chapter 3 as soon as that has begun. */
 const wayOf = (company: Company): readonly (readonly string[])[] =>
   chapterOf(company) > 2 ? [...WAY, ...MOON_JOBS.map((job) => [job])] : WAY;
+/** What is still great after the last craft has docked. One after the other becomes the next goal. */
+const GREAT = ['the-eye', 'far-watcher', 'polar-weather', 'lost-satellite', 'sweeping'] as const;
 /** What the lab needs to know for all of them, in this order. */
 export const WAY_IDEAS = [
   'light-frame',
@@ -98,7 +100,8 @@ export type RocketWhy =
   | 'comeback'
   | 'moon'
   | 'dummy'
-  | 'human';
+  | 'human'
+  | 'great';
 const WHY: Readonly<Record<string, RocketWhy>> = {
   [FIRST_ROCKET_JOB]: 'job',
   [FIRST_ORBIT]: 'orbit',
@@ -308,7 +311,11 @@ function wantedFlight(company: Company): FlightStep | null {
   // One that is paid for anyway, and its first stage is the thing.
   if (wantsComeback(company) && canFlyFor(company, COMEBACK_JOB) && canPay(company, COMEBACK_JOB))
     return { kind: 'rocket', why: 'comeback', job: COMEBACK_JOB };
-  if (chapterFlown(company)) return newToDo(company) ? { kind: 'choose', why: 'more' } : null;
+  if (chapterFlown(company)) {
+    const great = GREAT.find((job) => !jobDone(company, job) && canFlyFor(company, job));
+    if (great) return { kind: 'rocket', why: 'great', job: great };
+    return newToDo(company) ? { kind: 'choose', why: 'more' } : null;
+  }
   const earn = () =>
     earners(company).length > 0 ? ({ kind: 'choose', why: 'earn' } as const) : null;
   // The robot for the Moon does not have to wait until somebody is well again.

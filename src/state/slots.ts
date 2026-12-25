@@ -47,7 +47,7 @@ export type SlotState =
 /** How writing went. `full` means that the browser has no more room, `off` that it forbids it. */
 export type Written = 'ok' | 'full' | 'off';
 
-export const keyOf = (slot: Slot, part?: 'earlier' | 'about' | 'tab') =>
+export const keyOf = (slot: Slot, part?: 'earlier' | 'about' | 'tab' | 'station') =>
   part ? `${KEY}/${String(slot)}/${part}` : `${KEY}/${String(slot)}`;
 
 function get(shelf: Shelf, key: string): string | null {
@@ -193,7 +193,8 @@ export function writeAbout(shelf: Shelf, slot: Slot, about: Partial<About>): voi
 
 export function deleteSlot(shelf: Shelf, slot: Slot): void {
   remove(shelf, keyOf(slot));
-  for (const part of ['earlier', 'about', 'tab'] as const) remove(shelf, keyOf(slot, part));
+  for (const part of ['earlier', 'about', 'tab', 'station'] as const)
+    remove(shelf, keyOf(slot, part));
 }
 
 /** Copies a game into an empty slot, with its picture. */

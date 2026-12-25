@@ -55,6 +55,9 @@ export function famousRockets(company: Company): RocketReport[] {
   return first && best ? [...new Set([first, best])] : [];
 }
 
+/** Flights until a job is done. The patch of the telescope waits for its last piece. */
+const piecesOf = (job: string): number => ROCKET_JOBS[job]?.flights ?? 1;
+
 /** Patches that the last flight of an own rocket has just earned. */
 export function freshPatches(
   company: Company,
@@ -66,7 +69,7 @@ export function freshPatches(
     .reduce((top, one) => Math.max(top, one.highest), 0);
   return [
     ...HEIGHTS.filter(([, height]) => highest >= height && before < height).map(([key]) => key),
-    ...(job !== null && success && jobs[job] === 1 ? [job] : []),
+    ...(job !== null && success && jobs[job] === piecesOf(job) ? [job] : []),
   ];
 }
 
@@ -77,7 +80,7 @@ export function patches(company: Company): string[] {
   const has = new Set([...won, ...company.achieved.map(patchOf)]);
   const { highest, jobs } = hangarOf(company);
   for (const [key, height] of HEIGHTS) if (highest >= height) has.add(key);
-  for (const key of Object.keys(jobs)) has.add(key);
+  for (const [key, times] of Object.entries(jobs)) if (times >= piecesOf(key)) has.add(key);
   return allPatches(company).filter((key) => has.has(key));
 }
 
