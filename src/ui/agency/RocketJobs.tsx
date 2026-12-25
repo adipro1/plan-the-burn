@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { ROCKET_GOALS, ROCKET_JOBS, SHARED_RIDE } from '../../data/company/rockets.ts';
-import { STRANGERS } from '../../data/company/seats.ts';
+import { SEATS, SHARED_PAY } from '../../data/company/seats.ts';
 import { nextStep } from '../../game/company/guide.ts';
-import { craftOfJob, taskOf } from '../../game/company/rocket/agency.ts';
+import { craftOfJob, jobDone, taskOf } from '../../game/company/rocket/agency.ts';
 import { hangarOf } from '../../game/company/rocket/hangar.ts';
 import { rocketOffers } from '../../game/company/rocket/workshop.ts';
 import type { Company } from '../../game/company/state.ts';
@@ -20,8 +20,6 @@ import { Heading, Small, useCompany } from './parts.tsx';
 import './rocketJobs.css';
 
 const text = rocketText.board;
-const usual = Object.values(STRANGERS);
-const SEAT = Math.round((usual.reduce((sum, { pay }) => sum + pay, 0) / usual.length) * 10) / 10;
 
 /** What a flight is called, who wants it, and why. */
 function wordsOf(company: Company, job: string) {
@@ -36,13 +34,19 @@ function loadOf(company: Company, job: string): string {
   const { goal, payload, height } = taskOf(company, job);
   const where =
     ROCKET_GOALS[goal].kind === 'orbit' ? rocketText.where[goal] : `${String(height)} km up`;
-  if (job === SHARED_RIDE) return where ?? '';
+  if (job === SHARED_RIDE) return `${where ?? ''}, ${text.places(SEATS.most)}`;
   return [rocketText.cargo[job], kg(payload), where].filter(Boolean).join(', ');
 }
 
+/** Whether somebody asks for the same once more, for less than the first time. */
+const paysLess = (company: Company, job: string): boolean =>
+  job !== SHARED_RIDE &&
+  jobDone(company, job) &&
+  taskOf(company, job).pay < (ROCKET_JOBS[job]?.pay ?? 0);
+
 function Pays({ company, job }: { company: Company; job: string }) {
   const { pay } = taskOf(company, job);
-  if (job === SHARED_RIDE) return <em>{text.seats(million(SEAT))}</em>;
+  if (job === SHARED_RIDE) return <em>{text.seats(million(SHARED_PAY))}</em>;
   return pay > 0 ? <em>{million(pay)}</em> : null;
 }
 
@@ -88,6 +92,7 @@ export function RocketJobs() {
               <small>
                 {wordsOf(company, great).client && <b>{wordsOf(company, great).client}</b>}
                 {loadOf(company, great)}
+                {paysLess(company, great) && <span>{text.again}</span>}
                 {(ROCKET_JOBS[great]?.flights ?? 1) > 1 && (
                   <span>
                     {text.piece((done[great] ?? 0) + 1, ROCKET_JOBS[great]?.flights ?? 1)}
@@ -113,7 +118,10 @@ export function RocketJobs() {
                   <JobPicture job={job} small />
                   <span>
                     <b>{wordsOf(company, job).name}</b>
-                    <small>{loadOf(company, job)}</small>
+                    <small>
+                      {loadOf(company, job)}
+                      {paysLess(company, job) && <span className="block">{text.again}</span>}
+                    </small>
                   </span>
                   <Pays company={company} job={job} />
                 </button>

@@ -27,7 +27,7 @@ import { play } from '../agency/effects.ts';
 import { Face, type Mood } from '../agency/Face.tsx';
 import { craftName } from '../agency/names.ts';
 import { useCompany } from '../agency/parts.tsx';
-import { kg, million } from '../format.ts';
+import { chanceOf, kg, million } from '../format.ts';
 import { MainButton } from '../MainButton.tsx';
 import { enlarged } from '../land/scale.ts';
 import { Corner } from '../workshop/WorkshopScreen.tsx';
@@ -397,7 +397,6 @@ function useLazyChance(rocket: BuiltRocket | null): readonly [number, number] | 
 }
 
 const share = (mass: number) => ({ flexGrow: mass });
-const whole = (value: number) => String(Math.round(value * 100));
 
 /** What the rocket carries already, as a bar with one piece for everybody. */
 function Loads({
@@ -456,7 +455,7 @@ function Loads({
         </dd>
         <dt>{text.chance}</dt>
         <dd data-state={middle < POOR_CHANCE ? 'bad' : middle < GOOD_CHANCE ? 'open' : 'good'}>
-          {chance && rocketText.gauges.between(whole(chance[0]), `${whole(chance[1])} %`)}
+          {chance && chanceOf(chance)}
         </dd>
       </dl>
       {children}

@@ -1,6 +1,6 @@
 import { chapterThreeText } from '../../text/chapter-three.ts';
 import { type CSSProperties, useEffect, useMemo } from 'react';
-import { ROCKET_JOBS, SPACE } from '../../data/company/rockets.ts';
+import { LAST_JOB, ROCKET_JOBS, SPACE } from '../../data/company/rockets.ts';
 import { flightOfReport } from '../../game/company/rocket/agency.ts';
 import { learnedInFlight } from '../../game/company/rocket/faults.ts';
 import { LOST, hangarOf, type RocketReport } from '../../game/company/rocket/hangar.ts';
@@ -18,12 +18,15 @@ import { rocketText } from '../../text/rocket.ts';
 import { homeText } from '../../text/home.ts';
 import { moonEndText, moonTitle } from '../../text/moon.ts';
 import { comebackText } from '../../text/comeback.ts';
-import { endText, endTitle } from '../../text/meet.ts';
+import { TOUCH } from '../../game/company/rocket/meet.ts';
+import { endText, endTitle, meetText } from '../../text/meet.ts';
 import { ownFlightText as text } from '../../text/own-flight.ts';
 import { play } from '../agency/effects.ts';
 import { climbed, climbedOf, duration, kg, million } from '../format.ts';
+import { StationPage } from './ChapterEnd.tsx';
 import { FreshPatches } from './FreshPatches.tsx';
 import { FiringResult } from './OwnFiring.tsx';
+import { SmallEarth } from '../land/SmallEarth.tsx';
 import { enlarged } from '../land/scale.ts';
 import { MainButton } from '../MainButton.tsx';
 
@@ -44,7 +47,7 @@ function storyOf(phase: RocketReport['phase']): readonly [string, string] | null
   if (phase.kind === 'home') return homeText.story[phase.end.story];
   if (phase.kind === 'moon') return [moonTitle(phase.end), moonEndText(phase.end)];
   const { plan, end } = phase;
-  return [endTitle(plan.kind, plan.leg, end), endText(plan.kind, end)];
+  return [endTitle(plan.kind, plan.leg, end), endText(plan.kind, end, plan.leg)];
 }
 
 /** What a flight was, in the fewest words. Higher than ever counts only if it came back whole. */
@@ -77,11 +80,20 @@ export function verdictOf(
   return { title: record ? title.record : hard ? title.hard : title.back, good: true, record };
 }
 
+/** Something broke on a flight that did its job. Nothing has to be better then, so it is one line. */
+function heldOf({ plan }: RocketReport, { failures }: RocketFlight): string | null {
+  const [first] = failures;
+  if (!first) return null;
+  const stops = failures.filter(({ kind, stage }) => kind === first.kind && stage === first.stage);
+  const left = (plan.stages[first.stage]?.count ?? 0) - stops.length;
+  return first.kind === 'engine-stop' && left > 0
+    ? text.held.engines(stops.length, left)
+    : text.held.other(text.problems[first.kind] ?? '');
+}
+
 /** Why it went wrong and the one change that helps, from the same calculation. */
 function causeOf(report: RocketReport, flight: RocketFlight) {
-  const broken = flight.failures.length > 0;
-  // A test flight counts as flown at any height. Something that broke still wants to be said.
-  const advice = adviceFor(report.plan, broken ? { ...flight, delivered: false } : flight);
+  const advice = adviceFor(report.plan, flight, report.fired);
   if (advice) return advice;
   const wanted = report.job === null ? 0 : (ROCKET_JOBS[report.job]?.height ?? 0);
   return report.highest < wanted ? { problem: 'too-low', change: 'longer-tank' } : null;
@@ -109,9 +121,11 @@ function InOrbit({ orbit, first }: { orbit: Orbit; first: boolean }) {
   return (
     <div className="own-height own-orbit" data-first={first || undefined}>
       <svg viewBox="-50 -50 100 100" aria-hidden="true">
-        <circle r="30" />
-        <circle r="41" pathLength={1} />
-        <g>
+        <g transform="scale(0.52)">
+          <SmallEarth />
+        </g>
+        <circle className="own-ring" r="41" pathLength={1} />
+        <g className="own-round">
           <circle cy="-41" r="4" />
         </g>
       </svg>
@@ -245,9 +259,17 @@ export function OwnResult({ report, stage }: { report: RocketReport; stage: Land
   // The rocket has done its part, so nothing about it has to be better.
   const { phase } = report;
   const over = phase !== undefined;
+  /** Two craft have touched at walking pace, or slower. A net has flown on its own. */
+  const touched =
+    phase?.kind === 'meet' &&
+    phase.end !== null &&
+    ['rescue', 'telescope', 'dock'].includes(phase.plan.kind) &&
+    phase.plan.kind + String(phase.plan.leg) !== 'telescope1' &&
+    phase.end.outcome !== 'lost';
   const fell = phase?.kind === 'home' ? phase.end : null;
   const moon = phase?.kind === 'moon' && phase.end !== null && STANDS.has(phase.end.story);
-  const cause = over || (good && report.failures.length === 0) ? null : causeOf(report, flight);
+  const cause = over || report.success ? null : causeOf(report, flight);
+  const held = !over && report.success ? heldOf(report, flight) : null;
   const { highest, pay, end } = report;
   const company = useAgency((s) => s.company);
   const hangar = company && hangarOf(company);
@@ -278,37 +300,47 @@ export function OwnResult({ report, stage }: { report: RocketReport; stage: Land
   return (
     <dialog open aria-label={title} className="outcome own-result land-sheet m-0 ml-auto text-text">
       <h1 className="text-2xl">{title}</h1>
-      {orbit && fell && <CameDown orbit={orbit} end={fell} />}
-      {moon && <OnTheMoon />}
-      {orbit && !fell && !moon && <InOrbit orbit={orbit} first={first} />}
-      {end !== 'no-liftoff' && !orbit && (
-        <p className="own-height" data-good={good || undefined}>
-          <span>{text.highest}</span>
-          <strong>{climbed(highest)}</strong>
-          {record && <em>{text.record}</em>}
-          {goal && (
-            <span className="own-climb">
-              <i style={{ '--way': Math.min(1, highest / goal.height) } as CSSProperties} />
-              <b>{climbedOf(highest, goal.height)}</b>
-              <small>{goal.name}</small>
-            </span>
-          )}
-        </p>
-      )}
-      <FreshPatches report={report} />
-      {cause && (
-        <div className="own-cause">
-          <p>{text.problems[cause.problem]}</p>
-          <p>
-            <span>{text.helps}</span>
-            <b>{text.changes[cause.change]}</b>
+      <div className="own-body">
+        {orbit && fell && <CameDown orbit={orbit} end={fell} />}
+        {touched && (
+          <p className="own-height">
+            <span>{meetText.touch.name}</span>
+            <strong>{meetText.touch.value(TOUCH)}</strong>
+            <small className="text-muted">{meetText.touch.like}</small>
           </p>
-        </div>
-      )}
-      {orbit && <Delivered report={report} />}
-      {report.back?.end && <CameBack end={report.back.end} />}
-      <Paid report={report} />
-      {safer && <p className="own-learned">{text.safer(rocketText.engines[safer] ?? safer)}</p>}
+        )}
+        {moon && <OnTheMoon />}
+        {orbit && !fell && !touched && !moon && <InOrbit orbit={orbit} first={first} />}
+        {end !== 'no-liftoff' && !orbit && (
+          <p className="own-height" data-good={good || undefined}>
+            <span>{text.highest}</span>
+            <strong>{climbed(highest)}</strong>
+            {record && <em>{text.record}</em>}
+            {goal && (
+              <span className="own-climb">
+                <i style={{ '--way': Math.min(1, highest / goal.height) } as CSSProperties} />
+                <b>{climbedOf(highest, goal.height)}</b>
+                <small>{goal.name}</small>
+              </span>
+            )}
+          </p>
+        )}
+        <FreshPatches report={report} />
+        {cause && (
+          <div className="own-cause">
+            <p>{text.problems[cause.problem]}</p>
+            <p>
+              <span>{text.helps}</span>
+              <b>{text.changes[cause.change]}</b>
+            </p>
+          </div>
+        )}
+        {held && <p className="own-held">{held}</p>}
+        {orbit && <Delivered report={report} />}
+        {report.back?.end && <CameBack end={report.back.end} />}
+        <Paid report={report} />
+        {safer && <p className="own-learned">{text.safer(rocketText.engines[safer] ?? safer)}</p>}
+      </div>
       <div className="outcome-buttons">
         <MainButton onClick={leave}>{text.home}</MainButton>
       </div>
@@ -323,5 +355,8 @@ export function OwnOutcome({ stage }: { stage: LandStage }) {
   const firing = fired?.rocket.firings?.at(-1);
   if (fired?.step === 'result' && firing)
     return <FiringResult rocket={fired.rocket} firing={firing} stage={stage} />;
+  // The end of the chapter is told on a page of its own, over the picture of the station.
+  if (own?.step === 'result' && own.report.job === LAST_JOB && own.report.success)
+    return <StationPage onClose={() => stage.home(closeOwnResult)} />;
   return own?.step === 'result' ? <OwnResult report={own.report} stage={stage} /> : null;
 }

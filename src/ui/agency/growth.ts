@@ -1,6 +1,7 @@
 import { BUILDINGS, LARGEST, LEVEL_NEEDS, PERKS } from '../../data/company/buildings.ts';
 import { levelLocked, officeRoom } from '../../game/company/land.ts';
 import { headcount } from '../../game/company/people.ts';
+import { LEFT } from '../../game/company/way.ts';
 import type { Building, BuildingKind, Company, Level } from '../../game/company/state.ts';
 import { levelText as text } from '../../text/levels.ts';
 import { kg, percent } from '../format.ts';
@@ -146,6 +147,9 @@ export interface Growth {
   readonly short: number;
   /** One click is all it takes. */
   readonly ready: boolean;
+  /** M that stay in the bank afterwards, and whether that is enough to live on. */
+  readonly left: number;
+  readonly wise: boolean;
 }
 export function growthOf(company: Company, building: Building): Growth | null {
   const { kind, level: now, works } = building;
@@ -162,6 +166,8 @@ export function growthOf(company: Company, building: Building): Growth | null {
     needs: LEVEL_NEEDS[level],
     short,
     ready: works === null && locked === null && short === 0,
+    left: company.money - cost,
+    wise: works === null && locked === null && company.money - cost >= LEFT,
   };
 }
 

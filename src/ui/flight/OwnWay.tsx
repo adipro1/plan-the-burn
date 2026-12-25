@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { EARTH } from '../../data/bodies.ts';
 import { AHEAD, wayAhead } from '../../render/land/own/orbitPlan.ts';
 import { ownNow } from '../../state/landStore.ts';
+import { SMALL_EARTH, SmallEarth } from '../land/SmallEarth.tsx';
 import { ownFlightText as text } from '../../text/own-flight.ts';
 
 /** Half the picture, and the largest circle in it. */
@@ -19,7 +20,7 @@ const spot = (angle: number, r: number) =>
  */
 export function OwnWay() {
   const box = useRef<SVGSVGElement>(null);
-  const earth = useRef<SVGCircleElement>(null);
+  const earth = useRef<SVGGElement>(null);
   const ahead = useRef<SVGPathElement>(null);
   const dot = useRef<SVGCircleElement>(null);
   useEffect(() => {
@@ -35,7 +36,11 @@ export function OwnWay() {
       // A way that leads far out makes the Earth smaller, but not in one jump.
       large = large === 0 ? top : large + (top - large) * 0.2;
       const scale = ROOM / large;
-      earth.current?.setAttribute('r', String(EARTH.radius * scale));
+      const size = (EARTH.radius * scale) / SMALL_EARTH;
+      earth.current?.setAttribute(
+        'transform',
+        `translate(${String(HALF)} ${String(HALF)}) scale(${size.toFixed(4)})`,
+      );
       let path = '';
       // Close to the ground the line keeps a little distance, or nobody would see it.
       const lift = (r: number) => Math.min(ROOM + 3, r * scale + 2.5);
@@ -61,7 +66,9 @@ export function OwnWay() {
       aria-label={text.way}
     >
       <circle cx={HALF} cy={HALF} r={HALF - 1} />
-      <circle ref={earth} cx={HALF} cy={HALF} r={ROOM} />
+      <g ref={earth}>
+        <SmallEarth />
+      </g>
       <path ref={ahead} />
       <circle ref={dot} r="4" />
     </svg>

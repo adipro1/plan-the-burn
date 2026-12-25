@@ -103,6 +103,8 @@ export interface RocketReport {
   readonly pay: number;
   readonly cost: number;
   readonly advance?: number;
+  /** How often its engines had been on the stand. Older reports do not know it. */
+  readonly fired?: number;
   /** The player's own satellite that was on board. Its own report is in the list of the agency. */
   readonly craft?: number;
   /** The strangers that were on board. */

@@ -79,6 +79,9 @@ const changes: Readonly<Record<string, string>> = {
   'research-radiators': 'Ask the lab for radiators',
   'research-precise-burns': 'Ask the lab for precise burns',
   'fire-on-the-stand': 'Fire the engines on the stand first',
+  'fire-twice': 'Fire them twice, the second time harder',
+  'spare-engine': 'Use more engines, so that one may stop',
+  'learn-by-flying': 'Fly again. Every flight makes this engine safer',
   'shake-it': 'Shake the rocket before it flies',
   'test-in-vacuum': 'Test it without air first',
 };
@@ -147,7 +150,9 @@ export const rocketText = {
     shell: 'It keeps the air off the load, and opens in space.',
     first: 'Lifts everything, then falls away.',
     upper: 'Starts high up. Light beats large.',
-    add: 'One more stage, or strength from the side?',
+    add: 'One more stage?',
+    addBoth: 'One more stage, or strength from the side?',
+    addSide: 'What could still help it up?',
   },
   /** The size of a tank from above. */
   widths: { slim: 'Slim', medium: 'Medium', wide: 'Wide' },
@@ -179,6 +184,10 @@ export const rocketText = {
   known: { 1: 'New to us', 2: 'Known', 3: 'Trusted' },
   knownAbout: 'Every flight and every firing makes this engine safer, for good.',
   count: engines,
+  /** How strong an engine is, and whether it can steer. */
+  strength: 'Strength',
+  steers: 'It steers',
+  steersNot: 'It cannot steer',
   fins: { on: '4 fins', off: 'No fins' },
   /** Said on the tag at the part. */
   tag: {
@@ -242,7 +251,10 @@ export const rocketText = {
     /** One of several flights for the same job. */
     piece: (number: number, of: number) => `Flight ${String(number)} of ${String(of)}`,
     pay: 'Pays',
-    seats: (pay: string) => `About ${pay} a seat`,
+    seats: (pay: string) => `up to ${pay}`,
+    places: (count: number) => `${String(count)} seats`,
+    /** Why the second flight for the same client brings less. */
+    again: 'They have seen it work, so it pays less now',
     fold: 'Fewer flights',
     next: 'After that',
     needs: (things: string) => `Your lab first has to know: ${things}`,
@@ -251,6 +263,8 @@ export const rocketText = {
     busy: 'The hall is taken until your rocket has flown.',
     lab: 'To the lab',
   },
+  /** What a flight with nothing but strangers can bring. */
+  strangers: (count: number, pay: string) => `${String(count)} seats, up to about ${pay}`,
   own: 'Your own satellite',
   others: 'Other flights',
   pays: (amount: string) => `pays ${amount}`,
@@ -259,11 +273,9 @@ export const rocketText = {
     liftValue: (times: string) => `${times} times`,
     weight: 'Weight with fuel',
     chance: 'Chance that it works',
-    certain: 'Very good',
     none: 'None',
     /** It would work, but nobody can build it today. */
     notYet: 'Not yet',
-    between: (low: string, high: string) => (low === high ? high : `${low} to ${high}`),
   },
   /** The way up. */
   up: {
@@ -301,6 +313,8 @@ export const rocketText = {
     about: 'Every line can be changed.',
     open: 'Drawings',
     carries: (load: string) => `Carries ${load}`,
+    chance: 'Chance',
+    tip: 'Toni’s tip',
     own: 'Keep what stands here',
     names: {
       'nine-small': { name: 'Nine small ones', about: 'If one stops, it may still arrive' },
@@ -314,6 +328,9 @@ export const rocketText = {
   says: {
     orbit: 'It stays up there, with room to spare.',
     orbitFull: 'It stays up there, with nothing to spare.',
+    /** It would get there, but with this many parts something breaks more often than not. */
+    tooMuch: 'More push than you need. Fewer parts, better odds.',
+    poor: 'It could get there, but the odds are poor. The stand would help.',
     drawings: 'Take one of these. Afterwards you can change everything.',
     pad: (weight: string, most: string) =>
       `Too heavy for the pad: ${weight} with fuel. It carries ${most}.`,
@@ -335,6 +352,7 @@ export const rocketText = {
     enlarge: (price: string) => `Enlarge the hall for ${price}`,
     days: (days: number) => `Ready in ${String(days)} days`,
     short: (have: string) => `You have ${have}`,
+    leaves: (left: string) => `Leaves you ${left}`,
     wins: (count: number) =>
       count === 1 ? 'After 1 more good flight' : `After ${String(count)} more good flights`,
     opens: (days: number) =>
@@ -347,7 +365,16 @@ export const rocketText = {
     fins: 'Add fins',
     engines: (count: number) => `Use ${engines(count)}`,
     tank: (length: number) => `Use the ${metres(length)} tank`,
-    lighter: 'Make it lighter',
+    /** Several things at once, each with its name. */
+    use: (things: readonly string[]) =>
+      `Use ${things.length > 1 ? `${things.slice(0, -1).join(', ')} and ${things.at(-1) ?? ''}` : (things[0] ?? '')}`,
+    things: {
+      engines: (count: number, name: string) => `${String(count)} ${name}${count === 1 ? '' : 's'}`,
+      tank: (length: number) => `the ${metres(length)} tank`,
+      width: { slim: 'a slim', medium: 'a medium', wide: 'a wide' },
+      wide: (width: string, length: number) => `${width} tank of ${metres(length)}`,
+      boosters: (count: number) => (count === 0 ? 'no boosters' : `${String(count)} boosters`),
+    },
     drawing: (name: string) => `Take my drawing: ${name}`,
     stage: 'Add a stage',
     lessStage: 'Take a stage off',
@@ -370,6 +397,12 @@ export const rocketText = {
     money: 'Not enough money',
   },
   build: (price: string) => `Build it for ${price}`,
+  /** For a rocket that cannot do what it is for. */
+  anyway: 'Build it anyway',
+  hopeless: {
+    job: (price: string) => `${price}. It will not get there`,
+    test: (price: string) => `${price}. It will not get far`,
+  },
   days: (days: number) => (days === 1 ? 'Ready in 1 day' : `Ready in ${String(days)} days`),
   short: (price: string, have: string) => `This costs ${price}, and you have ${have}.`,
   /** The rocket that has the hall now. */
