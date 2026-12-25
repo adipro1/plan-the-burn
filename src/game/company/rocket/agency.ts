@@ -1,7 +1,9 @@
 import {
+  AFTER_LOSS,
   FIRST_ORBIT,
   GEAR_AGAIN,
   HIGHEST_OWN_SATELLITE,
+  LAST_JOB,
   PADS,
   ROCKET_ADVANCE,
   ROCKET_AGAIN,
@@ -217,14 +219,23 @@ export function designChance(
 ): readonly [low: number, high: number] {
   const { goal, payload, height } = taskOf(company, job);
   if (flightOf(plan, payload, goal).flight.highest < height) return [0, 0];
-  const checked = checkOf(company);
+  const checked = checkOf(company, job);
   return rocketChance(plan, payload, goal, risksOf(company, plan), ({ test }) =>
     test === 'firing' ? 0 : checked,
   );
 }
 
+/** Flights for a job that went wrong since the last good one. */
+export function lossesInARow(company: Company, job: string | null): number {
+  const flights = hangarOf(company).reports.filter((one) => one.job === job);
+  return flights.length - 1 - flights.findLastIndex(({ success }) => success);
+}
+
 /** Share of the shaking and vacuum faults that the agency finds while it builds. */
-const checkOf = (company: Company): number => ROCKET_CHECK[levelOf(company, 'tests')];
+const checkOf = (company: Company, job: string | null): number => {
+  const looks = AFTER_LOSS.stays ** Math.min(AFTER_LOSS.most, lossesInARow(company, job));
+  return 1 - (1 - ROCKET_CHECK[levelOf(company, 'tests')]) * looks;
+};
 
 /** What the crew builds besides the rocket. The second time the drawings are there already. */
 function gearFor(company: Company, job: string | null): { price: number; days: number } {
@@ -308,7 +319,7 @@ export function buildRocket(name: string, plan: RocketPlan, job: string | null):
     const until = company.day + buildingDays(company, plan, job);
     const id = newId(company);
     const craft = craftOfJob(job);
-    const checked = checkOf(company);
+    const checked = checkOf(company, job);
     const rocket: BuiltRocket = {
       id,
       name: name.trim(),
@@ -544,6 +555,9 @@ function payJob(company: Company, share: number): void {
   const advance = hangar.paid?.[job] ?? 0;
   const pay = tenth(Math.max(0, taskOf(company, job).pay * share - advance));
   hangar.jobs[job] = (hangar.jobs[job] ?? 0) + 1;
+  // The great job of the chapter, like the three photo satellites of the first one.
+  if (job === LAST_JOB && hangar.jobs[job] === 1)
+    tell(company, 'milestone-reached', { mission: job }, true);
   if (hangar.paid) delete hangar.paid[job];
   hangar.reports[hangar.reports.length - 1] = {
     ...report,

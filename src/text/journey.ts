@@ -8,7 +8,7 @@ type Key = ChapterInfo['key'];
 const names: Readonly<Record<Key, string>> = {
   orbit: 'First light',
   rocket: 'Your own rocket',
-  moon: 'The Moon',
+  moon: 'People in space',
   mars: 'Mars',
   europa: 'Europa',
 };
@@ -23,8 +23,8 @@ const promises = {
   ],
   moon: [
     ['astronaut', 'Your first astronauts', 'Astronauts'],
-    ['landing', 'A landing in the dust', 'Landing'],
     ['reuse', 'Rockets that come back', 'Reuse'],
+    ['landing', 'A landing on the Moon', 'The Moon'],
   ],
   mars: [
     ['rover', 'A rover of your own', 'Rover'],
@@ -42,7 +42,7 @@ const promises = {
 const wishes: Readonly<Record<Key, string>> = {
   orbit: 'your first satellite',
   rocket: 'your own rocket',
-  moon: 'the Moon',
+  moon: 'your first astronauts',
   mars: 'Mars',
   europa: 'Europa',
 };
@@ -62,7 +62,7 @@ export const journeyText = {
   lines: {
     orbit: 'Put eyes into orbit and photograph the whole Earth.',
     rocket: 'No more rented seats. This one has your name on the side.',
-    moon: 'Somebody has to go and see it for themselves.',
+    moon: 'Your station has a window. Somebody should look out of it.',
     mars: 'Months of travel, and nobody there to catch you.',
     europa: 'The furthest you can get from a field.',
   } satisfies Readonly<Record<Key, string>>,

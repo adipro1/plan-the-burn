@@ -12,23 +12,40 @@ import {
   technologiesOf,
 } from '../../game/company/research.ts';
 import { chapterOf } from '../../game/company/rocket/hangar.ts';
+import { WAY_IDEAS } from '../../game/company/way.ts';
 import type { Company } from '../../game/company/state.ts';
 import { doIt, open } from '../../state/agencyStore.ts';
 import { agencyText, missionText, technologyText } from '../../text/agency.ts';
 import { chapterTwoText } from '../../text/chapter-two.ts';
+import { journeyText } from '../../text/journey.ts';
 import { levelText } from '../../text/levels.ts';
 import { researchText as words } from '../../text/screens.ts';
 import { missionOfReport } from '../../game/company/records.ts';
 import { pay, percent } from '../format.ts';
 import { MainButton } from '../MainButton.tsx';
 import { Sign } from '../workshop/pieces.tsx';
+import { JourneyPatch } from './JourneyPictures.tsx';
 import { Patch, patchOf } from './Patch.tsx';
 import { noDesk } from './growth.ts';
 import { LevelTag } from './Standing.tsx';
 import { Heading, Sheet, Small, useCompany } from './parts.tsx';
 
 const text = agencyText.research;
-const NEEDED = findMission(MILESTONE).technologies;
+const PHOTOS = findMission(MILESTONE).technologies;
+/** What has to be known before a rocket can reach orbit, and what the station needs besides. */
+const FOR_ORBIT = WAY_IDEAS.slice(0, WAY_IDEAS.indexOf('rocket-engine') + 1);
+const FOR_STATION = WAY_IDEAS.slice(FOR_ORBIT.length);
+
+/** The ideas on the thread, and the goal at its end. */
+function threadOf(company: Company): {
+  readonly ideas: readonly string[];
+  readonly goal: 'own-orbit' | 'station' | null;
+} {
+  if (chapterOf(company) < 2) return { ideas: PHOTOS, goal: null };
+  return FOR_ORBIT.every((key) => knows(company, key))
+    ? { ideas: FOR_STATION, goal: 'station' }
+    : { ideas: FOR_ORBIT, goal: 'own-orbit' };
+}
 
 /** The ideas hang on one thread, and the thread leads to the patch of the great job. */
 export function ResearchSheet({ pictures }: { pictures: ReadonlyMap<string, string> }) {
@@ -36,9 +53,10 @@ export function ResearchSheet({ pictures }: { pictures: ReadonlyMap<string, stri
   const all = technologiesOf(company);
   // What is known comes first, so that the golden part of the thread is in one piece.
   const rank = (key: string) => (knows(company, key) ? 0 : isRunning(company, key) ? 1 : 2);
-  const needed = NEEDED.toSorted((x, y) => rank(x) - rank(y));
-  const others = all.filter((key) => !NEEDED.includes(key)).toSorted((x, y) => rank(x) - rank(y));
-  const count = NEEDED.filter((key) => knows(company, key)).length;
+  const { ideas, goal } = threadOf(company);
+  const needed = ideas.toSorted((x, y) => rank(x) - rank(y));
+  const others = all.filter((key) => !ideas.includes(key)).toSorted((x, y) => rank(x) - rank(y));
+  const count = ideas.filter((key) => knows(company, key)).length;
   const best = [...needed, ...others].find((key) => canStart(company, key) === null);
   // One golden button for the first idea that could begin, and only while the lab is free.
   const idle = all.every((key) => !isRunning(company, key));
@@ -51,12 +69,18 @@ export function ResearchSheet({ pictures }: { pictures: ReadonlyMap<string, stri
     <Sheet icon="research" beside={<LevelTag kind="lab" />} title={agencyText.screens.research}>
       <ol className="thread">
         {list(needed)}
-        <li className="thread-end" data-state={count === NEEDED.length ? 'known' : 'open'}>
-          <Patch mission={MILESTONE} size={92} />
+        <li className="thread-end" data-state={count === ideas.length ? 'known' : 'open'}>
+          {goal ? <JourneyPatch name={goal} size={92} /> : <Patch mission={MILESTONE} size={92} />}
           <div>
-            <h2 className="title text-lg">{missionText(MILESTONE).name}</h2>
+            <h2 className="title text-lg">
+              {goal ? journeyText.goals[goal] : missionText(MILESTONE).name}
+            </h2>
             <p className="text-muted">
-              {count === NEEDED.length ? words.goalDone : words.goal(count, NEEDED.length)}
+              {count < ideas.length
+                ? words.goal(count, ideas.length)
+                : goal
+                  ? chapterTwoText.labDone
+                  : words.goalDone}
             </p>
             {lonely && (
               <div className="mt-2">
@@ -69,10 +93,7 @@ export function ResearchSheet({ pictures }: { pictures: ReadonlyMap<string, stri
         </li>
       </ol>
       <Heading>{words.others}</Heading>
-      <ul className="thread thread-loose">
-        {list(others)}
-        {chapterOf(company) > 1 && <Locked technology="rocket-engine" />}
-      </ul>
+      <ul className="thread thread-loose">{list(others)}</ul>
       {chapterOf(company) > 1 && all.every((key) => knows(company, key)) && (
         <p className="mt-3 text-muted">{chapterTwoText.lab}</p>
       )}
@@ -80,35 +101,12 @@ export function ResearchSheet({ pictures }: { pictures: ReadonlyMap<string, stri
   );
 }
 
-/** An idea of this chapter whose parts are not built yet: everybody sees it, and it costs nothing. */
-function Locked({ technology }: { technology: string }) {
-  const { name, text: about } = technologyText(technology);
-  return (
-    <li className="idea" data-state="locked">
-      <span className="idea-window">
-        <svg viewBox="0 0 100 100" aria-hidden="true">
-          <circle cx="50" cy="50" r="46" />
-        </svg>
-        <svg viewBox="0 0 100 100" aria-hidden="true" className="idea-engine">
-          <path d="M42 20h16v14H42zM38 34h24l4 12-5 6H39l-5-6z" />
-          <path d="M43 52h14c1 12 7 18 11 28H32c4-10 10-16 11-28z" />
-        </svg>
-      </span>
-      <div className="min-w-0">
-        <h3 className="text-base leading-tight">{name}</h3>
-        <p className="text-sm leading-snug">{about}</p>
-        <p className="text-sm text-muted">{needsOf(technology)}</p>
-      </div>
-      <div className="idea-side">
-        <Sign name="lock" className="size-5 text-muted" />
-      </div>
-    </li>
-  );
-}
-
-const needsOf = (technology: string): string =>
+/** What has to be known before the lab can begin with an idea. */
+const needsOf = (company: Company, technology: string): string =>
   chapterTwoText.locked(
-    (TECHNOLOGIES[technology]?.needs ?? []).map((key) => technologyText(key).name.toLowerCase()),
+    (TECHNOLOGIES[technology]?.needs ?? [])
+      .filter((key) => !knows(company, key))
+      .map((key) => technologyText(key).name.toLowerCase()),
   );
 
 const tooFew = (company: Company, key: string) =>
@@ -141,6 +139,8 @@ function Idea({
   const project = company.research.find((one) => one.technology === key);
   const done = known ? 1 : (project?.done ?? 0) / (project?.needed ?? info.work);
   const few = tooFew(company, key);
+  // Another idea has to come first.
+  const locked = !known && !running && info.needs.some((one) => !knows(company, one));
   const days = Math.ceil((info.work * (1 - done)) / (4 * strength(company, 'research')));
   const picture = info.unlocks.map((one) => pictures.get(one)).find((one) => one !== undefined);
   const jobs = jobsWith(key);
@@ -170,9 +170,11 @@ function Idea({
             ? words.known
             : running
               ? text.left(daysLeft(company, key))
-              : few
-                ? words.few(info.scientists)
-                : words.asks(info.scientists, days, pay(info.monthly))}
+              : locked
+                ? needsOf(company, key)
+                : few
+                  ? words.few(info.scientists)
+                  : words.asks(info.scientists, days, pay(info.monthly))}
         </p>
         {!known && done > 0 && fromFlight && (
           <p className="idea-start">{words.begun(percent(Math.round(done * 100) / 100))}</p>
@@ -192,7 +194,7 @@ function Idea({
       <div className="idea-side">
         {running ? (
           <Small onClick={() => doIt(stopResearch(key))}>{text.stop}</Small>
-        ) : known || few ? null : gold ? (
+        ) : known || few || locked ? null : gold ? (
           <MainButton onClick={start}>{text.start}</MainButton>
         ) : (
           <Small onClick={start}>{text.start}</Small>

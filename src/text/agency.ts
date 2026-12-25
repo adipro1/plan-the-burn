@@ -102,6 +102,7 @@ export function noticeText({ kind, values }: Notice): { title: string; text: str
         text: `${missionText(String(values['mission'])).name}: you can still do it, but it pays less every month.`,
       };
     case 'milestone-reached':
+      if (values['mission'] === 'docking') return { title: two.end.notice, text: two.end.title };
       return {
         title: 'Chapter 1 is complete',
         text: 'Three of your satellites now photograph the whole Earth. You began with an empty field.',

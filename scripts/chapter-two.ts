@@ -10,7 +10,14 @@ import { play } from '../src/game/company/company.ts';
 import { act } from '../src/game/company/engine.ts';
 import type { Change } from '../src/game/company/engine.ts';
 import { FIRST_ROCKET_JOB, savingsForPad } from '../src/game/company/guide.ts';
-import { chosenJobs, nextIdea, savingsForWorks, worksStep } from '../src/game/company/way.ts';
+import {
+  aimOf,
+  chosenJobs,
+  neededFor,
+  nextIdea,
+  savingsForWorks,
+  worksStep,
+} from '../src/game/company/way.ts';
 import { levelOf, placeBuilding, upgrade } from '../src/game/company/land.ts';
 import { rankedRescues } from '../src/game/company/rescue.ts';
 import { takeRescue } from '../src/game/company/money.ts';
@@ -253,7 +260,7 @@ function playSlice(name: string, difficulty: Difficulty, seed: number): Slice | 
     if (hangarOf(now).reports.length === 0 || !jobDone(now, FIRST_ROCKET_JOB)) {
       const plan = plans[Math.min(rockets, plans.length - 1)] ?? space;
       const job = plan === space && rocketJobs(now).includes(FIRST_ROCKET_JOB);
-      if (now.money >= (reckless ? 0.6 : 1 + keep))
+      if (now.money >= (reckless ? 0.6 : neededFor(now, job ? FIRST_ROCKET_JOB : null)))
         attempt(buildRocket('Skylark', plan, job ? FIRST_ROCKET_JOB : null));
       return;
     }
@@ -283,7 +290,10 @@ function playSlice(name: string, difficulty: Difficulty, seed: number): Slice | 
           ? 4
           : works && !reckless
             ? works.needed
-            : player.style.reserve;
+            : // The next rocket comes before a larger test centre.
+              name === 'careful' && !hangarOf(now).rocket
+              ? Math.max(player.style.reserve, neededFor(now, aimOf(now)[0] ?? null))
+              : player.style.reserve;
     const desks = levelOf(now, 'office') > 1;
     const style: Style = { ...player.style, reserve, teams: team(desks ? 7 : 4) };
     if (saving && now.money >= saving.needed - (reckless ? 2 : 0))
@@ -350,7 +360,9 @@ function playSlice(name: string, difficulty: Difficulty, seed: number): Slice | 
     riders,
     waits,
     longest,
-    stuckAt: jobDone(now, 'docking') ? null : (WAY.find((key) => key !== 'the-eye' && !jobDone(now, key)) ?? null),
+    stuckAt: jobDone(now, 'docking')
+      ? null
+      : (WAY.find((key) => key !== 'the-eye' && !jobDone(now, key)) ?? null),
   };
 }
 

@@ -111,6 +111,10 @@ export const chapterTwoText = {
       text: 'Big plans need money',
       about: 'Somebody out there would pay for your next flight. Pick the one you like.',
     },
+    more: {
+      text: 'People still call',
+      about: 'You have a station, and they have a wish. Some of them pay very well.',
+    },
     button: 'See who is calling',
     /** In small print, while everybody waits. */
     beside: 'The hall is free, and people are calling',
@@ -152,8 +156,20 @@ export const chapterTwoText = {
   } as Readonly<Record<string, string>>,
   /** For the lab, when it needs more people for the next idea. */
   scientists: (n: number, idea: string) => `${String(n)} people could begin with this: ${idea}.`,
+  /** The page at the end of the chapter. */
+  end: {
+    notice: 'Chapter 2 is complete',
+    title: 'Two lights, both green.',
+    text: (name: string) =>
+      `Up there flies a station of ${name}. You began with one small engine from an attic.`,
+    caption: 'Your station, with the second craft at its door',
+    orbits: (n: number) => [String(n), n === 1 ? 'rocket in orbit' : 'rockets in orbit'] as const,
+    jobs: (n: number) => [String(n), n === 1 ? 'client flown' : 'clients flown'] as const,
+    highest: (km: string) => [km, 'at the highest point'] as const,
+    button: 'Sew it on the map',
+  },
   /** When the last craft has docked. */
-  done: 'Your station goes round and round. So can you: people still call.',
+  done: 'Your station is a very fine house. There is only nobody in it.',
   /** On the page of the chapter, when its next step has to wait for the usual work. */
   meanwhile: (what: string) => `Meanwhile: ${what.charAt(0).toLowerCase()}${what.slice(1)}`,
   /** What the last flight has taught, in front of the next rocket. */
@@ -293,9 +309,11 @@ export const chapterTwoText = {
   },
   highest: 'Highest own rocket',
   /** In the lab, once everything is known that the game has a use for. */
-  lab: 'New ideas come with bigger rockets. We are still making those.',
+  lab: 'You know all there is to know, until somebody wants to go up there in person.',
+  /** Everything for the next goal has been found out. */
+  labDone: 'The lab has done its part. Now it needs a rocket.',
   /** An idea that can be seen in the lab, but not begun yet. */
-  locked: (after: readonly string[]) => `Still to come, after ${after.join(' and ')}.`,
+  locked: (after: readonly string[]) => `First: ${after.join(' and ')}`,
   refusals: {
     'chapter-not-open': 'This belongs to a later chapter.',
     'chapter-already-open': 'You are in the middle of it already.',

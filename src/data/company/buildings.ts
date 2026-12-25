@@ -22,8 +22,8 @@ export const BUILDINGS: Readonly<Record<BuildingKind, Readonly<Record<Level, Bui
   },
   hall: {
     1: { cost: 1.5, upkeep: 0.03, days: 15, room: 500 },
-    2: { cost: 6, upkeep: 0.1, days: 60, room: 5000 },
-    3: { cost: 12, upkeep: 0.3, days: 75, room: 30_000 },
+    2: { cost: 5, upkeep: 0.1, days: 45, room: 5000 },
+    3: { cost: 10, upkeep: 0.3, days: 60, room: 30_000 },
   },
   lab: {
     1: { cost: 0.6, upkeep: 0.02, days: 20, room: 1 },
@@ -52,7 +52,7 @@ export const BUILDINGS: Readonly<Record<BuildingKind, Readonly<Record<Level, Bui
   },
   pad: {
     1: { cost: 3, upkeep: 0.06, days: 45, room: 1 },
-    2: { cost: 12, upkeep: 0.3, days: 75, room: 2 },
+    2: { cost: 10, upkeep: 0.3, days: 60, room: 2 },
     3: { cost: 60, upkeep: 0.8, days: 270, room: 3 },
   },
 };

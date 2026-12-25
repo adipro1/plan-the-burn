@@ -35,7 +35,8 @@ export function AlertCard({ notice, stage }: { notice: Notice; stage: LandStage 
     // Time goes on only if there is nothing else for the player to do.
     useAgency.setState({ running: !held && company !== null && isWaiting(company) });
   };
-  if (notice.kind === 'milestone-reached') return <ChapterEnd stage={stage} onClose={goOn} />;
+  if (notice.kind === 'milestone-reached')
+    return <ChapterEnd stage={stage} mission={String(notice.values['mission'])} onClose={goOn} />;
   if (notice.kind === 'building-ready')
     return (
       <Finished

@@ -3,8 +3,15 @@ import { FIRST_ORBIT, ROCKET_JOBS } from '../../data/company/rockets.ts';
 import { TECHNOLOGIES } from '../../data/company/technologies.ts';
 import { levelOf } from './land.ts';
 import { isRunning, knows } from './research.ts';
-import { canFlyFor, gearBill, jobDone, openPhase, rocketJobs } from './rocket/agency.ts';
-import { chapterOf, hangarOf, savesForPad } from './rocket/hangar.ts';
+import {
+  canFlyFor,
+  firstInSpace,
+  gearBill,
+  jobDone,
+  openPhase,
+  rocketJobs,
+} from './rocket/agency.ts';
+import { chapterOf, hangarOf, type RocketReport, savesForPad } from './rocket/hangar.ts';
 import type { Building, BuildingKind, Company, Level } from './state.ts';
 
 /**
@@ -62,7 +69,7 @@ const WHY: Readonly<Record<string, RocketWhy>> = {
   docking: 'dock',
 };
 /** Several clients call, and the player says who comes first. */
-export type ChooseWhy = 'meet' | 'earn';
+export type ChooseWhy = 'meet' | 'earn' | 'more';
 
 export type FlightStep =
   | { readonly kind: 'rocket'; readonly why: RocketWhy; readonly job: string | null }
@@ -85,6 +92,19 @@ export const aimOf = (company: Company): readonly string[] =>
     ? []
     : (WAY.find((keys) => !keys.some((key) => jobDone(company, key))) ?? []);
 
+/** Whether a flight was the first of its kind that worked, so that the whole land celebrates. */
+export function greatFlight(company: Company, report: RocketReport): boolean {
+  const { job, success, phase } = report;
+  if (firstInSpace(company, report)) return true;
+  if (!success || (phase && phase.end === null)) return false;
+  if (report.end === 'orbit' && hangarOf(company).orbits === 1) return true;
+  return (
+    WAY.slice(1).some((keys) => keys.some((key) => key === job)) &&
+    job !== null &&
+    hangarOf(company).jobs[job] === 1
+  );
+}
+
 /** Whether the last craft has docked. */
 export const chapterFlown = (company: Company): boolean =>
   chapterOf(company) > 1 && aimOf(company).length === 0;
@@ -92,7 +112,9 @@ export const chapterFlown = (company: Company): boolean =>
 /** About what a rocket for a job costs with its launch, M. The workshop knows it exactly. */
 function roughPrice(job: string | null): number {
   const info = job === null ? undefined : ROCKET_JOBS[job];
-  if (!info || info.goal === 'height') return 1;
+  // The first one of all is the smallest that there is.
+  if (!info) return 0.6;
+  if (info.goal === 'height') return 1;
   if (info.payload > 1000) return 7.6;
   if (info.goal === 'transfer') return 3.6;
   return info.payload > 230 ? 2.8 : 2.5;
@@ -174,6 +196,10 @@ export function earners(company: Company): string[] {
   );
 }
 
+/** After the chapter: whether somebody still calls whom nobody has helped yet. */
+const newToDo = (company: Company): boolean =>
+  earners(company).some((key) => hangarOf(company).jobs[key] === undefined);
+
 /** M for everything that the next step still needs. */
 const priceOfAim = (company: Company): number =>
   missingWorks(company).reduce((sum, one) => sum + costOf(one), 0) +
@@ -208,13 +234,12 @@ export function flightStep(company: Company): FlightStep | null {
 
 function wantedFlight(company: Company): FlightStep | null {
   if (hangarOf(company).reports.length === 0) return { kind: 'rocket', why: 'first', job: null };
-  if (chapterFlown(company)) return null;
+  if (chapterFlown(company)) return newToDo(company) ? { kind: 'choose', why: 'more' } : null;
   const again = onceMore(company);
   if (again) return again;
-  const earn = () => (earners(company).length > 0 ? ({ kind: 'choose', why: 'earn' } as const) : null);
-  const ready = worksDone(company)
-    ? aimOf(company).filter((job) => canFlyFor(company, job))
-    : [];
+  const earn = () =>
+    earners(company).length > 0 ? ({ kind: 'choose', why: 'earn' } as const) : null;
+  const ready = worksDone(company) ? aimOf(company).filter((job) => canFlyFor(company, job)) : [];
   if (ready.length > 1)
     return ready.some((job) => canPay(company, job)) ? { kind: 'choose', why: 'meet' } : null;
   const [job] = ready;
@@ -232,7 +257,7 @@ export function chosenJobs(company: Company): readonly string[] {
   const step = flightStep(company);
   if (step?.kind === 'rocket') return step.job === null ? [] : [step.job];
   if (step?.kind !== 'choose') return [];
-  return step.why === 'earn'
+  return step.why !== 'meet'
     ? earners(company)
     : aimOf(company).filter((job) => canFlyFor(company, job));
 }

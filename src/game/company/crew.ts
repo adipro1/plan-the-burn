@@ -10,6 +10,7 @@ import { officeRoom } from './land.ts';
 import { checkMoney, POOR, relieve } from './money.ts';
 import { headcount, TEAMS, TIRED } from './people.ts';
 import { runningProjects } from './research.ts';
+import { hangarOf } from './rocket/hangar.ts';
 import type { Company, Craft, MomentEnd, TeamName } from './state.ts';
 
 /** Days between two moments, at least, and how many more the dice can add. */
@@ -34,11 +35,31 @@ export function passCrewWeek(company: Company): void {
   if (company.reports.length === 0) return;
   maybeBet(company);
   const crew = crewOf(company);
-  if (crew.moment || crew.told || company.rescue || company.day < crew.next) return;
+  if (crew.moment || crew.told || company.rescue) return;
+  const great = afterGreatFlight(company);
+  if (company.day < crew.next && great === undefined) return;
   const flight = company.calendar.find(({ type }) => type === 'flight');
   if (flight && flight.day - company.day < CLOSE_TO_LAUNCH) return;
-  const key = pick(company, possible(company));
+  const key = great ?? pick(company, possible(company));
   if (key) begin(company, key);
+}
+
+/** What the crew says to the first success of a great job, once and only while it is fresh. */
+function afterGreatFlight(company: Company): string | undefined {
+  const { reports } = hangarOf(company);
+  const { met } = crewOf(company);
+  return Object.keys(MOMENTS).find(
+    (key) =>
+      met[key] === undefined &&
+      reports.some(
+        ({ job, success, phase, day }) =>
+          success &&
+          job !== null &&
+          (!phase || phase.end !== null) &&
+          day > company.day - FRESH &&
+          MOMENTS[key]?.after?.includes(job),
+      ),
+  );
 }
 
 /** The moments that fit today. Those that have never been come first. */
@@ -47,6 +68,7 @@ function possible(company: Company): string[] {
   const fits = Object.keys(MOMENTS).filter((key) => {
     const info = MOMENTS[key];
     return (
+      !info?.after &&
       info?.needs.every((need) => isTrue(company, need)) &&
       (company.money >= SPARE || !info.choices.some(canCost))
     );

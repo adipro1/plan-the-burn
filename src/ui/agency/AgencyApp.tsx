@@ -10,11 +10,10 @@ import {
   type Step,
 } from '../../game/company/guide.ts';
 import { hangarOf } from '../../game/company/rocket/hangar.ts';
-import { chapterFlown } from '../../game/company/way.ts';
+import { chapterFlown, greatFlight } from '../../game/company/way.ts';
 import { chapterTwoText } from '../../text/chapter-two.ts';
 import { restOf } from '../../game/company/contracts.ts';
 import { fixedCosts, moneyLasts, rescueOptions } from '../../game/company/money.ts';
-import { firstInSpace } from '../../game/company/rocket/agency.ts';
 import { landForSale, ownPlots, placeBuilding } from '../../game/company/land.ts';
 import { waitNow } from '../../game/company/skips.ts';
 import type { BuildingKind, Company } from '../../game/company/state.ts';
@@ -465,7 +464,7 @@ function useParty(): boolean {
       useAgency.subscribe(({ result, own, company }, before) => {
         if (before.result && !result && before.result.outcome === 'success') setParty(true);
         const flown = own === null && before.own?.step === 'result' ? before.own.report : null;
-        if (flown && company && firstInSpace(company, flown)) setParty(true);
+        if (flown && company && greatFlight(company, flown)) setParty(true);
       }),
     [],
   );

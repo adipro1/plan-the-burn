@@ -4,6 +4,81 @@ const line = { fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round' } a
 
 /** The thing that two people argue about, drawn like the patches, 100 units wide. */
 const PROPS: Readonly<Record<string, ReactNode>> = {
+  'nose-cone': (
+    <>
+      <path d="M50 4v14" stroke="#8a5426" strokeWidth="4" {...line} />
+      <path d="M50 16c16 14 24 34 24 60H26c0-26 8-46 24-60z" fill="#f4f7fb" />
+      <path d="M50 16c16 14 24 34 24 60H58c2-26 0-46-8-60z" fill="#c3d0de" />
+      <path d="M50 16c8 7 14 16 18 26H32c4-10 10-19 18-26z" fill="#d8432f" />
+      <path d="M22 76h56v10H22z" fill="#5a7499" />
+      <path d="M36 56l6 8M44 52l3 8" stroke="#6b5a4c" strokeWidth="4" {...line} />
+    </>
+  ),
+  beacon: (
+    <>
+      <path d="M34 40h30v34H34z" fill="#ffb71b" />
+      <path d="M50 40h14v34H50z" fill="#d18e00" />
+      <path d="M8 48h22v18H8zM68 48h22v18H68z" fill="#2f6ab0" />
+      <path d="M19 48v18M79 48v18" stroke="#dfe8f2" strokeWidth="2.500" {...line} />
+      <path d="M49 40V24" stroke="#dfe8f2" strokeWidth="4" {...line} />
+      <circle cx="49" cy="20" r="5" fill="#d8432f" />
+      <path d="M66 30V12l14-4v18" stroke="#16253d" strokeWidth="4" {...line} />
+      <circle cx="62" cy="31" r="5" fill="#16253d" />
+      <circle cx="76" cy="27" r="5" fill="#16253d" />
+      <circle cx="49" cy="57" r="6" fill="#16253d" />
+    </>
+  ),
+  norman: (
+    <>
+      <path d="M24 96c0-26 10-36 26-36s26 10 26 36z" fill="#ff8a3d" />
+      <path d="M44 60h12v36H44z" fill="#d8632f" />
+      <circle cx="50" cy="36" r="24" fill="#ffcf5a" />
+      <path d="M50 12a24 24 0 010 48z" fill="#e8b23c" />
+      <path d="M50 16v9M50 47v9M30 36h9M61 36h9" stroke="#16253d" strokeWidth="4" {...line} />
+      <circle cx="50" cy="36" r="7" fill="#fff" />
+      <path d="M50 29a7 7 0 017 7h-7zM50 43a7 7 0 01-7-7h7z" fill="#16253d" />
+      <path d="M24 26l8-8M22 44l6 4" stroke="#6b5a4c" strokeWidth="4" {...line} />
+    </>
+  ),
+  touch: (
+    <>
+      <path d="M6 58h30v26H6z" fill="#ffb71b" />
+      <path d="M22 58h14v26H22z" fill="#d18e00" />
+      <path d="M34 66l18-14 8-12" stroke="#dfe8f2" strokeWidth="7" {...line} />
+      <path d="M52 34l10 6 4-10M60 42l12-2" stroke="#9aa9bb" strokeWidth="5" {...line} />
+      <g transform="rotate(24 74 28)">
+        <path d="M62 16h24v26H62z" fill="#9aa5b5" />
+        <path d="M76 16h10v26H76z" fill="#76828f" />
+        <path d="M66 42h14l4 8H62z" fill="#3a4663" />
+      </g>
+      <path d="M14 58V46" stroke="#dfe8f2" strokeWidth="3.500" {...line} />
+      <circle cx="14" cy="43" r="4" fill="#d8432f" />
+    </>
+  ),
+  lamp: (
+    <>
+      <path d="M10 30h80v42H10z" fill="#dfe8f2" />
+      <path d="M10 58h80v14H10z" fill="#b7c4d3" />
+      <circle cx="50" cy="50" r="22" fill="#5a7499" />
+      <circle cx="50" cy="50" r="17" fill="#ffe27a" />
+      <path d="M50 33v10M44 43h12l5 9H39z" stroke="#8a5a00" strokeWidth="2.500" fill="#ffb71b" />
+      <path d="M40 58l-4 6M50 58v7M60 58l4 6" stroke="#fff" strokeWidth="3" {...line} />
+      <circle cx="18" cy="38" r="2.500" fill="#5a7499" />
+      <circle cx="82" cy="38" r="2.500" fill="#5a7499" />
+      <circle cx="18" cy="64" r="2.500" fill="#5a7499" />
+      <circle cx="82" cy="64" r="2.500" fill="#5a7499" />
+    </>
+  ),
+  chair: (
+    <>
+      <path d="M30 8h38c4 0 6 3 6 7v36H24V15c0-4 2-7 6-7z" fill="#d8432f" />
+      <path d="M50 8h18c4 0 6 3 6 7v36H50z" fill="#b53322" />
+      <path d="M18 50h62v14H18z" fill="#ff6251" />
+      <path d="M26 64l-6 30M72 64l6 30M28 80h42" stroke="#8a5426" strokeWidth="6" {...line} />
+      <path d="M24 34l50 14" stroke="#f4f7fb" strokeWidth="6" {...line} />
+      <path d="M44 36h12v10H44z" fill="#ffcf5a" />
+    </>
+  ),
   parrot: (
     <>
       <path d="M36 28c0-22 32-22 32 4v24c0 18-10 26-20 26S36 66 36 50z" fill="#43c46f" />

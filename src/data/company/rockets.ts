@@ -601,6 +601,8 @@ export interface RocketJobInfo {
 
 /** The first flight into orbit. After it, own satellites and strangers can ride along. */
 export const FIRST_ORBIT = 'first-orbit';
+/** With it the chapter is over. */
+export const LAST_JOB = 'docking';
 /** A flight that is only for strangers. Its own payload is the frame that holds them. */
 export const SHARED_RIDE = 'shared-ride';
 
@@ -618,7 +620,9 @@ export const ROCKET_JOBS: Readonly<Record<string, RocketJobInfo>> = {
   [FIRST_ORBIT]: job({
     goal: 'low',
     payload: 60,
-    pay: 5,
+    pay: 7,
+    // The beacon. The radio pays for it, so there is money while the first large rocket is built.
+    gear: { price: 0.2, days: 10 },
     after: ['weather-balloon'],
     needs: ['rocket-engine', 'rocket-stages'],
   }),
@@ -694,7 +698,7 @@ export const ROCKET_JOBS: Readonly<Record<string, RocketJobInfo>> = {
   station: job({
     goal: 'station',
     payload: 3000,
-    pay: 16,
+    pay: 14,
     gear: { price: 6, days: 50 },
     phase: 'meet',
     meeting: 'station',
@@ -705,7 +709,7 @@ export const ROCKET_JOBS: Readonly<Record<string, RocketJobInfo>> = {
   docking: job({
     goal: 'station',
     payload: 400,
-    pay: 20,
+    pay: 12,
     gear: { price: 3.8, days: 30 },
     phase: 'meet',
     meeting: 'dock',
@@ -759,6 +763,11 @@ export const ROCKET_WORK = {
  * the whole thing.
  */
 export const ROCKET_CHECK: Readonly<Record<0 | 1 | 2 | 3, number>> = { 0: 0, 1: 0, 2: 0.4, 3: 0.8 };
+/**
+ * After a loss everybody looks twice. This share of those faults stays in the next rocket for the
+ * same job, and less after two or three losses in a row. So nobody is stuck at a hard job.
+ */
+export const AFTER_LOSS = { stays: 0.6, most: 3 } as const;
 /** Share of price and days of a capsule or a tug that is built once more after a loss. */
 export const GEAR_AGAIN = 0.6;
 /** km. A satellite that wants to fly higher needs the rented rocket. */

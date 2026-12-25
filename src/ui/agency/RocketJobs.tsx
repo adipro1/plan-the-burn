@@ -1,19 +1,32 @@
-import { FIRST_ROCKET_JOB, nextStep } from '../../game/company/guide.ts';
+import { nextStep } from '../../game/company/guide.ts';
 import { rocketJobs, taskOf } from '../../game/company/rocket/agency.ts';
 import { hangarOf } from '../../game/company/rocket/hangar.ts';
+import { chosenJobs } from '../../game/company/way.ts';
 import { chapterTwoText } from '../../text/chapter-two.ts';
 import { MainButton } from '../MainButton.tsx';
 import { million } from '../format.ts';
-import { JourneyCloth, JourneyPatch } from './JourneyPictures.tsx';
+import { JourneyCloth, JourneyPatch, type PictureName } from './JourneyPictures.tsx';
 import { toRocketWorkshop } from './rocketSteps.ts';
 import { Heading, Small, useCompany } from './parts.tsx';
 
 const text = chapterTwoText;
 
+/** Every kind of flight has the patch of the goal that it is most like. */
+const PATCHES: Readonly<Record<string, PictureName>> = {
+  'weather-balloon': 'edge-of-space',
+  'there-and-back': 'capsule',
+  station: 'station',
+  docking: 'station',
+};
+
 /** Clients who want to fly on the player's own rocket. Nothing has to be signed: whoever flies is paid. */
 export function RocketJobs() {
   const company = useCompany();
-  const jobs = rocketJobs(company);
+  // What Toni speaks of comes first.
+  const chosen = chosenJobs(company);
+  const jobs = rocketJobs(company).toSorted(
+    (a, b) => Number(chosen.includes(b)) - Number(chosen.includes(a)),
+  );
   if (jobs.length === 0) return null;
   const { rocket, jobs: done } = hangarOf(company);
   const step = nextStep(company);
@@ -25,12 +38,13 @@ export function RocketJobs() {
           const words = text.jobs[key];
           if (!words) return null;
           const times = done[key] ?? 0;
-          const best = key === FIRST_ROCKET_JOB && step.kind === 'rocket';
+          // With a real choice no button stands out, because the player says who comes first.
+          const best = step.kind === 'rocket' && step.job === key;
           const build = () => toRocketWorkshop(company, key);
           return (
             <li key={key} className="card mb-2">
               <div className="flex gap-4">
-                <JourneyPatch name="edge-of-space" size={64} className="shrink-0" />
+                <JourneyPatch name={PATCHES[key] ?? 'own-orbit'} size={64} className="shrink-0" />
                 <div className="min-w-0 flex-1">
                   <p className="flex justify-between gap-3 text-lg leading-tight font-medium">
                     <span>{words.name}</span>

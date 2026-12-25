@@ -168,6 +168,96 @@ export const momentText = {
 type Side = readonly [button: string, argument: string, ends: readonly string[]];
 /** What happens, and what the two people say. The wild idea comes first. */
 export const moments: Readonly<Record<string, { title: string; sides: readonly [Side, Side] }>> = {
+  'nose-cone': {
+    title: 'Your rocket has been in space',
+    sides: [
+      [
+        'Hang up the nose cone',
+        'It has been to space! It still smells of it.',
+        ['It hangs over the door. The tall ones duck.'],
+      ],
+      [
+        'Take it apart',
+        'I want to know what space did to it.',
+        ['Two screws had turned. Nobody had asked them to.'],
+      ],
+    ],
+  },
+  beacon: {
+    title: 'Your beacon sings, every ninety minutes',
+    sides: [
+      [
+        'Play it to the whole town',
+        'Our own song from orbit! Who needs sleep?',
+        ['They danced on the pier. At three in the morning, too.'],
+      ],
+      [
+        'Everybody goes home',
+        'It goes round without us now. That is the idea.',
+        ['We lay in the grass and waited until it came over.'],
+      ],
+    ],
+  },
+  norman: {
+    title: 'Norman is back from space',
+    sides: [
+      [
+        'Let him sign autographs',
+        'He has seen more than all of us. People will pay.',
+        ['His hand fell off after the ninth one. He went on.'],
+      ],
+      [
+        'Ask his sensors',
+        'He was shaken, roasted and dropped. He must know something.',
+        ['He knew a lot. We tightened four things.'],
+      ],
+    ],
+  },
+  touch: {
+    title: 'You have caught something up there',
+    sides: [
+      [
+        'Tell the newspaper',
+        'Our hand, their junk, 28 000 km/h. Front page!',
+        ['Page four. But with a drawing.'],
+      ],
+      [
+        'Practise it once more',
+        'Come slowly, say hello, do not push. Again.',
+        ['We practised with two office chairs. It helps.'],
+      ],
+    ],
+  },
+  lamp: {
+    title: 'The lamp on your station is still on',
+    sides: [
+      [
+        'Leave it on',
+        'From the beach it looks as if somebody were home.',
+        ['Half the town waves at it in the evening.'],
+      ],
+      [
+        'Switch it off',
+        'Nobody is in there. I grew up with switches.',
+        ['It is dark now. We slept very well.'],
+      ],
+    ],
+  },
+  chair: {
+    title: 'There is room for a chair up there',
+    sides: [
+      [
+        'Build the chair',
+        'A window, a door, and nobody to sit down. That is rude.',
+        ['The chair is ready. Now somebody has to be brave.'],
+      ],
+      [
+        'First a week off',
+        'We have built a house without a street. Enough for now.',
+        ['Nobody came in for a week. Only the goat.'],
+      ],
+    ],
+  },
   pink: {
     title: 'A sweet company wants your satellite pink',
     sides: [

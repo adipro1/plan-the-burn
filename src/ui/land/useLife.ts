@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { GROWTH, type Life, lifeOf } from '../../game/company/life.ts';
-import { firstInSpace } from '../../game/company/rocket/agency.ts';
 import { LOST } from '../../game/company/rocket/hangar.ts';
 import type { Company, Outcome } from '../../game/company/state.ts';
+import { greatFlight } from '../../game/company/way.ts';
 import type { HallShown } from '../../render/land/HallCraft.ts';
 import type { LandStage } from '../../render/land/LandStage.ts';
 import { BURST_TIMES, GRAND_TIMES } from '../../render/land/LifeShow.ts';
@@ -113,7 +113,7 @@ export function useLife(stage: LandStage | null, company: Company | null, loaded
       // Sound takes a moment to come over the water.
       for (const seconds of BURST_TIMES) later(900 + seconds * 1000, () => play('firework'));
     };
-    /** The first own rocket in space. No other evening is as bright. */
+    /** The first in space, in orbit, back home, or together. No other evening is as bright. */
     const grandParty = () => {
       stage.celebrate('win', true);
       for (const seconds of [700, 6500, 13000]) later(seconds, () => play('cheer'));
@@ -128,7 +128,7 @@ export function useLife(stage: LandStage | null, company: Company | null, loaded
     const stopAgency = useAgency.subscribe(({ result, own, company: now }, before) => {
       if (before.result && !result) party(before.result.outcome);
       if (before.own?.step === 'result' && !own && now && useAgency.getState().game === game) {
-        if (firstInSpace(now, before.own.report)) grandParty();
+        if (greatFlight(now, before.own.report)) grandParty();
         // After any other flight of an own rocket everybody goes back to work.
         else useLand.setState({ flightMood: null });
       }
