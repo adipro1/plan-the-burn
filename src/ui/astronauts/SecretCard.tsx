@@ -1,3 +1,4 @@
+import { date } from '../format.ts';
 import { useEffect } from 'react';
 import { answerSecret } from '../../game/company/astronauts/train.ts';
 import type { Lost } from '../../game/company/astronauts/crew.ts';
@@ -75,7 +76,7 @@ export function LostCard({
         </svg>
         <figcaption>
           <h1>{nameOfAstronaut(person)}</h1>
-          <p>{words.day(day)}</p>
+          <p>{date(day)}</p>
         </figcaption>
       </figure>
       <p>{words.stone}</p>

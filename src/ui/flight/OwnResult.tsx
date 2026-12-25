@@ -2,6 +2,7 @@ import { chapterThreeText } from '../../text/chapter-three.ts';
 import { type CSSProperties, useEffect, useMemo } from 'react';
 import { LAST_JOB, ROCKET_JOBS, SPACE } from '../../data/company/rockets.ts';
 import { flightOfReport } from '../../game/company/rocket/agency.ts';
+import { FIRST_HUMAN } from '../../game/company/moonway.ts';
 import { learnedInFlight } from '../../game/company/rocket/faults.ts';
 import { LOST, hangarOf, type RocketReport } from '../../game/company/rocket/hangar.ts';
 import type { ComebackEnd } from '../../game/company/rocket/comeback.ts';
@@ -342,7 +343,15 @@ export function OwnResult({ report, stage }: { report: RocketReport; stage: Land
   const company = useAgency((s) => s.company);
   const hangar = company && hangarOf(company);
   const first = good && !phase && report.end === 'orbit' && hangar?.orbits === 1;
-  const title = first ? text.title.first : verdict.title;
+  // The first person who has been up there and is back. It never happens a second time.
+  const [pioneer] = crew?.people ?? [];
+  const ever = report.job === FIRST_HUMAN && report.success && hangar?.jobs[FIRST_HUMAN] === 1;
+  const title =
+    ever && pioneer
+      ? crewText.firstEver(firstName(pioneer.person))
+      : first
+        ? text.title.first
+        : verdict.title;
   const goal = goalAhead(report, hangar?.highest ?? 0);
   // Only what the rules have really counted.
   const safer = [...new Set(report.plan.stages.map(({ engine }) => engine))].find((engine) =>
@@ -420,7 +429,9 @@ export function OwnResult({ report, stage }: { report: RocketReport; stage: Land
         {orbit && !crew && <Delivered report={report} />}
         {report.back?.end && <CameBack end={report.back.end} />}
         {!lost && <Paid report={report} />}
-        {safer && <p className="own-learned">{text.safer(rocketText.engines[safer] ?? safer)}</p>}
+        {safer && !lost && (
+          <p className="own-learned">{text.safer(rocketText.engines[safer] ?? safer)}</p>
+        )}
       </div>
       <div className="outcome-buttons">
         <MainButton onClick={leave}>{text.home}</MainButton>

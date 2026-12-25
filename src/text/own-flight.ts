@@ -72,6 +72,9 @@ const instead = {
   fall: 'It comes down again, very fast.',
   /** With people on top there is no nose. The small rocket over them leaves at the edge of the air. */
   tower: 'Nobody needed the escape rocket. It leaves first.',
+  /** Somebody sat on top of it, or the dummy did. */
+  people: 'The rocket is gone.',
+  dummy: 'The rocket is gone. And Norman?',
 } as const;
 const COUNTS = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight'] as const;
 

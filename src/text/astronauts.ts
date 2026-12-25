@@ -893,7 +893,6 @@ export const astronautText = {
   lost: {
     /** On the stone on the headland. Name, and the years. */
     title: (name: string) => name,
-    day: (day: number) => `Day ${String(day)}`,
     quiet: 'Nobody flies until we know why.',
     stone: 'There is a stone on the headland now. Somebody brings flowers every morning.',
     close: 'Close the door quietly',

@@ -336,6 +336,8 @@ export const crewText = {
     shield: 'A block of the shield was loose. The new ones are glued twice.',
     parachute: 'The parachute stayed tied up. It is packed another way now.',
   },
+  /** Over the card of the greatest day so far. */
+  firstEver: (name: string) => `${name} was in space`,
   /** On the wall of the capsule, where somebody of the workshop has stuck it. */
   note: ['Breathe.', 'Then look', 'outside.'],
   seconds: (s: number) => `${String(s)} s`,

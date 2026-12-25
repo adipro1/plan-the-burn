@@ -794,7 +794,7 @@ export class CrewScene implements Room {
     } else if (key === 'parade') {
       hour = HOURS.parade;
       this.#cheer(share, time, camera);
-      reach = 30;
+      reach = 20;
     } else {
       exposure = 0.6;
       reach = this.#down(key, share, t, time, camera);
@@ -973,14 +973,11 @@ export class CrewScene implements Room {
     if (key === 'hush') {
       this.#mount();
       this.#body.visible = this.#ring.visible = false;
-      this.#beach.act('stand', 'mourn', 'stand', 'film', 'stand');
-      // From in front of them. Nobody looks into the camera.
-      const way = Math.atan2(z - bz, x - bx);
-      const [ax, az] = [Math.cos(way), Math.sin(way)];
-      const far = mix(36, 33, s);
-      EYE.set(bx + ax * far - az * 4, ground + 1.8, bz + az * far + ax * 4);
-      LOOK.set(bx + ax * 4, ground + 1.75, bz + az * 4);
-      put(camera, 15, 0, 0);
+      this.#beach.act('stand', 'mourn', 'stand', 'stand');
+      // Among them, with the empty pad and a lot of sky in front. Nobody waves, and nobody films.
+      EYE.set(bx - 0.9 + 0.7 * s, ground + 1.62, bz + mix(1.1, 0.5, s));
+      LOOK.set(x - 10, ground + mix(11, 19, s), z);
+      put(camera, mix(33, 30, s), 0, 0);
       return;
     }
     this.#mount();

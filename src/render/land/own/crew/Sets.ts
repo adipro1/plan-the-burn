@@ -299,6 +299,7 @@ export class ParadePlace {
     }
     this.crowd = new Crowd(
       list.toSorted((a, b) => Math.abs(a.at[2] - 24) - Math.abs(b.at[2] - 24)),
+      12,
     );
     this.#paper = new InstancedMesh(
       new PlaneGeometry(0.075, 0.05),

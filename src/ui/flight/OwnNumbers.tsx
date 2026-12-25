@@ -20,8 +20,9 @@ function wordsOf(report: RocketReport): Readonly<Record<string, string>> {
   const [first] = failures;
   const { instead } = text;
   // A crew capsule has no cover that opens, but a small rocket that nobody has needed.
-  const shell = report.capsule && {
+  const manned = report.capsule && {
     shell: report.capsule.escape ? instead.tower : '',
+    loss: (report.crew ?? []).length > 0 ? instead.people : instead.dummy,
   };
   const stopped = failures.filter(
     ({ kind, stage }) => kind === 'engine-stop' && stage === first?.stage,
@@ -29,18 +30,18 @@ function wordsOf(report: RocketReport): Readonly<Record<string, string>> {
   const engines = report.plan.stages[first?.stage ?? 0]?.count ?? 1;
   const proud =
     first?.kind === 'weak-engine' ? instead.weak : instead.proud(engines - stopped.length);
-  if (goal.kind === 'height') return { proud, ...shell };
+  if (goal.kind === 'height') return { proud, ...manned };
   const { why } = filmOf(flight, goal);
   const reason = why ? (text.why[why] ?? '') : '';
   return {
     cutoff: instead.cutoff,
     fall: instead.fall,
     proud,
-    ...shell,
     stray: flight.end === 'orbit' ? instead.shut : instead.stray,
     loss: flight.events.some(({ kind }) => kind === 'burns-up')
       ? instead.end
       : (text.captions['loss'] ?? ''),
+    ...manned,
     ...(why === 'drift' && { dry: instead.drift }),
     ...(reason && { again: reason, why: reason }),
   };

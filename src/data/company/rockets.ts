@@ -748,6 +748,8 @@ export const ROCKET_JOBS: Readonly<Record<string, RocketJobInfo>> = {
     goal: 'low',
     payload: 1200,
     pay: 9,
+    // A client who pays most of it first, so that even a poor agency gets this far.
+    advance: 0.7,
     gear: { price: 2.4, days: 24 },
     phase: 'crew',
     chapter: 3,
@@ -759,6 +761,7 @@ export const ROCKET_JOBS: Readonly<Record<string, RocketJobInfo>> = {
     payload: 1200,
     pay: 22,
     again: 13,
+    advance: 0.5,
     gear: { price: 2.4, days: 20 },
     phase: 'crew',
     chapter: 3,
