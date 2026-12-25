@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { EXAM, EXAMS } from '../../data/company/astronauts.ts';
+import { type Call, EXAM, EXAMS, type Situation } from '../../data/company/astronauts.ts';
 import type { Exam, ExamStep, Offer } from '../../game/company/astronauts/crew.ts';
 import { answerExam, closeExam, troubleOf } from '../../game/company/astronauts/train.ts';
 import { astronautText, astronauts, firstName } from '../../text/astronauts.ts';
@@ -18,6 +18,8 @@ const THINK = [26, 20, 20] as const;
 /** How long it can be seen what somebody did, ms. */
 const SHOWS = 2600;
 
+const callWords = (trouble: Situation, call: Call): string =>
+  (astronautText.calls[trouble] as Partial<Record<Call, string>>)[call] ?? '';
 const spent = ({ seconds, end }: ExamStep) => seconds + (end === 'well' ? 0 : EXAM.mistake);
 
 /**
@@ -28,6 +30,8 @@ export function ExamRoom({ company, exam, act }: SceneProps & { exam: Exam }) {
   const [begun, setBegun] = useState(exam.said.length > 0);
   /** So many answers have been seen. */
   const [seen, setSeen] = useState(exam.said.length);
+  /** Seconds that the offer under the hand would take. */
+  const [aim, setAim] = useState(0);
   const now = seen < exam.said.length ? exam.said[seen] : undefined;
   useEffect(() => {
     if (!now) return undefined;
@@ -55,7 +59,11 @@ export function ExamRoom({ company, exam, act }: SceneProps & { exam: Exam }) {
       data-trouble={begun && !over ? trouble : undefined}
       data-end={now?.end}
     >
-      <Cockpit trouble={begun && !over ? trouble : null} left={Math.max(0, left) / all} />
+      <Cockpit
+        trouble={begun && !over ? trouble : null}
+        left={Math.max(0, left) / all}
+        aim={offers ? aim / all : 0}
+      />
       {begun && !over && (
         <div key={trouble} className="exam-trouble" role="alert">
           <h1>{astronautText.troubles[trouble]}</h1>
@@ -63,7 +71,7 @@ export function ExamRoom({ company, exam, act }: SceneProps & { exam: Exam }) {
             {now?.alone
               ? text.alone(firstName(now.person))
               : now
-                ? astronautText.calls[trouble as 'spin'][now.call as 'hand']
+                ? text.verdict[now.end]
                 : text.who}
           </p>
           {offers && (
@@ -113,11 +121,22 @@ export function ExamRoom({ company, exam, act }: SceneProps & { exam: Exam }) {
                 <Portrait person={one.person} mood={mood} suited />
               </span>
               {offer ? (
-                <OfferCard offer={offer} trouble={trouble} onTake={() => choose(one.person)} />
+                <OfferCard
+                  offer={offer}
+                  trouble={trouble}
+                  onTake={() => choose(one.person)}
+                  onAim={setAim}
+                />
               ) : (
                 <span className="seat-name">
                   <b>{firstName(one.person)}</b>
                   {out && <span>{text.out}</span>}
+                  {acts && (
+                    <>
+                      <span className="seat-did">{callWords(trouble, now.call)}</span>
+                      <em>{text.cost(spent(now))}</em>
+                    </>
+                  )}
                 </span>
               )}
             </li>
@@ -140,18 +159,29 @@ function OfferCard({
   offer: { person, call, exact, seconds },
   trouble,
   onTake,
+  onAim,
 }: {
   offer: Offer;
-  trouble: keyof typeof astronautText.calls;
+  trouble: Situation;
   onTake: () => void;
+  onAim: (seconds: number) => void;
 }) {
-  const words: Readonly<Record<string, string>> = astronautText.calls[trouble];
   const tens = Math.round(exact * 10);
   return (
-    <button type="button" className="offer" onClick={onTake}>
+    <button
+      type="button"
+      className="offer"
+      data-silent
+      onClick={onTake}
+      onPointerEnter={() => onAim(seconds)}
+      onPointerLeave={() => onAim(0)}
+      onFocus={() => onAim(seconds)}
+      onBlur={() => onAim(0)}
+    >
       <b>{firstName(person)}</b>
-      <span className="offer-call">{words[call]}</span>
-      <span className="offer-odds" role="img" aria-label={text.odds(tens)}>
+      <span className="offer-call">{callWords(trouble, call)}</span>
+      <span className="offer-odds">
+        <span className="sr-only">{text.odds(tens)}</span>
         {Array.from({ length: 10 }, (_, i) => (
           <i key={i} data-on={i < tens || undefined} />
         ))}

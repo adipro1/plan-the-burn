@@ -30,7 +30,7 @@ export function Interview({ choice, act }: SceneProps & { choice: Choice }) {
   const person = invited[at] ?? '';
   const words = astronauts[person];
   const mine = asked[person] ?? [];
-  useEffect(() => play('note'), [person]);
+  useEffect(() => play('note'), []);
   if (!words) return null;
   const last = mine.at(-1);
   const left = CREW.questions - mine.length;
@@ -88,7 +88,15 @@ export function Interview({ choice, act }: SceneProps & { choice: Choice }) {
         ) : (
           <>
             <p className="talk-left">{text.over}</p>
-            <MainButton onClick={() => (more ? setAt(at + 1) : act(stopTalking))}>
+            <MainButton
+              onClick={() => {
+                if (!more) act(stopTalking);
+                else {
+                  play('note');
+                  setAt(at + 1);
+                }
+              }}
+            >
               {more ? text.next : text.decide}
             </MainButton>
           </>

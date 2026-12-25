@@ -9,7 +9,7 @@ function View({ trouble }: { trouble: Situation | null }) {
   const wet = trouble === 'splash';
   return (
     <>
-      <path d="M0 0h360v240H0Z" fill={down ? '#ff8a3d' : wet ? '#1f8fc4' : '#0a1322'} />
+      <path d="M-20-40h400v340H-20Z" fill={down ? '#ff8a3d' : wet ? '#1f8fc4' : '#0a1322'} />
       {down && (
         <g className="view-fire">
           <path
@@ -78,7 +78,16 @@ const STARS = [
 ] as const;
 
 /** The inside of the simulator: a window, a wall full of lamps, and a clock that runs out. */
-export function Cockpit({ trouble, left }: { trouble: Situation | null; left: number }) {
+export function Cockpit({
+  trouble,
+  left,
+  aim,
+}: {
+  trouble: Situation | null;
+  /** Shares of the whole time: what is left, and what the offer under the hand would take. */
+  left: number;
+  aim: number;
+}) {
   return (
     <>
       <svg
@@ -126,26 +135,26 @@ export function Cockpit({ trouble, left }: { trouble: Situation | null; left: nu
             />
           </g>
         ))}
-        <circle cx="640" cy="196" r="162" fill="#3d5a85" />
-        <circle cx="640" cy="196" r="146" fill="#dfe7ef" />
+        <circle cx="640" cy="138" r="132" fill="#3d5a85" />
+        <circle cx="640" cy="138" r="117" fill="#dfe7ef" />
         {[0, 45, 90, 135, 180, 225, 270, 315].map((turn) => (
           <circle
             key={turn}
-            cx={640 + 154 * Math.cos((turn * Math.PI) / 180)}
-            cy={196 + 154 * Math.sin((turn * Math.PI) / 180)}
+            cx={640 + 124.5 * Math.cos((turn * Math.PI) / 180)}
+            cy={138 + 124.5 * Math.sin((turn * Math.PI) / 180)}
             r="4"
             fill="#16253d"
           />
         ))}
         <clipPath id="cockpit-pane">
-          <circle cx="640" cy="196" r="130" />
+          <circle cx="640" cy="138" r="104" />
         </clipPath>
         <g clipPath="url(#cockpit-pane)">
-          <g transform="translate(460 76)">
+          <g transform="translate(478 30) scale(0.9)">
             <View trouble={trouble} />
           </g>
           <path
-            d="M540 120c30-40 80-56 120-50"
+            d="M556 92c20-36 58-50 92-46"
             stroke="#fff"
             strokeOpacity=".3"
             strokeWidth="10"
@@ -157,6 +166,14 @@ export function Cockpit({ trouble, left }: { trouble: Situation | null; left: nu
         <span>{astronautText.exam.left}</span>
         <i>
           <b style={{ transform: `scaleX(${String(left)})` }} />
+          {aim > 0 && (
+            <u
+              style={{
+                left: `${String(Math.max(0, left - aim) * 100)}%`,
+                width: `${String(Math.min(aim, left) * 100)}%`,
+              }}
+            />
+          )}
         </i>
       </div>
       {trouble === 'smoke' && (

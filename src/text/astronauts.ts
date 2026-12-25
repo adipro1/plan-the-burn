@@ -645,7 +645,8 @@ export const astronautText = {
   } satisfies Record<Flaw, string>,
 
   letters: {
-    title: '4000 letters. Toni kept nine.',
+    title: (kept: number) =>
+      kept === 9 ? '4000 letters. Toni kept nine.' : `Toni has kept ${String(kept)} more letters.`,
     invited: (now: number, most: number) => `${String(now)} of ${String(most)} invited`,
     invite: 'Invite',
     back: 'Put it back',
@@ -708,6 +709,7 @@ export const astronautText = {
   } satisfies Record<Station, { name: string; about: string }>,
   training: {
     title: 'Training',
+    close: 'Close',
     week: (n: number) => `Week ${String(n)}`,
     test: 'Test in the simulator',
     testIn: (days: number) =>
@@ -746,7 +748,13 @@ export const astronautText = {
     left: 'Time left',
     odds: (tens: number) => `${String(tens)} in 10`,
     seconds: (s: number) => `${String(s)} s`,
-    out: 'Shakes their head',
+    out: 'Has tried',
+    cost: (s: number) => `${String(s)} seconds`,
+    verdict: {
+      well: 'That worked',
+      half: 'It holds, but it took long',
+      badly: 'That did not work',
+    },
     alone: (name: string) => `Nobody waited for you. ${name} acted.`,
     names: {
       smoke: 'Smoke in the cabin',
@@ -771,15 +779,15 @@ export const astronautText = {
     launch: 'It shakes. More than in the film.',
     engine: 'An engine does not switch off.',
     spin: 'You are turning. Faster and faster.',
-    smoke: 'There is smoke. From somewhere behind the panels.',
+    smoke: 'Smoke. From behind one of the panels.',
     leak: 'It hisses. The air is getting thin.',
     dark: 'The power is gone. It is dark and very quiet.',
     weightless: 'Up is gone. So is breakfast.',
-    injury: 'Somebody has a deep cut. It floats in small red balls.',
+    injury: 'A deep cut. The blood floats about in balls.',
     dock: 'The other ship comes closer, and a bit crooked.',
     outside: 'The glove is caught. Outside.',
     return: 'You come in too steep. The window turns orange.',
-    splash: 'You are down, and upside down. Water at the hatch.',
+    splash: 'You are down. Upside down. The hatch is wet.',
     moon: 'There is a boulder where you wanted to land.',
   } satisfies Record<Situation, string>,
   short: {

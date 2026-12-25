@@ -149,7 +149,7 @@ const DRAWN: Readonly<Record<string, Look>> = {
       />
     ),
   },
-  // The mountain rescuer: a knitted hat with flaps, cheeks burnt by the high sun, a rope.
+  // The mountain rescuer: a scratched helmet with a lamp, cheeks burnt by the high sun, a rope.
   soledad: {
     skin: '#a9683f',
     hair: '#1b1413',
@@ -183,16 +183,20 @@ const DRAWN: Readonly<Record<string, Look>> = {
     ),
     top: (
       <>
-        <path d="M23 38C20 12 38 4 50 4S80 12 77 38C66 30 34 30 23 38Z" fill="#f0a63a" />
-        <path d="M23 34L17 62c4 4 9 3 11-1l4-26ZM77 34l6 28c-4 4-9 3-11-1l-4-26Z" fill="#f0a63a" />
         <path
-          d="M25 23l5-5 5 5 5-5 5 5 5-5 5 5 5-5 5 5 5-5 5 5"
-          stroke="#1f8f86"
-          strokeWidth="3"
-          {...line}
+          d="M24 38C22 26 27 20 32 18H68C73 20 78 26 76 38 70 31 64 29 60 28H40C34 29 29 32 24 38Z"
+          fill="#1b1413"
         />
-        <path d="M23 36C36 28 64 28 77 36" stroke="#d8432f" strokeWidth="4.500" {...line} />
-        <circle cx="50" cy="3" r="5" fill="#d8432f" />
+        <path d="M22 27C20 8 35 3 50 3S80 8 78 27C64 31 36 31 22 27Z" fill="#f0a63a" />
+        <path
+          d="M60 4.200C73 6 80 13 78 27 74 28.200 70 29 66 29.500 69 19 67 10 60 4.200Z"
+          fill="#cf8420"
+        />
+        <path d="M34 9l-3 9M45 6v11M56 6l1 11" stroke="#8f5510" strokeWidth="3.200" {...line} />
+        <path d="M21 25C36 30 64 30 79 25l.4 5C64 35 36 35 20.600 30Z" fill="#24303f" />
+        <rect x="42" y="21" width="16" height="13" rx="4" fill="#24303f" />
+        <circle cx="50" cy="27.500" r="4.600" fill="#fff3c4" />
+        <path d="M25 33l3 30M75 33l-3 30" stroke="#24303f" strokeWidth="2" {...line} />
       </>
     ),
   },
@@ -216,7 +220,6 @@ const DRAWN: Readonly<Record<string, Look>> = {
         />
       </>
     ),
-    onSkin: <path d="M46 75h8M48 78h4" stroke="#2a2a30" strokeWidth="1.800" {...line} />,
     top: (
       <>
         <path
@@ -262,7 +265,6 @@ const DRAWN: Readonly<Record<string, Look>> = {
     onSkin: (
       <>
         <path d="M61 60c4-3 9-2 11 0-2 4-8 4-11 0Z" fill="#2f2a2c" opacity=".55" />
-        <circle cx="50" cy="35" r="1.600" fill="#d8432f" />
       </>
     ),
     top: (
@@ -305,11 +307,11 @@ const DRAWN: Readonly<Record<string, Look>> = {
           opacity=".45"
         />
         <path
-          d="M34 33C30 20 32 8 41 6 44-3 57-4 60 5 70 6 71 20 66 32 60 27 54 30 50 26 45 31 39 28 34 33Z"
+          d="M34 33C30 21 32 11 41 9 44 2 57 1 60 8 70 9 71 21 66 32 60 27 54 30 50 26 45 31 39 28 34 33Z"
           fill="#c9502a"
         />
         <path
-          d="M42 11c2 5 2 9 1 13M53 7c2 6 2 11 0 16"
+          d="M42 14c2 4 2 7 1 11M53 10c2 5 2 9 0 13"
           stroke="#e98050"
           strokeWidth="2.400"
           {...line}
@@ -348,11 +350,11 @@ const DRAWN: Readonly<Record<string, Look>> = {
       <>
         <path d="M25 46C23 36 27 30 32 28L33 35ZM75 46C77 36 73 30 68 28L67 35Z" fill="#8c6f5a" />
         <path
-          d="M28 27C16 22 16 5 30 5 34-4 46-6 51-1 58-7 70-3 71 5 85 6 84 22 72 27Z"
+          d="M28 27C16 23 16 8 30 8 34 1 46 0 51 4 58-1 70 2 71 8 85 9 84 23 72 27Z"
           fill="#f8fafc"
         />
         <path d="M27 24C40 20 60 20 73 24v11C60 30 40 30 27 35Z" fill="#dfe7ef" />
-        <path d="M37 7v12M50 4v14M63 7v12" stroke="#cdd8e4" strokeWidth="2.200" {...line} />
+        <path d="M37 11v9M50 8v11M63 11v9" stroke="#cdd8e4" strokeWidth="2.200" {...line} />
       </>
     ),
   },
@@ -426,9 +428,9 @@ const DRAWN: Readonly<Record<string, Look>> = {
           d="M26 44C23 26 35 15 50 15S77 26 74 44C73 36 70 31 66 29H34C30 31 27 36 26 44Z"
           fill="#b7a27c"
         />
-        <path d="M23 27C22 4 36-4 50-4S78 4 77 27C66 33 34 33 23 27Z" fill="#3a4757" />
-        <path d="M33 5C44 1 56 1 67 5L66 17C56 20 44 20 34 17Z" fill="#101820" />
-        <path d="M38 8l9-2" stroke="#43d692" strokeWidth="2.400" {...line} />
+        <path d="M23 27C22 8 36 2 50 2S78 8 77 27C66 33 34 33 23 27Z" fill="#3a4757" />
+        <path d="M33 10C44 7 56 7 67 10L66 21C56 24 44 24 34 21Z" fill="#101820" />
+        <path d="M38 13l9-1.500" stroke="#43d692" strokeWidth="2.400" {...line} />
         <circle cx="24" cy="26" r="3.200" fill="#8f9aa8" />
         <circle cx="76" cy="26" r="3.200" fill="#8f9aa8" />
       </>

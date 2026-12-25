@@ -90,12 +90,7 @@ export function TrainingRooms({
             </i>
           </div>
         )}
-        <button
-          type="button"
-          className="round-button"
-          aria-label={astronautText.others.start}
-          onClick={onClose}
-        >
+        <button type="button" className="round-button" aria-label={text.close} onClick={onClose}>
           <svg
             viewBox="0 0 20 20"
             className="size-5 stroke-current stroke-[2.5]"

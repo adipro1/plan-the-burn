@@ -23,7 +23,7 @@ export function CrewChoice({ choice, act }: SceneProps & { choice: Choice }) {
   const [taken, setTaken] = useState<readonly string[]>([]);
   const places = fewest(choice);
   return (
-    <section className="astro wall" aria-label={text.title}>
+    <section className="astro pinboard" aria-label={text.title}>
       <h1 className="wall-title">{text.title}</h1>
       <ul className="wall-files">
         {choice.invited.map((person, i) => {

@@ -57,9 +57,9 @@ export function LettersTable({ choice, act }: SceneProps & { choice: Choice }) {
   });
   const full = invited.length >= CREW.invited;
   return (
-    <section className="astro table" aria-label={text.title}>
+    <section className="astro letters" aria-label={text.title(letters.length)}>
       <div className="table-lamp" />
-      <h1 className="table-title">{text.title}</h1>
+      <h1 className="table-title">{text.title(letters.length)}</h1>
       <Mug className="table-mug" />
       <ul className="table-letters">
         {letters.map((person, i) => {
@@ -172,8 +172,10 @@ function LetterTop({ person }: { person: string }) {
         <Portrait person={person} />
       </span>
       <Stamp person={person} />
-      <span className="letter-name">{words.name}</span>
-      <span className="letter-job">{words.job}</span>
+      <span className="letter-who">
+        <span className="letter-name">{words.name}</span>
+        <span className="letter-job">{words.job}</span>
+      </span>
       <span className="letter-lines" aria-hidden="true">
         {words.letter.join(' ')}
       </span>
