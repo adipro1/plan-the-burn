@@ -597,3 +597,11 @@
     animation: none;
   }
 }
+
+/* In a close view the heads are bigger, and a table covers what is behind it. */
+.orbital-tags[data-near] .orbital-person span {
+  bottom: calc(100% + 9vh);
+}
+.orbital:has(.orbital-desk) :is(.orbital-gauges, .orbital-views) {
+  display: none;
+}

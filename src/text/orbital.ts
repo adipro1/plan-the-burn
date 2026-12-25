@@ -626,7 +626,7 @@ export const orbitalText = {
   needs: { food: 'Food', air: 'Air', power: 'Power', mood: 'Mood' },
   days: (n: number) =>
     Number.isFinite(n) ? (n > 999 ? 'over 999 days' : `${String(n)} days`) : 'no end',
-  powerOf: (makes: number, needs: number) => `${String(makes)} of ${String(needs)} kW`,
+  powerOf: (makes: number, needs: number) => `${String(needs)} of ${String(makes)} kW`,
   moodWord: (mood: number) =>
     mood > 0.72 ? 'cheerful' : mood > 0.5 ? 'fine' : mood > 0.3 ? 'low' : 'very low',
   research: (money: string) => `${money} every four weeks from research`,
@@ -733,7 +733,7 @@ export const orbitalText = {
     sign: 'Sign the contract',
     letters: 'Letters',
     back: 'Other letters',
-    noBeds: 'Three beds have to be free. A second port has two.',
+    noBeds: 'Three beds have to be free. Bring somebody home, or fly up a second port.',
     noCrew: 'It takes two rested astronauts on the ground.',
     waits: (name: string) => `${name} waits for a rocket`,
     wish: (name: string) => `${name} has a wish`,

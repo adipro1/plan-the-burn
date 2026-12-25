@@ -9,6 +9,7 @@ import type { OrbitStage } from './stage.ts';
 export async function labStage(): Promise<
   OrbitStage & {
     readonly gl: WebGLRenderer;
+    room(): Room | null;
     run(seconds: number, step?: number): void;
     play(): void;
   }
@@ -54,6 +55,7 @@ export async function labStage(): Promise<
       if (made) room = made;
       return made;
     },
+    room: () => room,
     run(seconds, step = 0.1) {
       still = true;
       for (let left = seconds; left > 0; left -= step) draw(step);

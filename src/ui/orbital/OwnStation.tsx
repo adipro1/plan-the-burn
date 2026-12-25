@@ -48,6 +48,7 @@ import type { OrbitStage } from './stage.ts';
 import '../crew/crew.css';
 import '../flight/flight.css';
 import '../flight/meet.css';
+import './words.ts';
 import './orbital.css';
 
 type Panel = 'grow' | 'letters' | 'walk' | { readonly person: string } | null;
@@ -161,7 +162,14 @@ function Station({
     play('win');
   });
   // What happens decides where to look.
-  const scene = event ? placeOf(event, modules) : trouble && guest ? troubleAt(guest) : undefined;
+  const about = event ?? orbital?.told;
+  const { visit } = orbital ?? {};
+  const news = visit?.stage === 'told' && read !== visit.guest ? visit : null;
+  const scene = about
+    ? placeOf(about, modules)
+    : (trouble || news) && guest
+      ? troubleAt(guest)
+      : undefined;
   const outside =
     panel === 'grow' || panel === 'walk' || arriving !== null || scene === null
       ? true
@@ -187,9 +195,8 @@ function Station({
   if (!orbital) return null;
   const broken = orbital.broken[0];
   const letters = lettersOf(company).length;
-  const { visit } = orbital;
-  const news = visit?.stage === 'told' && read !== visit.guest ? visit : null;
-  const calm = !event && !orbital.told && !hasGuestCard(visit) && news === null && panel === null;
+  const calm =
+    !event && !orbital.told && !hasGuestCard(visit ?? null) && news === null && panel === null;
 
   const card = (): ReactNode => {
     if (arriving) return null;
@@ -245,7 +252,8 @@ function Station({
         </Said>
       );
     }
-    if (hasGuestCard(visit)) return <GuestNow company={company} act={act} cover={setBottom} />;
+    if (hasGuestCard(visit ?? null))
+      return <GuestNow company={company} act={act} cover={setBottom} />;
     if (news)
       return <GuestTold visit={news} cover={setBottom} onClose={() => setRead(news.guest)} />;
     if (panel === 'grow')

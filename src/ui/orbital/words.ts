@@ -4,6 +4,9 @@ import { firstName } from '../../text/astronauts.ts';
 import { later } from '../../text/later.ts';
 import { orbitalText as text } from '../../text/orbital.ts';
 
+// First, because it sets the words of its own and mine are added to them.
+import '../astronauts/words.ts';
+
 /** The words of the own station for everything that is said outside its own screen. */
 export function orbitalNotice({
   kind,

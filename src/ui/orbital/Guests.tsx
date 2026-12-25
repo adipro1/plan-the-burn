@@ -143,7 +143,11 @@ function Seats({
           className="orbital-peace"
           data-calm={calm === null ? undefined : calm > 0.6 ? 2 : calm > 0.4 ? 1 : 0}
         >
-          {calm === null ? text.pick : text.peace[calm > 0.6 ? 2 : calm > 0.4 ? 1 : 0]}
+          {!beds || able.length < 2
+            ? ''
+            : calm === null
+              ? text.pick
+              : text.peace[calm > 0.6 ? 2 : calm > 0.4 ? 1 : 0]}
         </p>
         <footer>
           <SideButton onClick={onBack}>{text.back}</SideButton>

@@ -5,13 +5,16 @@ import { StationRoom } from '../../render/land/own/orbital/StationRoom.ts';
 import { WalkRoom } from '../../render/land/own/orbital/WalkRoom.ts';
 import { createRandom } from '../../sim/rng.ts';
 import '../styles.css';
+import { playable } from './labGame.tsx';
 import { labStage } from './labStage.ts';
 
 const wish = new URLSearchParams(location.search);
 const list = (key: string, other: string) => (wish.get(key) ?? other).split(',').filter(Boolean);
 const stage = await labStage();
 const modules = list('modules', 'living,power,greenhouse,cupola,dock') as ModuleKey[];
-if (wish.get('at') === 'walk') {
+if (wish.has('see')) {
+  await playable(stage, wish.get('see') ?? '', modules);
+} else if (wish.get('at') === 'walk') {
   const has = list('has', '');
   const said: string[] = [];
   let plan = null;
