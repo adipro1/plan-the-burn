@@ -895,6 +895,13 @@
   font-size: 38px;
   white-space: nowrap;
 }
+/* Two heights, one of them far out, need two lines. */
+.own-result .own-orbit strong[data-long] {
+  font-size: 27px;
+  line-height: 1.15;
+  white-space: normal;
+  text-wrap: balance;
+}
 @keyframes own-ring {
   from {
     stroke-dashoffset: 1;

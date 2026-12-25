@@ -111,7 +111,7 @@ function InOrbit({ orbit, first }: { orbit: Orbit; first: boolean }) {
         </g>
       </svg>
       <span>{text.up.orbit}</span>
-      <strong>{heightsOf(orbit)}</strong>
+      <strong data-long={orbit.apogee >= 1e4 || undefined}>{heightsOf(orbit)}</strong>
       <small>{text.up.round(duration(every))}</small>
       {first && <em>{text.up.first}</em>}
     </div>
