@@ -1376,7 +1376,8 @@ export class LandStage {
       ? area
           .getCenter(SPOT)
           .setY(area.min.y + 2)
-          .setZ(area.max.z)
+          // Land that is for sale is empty and lies behind a building, so its middle is seen better.
+          .setZ(place === this.#sale?.plot ? (area.min.z + area.max.z) / 2 - 8 : area.max.z)
       : null;
   };
 

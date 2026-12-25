@@ -63,6 +63,9 @@ function knocks(company: Company): boolean {
   return answer;
 }
 
+const saves = (savings: { have: number; needed: number } | null) =>
+  savings !== null && savings.have < savings.needed;
+
 /**
  * Everything that is worth a word beside the next step, in the order of its weight. The card has
  * room for the first of them. The others are red dots on the menu.
@@ -72,8 +75,6 @@ export function sidesOf(
   step: Step,
   now: { readonly idle?: boolean; readonly skips?: boolean; readonly waits?: boolean } = {},
 ): Side[] {
-  const saves = (savings: { have: number; needed: number } | null) =>
-    savings !== null && savings.have < savings.needed;
   const works = savingsForWorks(company);
   const [offer] = landForSale(company);
   const lastRocket = hangarOf(company).reports.at(-1)?.day ?? -Infinity;

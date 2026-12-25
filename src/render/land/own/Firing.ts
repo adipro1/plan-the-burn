@@ -144,6 +144,8 @@ export class Firing {
     this.#middle.x += BENCH.x;
     this.#middle.z += BENCH.z;
     this.#group.position.copy(this.#middle);
+    // Balls that reach into the ground fade there, or the ground would cut them in a hard line.
+    this.#puffs.setFloor(this.#middle.y - 0.2, 1.8);
     this.#bolt(model);
     if (film.end === 'exploded') {
       this.#burnt = pad.burnt(rocket.plan, livery);

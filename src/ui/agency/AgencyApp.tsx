@@ -1,4 +1,4 @@
-import { lazy, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { HEADLAND } from '../../data/company/buildings.ts';
 import { HOME } from '../../data/land.ts';
 import { areasOf, besideStep, lessonOf, nextStep, type Step } from '../../game/company/guide.ts';
@@ -333,7 +333,8 @@ function Tags({
   };
   // Beside an open building or card the names would only lie over its walls.
   const looks = useAgency((s) => s.screen !== null && s.placing === null);
-  const quiet = !placing && (looks || place !== null);
+  const over = useLand((s) => s.mode === 'done');
+  const quiet = !placing && (looks || over || place !== null);
   const offer = company && !lesson && !placing ? landForSale(company)[0] : undefined;
   const tags: (readonly [Place, string])[] = [
     ...plots.map((one) => [one.plot, nameOf(one)] as const),
@@ -613,8 +614,8 @@ function Dock({ company }: { company: Company }) {
   const plot = useAgency((s) => s.plot);
   const areas = areasOf(company);
   const { bar, screens } = agencyText;
-  if (areas.length === 0) return null;
   const calls = useMemo(() => callsOf(company), [company]);
+  if (areas.length === 0) return null;
   return (
     <nav
       className="land-sheet dock"
@@ -694,39 +695,6 @@ function Next({ company, stage }: { company: Company; stage: LandStage }) {
   const more = wait !== null && !waiting;
   // One main thing and one line beside it. All the rest are red dots on the menu.
   const [side] = sidesOf(company, step, { idle, skips: more && skipFor !== null, waits: more });
-  const going = () =>
-    wait &&
-    waits && (
-      <>
-        {/* A hint stands above, so this line says what time goes on for. */}
-        <p className="mt-4 -mb-1 text-muted">{waits.text}</p>
-        <WorkBar name={waits.name} until={wait.until}>
-          {waits.day(monthDay(wait.until))}
-        </WorkBar>
-      </>
-    );
-  const news = newsOf(company);
-  const late = lateJobOf(company);
-  const beside = besideStep(company, step);
-  const sideCards: Readonly<Record<Side, () => ReactNode>> = {
-    skip: going,
-    wait: going,
-    short: () => <Short company={company} days={moneyLasts(company) ?? 0} />,
-    late: () =>
-      late && (
-        <p className="mt-3 text-danger">
-          {agencyText.jobs.due(jobName(late), (late.deadline ?? 0) - company.day)}
-        </p>
-      ),
-    idle: () => <p className="mt-3 text-danger">{shortText.idle(million(fixedCosts(company)))}</p>,
-    knocking: () => <Knocking company={company} />,
-    pad: () => <Savings />,
-    works: () => <WorksSavings />,
-    beside: () => beside && <Beside step={beside} />,
-    done: () => <p className="mt-3 text-muted">{chapterTwoText.done}</p>,
-    news: () => news && <p className="mt-3 text-muted">{noticeText(news).title}</p>,
-    sale: () => <SaleNews />,
-  };
   return (
     <section
       className="land-sheet absolute top-[84px] left-4 w-[348px] p-4"
@@ -757,9 +725,70 @@ function Next({ company, stage }: { company: Company; stage: LandStage }) {
           {waits.day(monthDay(wait.until))}
         </WorkBar>
       )}
-      {side && sideCards[side]()}
+      {side && <SideLine side={side} company={company} step={step} waits={waits} />}
     </section>
   );
+}
+
+/** The one line under the next step. */
+function SideLine({
+  side,
+  company,
+  step,
+  waits,
+}: {
+  side: Side;
+  company: Company;
+  step: Step;
+  waits: ReturnType<typeof waitWords> | null;
+}) {
+  const skipFor = useAgency((s) => s.skipFor);
+  const wait = skipFor ?? waitNow(company);
+  const late = lateJobOf(company);
+  const beside = besideStep(company, step);
+  const news = newsOf(company);
+  switch (side) {
+    case 'skip':
+    case 'wait':
+      return (
+        wait &&
+        waits && (
+          <>
+            {/* A hint stands above, so this line says what time goes on for. */}
+            <p className="mt-4 -mb-1 text-muted">{waits.text}</p>
+            <WorkBar name={waits.name} until={wait.until}>
+              {waits.day(monthDay(wait.until))}
+            </WorkBar>
+          </>
+        )
+      );
+    case 'short':
+      return <Short company={company} days={moneyLasts(company) ?? 0} />;
+    case 'late':
+      return (
+        late && (
+          <p className="mt-3 text-danger">
+            {agencyText.jobs.due(jobName(late), (late.deadline ?? 0) - company.day)}
+          </p>
+        )
+      );
+    case 'idle':
+      return <p className="mt-3 text-danger">{shortText.idle(million(fixedCosts(company)))}</p>;
+    case 'knocking':
+      return <Knocking company={company} />;
+    case 'pad':
+      return <Savings />;
+    case 'works':
+      return <WorksSavings />;
+    case 'beside':
+      return beside && <Beside step={beside} />;
+    case 'done':
+      return <p className="mt-3 text-muted">{chapterTwoText.done}</p>;
+    case 'news':
+      return news && <p className="mt-3 text-muted">{noticeText(news).title}</p>;
+    case 'sale':
+      return <SaleNews />;
+  }
 }
 
 /** A satellite that waits as well, while Toni speaks of the rocket. */

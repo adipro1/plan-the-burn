@@ -64,6 +64,7 @@ export function OwnNumbers({ stage }: { stage: LandStage }) {
   const orbits = report !== undefined && goalOf(report.goal).kind === 'orbit';
 
   useLayoutEffect(() => {
+    if (dark) return;
     const write = () => {
       const { t, altitude, speed: v, beat: now, lossAt, cutoff, opens } = ownNow;
       const { seconds, touches } = ownNow;
