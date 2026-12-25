@@ -249,6 +249,9 @@ export function playMoon(name: string, difficulty: Difficulty, seed: number): Sl
           ? 'overhaul'
           : 'check';
       const { total, advance } = billOf(now, plan, job, use);
+      // The workshop says what it costs, so nobody flies the same thing again to lose money.
+      const practice = job === COMEBACK_JOB && (hangarOf(now).lessons?.landed ?? 0) === 0;
+      if (!practice && jobDone(now, job) && taskOf(now, job).pay < total + 0.3) continue;
       if (
         now.money + advance <
         Math.max(total + keep, name === 'careful' && !used ? neededFor(now, job) : 0)
@@ -313,11 +316,11 @@ export function playMoon(name: string, difficulty: Difficulty, seed: number): Sl
           );
         else attempt(answerPhase({}));
       }
-      const report = hangarOf(now).reports.at(-1);
-      if (!report?.success) lost += 1;
-      if (report?.back) {
+      const flown = hangarOf(now).reports.at(-1);
+      if (!flown?.success) lost += 1;
+      if (flown?.back) {
         backs += 1;
-        if (report.back.end?.outcome !== 'lost') stood += 1;
+        if (flown.back.end?.outcome !== 'lost') stood += 1;
       }
       attempt(readReport());
     }
@@ -353,12 +356,13 @@ export function playMoon(name: string, difficulty: Difficulty, seed: number): Sl
   };
 }
 
+const show = (cells: readonly string[]) =>
+  console.log(cells.map((cell, i) => cell.slice(0, 14).padEnd(i < 2 ? 9 : 15)).join(''));
+
 function report(games: number, only?: string, at?: string): void {
   console.log(
     `${String(games)} games each. Middle game, with 10 and 90 percent. Days since chapter 2.`,
   );
-  const show = (cells: readonly string[]) =>
-    console.log(cells.map((cell, i) => cell.slice(0, 14).padEnd(i < 2 ? 9 : 15)).join(''));
   for (const name of Object.keys(PLAYERS))
     for (const difficulty of ['easy', 'normal', 'hard'] as const) {
       if ((only && only !== name) || (at && at !== difficulty)) continue;

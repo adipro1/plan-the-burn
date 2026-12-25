@@ -13,6 +13,51 @@ const dot = (x: number, y: number, r = 2, color = '#fff') => (
 
 /** Patches of the jobs with a character. */
 export const JOB_LOOKS = {
+  /** A lander with its legs out, and the Earth very far away. */
+  'moon-robot': {
+    cloth: NIGHT,
+    edge: GOLD,
+    shape: 'round',
+    picture: (
+      <>
+        {[dot(24, 34), dot(72, 20, 1.6), dot(82, 46), dot(36, 18, 1.5)]}
+        <circle cx="64" cy="33" r="7" fill="#2f86c9" />
+        <path d="M60 30c3-3 6-1 7 1s2 3-1 4-7-1-6-5z" fill="#4fae6a" />
+        <path d="M0 74c30-9 70-9 100 0v26H0z" fill="#cfd3dc" />
+        <ellipse cx="24" cy="84" rx="9" ry="2.600" fill="#9da5b7" />
+        <ellipse cx="78" cy="87" rx="7" ry="2.200" fill="#9da5b7" />
+        <path
+          d="M38 58L26 76M60 58l12 18M21 77h10M67 77h10"
+          stroke={CREAM}
+          strokeWidth="4"
+          {...line}
+        />
+        <path d="M34 44h30l4 16H30z" fill={GOLD} />
+        <path d="M41 32h16v12H41z" fill={CREAM} />
+        <circle cx="49" cy="38" r="3.600" fill={NIGHT} />
+        <path d="M43 60h12l3 7H40z" fill="#8f97a8" />
+      </>
+    ),
+  },
+  /** Half of a rocket on its way home with a shopping bag. */
+  groceries: {
+    cloth: '#2c7dad',
+    edge: '#ffe3b0',
+    shape: 'shield',
+    picture: (
+      <>
+        {sea('#17466b', 74)}
+        <path d="M26 72h48l-5 8H31z" fill={NIGHT} />
+        <path d="M43 22h14v42H43z" fill={CREAM} />
+        <path d="M43 50h14v14H43z" fill="#4a4f5c" />
+        <path d="M43 30h14v5H43z" fill="#d8432f" />
+        <path d="M44 62L34 72M56 62l10 10" stroke={CREAM} strokeWidth="3.500" {...line} />
+        <path d="M66 28h18l-2 20H68z" fill="#d9a35f" />
+        <path d="M70 28c0-9 10-9 10 0" stroke="#7a4a2c" strokeWidth="2.500" {...line} />
+        <path d="M68 28c1-8 6-10 6-2zM77 27l5-11 3 2-4 10z" fill="#4fae6a" />
+      </>
+    ),
+  },
   'space-lighthouse': {
     cloth: '#17345f',
     edge: CREAM,

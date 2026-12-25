@@ -542,7 +542,10 @@ const line = (cells: readonly string[]) =>
   console.log(cells.map((cell, i) => cell.padEnd(i === 0 ? 26 : 12)).join(''));
 const share = (part: number, of: number) => `${((100 * part) / Math.max(1, of)).toFixed(0)} %`;
 
-function report(): void {
+const show = (cells: readonly string[]) =>
+  console.log(cells.map((cell, i) => cell.slice(0, 15).padEnd(i < 2 ? 9 : 16)).join(''));
+
+function summary(): void {
   const games = Number(process.argv[2] ?? 40);
   /** One player and one level, if they are named, or `stand` for the test stand alone. */
   const [only, at] = process.argv.slice(3);
@@ -562,8 +565,6 @@ function report(): void {
     'waits',
     'longest',
   ];
-  const show = (cells: readonly string[]) =>
-    console.log(cells.map((cell, i) => cell.slice(0, 15).padEnd(i < 2 ? 9 : 16)).join(''));
   for (const name of Object.keys(PLAYERS))
     for (const difficulty of ['easy', 'normal', 'hard'] as const) {
       if (only === 'stand' || (only && only !== name) || (at && at !== difficulty)) continue;
@@ -626,4 +627,4 @@ function report(): void {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) report();
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) summary();

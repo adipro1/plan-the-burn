@@ -738,7 +738,7 @@ export const ROCKET_JOBS: Readonly<Record<string, RocketJobInfo>> = {
     pay: 26,
     again: 13,
     bonus: 3,
-    gear: { price: 16, days: 70 },
+    gear: { price: 14, days: 70 },
     phase: 'moon',
     chapter: 3,
     after: ['docking'],

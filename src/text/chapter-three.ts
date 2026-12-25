@@ -159,6 +159,9 @@ export const chapterThreeText = {
   },
   moon: {
     wall: 'First photo from the Moon',
+    farName: 'From home',
+    far: '384 400 km',
+    farAbout: 'Your voice needs 1.3 s to get there',
     day: (day: string) => `Sent on ${day}`,
   },
   refusals: {

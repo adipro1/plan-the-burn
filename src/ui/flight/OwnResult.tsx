@@ -1,3 +1,4 @@
+import { chapterThreeText } from '../../text/chapter-three.ts';
 import { type CSSProperties, useEffect, useMemo } from 'react';
 import { ROCKET_JOBS, SPACE } from '../../data/company/rockets.ts';
 import { flightOfReport } from '../../game/company/rocket/agency.ts';
@@ -122,6 +123,29 @@ function InOrbit({ orbit, first }: { orbit: Orbit; first: boolean }) {
   );
 }
 
+/** The robot is still there. */
+const STANDS: ReadonlySet<string> = new Set(['soft', 'tilted', 'lies', 'hard', 'far']);
+
+/** From the Moon the field at home is a blue dot, and this is how far away it is. */
+function OnTheMoon() {
+  const { far, farName, farAbout } = chapterThreeText.moon;
+  return (
+    <div className="own-height own-orbit">
+      <svg viewBox="-50 -50 100 100" aria-hidden="true">
+        <path d="M0-38a38 38 0 010 76 38 38 0 010-76z" fill="#cfd3dc" />
+        <path d="M8-37a38 38 0 010 74 46 46 0 000-74z" fill="#9da5b7" />
+        <path
+          d="M-14-18a8 8 0 010 16 8 8 0 010-16zM4 9a5 5 0 010 10 5 5 0 010-10zM-20 13a3 3 0 010 6 3 3 0 010-6z"
+          fill="#aab1c0"
+        />
+      </svg>
+      <span>{farName}</span>
+      <strong data-long>{far}</strong>
+      <small>{farAbout}</small>
+    </div>
+  );
+}
+
 /** A capsule that has left its orbit again: what its passenger went through. */
 function CameDown({ orbit, end }: { orbit: Orbit; end: HomeEnd }) {
   const { down } = text;
@@ -222,6 +246,7 @@ export function OwnResult({ report, stage }: { report: RocketReport; stage: Land
   const { phase } = report;
   const over = phase !== undefined;
   const fell = phase?.kind === 'home' ? phase.end : null;
+  const moon = phase?.kind === 'moon' && phase.end !== null && STANDS.has(phase.end.story);
   const cause = over || (good && report.failures.length === 0) ? null : causeOf(report, flight);
   const { highest, pay, end } = report;
   const company = useAgency((s) => s.company);
@@ -254,7 +279,8 @@ export function OwnResult({ report, stage }: { report: RocketReport; stage: Land
     <dialog open aria-label={title} className="outcome own-result land-sheet m-0 ml-auto text-text">
       <h1 className="text-2xl">{title}</h1>
       {orbit && fell && <CameDown orbit={orbit} end={fell} />}
-      {orbit && !fell && <InOrbit orbit={orbit} first={first} />}
+      {moon && <OnTheMoon />}
+      {orbit && !fell && !moon && <InOrbit orbit={orbit} first={first} />}
       {end !== 'no-liftoff' && !orbit && (
         <p className="own-height" data-good={good || undefined}>
           <span>{text.highest}</span>

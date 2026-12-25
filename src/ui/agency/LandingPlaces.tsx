@@ -84,7 +84,12 @@ const Stage = () => (
 );
 
 const ShipPicture = () => (
-  <svg viewBox="0 0 480 300" className="building-picture" aria-hidden="true">
+  <svg
+    viewBox="0 0 480 300"
+    className="building-picture"
+    preserveAspectRatio="xMidYMid slice"
+    aria-hidden="true"
+  >
     <path d="M0 0h480v300H0z" fill="#8fc6e8" />
     <circle cx="392" cy="70" r="26" fill="#ffe2a0" />
     <path d="M40 84c10-20 40-20 48-4 22-6 34 14 22 24H36c-14 0-12-18 4-20z" fill="#e4f2fb" />
@@ -110,7 +115,12 @@ const ShipPicture = () => (
 );
 
 const FieldPicture = () => (
-  <svg viewBox="0 0 480 300" className="building-picture" aria-hidden="true">
+  <svg
+    viewBox="0 0 480 300"
+    className="building-picture"
+    preserveAspectRatio="xMidYMid slice"
+    aria-hidden="true"
+  >
     <path d="M0 0h480v300H0z" fill="#a9d7ef" />
     <path d="M300 60c10-20 40-20 48-4 22-6 34 14 22 24h-74c-14 0-12-18 4-20z" fill="#eef8fe" />
     <path d="M0 132h480v50H0z" fill="#2c7dad" />
