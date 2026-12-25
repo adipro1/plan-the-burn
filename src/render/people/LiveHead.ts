@@ -59,6 +59,9 @@ const MOUTHS = {
   open: (s: Shape) => blob(s, 'scorched', 0.021, [0, 0.074, 0.139], [1, 1.15, 0.45]),
 } as const;
 const EYES = 0.056;
+/** The face is round, so each eye lies in it a little turned to its side. How deep, m, and how far, rad. */
+const DEEP = 0.1335;
+const ASIDE = 0.4;
 
 /** How large the helmet is around a head, m, and how wide it opens, rad from the front. */
 const SHELL = 0.224;
@@ -114,7 +117,7 @@ export class LiveHead {
   feels: Feeling = 'calm';
   /** Where the eyes look: to its left and up, -1 to 1. */
   readonly gaze = { x: 0, y: 0 };
-  readonly #eyes = new Group();
+  readonly #eyes: Group[] = [];
   readonly #lids: Group[] = [];
   readonly #brows: Group[] = [];
   readonly #mouths = new Map<string, Mesh>();
@@ -161,7 +164,10 @@ export class LiveHead {
       (s) => {
         addHead(s, who, { live: true, packed: helmet });
         s.bar('cream', [0, -0.05, 0], [0, 0.06, 0], 0.056, 24);
-        for (const x of [-EYES, EYES]) blob(s, 'white', 0.036, [x, 0.178, 0.133], [1, 1.12, 0.46]);
+        for (const x of [-EYES, EYES])
+          s.put(new Matrix4().makeRotationY(Math.sign(x) * ASIDE).setPosition(x, 0.178, DEEP), () =>
+            blob(s, 'white', 0.036, [0, 0, 0], [1, 1.12, 0.38]),
+          );
       },
       false,
     );
@@ -175,17 +181,21 @@ export class LiveHead {
       shell.castShadow = shell.receiveShadow = true;
       this.object.add(shell);
     }
-    this.object.add(this.#eyes);
-    cook(this.#eyes, (s) => {
-      for (const x of [-EYES, EYES]) {
-        blob(s, 'dark', 0.0205, [x * 0.97, 0.177, 0.1475], [1, 1.1, 0.4]);
-        blob(s, 'bright', 0.0062, [x * 0.97 + 0.007, 0.186, 0.1555], [1, 1, 0.5]);
-      }
-    });
     for (const x of [-EYES, EYES]) {
+      const socket = new Group();
+      socket.position.set(x, 0.178, DEEP);
+      socket.rotation.y = Math.sign(x) * ASIDE;
+      const eye = new Group();
+      cook(eye, (s) => {
+        blob(s, 'dark', 0.0205, [0, 0, 0.0105], [1, 1.1, 0.2]);
+        blob(s, 'bright', 0.0062, [0.006, 0.009, 0.0142], [1, 1, 0.24]);
+      });
       const lid = new Group();
-      lid.position.set(x, 0.2195, 0.136);
-      cook(lid, (s) => blob(s, 'cream', 0.0395, [0, -0.0415, 0], [1, 1.12, 0.56]));
+      lid.position.y = 0.0415;
+      cook(lid, (s) => blob(s, 'cream', 0.0395, [0, -0.0415, 0], [1, 1.12, 0.46]));
+      socket.add(eye, lid);
+      this.object.add(socket);
+      this.#eyes.push(eye);
       const brow = new Group();
       brow.position.set(x, 0.24, 0.139);
       const side = Math.sign(x);
@@ -201,7 +211,7 @@ export class LiveHead {
           { sides: 10 },
         ),
       );
-      this.object.add(lid, brow);
+      this.object.add(brow);
       this.#lids.push(lid);
       this.#brows.push(brow);
     }
@@ -218,11 +228,17 @@ export class LiveHead {
     const beat = Math.floor(t * 0.62);
     const jump = (i: number) => Math.sin(beat * 12.9898 + i * 78.233 + this.#own) * 0.22;
     const { x, y } = this.gaze;
-    this.#eyes.position.set(
-      Math.max(-1, Math.min(1, x + jump(0))) * 0.0135,
-      Math.max(-1, Math.min(1, y + jump(1) * 0.6)) * 0.0125,
-      -0.004 * (x * x + y * y),
-    );
+    const [across, high] = [
+      Math.max(-1, Math.min(1, x + jump(0))),
+      Math.max(-1, Math.min(1, y + jump(1) * 0.6)),
+    ];
+    // The dark part slides over the ball and turns with it, so that it never stands out of the eye.
+    this.#eyes.forEach((eye, i) => {
+      // Both look at the same place, though each sits on its own side.
+      const own = across - (i === 0 ? -1 : 1) * 0.3;
+      eye.position.set(own * 0.0125, high * 0.0125, -0.0032 * (own * own + high * high));
+      eye.rotation.set(-high * 0.2, own * 0.2, 0);
+    });
     const rest = (t * 0.27) % 1;
     const blink = Math.max(0, 1 - Math.abs(rest - 0.02) / 0.02);
     const closed = Math.max(lid + Math.max(0, -y) * 0.14, blink);

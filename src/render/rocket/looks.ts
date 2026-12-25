@@ -7,13 +7,16 @@ export interface Look {
   readonly metal: number;
   /** How clearly the seams and rivets of tank skin show, 0 to 1. */
   readonly skin: number;
-  /** How crumpled it is, like a heat blanket, 0 to 1. */
+  /** How crumpled it is, like a heat blanket, 0 to 1. `CLOTH` is padded, with seams. */
   readonly fold: number;
   /** Cooling tubes that run down a bell, 0 to 1. The shape says how many. */
   readonly tubes: number;
   /** How much its shine varies: brushed metal and worn paint, 0 to 1. */
   readonly wear: number;
 }
+
+/** The one value of `fold` that means padded cloth. */
+export const CLOTH = 0.1;
 
 const look = (
   color: number,
@@ -41,7 +44,7 @@ export const LOOKS = {
   blanket: look(0x55524d, 0.62, 0, { fold: 0.8 }),
   foil: look(0xf6b445, 0.27, 1, { fold: 1, wear: 0.2 }),
   silver: look(0xe4e4e4, 0.3, 1, { fold: 0.62, wear: 0.2 }),
-  lining: look(0xcfd2d6, 0.72, 0, { fold: 0.42, wear: 0.2 }),
+  lining: look(0xcfd2d6, 0.86, 0, { fold: CLOTH, wear: 0.06 }),
   shield: look(0x6b3f24, 0.78, 0, { wear: 0.8 }),
   glass: look(0x0a1a30, 0.06, 0.3, { wear: 0 }),
   red: look(0xc43524, 0.42, 0, { wear: 0.3 }),

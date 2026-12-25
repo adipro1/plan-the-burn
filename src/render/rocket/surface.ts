@@ -83,6 +83,15 @@ export function rocketSurface(sheets: Sheets): MeshStandardMaterial {
           varying vec3 vOn;
           varying vec3 vOnNormal;
           vec2 folds(vec2 at) { return texture2D(foldMap, at).rg * 2.0 - 1.0; }
+          // Cloth with padding below it, sewn in lozenges: how it leans, and how dark its seams are.
+          vec3 padded(vec2 at) {
+            vec2 p = vec2(at.x + at.y, at.x - at.y) * PADS;
+            float clear = 1.0 - smoothstep(0.12, 0.5, max(fwidth(p.x), fwidth(p.y)));
+            vec2 q = fract(p) * 2.0 - 1.0;
+            vec2 rise = sign(q) * pow(abs(q), vec2(3.0)) * clear;
+            float seam = smoothstep(0.8, 1.0, max(abs(q.x), abs(q.y))) * clear;
+            return vec3(rise.x + rise.y, rise.x - rise.y, seam);
+          }
           void main() {`,
       )
       .replace(
@@ -142,7 +151,18 @@ export function rocketSurface(sheets: Sheets): MeshStandardMaterial {
           tilt += (texture2D(wearMap, vSheet * 2.7).rb - 0.5) * 0.6 * ice;
           tilt.x -= sign(tubes_) * pow(abs(tubes_), 1.5) * 0.62 * tubeClear;
           normal = normalize(normal - tu * tilt.x - tv * tilt.y);
-          if (vSurface.w > 0.02) {
+          if (vSurface.w > 0.02 && vSurface.w < 0.2) {
+            vec3 share = pow(abs(vOnNormal), vec3(6.0));
+            share /= share.x + share.y + share.z;
+            vec3 cx = padded(vOn.zy), cy = padded(vOn.xz), cz = padded(vOn.xy);
+            vec3 push = vec3(0.0, cx.y, cx.x) * share.x + vec3(cy.x, 0.0, cy.y) * share.y + vec3(cz.x, cz.y, 0.0) * share.z;
+            // A few soft creases, because somebody wears it.
+            vec2 crease = folds(vOn.xy * 0.45 + vOn.z * 0.3);
+            push += vec3(crease, 0.0) * 0.22;
+            normal = normalize(normal + normalMatrix * push * 0.24);
+            diffuseColor.rgb *= 1.0 - 0.17 * dot(vec3(cx.z, cy.z, cz.z), share);
+          }
+          if (vSurface.w >= 0.2) {
             vec3 on = vOn * 1.35;
             vec3 share = pow(abs(vOnNormal), vec3(4.0));
             share /= share.x + share.y + share.z;
@@ -161,7 +181,8 @@ export function rocketSurface(sheets: Sheets): MeshStandardMaterial {
           reflectedLight.directDiffuse *= mix(0.45, 1.0, smoothstep(0.1, 0.6, open_));
           reflectedLight.directSpecular *= smoothstep(0.1, 0.55, open_);`,
       )
-      .replaceAll('TUBES', TUBES.toFixed(1));
+      .replaceAll('TUBES', TUBES.toFixed(1))
+      .replaceAll('PADS', PADS.toFixed(1));
   };
   material.customProgramCacheKey = () => 'rocket';
   return material;
@@ -169,6 +190,9 @@ export function rocketSurface(sheets: Sheets): MeshStandardMaterial {
 
 /** Cooling tubes for each time that the picture goes around a bell. */
 export const TUBES = 12;
+
+/** Lozenges on a metre of padded cloth, each way. */
+const PADS = 9;
 
 /** Letters, badges and stripes that lie on the hull. */
 export function decalSurface(picture: CanvasTexture): MeshStandardMaterial {

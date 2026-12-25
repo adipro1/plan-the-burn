@@ -470,7 +470,7 @@ export function buildPorthole(yard: Yard, suit: Yard, crew: readonly string[]): 
           -side * (1.42 - 0.35 * met) + 0.03 * Math.sin(time * 0.37 + i * 2),
           0,
         );
-        live.gaze.x = side * (met > 0.5 ? 0.1 : -0.7);
+        live.gaze.x = side * (met > 0.5 ? 0.1 : -0.1);
         live.gaze.y = met > 0.5 ? 0 : -0.25;
         live.feels = met > 0.5 || share > 0.7 ? 'glad' : i === 0 ? 'amazed' : 'happy';
         live.update(time);
