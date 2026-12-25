@@ -7,7 +7,7 @@ import { agencyText } from '../../text/agency.ts';
 import { extrasText as text } from '../../text/jobs.ts';
 import { million } from '../format.ts';
 import { play } from '../agency/effects.ts';
-import { Sheet, Small, useCompany } from '../agency/parts.tsx';
+import { Onward, Sheet, Small, useCompany } from '../agency/parts.tsx';
 
 /** Things that nobody needs and everybody wants. */
 export function ExtrasSheet() {
@@ -16,7 +16,8 @@ export function ExtrasSheet() {
   const list = all.toSorted((a, b) => Number(owns(company, a)) - Number(owns(company, b)));
   return (
     <Sheet icon="extras" title={agencyText.screens.extras}>
-      <p className="mb-4">{text.text}</p>
+      <Onward to="wall" />
+      <p className="my-4">{text.text}</p>
       <ul>
         {list.map((key) => {
           const { name, text: about } = text.items[key] ?? { name: key, text: '' };

@@ -122,6 +122,17 @@ export function FollowButton({ step }: { step: Step }) {
 }
 
 /** A screen of the agency on the right side, beside the land. */
+/** Leads on from one screen to another one that has no button at the bottom. */
+export function Onward({ to }: { to: 'store' | 'wall' }) {
+  return (
+    <button type="button" className="onward card" onClick={() => open(to)}>
+      <Icon name={to} className="size-7" />
+      {text.screens[to]}
+      <Sign name="right" />
+    </button>
+  );
+}
+
 export function Sheet({
   title,
   icon,

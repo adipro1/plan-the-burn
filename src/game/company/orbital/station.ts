@@ -17,6 +17,7 @@ import {
   VISIT,
   moduleJob,
 } from '../../../data/company/orbital.ts';
+import { isProud } from '../crew.ts';
 import {
   type Astronaut,
   areEnemies,
@@ -402,6 +403,7 @@ function happen(company: Company): void {
     company.day + Math.round(first + (last - first) * roll(company)),
     'orbital-event',
   );
+  if (isProud(company)) return;
   if (residents.length === 0 || orbital.event || orbital.told || orbital.walk) return;
   if (orbital.visit && orbital.visit.stage !== 'signed') return;
   const dice = [roll(company), roll(company), roll(company)] as const;

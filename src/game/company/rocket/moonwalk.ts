@@ -37,6 +37,7 @@ import {
   strengthsOf,
 } from '../astronauts/crew.ts';
 import { type Reaction, fateOf, reactionOf, tryCall } from '../astronauts/react.ts';
+import { schedule } from '../engine.ts';
 import type { Company } from '../state.ts';
 import {
   type CapsuleDesign,
@@ -1066,6 +1067,8 @@ export function endMoonwalk(plan: MoonwalkPlan, choices: readonly MoonwalkChoice
   };
 }
 
+/** Days until somebody at home has written to the agency. */
+const LETTER = 3;
 /** How the three feel afterwards, and what stays on the wall. Money is booked elsewhere. */
 export function bookMoonwalk(company: Company, plan: MoonwalkPlan, end: MoonwalkEnd): void {
   const corps = corpsOf(company);
@@ -1090,6 +1093,7 @@ export function bookMoonwalk(company: Company, plan: MoonwalkPlan, end: Moonwalk
     site: end.landing?.site ?? null,
     errand: end.errand?.key ?? null,
   };
+  schedule(company, company.day + LETTER, 'moon-letter');
 }
 /** Whether what is saved about it can be shown. */
 export const isMoonMemory = (value: unknown): value is MoonMemory => {

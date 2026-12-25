@@ -7,7 +7,7 @@ import {
   placeBuilding,
   type PlotOffer,
 } from '../../game/company/land.ts';
-import { nextStep } from '../../game/company/guide.ts';
+import { areasOf, nextStep } from '../../game/company/guide.ts';
 import { chapterOf } from '../../game/company/rocket/hangar.ts';
 import type { Building, BuildingKind } from '../../game/company/state.ts';
 import { doIt, open, useAgency } from '../../state/agencyStore.ts';
@@ -21,7 +21,7 @@ import { Headland } from './Headland.tsx';
 import { LandDeal, OfferCard, PlotStrip } from './LandDeal.tsx';
 import { LandingPlaces } from './LandingPlaces.tsx';
 import { BuildingPicture, GrowthMark, Pips, Standing } from './Standing.tsx';
-import { Heading, More, Sheet, Small, useCompany } from './parts.tsx';
+import { Heading, More, Onward, Sheet, Small, useCompany } from './parts.tsx';
 
 const text = agencyText.build;
 const KINDS = (Object.keys(BUILDINGS) as BuildingKind[]).filter(
@@ -99,6 +99,7 @@ function Overview({ visit }: { visit: (plot: number) => void }) {
   };
   return (
     <Sheet icon="build" title={agencyText.screens.build}>
+      {areasOf(company).includes('store') && <Onward to="store" />}
       <Headland />
       <LandingPlaces />
       <PlotStrip />

@@ -1058,6 +1058,14 @@
   gap: 14px;
   margin-top: 14px;
 }
+.own-people[data-row] {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.own-people[data-row] li {
+  width: auto;
+}
 .own-people li {
   display: grid;
   width: 112px;

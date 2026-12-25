@@ -2,6 +2,7 @@ import type { GuestKey, ModuleKey } from '../../data/company/orbital.ts';
 import type { Notice } from '../../game/company/state.ts';
 import { firstName } from '../../text/astronauts.ts';
 import { later } from '../../text/later.ts';
+import { homeLetters } from '../../text/homeLetters.ts';
 import { orbitalText as text } from '../../text/orbital.ts';
 
 // First, because it sets the words of its own and mine are added to them.
@@ -15,6 +16,10 @@ export function orbitalNotice({
   const { notices } = text;
   const guest = text.guests.people[values['guest'] as GuestKey]?.name ?? '';
   switch (kind) {
+    case 'moon-letter': {
+      const [title = '', words = ''] = homeLetters[String(values['person'])] ?? [];
+      return { title, text: words };
+    }
     case 'orbital-module':
       return { title: notices.module(text.modules[values['module'] as ModuleKey].name), text: '' };
     case 'orbital-low':

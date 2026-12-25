@@ -208,16 +208,19 @@ const FACES = {
 function OnBoard({
   end: { people, push, touchdown },
   found,
+  brief = false,
 }: {
   end: Pick<CrewEnd, 'people' | 'push' | 'touchdown'>;
   found: CrewEnd['found'];
+  /** Only the faces, side by side. */
+  brief?: boolean;
 }) {
   // Nobody reads numbers beside somebody who did not come back.
-  const quiet = people.some(({ fate }) => fate === 'lost');
+  const quiet = brief || people.some(({ fate }) => fate === 'lost');
   const { down } = text;
   return (
     <>
-      <ul className="own-people">
+      <ul className="own-people" data-row={brief || undefined}>
         {people.map(({ person, fate }) => (
           <li key={person} data-fate={fate}>
             <Portrait person={person} mood={FACES[fate]} suited={fate === 'proud'} />
@@ -436,7 +439,11 @@ export function OwnResult({
         )}
         {crew && !hero && <p className="own-free">{words?.[1] ?? storyOf(phase)?.[1]}</p>}
         {crew && !hero && (
-          <OnBoard end={crew} found={phase?.kind === 'crew' && phase.end ? phase.end.found : []} />
+          <OnBoard
+            brief={phase?.kind === 'moonwalk'}
+            end={crew}
+            found={phase?.kind === 'crew' && phase.end ? phase.end.found : []}
+          />
         )}
         {orbit && !fell && !touched && !moon && !crew && <InOrbit orbit={orbit} first={first} />}
         {end !== 'no-liftoff' && !orbit && !crew && (

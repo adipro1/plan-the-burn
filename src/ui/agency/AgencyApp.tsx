@@ -571,6 +571,8 @@ const chapterEnds = (state: ReturnType<typeof useAgency.getState>): boolean =>
 const PARTY_TIME = 8000;
 /** After a day that nobody will forget they burn a little longer. */
 const GREAT_TIME = 12_000;
+/** The evening after the first people on the Moon belongs to everybody, until the lights go out. */
+const MOON_TIME = 24_000;
 
 /** Whether a success is being celebrated. After a flight it begins when the land can be seen again. */
 function useParty(): boolean {
@@ -583,7 +585,7 @@ function useParty(): boolean {
         const flown = own === null && before.own?.step === 'result' ? before.own.report : null;
         if (flown && company && greatFlight(company, flown)) {
           setParty(true);
-          useCarry.setState({ great: true });
+          useCarry.setState({ great: true, moon: flown.phase?.kind === 'moonwalk' });
         }
       }),
     [],
@@ -598,11 +600,13 @@ function useParty(): boolean {
       if (waits) timer = window.setTimeout(end, 300);
       else {
         setParty(false);
-        useCarry.setState({ great: false });
+        useCarry.setState({ great: false, moon: false });
       }
     };
-    const last = performance.now() + PARTY_TIME * 2;
-    timer = window.setTimeout(end, useCarry.getState().great ? GREAT_TIME : PARTY_TIME);
+    const { great, moon } = useCarry.getState();
+    const lasts = moon ? MOON_TIME : great ? GREAT_TIME : PARTY_TIME;
+    const last = performance.now() + Math.max(lasts, PARTY_TIME * 2);
+    timer = window.setTimeout(end, lasts);
     return () => clearTimeout(timer);
   }, [party, seen]);
   return party;
@@ -733,12 +737,18 @@ function Money({ value }: { value: number }) {
   return <span ref={element}>{first}</span>;
 }
 
-/** Everything the player can do, as big buttons at the bottom. */
+/** Two screens have no button of their own: the way to them is on another screen. */
+const WITHIN = { store: 'build', wall: 'extras' } as const;
+type Within = keyof typeof WITHIN;
+
+/** Everything the player can do, as big buttons at the bottom. Nine at most. */
 function Dock({ company }: { company: Company }) {
   const screen = useAgency((s) => s.screen);
   const plot = useAgency((s) => s.plot);
-  const areas = areasOf(company);
+  const areas = areasOf(company).filter((key) => !(key in WITHIN));
   const { bar, screens } = agencyText;
+  // What lies within another screen lights up the button that leads there.
+  const shown = screen !== null && screen in WITHIN ? WITHIN[screen as Within] : screen;
   const calls = useMemo(() => callsOf(company), [company]);
   if (areas.length === 0) return null;
   return (
@@ -751,8 +761,8 @@ function Dock({ company }: { company: Company }) {
         <button
           key={key}
           type="button"
-          aria-pressed={screen === key}
-          data-calls={calls.has(key) && screen !== key ? '' : undefined}
+          aria-pressed={shown === key}
+          data-calls={calls.has(key) && shown !== key ? '' : undefined}
           // From one building the way leads back to all of them.
           onClick={() => open(screen === key && plot === null ? null : key)}
           className="dock-button"

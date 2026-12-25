@@ -31,10 +31,15 @@ export const TONI = 'toni';
 /** How somebody sees the world. Toni, who founded the agency with the player, is an optimist. */
 export const natureOf = (person: string): Nature => LEADERS[person]?.nature ?? 'optimist';
 
+/** Days after the first people on the Moon in which nobody comes with a small thing. */
+const PROUD = 14;
+export const isProud = ({ moonwalk, day }: Company): boolean =>
+  moonwalk !== undefined && day < moonwalk.day + PROUD;
+
 /** Called once a week, after everything else of that day. */
 export function passCrewWeek(company: Company): void {
   // In the first days after a loss nobody comes with a small thing.
-  if (company.reports.length === 0 || isMourning(company)) return;
+  if (company.reports.length === 0 || isMourning(company) || isProud(company)) return;
   maybeBet(company);
   const crew = crewOf(company);
   if (crew.moment || crew.told || company.rescue) return;
@@ -203,6 +208,11 @@ function finish(company: Company, end: MomentEnd): void {
 }
 
 export const crewHandlers: Handlers = {
+  /** Somebody at home has written to the agency about the one who walked. */
+  'moon-letter'(company) {
+    const { moonwalk } = company;
+    if (moonwalk) tell(company, 'moon-letter', { person: moonwalk.first }, true);
+  },
   'moment-end'(company, id) {
     const crew = crewOf(company);
     const end = crew.open.find((one) => one.id === id);

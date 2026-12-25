@@ -720,6 +720,21 @@
   padding: 14px;
   background: var(--night-2);
 }
+.agency .onward {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+  font-weight: 700;
+  text-align: left;
+}
+.agency .onward svg:last-child {
+  margin-left: auto;
+}
+.agency .onward:hover {
+  background: var(--night-3);
+}
 .agency .well {
   border-radius: 10px;
   padding: 10px 14px;

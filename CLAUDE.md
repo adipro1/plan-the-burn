@@ -15,7 +15,7 @@ Now: chapters 1, 2 ([CHAPTER2](docs/CHAPTER2.md)) and 3 ([CHAPTER3](docs/CHAPTER
 - Without Playwright's own browser: `CHROMIUM_PATH=/path/to/chromium npm run test:browser`. Set `PORT` when 4173 is taken. Build first, because these tests run the built game
 - `npm run chapter-one` plays chapter 1 of the new game automatically and prints the balance
 - `npm run chapter-two` goes on from there: launch pad, own rockets, orbit, and the station at the end of chapter 2
-- `npm run chapter-three` goes on to the robot on the Moon: letters, training centre, rockets that land. Chapter 3 is closed: look at it with `VITE_CHAPTERS=3`
+- `npm run chapter-three` goes on through chapter 3: letters, training centre, rockets that land, the robot and the people on the Moon, the own station and its guests. Chapter 3 is open to everybody
 - `npm run format` fixes formatting
 - Remaking the land files: see [README](README.md)
 

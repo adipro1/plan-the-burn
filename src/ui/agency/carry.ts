@@ -21,6 +21,8 @@ interface Carry {
   readonly badge: boolean;
   /** Everybody celebrates a flight that nobody will forget, and nobody speaks of work. */
   readonly great: boolean;
+  /** It was the flight that brought people to the Moon, or around it. */
+  readonly moon: boolean;
 }
 
 export const useCarry = create<Carry>()(() => ({
@@ -29,6 +31,7 @@ export const useCarry = create<Carry>()(() => ({
   told: [],
   badge: false,
   great: false,
+  moon: false,
 }));
 
 /** A card is being closed: its patch sets off from where it lies. */
