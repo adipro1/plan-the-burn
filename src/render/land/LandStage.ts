@@ -20,7 +20,7 @@ import { Labels } from './Labels.ts';
 import type { Livery } from '../rocket/looks.ts';
 import type { Own } from './own/Own.ts';
 import { IGNITION } from './own/schedule.ts';
-import type { PadView, RocketOnLand } from './own/OwnPad.ts';
+import type { OwnPad, PadView, RocketOnLand } from './own/OwnPad.ts';
 import { LaunchView } from './LaunchView.ts';
 import type { PhotoOrder } from './Postcard.ts';
 import { CALM_MORNING } from './weather.ts';
@@ -396,6 +396,10 @@ export class LandStage {
   /** The speed of a satellite's round trip needs the flight, so the page asks for it here. */
   get launch(): LaunchView {
     return this.#launch;
+  }
+  /** The player's launch pad with its rocket, for a film that plays on it. */
+  async pad(): Promise<OwnPad | null> {
+    return (await this.#loadOwn())?.pad ?? null;
   }
 
   tag(place: Place, element: HTMLElement | null): void {

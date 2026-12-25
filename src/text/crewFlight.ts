@@ -329,6 +329,8 @@ export const crewText = {
   story,
   dummy,
   fates,
+  /** On the wall of the capsule, where somebody of the workshop has stuck it. */
+  note: ['Breathe.', 'Then look', 'outside.'],
   seconds: (s: number) => `${String(s)} s`,
   odds: (tens: number) => `${String(tens)} in 10`,
   timer: 'Seconds left to decide',

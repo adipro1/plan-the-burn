@@ -384,6 +384,23 @@ function addInside(s: Shape, size: CapsuleSize, { seats, air }: CapsuleDesign): 
   }
 }
 
+/** The two wings of solar cells. They only unfold when the rocket is gone. */
+function addWings(s: Shape, { r }: CapsuleSize): void {
+  for (const side of [-1, 1]) {
+    const y = -0.52 * r;
+    s.bar('steel', [side * r * 0.9, y, 0], [side * r * 1.16, y, 0], 0.022, 14);
+    s.box('dull', [side * r * 1.86, y, 0], [1.42 * r, 0.6 * r, 0.02], 0.005);
+    for (let i = 0; i < 5; i++)
+      for (const v of [-0.145, 0.145])
+        s.box(
+          'glass',
+          [side * r * (1.3 + i * 0.28), y + v * r, 0],
+          [0.265 * r, 0.275 * r, 0.03],
+          0.004,
+        );
+  }
+}
+
 /** The part with the engine. It is thrown off after the last burn. */
 function addService(s: Shape, { r }: CapsuleSize): void {
   const low = -0.2 * r;
@@ -455,19 +472,6 @@ function addService(s: Shape, { r }: CapsuleSize): void {
     ],
     { bevel: 0.004, sides: 52 },
   );
-  for (const side of [-1, 1]) {
-    const y = low - 0.32 * r;
-    s.bar('steel', [side * r * 0.9, y, 0], [side * r * 1.16, y, 0], 0.022, 14);
-    s.box('dull', [side * r * 1.86, y, 0], [1.42 * r, 0.6 * r, 0.02], 0.005);
-    for (let i = 0; i < 5; i++)
-      for (const v of [-0.145, 0.145])
-        s.box(
-          'glass',
-          [side * r * (1.3 + i * 0.28), y + v * r, 0],
-          [0.265 * r, 0.275 * r, 0.03],
-          0.004,
-        );
-  }
 }
 
 /** The height of the tower over the rim of the shield, m. */
@@ -578,7 +582,8 @@ function addBags(s: Shape, { roof, neck }: CapsuleSize, spare: boolean): void {
 
 /** One part of the capsule that the player can choose. The same key is the same shape. */
 export interface CapsulePiece {
-  readonly name: 'shield' | 'wall' | 'door' | 'lid' | 'bags' | 'inside' | 'tower' | 'service';
+  readonly name:
+    'shield' | 'wall' | 'door' | 'lid' | 'bags' | 'inside' | 'tower' | 'service' | 'wings';
   readonly key: string;
   readonly make: (s: Shape, d: DecalShape) => void;
 }
@@ -611,6 +616,7 @@ export function piecesOf(design: CapsuleDesign): CapsulePiece[] {
     piece('bags', spare, (s) => addBags(s, size, spare)),
     piece('inside', air, (s) => addInside(s, size, design)),
     piece('service', '', (s) => addService(s, size)),
+    piece('wings', '', (s) => addWings(s, size)),
     ...(escape ? [piece('tower', '', (s, d) => addTower(s, d, size))] : []),
   ];
 }
@@ -633,6 +639,10 @@ export interface CrewCapsule {
   readonly fresh: Group;
   readonly burnt: Group;
   readonly service: Group;
+  /** Its solar cells, which hang on the service part. */
+  readonly wings: Group;
+  /** How far below the origin its engine ends, m. */
+  readonly low: number;
   readonly tower: Group;
   readonly size: CapsuleSize;
 }
@@ -649,6 +659,8 @@ export function buildCrewCapsule(yard: Yard, design: CapsuleDesign): CrewCapsule
   const body = new Group();
   const fresh = cook('shield', 'wall', 'door', 'lid');
   const service = cook('service');
+  const wings = cook('wings');
+  service.add(wings);
   const tower = cook('tower');
   const burnt = yard.make(
     (s, d) => {
@@ -664,5 +676,5 @@ export function buildCrewCapsule(yard: Yard, design: CapsuleDesign): CrewCapsule
   );
   burnt.visible = false;
   body.add(fresh, burnt, service, tower);
-  return { body, fresh, burnt, service, tower, size };
+  return { body, fresh, burnt, service, wings, tower, size, low: 1.26 * size.r };
 }

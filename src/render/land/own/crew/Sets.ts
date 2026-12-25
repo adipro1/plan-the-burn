@@ -1,0 +1,470 @@
+import {
+  CircleGeometry,
+  Color,
+  DoubleSide,
+  Group,
+  InstancedMesh,
+  Matrix4,
+  Mesh,
+  MeshBasicMaterial,
+  MeshLambertMaterial,
+  MeshStandardMaterial,
+  PlaneGeometry,
+  Quaternion,
+  type Texture,
+  Vector3,
+} from 'three';
+import { createRandom } from '../../../../sim/rng.ts';
+import type { Yard } from '../../../moon/craft.ts';
+import type { Shape } from '../../../rocket/Shape.ts';
+import { Kit, type LookName } from '../../Kit.ts';
+import { type Act, LifePeople, type Somebody } from '../../LifePeople.ts';
+import { addGlow, makeOutdoor } from '../../outdoor.ts';
+
+const FULL = Math.PI * 2;
+
+/** A crowd that does one thing after another. */
+export class Crowd {
+  readonly people: LifePeople;
+  readonly #places: readonly Somebody[];
+  #acts = '';
+  constructor(places: readonly Somebody[]) {
+    this.#places = places;
+    this.people = new LifePeople(places.length, Math.min(46, places.length));
+  }
+  /** Everybody does one of these, always the same person the same one. */
+  act(...acts: readonly Act[]): void {
+    const wanted = acts.join(' ');
+    if (wanted === this.#acts) return;
+    this.#acts = wanted;
+    this.people.show(
+      this.#places.map((one, i) => ({
+        ...one,
+        act: acts[Math.floor(((i * 0.7549) % 1) * acts.length)] ?? 'stand',
+      })),
+    );
+  }
+}
+
+/** People on the meadow over the beach, with the rocket in front of them. */
+export function meadowCrowd(
+  height: (x: number, z: number) => number,
+  eye: readonly [x: number, z: number],
+  to: readonly [x: number, z: number],
+): Crowd {
+  const random = createRandom(71);
+  const way = Math.atan2(to[1] - eye[1], to[0] - eye[0]);
+  const [ax, az] = [Math.cos(way), Math.sin(way)];
+  const list: Somebody[] = [];
+  for (let tries = 0; list.length < 150 && tries < 2400; tries++) {
+    const ahead = 3.2 + random() ** 1.2 * 24;
+    const aside = (random() - 0.5) * (5 + ahead * 1.3);
+    // A gap in the middle, so that the camera sees what they see.
+    if (ahead < 9 && Math.abs(aside) < 0.7 + ahead * 0.09) continue;
+    const [x, z] = [eye[0] + ax * ahead - az * aside, eye[1] + az * ahead + ax * aside];
+    if (list.some(({ at }) => Math.hypot(at[0] - x, at[2] - z) < 0.66)) continue;
+    list.push({
+      at: [x, height(x, z) + 0.02, z],
+      turn: -way + (random() - 0.5) * 0.4,
+      act: 'stand',
+      ...(random() < 0.16 && { size: 0.66 }),
+    });
+  }
+  const near = ({ at }: Somebody) => Math.hypot(at[0] - eye[0], at[2] - eye[1]);
+  return new Crowd(list.toSorted((a, b) => near(a) - near(b)));
+}
+
+/** The cage that goes up beside the tower. Its floor is y = 0, and it is open to +z. */
+export function cageKit(): Kit {
+  const kit = new Kit();
+  const [w, d, h] = [1.7, 1.5, 2.45];
+  kit.box([0, -0.12, 0], [w, 0.12, d], 'sheet').box([0, h, 0], [w, 0.1, d], 'yellow');
+  for (const x of [-w / 2, w / 2]) {
+    for (const z of [-d / 2, d / 2]) kit.box([x, 0, z], [0.07, h, 0.07], 'yellow');
+    kit.box([x, 1, 0], [0.04, 0.06, d], 'yellow').box([x, 0.5, 0], [0.04, 0.04, d], 'yellow');
+  }
+  kit.box([0, 1, d / 2], [w, 0.06, 0.04], 'yellow').box([0, 0.5, d / 2], [w, 0.04, 0.04], 'yellow');
+  // Wire at the back.
+  for (let i = 1; i < 9; i++)
+    kit.box([-w / 2 + (i * w) / 9, 0, -d / 2], [0.015, h, 0.015], 'steel');
+  for (let i = 1; i < 6; i++) kit.box([0, (i * h) / 6, -d / 2], [w, 0.015, 0.015], 'steel');
+  kit.box([0, h - 0.06, 0], [0.5, 0.05, 0.2], 'lamp');
+  for (const x of [-0.5, 0.5]) kit.beam([x, h + 0.1, 0], [x * 0.3, h + 1.2, 0], 0.03, 'dark');
+  kit.beam([0, h + 1.2, 0], [0, h + 60, 0], 0.03, 'dark');
+  return kit;
+}
+
+/** The bridge from the tower to the hatch, so long, with the small white room at its end. */
+export function bridgeKit(long: number): Kit {
+  const kit = new Kit();
+  kit.box([long / 2, -0.12, 0], [long, 0.12, 1.5], 'sheet');
+  for (let x = 0.3; x < long; x += 0.6) kit.box([x, 0.001, 0], [0.03, 0.012, 1.4], 'dark');
+  for (const z of [-0.72, 0.72]) {
+    kit.box([long / 2, 1.05, z], [long, 0.06, 0.06], 'yellow');
+    kit.box([long / 2, 0.55, z], [long, 0.04, 0.04], 'yellow');
+    for (let x = 0.05; x <= long; x += (long - 0.1) / 4)
+      kit.box([x, 0, z], [0.06, 1.06, 0.06], 'yellow');
+    kit.beam([0, -0.1, z], [0, -1.6, z * 0.6], 0.08, 'sheet');
+    kit.beam([0, -1.6, z * 0.6], [long * 0.8, -0.12, z], 0.09, 'sheet');
+  }
+  // Three lamps along the handrail, and a box with a telephone that nobody uses.
+  for (const x of [0.2, 0.5, 0.8]) kit.box([long * x, 1.1, -0.72], [0.14, 0.06, 0.06], 'lamp');
+  kit.box([long * 0.35, 1.12, 0.74], [0.3, 0.36, 0.14], 'red');
+  return kit;
+}
+
+/** Where the town lies, m: far out, so that the land is behind the horizon. */
+export const TOWN = [-9000, 6, 7000] as const;
+export const SCREEN = { x: 0, y: 5.2, z: -21, wide: 11.2, high: 6.3 } as const;
+
+/** The square of the town on the morning of the launch, with a large screen and everybody there. */
+export class TownPlace {
+  readonly group = new Group();
+  readonly crowd: Crowd;
+  readonly screen: Mesh<PlaneGeometry, MeshBasicMaterial>;
+
+  constructor(picture: Texture) {
+    const ground = new Mesh(
+      new CircleGeometry(700, 48).rotateX(-Math.PI / 2),
+      makeOutdoor(
+        new MeshStandardMaterial({ color: new Color(0.16, 0.145, 0.13), roughness: 0.95 }),
+        {
+          color: /* glsl */ `
+          vec2 stone = onLand.xz * 1.6;
+          stone.x += 0.5 * mod(floor(stone.y), 2.0);
+          vec2 edge = abs(fract(stone) - 0.5);
+          float own = fract(sin(dot(floor(stone), vec2(12.98, 78.23))) * 4375.5);
+          diffuseColor.rgb *= (0.8 + 0.34 * own) * (1.0 - 0.3 * smoothstep(0.42, 0.5, max(edge.x, edge.y)));`,
+        },
+      ),
+    );
+    ground.receiveShadow = true;
+    const kit = new Kit();
+    const random = createRandom(9);
+    const walls: readonly LookName[] = ['cream', 'white', 'sand', 'cream', 'gloss'];
+    const doors: readonly LookName[] = ['blue', 'green', 'red', 'navy'];
+    const house = (x: number, z: number, turn: number, wide: number, high: number) => {
+      kit.at(x, z, turn);
+      kit.box([0, 0, -4], [wide, high, 8], walls[Math.floor(random() * walls.length)] ?? 'white');
+      // A tiled roof with its ridge along the street.
+      kit.beam([-wide / 2, high + 0.5, -4], [wide / 2, high + 0.5, -4], 5.4, 'wood', 3);
+      const rows = Math.floor(high / 3);
+      const across = Math.max(2, Math.floor(wide / 2.3));
+      for (let j = 0; j < rows; j++)
+        for (let i = 0; i < across; i++) {
+          const at = -wide / 2 + ((i + 0.5) * wide) / across;
+          if (j === 0 && i === Math.floor(across / 2)) {
+            kit.box([at, 0, 0.02], [1.1, 2.2, 0.1], doors[Math.floor(random() * 4)] ?? 'blue');
+            continue;
+          }
+          kit.box([at, j * 3 + 0.95, 0.02], [0.95, 1.4, 0.08], 'room', { lamp: random() });
+          for (const side of [-0.68, 0.68])
+            kit.box([at + side, j * 3 + 0.9, 0.04], [0.36, 1.5, 0.05], doors[j % 4] ?? 'blue');
+          if (j > 0 && random() > 0.55) kit.box([at, j * 3 + 0.78, 0.3], [1.3, 0.07, 0.6], 'dark');
+        }
+    };
+    for (let i = 0; i < 6; i++) house(-30 + i * 12, -32, 0, 11.6, 7 + ((i * 3) % 4) * 1.4);
+    for (let i = 0; i < 4; i++) {
+      house(-27, -22 + i * 13, Math.PI / 2, 12.6, 7 + (i % 3) * 1.6);
+      house(27, -22 + i * 13, -Math.PI / 2, 12.6, 8 + ((i + 1) % 3) * 1.5);
+    }
+    // The church, and the frame that holds the screen in front of it.
+    kit.at(13, -44).box([0, 0, 0], [6, 21, 6], 'cream').cone([0, 21, 0], 4.4, 7, 'wood', 4);
+    kit
+      .box([0, 15.4, 3.02], [1.9, 3, 0.1], 'dark')
+      .tube([0, 12.6, 3.02], 1.1, 0.1, 'gloss', { lying: 'z', sides: 26 });
+    kit.at(0, 0);
+    const { x, y, z, wide, high } = SCREEN;
+    kit.box([x, y - high / 2 - 0.25, z - 0.3], [wide + 0.6, high + 0.5, 0.5], 'black');
+    for (const side of [-1, 1]) {
+      const at = x + side * (wide / 2 + 0.5);
+      for (const back of [0, -1.4])
+        kit.beam([at, 0, z + back], [at, y + high / 2 + 0.8, z + back], 0.12, 'steel');
+      for (let k = 0; k < 8; k++)
+        kit.beam(
+          [at, k * 1.15, z - (k % 2) * 1.4],
+          [at, (k + 1) * 1.15, z - ((k + 1) % 2) * 1.4],
+          0.06,
+          'steel',
+        );
+      kit.box([at, y - 0.6, z + 0.35], [0.8, 2.4, 0.7], 'black');
+    }
+    // Small flags on strings across the square.
+    for (let line = 0; line < 3; line++)
+      for (let i = 0; i < 34; i++) {
+        const t = i / 33;
+        const sag = 1.7 * Math.sin(t * Math.PI);
+        const [fx, fz] = [-22.5 + t * 45, -6 - line * 5 + Math.sin(t * 5 + line) * 0.5];
+        kit.box(
+          [fx, 8.3 - sag, fz],
+          [0.34, 0.44, 0.02],
+          (['red', 'yellow', 'sky', 'white', 'green'] as const)[(i + line) % 5] ?? 'red',
+        );
+      }
+    this.group.add(ground, kit.mesh('town'));
+    this.screen = new Mesh(new PlaneGeometry(wide, high), new MeshBasicMaterial({ map: picture }));
+    this.screen.material.color.setScalar(1.35);
+    this.screen.position.set(x, y, z);
+    addGlow(this.screen.material);
+    this.group.add(this.screen);
+    const list: Somebody[] = [];
+    for (let tries = 0; list.length < 170 && tries < 3000; tries++) {
+      const [px, pz] = [(random() - 0.5) * 36, 7 - random() * 24];
+      if (pz > 0.5 && Math.abs(px) < 1.5) continue;
+      if (list.some(({ at }) => Math.hypot(at[0] - TOWN[0] - px, at[2] - TOWN[2] - pz) < 0.68))
+        continue;
+      list.push({
+        at: [TOWN[0] + px, TOWN[1] + 0.02, TOWN[2] + pz],
+        turn: Math.atan2(-(z - pz), x - px) + (random() - 0.5) * 0.3,
+        act: 'stand',
+        ...(random() < 0.17 && { size: 0.66 }),
+      });
+    }
+    this.crowd = new Crowd(list.toSorted((a, b) => b.at[2] - a.at[2]));
+    this.group.position.set(...TOWN);
+    this.group.visible = false;
+  }
+}
+
+/** The road over the land on which they come home, m: along x = 0 to the north. */
+export const STREET = { x: 0, from: 44, to: 14 } as const;
+
+/** An open truck with a rail to hold on to, flags and flowers, and the people beside the road. */
+export class ParadePlace {
+  readonly group = new Group();
+  readonly truck = new Group();
+  readonly crowd: Crowd;
+  readonly #paper: InstancedMesh<PlaneGeometry, MeshLambertMaterial>;
+
+  constructor(height: (x: number, z: number) => number) {
+    const kit = new Kit();
+    // It drives towards -z. The bed is 1.15 m high.
+    kit.box([0, 0.62, 0.6], [2.2, 0.22, 5.4], 'dark');
+    kit.box([0, 0.84, 1.3], [2.3, 0.3, 4], 'gloss').box([0, 1, 1.3], [2.34, 0.09, 4.04], 'red');
+    kit.box([0, 0.7, -1.7], [2.1, 1, 1.5], 'red').box([0, 1.7, -1.55], [1.9, 0.72, 1.2], 'glass');
+    kit
+      .box([0, 2.42, -1.5], [2, 0.1, 1.35], 'red')
+      .box([0, 0.55, -2.5], [2.2, 0.26, 0.2], 'chrome');
+    for (const x of [-0.8, 0.8])
+      kit.tube([x, 1.05, -2.47], 0.15, 0.1, 'lamp', { lying: 'z', sides: 16 });
+    for (const x of [-1.02, 1.02])
+      for (const z of [-1.6, 1.1, 2.4])
+        kit.tube([x, 0.5, z], 0.5, 0.3, 'black', { lying: 'x', sides: 20 });
+    // The rail, wound with green and flowers.
+    for (const x of [-0.95, 0, 0.95]) kit.beam([x, 1.14, -0.45], [x, 2.1, -0.45], 0.05, 'chrome');
+    kit.beam([-0.95, 2.1, -0.45], [0.95, 2.1, -0.45], 0.06, 'chrome');
+    const petals = ['petal', 'yellow', 'white', 'red', 'lavender'] as const;
+    for (let i = 0; i < 26; i++) {
+      const t = i / 25;
+      const [x, z] = t < 0.5 ? [-1.18, 3.2 - t * 7.4] : [1.18, 3.2 - (t - 0.5) * 7.4];
+      kit
+        .bush([x, 1.0, z], 0.24, 'leaf')
+        .ball([x * 1.12, 1.06, z + 0.1], 0.09, petals[i % 5] ?? 'white', { sides: 7 });
+    }
+    for (let i = 0; i < 9; i++)
+      kit
+        .bush([-0.95 + i * 0.24, 2.02, -0.45], 0.13, 'leaf')
+        .ball([-0.95 + i * 0.24, 2.05, -0.58], 0.07, petals[i % 5] ?? 'white', { sides: 7 });
+    for (const x of [-1.05, 1.05]) {
+      kit.beam([x, 1.1, 3.2], [x * 1.25, 3.4, 3.5], 0.035, 'chrome');
+      kit.box([x * 1.25, 2.75, 3.95], [0.03, 0.6, 0.9], x < 0 ? 'yellow' : 'sky');
+    }
+    this.truck.add(kit.mesh('parade truck'));
+    const random = createRandom(23);
+    const list: Somebody[] = [];
+    for (let tries = 0; list.length < 170 && tries < 3000; tries++) {
+      const side = random() < 0.5 ? -1 : 1;
+      const x = STREET.x + side * (2.7 + random() ** 1.7 * 5);
+      const z = STREET.from + 4 - random() * (STREET.from - STREET.to + 26);
+      if (list.some(({ at }) => Math.hypot(at[0] - x, at[2] - z) < 0.62)) continue;
+      list.push({
+        at: [x, height(x, z) + 0.03, z],
+        turn: side < 0 ? (random() - 0.5) * 0.7 : Math.PI + (random() - 0.5) * 0.7,
+        act: 'jump',
+        ...(random() < 0.18 && { size: 0.66 }),
+      });
+    }
+    this.crowd = new Crowd(
+      list.toSorted((a, b) => Math.abs(a.at[2] - 24) - Math.abs(b.at[2] - 24)),
+    );
+    this.#paper = new InstancedMesh(
+      new PlaneGeometry(0.075, 0.05),
+      new MeshLambertMaterial({ side: DoubleSide }),
+      PAPER,
+    );
+    const color = new Color();
+    for (let i = 0; i < PAPER; i++)
+      this.#paper.setColorAt(
+        i,
+        color.set([0xffb71b, 0xf4f7fb, 0x5cc0ff, 0xe5533d, 0x7fd38a][i % 5] ?? 0xffffff),
+      );
+    this.#paper.frustumCulled = false;
+    this.group.add(this.truck, this.#paper);
+    this.group.visible = false;
+  }
+
+  /** Paper that falls around a place and is carried by the wind. */
+  rain(at: Vector3, time: number): void {
+    for (let i = 0; i < PAPER; i++) {
+      const own = (i * 0.61803) % 1;
+      const fall = (time * (0.09 + 0.05 * own) + i * 0.7549) % 1;
+      PLACE.set(
+        at.x + (((i * 0.5698) % 1) - 0.5) * 15 + 0.7 * Math.sin(time * 1.3 + i),
+        at.y + 9 * (1 - fall),
+        at.z + (((i * 0.3819) % 1) - 0.5) * 17 + 0.5 * Math.cos(time * 1.1 + i * 2),
+      );
+      AXIS.set(Math.sin(i), Math.cos(i * 1.7), Math.sin(i * 2.3)).normalize();
+      TURN.setFromAxisAngle(AXIS, time * (2.4 + 3 * own) + i);
+      this.#paper.setMatrixAt(i, MATRIX.compose(PLACE, TURN, ONE));
+    }
+    this.#paper.instanceMatrix.needsUpdate = true;
+  }
+}
+const PAPER = 340;
+const PLACE = new Vector3();
+const AXIS = new Vector3();
+const TURN = new Quaternion();
+const MATRIX = new Matrix4();
+const ONE = new Vector3(1, 1, 1);
+
+/** The large round window seen from inside, with whoever looks out of it. The camera looks at -z. */
+export function buildPorthole(yard: Yard, orange: Yard, friends: number): Group {
+  const group = new Group();
+  const r = PORT;
+  group.add(
+    yard.make((s) => {
+      s.put(new Matrix4().makeRotationX(Math.PI / 2), () => {
+        // The wall around it is lined, and the frame has two rings of bolts.
+        s.lathe(
+          'lining',
+          [
+            [2.6, -0.02],
+            [2.6, 0.02],
+            [r * 1.24, 0.02],
+            [r * 1.24, -0.02],
+          ],
+          { sides: 96, every: 0.16, around: 5 },
+        );
+        s.lathe(
+          'dull',
+          [
+            [r * 1.26, 0.015],
+            [r * 1.24, 0.045],
+            [r * 1.1, 0.055],
+            [r * 1.05, 0.03],
+          ],
+          { sides: 120, bevel: 0.006 },
+        );
+        s.lathe(
+          'steel',
+          [
+            [r * 1.07, 0.035],
+            [r * 1.05, 0.05],
+            [r, 0.03],
+            [r * 0.985, -0.06],
+          ],
+          { sides: 120, bevel: 0.006 },
+        );
+      });
+      for (let i = 0; i < 24; i++) {
+        const a = (i / 24) * FULL + 0.1;
+        const [x, y] = [Math.sin(a) * r * 1.165, Math.cos(a) * r * 1.165];
+        s.bar('bright', [x, y, 0.045], [x, y, 0.06], 0.011, 6, 0.002);
+      }
+      // A handle on each side, a lamp that is off, and cables that somebody has tied up nicely.
+      for (const side of [-1, 1])
+        s.pipe(
+          'red',
+          [
+            [side * r * 1.38, -0.12, 0.02],
+            [side * r * 1.4, -0.11, 0.09],
+            [side * r * 1.4, 0.11, 0.09],
+            [side * r * 1.38, 0.12, 0.02],
+          ],
+          0.012,
+          { sides: 14 },
+        );
+      for (const [i, look] of (['copper', 'rubber', 'red'] as const).entries())
+        s.pipe(
+          look,
+          [
+            [-1.6, 0.52 + i * 0.03, 0.05],
+            [-0.5, 0.56 + i * 0.03, 0.05],
+            [0.5, 0.55 + i * 0.03, 0.05],
+            [1.6, 0.5 + i * 0.03, 0.05],
+          ],
+          0.009,
+          { sides: 10 },
+        );
+    }, 0.01),
+  );
+  const back = (x: number, y: number, z: number, turn: number, size: number) => {
+    const one = orange.make((s) => addBack(s), 0.008);
+    one.position.set(x, y, z);
+    one.rotation.set(0, turn, -0.06);
+    one.scale.setScalar(size);
+    group.add(one);
+  };
+  back(-0.3, -0.42, 0.42, -0.5, 1);
+  if (friends > 0) back(0.36, -0.5, 0.36, 0.5, 0.94);
+  return group;
+}
+export const PORT = 0.44;
+
+/** Head and shoulders from behind. */
+function addBack(s: Shape): void {
+  s.put(new Matrix4().makeScale(1, 1, 0.66), () => {
+    s.lathe(
+      'lining',
+      [
+        [0.19, -0.5],
+        [0.205, -0.16],
+        [0.17, -0.06],
+        [0.085, 0],
+        [0, 0.02],
+      ],
+      { sides: 56, soft: true, every: 0.04 },
+    );
+  });
+  for (const side of [-1, 1])
+    s.at(side * 0.2, -0.17, 0, () =>
+      s.lathe(
+        'lining',
+        [
+          [0, -0.36],
+          [0.075, -0.32],
+          [0.088, -0.04],
+          [0.07, 0.06],
+          [0, 0.09],
+        ],
+        { sides: 36, soft: true, every: 0.05 },
+      ),
+    );
+  s.lathe(
+    'steel',
+    [
+      [0.09, 0.0],
+      [0.122, 0.004],
+      [0.122, 0.028],
+      [0.1, 0.032],
+    ],
+    { sides: 56, bevel: 0.004 },
+  );
+  s.at(0, 0.16, 0, () => {
+    s.lathe(
+      'white',
+      [
+        [0.094, -0.13],
+        [0.13, -0.09],
+        [0.15, -0.01],
+        [0.143, 0.07],
+        [0.11, 0.13],
+        [0.06, 0.158],
+        [0, 0.166],
+      ],
+      { sides: 64, soft: true, every: 0.02 },
+    );
+    for (const side of [-1, 1])
+      s.box('accent', [side * 0.05, 0.151, 0], [0.018, 0.012, 0.12], 0.004);
+  });
+}

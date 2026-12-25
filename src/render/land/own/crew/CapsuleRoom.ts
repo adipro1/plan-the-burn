@@ -47,6 +47,7 @@ const COMES: Readonly<Record<CapsulePiece['name'], readonly [y: number, z: numbe
   inside: [0.3, 0],
   tower: [2.6, 0],
   service: [0, 0],
+  wings: [0, 0],
 };
 
 /** The place in the hall where the crew capsule is put together. It opens, and every part clicks in. */
@@ -261,7 +262,7 @@ export class CapsuleRoom implements Room {
     const open = this.#open;
     if (name === 'lid' || name === 'tower') group.position.y += 0.62 * size.r * open;
     if (name === 'bags') group.visible = open > 0.01;
-    if (name === 'service') {
+    if (name === 'service' || name === 'wings') {
       // It would hide the shield, so it waits aside until everything is closed.
       group.visible = false;
     }
