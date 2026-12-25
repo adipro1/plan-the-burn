@@ -10,6 +10,7 @@ import {
   jobDone,
   openPhase,
   rocketJobs,
+  taskOf,
 } from './rocket/agency.ts';
 import { chapterOf, hangarOf, type RocketReport, savesForPad } from './rocket/hangar.ts';
 import type { Building, BuildingKind, Company, Level } from './state.ts';
@@ -187,12 +188,17 @@ export function waitsFor(company: Company): 'research' | 'build' | null {
   return ROCKET_JOBS[job]?.needs.some((one) => !knows(company, one)) ? 'research' : null;
 }
 
+/** M that a job has to bring besides what it costs, so that somebody is sent to it. */
+const WORTH = 1;
+const winOf = (company: Company, job: string): number =>
+  taskOf(company, job).pay - roughPrice(job) - gearBill(company, job).gear;
+
 /** Jobs beside the way that bring more than they cost and could begin today. */
 export function earners(company: Company): string[] {
   if (hangarOf(company).orbits === 0) return [];
   const aim = aimOf(company);
   return rocketJobs(company).filter(
-    (key) => !aim.includes(key) && (ROCKET_JOBS[key]?.pay ?? 0) > 5 && canPay(company, key),
+    (key) => !aim.includes(key) && winOf(company, key) > WORTH && canPay(company, key),
   );
 }
 

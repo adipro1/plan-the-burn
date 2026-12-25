@@ -212,10 +212,17 @@ const after = (jobs: string[], ideas: number, more: Partial<Company> = {}): Comp
     ...more,
   };
 };
+const report = (company: Company) => hangarOf(company).reports.at(-1)!;
 const enlarged = (company: Company, kind: string, level: 2 | 3): Company => ({
   ...company,
   buildings: company.buildings.map((one) => (one.kind === kind ? { ...one, level } : one)),
 });
+/** What the crew has to say once a week. */
+const week = (now: Company) =>
+  must(now, (copy) => {
+    passCrewWeek(copy);
+    return null;
+  });
 const FLOWN = ['weather-balloon', 'first-orbit', 'there-and-back', 'sweeping', 'station'];
 
 describe('the way from the first height to the station', () => {
@@ -243,20 +250,19 @@ describe('the way from the first height to the station', () => {
 
   it('goes from orbit to the capsule, to a choice, to the station and to the docking', () => {
     const hall = (company: Company) => enlarged(company, 'hall', 2);
-    const why = (company: Company) => nextStep(company);
-    expect(why(hall(after(FLOWN.slice(0, 1), 8)))).toMatchObject({ job: 'first-orbit' });
-    expect(why(hall(after(FLOWN.slice(0, 2), 8)))).toMatchObject({ job: 'there-and-back' });
+    expect(nextStep(hall(after(FLOWN.slice(0, 1), 8)))).toMatchObject({ job: 'first-orbit' });
+    expect(nextStep(hall(after(FLOWN.slice(0, 2), 8)))).toMatchObject({ job: 'there-and-back' });
     const choice = hall(after(FLOWN.slice(0, 3), 8));
-    expect(why(choice)).toEqual({ kind: 'choose', why: 'meet' });
+    expect(nextStep(choice)).toEqual({ kind: 'choose', why: 'meet' });
     expect(chosenJobs(choice)).toEqual(['lost-satellite', 'sweeping']);
     const met = hall(after(FLOWN.slice(0, 4), 8));
-    expect(why(met)).toMatchObject({ kind: 'enlarge', building: 'hall', why: 'station' });
+    expect(nextStep(met)).toMatchObject({ kind: 'enlarge', building: 'hall', why: 'station' });
     const large = enlarged(met, 'hall', 3);
-    expect(why(large)).toMatchObject({ kind: 'enlarge', building: 'pad', why: 'station' });
+    expect(nextStep(large)).toMatchObject({ kind: 'enlarge', building: 'pad', why: 'station' });
     const ready = enlarged(large, 'pad', 2);
-    expect(why(ready)).toMatchObject({ kind: 'rocket', why: 'station', job: 'station' });
+    expect(nextStep(ready)).toMatchObject({ kind: 'rocket', why: 'station', job: 'station' });
     const up = enlarged(enlarged(after(FLOWN, 8), 'hall', 3), 'pad', 2);
-    expect(why(up)).toMatchObject({ kind: 'rocket', why: 'dock', job: 'docking' });
+    expect(nextStep(up)).toMatchObject({ kind: 'rocket', why: 'dock', job: 'docking' });
     const goals = chaptersOf(up)[1]!.steps.map(({ key, have, needed }) => [key, have, needed]);
     expect(goals.at(-1)).toEqual(['station', 1, 2]);
     expect(chapterFlown(up)).toBe(false);
@@ -278,7 +284,6 @@ describe('the way from the first height to the station', () => {
   });
 
   it('celebrates only the first of its kind', () => {
-    const report = (company: Company) => hangarOf(company).reports.at(-1)!;
     const first = after(FLOWN.slice(0, 3), 8);
     expect(greatFlight(first, report(first))).toBe(true);
     first.hangar!.jobs['there-and-back'] = 2;
@@ -293,11 +298,6 @@ describe('the way from the first height to the station', () => {
       ...company.teams.assembly,
       leader: { person: 'mira-okonjo', experience: 0 },
     };
-    const week = (now: Company) =>
-      must(now, (copy) => {
-        passCrewWeek(copy);
-        return null;
-      });
     const soon = week({ ...company, day: company.day + 5 });
     expect(soon.crew?.moment?.key).toBe('lamp');
     const later = week({ ...must(soon, choose(0)), day: soon.day + 7 });
@@ -309,12 +309,12 @@ describe('the way from the first height to the station', () => {
 describe('after a loss', () => {
   it('looks twice, so that nobody is stuck at a hard job', () => {
     const company = enlarged(after(FLOWN.slice(0, 2), 8), 'hall', 2);
-    const report = hangarOf(company).reports[0]!;
+    const last = report(company);
     const { plan } = SAMPLES.find(
       (one) => designChance(company, one.plan, 'there-and-back')[1] > 0,
     )!;
-    const lost = { ...report, job: 'there-and-back', success: false };
-    const twice = { ...company, hangar: { ...company.hangar!, reports: [report, lost, lost] } };
+    const lost = { ...last, job: 'there-and-back', success: false };
+    const twice = { ...company, hangar: { ...company.hangar!, reports: [last, lost, lost] } };
     expect(lossesInARow(company, 'there-and-back')).toBe(0);
     expect(lossesInARow(twice, 'there-and-back')).toBe(2);
     expect(designChance(twice, plan, 'there-and-back')[0]).toBeGreaterThan(

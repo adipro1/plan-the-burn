@@ -216,7 +216,7 @@ describe('the list of jobs for own rockets', () => {
     expect(payAfter(0)).toBe(13);
     expect(payAfter(1)).toBe(7);
     expect(payAfter(2)).toBeLessThan(7);
-    expect(payAfter(30)).toBe(3.5);
+    expect(payAfter(30)).toBe(4.9);
   });
 });
 

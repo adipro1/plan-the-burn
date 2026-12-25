@@ -241,7 +241,9 @@ const checkOf = (company: Company, job: string | null): number => {
 function gearFor(company: Company, job: string | null): { price: number; days: number } {
   const gear = job === null ? null : ROCKET_JOBS[job]?.gear;
   if (job === null || !gear) return { price: 0, days: 0 };
-  const share = hangarOf(company).paid?.[job] === undefined ? 1 : GEAR_AGAIN;
+  // Every piece of the telescope is another one, so it is only the same after the last of them.
+  const same = hangarOf(company).paid?.[job] !== undefined || jobDone(company, job);
+  const share = same ? GEAR_AGAIN : 1;
   return { price: tenth(gear.price * share), days: Math.round(gear.days * share) };
 }
 

@@ -736,7 +736,7 @@ function job(
 /** Share of its first pay that a client brings when the building begins, if there is gear to build. */
 export const ROCKET_ADVANCE = 0.3;
 /** What a job that somebody else asks for again is still worth, and the least of that. */
-export const ROCKET_AGAIN = { each: 0.85, least: 0.5 } as const;
+export const ROCKET_AGAIN = { each: 0.85, least: 0.7 } as const;
 /** Share of the pay for a flight that did its job only in part. */
 export const ROCKET_PARTIAL = 0.5;
 /** kg of instruments in a test flight without a client. */
@@ -768,7 +768,7 @@ export const ROCKET_CHECK: Readonly<Record<0 | 1 | 2 | 3, number>> = { 0: 0, 1: 
  * same job, and less after two or three losses in a row. So nobody is stuck at a hard job.
  */
 export const AFTER_LOSS = { stays: 0.6, most: 3 } as const;
-/** Share of price and days of a capsule or a tug that is built once more after a loss. */
-export const GEAR_AGAIN = 0.6;
+/** Share of price and days of a capsule or a tug that is built once more, after a loss or for the next client. */
+export const GEAR_AGAIN = 0.4;
 /** km. A satellite that wants to fly higher needs the rented rocket. */
 export const HIGHEST_OWN_SATELLITE = 700;
