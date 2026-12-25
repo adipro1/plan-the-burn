@@ -62,6 +62,12 @@ export class NightBeach {
       this.#at(AHEAD + 0.25 * Math.abs(i - middle), (i - middle) * 0.86, one.object.position);
       one.object.rotation.set(0, turn + (middle - i) * 0.14, 0);
       one.stand(time * 0.6 + i * 2, 0.05 * (i - middle));
+      // Their faces are bare, and the outer ones look over to the others.
+      one.wear('arm');
+      one.face('glad', time, 0, 0.3);
+      one.glance(
+        1.1 * Math.sign(middle - i) * smooth(0.6, 0.68, share) * (1 - smooth(0.88, 0.96, share)),
+      );
       // One of them waves to it, as if somebody were still up there.
       if (i === 0) one.wave(smooth(0.66, 0.76, share) * (1 - smooth(0.92, 1, share)), time * 0.7);
     });

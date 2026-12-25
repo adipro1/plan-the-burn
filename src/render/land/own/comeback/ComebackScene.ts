@@ -1031,10 +1031,10 @@ export class ComebackScene implements Room {
         // Over its shoulder: the fins that steer, and below them the place where it wants to go.
         EYE.copy(at).add(
           OFF.set(-0.5, 0, 0.86)
-            .multiplyScalar(tall * mix(0.95, 0.8, s))
-            .setY(tall * mix(1.5, 1.75, s)),
+            .multiplyScalar(tall * mix(1.1, 0.95, s))
+            .setY(tall * mix(1.8, 2.05, s)),
         );
-        fit(camera, [end(at, 0.56), end(at, -0.6), base], 46, 66);
+        fit(camera, [end(at, 0.62), end(at, -0.6), base], 46, 66);
         shiver(camera, 0.003, time);
         return;
       }
@@ -1042,10 +1042,10 @@ export class ComebackScene implements Room {
         // From above, past the stage and its fire, down to where it wants to go.
         EYE.copy(at).add(
           OFF.set(-0.52, 0, 0.84)
-            .multiplyScalar(tall * mix(0.85, 1, s))
-            .setY(tall * mix(1.7, 1.45, s)),
+            .multiplyScalar(tall * mix(1, 1.15, s))
+            .setY(tall * mix(2, 1.75, s)),
         );
-        fit(camera, [end(at, 0.56), end(at, -0.8), base], 46, 66);
+        fit(camera, [end(at, 0.62), end(at, -0.8), base], 46, 66);
         shiver(camera, 0.004, time);
         return;
       }
