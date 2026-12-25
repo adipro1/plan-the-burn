@@ -224,7 +224,6 @@ export function flyWalk(plan: WalkPlan, said: readonly WalkChoice[]): WalkFlight
   let warned = false;
   let short = 0;
   let tools = true;
-  let nights = 0;
   let story: WalkEnd['story'] = 'clean';
   const nervous = 1 + 0.5 * plan.stress;
   const state = (): WalkState => ({
@@ -431,7 +430,8 @@ export function flyWalk(plan: WalkPlan, said: readonly WalkChoice[]): WalkFlight
   let stops = false;
   /** Works until a share is done, and asks as soon as the Sun goes down or the air gets short. */
   const workTo = (until: number): boolean => {
-    while (done < until - 1e-6) {
+    for (;;) {
+      if (done >= until - 1e-6) return true;
       const dark = isDark(plan, t + 0.01);
       if (dark && !lamp) {
         const { night, round } = orbitOf(plan.altitude);
@@ -458,7 +458,6 @@ export function flyWalk(plan: WalkPlan, said: readonly WalkChoice[]): WalkFlight
         }
         if (lamp) {
           if (story === 'clean') story = 'night';
-          nights++;
         } else {
           pass('night', rest, SUIT.rest);
           continue;
@@ -492,7 +491,6 @@ export function flyWalk(plan: WalkPlan, said: readonly WalkChoice[]): WalkFlight
       if (!late && done < 0.56) minutes = Math.min(minutes, Math.max(0.05, (0.56 - done) / speed));
       pass('work', minutes, SUIT.work, { done: done + minutes * speed });
     }
-    return true;
   };
   if (!workTo(0.4)) return stop();
   if (stops) return goHome();

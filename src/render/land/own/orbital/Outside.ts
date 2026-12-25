@@ -345,7 +345,7 @@ function buildModule(
         ),
       );
       group.add(glass.done(kit));
-      const glow = new SphereGeometry(0.3, 16, 12);
+      const glow = new SphereGeometry(0.42, 20, 8).scale(1, 0.03, 1); // Flat, so that the cut does not show it.
       panes.put(group, glow, [at[0], -1.62, 0], 1.7);
       break;
     }

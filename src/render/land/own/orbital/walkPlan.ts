@@ -138,9 +138,9 @@ const SPOT = new Vector3();
 export function secondsOf(key: SectionKey, minutes: number): number {
   switch (key) {
     case 'hatch':
-      return 6;
+      return 4.8;
     case 'out':
-      return minutes < 2 ? 3 : 8;
+      return minutes < 2 ? 2.6 : 6.2;
     case 'slip':
       return 2.6;
     case 'reeled':
@@ -153,9 +153,9 @@ export function secondsOf(key: SectionKey, minutes: number): number {
     case 'missed':
       return 3.6;
     case 'fetched':
-      return 9;
+      return 7.5;
     case 'work':
-      return Math.min(7.5, 3 + minutes * 0.24);
+      return Math.min(5.6, 2.2 + minutes * 0.18);
     case 'bolt':
     case 'cut':
       return 3.2;
@@ -165,11 +165,11 @@ export function secondsOf(key: SectionKey, minutes: number): number {
     case 'tape':
       return 5;
     case 'night':
-      return 7;
+      return 5.2;
     case 'done':
-      return 5;
+      return 4;
     case 'back':
-      return minutes < 6 ? 4.5 : 7;
+      return minutes < 6 ? 3.8 : 5.4;
     case 'snag':
       return 4;
     default:

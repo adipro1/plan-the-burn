@@ -107,7 +107,7 @@ export function powerOf({ modules, broken }: Orbital): {
 }
 
 /** kg a day of each, for so many people. A module without power does not help. */
-export function useOf(
+export function usageOf(
   orbital: Orbital,
   people = orbital.residents.length,
 ): { readonly food: number; readonly air: number } {
@@ -122,7 +122,7 @@ export function useOf(
 }
 /** Days that both last. Infinity while nobody is there and nothing leaks. */
 export function daysLeft(orbital: Orbital): number {
-  const { food, air } = useOf(orbital);
+  const { food, air } = usageOf(orbital);
   return Math.floor(
     Math.min(food > 0 ? orbital.food / food : Infinity, air > 0 ? orbital.air / air : Infinity),
   );
@@ -261,7 +261,7 @@ function passWeek(company: Company): void {
   const orbital = orbitalOf(company);
   const { residents } = orbital;
   orbital.weeks++;
-  const { food, air } = useOf(orbital);
+  const { food, air } = usageOf(orbital);
   orbital.food = Math.max(0, orbital.food - food * 7);
   orbital.air = Math.max(0, orbital.air - air * 7);
   const corps = corpsOf(company);
@@ -290,7 +290,7 @@ function passWeek(company: Company): void {
   if (orbital.food <= 0 || orbital.air <= 0) {
     // Nobody waits for the last breath. The ship is always there.
     if (orbital.walk?.end === null) orbital.walk = null;
-    for (const { person } of [...residents]) {
+    for (const { person } of residents) {
       leave(company, person);
       const one = personOf(company, person);
       if (one) cheer(one, -0.35);

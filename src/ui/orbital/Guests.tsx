@@ -264,7 +264,8 @@ function Review({ visit, onClose }: { visit: Visit; onClose: () => void }) {
         <span className="orbital-stamp">
           <GuestFace guest={guest} mood={stars > 3 ? 'happy' : stars === 3 ? 'calm' : 'angry'} />
         </span>
-        <p className="orbital-stars" role="img" aria-label={text.stars(stars)}>
+        <p className="orbital-stars">
+          <span className="sr-only">{text.stars(stars)}</span>
           {[1, 2, 3, 4, 5].map((one) => (
             <svg
               key={one}

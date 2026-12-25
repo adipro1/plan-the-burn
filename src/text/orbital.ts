@@ -660,9 +660,11 @@ export const orbitalText = {
   odds: (a: string, tens: string) => `${a}: ${tens}`,
   fine: 'Good',
   since: (days: number) =>
-    days < 14
-      ? `up here for ${String(days)} days`
-      : `${String(Math.floor(days / 7))} weeks up here`,
+    days < 1
+      ? 'moved in today'
+      : days < 14
+        ? `up here for ${String(days)} days`
+        : `${String(Math.floor(days / 7))} weeks up here`,
   home: 'Bring home',
   homeAbout: 'In the small ship that waits at the port.',
   close: 'Close',
@@ -670,7 +672,7 @@ export const orbitalText = {
   letters: (n: number) => (n === 1 ? '1 letter' : `${String(n)} letters`),
   waits: (name: string) => `${name} flies up with your next free rocket.`,
   change: 'Something else',
-  arrives: (name: string) => `${name} is coming in`,
+  arrives: (name: string) => `The ${name.toLowerCase()} is coming in`,
   look: (name: string) => `Look into: ${name}`,
   person: (name: string) => `${name}: how are you?`,
   empty: 'Bring a crew up, and the lights go on.',

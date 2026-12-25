@@ -301,6 +301,16 @@ export class WalkRoom implements Room {
   fly(flight: WalkFlight): void {
     this.#flight = flight;
   }
+  /** Whoever went without a line gets the hooks only when somebody has caught them. */
+  get #hold(): WalkFlight['hold'] {
+    const { hold, sections } = this.#flight;
+    if (hold !== 'hooks') return hold;
+    for (let i = this.#index; i < sections.length; i++) {
+      const key = sections[i]?.key;
+      if (key === 'thrown' || key === 'caught') return 'free';
+    }
+    return hold;
+  }
   startAfter(answers: number): void {
     const { sections } = this.#flight;
     let left = answers;
@@ -429,10 +439,10 @@ export class WalkRoom implements Room {
     const place = start.place + (end.place - start.place) * (key === 'fetched' ? 0 : soft(share));
     along(this.#way, place, this.#body, this.#out, this.#head);
     const base = this.#before();
-    const lost = this.#flight.hold === 'free' && (base === 'slip' || base === 'missed');
+    const lost = this.#hold === 'free' && (base === 'slip' || base === 'missed');
     // How far the body is from where the hands should be.
     let away = 0;
-    if (key === 'slip') away = 0.15 + (this.#flight.hold === 'line' ? 2 : 1.1) * share;
+    if (key === 'slip') away = 0.15 + (this.#hold === 'line' ? 2 : 1.1) * share;
     else if (key === 'jerk') away = 0.55 * (1 - soft(share * 1.6));
     else if (key === 'reeled') away = 2.15 * (1 - soft(share)) + 0.05;
     else if (key === 'missed') away = 3.2 + 3 * share;
@@ -506,7 +516,7 @@ export class WalkRoom implements Room {
   /** The crane arm: two pipes from the living module to a hand. */
   #swing(key: SectionKey, share: number): void {
     const [upper, lower] = this.#arm.children;
-    this.#arm.visible = key === 'caught' || (key === 'missed' && this.#flight.hold === 'free');
+    this.#arm.visible = key === 'caught' || (key === 'missed' && this.#hold === 'free');
     if (!this.#arm.visible || !upper || !lower) return;
     const reach = key === 'caught' ? soft(share * 3) : 0.75 * Math.sin(share * Math.PI);
     ROOT.set(4.0, 1.2, 0.3);
@@ -529,7 +539,7 @@ export class WalkRoom implements Room {
 
   /** The long line back to the hatch, or two short ones to the rail. */
   #ropes(far: number): void {
-    const { hold } = this.#flight;
+    const hold = this.#hold;
     const rope = this.#rope;
     const { object } = this.#suit;
     WAIST.set(-0.02, -0.16, 0.2).applyQuaternion(object.quaternion).add(object.position);
@@ -636,9 +646,12 @@ export class WalkRoom implements Room {
         .add(position);
       AT.copy(position).addScaledVector(this.#out, -0.2);
     };
-    const drifts =
-      key === 'ask' && (base === 'slip' || base === 'missed') && this.#flight.hold === 'free';
-    if (key === 'hatch') {
+    const drifts = key === 'ask' && (base === 'slip' || base === 'missed') && this.#hold === 'free';
+    // The open lid hangs on one side. From there nobody would be seen.
+    if (key === 'ask' && base === 'hatch' && this.#flight.plan.kind === 'leak') {
+      WANTS.set(HATCH[0] - 1.7, HATCH[1] + 1.2, HATCH[2] + 2.9);
+      AT.copy(position);
+    } else if (key === 'hatch') {
       WANTS.set(HATCH[0] - 1.9 + share * 0.5, HATCH[1] + 1.35, HATCH[2] + 3.6 - share * 0.5);
       AT.set(HATCH[0], HATCH[1] + 0.05, HATCH[2] + 0.3);
     } else if (key === 'inside' || key === 'thin') {
@@ -660,6 +673,8 @@ export class WalkRoom implements Room {
       const { x, y } = this.#out;
       if (y > 0.7 || x < -0.5) {
         WANTS.set(x < -0.5 ? 0.9 : 1.5, 1.7, x < -0.5 ? 2.9 : -2.7);
+        // At the wing the mast would stand in the way.
+        if (this.#flight.plan.kind === 'wing') WANTS.set(-2.4, 1.7, 2.6);
         WANTS.multiplyScalar(1.05 + 0.12 * this.#away).add(position);
       } else {
         WANTS.copy(this.#body).addScaledVector(this.#out, 0.6).addScaledVector(this.#head, 0.9);

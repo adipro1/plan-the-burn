@@ -63,6 +63,12 @@ const all = (person: string, player: Player, hands?: number, count = 240) =>
 const share = (flights: WalkFlight[], what: (one: WalkFlight) => boolean) =>
   flights.filter(what).length / flights.length;
 
+const heeds: Player = (flight, random) => {
+  const { next } = flight;
+  const able = next?.options.filter(({ key }) => key !== next.warns) ?? [];
+  return able[Math.floor(random() * able.length)]?.key ?? '';
+};
+
 describe('a spacewalk', () => {
   it('always ends, asks three to seven times, and is the same twice', () => {
     for (const [i, plan] of plans('emil', 160).entries()) {
@@ -120,11 +126,6 @@ describe('a spacewalk', () => {
       expect(flight.end?.fate).not.toBe('lost');
     }
     // Whoever never takes an answer that was warned of loses nobody.
-    const heeds: Player = (flight, random) => {
-      const { next } = flight;
-      const able = next?.options.filter(({ key }) => key !== next.warns) ?? [];
-      return able[Math.floor(random() * able.length)]?.key ?? '';
-    };
     for (const one of all('callum', heeds, 1, 400)) expect(one.end?.fate).not.toBe('lost');
   });
 

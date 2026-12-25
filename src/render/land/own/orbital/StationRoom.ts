@@ -316,6 +316,14 @@ export class StationRoom implements Room {
     return walker;
   }
 
+  /** What of it is looked at, and how much of the picture a panel covers. */
+  aim(
+    { view, near, plans, chosen }: Pick<StationRoom, 'view' | 'near' | 'plans' | 'chosen'>,
+    bottom: number,
+  ): void {
+    Object.assign(this, { view, near, plans, chosen });
+    this.covered.bottom = bottom;
+  }
   /** People come, go and quarrel. For other modules a new room is made. */
   show(look: StationLook): void {
     this.#look = look;
@@ -499,9 +507,9 @@ export class StationRoom implements Room {
       const size = Math.max(9, right + 5) * (arriving && !this.#docked ? 1.25 : 1);
       const angle = 0.62 + this.#turned + 0.32 * Math.sin(this.#clock * 0.045);
       const half = Math.tan((fov * Math.PI) / 360);
-      const far = (size * 0.62) / (half * Math.min(aspect * wide, 1.7));
+      const far = (size * 0.62) / (half * Math.min(aspect * wide, 1.7) * (plans ? 0.8 : 1));
       WANTS.set(middle + Math.sin(angle) * far, 1.2 + far * 0.26, Math.cos(angle) * far);
-      LOOKS.set(middle, (high + low) * 0.28, 0);
+      LOOKS.set(middle, (high + low) * (plans ? 0.5 : 0.28), 0);
     }
     const k = this.#settled ? 1 - Math.exp(-seconds * 2.6) : 1;
     this.#settled = true;

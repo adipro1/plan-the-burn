@@ -321,6 +321,17 @@ const paint = (color: number, rough = 0.75, fold = 0): Look => ({
   wear: 0.05,
 });
 
+/** A mouth that bends up or down. */
+const lips = (bend: number) => (s: Shape) =>
+  s.pipe(
+    'crust',
+    [-1, -0.5, 0, 0.5, 1].map(
+      (x) => [x * 0.042, 0.085 - bend * (1 - x * x), 0.143 - 0.014 * x * x] as const,
+    ),
+    0.0072,
+    { sides: 7 },
+  );
+
 /** Somebody at one place of the station, in one pose. */
 export class Dweller {
   readonly object = new Group();
@@ -505,15 +516,6 @@ export class Dweller {
       cook(group, add);
       return group;
     };
-    const lips = (bend: number) => (s: Shape) =>
-      s.pipe(
-        'crust',
-        [-1, -0.5, 0, 0.5, 1].map(
-          (x) => [x * 0.042, 0.085 - bend * (1 - x * x), 0.143 - 0.014 * x * x] as const,
-        ),
-        0.0072,
-        { sides: 7 },
-      );
     this.#mouths = {
       happy: mouth(lips(0.026)),
       flat: mouth(lips(0.002)),

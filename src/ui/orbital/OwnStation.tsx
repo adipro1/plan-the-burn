@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from 'react';
 import {
   type Damage,
   type GuestKey,
@@ -23,7 +23,7 @@ import {
   powerOf,
   researchOf,
   seeModule,
-  useOf,
+  usageOf,
   walkers,
 } from '../../game/company/orbital/station.ts';
 import { SITES } from '../../game/company/orbital/spacewalk.ts';
@@ -50,6 +50,15 @@ import '../flight/flight.css';
 import '../flight/meet.css';
 import './words.ts';
 import './orbital.css';
+
+/** Nobody says this about themselves. Toni does. */
+const ABOUT_THEM: ReadonlySet<string> = new Set([
+  'birthday',
+  'homesick',
+  'quarrel',
+  'guitar',
+  'smudge',
+]);
 
 type Panel = 'grow' | 'letters' | 'walk' | { readonly person: string } | null;
 
@@ -104,23 +113,24 @@ function useStation(
   onDocked: () => void,
 ): StationRoom | null {
   const [room, setRoom] = useState<StationRoom | null>(null);
-  const first = useRef(look);
-  first.current = look;
-  const docked = useRef(onDocked);
-  docked.current = onDocked;
+  const now = useEffectEvent(() => look);
+  const docked = useEffectEvent(onDocked);
   const key = look.modules.join(' ');
   useEffect(() => {
     let wanted = true;
     stage
       .host(async (gl, screen) => {
         const { StationRoom: Scene } = await import('../../render/land/own/orbital/StationRoom.ts');
-        const made = await Scene.make(gl, screen, stage.space, first.current);
+        const made = await Scene.make(gl, screen, stage.space, {
+          ...now(),
+          modules: key.split(' ').filter(Boolean) as ModuleKey[],
+        });
         if (!wanted) {
           made.dispose();
           return null;
         }
         made.rehearse(gl, screen);
-        made.onDocked = () => docked.current();
+        made.onDocked = () => docked();
         made.onSound = (what) =>
           shot(what === 'puff' ? 'parting' : what === 'touch' ? 'snap-metal' : 'lever', {
             gain: what === 'puff' ? 0.05 : 0.8,
@@ -168,7 +178,7 @@ function Station({
   const scene = about
     ? placeOf(about, modules)
     : (trouble || news) && guest
-      ? troubleAt(guest)
+      ? troubleAt(guest, modules)
       : undefined;
   const outside =
     panel === 'grow' || panel === 'walk' || arriving !== null || scene === null
@@ -181,11 +191,16 @@ function Station({
   useEffect(() => {
     if (!room) return;
     room.show(look);
-    room.view = outside ? 'outside' : 'inside';
-    room.near = close ?? null;
-    room.plans = panel === 'grow';
-    room.chosen = panel === 'grow' ? plan : null;
-    room.covered.bottom = bottom;
+    const plans = panel === 'grow';
+    room.aim(
+      {
+        view: outside ? 'outside' : 'inside',
+        near: close ?? null,
+        plans,
+        chosen: plans ? plan : null,
+      },
+      bottom,
+    );
   });
   useEscape(() => {
     if (panel) setPanel(null);
@@ -203,17 +218,22 @@ function Station({
     if (event) {
       const [a, b] = event.who;
       const words = text.events[event.key];
+      const toni = ABOUT_THEM.has(event.key);
       return (
         <Ask
           key={`${event.key} ${String(event.day)}`}
           face={
-            <Portrait
-              person={a}
-              mood={event.key === 'birthday' || event.key === 'tomatoes' ? 'happy' : 'worried'}
-              suited
-            />
+            toni ? (
+              <Face portrait="toni" mood="calm" />
+            ) : (
+              <Portrait
+                person={a}
+                mood={event.key === 'birthday' || event.key === 'tomatoes' ? 'happy' : 'worried'}
+                suited
+              />
+            )
           }
-          name={firstName(a)}
+          name={toni ? 'Toni' : firstName(a)}
           says={words.says(firstName(a), b ? firstName(b) : '')}
           cover={setBottom}
           onAnswer={(key) => {
@@ -317,7 +337,7 @@ function Station({
       <Gauges company={company} />
       <nav className="orbital-views">
         {calm && !arriving && (
-          <div className="orbital-switch land-panel" role="group">
+          <fieldset className="orbital-switch land-panel">
             {(['inside', 'outside'] as const).map((one) => (
               <button
                 key={one}
@@ -331,7 +351,7 @@ function Station({
                 {text[one]}
               </button>
             ))}
-          </div>
+          </fieldset>
         )}
         <SideButton onClick={onClose}>{text.leave}</SideButton>
       </nav>
@@ -368,7 +388,7 @@ function Station({
 function Toni({ company }: { company: Company }) {
   const orbital = orbitalOf(company);
   const days = daysLeft(orbital);
-  const { food, air } = useOf(orbital);
+  const { food, air } = usageOf(orbital);
   const damage = orbital.broken[0];
   const words =
     orbital.residents.length === 0
@@ -393,17 +413,18 @@ function Toni({ company }: { company: Company }) {
   );
 }
 
+const daysOf = (kilos: number, each: number) => (each > 0 ? Math.floor(kilos / each) : Infinity);
+
 function Gauges({ company }: { company: Company }) {
   const orbital = orbitalOf(company);
-  const { food, air } = useOf(orbital);
+  const { food, air } = usageOf(orbital);
   const { makes, needs } = powerOf(orbital);
   const { crew } = corpsOf(company);
   const moods = orbital.residents.map(
     ({ person }) => crew.find((one) => one.person === person)?.mood ?? 0.5,
   );
   const mood = moods.reduce((all, one) => all + one, 0) / Math.max(1, moods.length);
-  const days = (kilos: number, each: number) => (each > 0 ? Math.floor(kilos / each) : Infinity);
-  const [eats, breathes] = [days(orbital.food, food), days(orbital.air, air)];
+  const [eats, breathes] = [daysOf(orbital.food, food), daysOf(orbital.air, air)];
   const rows: readonly (readonly [string, number, string, boolean])[] = [
     [text.needs.food, Math.min(1, eats / 200), text.days(eats), eats <= STATION.reminds],
     [text.needs.air, Math.min(1, breathes / 200), text.days(breathes), breathes <= STATION.reminds],
@@ -590,7 +611,8 @@ function Meter({ name, value }: { name: string; value: number }) {
   return (
     <span className="orbital-meter">
       {name}
-      <span aria-label={`${String(Math.round(value))} / 10`} role="img">
+      <span>
+        <span className="sr-only">{`${String(Math.round(value))} / 10`}</span>
         {Array.from({ length: 10 }, (_, i) => (
           <i key={i} data-on={i < Math.round(value) || undefined} />
         ))}

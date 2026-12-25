@@ -274,7 +274,13 @@ function End({ act, walk, cover }: SceneProps & { walk: Walk; cover: (pixels: nu
   return (
     <section ref={card} className="orbital-card land-sheet walk-end">
       <span className="walk-end-face">
-        <Portrait person={plan.person} mood={FACES[end.fate] ?? 'calm'} suited />
+        <Portrait
+          person={plan.person}
+          mood={
+            end.outcome === 'success' || end.fate !== 'fine' ? (FACES[end.fate] ?? 'calm') : 'calm'
+          }
+          suited
+        />
       </span>
       <div className="min-w-0 flex-1">
         <h1 className="text-2xl">{title}</h1>

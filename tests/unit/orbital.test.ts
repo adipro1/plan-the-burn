@@ -33,7 +33,7 @@ import {
   researchOf,
   roomOf,
   supply,
-  useOf,
+  usageOf,
 } from '../../src/game/company/orbital/station.ts';
 import { flyWalk } from '../../src/game/company/orbital/spacewalk.ts';
 import {
@@ -102,6 +102,12 @@ function live(company: Company, until: number, seen: string[] = []): Company {
   return now;
 }
 
+const mended = (change: (orbital: Record<string, unknown>) => void) => {
+  const company = clone(begin());
+  change(company.orbital as unknown as Record<string, unknown>);
+  return readSave(writeSave({ company, seen: 0 }))?.company;
+};
+
 describe('the own station', () => {
   it('runs by itself for months, and Toni says in time when it needs food', () => {
     let company = begin();
@@ -141,13 +147,13 @@ describe('the own station', () => {
     dockModule(company, 'greenhouse');
     expect(powerOf(orbital).share).toBeLessThan(1);
     const dark = researchOf(company);
-    const eats = useOf(orbital).food;
+    const eats = usageOf(orbital).food;
     dockModule(company, 'power');
     expect(powerOf(orbital).share).toBe(1);
     expect(researchOf(company)).toBeGreaterThan(dark);
-    expect(useOf(orbital).food).toBeLessThan(eats);
+    expect(usageOf(orbital).food).toBeLessThan(eats);
     orbital.broken.push('leak');
-    expect(useOf(orbital, 0).air).toBeGreaterThan(0);
+    expect(usageOf(orbital, 0).air).toBeGreaterThan(0);
   });
 
   it('grows in the order that the player wants, once somebody can sleep there', () => {
@@ -204,42 +210,37 @@ describe('the own station', () => {
   });
 
   it('survives a broken save', () => {
-    const save = (change: (orbital: Record<string, unknown>) => void) => {
-      const company = clone(begin());
-      change(company.orbital as unknown as Record<string, unknown>);
-      return readSave(writeSave({ company, seen: 0 }))?.company;
-    };
-    expect(save((one) => (one['food'] = 'much'))?.orbital).toBeUndefined();
+    expect(mended((one) => (one['food'] = 'much'))?.orbital).toBeUndefined();
     expect(
-      save((one) => (one['walk'] = { plan: {}, choices: ['x'], end: null }))?.orbital?.walk,
+      mended((one) => (one['walk'] = { plan: {}, choices: ['x'], end: null }))?.orbital?.walk,
     ).toBeNull();
     expect(
-      save((one) => (one['event'] = { key: 'aliens', who: ['emil', null] }))?.orbital?.event,
+      mended((one) => (one['event'] = { key: 'aliens', who: ['emil', null] }))?.orbital?.event,
     ).toBeNull();
-    expect(save((one) => (one['visit'] = { guest: 'nobody' }))?.orbital?.visit).toBeNull();
+    expect(mended((one) => (one['visit'] = { guest: 'nobody' }))?.orbital?.visit).toBeNull();
     expect(
-      save((one) => (one['residents'] = [{ person: 'nobody', since: 1 }]))?.orbital?.residents,
+      mended((one) => (one['residents'] = [{ person: 'nobody', since: 1 }]))?.orbital?.residents,
     ).toEqual([]);
-    const gone = save((one) => (one['modules'] = ['castle']));
+    const gone = mended((one) => (one['modules'] = ['castle']));
     expect(gone?.calendar.some(({ type }) => type.startsWith('orbital-'))).toBe(false);
     expect(corpsOf(gone as Company).crew).toHaveLength(TEAM.length);
   });
 });
 
-describe('guests', () => {
-  const open = (seed = 5): Company => {
-    const company = begin(seed);
-    for (const key of ['power', 'cupola', 'dock'] as const) dockModule(company, key);
-    supply(company);
-    let now = company;
-    for (let i = 0; i < 20 && lettersOf(now).length === 0; i++) {
-      now = play(now, now.day + 10);
-      if (now.orbital?.event) now = go(now, answerEvent(1));
-      if (now.orbital?.told) now = go(now, closeEvent());
-    }
-    return now;
-  };
+const open = (seed = 5): Company => {
+  const company = begin(seed);
+  for (const key of ['power', 'cupola', 'dock'] as const) dockModule(company, key);
+  supply(company);
+  let now = company;
+  for (let i = 0; i < 20 && lettersOf(now).length === 0; i++) {
+    now = play(now, now.day + 10);
+    if (now.orbital?.event) now = go(now, answerEvent(1));
+    if (now.orbital?.told) now = go(now, closeEvent());
+  }
+  return now;
+};
 
+describe('guests', () => {
   it('write after the first weeks, fly, complain, and write a review', () => {
     let company = open();
     const [guest] = lettersOf(company);
@@ -303,7 +304,7 @@ describe('the money', () => {
     const results = Array.from({ length: 12 }, (_, seed) => {
       let company = begin(seed);
       const first = company.money;
-      const modules = [...MODULES.slice(1)];
+      const modules = MODULES.slice(1);
       let guests = 0;
       let spent = MODULE_INFOS.living.price;
       let last = 0;

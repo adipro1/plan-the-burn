@@ -146,7 +146,15 @@ export function placeOf(event: StationEvent, modules: readonly ModuleKey[]): Roo
   const { room } = SCENES[event.key][0];
   return room === 'lab' || modules.includes(room as ModuleKey) ? room : 'lab';
 }
-export const troubleAt = (guest: GuestKey): RoomKey => TROUBLES[guest].room;
+/** A guest has their trouble in the living module when its own room is not there yet. */
+function troubleOf(guest: GuestKey, modules: readonly ModuleKey[]): Role {
+  const found = TROUBLES[guest];
+  const { room } = found;
+  if (room === 'lab' || modules.includes(room as ModuleKey)) return found;
+  return { ...found, room: 'living', x: 5.6, y: 0, z: -0.1 };
+}
+export const troubleAt = (guest: GuestKey, modules: readonly ModuleKey[]): RoomKey =>
+  troubleOf(guest, modules).room;
 
 export interface Household {
   readonly modules: readonly ModuleKey[];
@@ -166,7 +174,7 @@ export function roleOf(
   const dress = (found: Role): Role => (found.feels ? found : { ...found, feels });
   const here = (found: Role | undefined): found is Role =>
     found !== undefined && (found.room === 'lab' || modules.includes(found.room as ModuleKey));
-  if (trouble !== null && trouble === key) return dress(TROUBLES[trouble]);
+  if (trouble !== null && trouble === key) return dress(troubleOf(trouble, modules));
   if (event) {
     const which = event.who.indexOf(key);
     const scene = SCENES[event.key][which === 1 ? 1 : 0];
@@ -175,7 +183,7 @@ export function roleOf(
   const turn = Math.floor(clock / TURN);
   const taken = [
     ...(event ? SCENES[event.key].filter((_, i) => event.who[i] !== null) : []),
-    ...(trouble ? [TROUBLES[trouble]] : []),
+    ...(trouble ? [troubleOf(trouble, modules)] : []),
   ];
   // Nobody floats into the middle of a quarrel.
   for (let i = 0; i < 6; i++) {
@@ -185,6 +193,8 @@ export function roleOf(
   }
   return dress(daily(modules, at, turn, people.length));
 }
+
+const over = (room: RoomKey) => ['greenhouse', 'cupola', 'dock'].includes(room);
 
 /** The way from one place to another: always through the middle of the hatches. */
 export function wayBetween(a: Role, b: Role): readonly (readonly [number, number])[] {
@@ -211,7 +221,6 @@ export function wayBetween(a: Role, b: Role): readonly (readonly [number, number
         return [[1.6, 0]];
     }
   };
-  const over = (room: RoomKey) => ['greenhouse', 'cupola', 'dock'].includes(room);
   const middle: (readonly [number, number])[] = over(a.room) && over(b.room) ? [[hub, 0]] : [];
   const passes =
     (a.room === 'lab' && over(b.room)) || (b.room === 'lab' && over(a.room))
