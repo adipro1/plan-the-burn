@@ -154,9 +154,14 @@ export function taskOf(company: Company, job: string | null): RocketTask {
 const doneOf = (company: Company, job: string): number => hangarOf(company).jobs[job] ?? 0;
 
 /** The first flights of a job pay in full. Whoever asks for the same later pays less every time. */
-function payOfJob(company: Company, job: string, { pay, again, flights }: RocketJobInfo): number {
+function payOfJob(
+  company: Company,
+  job: string,
+  { pay, again, flights, steady }: RocketJobInfo,
+): number {
   const repeats = doneOf(company, job) - flights;
   if (repeats < 0) return pay;
+  if (steady) return again;
   // Weather balloons are cheap enough already.
   const worth = again > 2 ? Math.max(ROCKET_AGAIN.least, ROCKET_AGAIN.each ** repeats) : 1;
   return tenth(again * worth);
@@ -281,8 +286,8 @@ export function gearBill(
 ): Pick<RocketBill, 'gear' | 'advance'> {
   const { price: gear } = gearFor(company, job);
   const paid = job !== null && hangarOf(company).paid?.[job] !== undefined;
-  const { advance: part = ROCKET_ADVANCE } = (job !== null && ROCKET_JOBS[job]) || {};
-  const advance = gear > 0 && !paid ? tenth(taskOf(company, job).pay * part) : 0;
+  const part = (job !== null && ROCKET_JOBS[job]?.advance) || (gear > 0 ? ROCKET_ADVANCE : 0);
+  const advance = part > 0 && !paid ? tenth(taskOf(company, job).pay * part) : 0;
   return { gear, advance };
 }
 

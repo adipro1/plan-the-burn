@@ -583,9 +583,11 @@ export interface RocketJobInfo {
   /** M for each flight, the first time, and every time after that. 0: nobody asks again. */
   readonly pay: number;
   readonly again: number;
+  /** It keeps paying that, however often somebody flies it. */
+  readonly steady?: true;
   /** What the crew builds besides the rocket, such as a capsule: M, and days beside the rocket. */
   readonly gear: { readonly price: number; readonly days: number } | null;
-  /** Share of the pay that comes when the building begins. Missing means `ROCKET_ADVANCE`. */
+  /** Share of the pay that comes when the building begins. Missing means `ROCKET_ADVANCE` with gear, and nothing without. */
   readonly advance?: number;
   /** Flights of own rockets, good or bad, before anybody asks. */
   readonly flown: number;
@@ -728,7 +730,10 @@ export const ROCKET_JOBS: Readonly<Record<string, RocketJobInfo>> = {
     goal: 'low',
     payload: 1200,
     pay: 9,
-    again: 9,
+    // A station is always hungry. With a stage from the hall every flight earns well.
+    again: 8.4,
+    steady: true,
+    advance: 0.4,
     chapter: 3,
     after: ['docking'],
     needs: ['rocket-engine', 'rocket-stages'],

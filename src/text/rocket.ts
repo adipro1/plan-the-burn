@@ -199,6 +199,8 @@ export const rocketText = {
   jobs: {
     'weather-balloon': { name: 'Weather job', about: (km: string) => `Instruments up to ${km}` },
     'first-orbit': { name: 'A song from orbit', about: () => 'A beacon that sings up there' },
+    groceries: { name: 'Groceries for up there', about: () => 'Food for your station' },
+    'moon-robot': { name: 'A robot on the Moon', about: () => 'A lander with everything on it' },
     'shared-ride': { name: 'Only strangers', about: () => 'Every seat is for sale' },
     'there-and-back': { name: 'There and back', about: () => 'A capsule that comes home' },
     'polar-weather': {

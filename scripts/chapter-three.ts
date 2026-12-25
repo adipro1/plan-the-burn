@@ -251,7 +251,7 @@ export function playMoon(name: string, difficulty: Difficulty, seed: number): Sl
       const { total, advance } = billOf(now, plan, job, use);
       // The workshop says what it costs, so nobody flies the same thing again to lose money.
       const practice = job === COMEBACK_JOB && (hangarOf(now).lessons?.landed ?? 0) === 0;
-      if (!practice && jobDone(now, job) && taskOf(now, job).pay < total + 0.3) continue;
+      if (!practice && jobDone(now, job) && taskOf(now, job).pay < total + 0.8) continue;
       if (
         now.money + advance <
         Math.max(total + keep, name === 'careful' && !used ? neededFor(now, job) : 0)

@@ -1,3 +1,4 @@
+import { astronautHandlers } from '../../src/game/company/astronauts/train.ts';
 import { rocketHandlers } from '../../src/game/company/rocket/agency.ts';
 import { taxHandlers } from '../../src/game/company/tax.ts';
 import { expect, it } from 'vitest';
@@ -81,6 +82,7 @@ it('has one handler for every kind of event, and no two with the same name', () 
     crewHandlers,
     taxHandlers,
     rocketHandlers,
+    astronautHandlers,
   ];
   const names = lists.flatMap((list) => Object.keys(list));
   expect(new Set(names).size).toBe(names.length);

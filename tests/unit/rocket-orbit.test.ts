@@ -173,7 +173,8 @@ describe('the list of jobs for own rockets', () => {
     for (const [key, job] of Object.entries(ROCKET_JOBS)) {
       expect(job.flights, key).toBeGreaterThan(0);
       for (const before of job.after) expect(ROCKET_JOBS[before], before).toBeTruthy();
-      for (const one of job.needs) expect(TECHNOLOGIES[one]?.chapter, one).toBeLessThanOrEqual(2);
+      for (const one of job.needs)
+        expect(TECHNOLOGIES[one]?.chapter, one).toBeLessThanOrEqual(job.chapter ?? 2);
       expect(job.phase === 'meet').toBe(job.meeting !== undefined);
       if (job.goal === 'height') continue;
       const fits = SAMPLES.some(
