@@ -192,54 +192,53 @@ export class ComebackScene implements Room {
     this.#body.add(this.#plasma.mesh);
   }
 
-  /**
-   * Makes everything and draws every view once out of sight, so nothing stutters later. `ship` is
-   * the name on the ship, and `before` a flight whose views are drawn.
-   */
-  static async load(
-    gl: WebGLRenderer,
-    screen: Screen,
+  /** Makes everything that every flight has. `ship` is the name on the ship. */
+  static async make(
     world: World,
     launch: LaunchView,
     livery: Livery,
     ship: string,
-    before: { plan: ComebackPlan; rocket?: RocketPlan },
   ): Promise<ComebackScene> {
-    const scene = new ComebackScene(world, launch, await RocketKit.load(), livery, ship);
-    const { plan, rocket = COMING_BACK } = before;
-    scene.#fit(plan, rocket);
+    return new ComebackScene(world, launch, await RocketKit.load(), livery, ship);
+  }
+
+  #ready = false;
+  /**
+   * Draws every kind of view once out of sight, so nothing stutters later. The same view of another
+   * end needs nothing new, so it is left out.
+   */
+  async rehearse(
+    gl: WebGLRenderer,
+    screen: Screen,
+    plan: ComebackPlan,
+    rocket: RocketPlan = COMING_BACK,
+  ): Promise<void> {
+    this.#fit(plan, rocket);
+    if (this.#ready) return;
     const calm = { ...plan, fault: null, sign: 'green' as const, slope: 0 };
-    for (const [one, choice] of [
-      [calm, { place: 'field', end: 'land' }],
-      [calm, { place: 'ship', end: 'land' }],
-      [
-        { ...plan, fault: 'leg' as const },
-        { place: 'ship', end: 'land' },
-      ],
-      [calm, { place: 'ship', end: 'aside' }],
-      // Too fast and nearly empty, for the view that nobody wants to see.
-      [
-        {
-          ...calm,
-          stage: { ...plan.stage, propellant: plan.stage.propellant * 0.03 },
-          start: { ...plan.start, vx: plan.start.vx * 1.4, vy: plan.start.vy * 1.4 },
-        },
-        { place: 'ship', end: 'land' },
-      ],
+    const seen = new Set<string>();
+    for (const [one, choice, shows] of [
+      [calm, { place: 'field', end: 'land' }, 'field'],
+      [{ ...plan, fault: 'leg' as const }, { place: 'ship', end: 'land' }, 'ship'],
+      [calm, { place: 'ship', end: 'aside' }, 'water'],
     ] as const) {
-      scene.#set(one, choice);
-      for (const { key, start, lasts } of scene.#film?.beats ?? []) {
+      this.#set(one, choice);
+      for (const { key, start, lasts } of this.#film?.beats ?? []) {
+        // The place looks the same from every view of it, and nothing else depends on it.
+        const view = key === 'land' ? `${key} ${shows}` : key;
+        if (seen.has(view)) continue;
+        seen.add(view);
         // The page keeps moving between two of them.
         await new Promise((resolve) => setTimeout(resolve, 0));
-        for (const share of key === 'land' ? [0.38, 0.5, 0.97] : [0.5]) {
-          scene.#seconds = start + lasts * share;
-          scene.#paint(gl, screen, 16 / 9);
+        for (const share of key === 'land' ? [0.38, 0.97] : [0.5]) {
+          this.#seconds = start + lasts * share;
+          this.#paint(gl, screen, 16 / 9);
         }
       }
     }
-    scene.#leave();
-    scene.#seconds = 0;
-    return scene;
+    this.#leave();
+    this.#seconds = 0;
+    this.#ready = true;
   }
 
   /** The stage of this rocket. The same one is only made once. */

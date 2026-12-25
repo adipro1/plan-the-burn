@@ -75,7 +75,7 @@ if (canvas) {
     },
   };
   useLand.setState({ loaded: true, dark: true });
-  stage.host(room);
+  void stage.host(() => Promise.resolve(room));
   useLand.setState({ dark: false });
   Object.assign(window, { lab: { stage, centre, see, room, ready: true } });
 }

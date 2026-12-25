@@ -10,10 +10,9 @@ import {
   flyMoon,
 } from '../../game/company/rocket/moon.ts';
 import type { LandStage } from '../../render/land/LandStage.ts';
-import { MoonScene } from '../../render/moon/MoonScene.ts';
+import type { MoonScene } from '../../render/moon/MoonScene.ts';
 import type { MoonBeat } from '../../render/moon/schedule.ts';
 import { drawSite } from '../../render/moon/sitePhoto.ts';
-import { liveryOf } from '../../render/rocket/livery.ts';
 import { moonCall, moonCaption, moonText as text } from '../../text/moon.ts';
 import { SideButton } from '../MainButton.tsx';
 import { Face } from '../agency/Face.tsx';
@@ -21,6 +20,7 @@ import { play } from '../agency/effects.ts';
 import { useCompany } from '../agency/parts.tsx';
 import { duck, shot } from '../audio/engine.ts';
 import { speaker } from './film.ts';
+import { letGoOfMoon, moonScene } from './nextScene.ts';
 import './meet.css';
 import './moon.css';
 
@@ -51,36 +51,38 @@ export default function OwnMoon({
   stage,
   onAnswer,
   onDone,
+  onFail = onDone,
   walk = false,
 }: {
   report: MoonReport;
   stage: LandStage;
   onAnswer: (choice: MoonChoice) => void;
   onDone: () => void;
+  /** The scene could not be shown. */
+  onFail?: () => void;
   walk?: boolean;
 }) {
   const company = useCompany();
   const who = speaker(company);
   const [phase] = useState(report.phase);
-  const [livery] = useState(() => liveryOf(company));
   const [scene, setScene] = useState<MoonScene | null>(null);
   const moon = phase?.kind === 'moon' ? phase : null;
-  const leave = useEffectEvent(onDone);
+  const leave = useEffectEvent(onFail);
   useEffect(() => {
     if (!moon) return undefined;
     let wanted = true;
-    let made: MoonScene | null = null;
     stage
-      .furnish((gl, screen) =>
-        MoonScene.load(gl, screen, stage.space.noise, livery, moon.plan.craft),
-      )
-      .then((ready) => {
-        made = ready;
-        if (!wanted) return ready.dispose();
+      .host(async (gl, screen) => {
+        const ready = await moonScene(stage, moon.plan.craft);
+        if (!wanted) return null;
+        ready.rehearse(gl, screen);
         if (walk) ready.walk(moon.plan, moon.choices ?? []);
         else ready.start(moon.plan, moon.choices ?? []);
-        stage.host(ready, () => setScene(ready));
-        return undefined;
+        letGoOfMoon();
+        return ready;
+      })
+      .then((ready) => {
+        if (wanted && ready) setScene(ready);
       })
       .catch((error: unknown) => {
         // Without its picture the flight still ends as it was calculated.
@@ -89,11 +91,8 @@ export default function OwnMoon({
       });
     return () => {
       wanted = false;
-      if (made?.on) stage.host(null);
-      // The last picture may still be fading out.
-      setTimeout(() => made?.dispose(), 1500);
     };
-  }, [stage, moon, livery, walk]);
+  }, [stage, moon, walk]);
   if (!moon || !scene)
     return (
       <div className="meet-opening">

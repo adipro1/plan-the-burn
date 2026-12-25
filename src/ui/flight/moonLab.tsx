@@ -57,13 +57,13 @@ const screen = new Screen();
 const [wide, high] = [innerWidth, innerHeight];
 screen.resize(gl, wide, high, 1, 1);
 const began = performance.now();
-const scene = await MoonScene.load(
+const scene = await MoonScene.make(
   gl,
-  screen,
   createNoise(),
   liveryOf({ name: wish.get('name') ?? 'Field Works' }),
   craft,
 );
+scene.rehearse(gl, screen);
 const loaded = Math.round(performance.now() - began);
 if (wish.has('walk')) scene.walk(plan, said);
 else scene.start(plan, said);

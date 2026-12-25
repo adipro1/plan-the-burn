@@ -217,10 +217,9 @@ export class MoonScene implements Room {
     if (this.#flag) this.#scene.add(this.#flag.object);
   }
 
-  /** Makes everything and draws every view once out of sight, so nothing stutters later. */
-  static async load(
+  /** Makes everything. It can go on while another film is watched. */
+  static async make(
     gl: WebGLRenderer,
-    screen: Screen,
     noise: Texture,
     livery: Livery,
     craft: 'robot' | 'crew' = 'robot',
@@ -232,12 +231,11 @@ export class MoonScene implements Room {
     ]);
     const scene = new MoonScene(new Yard(kit.surface, livery), pictures, noise, craft);
     scene.#scene.environment = moonMirror(gl);
-    scene.#warm(gl, screen);
     return scene;
   }
 
-  /** Shows everything at once that can ever be seen. */
-  #warm(gl: WebGLRenderer, screen: Screen): void {
+  /** Shows everything at once that can ever be seen, out of sight, so nothing stutters later. */
+  rehearse(gl: WebGLRenderer, screen: Screen): void {
     this.#ground.prepare(new MoonLand('plain', []), { x: 0, z: 0 }, 0);
     this.#ground.show();
     this.#place = this.#making = '';

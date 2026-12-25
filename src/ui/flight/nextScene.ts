@@ -1,10 +1,14 @@
 import type { RocketPhase, RocketReport } from '../../game/company/rocket/hangar.ts';
 import { flyMeet } from '../../game/company/rocket/meet.ts';
 import type { LandStage } from '../../render/land/LandStage.ts';
+import type { ComebackScene } from '../../render/land/own/comeback/ComebackScene.ts';
 import type { HomeScene } from '../../render/land/own/home/HomeScene.ts';
+import type { MoonCraftKey } from '../../game/company/rocket/moon.ts';
 import type { MeetRoom } from '../../render/land/own/meet/MeetRoom.ts';
+import type { MoonScene } from '../../render/moon/MoonScene.ts';
 import { liveryOf } from '../../render/rocket/livery.ts';
 import { useAgency } from '../../state/agencyStore.ts';
+import { comebackText } from '../../text/comeback.ts';
 import { homeText } from '../../text/home.ts';
 
 /**
@@ -40,6 +44,27 @@ export function homeScene(stage: LandStage): Promise<HomeScene> {
   return home;
 }
 
+/** The way back of a first stage, made once for each agency. */
+let comeback: Promise<ComebackScene> | null = null;
+let named = '';
+export function comebackScene(stage: LandStage): Promise<ComebackScene> {
+  const livery = liveryOf(useAgency.getState().company ?? { name: '' });
+  if (named !== JSON.stringify(livery)) comeback = null;
+  named = JSON.stringify(livery);
+  comeback ??= Promise.all([
+    import('../../render/land/own/comeback/ComebackScene.ts'),
+    document.fonts.load("800 76px 'Archivo'"),
+  ])
+    .then(([{ ComebackScene }]) =>
+      ComebackScene.make(stage.world, stage.launch, livery, comebackText.ship),
+    )
+    .catch((error: unknown) => {
+      comeback = null;
+      throw error;
+    });
+  return comeback;
+}
+
 /** Every meeting has craft of its own. */
 let meeting: { readonly key: string; readonly room: Promise<MeetRoom> } | null = null;
 export function meetRoom(stage: LandStage, { plan, choices }: Phase<'meet'>): Promise<MeetRoom> {
@@ -65,6 +90,25 @@ function forgetMeeting(): void {
 /** The stage has it now, and throws it away when it is over. */
 export const letGoOfMeeting = (): void => {
   meeting = null;
+};
+
+/** The Moon belongs to one flight, and the stage throws it away when that is over. */
+let moon: { readonly key: string; readonly scene: Promise<MoonScene> } | null = null;
+export function moonScene(stage: LandStage, craft: MoonCraftKey): Promise<MoonScene> {
+  const livery = liveryOf(useAgency.getState().company ?? { name: '' });
+  const key = JSON.stringify([craft, livery]);
+  if (moon?.key === key) return moon.scene;
+  const scene = import('../../render/moon/MoonScene.ts').then((all) =>
+    stage.furnish((gl) => all.MoonScene.make(gl, stage.space.noise, livery, craft)),
+  );
+  moon = { key, scene };
+  scene.catch(() => {
+    if (moon?.scene === scene) moon = null;
+  });
+  return scene;
+}
+export const letGoOfMoon = (): void => {
+  moon = null;
 };
 
 /** Begins with it. Whatever goes wrong here is tried again when it is needed. */

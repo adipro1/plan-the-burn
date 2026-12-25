@@ -11,7 +11,6 @@ import type { RocketPlan } from '../../game/company/rocket/design.ts';
 import type { LandStage } from '../../render/land/LandStage.ts';
 import type { ComebackScene } from '../../render/land/own/comeback/ComebackScene.ts';
 import type { ComebackBeat } from '../../render/land/own/comeback/schedule.ts';
-import { liveryOf } from '../../render/rocket/livery.ts';
 import { useAgency } from '../../state/agencyStore.ts';
 import { agencyText } from '../../text/agency.ts';
 import { comebackText as text } from '../../text/comeback.ts';
@@ -21,6 +20,8 @@ import { play } from '../agency/effects.ts';
 import { createComebackSound } from '../audio/comeback.ts';
 import { climbed, kmPerHour, price } from '../format.ts';
 import { speaker } from './film.ts';
+import { comebackScene } from './nextScene.ts';
+import { useEscape } from './useEscape.ts';
 import './home.css';
 import './comeback.css';
 
@@ -40,33 +41,6 @@ interface Flown {
     | { readonly kind: 'home' | 'meet' };
 }
 
-/** The scene is made once and used again for the next stage. */
-let made: Promise<ComebackScene> | null = null;
-function loadScene(stage: LandStage, plan: ComebackPlan, rocket: RocketPlan) {
-  made ??= Promise.all([
-    import('../../render/land/own/comeback/ComebackScene.ts'),
-    document.fonts.load("800 76px 'Archivo'"),
-  ])
-    .then(([{ ComebackScene: Scene }]) =>
-      stage.furnish((gl, screen) =>
-        Scene.load(
-          gl,
-          screen,
-          stage.world,
-          stage.launch,
-          liveryOf(useAgency.getState().company ?? { name: '' }),
-          text.ship,
-          { plan, rocket },
-        ),
-      ),
-    )
-    .catch((error: unknown) => {
-      made = null;
-      throw error;
-    });
-  return made;
-}
-
 /**
  * The way back of the first stage: its film, the calls of the player, and the numbers. Every answer
  * goes to `onAnswer` before its result can be seen.
@@ -76,13 +50,17 @@ export function OwnComeback({
   stage,
   onAnswer,
   onDone,
+  onFail = onDone,
 }: {
   report: Flown;
   stage: LandStage;
   onAnswer: (choice: ComebackChoice) => void;
   onDone: () => void;
+  /** The scene could not be shown. */
+  onFail?: () => void;
 }) {
-  const { phase } = report;
+  // Its answers come back with the report, and they do not begin the film again.
+  const [phase] = useState(report.phase);
   const back = phase?.kind === 'comeback' ? phase : null;
   const plan = back?.plan ?? null;
   const rocket = back?.rocket ?? COMING_BACK;
@@ -90,7 +68,6 @@ export function OwnComeback({
   const [scene, setScene] = useState<ComebackScene | null>(null);
   const [choice, setChoice] = useState<ComebackChoice>(before);
   const [question, setQuestion] = useState<ComebackQuestion | null>(null);
-  const load = useEffectEvent((made_: ComebackPlan) => loadScene(stage, made_, rocket));
   const begin = useEffectEvent((film: ComebackScene) => {
     if (plan) film.start(plan, before, rocket);
   });
@@ -101,21 +78,28 @@ export function OwnComeback({
     else film.choose(choice);
   });
   const end = useEffectEvent(onDone);
+  const fail = useEffectEvent(onFail);
   useEffect(() => {
     let gone = false;
     if (!plan) return undefined;
     const sound = createComebackSound();
     let timer = 0;
-    load(plan)
-      .then((film) => {
-        if (gone) return;
+    stage
+      .host(async (gl, screen) => {
+        const film = await comebackScene(stage);
+        await film.rehearse(gl, screen, plan, rocket);
+        if (gone) return null;
         film.onAsk = () => ask(film);
         film.onEnd = () => {
           sound.quiet(1.2);
           end();
         };
         begin(film);
-        stage.host(film, () => setScene(film));
+        return film;
+      })
+      .then((film) => {
+        if (!film || gone) return;
+        setScene(film);
         timer = window.setInterval(() => {
           if (!film.on) return;
           const story = film.film?.end?.story;
@@ -125,7 +109,7 @@ export function OwnComeback({
       .catch((error: unknown) => {
         // Nobody has to miss the result because a file did not arrive.
         console.error(error);
-        if (!gone) end();
+        if (!gone) fail();
       });
     return () => {
       gone = true;
@@ -133,7 +117,11 @@ export function OwnComeback({
       sound.quiet(0.4);
     };
     // The film belongs to one report. Its answers do not begin it again.
-  }, [stage, plan]);
+  }, [stage, plan, rocket]);
+
+  useEscape(() => {
+    if (!question) scene?.skip();
+  });
 
   if (!plan || !scene) return null;
   const answer = (more: ComebackChoice) => {

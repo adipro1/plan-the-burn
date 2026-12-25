@@ -92,9 +92,10 @@ if (canvas && root) {
   const lab: Record<string, unknown> = { stage, plan };
   Object.assign(window, { lab });
   const host = stage.host.bind(stage);
-  stage.host = (room, then) => {
-    lab['film'] = room;
-    host(room, then);
+  stage.host = async (ready) => {
+    const film = await host(ready);
+    lab['film'] = film;
+    return film;
   };
   await stage.load();
   useLand.setState({ loaded: true, dark: false });
