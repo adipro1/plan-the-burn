@@ -8,7 +8,12 @@ import {
   landingPlan,
   wayHome,
 } from '../../../game/company/rocket/moonwalk.ts';
-import { type MoonFlight, type MoonPlan, flyMoon } from '../../../game/company/rocket/moon.ts';
+import {
+  type MoonFlight,
+  type MoonPlan,
+  type MoonSite,
+  flyMoon,
+} from '../../../game/company/rocket/moon.ts';
 import { homeTime } from '../../../sim/reentry.ts';
 import type { CrewBeat, CrewFilm, CrewMoment } from '../../land/own/crew/schedule.ts';
 import { CLIMB, STEP } from './Climb.ts';
@@ -109,7 +114,8 @@ export function walkFilm(plan: MoonwalkPlan, choices: readonly MoonwalkChoice[])
     add('said', 9);
     add('two', 8);
     add('flag', 9);
-    add('stand', 8);
+    add('stand', 6);
+    add('portrait', 5.5);
     add('looks', 11);
     if (!state.errand) return cut();
     add(state.errand.key, 10);
@@ -122,6 +128,15 @@ export function walkFilm(plan: MoonwalkPlan, choices: readonly MoonwalkChoice[])
   add('homeward', 8);
   add('growing', 7);
   return cut();
+}
+
+/** Only the photo, for whoever has not kept it. */
+export function photoFilm(plan: MoonwalkPlan, site: MoonSite): WalkFilm {
+  const { moon } = landingPlan(plan, plan.crew.slice(0, 2));
+  const flight: MoonFlight = { ...flyMoon(moon, []), site, spot: 0 };
+  const beats: Beat[] = [{ key: 'portrait', start: 0, lasts: 5.5, from: 0, to: 5.5, spot: 0 }];
+  const film = { beats, flight, lasts: 5.5, asks: Infinity, ask: null, lands: -1, stops: 0 };
+  return { plan: moon, film, ask: null };
 }
 
 /** Through the air with the calculated flight, into the sea, and to those who wait. */

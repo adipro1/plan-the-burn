@@ -19,6 +19,25 @@ let fresh: string | null = null;
 export function takeMoonwalk(canvas: HTMLCanvasElement): void {
   const { company, slot } = useAgency.getState();
   if (company?.moonwalk) return;
+  pack(canvas, (picture) => {
+    fresh = picture;
+    keep(slot, { flight: '', picture });
+  });
+}
+/** The same picture once more, for a landing whose own one is not there any longer. */
+export function retakeMoonwalk(
+  canvas: HTMLCanvasElement,
+  company: Company,
+  then: (picture: string) => void,
+): void {
+  const { slot } = useAgency.getState();
+  pack(canvas, (picture) => {
+    kept = { flight: nameOf(company) ?? '', picture };
+    keep(slot, kept);
+    then(picture);
+  });
+}
+function pack(canvas: HTMLCanvasElement, then: (picture: string) => void): void {
   const small = document.createElement('canvas');
   [small.width, small.height] = [1280, Math.round((1280 * canvas.height) / canvas.width)];
   small.getContext('2d')?.drawImage(canvas, 0, 0, small.width, small.height);
@@ -28,8 +47,7 @@ export function takeMoonwalk(canvas: HTMLCanvasElement): void {
       if (!blob) return;
       const reader = new FileReader();
       reader.addEventListener('load', () => {
-        fresh = String(reader.result);
-        keep(slot, { flight: '', picture: fresh });
+        then(String(reader.result));
       });
       reader.readAsDataURL(blob);
     },

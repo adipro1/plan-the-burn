@@ -28,7 +28,7 @@ import { HOLE } from '../heights.ts';
 import type { Astronaut } from '../person.ts';
 import { regolith } from '../regolith.ts';
 import type { MoonBeat } from '../schedule.ts';
-import { AFTER, CLIMB, PRINT, STEP, TOUCHES, climbDown, firstStep } from './Climb.ts';
+import { AFTER, CLIMB, PRINT, STEP, TOUCHES, besideFlag, climbDown, firstStep } from './Climb.ts';
 
 /** The port on the roof of the lander, over its feet, m. */
 const PORT = { x: 0.2, y: 4.48 } as const;
@@ -67,6 +67,7 @@ const GROUND: readonly MoonBeat[] = [
   'rung',
   'step',
   'said',
+  'portrait',
   'looks',
   'ice',
   'hole',
@@ -723,6 +724,20 @@ export class Finale implements MoonGuest {
         prints.show(4 + 5 * goes);
         const [ex, ez] = [9.4 + 0.8 * s, 12 + 1.6 * s];
         look([ex, 0.6, ez], [4.1, high(ex, ez) + 3.4, 0], 38);
+        return;
+      }
+      case 'portrait': {
+        // One of them has the camera. In the picture are the other one, the flag, and everybody else.
+        flagStands();
+        besideFlag(first, { x: FLAG.x - 0.56, z: FLAG.z + 0.2, turn: -1.42 }, FLAG, time, high);
+        const { toEarth } = set.space.sight;
+        const up = Math.atan2(toEarth.y, Math.hypot(toEarth.x, toEarth.z));
+        const [x, z] = [FLAG.x - 0.75 + 0.06 * s, FLAG.z + 5.4 - 0.3 * s];
+        // As low as it takes to have the Earth over the shoulder.
+        const eye = high(x, z) + 0.46;
+        const tilt = Math.max(0.12, up - 0.225);
+        aimAt(camera, [x, eye, z], [x + 0.8, eye + 10 * Math.tan(tilt), z - 10], 33, 0, time);
+        Object.assign(shade, { x: FLAG.x, y: 1, z: FLAG.z, wide: 3.2 });
         return;
       }
       case 'looks': {

@@ -1,26 +1,73 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { corpsOf } from '../../game/company/astronauts/crew.ts';
-import { hangarOf } from '../../game/company/rocket/hangar.ts';
+import { type RocketReport, hangarOf } from '../../game/company/rocket/hangar.ts';
+import type { MoonwalkPlan } from '../../game/company/rocket/moonwalk.ts';
+import type { Company } from '../../game/company/state.ts';
+import type { LandStage } from '../../render/land/LandStage.ts';
 import { firstName } from '../../text/astronauts.ts';
 import { memoryWords, moonwalkText } from '../../text/moonwalk.ts';
 import { MainButton } from '../MainButton.tsx';
 import { play } from '../agency/effects.ts';
 import { useCompany } from '../agency/parts.tsx';
-import { moonwalkPhoto } from './moonwalkPhoto.ts';
+import { moonwalkPhoto, retakeMoonwalk } from './moonwalkPhoto.ts';
+import { letGoOfMoonwalk, moonwalkScene } from './moonwalkScene.ts';
 import { paintEarth } from './paintEarth.ts';
 import './moonwalk.css';
 
 const text = moonwalkText.end;
 
 /** The end of chapter 3: the player's own picture, what it took, and a red light far away. */
-export default function MoonEnd({ onClose }: { onClose: () => void }) {
+export default function MoonEnd({
+  onClose,
+  report,
+  stage,
+}: {
+  onClose: () => void;
+  /** The flight, and who can draw it, if the picture has to be taken once more. */
+  report?: RocketReport;
+  stage?: LandStage;
+}) {
   const [ahead, setAhead] = useState(false);
-  return ahead ? <Mars onClose={onClose} /> : <There onClose={() => setAhead(true)} />;
+  return ahead ? (
+    <Mars onClose={onClose} />
+  ) : (
+    <There onClose={() => setAhead(true)} report={report} stage={stage} />
+  );
 }
 
-function There({ onClose }: { onClose: () => void }) {
+/** Goes back to the flag for one picture. */
+async function takeAgain(
+  stage: LandStage,
+  plan: MoonwalkPlan,
+  company: Company,
+  then: (picture: string) => void,
+): Promise<void> {
+  const [scene, { photoFilm }] = await Promise.all([
+    moonwalkScene(stage, plan),
+    import('../../render/moon/walk/film.ts'),
+  ]);
+  await stage.host((gl, screen) => {
+    const { plan: moon, film } = photoFilm(plan, company.moonwalk?.site ?? 'plain');
+    scene.play(moon, film, 0);
+    scene.rehearse(gl, screen);
+    letGoOfMoonwalk();
+    return Promise.resolve(scene);
+  });
+  // The shadows of the ground come one after the other.
+  setTimeout(() => scene.photograph((canvas) => retakeMoonwalk(canvas, company, then)), 1500);
+}
+
+function There({
+  onClose,
+  report,
+  stage,
+}: {
+  onClose: () => void;
+  report: RocketReport | undefined;
+  stage: LandStage | undefined;
+}) {
   const company = useCompany();
-  const [picture] = useState(() => moonwalkPhoto(company));
+  const [picture, setPicture] = useState(() => moonwalkPhoto(company));
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     play('confirm');
@@ -28,6 +75,12 @@ function There({ onClose }: { onClose: () => void }) {
     if (canvas.current)
       paintEarth(canvas.current, { latitude: 24, longitude: -18 }).catch(console.error);
   }, []);
+  const plan = report?.phase?.kind === 'moonwalk' ? report.phase.plan : null;
+  const again = useEffectEvent(() => {
+    if (picture !== null || !plan || !stage) return;
+    takeAgain(stage, plan, company, setPicture).catch(console.error);
+  });
+  useEffect(() => again(), []);
   const { moonwalk } = company;
   if (!moonwalk) return null;
   const { crew, lost } = corpsOf(company);
@@ -45,7 +98,7 @@ function There({ onClose }: { onClose: () => void }) {
     <dialog open aria-label={text.title} className="chapter moon-end">
       {picture ? (
         <img src={picture} alt="" className="moon-end-picture" />
-      ) : (
+      ) : plan && stage ? null : (
         <canvas ref={canvas} width={900} height={900} className="moon-mars" data-left />
       )}
       <div className="moon-end-shade" />

@@ -51,6 +51,8 @@ export type MoonBeat =
   | 'rung'
   | 'step'
   | 'said'
+  /** The photo that everybody will know: one of them, the flag, and the Earth. */
+  | 'portrait'
   | 'looks'
   | 'ice'
   | 'hole'

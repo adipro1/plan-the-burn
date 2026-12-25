@@ -281,17 +281,17 @@ function Words({
       shot('radio', { gain: 0.5 });
     // From the last metres to the first words there is nothing to hear.
     if (now === 'hover' || now === 'still' || now === 'step') duck('sting', 14);
-    if (now === 'stand') {
+    if (now === 'portrait') {
       shot('note', { gain: 0.5 });
-      // Once at once, for everybody who skips, and once more when the hand is at the helmet.
+      // Once at once, for everybody who skips, and once more when the camera stands right.
       scene.photograph(takeMoonwalk);
     }
   });
   useEffect(() => heard(beat), [beat]);
-  const salutes = beat === 'stand' && share >= 0.5;
+  const poses = beat === 'portrait' && share >= 0.6;
   useEffect(() => {
-    if (salutes) scene.photograph(takeMoonwalk);
-  }, [salutes, scene]);
+    if (poses) scene.photograph(takeMoonwalk);
+  }, [poses, scene]);
   // What clicks or touches the ground is felt through the wall, not heard.
   const bump =
     (beat === 'joined' && share >= 0.4) ||

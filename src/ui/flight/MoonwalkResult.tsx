@@ -25,7 +25,7 @@ export default function MoonwalkResult({
       closeOwnResult();
       forgetCrew();
     });
-  if (read) return <MoonEnd onClose={leave} />;
+  if (read) return <MoonEnd onClose={leave} report={report} stage={stage} />;
   // Only the flight that the memory is about ends the chapter.
   const first = end.story === 'walked' && memory?.day === report.day && memory.first === end.first;
   return (

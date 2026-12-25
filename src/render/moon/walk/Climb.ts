@@ -156,6 +156,28 @@ export function climbDown(who: Astronaut, lander: Object3D, seconds: number): nu
   return y;
 }
 
+/** For the photo: straight, one hand at the pole of the flag, and the visor to whoever takes it. */
+export function besideFlag(
+  who: Astronaut,
+  { x, z, turn }: { readonly x: number; readonly z: number; readonly turn: number },
+  pole: { readonly x: number; readonly z: number },
+  time: number,
+  high: (x: number, z: number) => number,
+): void {
+  const at = (into: Vector3, ahead: number, up: number, right: number) => {
+    into.set(ahead, 0, right).applyAxisAngle(UP, turn);
+    into.x += x;
+    into.z += z;
+    into.y = high(into.x, into.z) + up;
+  };
+  at(FEET[0], 0.05, 0.004, -0.17);
+  at(FEET[1], -0.04, 0.004, 0.16);
+  HIPS.set(x, Math.min(FEET[0].y, FEET[1].y) + 0.93 + 0.003 * Math.sin(time * 1.5), z);
+  HANDS[0].set(pole.x, high(pole.x, pole.z) + 1.42, pole.z);
+  at(HANDS[1], 0.24, 0.9, 0.44);
+  pose(who, turn, 0.05, [0.06 * Math.sin(time * 0.5), 0.03]);
+}
+
 /** Seconds of the step at which the boot touches the ground, and leaves its print. */
 export const TOUCHES = 3.5;
 export const LEAVES = 6.5;
