@@ -140,7 +140,7 @@ export const MOON_PRICES = {
   fuel: { hand: 15, half: 30, badly: 60 },
   /** Seconds of hovering that the lander gives up for everything that two people need down there,
    * at least and at most. It is packed at the last moment, and nobody knows it exactly. */
-  luggage: [94, 120],
+  luggage: [90, 136],
   /** How much less sure everybody is after a night without sleep, and seconds less to decide. */
   tired: 0.06,
   hurry: 2,

@@ -522,7 +522,7 @@ export function landingPlan(
 }
 
 /** Too little to look around once more, s. */
-const LOW_FUEL = 20;
+const LOW_FUEL = 12;
 /** What speaks against an answer on the way down. */
 function warnsOf(question: MoonQuestion, key: string, left: number | null): MoonAlarm | undefined {
   const { ask, alarm, map, leans, most, drifts, engine } = question;
@@ -803,6 +803,9 @@ class Run {
     this.#put({ stays: above, pair });
     if (!this.#land(pair)) return this;
     const { landing } = this.state;
+    // From far away it is a long walk, and a craft that leans is hard to start.
+    const story = landing?.flight.end?.story;
+    if (story === 'far' || story === 'tilted') this.#costs({ tired: 1, days: MOON_PRICES.days });
     if (!landing || landing.pulled || landing.gone || landing.flight.end?.story === 'aborted')
       return landing?.gone ? this.#home([above]) : this.#back(crew, above);
     if (!this.#walk(pair)) return this;
@@ -840,7 +843,9 @@ class Run {
         // Nobody lets themselves fall into something that they have just warned about.
         crew: options.some(({ key, warns }) => key === question.crew && warns)
           ? (options.find(({ warns }) => !warns)?.key ?? question.crew)
-          : question.crew,
+          : question.ask === 'brake' && question.engine === 'weak'
+            ? 'early'
+            : question.crew,
         by: speaker?.person ?? null,
         sure: knows !== null,
         time: calm

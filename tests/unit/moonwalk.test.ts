@@ -190,6 +190,68 @@ describe('a landing with people', () => {
   });
 });
 
+describe('what an answer costs', () => {
+  const asks = (seed: number, more = {}) => {
+    const all: MoonwalkQuestion[] = [];
+    play(plan(seed, more), (one) => (all.push(one), careful(one)));
+    return all;
+  };
+  it('puts a price on every idea, and never promises that it works', () => {
+    const master = people.map((person) => ({
+      ...newAstronaut(person, []),
+      tests: 3,
+      drilled: { dock: 2, engine: 2, return: 2 },
+      skills: { pilot: 10, hands: 10, science: 10, nerve: 10 },
+    }));
+    for (let seed = 1; seed < 12; seed++)
+      for (const crew of [launch().crew, master])
+        for (const { ask, options } of asks(seed, { crew }))
+          for (const { price, exact } of options) {
+            if (ask === 'dock' || ask === 'lift' || ask === 'down') expect(price).toBeDefined();
+            if (exact !== undefined) expect(exact).toBeLessThanOrEqual(0.92);
+          }
+  });
+  it('lets a scrape at the first meeting be felt over the Moon', () => {
+    const of = plan(3);
+    const with_ = (dock: number) => ({ ...of, tries: { ...of.tries, dock } });
+    const [well, badly] = [with_(0), with_(0.999)].map((one) => {
+      const said: string[] = [];
+      let next = moonwalkChoices(one, said);
+      while (next && next.ask !== 'brake') {
+        said.push(careful(next));
+        next = moonwalkChoices(one, said);
+      }
+      return next;
+    });
+    expect(badly?.toll.fuel).toBeGreaterThan(well?.toll.fuel ?? 0);
+    expect(badly?.options[1]?.left).toBeLessThan((well?.options[1]?.left ?? 0) - 30);
+    expect(badly?.air).toBeLessThan(well?.air ?? 0);
+  });
+  it('brings a careful crew home every time, and lets most of them walk', () => {
+    const all = Array.from({ length: 60 }, (_, i) =>
+      play(plan(i + 1), (one) =>
+        one.options.some(({ exact }) => exact !== undefined)
+          ? (one.options.toSorted((a, b) => (b.exact ?? 0) - (a.exact ?? 0))[0]?.key ?? one.crew)
+          : one.ask === 'spot'
+            ? (one.options.find(({ key, warns }) => !warns && key !== 'abort')?.key ?? 'abort')
+            : careful(one),
+      ),
+    );
+    const walked = all.filter(({ end }) => end.story === 'walked').length / all.length;
+    expect(all.every(({ end }) => end.outcome !== 'lost')).toBe(true);
+    expect(walked).toBeGreaterThan(0.7);
+    expect(walked).toBeLessThan(0.95);
+  });
+  it('leaves the landing of a flight that began under the old rules as it was', () => {
+    const { spilt: _, ...moon } = plan(5).moon;
+    const old = { ...plan(5), moon };
+    const { state, said } = play(old, careful);
+    expect(state.toll.fuel).toBe(0);
+    expect(state.landing?.flight.plan.spilt).toBeUndefined();
+    expect(moonwalkChoices(old, said.slice(0, -1))).not.toBeNull();
+  });
+});
+
 describe('the film of it', () => {
   it('stops at every question, and goes on from there with every answer', () => {
     for (let seed = 1; seed < 10; seed++) {
