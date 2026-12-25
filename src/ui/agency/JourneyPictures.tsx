@@ -68,7 +68,131 @@ const earth = (
   </>
 );
 
+/** A face behind the glass of a helmet. */
+const helmet = (at: string, skin: string, hair: string) => (
+  <g transform={at}>
+    <path d="M-15 16c0-9 6-13 15-13s15 4 15 13v8h-30z" fill={PALE} />
+    <path d="M-4 13h8v5h-8z" fill={RED} />
+    <circle cy="-6" r="14" fill={PALE} />
+    <circle cy="-6" r="10.500" fill={INK} />
+    <circle cy="-4.500" r="7.500" fill={skin} />
+    <path
+      d="M-7.500-5c0-6 4-8.500 7.500-8.500S7.500-11 7.500-5c-4-1-5-3-6-5-2 3-5 4-9 5z"
+      fill={hair}
+    />
+    <path d="M-2.600-1.500q2.600 2.400 5.200 0" stroke={INK} strokeWidth="1.300" fill="none" />
+    <circle cx="-2.800" cy="-4" r=".9" fill={INK} />
+    <circle cx="2.800" cy="-4" r=".9" fill={INK} />
+  </g>
+);
+
 const PICTURES: Readonly<Record<PictureName, Picture>> = {
+  // The goals of chapter 3.
+  crew: {
+    cloth: '#2f7f86',
+    art: (
+      <>
+        {stars([20, 26], [50, 14, 1.8], [80, 26, 1.3])}
+        {helmet('translate(27 60) scale(1.050)', '#8a5a3c', '#2a1c16')}
+        {helmet('translate(73 60) scale(1.050)', '#f0c39a', '#c8742c')}
+        {helmet('translate(50 54) scale(1.250)', '#d99e6c', '#3a2a20')}
+        <path d="M14 82h72v14H14z" fill={GOLD} />
+        <path d="M14 82h72v4H14z" fill="#fff" opacity=".3" />
+      </>
+    ),
+  },
+  'first-human': {
+    cloth: '#23407a',
+    art: (
+      <>
+        {stars([22, 24, 1.8], [80, 20, 1.3], [84, 60, 1.4], [16, 56])}
+        {earth}
+        <path d="M37 22h26l15 40c-14 9-42 9-56 0z" fill={PALE} />
+        <path d="M50 22h13l15 40c-7 5-18 7-28 7z" fill="#000" opacity=".12" />
+        <path d="M22 60c14 9 42 9 56 0l-3 9c-13 7-37 7-50 0z" fill="#6b4a35" />
+        <circle cx="50" cy="46" r="14" fill={GOLD} />
+        <circle cx="50" cy="46" r="11.500" fill={INK} />
+        <circle cx="50" cy="48" r="7.500" fill="#d99e6c" />
+        <path
+          d="M42.500 47c0-7 4-8.500 7.500-8.500s7.500 2 7.500 8.500c-6-1-9-3-9-5-1 3-3 4-6 5z"
+          fill="#3a2a20"
+        />
+        <path d="M47.300 51q2.700 2.400 5.400 0" stroke={INK} strokeWidth="1.400" fill="none" />
+      </>
+    ),
+  },
+  'rocket-lands': {
+    cloth: '#d1662d',
+    art: (
+      <>
+        <path d="M4 78c20-8 72-8 92 0v18H4z" fill="#3f8f5b" />
+        <ellipse cx="50" cy="83" rx="33" ry="8" fill="#5a6475" />
+        <ellipse cx="50" cy="83" rx="24" ry="5.500" fill="none" stroke={PALE} strokeWidth="2" />
+        <path d="M41 14h18v52H41z" fill={PALE} />
+        <path d="M50 14h9v52h-9z" fill="#000" opacity=".14" />
+        <path d="M41 42h18v24H41z" fill="#2a2f3a" />
+        <path d="M41 42l4 6 4-5 5 7 5-6v-2z" fill="#2a2f3a" />
+        <path d="M41 14h18v5H41z" fill={RED} />
+        <path d="M34 20h7v5h-7zM59 20h7v5h-7z" fill={INK} />
+        <path
+          d="M42 60L26 80M58 60l16 20M22 80h9M69 80h9"
+          stroke={INK}
+          strokeWidth="4"
+          strokeLinecap="round"
+          fill="none"
+        />
+        {flame('translate(50 67) scale(.62)')}
+      </>
+    ),
+  },
+  'moon-robot': {
+    cloth: '#2a2350',
+    art: (
+      <>
+        {stars([20, 40, 1.3], [44, 16], [86, 42, 1.5])}
+        <circle cx="26" cy="24" r="8" fill="#2f86c9" />
+        <path d="M20 21c3-3 7-2 8 0s4 2 3 5-5 3-8 2-5-4-3-7z" fill="#4fae6a" />
+        <path d="M4 74c26-9 66-9 92 0v22H4z" fill="#cfd3dc" />
+        <ellipse cx="24" cy="85" rx="9" ry="3" fill="#9da5b7" />
+        <ellipse cx="76" cy="88" rx="8" ry="2.600" fill="#9da5b7" />
+        <path d="M34 50h32v12H34z" fill={GOLD} />
+        <path d="M50 50h16v12H50z" fill="#b56a00" opacity=".45" />
+        <path d="M22 41l36-7 1.500 6-36 7z" fill="#24508c" stroke={PALE} strokeWidth="1.500" />
+        <path d="M60 50V28" stroke={PALE} strokeWidth="3" />
+        <path d="M53 21h15v10H53z" fill={PALE} />
+        <circle cx="57.500" cy="26" r="2.600" fill={INK} />
+        <circle cx="64" cy="26" r="2.600" fill={INK} />
+        {[36, 50, 64].map((x) => (
+          <g key={x}>
+            <circle cx={x} cy="68" r="7.500" fill={INK} />
+            <circle cx={x} cy="68" r="2.800" fill="#9aa5b5" />
+          </g>
+        ))}
+      </>
+    ),
+  },
+  'moon-landing': {
+    cloth: '#101c40',
+    art: (
+      <>
+        {stars([18, 30, 1.5], [36, 16], [62, 14, 1.2], [84, 44])}
+        <circle cx="78" cy="24" r="8" fill="#2f86c9" />
+        <path d="M72 21c3-3 7-2 8 0s4 2 3 5-5 3-8 2-5-4-3-7z" fill="#4fae6a" />
+        <path d="M4 76c26-9 66-9 92 0v20H4z" fill="#cfd3dc" />
+        <ellipse cx="78" cy="87" rx="9" ry="3" fill="#9da5b7" />
+        <path d="M66 78V38" stroke="#9aa5b5" strokeWidth="2.600" strokeLinecap="round" />
+        <path d="M66 38h20v14H66z" fill={RED} />
+        <path d="M66 43h20v4H66z" fill={GOLD} />
+        <path d="M27 44h12v18H27z" fill="#9aa5b5" />
+        <path d="M33 42h16c4 0 6 3 6 7v14H33z" fill={PALE} />
+        <path d="M35 62h7v16h-9zM46 62h7l2 16h-9z" fill={PALE} />
+        <path d="M54 48l12 1" stroke={PALE} strokeWidth="6" strokeLinecap="round" />
+        <circle cx="43" cy="33" r="12" fill={PALE} />
+        <path d="M38 27c6-3 15-1 16 6s-8 9-14 6-6-10-2-12z" fill={GOLD} />
+        <path d="M42 29c3-1 6 0 8 2" stroke="#fff" strokeWidth="1.800" fill="none" />
+      </>
+    ),
+  },
   // The jobs of chapter 2.
   song: {
     cloth: '#2a6f8e',

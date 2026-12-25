@@ -1,4 +1,5 @@
 import { FIRST_PLOTS } from '../../data/company/buildings.ts';
+import { astronautHandlers } from './astronauts/train.ts';
 import { contractHandlers, startContracts } from './contracts.ts';
 import { crewHandlers, passCrewWeek } from './crew.ts';
 import { advance } from './engine.ts';
@@ -25,6 +26,7 @@ export const handlers: Handlers = {
   ...workshopHandlers,
   ...flightHandlers,
   ...rocketHandlers,
+  ...astronautHandlers,
   ...crewHandlers,
   ...taxHandlers,
   week(company, about) {

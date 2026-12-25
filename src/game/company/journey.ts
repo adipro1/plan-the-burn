@@ -1,3 +1,4 @@
+import { canComeBack, placesIn } from './rocket/again.ts';
 import type { ChapterGoal } from '../../data/company/chapters.ts';
 import { FIRST_MISSION, findMission } from '../../data/company/missions.ts';
 import { LEVEL_NEEDS } from '../../data/company/buildings.ts';
@@ -56,6 +57,15 @@ export function placeOfGoal(company: Company, goal: ChapterGoal): Area {
     case 'station':
       if (!areas.includes('rocket')) return 'build';
       return goal === 'edge-of-space' ? 'rocket' : placeOnWay(company);
+    case 'crew':
+      return areas.includes('astronauts') ? 'astronauts' : 'build';
+    case 'rocket-lands':
+      if (canComeBack(company) && placesIn(company).length === 0) return 'build';
+      return canComeBack(company) ? 'rocket' : 'research';
+    case 'first-human':
+    case 'moon-robot':
+    case 'moon-landing':
+      return placeOnWay(company);
   }
 }
 

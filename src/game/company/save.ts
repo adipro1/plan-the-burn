@@ -3,9 +3,13 @@ import { BUILDINGS } from '../../data/company/buildings.ts';
 import { MISSIONS } from '../../data/company/missions.ts';
 import { MOMENTS } from '../../data/company/moments.ts';
 import { PARTS } from '../../data/company/parts.ts';
+import { mendAstronauts } from './astronauts/save.ts';
 import { handlers } from './company.ts';
 import { homeChoices } from './rocket/home.ts';
+import { comebackChoices } from './rocket/comeback.ts';
 import { meetChoices } from './rocket/meet.ts';
+import { moonChoices } from './rocket/moon.ts';
+import type { ComingBack, RocketReport } from './rocket/hangar.ts';
 import { ENGINES, NOSES, WIDTHS } from '../../data/company/rockets.ts';
 import type { Company, ResearchProject } from './state.ts';
 import { TECHNOLOGIES } from '../../data/company/technologies.ts';
@@ -28,6 +32,9 @@ export function readSave(text: string | null): Save | null {
     const save = JSON.parse(text) as unknown;
     if (!isRecord(save) || save['version'] !== SAVE_VERSION) return null;
     const { company, seen } = save;
+    // Broken people cost the astronauts, not the agency. Their entries in the calendar go first.
+    if (isRecord(company) && Array.isArray(company['calendar']))
+      mendAstronauts(company as unknown as Company);
     if (!isCompany(company) || !isNumber(seen)) return null;
     // The crew's opinions are not worth losing a game for: whatever is odd is left out.
     if (company.crew !== undefined && !isCrew(company.crew)) delete company.crew;
@@ -42,6 +49,7 @@ export function readSave(text: string | null): Save | null {
       delete company.hangar;
       company.calendar = company.calendar.filter(({ type }) => !type.startsWith('rocket-'));
     }
+    mendStages(company);
     dropBrokenPhase(company);
     company.research = company.research.map(asToday);
     return { company, seen };
@@ -60,17 +68,65 @@ function asToday(project: ResearchProject): ResearchProject {
 /** A way home or a meeting that nobody can go on with ends as if there had been none. */
 function dropBrokenPhase({ hangar }: Company): void {
   const last = hangar?.reports.at(-1);
-  if (!hangar || !last?.phase) return;
+  if (!hangar || !last) return;
+  const put = (report: RocketReport) => (hangar.reports[hangar.reports.length - 1] = report);
+  if (last.back?.end === null && !isBackWhole(last.back)) {
+    const { back: _, ...rest } = last;
+    put(rest);
+    return dropBrokenPhase({ hangar } as Company);
+  }
+  if (!last.phase) return;
   try {
     const { phase } = last;
     if (phase.end !== null) return;
     if (phase.kind === 'home' && homeChoices(phase.plan, phase.choice)) return;
+    if (phase.kind === 'moon' && moonChoices(phase.plan, phase.choices)) return;
     if (phase.kind === 'meet' && meetChoices(phase.plan, phase.choices).length > 0) return;
   } catch {
     // It comes from another version of the game.
   }
   const { phase: _, ...rest } = last;
-  hangar.reports[hangar.reports.length - 1] = rest;
+  put(rest);
+}
+/** Whether the way back of a first stage can go on, with or without a question. */
+function isBackWhole({ plan, choice }: ComingBack): boolean {
+  try {
+    comebackChoices(plan, choice);
+    return true;
+  } catch {
+    return false;
+  }
+}
+/** Whatever is odd about landings and used stages is left out. The rockets stay. */
+function mendStages({ hangar }: Company): void {
+  if (!hangar) return;
+  const isUsed = (one: unknown) =>
+    isRecord(one) && isNumber(one['flights']) && isNumber(one['since']);
+  const { places, lessons, stages, moon } = hangar;
+  if (places !== undefined && !(isRecord(places) && Object.values(places).every(isNumber)))
+    delete hangar.places;
+  if (
+    lessons !== undefined &&
+    !(
+      isRecord(lessons) &&
+      [lessons.tries, lessons.landed].every(isNumber) &&
+      Array.isArray(lessons.seen)
+    )
+  )
+    delete hangar.lessons;
+  if (stages !== undefined) {
+    const whole = Array.isArray(stages)
+      ? stages.filter((one) => isUsed(one) && isPlan({ nose: 'test-nose', stages: [one.stage] }))
+      : [];
+    if (whole.length > 0) hangar.stages = whole;
+    else delete hangar.stages;
+  }
+  if (
+    moon !== undefined &&
+    !(Array.isArray(moon) && moon.every((one) => isRecord(one) && isNumber(one['day'])))
+  )
+    delete hangar.moon;
+  if (hangar.rocket?.used !== undefined && !isUsed(hangar.rocket.used)) delete hangar.rocket.used;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>

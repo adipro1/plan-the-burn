@@ -1,3 +1,4 @@
+import { chapterThreeText as three } from './chapter-three.ts';
 import type { ChapterGoal, ChapterInfo } from '../data/company/chapters.ts';
 import type { Area } from '../game/company/guide.ts';
 import type { Unlock } from '../game/company/journey.ts';
@@ -82,12 +83,14 @@ export const journeyText = {
     'edge-of-space': 'The edge of space',
     'own-orbit': 'Your rocket in orbit',
     station: 'A small station',
+    ...three.goals,
   } satisfies Readonly<Record<ChapterGoal, string>>,
   /** Leads to the screen on which a goal is reached. */
   go: {
     jobs: 'To the jobs',
     craft: 'To the satellites',
     rocket: 'To the rocket',
+    astronauts: 'To the astronauts',
     build: 'To the buildings',
     people: 'To the crew',
     research: 'To the research',
@@ -107,6 +110,11 @@ export const journeyText = {
       have === 0 ? 'Not yet' : `${String(have)} of ${String(needed)} km up`,
     'own-orbit': () => 'Not yet',
     station: (have: number, needed: number) => `${String(have)} of ${String(needed)} launches`,
+    crew: (have: number, needed: number) => `${String(have)} of ${String(needed)} chosen`,
+    'first-human': () => 'Not yet',
+    'rocket-lands': () => 'Not yet',
+    'moon-robot': () => 'Not yet',
+    'moon-landing': () => 'Not yet',
   } satisfies Readonly<Record<ChapterGoal, (have: number, needed: number) => string>>,
   reached: 'Done',
   /** For a goal that nobody can reach yet. */

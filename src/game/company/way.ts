@@ -2,6 +2,7 @@ import { BUILDINGS } from '../../data/company/buildings.ts';
 import { FIRST_ORBIT, ROCKET_JOBS } from '../../data/company/rockets.ts';
 import { TECHNOLOGIES } from '../../data/company/technologies.ts';
 import { levelOf } from './land.ts';
+import { COMEBACK_JOB, MOON_IDEAS, MOON_JOBS, wantsComeback } from './moonway.ts';
 import { isRunning, knows } from './research.ts';
 import {
   canFlyFor,
@@ -31,6 +32,9 @@ const WAY: readonly (readonly string[])[] = [
   ['station'],
   ['docking'],
 ];
+/** With the jobs of chapter 3 as soon as that has begun. */
+const wayOf = (company: Company): readonly (readonly string[])[] =>
+  chapterOf(company) > 2 ? [...WAY, ...MOON_JOBS.map((job) => [job])] : WAY;
 /** What the lab needs to know for all of them, in this order. */
 export const WAY_IDEAS = [
   'light-frame',
@@ -55,12 +59,25 @@ const FOR_STATION: readonly Works[] = [
   { kind: 'hall', level: 3, why: 'station' },
   { kind: 'pad', level: 2, why: 'station' },
 ];
+/** Jobs for the largest rocket. */
+const LARGE: ReadonlySet<string> = new Set(['station', COMEBACK_JOB, 'moon-robot', 'moon-crew']);
 /** Every rocket into orbit needs the larger hall, also when somebody has sold it since the first one. */
 const worksFor = (job: string): readonly Works[] =>
-  job === FIRST_ROCKET_JOB ? [] : job === 'station' ? FOR_STATION : FOR_ORBIT;
+  job === FIRST_ROCKET_JOB ? [] : LARGE.has(job) ? FOR_STATION : FOR_ORBIT;
 
 /** What the next rocket is for. */
-export type RocketWhy = 'first' | 'again' | 'job' | 'orbit' | 'home' | 'meet' | 'station' | 'dock';
+export type RocketWhy =
+  | 'first'
+  | 'again'
+  | 'job'
+  | 'orbit'
+  | 'home'
+  | 'meet'
+  | 'station'
+  | 'dock'
+  | 'comeback'
+  | 'moon'
+  | 'crew';
 const WHY: Readonly<Record<string, RocketWhy>> = {
   [FIRST_ROCKET_JOB]: 'job',
   [FIRST_ORBIT]: 'orbit',
@@ -69,6 +86,12 @@ const WHY: Readonly<Record<string, RocketWhy>> = {
   sweeping: 'meet',
   station: 'station',
   docking: 'dock',
+  'moon-robot': 'moon',
+  'dummy-first': 'crew',
+  'escape-test': 'crew',
+  'first-human': 'crew',
+  'week-above': 'crew',
+  'moon-crew': 'moon',
 };
 /** Several clients call, and the player says who comes first. */
 export type ChooseWhy = 'meet' | 'earn' | 'more';
@@ -92,7 +115,7 @@ export const LEFT = 3;
 export const aimOf = (company: Company): readonly string[] =>
   chapterOf(company) < 2
     ? []
-    : (WAY.find((keys) => !keys.some((key) => jobDone(company, key))) ?? []);
+    : (wayOf(company).find((keys) => !keys.some((key) => jobDone(company, key))) ?? []);
 
 /** Whether a flight was the first of its kind that worked, so that the whole land celebrates. */
 export function greatFlight(company: Company, report: RocketReport): boolean {
@@ -101,7 +124,9 @@ export function greatFlight(company: Company, report: RocketReport): boolean {
   if (!success || (phase && phase.end === null)) return false;
   if (report.end === 'orbit' && hangarOf(company).orbits === 1) return true;
   return (
-    WAY.slice(1).some((keys) => keys.some((key) => key === job)) &&
+    wayOf(company)
+      .slice(1)
+      .some((keys) => keys.some((key) => key === job)) &&
     job !== null &&
     hangarOf(company).jobs[job] === 1
   );
@@ -173,7 +198,7 @@ export function savingsForWorks(company: Company): {
 export function nextIdea(company: Company): string | null {
   if (chapterOf(company) < 2) return null;
   return (
-    WAY_IDEAS.find(
+    [...WAY_IDEAS, ...(chapterOf(company) > 2 ? MOON_IDEAS : [])].find(
       (key) =>
         !knows(company, key) &&
         !isRunning(company, key) &&
@@ -243,9 +268,12 @@ export function flightStep(company: Company): FlightStep | null {
 
 function wantedFlight(company: Company): FlightStep | null {
   if (hangarOf(company).reports.length === 0) return { kind: 'rocket', why: 'first', job: null };
-  if (chapterFlown(company)) return newToDo(company) ? { kind: 'choose', why: 'more' } : null;
-  const again = onceMore(company);
+  const again = chapterFlown(company) ? null : onceMore(company);
   if (again) return again;
+  // One that is paid for anyway, and its first stage is the thing.
+  if (wantsComeback(company) && canFlyFor(company, COMEBACK_JOB) && canPay(company, COMEBACK_JOB))
+    return { kind: 'rocket', why: 'comeback', job: COMEBACK_JOB };
+  if (chapterFlown(company)) return newToDo(company) ? { kind: 'choose', why: 'more' } : null;
   const earn = () =>
     earners(company).length > 0 ? ({ kind: 'choose', why: 'earn' } as const) : null;
   const ready = worksDone(company) ? aimOf(company).filter((job) => canFlyFor(company, job)) : [];

@@ -8,6 +8,7 @@ import { drawingForJob } from '../../game/company/rocket/workshop.ts';
 import type { Company } from '../../game/company/state.ts';
 import { doIt, open } from '../../state/agencyStore.ts';
 import { fireOwn, launchOwn, rollOutOwn } from '../../state/ownFlight.ts';
+import { chapterThreeText } from '../../text/chapter-three.ts';
 import { chapterTwoText as text } from '../../text/chapter-two.ts';
 import { rocketText } from '../../text/rocket.ts';
 import { million, pay } from '../format.ts';
@@ -48,7 +49,8 @@ export function rocketWords(
           about: last.failures.length > 0 ? text.fault : text.lessons[last.end],
           button,
         };
-      if (step.why !== 'first' && step.why !== 'again') return { ...text.rocket[step.why], button };
+      if (step.why !== 'first' && step.why !== 'again')
+        return { ...{ ...text.rocket, ...chapterThreeText.rocket }[step.why], button };
       const { first } = text.rocket;
       const working = company.buildings.some(({ kind, works }) => kind === 'pad' && works);
       return { text: first.text, about: working ? first.meanwhile : first.about, button };

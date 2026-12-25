@@ -8,7 +8,7 @@ import { rocketOffers } from '../../game/company/rocket/workshop.ts';
 import type { Company } from '../../game/company/state.ts';
 import { open } from '../../state/agencyStore.ts';
 import { technologyText } from '../../text/agency.ts';
-import { chapterTwoText } from '../../text/chapter-two.ts';
+import { rocketJobText } from '../../text/offers.ts';
 import { rocketText } from '../../text/rocket.ts';
 import { MainButton } from '../MainButton.tsx';
 import { kg, million } from '../format.ts';
@@ -28,7 +28,7 @@ function wordsOf(company: Company, job: string) {
   const craft = company.crafts.find(({ id }) => id === craftOfJob(job));
   if (craft) return { name: craftName(company, craft), client: rocketText.own, text: '' };
   const { name = job, about } = rocketText.jobs[job] ?? {};
-  return chapterTwoText.jobs[job] ?? { name, client: '', text: about?.('100 km') ?? '' };
+  return rocketJobText(job) ?? { name, client: '', text: about?.('100 km') ?? '' };
 }
 
 /** What stands under the nose, and where it goes. */

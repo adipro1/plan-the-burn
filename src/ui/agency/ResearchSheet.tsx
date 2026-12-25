@@ -22,6 +22,7 @@ import { journeyText } from '../../text/journey.ts';
 import { levelText } from '../../text/levels.ts';
 import { researchText as words } from '../../text/screens.ts';
 import { missionOfReport } from '../../game/company/records.ts';
+import { MOON_IDEAS } from '../../game/company/moonway.ts';
 import { pay, percent } from '../format.ts';
 import { MainButton } from '../MainButton.tsx';
 import { Sign } from '../workshop/pieces.tsx';
@@ -37,12 +38,22 @@ const PHOTOS = findMission(MILESTONE).technologies;
 const FOR_ORBIT = WAY_IDEAS.slice(0, WAY_IDEAS.indexOf('rocket-engine') + 1);
 const FOR_STATION = WAY_IDEAS.slice(FOR_ORBIT.length);
 
+/** What an earlier thread has shown does not come again. */
+const fresh = (key: string) => !(WAY_IDEAS as readonly string[]).includes(key);
+
 /** The ideas on the thread, and the goal at its end. */
 function threadOf(company: Company): {
   readonly ideas: readonly string[];
-  readonly goal: 'own-orbit' | 'station' | null;
+  readonly goal: 'own-orbit' | 'station' | 'rocket-lands' | 'moon-robot' | null;
 } {
   if (chapterOf(company) < 2) return { ideas: PHOTOS, goal: null };
+  if (chapterOf(company) > 2) {
+    const legs = MOON_IDEAS.slice(0, MOON_IDEAS.indexOf('landing-legs') + 1).filter(fresh);
+    const known = legs.every((key) => knows(company, key));
+    return known
+      ? { ideas: MOON_IDEAS.filter((key) => fresh(key) && !legs.includes(key)), goal: 'moon-robot' }
+      : { ideas: legs, goal: 'rocket-lands' };
+  }
   return FOR_ORBIT.every((key) => knows(company, key))
     ? { ideas: FOR_STATION, goal: 'station' }
     : { ideas: FOR_ORBIT, goal: 'own-orbit' };

@@ -1,4 +1,5 @@
 import { SKIPS } from '../../data/company/skips.ts';
+import { centreOf } from './astronauts/crew.ts';
 import type { Change } from './engine.ts';
 import { isWaiting } from './guide.ts';
 import { forecast } from './money.ts';
@@ -42,6 +43,8 @@ export type WaitKind =
   | 'rolling'
   | 'research'
   | 'works'
+  | 'centre'
+  | 'place'
   | 'deadline'
   | 'money'
   | 'mayor';
@@ -129,6 +132,13 @@ function planned(company: Company): Planned[] {
           );
         },
       });
+  const centre = centreOf(company);
+  if (centre && centre.step !== 0)
+    list.push({ kind: 'centre', until: centre.ready, after: nothing });
+  const nextPlace = Math.min(
+    ...Object.values(hangarOf(company).places ?? {}).filter((day) => day > company.day),
+  );
+  if (nextPlace < Infinity) list.push({ kind: 'place', until: nextPlace, after: nothing });
   // The first time that a job is late, the client asks what should happen now.
   for (const { type, about, day: until } of calendar)
     if (type === 'deadline') {
@@ -157,7 +167,15 @@ function planned(company: Company): Planned[] {
 }
 
 /** Something new, even if it leaves nothing to do. */
-const WORTH_IT: readonly WaitKind[] = ['works', 'research', 'own-rocket', 'firing', 'rolling'];
+const WORTH_IT: readonly WaitKind[] = [
+  'works',
+  'centre',
+  'place',
+  'research',
+  'own-rocket',
+  'firing',
+  'rolling',
+];
 
 /**
  * What everybody is waiting for, and until when: the first planned thing after which the player has
@@ -203,6 +221,8 @@ export function stillComing(company: Company, wait: Wait): boolean {
       return wait.technology !== undefined && isRunning(company, wait.technology);
     case 'works':
       return company.buildings.some(({ id, works }) => id === wait.building && works !== null);
+    case 'centre':
+    case 'place':
     case 'deadline':
     case 'money':
     case 'mayor':

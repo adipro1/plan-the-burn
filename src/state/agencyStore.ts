@@ -46,6 +46,7 @@ export type Screen =
   | 'jobs'
   | 'craft'
   | 'rocket'
+  | 'astronauts'
   /** The first pages of the next chapter. */
   | 'chapter'
   | 'people'

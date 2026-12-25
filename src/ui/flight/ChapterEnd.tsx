@@ -6,6 +6,7 @@ import { hangarOf } from '../../game/company/rocket/hangar.ts';
 import type { LandStage } from '../../render/land/LandStage.ts';
 import { open } from '../../state/agencyStore.ts';
 import { canTurnPage } from '../../state/chapter.ts';
+import { offerOf } from '../../text/offers.ts';
 import { chapterTwoText } from '../../text/chapter-two.ts';
 import { flightText } from '../../text/flight.ts';
 import { journeyText } from '../../text/journey.ts';
@@ -48,9 +49,9 @@ function Ahead({ onClose }: { onClose: () => void }) {
   // The button that was pressed is gone, so the keyboard goes on with the new one.
   useEffect(() => box.current?.querySelector<HTMLElement>('.action-tag')?.focus(), []);
   const text = journeyText;
-  const { offer } = chapterTwoText;
   const ready = canTurnPage(company);
   if (!next) return null;
+  const offer = offerOf(next.number);
   return (
     <dialog
       ref={box}

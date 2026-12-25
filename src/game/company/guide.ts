@@ -18,6 +18,7 @@ import { canStart, knows, runningProjects } from './research.ts';
 import { firingChoice } from './rocket/firing.ts';
 import { chapterOf, hangarOf, savesForPad } from './rocket/hangar.ts';
 import { TECHNOLOGIES } from '../../data/company/technologies.ts';
+import { type MoonStep, moonStep } from './moonway.ts';
 import {
   couldFly,
   type FlightStep,
@@ -53,6 +54,8 @@ export type Step =
   | { readonly kind: 'hire-scientists' | 'research'; readonly idea?: string }
   /** The next step of chapter 2 needs a larger building, and there is enough money for it. */
   | WorksStep
+  /** The people who will fly, and the place where a first stage can stand. */
+  | MoonStep
   /** There is no room for the building, but a neighbour would sell now. */
   | { readonly kind: 'land'; readonly building: BuildingKind }
   /** A larger building would help now. It can wait, so time goes on. */
@@ -156,6 +159,7 @@ export function rocketStep(company: Company): Step | null {
   return (
     finishedRocket(company) ??
     worksStep(company) ??
+    moonStep(company, KEEP) ??
     flightStep(company) ??
     (chapterOf(company) > 1 && company.money >= POOR ? labStep(company) : null)
   );
@@ -214,7 +218,16 @@ export const GOOD_SIZE: Readonly<Record<TeamName, number>> = {
 };
 
 export type Area =
-  'jobs' | 'craft' | 'rocket' | 'build' | 'people' | 'research' | 'store' | 'extras' | 'wall';
+  | 'jobs'
+  | 'craft'
+  | 'rocket'
+  | 'astronauts'
+  | 'build'
+  | 'people'
+  | 'research'
+  | 'store'
+  | 'extras'
+  | 'wall';
 
 /** The parts of the agency that the player can use already. They come one after another. */
 export function areasOf(company: Company): Area[] {
@@ -226,6 +239,7 @@ export function areasOf(company: Company): Area[] {
   if (levelOf(company, 'warehouse') > 0) areas.push('store');
   // The workshop for rockets has a use as soon as there is a pad, or builders at one.
   if (chapterOf(company) > 1 && !savesForPad(company)) areas.splice(2, 0, 'rocket');
+  if (company.astronauts) areas.splice(areas.indexOf('rocket') + 1, 0, 'astronauts');
   // First the second job, then the things that nobody needs.
   if (flights > 1) areas.push('extras', 'wall');
   return areas;
@@ -357,6 +371,7 @@ function duty(company: Company): Step {
   const own = unfinished
     ? null
     : ((poor ? null : worksStep(company)) ??
+      moonStep(company, KEEP) ??
       flightStep(company) ??
       (poor || chapterOf(company) < 2 ? null : labStep(company)));
   if (own && !(satellite && isUrgent(company, satellite))) return own;

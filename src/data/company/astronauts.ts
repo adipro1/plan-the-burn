@@ -338,7 +338,7 @@ export const CREW = {
   friends: 0.5,
   enemies: -0.4,
   /** M and days: the training centre. */
-  centre: { cost: 12, days: 60, steps: 3 },
+  centre: { cost: 12, days: 60, steps: 3, /** M a month. */ upkeep: 0.25 },
   /** Days of quiet after a loss, and how long the others talk about it. */
   silence: 90,
   grief: 240,

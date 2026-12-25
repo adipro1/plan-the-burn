@@ -1,7 +1,7 @@
 import { type CSSProperties, type KeyboardEvent, useRef } from 'react';
 import type { ChapterState } from '../../game/company/chapters.ts';
 import { OPEN_CHAPTERS } from '../../state/open.ts';
-import { chapterTwoText } from '../../text/chapter-two.ts';
+import { offerOf } from '../../text/offers.ts';
 import { nextGoal, shareOf } from '../../game/company/journey.ts';
 import { chapterName, journeyText as text } from '../../text/journey.ts';
 import { JourneyCloth, JourneyPatch } from './JourneyPictures.tsx';
@@ -28,7 +28,7 @@ export function stateOf(chapters: readonly ChapterState[], chapter: ChapterState
   // A chapter that is ready waits for the player, and for the one before.
   if (chapter.steps.length === 0 && chapter.number <= OPEN_CHAPTERS)
     return chapters[chapter.number - 2]?.state === 'done'
-      ? chapterTwoText.offer.ready
+      ? offerOf(chapter.number).ready
       : text.states.later;
   const first = chapters.find(({ steps, number }) => steps.length === 0 && number > OPEN_CHAPTERS);
   return chapter === first ? text.states.building : text.states.later;

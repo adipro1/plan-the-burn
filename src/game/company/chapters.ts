@@ -4,12 +4,13 @@ import {
   CHAPTERS,
   STILL_TO_COME,
 } from '../../data/company/chapters.ts';
+import { CREW } from '../../data/company/astronauts.ts';
 import { FIRST_MISSION, findMission } from '../../data/company/missions.ts';
 import { progress } from './contracts.ts';
 import { MILESTONE } from './guide.ts';
 import { levelOf } from './land.ts';
 import { knows } from './research.ts';
-import { SPACE } from '../../data/company/rockets.ts';
+import { ROCKET_JOBS, SPACE } from '../../data/company/rockets.ts';
 import { chapterOf, hangarOf } from './rocket/hangar.ts';
 import type { Company } from './state.ts';
 
@@ -70,7 +71,24 @@ function goalState(company: Company, key: ChapterGoal): GoalState {
       const { jobs } = hangarOf(company);
       return step(key, Math.min(1, jobs['station'] ?? 0) + Math.min(1, jobs['docking'] ?? 0), 2);
     }
+    // Three people have said yes.
+    case 'crew': {
+      const { crew = [], weeks = 0 } = company.astronauts ?? {};
+      return step(key, weeks > 0 ? CREW.taken : crew.length, CREW.taken);
+    }
+    case 'rocket-lands':
+      return step(key, hangarOf(company).lessons?.landed ?? 0, 1);
+    case 'first-human':
+    case 'moon-robot':
+      return flown(company, key, key);
+    case 'moon-landing':
+      return flown(company, key, 'moon-crew');
   }
+}
+/** A goal that is one job. As long as that is not in the game, everybody only sees it. */
+function flown(company: Company, key: ChapterGoal, job: string): GoalState {
+  const state = step(key, hangarOf(company).jobs[job] ?? 0, 1);
+  return { ...state, later: !state.done && !Object.hasOwn(ROCKET_JOBS, job) };
 }
 
 /** All chapters, with how far the agency has come. */

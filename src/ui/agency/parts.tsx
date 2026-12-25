@@ -37,6 +37,8 @@ export const SCREENS: Partial<Record<Step['kind'], Area>> = {
   pad: 'build',
   choose: 'jobs',
   rocket: 'rocket',
+  astronauts: 'astronauts',
+  place: 'build',
 };
 
 /** The words for a step. Without a free desk the office comes before the people. */

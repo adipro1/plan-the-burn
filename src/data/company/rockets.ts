@@ -721,6 +721,16 @@ export const ROCKET_JOBS: Readonly<Record<string, RocketJobInfo>> = {
     after: ['station'],
     needs: ['rocket-engine', 'rocket-stages', 'precise-burns'],
   }),
+  // Somebody up there is always hungry. Heavy enough for a rocket whose first stage comes home.
+  groceries: job({
+    goal: 'low',
+    payload: 1600,
+    pay: 11,
+    again: 11,
+    chapter: 3,
+    after: ['docking'],
+    needs: ['rocket-engine', 'rocket-stages'],
+  }),
   // The lander with its rover, and the small stage that pushes it out of the orbit round the Earth.
   'moon-robot': job({
     goal: 'low',

@@ -9,6 +9,7 @@ import { canTurnPage } from '../../state/chapter.ts';
 import { open, runTime } from '../../state/agencyStore.ts';
 import { journeyText as text } from '../../text/journey.ts';
 import { agencyText } from '../../text/agency.ts';
+import { offerOf } from '../../text/offers.ts';
 import { chapterTwoText } from '../../text/chapter-two.ts';
 import { MainButton, SideButton } from '../MainButton.tsx';
 import { Sign } from '../workshop/pieces.tsx';
@@ -79,7 +80,7 @@ export function JourneyScreen({ stage }: { stage: LandStage }) {
             ) : chapter.number === now + 1 && canTurnPage(company) ? (
               <div className="mt-4">
                 <MainButton onClick={() => open('chapter')}>
-                  {chapterTwoText.offer.begin}
+                  {offerOf(chapter.number).begin}
                 </MainButton>
               </div>
             ) : null}

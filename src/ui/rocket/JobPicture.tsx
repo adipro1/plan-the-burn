@@ -114,6 +114,71 @@ interface Look {
 }
 
 const LOOKS: Readonly<Record<string, Look>> = {
+  groceries: {
+    sky: '#1e4a63',
+    art: (
+      <>
+        {SKY}
+        {earth(78)}
+        <path d="M122 38h56l-6 40h-44z" fill="#c98f4e" />
+        <path d="M150 38h28l-6 40h-22z" fill="#000" opacity=".14" />
+        <path d="M118 34h64v7h-64z" fill="#e0ad6b" />
+        <path d="M128 34l4-24 9 1-3 23z" fill="#f2d7ac" />
+        <path d="M131 14l8 1M130 20l8 1" stroke="#b56a00" strokeWidth="1.500" />
+        <path d="M145 34c-3-9 0-15 6-15s9 6 6 15z" fill="#4fae6a" />
+        <path
+          d="M151 19c-1-5 2-8 6-9M151 19c0-5-3-7-6-8"
+          stroke="#2c7a48"
+          strokeWidth="2.500"
+          fill="none"
+        />
+        <path d="M161 18h11v16h-11z" fill={RED} />
+        <path d="M161 23h11v6h-11z" fill={PALE} />
+        <ellipse cx="166.500" cy="18" rx="5.500" ry="1.800" fill={GREY} />
+        <circle cx="150" cy="58" r="9" fill={PALE} />
+        <path d="M144 57h12M145 61c2 3 8 3 10 0" stroke={INK} strokeWidth="1.800" fill="none" />
+      </>
+    ),
+  },
+  'moon-robot': {
+    sky: '#0b1026',
+    art: (
+      <>
+        {SKY}
+        <circle cx="206" cy="24" r="9" fill="#2f86c9" />
+        <path d="M200 21c3-3 7-2 8 0s4 2 3 5-5 3-8 2-5-4-3-7z" fill="#4fae6a" />
+        <path d="M0 80c60-14 240-14 300 0v20H0z" fill="#cfd3dc" />
+        <path d="M150 69.500c60 0 120 4 150 10.500v20H150z" fill="#9da5b7" opacity=".4" />
+        <ellipse cx="62" cy="88" rx="20" ry="4" fill="#9da5b7" />
+        <ellipse cx="236" cy="91" rx="16" ry="3.500" fill="#7f889d" />
+        <path
+          d="M134 56l-14 22M166 56l14 22M114 79h12M174 79h12"
+          stroke={PALE}
+          strokeWidth="3"
+          strokeLinecap="round"
+        />
+        <path d="M128 42h44l4 18h-52z" fill={GOLD} />
+        <path d="M150 42h22l4 18h-26z" fill="#b56a00" opacity=".45" />
+        <path
+          d="M108 36l38-6 1 6-38 6zM192 36l-38-6-1 6 38 6z"
+          fill={BLUE}
+          stroke={PALE}
+          strokeWidth="1.300"
+        />
+        <path d="M138 30h24v12h-24z" fill={PALE} />
+        <path d="M150 30v-9" stroke={PALE} strokeWidth="2.500" />
+        <path d="M141 14c4 9 14 9 18 0z" fill={PALE} />
+        <path d="M144 60h12l3 7h-18z" fill="#5a6475" />
+        <g transform="translate(196 78)">
+          <path d="M-9-10H9v6H-9z" fill={PALE} />
+          <path d="M4-10v-7h5v4" stroke={PALE} strokeWidth="2" fill="none" />
+          <circle cx="-7" cy="-1" r="3.500" fill={INK} />
+          <circle cx="0" cy="-1" r="3.500" fill={INK} />
+          <circle cx="7" cy="-1" r="3.500" fill={INK} />
+        </g>
+      </>
+    ),
+  },
   test: {
     sky: '#3a8fd6',
     art: (

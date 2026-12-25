@@ -15,6 +15,7 @@ import type { LandStage } from '../../render/land/LandStage.ts';
 import type { PhotoOrder } from '../../render/land/Postcard.ts';
 import { agencyText, missionText } from '../../text/agency.ts';
 import { goalText, photoText, wallText as text } from '../../text/jobs.ts';
+import { rocketJobText } from '../../text/offers.ts';
 import { chapterTwoText } from '../../text/chapter-two.ts';
 import { hangarOf } from '../../game/company/rocket/hangar.ts';
 import { usePhoto } from '../flight/Photo.tsx';
@@ -153,7 +154,7 @@ export function WallSheet({ stage }: { stage: LandStage }) {
 
 /** Small jobs share one patch and are named after the first of their kind. */
 const nameOf = (key: string): { readonly name: string } =>
-  chapterTwoText.jobs[key] ??
+  rocketJobText(key) ??
   (key in chapterTwoText.patches ? { name: chapterTwoText.patches[key] ?? '' } : null) ??
   missionText(key.startsWith('small-') ? `${key}-low` : key);
 

@@ -1,3 +1,5 @@
+import { CREW } from '../../data/company/astronauts.ts';
+import { centreOf } from './astronauts/crew.ts';
 import {
   BUILDINGS,
   FIRST_PLOTS,
@@ -78,9 +80,10 @@ export const labRoom = (company: Company): number => totalRoom(company, 'lab');
 
 /** Upkeep of all buildings, M a month. During works the old level still has to be kept. */
 export function upkeep(company: Company): number {
+  const centre = centreOf(company)?.step === 0 ? CREW.centre.upkeep : 0;
   return company.buildings.reduce(
     (sum, b) => sum + (b.level === 0 ? 0 : BUILDINGS[b.kind][b.level].upkeep),
-    0,
+    centre,
   );
 }
 

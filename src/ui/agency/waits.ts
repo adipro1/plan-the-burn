@@ -1,6 +1,7 @@
 import type { Wait } from '../../game/company/skips.ts';
 import type { Company } from '../../game/company/state.ts';
 import { buildingText, clientName, technologyText, waitText as text } from '../../text/agency.ts';
+import { chapterThreeText } from '../../text/chapter-three.ts';
 import { chapterTwoText } from '../../text/chapter-two.ts';
 import { placeName } from './names.ts';
 import { rocketName } from './rocketSteps.ts';
@@ -54,6 +55,9 @@ export function waitWords(
         const site = company.buildings.find(({ id }) => id === building);
         return text.works(buildingText(site?.kind ?? '').name);
       }
+      case 'centre':
+      case 'place':
+        return chapterThreeText.waits[kind];
       case 'deadline':
       case 'money':
       case 'mayor':
