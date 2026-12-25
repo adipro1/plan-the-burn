@@ -176,11 +176,15 @@ export function aim(stage: Stage, key: MoonBeat, share: number): void {
       stand(mix(6.4, 6.1, s), mix(8.9, 8.4, s), 1.05);
       LOOK.set(8.2, 1.55, 2.4);
       return put(camera, 42);
-    case 'stand':
-      // Both of them in front of the Earth. It is as high in the sky as it really is.
-      stand(mix(7.3, 6.7, s), mix(9.6, 11.4, s), 0.75);
-      LOOK.set(mix(6.6, 5.9, s), 3.1, 0);
+    case 'stand': {
+      // The Earth between the two of them. It is as high in the sky as it really is.
+      const away = mix(9.6, 11.4, s);
+      const x = 7.15 - ((away - 3.1) * stage.earth.x) / Math.max(0.3, -stage.earth.z);
+      const side = mix(0.12, -0.12, s);
+      stand(x + side, away, 0.75);
+      LOOK.set(x + side - 0.75, 3.1, 0);
       return put(camera, 44);
+    }
   }
 }
 const AHEAD = new Vector3();

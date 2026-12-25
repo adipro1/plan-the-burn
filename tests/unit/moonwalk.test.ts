@@ -22,6 +22,7 @@ import {
   planMoonwalk,
 } from '../../src/game/company/rocket/moonwalk.ts';
 import { readSave, writeSave } from '../../src/game/company/save.ts';
+import { shoreFilm, walkFilm } from '../../src/render/moon/walk/film.ts';
 import { createRandom } from '../../src/sim/rng.ts';
 import { mostPayload } from '../../src/sim/rocketSearch.ts';
 import { massOfRocket } from '../../src/sim/rocketEquation.ts';
@@ -65,6 +66,22 @@ const reckless = ({ ask, options, crew }: MoonwalkQuestion) =>
   { site: 'crater', brake: 'late', alarm: 'go', radar: 'trust', dust: 'down' }[ask as string] ??
   crew;
 
+const ends = (mortal: boolean) =>
+  Array.from({ length: 60 }, (_, i) => play(plan(i + 1, { mortal }), reckless).end);
+const launchWith = (pilot: number) =>
+  launch({
+    crew: people.map((person) => {
+      const one = newAstronaut(person, []);
+      return { ...one, tests: 1, skills: { ...one.skills, pilot } };
+    }),
+  });
+const sure = (pilot: number) =>
+  Array.from({ length: 12 }, (_, i) => {
+    const of = planMoonwalk(launchWith(pilot), createRandom(i + 1));
+    // Inês has it in her hands, so she stays above.
+    const { state } = play(of, (one) => (one.ask === 'stays' ? 'ines' : careful(one)));
+    return state.flight?.plan.drift ?? 0;
+  }).reduce((sum, drift) => sum + drift, 0);
 describe('what it weighs', () => {
   it('lets two flights bring everything into orbit that the way there and back needs', () => {
     const { push, needs, tugs } = moonshipWeights({ ...SHIP, shield: 60, air: 13, windows: 3 });
@@ -122,8 +139,6 @@ describe('a landing with people', () => {
     }
   });
   it('can lose people who went on after a warning, but not with the switch off', () => {
-    const ends = (mortal: boolean) =>
-      Array.from({ length: 60 }, (_, i) => play(plan(i + 1, { mortal }), reckless).end);
     const all = ends(true);
     const alone = all.filter(({ story }) => story === 'alone');
     expect(alone.length).toBeGreaterThan(0);
@@ -171,21 +186,38 @@ describe('a landing with people', () => {
     expect(moonWarnings(launch({ robot: null }))).toContain('no-robot');
   });
   it('makes a steady hand worth something: a trained pilot sees the stone under the dust', () => {
-    const with_ = (pilot: number) =>
-      launch({
-        crew: people.map((person) => {
-          const one = newAstronaut(person, []);
-          return { ...one, tests: 1, skills: { ...one.skills, pilot } };
-        }),
-      });
-    const sure = (pilot: number) =>
-      Array.from({ length: 12 }, (_, i) => {
-        const of = planMoonwalk(with_(pilot), createRandom(i + 1));
-        // Inês has it in her hands, so she stays above.
-        const { state } = play(of, (one) => (one.ask === 'stays' ? 'ines' : careful(one)));
-        return state.flight?.plan.drift ?? 0;
-      }).reduce((sum, drift) => sum + drift, 0);
     expect(sure(9)).toBeLessThan(sure(1));
+  });
+});
+
+describe('the film of it', () => {
+  it('stops at every question, and goes on from there with every answer', () => {
+    for (let seed = 1; seed < 10; seed++) {
+      const of = plan(seed);
+      const { said } = play(of, careful);
+      let before = walkFilm(of, []);
+      for (const [i, choice] of said.entries()) {
+        const asked = moonwalkChoices(of, said.slice(0, i));
+        expect(before.ask).toBe(asked?.ask);
+        const after = walkFilm(of, [...said.slice(0, i), choice]);
+        expect(after.film.lasts).toBeGreaterThanOrEqual(before.film.lasts);
+        // What has been seen stays as it was seen.
+        expect(after.film.beats.slice(0, before.film.beats.length).map(({ key }) => key)).toEqual(
+          before.film.beats.map(({ key }) => key),
+        );
+        before = after;
+      }
+      expect(before.ask).toBe(null);
+      expect(shoreFilm(of, said).beats.length).toBeGreaterThan(0);
+    }
+  });
+  it('ends with an empty sea when nobody comes home, and with the beach when they do', () => {
+    const last = (of: MoonwalkPlan, say: typeof careful) =>
+      shoreFilm(of, play(of, say).said).beats.at(-1)?.key;
+    expect(last(plan(2), careful)).toBe('beach');
+    const thin = plan(2, { design: { ...SHIP, shield: 10 } });
+    expect(play(thin, careful).end.story).toBe('lost');
+    expect(last(thin, careful)).toBe('shore');
   });
 });
 

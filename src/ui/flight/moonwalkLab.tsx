@@ -7,6 +7,7 @@ import type { CapsuleDesign } from '../../game/company/rocket/capsule.ts';
 import {
   type MoonwalkPlan,
   type MoonwalkQuestion,
+  type MoonwalkStory,
   bookMoonwalk,
   endMoonwalk,
   moonwalkChoices,
@@ -25,6 +26,7 @@ import { useAgency } from '../../state/agencyStore.ts';
 import { useLand } from '../../state/landStore.ts';
 import '../styles.css';
 import { crewScene } from './crewScene.ts';
+import { moonwalkScene } from './moonwalkScene.ts';
 
 /**
  * The landing with people without the game around it. The address says which one:
@@ -84,8 +86,8 @@ function answers(plan: MoonwalkPlan): string[] {
 let seed = Number(wish.get('seed') ?? 1);
 let plan = planned(seed);
 let said = answers(plan);
-const wanted = wish.get('end');
-for (let i = 0; wanted && i < 400 && endMoonwalk(plan, said).story !== wanted; i++) {
+const wanted = wish.get('end') as MoonwalkStory | null;
+for (let i = 0; i < 400 && ![null, endMoonwalk(plan, said).story].includes(wanted); i++) {
   plan = planned(++seed);
   said = answers(plan);
 }
@@ -180,6 +182,8 @@ if (canvas && root) {
         onClose: () => (lab['done'] = true),
       };
       const Page = page.default as FunctionComponent<typeof props>;
+      // It is the same one that the page asks for a moment later.
+      if (view === 'play') void moonwalkScene(stage, plan).then((scene) => (lab['scene'] = scene));
       createRoot(root).render(
         <div className="agency">
           <Page {...props} />

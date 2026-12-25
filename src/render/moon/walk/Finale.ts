@@ -723,7 +723,7 @@ export class Finale implements MoonGuest {
         this.#lamp.position.set(0.25, high(0, 0) + 1.72, 0.05);
         target.position.set(2.5, high(2.5, 0.5), 0.5 + 0.4 * Math.sin(time * 0.35));
         target.updateMatrixWorld();
-        this.#lamp.intensity = 46;
+        this.#lamp.intensity = 20;
         this.#frost.visible = true;
         this.#frost.position.set(ICE.x, 0, ICE.z);
         const { time: now, shown } = this.#frost.material.uniforms;
@@ -926,7 +926,7 @@ function aimAt(
 
 /** Ice between the grains: each one flashes when the lamp meets it at the right angle. */
 function frost(): Points<BufferGeometry, ShaderMaterial> {
-  const count = 420;
+  const count = 1100;
   const at = new Float32Array(count * 3);
   const dice = new Float32Array(count);
   for (let i = 0; i < count; i++) {
@@ -949,8 +949,8 @@ function frost(): Points<BufferGeometry, ShaderMaterial> {
         void main() {
           vec4 p = modelViewMatrix * vec4(position, 1.0);
           float turn = sin(time * (0.5 + 1.4 * dice) + dice * 60.0);
-          bright = shown * (0.25 + 1.6 * pow(max(0.0, turn), 12.0)) * smoothstep(2.0, 0.5, length(position.xz));
-          gl_PointSize = clamp((3.0 + 9.0 * dice * dice) * 5.0 / -p.z, 1.0, 9.0);
+          bright = shown * (0.35 + 7.0 * pow(max(0.0, turn), 24.0)) * smoothstep(2.0, 0.5, length(position.xz));
+          gl_PointSize = clamp((1.6 + 5.0 * pow(dice, 6.0)) * 5.0 / -p.z, 1.0, 6.0);
           gl_Position = projectionMatrix * p;
         }`,
       fragmentShader: /* glsl */ `
@@ -962,6 +962,8 @@ function frost(): Points<BufferGeometry, ShaderMaterial> {
         }`,
       transparent: true,
       depthWrite: false,
+      // It only adds light, so its alpha stays empty.
+      premultipliedAlpha: true,
       blending: AdditiveBlending,
     }),
   );

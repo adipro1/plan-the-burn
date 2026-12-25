@@ -858,10 +858,10 @@ export const isMoonwalkAnswer = (question: MoonwalkQuestion, choice: unknown): c
   (question.options.some(({ key }) => key === choice) ||
     (question.ask === 'words' && isWords(choice)));
 
+const costs = (end: CallEnd | null) =>
+  end === 'badly' ? MOON_DAYS.badly : end === 'half' ? MOON_DAYS.half : 0;
 /** Days of air that are left at the end. Below zero there is none. */
 export function moonAir({ plan, dock, went, lift }: MoonwalkState): number {
-  const costs = (end: CallEnd | null) =>
-    end === 'badly' ? MOON_DAYS.badly : end === 'half' ? MOON_DAYS.half : 0;
   const needs = went ? 2 * moonWay().days + MOON_DAYS.walk : 1;
   const left = plan.design.air - needs - costs(dock) - costs(lift);
   // With the switch off somebody always finds one more bottle.

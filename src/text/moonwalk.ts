@@ -386,6 +386,9 @@ export function moonwalkEndText(end: MoonwalkEnd): readonly [title: string, abou
   }
 }
 
+const people =
+  (table: Readonly<Record<Call, string>>) =>
+  (key: string): Words => [table[(key.split(':')[1] ?? 'book') as Call], ''];
 /** The words of one question. */
 export function moonwalkCall(question: MoonwalkQuestion, snag: Snag) {
   const { ask, moon, by, sure } = question;
@@ -398,9 +401,6 @@ export function moonwalkCall(question: MoonwalkQuestion, snag: Snag) {
       choice: (key: string): Words => (key === 'home' ? HOME : words.choice(key)),
     };
   }
-  const people =
-    (table: Readonly<Record<Call, string>>) =>
-    (key: string): Words => [table[(key.split(':')[1] ?? 'book') as Call], ''];
   const quiet = { knows: '' };
   switch (ask) {
     case 'dock':

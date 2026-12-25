@@ -10,15 +10,39 @@ interface Kept {
   readonly flight: string;
   readonly picture: string;
 }
+type Slot = ReturnType<typeof useAgency.getState>['slot'];
 let kept: Kept | null = null;
+/** Of a flight that is still on its way. It has no name until it is booked. */
 let fresh: string | null = null;
 
-/** Copies what has just been drawn. */
+/** Copies what has just been drawn. Only the first landing hangs on the wall. */
 export function takeMoonwalk(canvas: HTMLCanvasElement): void {
+  const { company, slot } = useAgency.getState();
+  if (company?.moonwalk) return;
   const small = document.createElement('canvas');
   [small.width, small.height] = [1280, Math.round((1280 * canvas.height) / canvas.width)];
   small.getContext('2d')?.drawImage(canvas, 0, 0, small.width, small.height);
-  fresh = small.toDataURL('image/jpeg', 0.86);
+  // It is packed beside the film, so that no picture of the film comes late.
+  small.toBlob(
+    (blob) => {
+      if (!blob) return;
+      const reader = new FileReader();
+      reader.addEventListener('load', () => {
+        fresh = String(reader.result);
+        keep(slot, { flight: '', picture: fresh });
+      });
+      reader.readAsDataURL(blob);
+    },
+    'image/jpeg',
+    0.86,
+  );
+}
+function keep(slot: Slot, photo: Kept): void {
+  try {
+    if (slot !== null) localStorage.setItem(keyOf(slot, 'moonwalk'), JSON.stringify(photo));
+  } catch {
+    // Without room for it the picture lasts as long as the page.
+  }
 }
 
 const nameOf = ({ name, moonwalk }: Company): string | null =>
@@ -30,23 +54,22 @@ export function moonwalkPhoto(company: Company): string | null {
   if (flight === null) return null;
   if (kept?.flight === flight) return kept.picture;
   const { slot } = useAgency.getState();
-  try {
-    // The landing is booked after the film, so the picture gets its name only now.
-    if (fresh !== null) {
-      kept = { flight, picture: fresh };
-      fresh = null;
-      if (slot !== null) localStorage.setItem(keyOf(slot, 'moonwalk'), JSON.stringify(kept));
-      return kept.picture;
+  if (fresh !== null) kept = { flight, picture: fresh };
+  else if (slot !== null)
+    try {
+      const found = JSON.parse(
+        localStorage.getItem(keyOf(slot, 'moonwalk')) ?? 'null',
+      ) as Kept | null;
+      const mine = found?.flight === flight || found?.flight === '';
+      if (!found || !mine || !found.picture.startsWith('data:image/')) return null;
+      kept = { flight, picture: found.picture };
+      if (found.flight !== '') return kept.picture;
+    } catch {
+      return null;
     }
-    if (slot === null) return null;
-    const found = JSON.parse(
-      localStorage.getItem(keyOf(slot, 'moonwalk')) ?? 'null',
-    ) as Kept | null;
-    if (found?.flight !== flight || !found.picture.startsWith('data:image/')) return null;
-    kept = found;
-    return found.picture;
-  } catch {
-    // Without room for it the picture lasts as long as the page.
-    return kept?.flight === flight ? kept.picture : null;
-  }
+  if (kept?.flight !== flight) return null;
+  // The landing is booked after the film, so the picture gets its name only now.
+  fresh = null;
+  keep(slot, kept);
+  return kept.picture;
 }

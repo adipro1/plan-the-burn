@@ -237,6 +237,15 @@ const Caption = ({ children }: { children: string }) =>
     </output>
   );
 
+const say = (person: string | undefined, line: 'talk' | 'last' | 'looks' | 'calls' | 'again') =>
+  person === undefined ? null : (
+    <Said
+      person={person}
+      line={moonwalkers[person]?.[line] ?? ''}
+      mood={line === 'talk' || line === 'last' ? 'calm' : 'happy'}
+    />
+  );
+
 /** One line for each view, and none where the picture says it. */
 function Words({
   scene,
@@ -263,10 +272,15 @@ function Words({
     if (now === 'hover' || now === 'still' || now === 'step') duck('sting', 14);
     if (now === 'stand') {
       shot('note', { gain: 0.5 });
-      setTimeout(() => (scene.snap = takeMoonwalk), 3800);
+      // Once at once, for everybody who skips, and once more when the hand is at the helmet.
+      scene.photograph(takeMoonwalk);
     }
   });
   useEffect(() => heard(beat), [beat]);
+  const salutes = beat === 'stand' && share >= 0.5;
+  useEffect(() => {
+    if (salutes) scene.photograph(takeMoonwalk);
+  }, [salutes, scene]);
   // What clicks or touches the ground is felt through the wall, not heard.
   const bump =
     (beat === 'joined' && share >= 0.4) ||
@@ -277,14 +291,6 @@ function Words({
   }, [bump]);
   const [a, b, c] = plan.crew.map(({ person }) => person);
   const { dock, stays, first, landing, words, errand, lift } = state;
-  const say = (person: string | undefined, line: 'talk' | 'last' | 'looks' | 'calls' | 'again') =>
-    person === undefined ? null : (
-      <Said
-        person={person}
-        line={moonwalkers[person]?.[line] ?? ''}
-        mood={line === 'talk' || line === 'last' ? 'calm' : 'happy'}
-      />
-    );
   const { captions } = text;
   switch (beat) {
     case 'joined':
