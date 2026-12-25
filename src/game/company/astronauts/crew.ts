@@ -27,12 +27,16 @@ import type { Company } from '../state.ts';
  *    before `isCompany` looks at the calendar.
  * 3. land: the centre has a place of its own, like the launch pad, and is not in `buildings`. Its
  *    state is `centreOf(company)`: null, or { ready, step } with step 1 to 3 while it is built and 0
- *    when it is done. Draw it with `TrainingCentre` (render/land/training), `show(step)` and
- *    `move(seconds)`. If it should count as a building, let `buildCentre` add one instead.
- *    money.ts: its upkeep (none yet).
- * 4. AgencyApp: a screen 'astronauts' with `<Astronauts company act today />` (ui/astronauts), where
- *    `act` is `doIt` of the store. It chooses its own scene from the state. `corps.tells` and
- *    `corps.exam` wait for an answer: open the screen when one is set, and hold the time.
+ *    when it is done. Draw it with `TrainingCentre` (render/land/training): add `group` to the
+ *    middle of a flat place of 60 x 42 m whose front looks south, call `show(step)` when the state
+ *    changes and `move(seconds)` in every picture, and draw the shadows again when `changed` is
+ *    true. `spinning` and `flying` say whether somebody trains there (`week` of the astronauts).
+ *    Make it before the first look at the land, so that nothing stutters. If it should count as a
+ *    building, let `buildCentre` add one instead. money.ts: its upkeep (none yet).
+ * 4. AgencyApp: a screen 'astronauts' with `<Astronauts company act onClose />` (ui/astronauts),
+ *    loaded when it is needed, where `act` is `doIt` of the store. It chooses its own scene from the
+ *    state. `corps.tells` and `corps.exam` wait for an answer: open the screen when one is set, and
+ *    hold the time. `LostCard` (SecretCard.tsx) is what is shown after a loss.
  * 5. guide.ts: `beginChoice()` when chapter 3 begins, then `buildCentre()`, then the first test.
  * 6. text/agency.ts: words for the notices `astronaut-*` (astronautText.notices, values.person and
  *    values.other hold keys, `firstName` makes names of them) and for the refusals.

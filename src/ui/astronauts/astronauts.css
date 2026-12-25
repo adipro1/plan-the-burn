@@ -129,7 +129,7 @@
   float: left;
   width: 78px;
   height: 88px;
-  margin: 0 10px 6px 0;
+  margin: 0 8px 6px 0;
   padding: 4px 4px 0;
   overflow: hidden;
   background: #fff;
@@ -149,13 +149,13 @@
 }
 .letter-who {
   display: block;
-  height: 96px;
-  padding-top: 36px;
+  height: 98px;
+  padding-top: 32px;
   overflow: hidden;
 }
 .letter-name {
   display: block;
-  font-size: 15px;
+  font-size: 14px;
   font-stretch: 100%;
   font-weight: 750;
   line-height: 1.12;
@@ -164,8 +164,8 @@
   display: block;
   margin-top: 3px;
   color: #5b6776;
-  font-size: 13px;
-  line-height: 1.2;
+  font-size: 12.5px;
+  line-height: 1.15;
 }
 .letter-lines {
   display: block;
@@ -2022,5 +2022,12 @@ button.chair:hover b {
   }
   100% {
     transform: matrix(1, -0, 0, 1, 0, 0);
+  }
+}
+
+/* A low window: the words cover the round window instead of a head. */
+@media (max-height: 680px) {
+  .exam-trouble {
+    top: 178px;
   }
 }

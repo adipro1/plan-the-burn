@@ -1,3 +1,10 @@
+import {
+  armKit,
+  CENTRE,
+  centreKit,
+  DONE,
+  ROUND,
+} from '../../src/render/land/training/centreKit.ts';
 import { describe, expect, it } from 'vitest';
 import {
   ASTRONAUTS,
@@ -404,5 +411,26 @@ describe('saves', () => {
     mendAstronauts(broken);
     expect(broken.astronauts).toBeUndefined();
     expect(broken.calendar.some(({ type }) => type.startsWith('astronaut-'))).toBe(false);
+  });
+});
+
+describe('the training centre on the land', () => {
+  it.each([1, 2, 3, DONE])('stays on its plot and is not too heavy, step %i', (step) => {
+    const shape = centreKit(step).shape();
+    shape.computeBoundingBox();
+    const box = shape.boundingBox!;
+    expect(Math.max(-box.min.x, box.max.x)).toBeLessThanOrEqual(CENTRE.wide / 2 + 0.1);
+    expect(Math.max(-box.min.z, box.max.z)).toBeLessThanOrEqual(CENTRE.deep / 2 + 0.1);
+    // One draw call, and about as many corners as another finished building.
+    expect(shape.getAttribute('position').count).toBeLessThan(90_000);
+  });
+  it('has room for the arm to turn', () => {
+    const shape = armKit().shape();
+    shape.computeBoundingSphere();
+    const places = shape.getAttribute('position');
+    let far = 0;
+    for (let i = 0; i < places.count; i++)
+      far = Math.max(far, Math.hypot(places.getX(i), places.getZ(i)));
+    expect(far).toBeLessThan(ROUND.r - 0.4);
   });
 });
