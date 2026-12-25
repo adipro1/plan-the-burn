@@ -51,12 +51,15 @@ export function Tags({
   hall,
   plan,
   more,
+  capsule = false,
   chosen,
   calls,
   onChoose,
 }: {
   hall: RocketHall;
   plan: RocketPlan;
+  /** People sit on top, in a capsule that has its own drawing. */
+  capsule?: boolean;
   /** Something can be added. */
   more: boolean;
   chosen: Choice | null;
@@ -65,7 +68,10 @@ export function Tags({
   onChoose: (choice: Choice) => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
-  const names = useMemo(() => namesOf(plan, more), [plan, more]);
+  const names = useMemo(
+    () => namesOf(plan, more).filter((key) => key !== 'nose' || !capsule),
+    [plan, more, capsule],
+  );
   useLayoutEffect(() => {
     const said = new Map<string, string>();
     const parts = names.filter((key) => key !== 'add');

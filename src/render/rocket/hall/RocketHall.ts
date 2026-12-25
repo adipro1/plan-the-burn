@@ -79,7 +79,7 @@ const WIDE_OPEN = 1.95;
 const UP_THERE = { high: 4.7, wide: 7.5, below: 0.36 } as const;
 
 const kindOf = (key: string): Kind =>
-  key === 'nose' || key === 'load'
+  key === 'nose' || key === 'load' || key === 'capsule'
     ? 'nose'
     : key.startsWith('rider')
       ? 'rider'

@@ -627,6 +627,7 @@ export function drawingOf(
 
 /** kg that only one of the finished drawings can lift. */
 const HEAVY = 5000;
+const isHuge = (plan: RocketPlan) => plan.stages.some(({ width }) => width === 'huge');
 /** The drawing for a flight that the player has just asked for, with a name that is still free. */
 export const drawingForJob = (
   company: Company,
@@ -636,17 +637,24 @@ export const drawingForJob = (
   const drawing = { ...drawingOf(company, names), job };
   const { payload, capsule } = taskOf(company, job);
   if (hangarOf(company).draft?.job === job) return drawing;
+  const light = payload <= HEAVY;
+  const [large] = SAMPLES.filter((one) => one.payload >= payload);
   if (!capsule) {
     // Nothing that has flown so far lifts 14 tons, and nobody has to guess where to begin.
-    const [large] = SAMPLES.filter((one) => one.payload >= payload);
-    const isHuge = drawing.plan.stages.some(({ width }) => width === 'huge');
-    return payload > HEAVY && large && !isHuge ? { ...drawing, plan: large.plan } : drawing;
+    // The other way round, nobody needs the rocket for the Moon to bring some groceries.
+    return large && light === isHuge(drawing.plan) ? { ...drawing, plan: large.plan } : drawing;
   }
   // People go on the rocket that has shown last that it can lift their capsule.
   const proven = hangarOf(company).reports.findLast(
-    (one) => one.end === 'orbit' && one.goal === 'low' && one.payload >= payload && !one.plan.back,
+    (one) =>
+      one.end === 'orbit' &&
+      one.goal === 'low' &&
+      one.payload >= payload &&
+      !one.plan.back &&
+      !(light && isHuge(one.plan)),
   );
-  return proven && readable(proven.plan) ? { ...drawing, plan: proven.plan } : drawing;
+  if (proven && readable(proven.plan)) return { ...drawing, plan: proven.plan };
+  return large && light === isHuge(drawing.plan) ? { ...drawing, plan: large.plan } : drawing;
 };
 
 /** What the next own rocket could be for. Few at a time, the most important one first. */

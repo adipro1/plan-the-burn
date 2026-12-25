@@ -561,6 +561,7 @@ function Table({
           hall={hall}
           plan={plan}
           more={more}
+          capsule={job !== null && job in CREW_JOBS}
           chosen={part}
           calls={calls}
           onChoose={(key) => setPart(part === key ? null : key)}
