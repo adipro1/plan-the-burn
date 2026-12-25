@@ -88,8 +88,8 @@ export const chapterTwoText = {
       about: 'A capsule with a test dummy inside. Up is the easy part.',
     },
     meet: {
-      text: 'Two calls before lunch',
-      about: 'One satellite wants to be saved. One dead rocket wants to be swept up. You choose.',
+      text: 'Somebody up there needs a hand',
+      about: 'It flies at 28,000 km/h, and so will you. Say hello slowly.',
     },
     station: {
       text: 'Your station is waiting',
@@ -179,9 +179,11 @@ export const chapterTwoText = {
     'fell-back': 'The last one turned back too early. More engine and more tank get higher.',
     height: 'The last one was fine, but not high enough. More engine, more tank.',
     exploded: 'An engine gave up. We know why, so the next one is built better.',
-    'wrong-orbit': 'The last one missed its orbit.',
-    orbit: 'The last one did not do its job.',
+    'wrong-orbit': 'The last one missed its orbit. More engine, or less on board.',
+    orbit: 'The rocket was fine, and then it went wrong up there. Now we know how.',
   } satisfies Readonly<Record<RocketEnd, string>>,
+  /** When a hidden fault has ended it, whatever it looked like from the beach. */
+  fault: 'One hidden part gave up. We have found out which, so the next one is built better.',
   rollOut: {
     text: (name: string) => `${name} is finished`,
     about: 'It goes to the pad at walking pace. Everybody will want to walk along.',

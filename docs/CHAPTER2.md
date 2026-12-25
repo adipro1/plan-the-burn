@@ -10,7 +10,7 @@ Not in this chapter: astronauts and anything about them (chapter 3; a test dummy
 
 | Minute   | What happens                                                                                                                                                                                           | What is new                  |
 | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------- |
-| 0        | The rocket company raises its price and is late. Toni lays an old drawing on the table: a small engine called Wren. Build a launch pad (8 M, paid by the end of chapter 1).                            | Launch pad                   |
+| 0        | The rocket company raises its price and is late. Toni lays an old drawing on the table: a small engine called Wren. Build a launch pad (3 M, there on the first day for most).                         | Launch pad                   |
 | 5        | While the builders work, you put a test rocket together: one engine, one tank, a nose, fins. The workshop says at once how high it flies.                                                              | Rocket workshop              |
 | 10       | First flight of your own, to 26 km. Without fins it tips over after a few seconds, and everybody sees why. It comes back on a parachute.                                                               | A flight that can fail early |
 | 18       | The second rocket is finished, and Toni asks: to the pad, or to the stand first? The engines roar there, or one blows up and costs only an engine.                                                     | Test stand                   |
@@ -62,34 +62,35 @@ Same model as for satellites: hidden faults, found by shaking, by vacuum and hea
 
 | Order | Technology                                                            | Needs first                   | Opens                                                                         | Building                                     |
 | ----- | --------------------------------------------------------------------- | ----------------------------- | ----------------------------------------------------------------------------- | -------------------------------------------- |
-| 1     | None                                                                  | The end of chapter 1          | Wren, slim tanks, fins, test nose                                             | Launch pad, 8 M                              |
+| 1     | None                                                                  | The end of chapter 1          | Wren, slim tanks, fins, test nose                                             | Launch pad, 3 M                              |
 | 2     | Rocket engine                                                         | Small thrusters, light frame  | Swift, Heron, medium tanks                                                    | Hall level 2, 5 M                            |
 | 3     | Rocket stages                                                         | Light frame                   | Second and third stage, Swift long, Tern, small boosters, fairings            |                                              |
 | 4     | Precise burns                                                         | Star tracker, small thrusters | Plover, meeting another craft: rescue, space junk, docking                    | Test centre level 3                          |
-| 5     | Radiators                                                             | Insulating foil               | Cooled engines Gannet and Petrel, wide tanks, large boosters and fairing      | Launch pad level 2, 16 M; hall level 3, 14 M |
+| 5     | Radiators                                                             | Insulating foil               | Cooled engines Gannet and Petrel, wide tanks, large boosters and fairing      | Launch pad level 2, 10 M; hall level 3, 10 M |
 | Free  | Relay satellites, weather radar, sun-tracking panels, long-life parts | One each from chapter 1       | Better pay for satellites and a longer life for the telescope and the station | Ground station                               |
 
-The large rocket weighs 8.5 t empty, more than hall level 2 can lift (5 t). It needs hall level 3 (14 M, 90 days) and pad level 2 (16 M, 90 days).
+The large rocket weighs 8.5 t empty, more than hall level 2 can lift (5 t). It needs hall level 3 (10 M, 60 days) and pad level 2 (10 M, 60 days).
 
 The test centre helps rockets, too: level 2 finds 40% of the faults that shaking or vacuum would show while a rocket is built, level 3 (8 M) finds 80%.
 
 ## Jobs
 
-| Job                               | Payload and goal                                              | Rocket that fits       | Pays                | Costs about                      | Opens after                           |
-| --------------------------------- | ------------------------------------------------------------- | ---------------------- | ------------------- | -------------------------------- | ------------------------------------- |
-| **Weather balloon with ambition** | 60 kg of instruments above 100 km                             | Two Wrens              | 2.5 M               | 1 M                              | First test flight                     |
-| **A seat for a stranger**         | 1 to 3 satellites of 60 to 90 kg                              | Whatever has room left | 1.2 M a seat        | Nearly nothing if you fly anyway | First orbit                           |
-| **There and back**                | Capsule of 180 kg, 200 km, lands under a parachute            | Nine Swifts            | 14 M                | 6.5 M                            | First orbit                           |
-| **Weather over the poles**        | 160 kg, 600 km over the poles                                 | Nine Swifts            | 13 M                | 6 M                              | Weather radar                         |
-| **The lost satellite**            | 400 kg tug, 550 km, pushes it back up                         | One Heron              | 16 M                | 7.5 M                            | Precise burns                         |
-| **Sweeping**                      | 350 kg with net or arm, 620 km, brings one piece of junk down | One Heron              | 15 M                | 7 M                              | Precise burns                         |
-| **The eye**                       | Telescope in 3 pieces of 450 kg, 600 km                       | One Heron, three times | 38 M in three parts | 20 M                             | Rescue or sweeping                    |
-| **The far watcher**               | 140 kg, far transfer orbit                                    | Heron with boosters    | 18 M                | 8.5 M                            | Relay satellites                      |
-| **Finale: the station**           | 3000 kg, 400 km, then a second craft of 400 kg that docks     | Large, then one Heron  | 52 M                | 19 M                             | Large rocket has flown, precise burns |
+| Job                               | Payload and goal                                              | Rocket that fits       | Pays                | Costs about                      | Opens after                   |
+| --------------------------------- | ------------------------------------------------------------- | ---------------------- | ------------------- | -------------------------------- | ----------------------------- |
+| **Weather balloon with ambition** | 60 kg of instruments above 100 km                             | Two Wrens              | 4 M                 | 1 M                              | First test flight             |
+| **A seat for a stranger**         | 1 to 3 satellites of 60 to 90 kg                              | Whatever has room left | 1.2 M a seat        | Nearly nothing if you fly anyway | First orbit                   |
+| **There and back**                | Capsule of 180 kg, 200 km, lands under a parachute            | Nine Swifts            | 14 M                | 6.5 M                            | First orbit                   |
+| **Weather over the poles**        | 160 kg, 600 km over the poles                                 | Nine Swifts            | 13 M                | 6 M                              | Weather radar                 |
+| **The lost satellite**            | 400 kg tug, 550 km, pushes it back up                         | One Heron              | 16 M                | 7.5 M                            | Precise burns                 |
+| **Sweeping**                      | 350 kg with net or arm, 620 km, brings one piece of junk down | One Heron              | 15 M                | 7 M                              | Precise burns                 |
+| **The eye**                       | Telescope in 3 pieces of 450 kg, 600 km                       | One Heron, three times | 38 M in three parts | 20 M                             | Rescue or sweeping            |
+| **The far watcher**               | 140 kg, far transfer orbit                                    | Heron with boosters    | 18 M                | 8.5 M                            | Relay satellites              |
+| **Finale: the station**           | 3000 kg, 400 km, then a second craft of 400 kg that docks     | Large, then one Heron  | 26 M                | 19 M                             | Rescue or sweeping, radiators |
 
-- **The first orbit** has a job of its own: a beacon of 60 kg for the harbour radio, 5 M. Whoever flies an own satellite first needs no beacon.
-- **What the crew builds besides the rocket** (capsule, tug, station) costs 3 to 6 M and 25 to 50 days. The client pays 30% when that begins. After a loss the second one costs 60% of the money and the days, and nobody pays an advance again.
-- **Again:** capsule, weather, lost satellite, sweeping and far watcher come back for about half the pay, and for less each time.
+- **The first orbit** has a job of its own: a beacon of 60 kg for the harbour radio, 7 M. Whoever flies an own satellite first needs no beacon.
+- **What the crew builds besides the rocket** (capsule, tug, station) costs 3 to 6 M and 25 to 50 days. The client pays 30% when that begins. After a loss, and for the next client, it costs 40% of the money and the days. Nobody pays an advance twice.
+- **Again:** capsule, weather, lost satellite, sweeping and far watcher come back for about half the pay, and for a little less each time, but always for more than they cost.
+- **After a loss** everybody looks twice: 40% fewer hidden faults in the next rocket for the same job, and fewer still after two or three losses in a row. So nobody is stuck.
 - **Half a success** pays half and counts as done.
 - **Own satellites** ride on the own rocket with their real mass, up to 700 km. If the rocket is lost, so are they. Their troubles in space are the usual ones, and the crew answers them alone. The rented seat stays as plan B for 1.5 M, as soon as an own rocket has reached orbit.
 - **Seats:** four strangers ask for each flight into orbit, and three fit. They pay at once and can get off again while the rocket is in the hall. A full rocket is good for the good name. Strangers fill what is left under the fairing. Their weight counts, so a greedy rocket flies lower. A lost rocket costs all of them a refund and your good name.
@@ -121,21 +122,25 @@ Order of work: workshop and test rocket first, then the stand, then orbit and se
 - Orbit: jobs in `ROCKET_JOBS`, strangers in `seats.ts`, `answerPhase` in `agency.ts` for the way home (`home.ts`) and for meeting another craft (`meet.ts`).
 - Automatic players: `npm run chapter-two` plays the whole chapter. Careful ones use the stand and listen to the crew, curious ones try every job, reckless ones do not test anything. `STORY=1` in front of it tells one game day by day.
 
-BALANCE
+**The way through the chapter** is in `src/game/company/way.ts`: weather job, first orbit, capsule, rescue or sweeping, station, docking. It knows the ideas and the buildings that each step needs, and which job brings the money for them. Toni always names one next step.
 
-Still missing: screens for the new jobs and for the seats, and rivals.
+**How long it takes,** from `npm run chapter-two`, middle game of 14 to 16, in days: careful players 630 on easy, 700 on normal, 720 on hard; curious ones about 920, 930 and 1020; reckless ones about 990, 990 and 930. Nobody is stuck, and about 30 M are left at the end (40 M for reckless ones on easy).
+
+**The great days** (first in space, first orbit, capsule home, first meeting, station, docking) have fireworks on the land and a word from two people of the crew within a week. The docking ends the chapter.
+
+Still missing: rivals.
 
 **What is simplified:** the climb stays in one plane, wind is a fixed gust, the search is good but not perfect, and stages do not bend. Side by side with real rockets it is between 12% too strict and 29% too generous.
 
 ## Open questions
 
-| Question                                                   | Recommendation                                                                                                                                               |
-| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Hall level 3 and pad level 2 cost 75 M together. Who pays? | Decided: they cost 14 M and 16 M. |
-| Where is the stand?                                        | Decided: it comes with the launch pad and fires the whole first stage.                                                                                       |
-| Relay satellite or station at the end?                     | Station, as agreed. The relay satellite becomes a normal job. SPEC, section 9, then needs a change.                                                          |
-| How often may the first rockets fail?                      | As in the table. Whoever tests wins four of five. If Adi finds it too hard, lower the number of faults and not the physics.                                  |
-| Can the rented rocket still be used?                       | Decided: yes, for 1.5 M once an own rocket has reached orbit. |
-| Heat shield for the capsule?                               | A simple cork shield that comes with the job. The real heat shield stays a technology of chapter 4.                                                          |
-| Names of the engines?                                      | Birds of the coast, small to large: Wren, Swift, Tern, Plover, Petrel, Heron, Gannet.                                                                        |
-| Rivals already in this chapter?                            | Only in the news and on the seats at first. Real rivals later, one new thing at a time.                                                                      |
+| Question                                                   | Recommendation                                                                                                              |
+| ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Hall level 3 and pad level 2 cost 75 M together. Who pays? | Decided: they cost 10 M each.                                                                                               |
+| Where is the stand?                                        | Decided: it comes with the launch pad and fires the whole first stage.                                                      |
+| Relay satellite or station at the end?                     | Station, as agreed. The relay satellite becomes a normal job. SPEC, section 9, then needs a change.                         |
+| How often may the first rockets fail?                      | As in the table. Whoever tests wins four of five. If Adi finds it too hard, lower the number of faults and not the physics. |
+| Can the rented rocket still be used?                       | Decided: yes, for 1.5 M once an own rocket has reached orbit.                                                               |
+| Heat shield for the capsule?                               | A simple cork shield that comes with the job. The real heat shield stays a technology of chapter 4.                         |
+| Names of the engines?                                      | Birds of the coast, small to large: Wren, Swift, Tern, Plover, Petrel, Heron, Gannet.                                       |
+| Rivals already in this chapter?                            | Only in the news and on the seats at first. Real rivals later, one new thing at a time.                                     |

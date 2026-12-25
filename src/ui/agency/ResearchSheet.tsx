@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { MISSIONS, findMission } from '../../data/company/missions.ts';
 import { TECHNOLOGIES } from '../../data/company/technologies.ts';
 import { MILESTONE } from '../../game/company/guide.ts';
@@ -101,6 +102,78 @@ export function ResearchSheet({ pictures }: { pictures: ReadonlyMap<string, stri
   );
 }
 
+/** Ideas that are no part of a satellite, so the workshop has no picture of them. */
+const DRAWINGS: Readonly<Record<string, ReactNode>> = {
+  'rocket-engine': (
+    <>
+      <path d="M42 16h16v14H42z" fill="#c3d0de" />
+      <path d="M36 30h28l4 13-6 6H38l-6-6z" fill="#8d9db2" />
+      <path d="M68 24h12v18H68z" fill="#d8432f" />
+      <path d="M62 33h8" stroke="#c3d0de" strokeWidth="4" />
+      <path d="M42 49h16c1 13 8 20 12 31H30c4-11 11-18 12-31z" fill="#d18e00" />
+      <path d="M50 49h8c1 13 8 20 12 31H50z" fill="#a86f00" />
+    </>
+  ),
+  'rocket-stages': (
+    <>
+      <path d="M50 8c7 7 10 14 10 23v13H40V31c0-9 3-16 10-23z" fill="#f4f7fb" />
+      <path d="M50 8c7 7 10 14 10 23v13H50z" fill="#c3d0de" />
+      <path d="M42 44h16l3 7H39z" fill="#5a6475" />
+      <g transform="rotate(16 50 76)">
+        <path d="M38 62h24v24H38z" fill="#f4f7fb" />
+        <path d="M50 62h12v24H50z" fill="#c3d0de" />
+        <path d="M38 62h24v5H38z" fill="#d8432f" />
+        <path d="M43 86h14l4 7H39z" fill="#5a6475" />
+      </g>
+    </>
+  ),
+  'precise-burns': (
+    <>
+      <path
+        d="M10 70a48 48 0 0180-22"
+        fill="none"
+        stroke="#ffb71b"
+        strokeWidth="3.500"
+        strokeDasharray="7 6"
+      />
+      <path d="M58 24h18v15H58z" fill="#c3d0de" />
+      <path d="M46 26h10v11H46zM78 26h10v11H78z" fill="#4a86cc" />
+      <path d="M24 56h18v14H24z" fill="#ffb71b" />
+      <path d="M42 59l6-2v12l-6-2z" fill="#c3d0de" />
+      <path d="M24 59l-14 4 14 4z" fill="#ff8a3d" />
+    </>
+  ),
+  radiators: (
+    <>
+      <path d="M20 26h60v48H20z" fill="#c3d0de" />
+      <path d="M50 26h30v48H50z" fill="#a9b7c6" />
+      <path
+        d="M28 36h40c8 0 8 9 0 9H32c-8 0-8 10 0 10h36c8 0 8 9 0 9H28"
+        fill="none"
+        stroke="#d8432f"
+        strokeWidth="5"
+        strokeLinecap="round"
+      />
+      <path
+        d="M32 18c-4-5 4-7 0-12M50 18c-4-5 4-7 0-12M68 18c-4-5 4-7 0-12"
+        fill="none"
+        stroke="#ff8a3d"
+        strokeWidth="3.500"
+        strokeLinecap="round"
+      />
+    </>
+  ),
+  any: (
+    <>
+      <path
+        d="M50 16a24 24 0 0113 44c-3 2-3 5-3 8H40c0-3 0-6-3-8a24 24 0 0113-44z"
+        fill="#ffd66e"
+      />
+      <path d="M40 72h20v5H40zM43 80h14v5H43z" fill="#8d9db2" />
+    </>
+  ),
+};
+
 /** What has to be known before the lab can begin with an idea. */
 const needsOf = (company: Company, technology: string): string =>
   chapterTwoText.locked(
@@ -155,7 +228,13 @@ function Idea({
           <circle cx="50" cy="50" r="46" />
           <circle cx="50" cy="50" r="46" pathLength={1} strokeDasharray={`${String(done)} 1`} />
         </svg>
-        {picture && <img src={picture} alt="" draggable={false} />}
+        {picture ? (
+          <img src={picture} alt="" draggable={false} />
+        ) : (
+          <svg viewBox="0 0 100 100" aria-hidden="true" className="idea-drawing">
+            {DRAWINGS[key] ?? DRAWINGS['any']}
+          </svg>
+        )}
         {known && (
           <span className="idea-known">
             <Sign name="tick" className="size-4" />

@@ -41,7 +41,11 @@ export function rocketWords(
       }
       const last = hangarOf(company).reports.at(-1);
       if (step.why === 'again' && last)
-        return { text: text.rocket.again.text, about: text.lessons[last.end], button };
+        return {
+          text: text.rocket.again.text,
+          about: last.failures.length > 0 ? text.fault : text.lessons[last.end],
+          button,
+        };
       if (step.why !== 'first' && step.why !== 'again') return { ...text.rocket[step.why], button };
       const { first } = text.rocket;
       const working = company.buildings.some(({ kind, works }) => kind === 'pad' && works);

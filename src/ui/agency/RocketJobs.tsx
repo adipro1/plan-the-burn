@@ -28,10 +28,12 @@ const PATCHES: Readonly<Record<string, PictureName>> = {
 /** Clients who want to fly on the player's own rocket. Nothing has to be signed: whoever flies is paid. */
 export function RocketJobs() {
   const company = useCompany();
-  // What Toni speaks of comes first.
+  // What Toni speaks of comes first, and then whoever pays best.
   const chosen = chosenJobs(company);
   const jobs = rocketJobs(company).toSorted(
-    (a, b) => Number(chosen.includes(b)) - Number(chosen.includes(a)),
+    (a, b) =>
+      Number(chosen.includes(b)) - Number(chosen.includes(a)) ||
+      taskOf(company, b).pay - taskOf(company, a).pay,
   );
   if (jobs.length === 0) return null;
   const { rocket, jobs: done } = hangarOf(company);
