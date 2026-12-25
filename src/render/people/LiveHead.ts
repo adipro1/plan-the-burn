@@ -12,8 +12,8 @@ const FACES: Readonly<
   Record<Feeling, { up: number; lean: number; lid: number; mouth: keyof typeof MOUTHS }>
 > = {
   calm: { up: 0, lean: 0, lid: 0.07, mouth: 'smile' },
-  happy: { up: 0.008, lean: 0.04, lid: 0.1, mouth: 'smile' },
-  glad: { up: 0.012, lean: 0.05, lid: 0.06, mouth: 'grin' },
+  happy: { up: 0.007, lean: 0, lid: 0.1, mouth: 'smile' },
+  glad: { up: 0.012, lean: -0.04, lid: 0.08, mouth: 'grin' },
   worried: { up: 0.006, lean: 0.34, lid: 0, mouth: 'wavy' },
   amazed: { up: 0.018, lean: 0.02, lid: 0, mouth: 'open' },
 };
@@ -52,9 +52,9 @@ const MOUTHS = {
     ),
   grin(s: Shape) {
     // Open from ear to ear, with the upper teeth and a tongue.
-    blob(s, 'scorched', 0.05, [0, 0.076, 0.131], [1, 0.6, 0.42]);
-    blob(s, 'white', 0.036, [0, 0.0915, 0.1445], [1, 0.19, 0.2]);
-    blob(s, 'copper', 0.024, [0, 0.0585, 0.1405], [1, 0.36, 0.36]);
+    blob(s, 'scorched', 0.046, [0, 0.0765, 0.1325], [1, 0.52, 0.42]);
+    blob(s, 'white', 0.035, [0, 0.0905, 0.1465], [1, 0.19, 0.2]);
+    blob(s, 'copper', 0.024, [0, 0.0625, 0.1435], [1, 0.3, 0.34]);
   },
   open: (s: Shape) => blob(s, 'scorched', 0.021, [0, 0.074, 0.139], [1, 1.15, 0.45]),
 } as const;

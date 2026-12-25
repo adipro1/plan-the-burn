@@ -129,7 +129,9 @@ export class Cabin {
       const head = face(who);
       head.position.set(...HEAD);
       other.add(head, cook(addSuit));
-      other.position.set(i === 0 ? -0.43 : 0.57, i === 0 ? -0.02 : -0.1, -0.12);
+      const [x, y, z] = BESIDE[i] ?? BESIDE[0];
+      other.position.set(x, y, z);
+      other.rotation.z = i === 0 ? 0 : -0.12;
       this.#friends.push(other);
       this.scene.add(other);
     }
@@ -325,7 +327,7 @@ export class Cabin {
       this.#star.rotation.z += time * (trouble === 'spin' ? 2.6 : 0.6);
     for (const [i, other] of this.#friends.entries())
       other.position.y =
-        (i === 0 ? -0.02 : -0.1) +
+        (BESIDE[i] ?? BESIDE[0])[1] +
         0.004 * rattle(43 + i * 9, 77) +
         float * 0.004 * Math.sin(time * 0.6 + i);
     const calm = this.#outside !== null && heat < 0.01;
@@ -368,8 +370,8 @@ export class Cabin {
     this.#panel.color.setRGB(0.62, 0.82, 1);
     if (this.#faces.length > 0) {
       // A small lamp over the camera, so that everybody sees who is up there.
-      this.#sky.intensity = Math.max(this.#sky.intensity, 0.5 * dim);
-      this.#soft.intensity = trouble === 'dark' ? 0.05 : trouble ? 0.16 : 0.3;
+      this.#sky.intensity = Math.max(this.#sky.intensity, 0.85 * dim);
+      this.#soft.intensity = trouble === 'dark' ? 0.09 : trouble ? 0.34 : 0.6;
     }
     if (trouble) {
       const beat = 0.5 + 0.5 * Math.sin(time * 6.5);
@@ -539,6 +541,11 @@ function addHead(s: Shape): void {
     );
 }
 
+/** Where the others are, from the one in front. The third is below the window. */
+const BESIDE = [
+  [-0.44, 0, -0.12],
+  [0.56, -0.29, 0.03],
+] as const;
 /** How large a drawn head is in here. */
 const FACE = 0.74;
 /** The ring that the helmet sits on. */

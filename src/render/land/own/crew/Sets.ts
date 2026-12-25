@@ -16,7 +16,8 @@ import {
 } from 'three';
 import { createRandom } from '../../../../sim/rng.ts';
 import type { Yard } from '../../../moon/craft.ts';
-import type { Corner, Shape } from '../../../rocket/Shape.ts';
+import { LiveHead } from '../../../people/LiveHead.ts';
+import type { Shape } from '../../../rocket/Shape.ts';
 import { Kit, type LookName } from '../../Kit.ts';
 import { type Act, LifePeople, type Somebody } from '../../LifePeople.ts';
 import { addGlow, makeOutdoor } from '../../outdoor.ts';
@@ -344,8 +345,18 @@ const TURN = new Quaternion();
 const MATRIX = new Matrix4();
 const ONE = new Vector3(1, 1, 1);
 
-/** The large round window seen from inside, with whoever looks out of it. The camera looks at -z. */
-export function buildPorthole(yard: Yard, orange: Yard, friends: number): Group {
+/** A window with people at it. */
+export interface Porthole {
+  readonly group: Group;
+  /** They look out, then at each other, and out again. */
+  look(time: number, share: number): void;
+}
+
+/**
+ * The large round window seen from inside, with those who look out of it at its edges. The camera
+ * looks at -z.
+ */
+export function buildPorthole(yard: Yard, suit: Yard, crew: readonly string[]): Porthole {
   const group = new Group();
   const r = PORT;
   group.add(
@@ -415,20 +426,47 @@ export function buildPorthole(yard: Yard, orange: Yard, friends: number): Group 
         );
     }, 0.01),
   );
-  const back = (x: number, y: number, z: number, turn: number, size: number) => {
-    const one = orange.make((s) => addBack(s), 0.008);
-    one.position.set(x, y, z);
-    one.rotation.set(0, turn, -0.06);
-    one.scale.setScalar(size);
+  const faces = crew.slice(0, 2).map((who, i) => {
+    const side = i === 0 ? -1 : 1;
+    const one = new Group();
+    const live = new LiveHead(yard.surface, who);
+    live.object.position.y = 0.045;
+    live.object.scale.setScalar(0.72);
+    const body = suit.make((s) => addBack(s), 0.008);
+    body.rotation.y = -side * 1.15;
+    one.add(live.object, body);
+    one.position.set(side * (i === 0 ? 0.4 : 0.43), i === 0 ? -0.2 : -0.29, 0.36);
+    one.rotation.z = side * 0.08;
     group.add(one);
+    return { live, side };
+  });
+  return {
+    group,
+    look(time, share) {
+      for (const [i, { live, side }] of faces.entries()) {
+        const met =
+          faces.length > 1 ? smooth(0.52, 0.6, share) * (1 - smooth(0.8, 0.88, share)) : 0;
+        // From the side one sees the face, and what it looks at.
+        live.object.rotation.set(
+          -0.04 + 0.02 * Math.sin(time * 0.5 + i),
+          -side * (1.42 - 0.35 * met) + 0.03 * Math.sin(time * 0.37 + i * 2),
+          0,
+        );
+        live.gaze.x = side * (met > 0.5 ? 0.1 : -0.7);
+        live.gaze.y = met > 0.5 ? 0 : -0.25;
+        live.feels = met > 0.5 || share > 0.7 ? 'glad' : i === 0 ? 'amazed' : 'happy';
+        live.update(time);
+      }
+    },
   };
-  back(-0.32, -0.33, 0.4, -0.5, 0.95);
-  if (friends > 0) back(0.4, -0.42, 0.34, 0.5, 0.9);
-  return group;
 }
+const smooth = (from: number, to: number, x: number) => {
+  const s = Math.min(1, Math.max(0, (x - from) / (to - from)));
+  return s * s * (3 - 2 * s);
+};
 export const PORT = 0.44;
 
-/** Head and shoulders from behind. */
+/** Neck and shoulders. */
 function addBack(s: Shape): void {
   s.put(new Matrix4().makeScale(1, 1, 0.66), () => {
     s.lathe(
@@ -467,11 +505,4 @@ function addBack(s: Shape): void {
     ],
     { sides: 56, bevel: 0.004 },
   );
-  s.at(0, 0.16, 0, () => {
-    const shell: Corner[] = Array.from({ length: 22 }, (_, i) => {
-      const a = -1.05 + (i / 21) * (Math.PI / 2 + 1.05);
-      return [Math.max(0, Math.cos(a) * 0.15), Math.sin(a) * 0.162];
-    });
-    s.lathe('white', shell, { sides: 96, soft: true });
-  });
 }

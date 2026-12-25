@@ -15,6 +15,7 @@ import {
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Livery } from '../rocket/looks.ts';
 import type { Corner, Shape } from '../rocket/Shape.ts';
+import { type Feeling, LiveHead } from '../people/LiveHead.ts';
 import type { Yard } from './craft.ts';
 
 /** A person in a space suit, made of stiff parts on joints. It looks along +x, its soles at y = 0. */
@@ -32,6 +33,12 @@ export interface Astronaut {
   wave(share: number, time: number): void;
   /** Legs that only stand become one piece, which is cheaper. It holds until they have to walk again. */
   firm(on: boolean): void;
+  /** Where the helmet is: closed over the head, or under the left arm. Only for those with a face. */
+  wear(helmet: 'on' | 'arm'): void;
+  /** What the face shows, and where its eyes look: to its left and up, -1 to 1. */
+  face(feels: Feeling, time: number, x?: number, y?: number): void;
+  /** Turns the head to its left, rad. */
+  glance(turn: number): void;
 }
 
 const HIP = 0.98;
@@ -66,6 +73,8 @@ export function buildAstronaut(
   yard: Yard,
   commander: boolean,
   suit: 'moon' | 'launch' = 'moon',
+  /** Whose face is under the helmet. */
+  who?: string,
 ): Astronaut {
   const heavy = suit === 'moon';
   const object = new Group();
@@ -185,7 +194,18 @@ export function buildAstronaut(
   const head = new Group();
   head.position.y = 0.52;
   chest.add(head);
-  head.add(
+  const helmet = new Group();
+  head.add(helmet);
+  const live = who === undefined ? null : new LiveHead(yard.surface, who, { quality: 0.6 });
+  if (live) {
+    // It looks along +x here, like the rest of the body.
+    live.object.rotation.y = Math.PI / 2;
+    live.object.scale.setScalar(0.86);
+    live.object.position.y = 0.005;
+    live.object.visible = false;
+    head.add(live.object);
+  }
+  helmet.add(
     yard.make(
       (s) => {
         s.lathe(
@@ -384,10 +404,41 @@ export function buildAstronaut(
     chest.rotation.set(0, 0, -0.07 + breath);
     head.rotation.set(0, 0, 0);
   };
+  let carries = false;
+  /** The left arm goes around the helmet. */
+  const carry = () => {
+    const left = sides[0];
+    if (!carries || !left) return;
+    left.arm.rotation.set(0.62, 0, -0.12);
+    left.fore.rotation.set(-0.5, 0, 1.45);
+  };
   let whole: Mesh | null = null;
   const legs: Mesh[] = [];
   return {
     object,
+    wear(where) {
+      const arm = where === 'arm' && live !== null;
+      carries = arm;
+      if (live) live.object.visible = arm;
+      (arm ? chest : head).add(helmet);
+      if (arm) {
+        helmet.position.set(0.09, -0.03, -0.375);
+        helmet.rotation.set(0.12, 0.35, -0.2);
+        carry();
+      } else {
+        helmet.position.set(0, 0, 0);
+        helmet.rotation.set(0, 0, 0);
+      }
+    },
+    face(feels, time, x = 0, y = 0) {
+      if (!live) return;
+      live.feels = feels;
+      [live.gaze.x, live.gaze.y] = [x, y];
+      live.update(time);
+    },
+    glance(turn) {
+      head.rotation.y = turn;
+    },
     firm(on) {
       if (on && !whole) {
         this.stand(0);

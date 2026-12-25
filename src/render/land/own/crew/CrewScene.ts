@@ -46,6 +46,7 @@ import {
   STREET,
   TOWN,
   TownPlace,
+  type Porthole,
   bridgeKit,
   buildPorthole,
   cageKit,
@@ -155,7 +156,7 @@ export class CrewScene implements Room {
   /** The four fires of the escape rocket, drawn as two. */
   readonly #pulls: readonly Flame[];
   readonly #cabin: Cabin;
-  readonly #porthole: Group;
+  readonly #porthole: Porthole;
   readonly #thing: Group;
   readonly #main: Canopy;
   readonly #spare: Canopy;
@@ -235,10 +236,10 @@ export class CrewScene implements Room {
       own ? { thing: own, who: first, friends: crew.slice(1) } : null,
       true,
     );
-    this.#porthole = buildPorthole(yard, orange, crew.length - 1);
+    this.#porthole = buildPorthole(yard, orange, crew);
     this.#thing = own ? yard.make(own, 0.004) : new Group();
     this.#thing.scale.setScalar(1.15);
-    this.#porthole.add(this.#thing);
+    this.#porthole.group.add(this.#thing);
     this.#main = new Canopy(4.1 * (design.seats === 1 ? 1.35 : 1.8), livery.accent);
     this.#spare = new Canopy(2.75 * (design.seats === 1 ? 1.5 : 2), 0xd8502a);
     this.#bags = createBags();
@@ -259,7 +260,7 @@ export class CrewScene implements Room {
       first: (i * 0.618) % 1,
     }));
     this.#flyers = Array.from({ length: Math.max(1, crew.length) }, (_, i) =>
-      buildAstronaut(orange, i === 0, 'launch'),
+      buildAstronaut(orange, i === 0, 'launch', crew[i]),
     );
     this.#people.add(...this.#flyers.map(({ object }) => object));
     this.#cage = cageKit().mesh('crew cage');
@@ -278,7 +279,7 @@ export class CrewScene implements Room {
       this.#blaze,
       this.#plasma.mesh,
       this.#pieces.mesh,
-      this.#porthole,
+      this.#porthole.group,
     );
   }
 
@@ -628,7 +629,7 @@ export class CrewScene implements Room {
     const looks = key === 'earth';
     if (this.#body.parent !== this.#front) this.#front.add(this.#body);
     this.#body.visible = !looks;
-    this.#porthole.visible = looks;
+    this.#porthole.group.visible = looks;
     this.#body.position.set(0, 0, 0);
     // The shield, or the engine below it, looks where it is going.
     this.#body.rotation.set(0, 0, Math.PI / 2 - dive);
@@ -680,6 +681,11 @@ export class CrewScene implements Room {
       // Sixteen mornings a day, and two of them in this view.
       const turn = 0.5 - share * 5.4;
       sun.set(Math.cos(turn), Math.sin(turn), 0.32).normalize();
+    } else if (key === 'round' || key === 'burn' || key === 'apart') {
+      // The last minute of the night: the Sun is under the edge of the Earth, which is far below them.
+      const rise = -0.21 + (key === 'round' ? 0 : key === 'burn' ? 0.03 + 0.04 * share : 0.1);
+      const [x, z] = DAWNS[key];
+      sun.set(x, 0, z).normalize().multiplyScalar(Math.cos(rise)).setY(Math.sin(rise));
     } else {
       const hour = fled ? HOURS.land + 1 : HOURS.land - ((home?.time ?? 0) - t) / 3600;
       sunAt(((hour % 24) + 24) % 24, sun).applyAxisAngle(SOUTH, angle);
@@ -717,8 +723,9 @@ export class CrewScene implements Room {
       this.#blaze.color.setRGB(0.45, 0.72, 1);
       this.#blaze.intensity = 1.1;
       this.#blaze.position.set(0, 0.05, -0.75).applyQuaternion(camera.quaternion);
-      this.#porthole.position.set(0, 0, -1.12).applyQuaternion(camera.quaternion);
-      this.#porthole.quaternion.copy(camera.quaternion);
+      this.#porthole.group.position.set(0, 0, -1.12).applyQuaternion(camera.quaternion);
+      this.#porthole.group.quaternion.copy(camera.quaternion);
+      this.#porthole.look(time, share);
       this.#thing.position.set(
         0.3 - 0.16 * share,
         -0.1 + 0.04 * Math.sin(time * 0.5),
@@ -938,9 +945,15 @@ export class CrewScene implements Room {
         one.object.position.set(line + aside, y + 0.02, ahead + (i === 0 ? -0.5 : 0.35 * i));
         one.object.rotation.set(0, Math.PI / 2, 0);
         one.walk(share * 5.2 + i * 0.37, 0.72);
+        one.wear('arm');
+        one.face(i === 1 ? 'amazed' : 'happy', time, 0, 0.25);
+        // One look at each other, or back at everybody who waits.
+        const turns = smooth(0.42 + i * 0.06, 0.52 + i * 0.06, share);
+        one.glance((i === 0 ? -1.15 : 0.95) * turns * (1 - smooth(0.76, 0.86, share)));
       }
-      EYE.set(line + 1.9 - 0.5 * s, y + mix(0.5, 0.75, s), ahead + mix(3.9, 5.2, s));
-      LOOK.set(line + 0.9, y + mix(9, 15, s), z + STAND.z);
+      // Behind them, with all of them in the lower third until the cut, and the rocket over them.
+      EYE.set(line + (some > 1 ? 1.5 : 1.25) - 0.25 * s, y + 1.1, ahead + mix(4.7, 5.3, s));
+      LOOK.copy(EYE).add(OFF.set(some > 1 ? -0.09 : -0.05, 0.315, -1));
       put(camera, 64, 0.0009, time);
       return;
     }
@@ -951,6 +964,8 @@ export class CrewScene implements Room {
         one.object.position.set(line + aside, y + 0.02, z + 10.4 + (i === 0 ? 0.4 : 0));
         one.object.rotation.set(0, Math.PI / 2 - Math.PI * turned, 0);
         one.stand(time + i * 3);
+        one.wear('arm');
+        one.face('glad', time, 0.2, 0);
         if (this.#cast.crew.length > 0)
           one.wave(
             smooth(0.2 + i * 0.07, 0.36 + i * 0.07, share) * (1 - smooth(0.86, 0.97, share)),
@@ -972,11 +987,14 @@ export class CrewScene implements Room {
           cy,
           cz + (i === 0 ? 0.15 : -0.25),
         );
-        one.object.rotation.set(0, -Math.PI / 2 + 0.9 - 0.5 * s + i * 0.3, 0);
+        // They look out over the sea, and then up to where they are going.
+        one.object.rotation.set(0, mix(-2.25, -1.75, s) + (i - (some - 1) / 2) * 0.3, 0);
         one.stand(time + i * 3, 0.5 * Math.sin(share * 3));
+        one.wear('arm');
+        one.face(i === 1 ? 'worried' : share > 0.55 ? 'glad' : 'amazed', time, 0.3, 0.2);
       }
-      EYE.set(cx - mix(3.4, 2.7, s), cy + mix(2.6, 1.8, s), cz + mix(6.6, 5.6, s));
-      LOOK.set(cx + 1.1, cy + 1.25, cz);
+      EYE.set(cx - mix(2.5, 1.8, s), cy + mix(2.3, 1.7, s), cz + mix(5.2, 4.3, s));
+      LOOK.set(cx + 0.75, cy + 1.2, cz);
       DECK.set(cx, cy, cz);
       put(camera, 46, 0.0012, time);
       return;
@@ -992,6 +1010,7 @@ export class CrewScene implements Room {
       );
       one.object.rotation.set(0, -back * (2.1 + i * 0.25), 0);
       one.stand(time + i * 2);
+      one.wear('on');
       if (this.#cast.crew.length > 0 && i === 0)
         one.salute(smooth(0.36, 0.46, share) * (1 - smooth(0.62, 0.72, share)));
     }
@@ -1053,6 +1072,8 @@ export class CrewScene implements Room {
       );
       one.firm(true);
       one.stand(dummy ? 0 : time + i * 2);
+      one.wear('arm');
+      one.face('glad', time, 0.6 * Math.sin(time * 0.8 + i), 0);
       if (!dummy) one.wave(1, time * 0.92 + i * 1.3);
     }
     parade.crowd.act('jump', 'wave', 'dance', 'film', 'jump', 'wave');
@@ -1387,6 +1408,13 @@ const LANDED: ReadonlySet<CrewBeat> = new Set(['hush', 'shore', 'boat', 'parade'
 /** How far around the Earth each view is taken, rad from the place of the burn. */
 const PLACES_SEEN = { round: 0, days: 1.2, earth: 0.35 } as const;
 
+/** Where the edge of the Earth glows, seen from the camera: behind the craft and beside it. */
+const DAWNS = {
+  round: [0.55, -0.84],
+  burn: [-0.93, -0.36],
+  apart: [0.45, -0.9],
+} as const;
+
 const pause = () => new Promise((resolve) => setTimeout(resolve, 0));
 const UP = new Vector3(0, 1, 0);
 const SOUTH = new Vector3(0, 0, 1);
@@ -1446,12 +1474,12 @@ function look(
       put(camera, 40, 0, 0);
       return;
     case 'round':
-      around(mix(5.6, 5, s) * k, -0.95 + 0.012 * Math.sin(time * 0.2), 0.3);
+      around(mix(4.9, 4.2, s) * k, -0.95 + 0.012 * Math.sin(time * 0.2), 0.3);
       LOOK.set(0.35 * k, -0.5 * k, 0);
       put(camera, 40, 0, 0);
       return;
     case 'burn':
-      around(mix(4.8, 5.6, s) * k, mix(0.72, 0.5, s), mix(0.16, 0.22, s));
+      around(mix(4.1, 4.7, s) * k, mix(0.72, 0.5, s), mix(0.16, 0.22, s));
       LOOK.set(0.9 * k, -0.05, 0);
       put(camera, 42, 0.0012, time);
       return;

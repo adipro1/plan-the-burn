@@ -1025,23 +1025,28 @@ export class ComebackScene implements Room {
     const ship = this.#onShip;
     const base = ship ? SHIP_AT : FIELD_AT;
     const deck = base.y + (ship ? DECK.high : COAST_HIGH);
+    const end = (from: Vector3, up: number) => endOf(from, tall, up);
     switch (key) {
       case 'clouds': {
-        // Close to the fins that steer, and then far enough to see where it goes.
-        const far = mix(0.62, 1.5, smooth(0.25, 1, share));
-        EYE.copy(at).add(OFF.set(-0.55 * far * tall, tall * mix(0.62, 1.15, s), 0.95 * far * tall));
-        LOOK.copy(at).add(OFF.set(0, tall * mix(0.34, -0.72, s), 0));
-        put(camera, 46, 0.003, time);
+        // Over its shoulder: the fins that steer, and below them the place where it wants to go.
+        EYE.copy(at).add(
+          OFF.set(-0.5, 0, 0.86)
+            .multiplyScalar(tall * mix(0.95, 0.8, s))
+            .setY(tall * mix(1.5, 1.75, s)),
+        );
+        fit(camera, [end(at, 0.56), end(at, -0.6), base], 46, 66);
+        shiver(camera, 0.003, time);
         return;
       }
       case 'light': {
         // From above, past the stage and its fire, down to where it wants to go.
-        CAST.copy(at).sub(base).normalize();
-        EYE.copy(at).addScaledVector(CAST, tall * mix(1.75, 1.3, s));
-        EYE.x -= 0.62 * tall;
-        EYE.z += 0.98 * tall;
-        LOOK.copy(at).add(OFF.set(-0.34 * tall, 0, 0.54 * tall));
-        put(camera, 54, 0.004, time);
+        EYE.copy(at).add(
+          OFF.set(-0.52, 0, 0.84)
+            .multiplyScalar(tall * mix(0.85, 1, s))
+            .setY(tall * mix(1.7, 1.45, s)),
+        );
+        fit(camera, [end(at, 0.56), end(at, -0.8), base], 46, 66);
+        shiver(camera, 0.004, time);
         return;
       }
       case 'again': {
@@ -1090,13 +1095,11 @@ export class ComebackScene implements Room {
         const far = tall * (ship ? 3.5 : 3.1);
         EYE.set(base.x - far * 0.24, base.y + (ship ? 3.2 : 2.4), base.z + far * 1.02);
         if (!ship) EYE.y = Math.max(EYE.y, this.#world.heightAt(EYE.x, EYE.z) + 1.7);
-        const up = deck + tall * 0.5;
-        LOOK.set(
-          mix(base.x, at.x, 0.45),
-          up + Math.max(0, high - tall * 0.42) * mix(0.62, 0.9, Math.min(1, high / 60)),
-          base.z,
-        );
-        put(camera, mix(33, 40, Math.min(1, high / 90)), over > -2 && over < 0.4 ? 0.002 : 0, time);
+        // All of it and the ground that it comes to, as long as both fit.
+        ENDS[2].set(mix(base.x, at.x, 0.45), deck - tall * 0.06, base.z);
+        fit(camera, [end(at, 0.62), ENDS[2], ENDS[2]], 33, 58);
+        if (over > -2 && over < 0.4) shiver(camera, 0.002, time);
+        if (high > 4 * tall) camera.fov = Math.max(camera.fov, 40);
       }
     }
   }
@@ -1197,6 +1200,55 @@ function put(camera: PerspectiveCamera, fov: number, shake: number, time: number
   camera.lookAt(LOOK);
   camera.fov = fov;
   if (shake <= 0) return;
+  shiver(camera, shake, time);
+}
+
+const ENDS = [new Vector3(), new Vector3(), new Vector3()] as const;
+/** A point on the stage: so many of its lengths over its middle. */
+function endOf(at: Vector3, tall: number, up: number): Vector3 {
+  return (up > 0 ? ENDS[0] : ENDS[1]).copy(at).setY(at.y + tall * up);
+}
+const NEAREST = new Vector3();
+const RIGHT = new Vector3();
+const ABOVE = new Vector3();
+/** From where the eye is, so that all of these points are in the picture with some air around them. */
+function fit(
+  camera: PerspectiveCamera,
+  points: readonly Vector3[],
+  least: number,
+  most: number,
+): void {
+  const [first] = points;
+  if (!first) return;
+  let [low, high] = [Infinity, -Infinity];
+  // First the height of the look, half way between the highest and the lowest of them.
+  LOOK.set(0, 0, 0);
+  for (const point of points) {
+    OFF.copy(point).sub(EYE).normalize();
+    const level = Math.asin(OFF.y);
+    low = Math.min(low, level);
+    high = Math.max(high, level);
+  }
+  OFF.copy(first).sub(EYE).setY(0).normalize();
+  const level = (low + high) / 2;
+  LOOK.copy(EYE).addScaledVector(OFF, Math.cos(level));
+  LOOK.y += Math.sin(level);
+  put(camera, least, 0, 0);
+  camera.updateMatrixWorld();
+  camera.matrixWorld.extractBasis(RIGHT, ABOVE, NEAREST);
+  let wide = 0;
+  for (const point of points) {
+    OFF.copy(point).sub(EYE);
+    const deep = Math.max(0.01, -OFF.dot(NEAREST));
+    wide = Math.max(
+      wide,
+      Math.abs(OFF.dot(ABOVE)) / deep,
+      Math.abs(OFF.dot(RIGHT)) / deep / camera.aspect,
+    );
+  }
+  camera.fov = Math.min(most, Math.max(least, (2 * Math.atan(wide * 1.16) * 180) / Math.PI));
+}
+function shiver(camera: PerspectiveCamera, shake: number, time: number): void {
   camera.rotateX(shake * (Math.sin(time * 41) + 0.6 * Math.sin(time * 67.3)));
   camera.rotateY(shake * (Math.sin(time * 37.7) + 0.6 * Math.sin(time * 59.1)));
 }

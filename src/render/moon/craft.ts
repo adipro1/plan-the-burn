@@ -63,6 +63,10 @@ export class Yard {
     this.#surface = surface;
     this.#letters = decalSurface(drawDecals(livery).picture);
   }
+  /** What everything is made of. */
+  get surface(): MeshStandardMaterial {
+    return this.#surface;
+  }
   make(add: (s: Shape, d: DecalShape) => void, fine = 0.012, quality = 1): Group {
     const [shape, decals] = [new Shape(this.#looks, quality), new DecalShape()];
     add(shape, decals);

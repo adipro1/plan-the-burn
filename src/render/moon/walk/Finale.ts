@@ -21,7 +21,7 @@ import type { MoonSite } from '../../../game/company/rocket/moon.ts';
 import { wayAt } from '../../../sim/moon/way.ts';
 import { Flame } from '../../land/Flame.ts';
 import { type CrewCapsule, buildCrewCapsule } from '../../land/own/crew/Capsule.ts';
-import { buildPorthole } from '../../land/own/crew/Sets.ts';
+import { type Porthole, buildPorthole } from '../../land/own/crew/Sets.ts';
 import type { MoonGuest, MoonSet } from '../MoonScene.ts';
 import { LADDER, type RobotLander, buildRobot } from '../craft.ts';
 import { HOLE } from '../heights.ts';
@@ -91,7 +91,8 @@ export class Finale implements MoonGuest {
   #craft: CrewCapsule | null = null;
   /** The stage behind the ship. The other one, below the lander, belongs to the scene. */
   #second = new Group();
-  #porthole = new Group();
+  #porthole: Porthole | null = null;
+  readonly #crew: readonly string[];
   #robot: RobotLander | null = null;
   readonly #lamp = new SpotLight(0xe9f1ff, 0, 40, 0.5, 0.6, 1.6);
   readonly #frost = frost();
@@ -101,8 +102,9 @@ export class Finale implements MoonGuest {
   );
   #laid = '';
 
-  /** `robot` is where the one stands that landed before them. */
-  constructor(design: CapsuleDesign, robot: MoonSite | null) {
+  /** `robot` is where the one stands that landed before them, and `crew` who looks out of the window. */
+  constructor(design: CapsuleDesign, robot: MoonSite | null, crew: readonly string[] = []) {
+    this.#crew = crew;
     this.#design = design;
     this.#site = robot;
   }
@@ -129,7 +131,7 @@ export class Finale implements MoonGuest {
       on.add(flame.mesh);
       this.#flames[key] = flame;
     }
-    this.#porthole = buildPorthole(yard, yard, 2);
+    this.#porthole = buildPorthole(yard, yard, this.#crew);
     if (this.#site) {
       this.#robot = buildRobot(yard);
       this.#robot.legs(1);
@@ -142,7 +144,7 @@ export class Finale implements MoonGuest {
     scene.add(
       this.#ship,
       this.#second,
-      this.#porthole,
+      this.#porthole.group,
       this.#lamp,
       this.#lamp.target,
       this.#frost,
@@ -153,7 +155,8 @@ export class Finale implements MoonGuest {
 
   /** Everything is in the picture once, behind the dark. */
   warm(set: MoonSet, on: boolean): void {
-    this.#ship.visible = this.#second.visible = this.#porthole.visible = on;
+    this.#ship.visible = this.#second.visible = on;
+    if (this.#porthole) this.#porthole.group.visible = on;
     this.#frost.visible = this.#rope.visible = on;
     if (this.#robot) this.#robot.object.visible = on;
     for (const flame of Object.values(this.#flames))
@@ -166,7 +169,8 @@ export class Finale implements MoonGuest {
 
   /** The scene gets its craft back as it was. */
   rest({ lander }: MoonSet): void {
-    this.#ship.visible = this.#second.visible = this.#porthole.visible = false;
+    this.#ship.visible = this.#second.visible = false;
+    if (this.#porthole) this.#porthole.group.visible = false;
     this.#frost.visible = this.#rope.visible = false;
     if (this.#robot) this.#robot.object.visible = false;
     this.#lamp.intensity = 0;
@@ -501,8 +505,11 @@ export class Finale implements MoonGuest {
       case 'smaller':
         // From inside, over two heads. Somebody has cleaned the window with a sleeve.
         body.visible = this.#ship.visible = false;
-        this.#porthole.visible = true;
-        this.#porthole.position.set(0, 0, -1.28);
+        if (this.#porthole) {
+          this.#porthole.group.visible = true;
+          this.#porthole.group.position.set(0, 0, -1.28);
+          this.#porthole.look(set.time, share);
+        }
         toEarth
           .set(0.05 - 0.012 * share, 0.035, -1)
           .normalize()
