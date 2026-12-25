@@ -111,7 +111,7 @@ async function pictures(gl: WebGLRenderer): Promise<void> {
   screen.resize(gl, wide, high, 1, 1);
   const name = wish.get('name') ?? 'Field Works';
   const scene = await MoonScene.make(gl, createNoise(), liveryOf({ name }), 'crew');
-  scene.invite(new Finale(plan.design, plan.robot));
+  scene.invite(new Finale(plan.design, plan.robot, people));
   const { plan: moon, film, ask } = walkFilm(plan, said);
   scene.play(moon, film, 0);
   scene.rehearse(gl, screen);

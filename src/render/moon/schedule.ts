@@ -88,6 +88,8 @@ export interface MoonFilm {
   readonly lands: number;
   /** Seconds of the flight at which the engine stopped for good. */
   readonly stops: number;
+  /** Who stays above while the others go down, once that is said. */
+  readonly stays?: string | null;
 }
 
 /** The way there: how long each view lasts, s. */

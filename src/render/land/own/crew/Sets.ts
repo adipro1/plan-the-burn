@@ -348,6 +348,8 @@ const ONE = new Vector3(1, 1, 1);
 /** A window with people at it. */
 export interface Porthole {
   readonly group: Group;
+  /** Who looks out: the first one on the left, the second one on the right. */
+  seat(people: readonly string[]): void;
   /** They look out, then at each other, and out again. */
   look(time: number, share: number): void;
 }
@@ -426,26 +428,42 @@ export function buildPorthole(yard: Yard, suit: Yard, crew: readonly string[]): 
         );
     }, 0.01),
   );
-  const faces = crew.slice(0, 2).map((who, i) => {
-    const side = i === 0 ? -1 : 1;
+  const heads = new Map(crew.map((who) => [who, new LiveHead(yard.surface, who)] as const));
+  const places = ([-1, 1] as const).slice(0, Math.min(2, crew.length)).map((side) => {
     const one = new Group();
-    const live = new LiveHead(yard.surface, who);
-    live.object.position.y = 0.045;
-    live.object.scale.setScalar(0.72);
     const body = suit.make((s) => addBack(s), 0.008);
     body.rotation.y = -side * 1.15;
-    one.add(live.object, body);
-    one.position.set(side * (i === 0 ? 0.4 : 0.43), i === 0 ? -0.2 : -0.29, 0.36);
+    one.add(body);
+    one.position.set(side * (side < 0 ? 0.4 : 0.43), side < 0 ? -0.2 : -0.29, 0.36);
     one.rotation.z = side * 0.08;
     group.add(one);
-    return { live, side };
+    return { one, side, live: null as LiveHead | null };
   });
+  let there = '';
+  const seat = (people: readonly string[]) => {
+    const wanted = people.join(' ');
+    if (wanted === there) return;
+    there = wanted;
+    for (const [i, place] of places.entries()) {
+      place.live?.object.removeFromParent();
+      place.live = heads.get(people[i] ?? '') ?? null;
+      place.one.visible = place.live !== null;
+      if (!place.live) continue;
+      const { object } = place.live;
+      object.position.y = 0.045;
+      object.scale.setScalar(0.72);
+      place.one.add(object);
+    }
+  };
+  seat(crew);
   return {
     group,
+    seat,
     look(time, share) {
-      for (const [i, { live, side }] of faces.entries()) {
-        const met =
-          faces.length > 1 ? smooth(0.52, 0.6, share) * (1 - smooth(0.8, 0.88, share)) : 0;
+      const both = places.every(({ live }) => live) && places.length > 1;
+      for (const [i, { live, side }] of places.entries()) {
+        if (!live) continue;
+        const met = both ? smooth(0.52, 0.6, share) * (1 - smooth(0.8, 0.88, share)) : 0;
         // From the side one sees the face, and what it looks at.
         live.object.rotation.set(
           -0.04 + 0.02 * Math.sin(time * 0.5 + i),

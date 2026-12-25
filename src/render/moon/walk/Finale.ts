@@ -55,6 +55,7 @@ const SPACE: readonly MoonBeat[] = [
   'lunar',
   'above',
   'part',
+  'low',
   'up',
   'found',
   'homeward',
@@ -174,6 +175,7 @@ export class Finale implements MoonGuest {
     this.#frost.visible = this.#rope.visible = false;
     if (this.#robot) this.#robot.object.visible = false;
     this.#lamp.intensity = 0;
+    this.#lamp.color.setHex(0xe9f1ff);
     for (const flame of Object.values(this.#flames)) flame.set({ power: 0, thin: 1, time: 0 });
     lander.lower.visible = lander.upper.visible = true;
     lander.upper.position.set(0, 0, 0);
@@ -348,6 +350,7 @@ export class Finale implements MoonGuest {
         overMoon(MOON_BELOW[0], (1.63 * 5 * share * 9) / MOON.radius);
         rises(-0.05 + 0.24 * Math.max(0, share - 0.36), -0.6);
         lightFrom(sun, 9, 0.9);
+        this.#rim(-6, -14, -10, 12);
         look(
           [-9.5 + 1.4 * s, 3.2 - 0.6 * s, 15.6 - 1.4 * s],
           [5.4, -0.6, -2.4],
@@ -369,6 +372,25 @@ export class Finale implements MoonGuest {
       case 'part': {
         // The last look at each other: out of the ship, over its nose, at the two that go down.
         const gap = 0.05 + 11 * smooth(0.12, 1, share) ** 1.2;
+        const staying = set.stays();
+        if (share > 0.52 && staying !== null && this.#porthole) {
+          // From the inside: whoever stays sees them get smaller, over the grey hills.
+          const goes = (share - 0.52) / 0.48;
+          this.#inside(set, [staying], 0.4 + goes * 0.4);
+          body.visible = true;
+          lander.legs(1);
+          body.position.set(0.6 + 1.5 * goes, 0.4 - 1.5 * goes, -13 - 13 * goes);
+          // Its roof and its windows look back.
+          body.rotation.set(1.12, -0.35 + 0.5 * goes, 0.2);
+          overMoon(MOON_BELOW[1], 0.05 + (1.63 * 5 * share * 10) / MOON.radius);
+          toMoon.applyAxisAngle(X, 0.24);
+          rises(0.13, -0.4);
+          // The Sun stands outside, or the wall in here would be brighter than everything out there.
+          lightFrom(sun, 24, -2.75);
+          look([0.04 - 0.05 * s, 0.03, 0.1], [0.03, 0, -1.28], 40);
+          set.exposure = 0.55;
+          return;
+        }
         this.#dock(set, 0);
         const { x: shipX, y: shipY, z: shipZ } = this.#ship.position;
         body.position.x -= gap;
@@ -381,6 +403,23 @@ export class Finale implements MoonGuest {
         lightFrom(sun, 26, 2.3);
         look([4.4 + 1.2 * s, 1.5, 6.6 - 0.4 * s], [-5.6 - 1.4 * s, -0.7, -1.3], 46);
         set.exposure = 0.5;
+        return;
+      }
+      case 'low': {
+        // Two of them at the window of the lander, and the craters come closer.
+        const staying = set.stays();
+        this.#inside(
+          set,
+          this.#crew.filter((one) => one !== staying),
+          share,
+        );
+        Object.assign(now, { height: 15000, along: 1692 });
+        overMoon(MOON_BELOW[2], (1.69 * share * 7) / MOON.radius, 15);
+        toMoon.applyAxisAngle(X, 0.13);
+        rises(0.3, 1.9, 15);
+        lightFrom(sun, 14 - 2 * share, -0.6);
+        look([0.05 - 0.05 * s, 0.03, 0.12 - 0.12 * s], [0.03, 0, -1.28], 40);
+        set.exposure = 0.55;
         return;
       }
       case 'up': {
@@ -455,6 +494,36 @@ export class Finale implements MoonGuest {
     tug.quaternion.copy(body.quaternion);
   }
 
+  /** The small lamp over the window, so that everybody sees who looks out. */
+  #warmth(power: number): void {
+    const { target } = this.#lamp;
+    this.#lamp.position.set(0.05, 0.42, 0.25);
+    target.position.set(0, -0.2, -0.95);
+    target.updateMatrixWorld();
+    this.#lamp.color.setRGB(1, 0.86, 0.7);
+    this.#lamp.intensity = power;
+  }
+  /** What the bright side of a world throws back onto the edge of the craft, from there. */
+  #rim(x: number, y: number, z: number, power: number): void {
+    const { target } = this.#lamp;
+    this.#lamp.position.set(x, y, z);
+    target.position.set(0, 0, 0);
+    target.updateMatrixWorld();
+    this.#lamp.color.setRGB(0.72, 0.85, 1);
+    this.#lamp.intensity = power * Math.hypot(x, y, z) ** 1.6;
+  }
+  /** Inside, at the window, with these people. */
+  #inside({ body, time }: MoonSet, people: readonly string[], share: number): void {
+    this.#ship.visible = this.#second.visible = false;
+    body.visible = false;
+    if (!this.#porthole) return;
+    this.#porthole.group.visible = true;
+    this.#porthole.group.position.set(0, 0, -1.28);
+    this.#porthole.seat(people);
+    this.#porthole.look(time, share);
+    this.#warmth(7);
+  }
+
   /** Between the two worlds. Each is as large in the picture as it is from there. */
   #between(
     set: MoonSet,
@@ -492,6 +561,7 @@ export class Finale implements MoonGuest {
     switch (key) {
       case 'small': {
         // Back over both of them. The empty stage stays behind.
+        this.#rim(-14, 5, -13, 16);
         const apart = 1 + 9 * share ** 1.3;
         tug.visible = true;
         tug.position.set(-PORT.y - apart, -0.06 * apart, 0.03 * apart);
@@ -499,17 +569,12 @@ export class Finale implements MoonGuest {
         tug.rotateZ(0.03 * apart);
         tug.rotateX(0.02 * apart);
         toEarth.set(-0.93, 0.13, -0.36).normalize().multiplyScalar(way.fromEarth);
-        look([10.5 + 1.5 * s, 2.7, 6.6 - 0.6 * s], [-9, 0.55, -2.4], 40);
+        look([9.2 + 1.3 * s, 2.4, 5.8 - 0.5 * s], [-9, 0.5, -2.4], 40);
         return;
       }
       case 'smaller':
         // From inside, over two heads. Somebody has cleaned the window with a sleeve.
-        body.visible = this.#ship.visible = false;
-        if (this.#porthole) {
-          this.#porthole.group.visible = true;
-          this.#porthole.group.position.set(0, 0, -1.28);
-          this.#porthole.look(set.time, share);
-        }
+        this.#inside(set, this.#crew, share);
         toEarth
           .set(0.05 - 0.012 * share, 0.035, -1)
           .normalize()
@@ -522,7 +587,8 @@ export class Finale implements MoonGuest {
         // All of them, and everything that they have ever known.
         this.#ship.visible = true;
         toEarth.set(0.31, 0.17, -1).normalize().multiplyScalar(way.fromEarth);
-        look([13, 5, 74 + 6 * s], [15.5, 6.5, 0], 30);
+        this.#rim(12, 7, -16, 18);
+        look([6.5, 2.6, 33 + 4 * s], [7.4, 3.1, 0], 30);
         sight.stars = 0.85;
         return;
       case 'moon':
@@ -531,7 +597,8 @@ export class Finale implements MoonGuest {
         moonTurn.setFromMatrix4(TURN.makeRotationFromEuler(MOON_NEAR));
         toEarth.set(-1, 0.1, 0.3).multiplyScalar(way.fromEarth);
         lightFrom(sun, 10, 1.72);
-        look([-15 + s, 3.9, 9.4], [4.6, -0.5, -2.6], 40);
+        this.#rim(15, 3, -14, 16);
+        look([-11.6 + s, 3.2, 7.4], [4.6, -0.5, -2.6], 42);
         return;
       default:
         lander.lower.visible = lander.upper.visible = false;
@@ -541,7 +608,8 @@ export class Finale implements MoonGuest {
         this.#ship.rotation.set(0.1, 0, -Math.PI / 2);
         toEarth.set(0.9, 0.0, -0.36).normalize().multiplyScalar(way.fromEarth);
         lightFrom(sun, 14, 1.75);
-        look([-6.6 - 0.8 * s, 1.5, 7.4], [4.6, 0.1, -2.6], 42);
+        this.#rim(14, 4, -14, 14);
+        look([-5.6 - 0.7 * s, 1.3, 6.2], [4.6, 0.1, -2.6], 42);
         set.exposure = 0.55;
     }
   }

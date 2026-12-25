@@ -339,7 +339,10 @@ export class Ground {
     const fresh = gl.shadowMap.needsUpdate;
     gl.shadowMap.needsUpdate = false;
     const material = scene.overrideMaterial;
-    for (const one of this.#now.sectors) one.visible = true;
+    const { sectors } = this.#now;
+    for (const one of sectors) one.visible = true;
+    const ranges = sectors.map(({ geometry }) => geometry.drawRange.count);
+    const towards = Math.atan2(-sun.z, sun.x);
     scene.overrideMaterial = this.#plain;
     REACH.forEach((reach, i) => {
       const [camera, target] = [this.#cameras[i], this.#targets[i]];
@@ -358,9 +361,19 @@ export class Ground {
       camera.layers.set(THROWS);
       camera.updateProjectionMatrix();
       camera.updateMatrixWorld();
+      // What lies far aside of the way to the Sun throws nothing into this picture.
+      const rings = Math.ceil(Math.log((reach * 2.2) / FIRST) / Math.log(GROWS));
+      for (let s = 0; s < SECTORS; s++) {
+        const { drawRange } = sectors[s]?.geometry ?? {};
+        const aside = Math.cos(((s + 0.5) / SECTORS) * 2 * Math.PI - towards);
+        if (!drawRange || !Number.isFinite(rings) || aside > 0.75) continue;
+        const wanted = Math.max(0, rings - NEAR_RINGS) * (AROUND / SECTORS) * 6;
+        drawRange.count = Math.min(ranges[s] ?? Infinity, wanted);
+      }
       gl.setRenderTarget(target);
       gl.clear();
       gl.render(scene, camera);
+      sectors.forEach(({ geometry }, s) => (geometry.drawRange.count = ranges[s] ?? Infinity));
       regolith.toShade.value[i]
         ?.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1)
         .multiply(camera.projectionMatrix)

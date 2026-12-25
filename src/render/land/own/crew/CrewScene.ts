@@ -356,9 +356,9 @@ export class CrewScene implements Room {
       for (const { key, start, lasts } of beats) {
         if (seen.has(key)) continue;
         seen.add(key);
-        // The page keeps moving between two of them.
-        await pause();
         for (const share of [0.45, 0.7]) {
+          // The page keeps moving between two of them, and no frame has to draw both.
+          await nextFrame();
           this.#seconds = start + lasts * share;
           this.#paint(gl, screen, 16 / 9);
         }
@@ -1078,8 +1078,8 @@ export class CrewScene implements Room {
     }
     parade.crowd.act('jump', 'wave', 'dance', 'film', 'jump', 'wave');
     this.#parade.rain(PLACE.set(STREET.x, y, z - 2.5), time);
-    EYE.set(STREET.x + mix(1.9, -1.4, s), y + mix(1.5, 1.95, s), z - mix(8.4, 5.2, s));
-    LOOK.set(STREET.x, y + mix(1.9, 2.25, s), z);
+    EYE.set(STREET.x + mix(1.7, -1.1, s), y + mix(1.9, 2.75, s), z - mix(7.2, 3.9, s));
+    LOOK.set(STREET.x, y + mix(2, 2.45, s), z);
     DECK.set(STREET.x, y, z - 3);
     put(camera, 42, 0.0007, time);
   }
@@ -1415,6 +1415,15 @@ const DAWNS = {
   apart: [0.45, -0.9],
 } as const;
 
+/** The next frame, or a moment later when nobody looks at the page. */
+const nextFrame = () =>
+  new Promise<void>((resolve) => {
+    const late = setTimeout(resolve, 60);
+    requestAnimationFrame(() => {
+      clearTimeout(late);
+      setTimeout(resolve, 0);
+    });
+  });
 const pause = () => new Promise((resolve) => setTimeout(resolve, 0));
 const UP = new Vector3(0, 1, 0);
 const SOUTH = new Vector3(0, 0, 1);

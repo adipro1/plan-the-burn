@@ -10,10 +10,19 @@ let made: { readonly key: string; readonly scene: Promise<MoonScene> } | null = 
 
 export function moonwalkScene(
   stage: LandStage,
-  { design, robot }: { readonly design: CapsuleDesign; readonly robot: MoonSite | null },
+  {
+    design,
+    robot,
+    crew,
+  }: {
+    readonly design: CapsuleDesign;
+    readonly robot: MoonSite | null;
+    readonly crew: readonly { readonly person: string }[];
+  },
 ): Promise<MoonScene> {
   const livery = liveryOf(useAgency.getState().company ?? { name: '' });
-  const key = JSON.stringify([design, robot, livery]);
+  const people = crew.map(({ person }) => person);
+  const key = JSON.stringify([design, robot, people, livery]);
   if (made?.key === key) return made.scene;
   const scene = Promise.all([
     import('../../render/moon/MoonScene.ts'),
@@ -21,7 +30,7 @@ export function moonwalkScene(
   ]).then(([{ MoonScene }, { Finale }]) =>
     stage.furnish(async (gl) => {
       const moon = await MoonScene.make(gl, stage.space.noise, livery, 'crew');
-      moon.invite(new Finale(design, robot));
+      moon.invite(new Finale(design, robot, people));
       return moon;
     }),
   );

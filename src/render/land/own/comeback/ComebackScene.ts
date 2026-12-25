@@ -1092,7 +1092,8 @@ export class ComebackScene implements Room {
         }
         // From the boat, or from the meadow: first the stage, then the place comes up to it.
         const high = Math.max(0, at.y - tall / 2 - deck);
-        const far = tall * (ship ? 3.5 : 3.1);
+        // It begins further away, and comes closer with the stage.
+        const far = tall * (ship ? 3.5 : 3.1) + high * (ship ? 0.95 : 0.25);
         EYE.set(base.x - far * 0.24, base.y + (ship ? 3.2 : 2.4), base.z + far * 1.02);
         if (!ship) EYE.y = Math.max(EYE.y, this.#world.heightAt(EYE.x, EYE.z) + 1.7);
         // All of it and the ground that it comes to, as long as both fit.
@@ -1230,7 +1231,9 @@ function fit(
     high = Math.max(high, level);
   }
   OFF.copy(first).sub(EYE).setY(0).normalize();
-  const level = (low + high) / 2;
+  // What does not fit is the ground, never the stage.
+  const widest = (most * Math.PI) / 180;
+  const level = Math.max((low + high) / 2, high - widest * 0.42);
   LOOK.copy(EYE).addScaledVector(OFF, Math.cos(level));
   LOOK.y += Math.sin(level);
   put(camera, least, 0, 0);

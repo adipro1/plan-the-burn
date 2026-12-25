@@ -371,7 +371,7 @@ export class Cabin {
     if (this.#faces.length > 0) {
       // A small lamp over the camera, so that everybody sees who is up there.
       this.#sky.intensity = Math.max(this.#sky.intensity, 0.85 * dim);
-      this.#soft.intensity = trouble === 'dark' ? 0.09 : trouble ? 0.34 : 0.6;
+      this.#soft.intensity = trouble === 'dark' ? 0.09 : trouble ? 0.45 : 0.8;
     }
     if (trouble) {
       const beat = 0.5 + 0.5 * Math.sin(time * 6.5);
@@ -544,7 +544,7 @@ function addHead(s: Shape): void {
 /** Where the others are, from the one in front. The third is below the window. */
 const BESIDE = [
   [-0.44, 0, -0.12],
-  [0.56, -0.29, 0.03],
+  [0.5, -0.25, 0],
 ] as const;
 /** How large a drawn head is in here. */
 const FACE = 0.74;

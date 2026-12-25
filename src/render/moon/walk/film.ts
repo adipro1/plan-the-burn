@@ -51,6 +51,7 @@ export function walkFilm(plan: MoonwalkPlan, choices: readonly MoonwalkChoice[])
         ask: null,
         lands,
         stops,
+        stays: state.stays?.person ?? null,
       },
     };
   };

@@ -1,0 +1,11 @@
+import { ACESFilmicToneMapping, AmbientLight, DirectionalLight, HemisphereLight, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
+import { RocketKit } from './render/rocket/buildRocket.ts';
+import { LiveHead, type Feeling } from './render/people/LiveHead.ts';
+import { DWELLERS } from './render/people/heads.ts';
+const gl = new WebGLRenderer({ antialias: true }); gl.setSize(1280, 712); document.body.append(gl.domElement); gl.toneMapping = ACESFilmicToneMapping;
+const kit = await RocketKit.load(); const scene = new Scene();
+const sun = new DirectionalLight(0xffffff, 3); sun.position.set(-1, 1.4, 2); scene.add(sun, new HemisphereLight(0xaaccff, 0x554433, 1.4));
+const feels: Feeling[] = ['calm', 'happy', 'glad', 'worried', 'amazed'];
+const h = new URLSearchParams(location.search).has('bare'); let tris = 0;
+Object.keys(DWELLERS).forEach((k, i) => { const one = new LiveHead(kit.surface, k, { helmet: !h }); one.object.position.set((i % 7) * 0.55 - 1.65, i < 7 ? 0.1 : -0.5, 0); one.object.rotation.y = (i % 3 - 1) * 0.35; one.feels = feels[i % 5]!; one.gaze.x = -(i % 3 - 1) * 0.6; one.update(1); scene.add(one.object); });
+const cam = new PerspectiveCamera(23, 1280 / 712, 0.1, 50); cam.position.set(0, 0, 5.6); gl.setClearColor(0x223350); gl.render(scene, cam); console.log(gl.info.render.triangles, gl.info.render.calls); (window as any).ready = true;

@@ -5,6 +5,7 @@ import {
   DirectionalLight,
   Euler,
   Group,
+  type BufferGeometry,
   InstancedMesh,
   Matrix4,
   Mesh,
@@ -99,6 +100,8 @@ export interface MoonSet {
   /** The lander on its feet, as it stands since the landing. */
   stand(): void;
   site(): MoonSite;
+  /** Who stays above, as soon as somebody has said it. */
+  stays(): string | null;
   /** The ground around another place, and to it and back. */
   makeSecond(x: number, z: number): void;
   goSecond(on: boolean): void;
@@ -211,9 +214,8 @@ export class MoonScene implements Room {
   /** The ground that is ready, and the one that is being made. */
   #place = '';
   #making = '';
-  #shaded = false;
-  /** Their long shadows are still the ones of the place before. */
-  #mountains = false;
+  /** So many of the three pictures with shadows belong to this ground already. */
+  #shades = 0;
   #tracked = '';
   #seconds = 0;
   #clock = 0;
@@ -328,6 +330,7 @@ export class MoonScene implements Room {
         const { flight } = this.#film ?? {};
         return flight?.far ? 'plain' : (flight?.site ?? 'plain');
       },
+      stays: () => this.#film?.stays ?? null,
       makeSecond: (x, z) => this.makeSecond(x, z),
       goSecond: (on) => this.goSecond(on),
     };
@@ -361,7 +364,7 @@ export class MoonScene implements Room {
     if (this.#atSecond === on || (on && this.#second === '')) return;
     this.#atSecond = on;
     this.#ground.show();
-    this.#shaded = false;
+    this.#shades = 0;
   }
   #flats: ConstructorParameters<typeof MoonLand>[1] = [];
 
@@ -380,6 +383,8 @@ export class MoonScene implements Room {
     this.#camera.lookAt(2, 1, 0);
     this.#camera.updateMatrixWorld();
     if (this.#shared) this.#guest?.warm(this.#shared, true);
+    // One triangle of each is enough: the programs and the shapes are what takes time.
+    const whole = briefly(this.#scene);
     this.#ground.shade(gl, this.#scene);
     // Both pictures of the screen, because each may have its own samples.
     for (const space of [true, false]) {
@@ -390,6 +395,7 @@ export class MoonScene implements Room {
       gl.render(this.#scene, this.#camera);
     }
     gl.setRenderTarget(null);
+    whole();
     if (this.#shared) this.#guest?.warm(this.#shared, false);
     this.#prints.clear();
   }
@@ -423,11 +429,10 @@ export class MoonScene implements Room {
     this.#plan = plan;
     this.#film = film;
     this.#tracked = '';
-    const { site, end, spot, parts } = film.flight;
+    const { site, spot, parts } = film.flight;
     if (!site) return;
     // The ground around the next place is made in small steps while the film goes on.
     this.#prepare(film.flight, parts.length === 0 ? 0 : spot);
-    if (end) this.#shaded = this.#place === this.#making && this.#shaded;
   }
 
   #prepare(flight: MoonFlight, spot: number): void {
@@ -454,20 +459,20 @@ export class MoonScene implements Room {
   }
 
   /** The ground for this view has to stand, whatever it takes. */
-  #settle(gl: WebGLRenderer): void {
-    if (this.#place !== this.#making) {
-      this.#ground.show();
-      this.#place = this.#making;
-      this.#shaded = false;
-    }
-    if (this.#shaded) {
-      // The mountains come one picture after the cut. All of it at once would be too much for one.
-      if (this.#mountains) this.#ground.shade(gl, this.#scene, [2]);
-      this.#mountains = false;
-      return;
-    }
-    this.#ground.shade(gl, this.#scene, [0, 1]);
-    this.#shaded = this.#mountains = true;
+  #settle(): void {
+    if (this.#place === this.#making) return;
+    this.#ground.show();
+    this.#place = this.#making;
+    this.#shades = 0;
+  }
+  /**
+   * The shadows of a new ground, one of the three pictures of them after each cut. All of them at
+   * once would be too much for one frame.
+   */
+  #shade(gl: WebGLRenderer): void {
+    if (this.#shades > 2) return;
+    this.#ground.shade(gl, this.#scene, [this.#shades]);
+    this.#shades += 1;
   }
 
   get film(): MoonFilm | null {
@@ -533,7 +538,7 @@ export class MoonScene implements Room {
     if (camera.view) camera.clearViewOffset();
     now.beat = key;
     now.seconds = this.#seconds;
-    if (!space) this.#settle(gl);
+    if (!space) this.#settle();
     this.#ground.group.visible = !space;
     this.#sunFor(space ? null : flight.site, key, share);
     stage.film = this.#clock;
@@ -551,7 +556,6 @@ export class MoonScene implements Room {
       this.#fire(0);
       this.#sight(key, share, flight);
       guest.pose(shared, key, share, this.#seconds);
-      if (!space && !this.#shaded) this.#settle(gl);
     } else if (this.#shared) guest?.rest(this.#shared);
     if (shared) this.#guided = true;
     else if (space) this.#poseSpace(key, share, flight);
@@ -562,7 +566,10 @@ export class MoonScene implements Room {
       aim(stage, key, share);
       this.#sight(key, share, flight);
     }
-    if (!space) this.#ground.look(camera);
+    if (!space) {
+      this.#shade(gl);
+      this.#ground.look(camera);
+    }
 
     // Near the ground the eye is close, and high above it nothing is.
     const high = space
@@ -1103,4 +1110,16 @@ function moonMirror(gl: WebGLRenderer): Texture {
   ball.geometry.dispose();
   ball.material.dispose();
   return texture;
+}
+
+/** Every shape shows one triangle only, until the returned function gives it the others back. */
+function briefly(scene: Scene): () => void {
+  const all = new Map<BufferGeometry, number>();
+  scene.traverse((one) => {
+    if (!(one instanceof Mesh)) return;
+    const shape = one.geometry as BufferGeometry;
+    if (!all.has(shape)) all.set(shape, shape.drawRange.count);
+    shape.drawRange.count = 3;
+  });
+  return () => all.forEach((count, shape) => (shape.drawRange.count = count));
 }
