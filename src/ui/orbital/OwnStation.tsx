@@ -9,6 +9,7 @@ import {
   STATION,
 } from '../../data/company/orbital.ts';
 import { corpsOf } from '../../game/company/astronauts/crew.ts';
+import type { Orbital } from '../../game/company/orbital/state.ts';
 import type { Company } from '../../game/company/state.ts';
 import {
   answerEvent,
@@ -332,7 +333,7 @@ function Station({
 
   const left = MODULES.filter((key) => !modules.includes(key));
   const builds = orbital.next !== null && onBuild !== undefined;
-  const first = broken ? 'walk' : letters > 0 && !visit ? 'letters' : builds ? null : 'grow';
+  const first = broken ? 'walk' : letters > 0 && !visit ? 'letters' : orbital.next ? null : 'grow';
   const buttons: readonly (readonly [Exclude<Panel, object | null>, string])[] = [
     ...(broken && walkers(company).length > 0 ? [['walk', text.repair] as const] : []),
     ...(letters > 0 && !visit ? [['letters', text.letters(letters)] as const] : []),
@@ -409,6 +410,10 @@ function Station({
   );
 }
 
+/** Whoever comes for a week brings along what they eat. */
+const hasVisit = ({ visit }: Pick<Orbital, 'visit'>): boolean =>
+  visit !== null && ['up', 'trouble', 'told'].includes(visit.stage);
+
 /** What Toni has to say when nobody asks for anything. */
 function Toni({ company }: { company: Company }) {
   const orbital = orbitalOf(company);
@@ -479,7 +484,7 @@ function Gauges({ company }: { company: Company }) {
     <section className="orbital-gauges land-panel" aria-label={text.title}>
       <h1 className="text-lg">{text.title}</h1>
       <dl>
-        {rows.map(([name, share, words, low]) => (
+        {(stays && hasVisit(orbital) ? rows.slice(2) : rows).map(([name, share, words, low]) => (
           <div key={name} data-low={low || undefined}>
             <dt>{name}</dt>
             <dd>
