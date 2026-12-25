@@ -26,10 +26,10 @@ const FULL = Math.PI * 2;
 /** A crowd that does one thing after another. */
 export class Crowd {
   readonly people: LifePeople;
-  readonly #places: readonly Somebody[];
+  readonly places: readonly Somebody[];
   #acts = '';
   constructor(places: readonly Somebody[], near = 26) {
-    this.#places = places;
+    this.places = places;
     this.people = new LifePeople(places.length, Math.min(near, places.length));
   }
   /** Everybody does one of these, always the same person the same one. */
@@ -38,7 +38,7 @@ export class Crowd {
     if (wanted === this.#acts) return;
     this.#acts = wanted;
     this.people.show(
-      this.#places.map((one, i) => ({
+      this.places.map((one, i) => ({
         ...one,
         act: acts[Math.floor(((i * 0.7549) % 1) * acts.length)] ?? 'stand',
       })),
@@ -51,6 +51,8 @@ export function meadowCrowd(
   height: (x: number, z: number) => number,
   eye: readonly [x: number, z: number],
   to: readonly [x: number, z: number],
+  /** Where nobody stands, m ahead of the eye and beside its way. */
+  free: (ahead: number, aside: number) => boolean = () => false,
 ): Crowd {
   const random = createRandom(71);
   const way = Math.atan2(to[1] - eye[1], to[0] - eye[0]);
@@ -61,6 +63,7 @@ export function meadowCrowd(
     const aside = (random() - 0.5) * (5 + ahead * 1.3);
     // A gap in the middle, so that the camera sees what they see.
     if (ahead < 9 && Math.abs(aside) < 0.7 + ahead * 0.09) continue;
+    if (free(ahead, aside)) continue;
     const [x, z] = [eye[0] + ax * ahead - az * aside, eye[1] + az * ahead + ax * aside];
     if (list.some(({ at }) => Math.hypot(at[0] - x, at[2] - z) < 0.66)) continue;
     list.push({

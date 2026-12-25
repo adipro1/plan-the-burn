@@ -33,6 +33,7 @@ const RocketPhoto = lazy(() =>
 /** From here somebody was still there to send a photo. */
 const STANDS: ReadonlySet<string> = new Set(['soft', 'tilted', 'lies', 'hard', 'far']);
 const MoonPhoto = lazy(() => import('./MoonPhoto.tsx'));
+const MoonwalkWall = lazy(() => import('./MoonwalkWall.tsx'));
 
 /** The newest pictures. More would take too long to develop at once. */
 const ALBUM = 6;
@@ -91,6 +92,11 @@ export function WallSheet({ stage }: { stage: LandStage }) {
           </ul>
           <Heading>{text.photos}</Heading>
           <ul className="wall-photos">
+            {company.moonwalk && (
+              <Suspense>
+                <MoonwalkWall memory={company.moonwalk} />
+              </Suspense>
+            )}
             {moon && (
               <Suspense>
                 <MoonPhoto site={moon.site} day={moon.day} />

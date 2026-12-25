@@ -79,6 +79,7 @@ const changes: Readonly<Record<string, string>> = {
   'research-rocket-stages': 'Ask the lab for stages',
   'research-radiators': 'Ask the lab for radiators',
   'research-precise-burns': 'Ask the lab for precise burns',
+  'research-landing-engine': 'Ask the lab for the landing engine',
   'fire-on-the-stand': 'Fire the engines on the stand first',
   'fire-twice': 'Fire them twice, the second time harder',
   'spare-engine': 'Use more engines, so that one may stop',
@@ -156,7 +157,7 @@ export const rocketText = {
     addSide: 'What could still help it up?',
   },
   /** The size of a tank from above. */
-  widths: { slim: 'Slim', medium: 'Medium', wide: 'Wide' },
+  widths: { slim: 'Slim', medium: 'Medium', wide: 'Wide', huge: 'Huge' },
   widthTight: 'Narrower than what stands on it',
   widthLoose: 'Wider than what it stands on',
   additions: { top: 'On top', below: 'Below', boosters: 'Boosters', fins: 'Fins' },
@@ -383,7 +384,7 @@ export const rocketText = {
     things: {
       engines: (count: number, name: string) => `${String(count)} ${name}${count === 1 ? '' : 's'}`,
       tank: (length: number) => `the ${metres(length)} tank`,
-      width: { slim: 'a slim', medium: 'a medium', wide: 'a wide' },
+      width: { slim: 'a slim', medium: 'a medium', wide: 'a wide', huge: 'a huge' },
       wide: (width: string, length: number) => `${width} tank of ${metres(length)}`,
       boosters: (count: number) => (count === 0 ? 'no boosters' : `${String(count)} boosters`),
     },

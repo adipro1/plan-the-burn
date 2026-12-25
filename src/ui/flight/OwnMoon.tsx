@@ -219,7 +219,7 @@ export function Landing({
 }
 
 /** Height, speed and fuel, straight from the calculated flight. Written without React. */
-function Numbers({ scene }: { scene: MoonScene }) {
+export function Numbers({ scene }: { scene: MoonScene }) {
   const bar = useRef<HTMLElement>(null);
   const height = useRef<HTMLElement>(null);
   const unit = useRef<HTMLSpanElement>(null);
@@ -378,7 +378,7 @@ function Question({
 }
 
 /** Seconds of fuel that would be left on the ground, and what a weak engine would do. */
-function Left({ option: { left, misses } }: { option: MoonOption }) {
+export function Left({ option: { left, misses } }: { option: MoonOption }) {
   if (left === null) return null;
   return (
     <span className="moon-left">
@@ -395,7 +395,7 @@ function Left({ option: { left, misses } }: { option: MoonOption }) {
 }
 
 /** A photo from the orbit. It is drawn once, from the same ground that the film shows. */
-function SitePhoto({ site }: { site: MoonSite }) {
+export function SitePhoto({ site }: { site: MoonSite }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     // One after the other, so that the film does not stop.

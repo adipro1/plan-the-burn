@@ -1,0 +1,232 @@
+/* People on the Moon. Most of it is shared with the other flights; here is what only happens once. */
+
+/* How far away home is, small and out of the way of the Earth. */
+.moon-far {
+  position: absolute;
+  top: 28px;
+  left: 50%;
+  display: grid;
+  gap: 2px;
+  color: #fff;
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  text-shadow: 0 0 12px rgb(0 0 0 / 0.9);
+  translate: -50% 0;
+}
+.moon-far strong {
+  font-size: 26px;
+}
+
+/* The first words on the Moon belong to the whole picture. */
+.moon-words {
+  position: absolute;
+  top: 19%;
+  left: 50%;
+  width: min(860px, calc(100vw / var(--big) - 64px));
+  margin: 0;
+  color: #fff;
+  text-align: center;
+  text-shadow: 0 2px 22px rgb(0 0 0 / 0.95);
+  translate: -50% 0;
+  animation: moon-words 1.6s ease-out;
+}
+.moon-words p {
+  font-size: 38px;
+  font-weight: 650;
+  line-height: 1.18;
+  text-wrap: balance;
+}
+.moon-words footer {
+  margin-top: 10px;
+  color: rgb(255 255 255 / 0.75);
+  font-size: 18px;
+}
+@keyframes moon-words {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The question lies low, so that the Moon stays in sight. */
+.moonwalk-ask .crew-idea {
+  align-items: center;
+}
+.moon-warns {
+  margin-top: 6px;
+  color: var(--alarm);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+/* Three photos and the way home stand side by side, so that the Moon stays in sight. */
+.agency .moonwalk-ask[data-ask='site'] .trouble-choices {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+/* Who stays above. */
+.moon-who {
+  align-items: center;
+  text-align: center;
+}
+.moon-who[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 3px var(--sky);
+}
+.moon-who-face {
+  width: 84px;
+  height: 84px;
+  overflow: hidden;
+  border-radius: 12px;
+}
+.moon-who-says {
+  flex: 1;
+  font-size: 15px;
+  line-height: 1.3;
+}
+.moon-who-wish {
+  color: var(--mist);
+  font-size: 14px;
+}
+.moon-who-wish[data-longs='true'] {
+  color: var(--foil);
+}
+.moon-decides {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  min-height: 66px;
+  padding: 0 14px 14px;
+}
+
+/* Words of their own. */
+.moon-own {
+  display: flex;
+  align-items: end;
+  gap: 14px;
+  padding: 0 14px 16px;
+}
+.moon-own label {
+  display: grid;
+  flex: 1;
+  gap: 5px;
+  color: var(--mist);
+  font-size: 14px;
+}
+.moon-own input {
+  width: 100%;
+  padding: 11px 14px;
+  border: 1px solid rgb(255 255 255 / 0.28);
+  border-radius: 8px;
+  color: var(--white);
+  background: rgb(5 12 24 / 0.6);
+  font-size: 18px;
+}
+
+/* The end of the chapter: their picture fills the page, and the words stand beside them in the dark. */
+.chapter.moon-end {
+  display: block;
+  padding: 0;
+  overflow: hidden;
+  background: #020305;
+  animation: none;
+}
+.moon-end-picture {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: translateX(-17%);
+  animation: moon-end 1.6s 0.4s cubic-bezier(0.3, 0, 0.2, 1) backwards;
+}
+@keyframes moon-end {
+  from {
+    transform: none;
+  }
+}
+.moon-end-shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(270deg, #020305 34%, rgb(2 3 5 / 0.8) 42%, transparent 56%);
+}
+.moon-end-words {
+  position: absolute;
+  top: 50%;
+  right: max(36px, 4vw / var(--big));
+  width: min(480px, 37vw);
+  translate: 0 -50%;
+  animation: moon-words 1.4s 1s ease-out backwards;
+}
+.agency .chapter .moon-end-words h1 {
+  font-size: 40px;
+}
+.moon-end-words blockquote {
+  margin: 0 0 14px;
+  color: rgb(255 255 255 / 0.86);
+  font-size: 20px;
+}
+.moon-end-words cite {
+  color: rgb(255 255 255 / 0.6);
+  font-style: normal;
+}
+.moon-end-words .chapter-numbers {
+  margin-top: 16px;
+}
+.moon-end-lost {
+  margin-top: 12px;
+  color: var(--mist);
+}
+
+/* Mars, a small red light a long way off. */
+.moon-mars {
+  position: absolute;
+  top: 50%;
+  right: 12%;
+  width: min(62vh, 38vw);
+  aspect-ratio: 1;
+  translate: 0 -50%;
+  animation: moon-words 2.4s ease-out;
+}
+.moon-mars[data-left] {
+  right: auto;
+  left: 10%;
+}
+.moon-next {
+  position: absolute;
+  top: 50%;
+  left: max(40px, 8vw / var(--big));
+  width: min(480px, 42vw);
+  translate: 0 -50%;
+}
+.moon-next h1 {
+  margin-block: 4px 14px;
+}
+.moon-next p {
+  font-size: 19px;
+}
+.moon-next .moon-next-soon {
+  margin-block: 18px 26px;
+  color: var(--mist);
+  font-size: 16px;
+}
+
+/* On the wall. */
+.wall-stone {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  background: #1a2434;
+  aspect-ratio: 16 / 10;
+}
+.wall-stone svg {
+  width: 62%;
+}
+@media (prefers-reduced-motion: reduce) {
+  .moon-words,
+  .moon-end-picture,
+  .moon-end-words,
+  .moon-mars {
+    animation: none;
+  }
+}

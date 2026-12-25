@@ -1,5 +1,6 @@
 import type { Corps } from './astronauts/crew.ts';
 import type { CapsuleState } from './rocket/capsule.ts';
+import type { MoonMemory } from './rocket/moonwalk.ts';
 import type { Ending } from '../../data/company/troubles.ts';
 import type { Chapter } from '../../data/company/technologies.ts';
 import type { Orbital } from './orbital/state.ts';
@@ -373,4 +374,6 @@ export interface Company {
   capsule?: CapsuleState;
   /** The own station with people in it. Missing until somebody lives there. */
   orbital?: Orbital;
+  /** The first people on the Moon, and what was said there. Missing until then. */
+  moonwalk?: MoonMemory;
 }

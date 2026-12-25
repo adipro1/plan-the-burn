@@ -12,6 +12,7 @@ import { capsuleFor, isCapsule, isDesign } from './rocket/capsule.ts';
 import { crewChoices, endCrew } from './rocket/crewFlight.ts';
 import { meetChoices } from './rocket/meet.ts';
 import { moonChoices } from './rocket/moon.ts';
+import { isMoonMemory } from './rocket/moonwalk.ts';
 import type { ComingBack, RocketReport } from './rocket/hangar.ts';
 import { ENGINES, NOSES, WIDTHS } from '../../data/company/rockets.ts';
 import type { Company, ResearchProject } from './state.ts';
@@ -54,6 +55,7 @@ export function readSave(text: string | null): Save | null {
       delete company.hangar;
       company.calendar = company.calendar.filter(({ type }) => !type.startsWith('rocket-'));
     }
+    if (company.moonwalk !== undefined && !isMoonMemory(company.moonwalk)) delete company.moonwalk;
     mendStages(company);
     mendCapsules(company);
     dropBrokenPhase(company);

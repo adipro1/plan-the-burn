@@ -50,6 +50,7 @@ import {
   cageKit,
   meadowCrowd,
 } from './Sets.ts';
+import { NightBeach } from './Night.ts';
 import { buildRing, ringHigh } from './OnTop.ts';
 import { THINGS } from './things.ts';
 import {
@@ -64,7 +65,7 @@ import {
 /** Open water with nothing but the horizon behind it, m. */
 const SEA = new Vector3(3500, 0, -4600);
 /** The hours on the clock of the island: before the launch, at the splash, and on the way home. */
-const HOURS = { dawn: 6.55, land: 7.35, parade: 10.4, shore: 18.35 } as const;
+const HOURS = { dawn: 6.55, land: 7.35, parade: 10.4, shore: 18.35, night: 22.5 } as const;
 /** The island, from which the map of the Earth is counted, degrees east. */
 const ISLAND = -25.1;
 /** W/m² that count as full fire in the picture. */
@@ -171,6 +172,10 @@ export class CrewScene implements Room {
   readonly #beach: Crowd;
   readonly #town: TownPlace;
   readonly #parade: ParadePlace;
+  /** Only for those who come back from the Moon. */
+  #night: NightBeach | null = null;
+  /** So many of them stayed there. */
+  #left = 0;
   /** What the large screen in the town shows. */
   readonly #live = new WebGLRenderTarget(720, 405, { type: HalfFloatType, samples: 4 });
   /** How much larger it is than the small one that came home first. */
@@ -334,6 +339,7 @@ export class CrewScene implements Room {
       this.#town.crowd.people.group,
       this.#parade.group,
       this.#parade.crowd.people.group,
+      ...(this.#night ? [this.#night.group] : []),
     ];
   }
 
@@ -389,6 +395,13 @@ export class CrewScene implements Room {
     const key = choices.length > 1 ? 'burn' : choices.length === 1 ? 'after' : null;
     const beat = this.#film?.beats.find((one) => one.key === key);
     if (beat) this.#seconds = beat.start;
+  }
+  /** The way home of another flight, which has its own rules, and the night after it. */
+  startHome(film: CrewFilm, left = 0): void {
+    this.#left = left;
+    if (!this.#night && film.beats.some(({ key }) => key === 'beach'))
+      this.#night = new NightBeach(this.#world.heightAt);
+    this.#begin(film, null, false);
   }
   #begin(film: CrewFilm, plan: CrewPlan | null, test: boolean): void {
     this.#film = film;
@@ -471,6 +484,7 @@ export class CrewScene implements Room {
 
   dispose(): void {
     this.#leave();
+    this.#night?.dispose();
     this.#live.dispose();
   }
 
@@ -791,6 +805,18 @@ export class CrewScene implements Room {
       hour = key === 'shore' ? HOURS.shore : HOURS.land + 0.15;
       this.#wait(key, share, camera);
       reach = 40;
+    } else if (key === 'beach' && this.#night) {
+      hour = HOURS.night;
+      const night = this.#night;
+      night.group.visible = this.#people.visible = true;
+      if (this.#pad.rocket) this.#pad.rocket.visible = false;
+      // The faces in the suits are those who came back.
+      const back = this.#cast.crew.length - this.#left;
+      this.#flyers.forEach(({ object }, i) => (object.visible = i < back));
+      night.show(this.#flyers.slice(0, back), share, time);
+      night.look(camera, share);
+      DECK.copy(night.middle);
+      reach = 26;
     } else if (key === 'parade') {
       hour = HOURS.parade;
       this.#cheer(share, time, camera);

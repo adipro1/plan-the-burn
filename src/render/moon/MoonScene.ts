@@ -58,6 +58,52 @@ import { type Astronaut, type Flag, buildAstronaut, buildFlag } from './person.t
 import { ALBEDO, regolith } from './regolith.ts';
 import { type MoonBeat, type MoonFilm, beatAt, moonFilm, walkFilm } from './schedule.ts';
 
+/** Views that somebody else has made for this scene, as the landing with people does. */
+export interface MoonGuest {
+  /** Where each of its views is: far from every ground, or on the Moon. */
+  readonly views: ReadonlyMap<MoonBeat, 'space' | 'ground'>;
+  /** Everything of its own goes into the scene. It stays there, out of sight. */
+  join(set: MoonSet): void;
+  /** Places everything, aims the camera, and says where Earth, Moon and Sun stand. */
+  pose(set: MoonSet, key: MoonBeat, share: number, seconds: number): void;
+  /** The next view is not its own. */
+  rest(set: MoonSet): void;
+  /** After the first drawing of everything. */
+  warm(set: MoonSet, on: boolean): void;
+  dispose(): void;
+}
+/** What a guest may move. */
+export interface MoonSet {
+  readonly scene: Scene;
+  readonly camera: PerspectiveCamera;
+  readonly body: Group;
+  readonly tug: Group;
+  readonly lander: CrewLander;
+  readonly people: readonly Astronaut[];
+  readonly flag: Flag;
+  readonly prints: Prints;
+  readonly ground: Ground;
+  readonly dust: Dust;
+  readonly space: Space;
+  readonly sun: Vector3;
+  readonly yard: Yard;
+  readonly noise: Texture;
+  readonly now: MoonNow;
+  /** Seconds that never stop. */
+  time: number;
+  exposure: number;
+  /** Share of the sunlight that comes here. */
+  power: number;
+  /** The middle of the finest shadow, and how far it reaches, m. */
+  readonly shade: { x: number; y: number; z: number; wide: number };
+  /** The lander on its feet, as it stands since the landing. */
+  stand(): void;
+  site(): MoonSite;
+  /** The ground around another place, and to it and back. */
+  makeSecond(x: number, z: number): void;
+  goSecond(on: boolean): void;
+}
+
 /** What the page reads while the film runs, never through React. */
 export interface MoonNow {
   beat: MoonBeat;
@@ -71,6 +117,8 @@ export interface MoonNow {
   engine: number;
   /** Days since it left the Earth, on the way there. */
   days: number;
+  /** km to the Earth, on the way there and back. */
+  far: number;
 }
 
 const LIGHT = SUN_POWER * Math.PI;
@@ -121,6 +169,7 @@ export class MoonScene implements Room {
     fuel: 1,
     engine: 0,
     days: 0,
+    far: 0,
   };
   /** Called once when the film needs an answer, and once when it is over. */
   #onAsk: () => void = () => undefined;
@@ -131,6 +180,11 @@ export class MoonScene implements Room {
   }
   /** The film stands still while somebody looks at one moment of it. */
   frozen = false;
+  #photo: ((canvas: HTMLCanvasElement) => void) | null = null;
+  /** Hands over the next finished picture, once. */
+  photograph(take: (canvas: HTMLCanvasElement) => void): void {
+    this.#photo = take;
+  }
 
   readonly #scene = new Scene();
   readonly #camera = new PerspectiveCamera(40, 16 / 9, 0.1, 400000);
@@ -151,6 +205,7 @@ export class MoonScene implements Room {
   readonly #people: readonly Astronaut[];
   readonly #flag: Flag | null;
   readonly #stage: Stage;
+  readonly #noise: Texture;
   #plan: MoonPlan | null = null;
   #film: MoonFilm | null = null;
   /** The ground that is ready, and the one that is being made. */
@@ -162,6 +217,11 @@ export class MoonScene implements Room {
   #clock = 0;
   #asked = false;
   #ended = false;
+  #guest: MoonGuest | null = null;
+  #shared: MoonSet | null = null;
+  /** The other ground lies around a place that they walk to. */
+  #second = '';
+  #atSecond = false;
 
   private constructor(yard: Yard, pictures: Baked, noise: Texture, craft: 'robot' | 'crew') {
     regolith.tile.value = pictures.tile;
@@ -188,6 +248,7 @@ export class MoonScene implements Room {
     );
     this.#pieces.castShadow = this.#pieces.receiveShadow = true;
     this.#pieces.frustumCulled = false;
+    this.#noise = noise;
     this.#sun.color.copy(SUN);
     this.#sun.castShadow = true;
     this.#sun.shadow.mapSize.set(2048, 2048);
@@ -234,6 +295,74 @@ export class MoonScene implements Room {
     return scene;
   }
 
+  /** Somebody else's views are shown between those of the landing. Only with the lander for two. */
+  invite(guest: MoonGuest): void {
+    const [crew, flag] = [this.#crew, this.#flag];
+    if (!crew || !flag) throw new Error('Nobody is on board.');
+    this.#guest = guest;
+    this.#shared = {
+      scene: this.#scene,
+      camera: this.#camera,
+      body: this.#body,
+      tug: this.#tug,
+      lander: crew,
+      people: this.#people,
+      flag,
+      prints: this.#prints,
+      ground: this.#ground,
+      dust: this.#dust,
+      space: this.#space,
+      sun: regolith.sun.value,
+      yard: this.#yard,
+      noise: this.#noise,
+      now: this.now,
+      time: 0,
+      exposure: 0.4,
+      power: 1,
+      shade: { x: 0, y: 0, z: 0, wide: 9 },
+      stand: () =>
+        this.#stand(99, 0, false, ((this.#film?.flight.end?.tilt ?? 0) * Math.PI) / 180, 0),
+      site: () => {
+        const { flight } = this.#film ?? {};
+        return flight?.far ? 'plain' : (flight?.site ?? 'plain');
+      },
+      makeSecond: (x, z) => this.makeSecond(x, z),
+      goSecond: (on) => this.goSecond(on),
+    };
+    guest.join(this.#shared);
+  }
+  /** Any film, from any second on. The same second goes on when there is none given. */
+  play(plan: MoonPlan, film: MoonFilm, seconds: number | null = null): void {
+    this.#set(plan, film);
+    if (seconds !== null) this.#seconds = seconds;
+    this.#asked = this.#ended = false;
+  }
+  /** One view further, or to the question that ends this one. */
+  next(): void {
+    const film = this.#film;
+    if (!film) return;
+    const beat = film.beats.find(({ start }) => start > this.#seconds + 0.05);
+    this.#seconds = Math.min(film.asks, film.lasts, beat?.start ?? film.lasts);
+  }
+  /** The ground around a place where they walk to is made while they are still at the lander. */
+  makeSecond(x: number, z: number): void {
+    const { site } = this.#film?.flight ?? {};
+    const key = `${site ?? ''} ${String(x)} ${String(z)}`;
+    if (!site || this.#second === key || this.#atSecond) return;
+    // The other copy is still needed until the first one is shown.
+    if (this.#place !== this.#making) return;
+    this.#second = key;
+    this.#ground.prepare(new MoonLand(site, this.#flats), { x, z }, 0);
+  }
+  /** Shows that one, or the one around the lander. */
+  goSecond(on: boolean): void {
+    if (this.#atSecond === on || (on && this.#second === '')) return;
+    this.#atSecond = on;
+    this.#ground.show();
+    this.#shaded = false;
+  }
+  #flats: ConstructorParameters<typeof MoonLand>[1] = [];
+
   /** Shows everything at once that can ever be seen, out of sight, so nothing stutters later. */
   rehearse(gl: WebGLRenderer, screen: Screen): void {
     this.#ground.prepare(new MoonLand('plain', []), { x: 0, z: 0 }, 0);
@@ -248,6 +377,7 @@ export class MoonScene implements Room {
     this.#camera.position.set(-9, 4, 9);
     this.#camera.lookAt(2, 1, 0);
     this.#camera.updateMatrixWorld();
+    if (this.#shared) this.#guest?.warm(this.#shared, true);
     this.#ground.shade(gl, this.#scene);
     // Both pictures of the screen, because each may have its own samples.
     for (const space of [true, false]) {
@@ -258,6 +388,7 @@ export class MoonScene implements Room {
       gl.render(this.#scene, this.#camera);
     }
     gl.setRenderTarget(null);
+    if (this.#shared) this.#guest?.warm(this.#shared, false);
     this.#prints.clear();
   }
 
@@ -315,6 +446,8 @@ export class MoonScene implements Room {
       long: plan.surprise === 'dust' ? 15 : 3,
       wide: plan.craft === 'crew' ? 2 : 1,
     }));
+    this.#flats = flats;
+    this.#second = '';
     this.#ground.prepare(new MoonLand(real, flats), { x: gaps[spot] ?? 0, z: 0 }, foot);
   }
 
@@ -382,7 +515,10 @@ export class MoonScene implements Room {
     const { beat, share, t } = beatAt(film, this.#seconds);
     const { key } = beat;
     const { flight } = film;
-    const space = SPACE.has(key);
+    const guest = this.#guest;
+    const own = guest?.views.get(key);
+    const shared = own ? this.#shared : null;
+    const space = own ? own === 'space' : SPACE.has(key);
     const camera = this.#camera;
     const stage = this.#stage;
     const now = this.now;
@@ -402,12 +538,24 @@ export class MoonScene implements Room {
     this.#dust.group.visible = false;
     for (const { object } of this.#people) object.visible = WALK.has(key);
     if (this.#flag) this.#flag.object.visible = key === 'flag' || key === 'stand';
-    if (space) this.#poseSpace(key, share, flight);
+    if (shared && guest) {
+      shared.time = this.#clock;
+      shared.exposure = EXPOSURE[key] ?? 0.4;
+      this.#fire(0);
+      this.#sight(key, share, flight);
+      guest.pose(shared, key, share, this.#seconds);
+      if (!space && !this.#shaded) this.#settle(gl);
+    } else if (this.#shared) guest?.rest(this.#shared);
+    if (shared) this.#guided = true;
+    else if (space) this.#poseSpace(key, share, flight);
     else if (WALK.has(key)) this.#poseWalk(key, share);
     else this.#pose(film, key, share, t, beat.from, beat.to, beat.spot);
-    aim(stage, key, share);
+    if (!shared) {
+      this.#guided = false;
+      aim(stage, key, share);
+      this.#sight(key, share, flight);
+    }
     if (!space) this.#ground.look(camera);
-    this.#sight(key, share, flight);
 
     // Near the ground the eye is close, and high above it nothing is.
     const high = space
@@ -419,13 +567,21 @@ export class MoonScene implements Room {
     camera.updateMatrixWorld();
     this.#throwShadow(space);
     screen.begin(gl, space);
-    gl.toneMappingExposure = EXPOSURE[key] ?? 0.4;
+    gl.toneMappingExposure = shared?.exposure ?? EXPOSURE[key] ?? 0.4;
     this.#space.draw(gl, camera);
-    this.#scene.environmentIntensity = space ? 0.32 : 0.8;
+    const sunny = shared?.power ?? 1;
+    this.#sun.color.copy(SUN).multiplyScalar(sunny);
+    this.#scene.environmentIntensity = (space ? 0.32 : 0.8) * Math.min(1, 0.03 + sunny);
     gl.shadowMap.needsUpdate = true;
     gl.render(this.#scene, camera);
     screen.end(gl);
+    const photo = this.#photo;
+    this.#photo = null;
+    photo?.(gl.domElement);
   }
+
+  /** A guest has placed everything in this picture. */
+  #guided = false;
 
   #sunFor(site: MoonSite | null, key: MoonBeat, share: number): void {
     const sun = regolith.sun.value;
@@ -454,14 +610,17 @@ export class MoonScene implements Room {
     if (walks) target.position.set(4, 1, 0);
     else target.position.y += 1;
     if (this.now.beat === 'rover' || this.now.beat === 'photo') target.position.x += 2.4;
+    const shade = this.#guided ? this.#shared?.shade : undefined;
+    if (shade) target.position.set(shade.x, shade.y, shade.z);
     const near = 40;
     this.#sun.position.copy(sun).multiplyScalar(near).add(target.position);
     target.updateMatrixWorld();
     // The shadow lies far ahead while the craft is high, so the light has to reach that far.
     const reach = space || at.y > 160 ? 10 : (at.y + 4) / Math.max(0.12, sun.y) + 24;
     const { camera } = shadow;
-    camera.left = camera.bottom = -wide;
-    camera.right = camera.top = wide;
+    const reaches = shade?.wide ?? wide;
+    camera.left = camera.bottom = -reaches;
+    camera.right = camera.top = reaches;
     camera.near = 4;
     camera.far = near + reach;
     camera.updateProjectionMatrix();
@@ -844,6 +1003,7 @@ export class MoonScene implements Room {
   }
 
   dispose(): void {
+    this.#guest?.dispose();
     this.#space.dispose();
     this.#ground.dispose();
     this.#dust.dispose();

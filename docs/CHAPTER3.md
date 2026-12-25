@@ -35,5 +35,5 @@ Parts 1 to 5, 9 and the finale come first. Parts 6 to 8 open after the first hum
 - Astronauts live in `company.astronauts` (missing means none): name, portrait, nature, two strengths, flaw, secret, skills (pilot, hands, science, nerve: 0 to 10), tiredness, health, mood, flights, status.
 - Skill never replaces the calculated flight. It decides which calls are offered, how much time there is, and how exactly something is done.
 - Money: people pay badly at first and glory pays well. A crewed flight costs about 8 M with a new rocket and 3 M with one that landed. Investors offer a large sum for a promise (SPEC section 4.4).
-- Weights: one-person capsule 1200 kg, for three 2600 kg, both to 200 km. The Moon needs the large rocket twice (lander 5 t, ship 5 t in orbit round the Earth, both with a transfer stage), so launch pad 3 (60 M in the old table) is too much: 24 M.
+- Weights: one-person capsule 1200 kg, for three 2600 kg, both to 200 km. The Moon needs the large rocket twice (lander and ship, each with a transfer stage, 14 t per flight into an orbit round the Earth), so launch pad 3 (60 M in the old table) is too much: 24 M.
 - Everything that is not finished stays behind `OPEN_CHAPTERS`.
