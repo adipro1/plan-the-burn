@@ -786,7 +786,7 @@ export class CrewScene implements Room {
     if (MORNING.has(key) || key === 'tower') {
       hour = HOURS.dawn + (this.#test ? 1.2 : 0.35 * (this.#seconds / Math.max(1, film.lasts)));
       this.#stand(key, share, time, camera);
-      reach = key === 'dawn' ? 60 : key === 'town' ? 40 : 26;
+      reach = key === 'dawn' ? 34 : key === 'town' ? 40 : 26;
     } else if (key === 'hush' || key === 'shore') {
       hour = key === 'shore' ? HOURS.shore : HOURS.land + 0.15;
       this.#wait(key, share, camera);

@@ -71,7 +71,10 @@ export function meadowCrowd(
     });
   }
   const near = ({ at }: Somebody) => Math.hypot(at[0] - eye[0], at[2] - eye[1]);
-  return new Crowd(list.toSorted((a, b) => near(a) - near(b)));
+  return new Crowd(
+    list.toSorted((a, b) => near(a) - near(b)),
+    12,
+  );
 }
 
 /** The cage that goes up beside the tower. Its floor is y = 0, and it is open to +z. */

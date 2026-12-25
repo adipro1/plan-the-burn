@@ -232,7 +232,9 @@ const isFirst = (company: Company): boolean => hangarOf(company).reports.length 
 const risksOf = (company: Company, plan: RocketPlan, job: string | null) => {
   if (isFirst(company)) return [];
   const twice = AFTER_LOSS.stays ** Math.min(AFTER_LOSS.most, lossesInARow(company, job));
-  return rocketRisks(plan, experienceOf(company, plan), careful(company) * twice);
+  const risks = rocketRisks(plan, experienceOf(company, plan), careful(company) * twice);
+  // A crew capsule flies without a cover around it, so none can jam.
+  return CREW_JOBS[job ?? ''] ? risks.filter(({ kind }) => kind !== 'stuck-halves') : risks;
 };
 
 /** The chance of a design before it is built, as a range. */

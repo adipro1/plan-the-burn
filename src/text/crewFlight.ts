@@ -207,7 +207,7 @@ const captions: Readonly<Record<string, string>> = {
   walk: '',
   wave: '',
   lift: 'Going up. Nobody speaks.',
-  hatch: 'The hatch is closed.',
+  hatch: 'One look back.',
   town: 'In town the bakery is shut. Everybody is out here.',
   tower: 'Nobody in it. Only a rocket on top that knows one trick.',
   pull: 'Go!',

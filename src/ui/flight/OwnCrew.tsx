@@ -12,7 +12,7 @@ import {
 import type { LandStage } from '../../render/land/LandStage.ts';
 import type { CrewScene } from '../../render/land/own/crew/CrewScene.ts';
 import type { CrewBeat } from '../../render/land/own/crew/schedule.ts';
-import { ownNow } from '../../state/landStore.ts';
+import { ownNow, useLand } from '../../state/landStore.ts';
 import { astronautText, astronauts, firstName } from '../../text/astronauts.ts';
 import { crewText as text, flyers } from '../../text/crewFlight.ts';
 import { homeText } from '../../text/home.ts';
@@ -584,13 +584,47 @@ function Question({
   );
 }
 
+/** Until this second of the flight the first word stands under the picture. Then the engines are too loud. */
+const FIRST_WORD = 24;
+const CABIN_MOODS = { waits: 'calm', talks: 'happy', climbs: 'worried', floats: 'happy' } as const;
+/** The shell of the helmet with its open visor, around whoever sits there. */
+const Helmet = () => (
+  <svg viewBox="0 0 172 128" className="crew-helmet" aria-hidden="true">
+    <path
+      fillRule="evenodd"
+      d="M86-6c44 0 66 28 66 66 0 34-14 58-30 74H50c-16-16-30-40-30-74C20 22 42-6 86-6zm0 14c-33 0-52 20-52 48 0 33 22 56 52 56s52-23 52-56c0-28-19-48-52-48z"
+      fill="#eef1f4"
+    />
+    <path
+      fillRule="evenodd"
+      d="M86-6c44 0 66 28 66 66 0 34-14 58-30 74h-20c18-14 36-38 36-76 0-28-19-48-52-50z"
+      fill="#c3ccd6"
+    />
+    <path
+      d="M86 8c33 0 52 20 52 48 0 33-22 56-52 56S34 89 34 56C34 28 53 8 86 8z"
+      fill="none"
+      stroke="#5a6475"
+      strokeWidth="3"
+    />
+    <path
+      d="M48 40c4-12 13-19 24-21"
+      fill="none"
+      stroke="#fff"
+      strokeWidth="4"
+      strokeLinecap="round"
+      opacity=".55"
+    />
+  </svg>
+);
+
 /**
  * The small picture from the cabin while the rocket climbs: the face in the helmet, shaken as hard as
  * the flight is, and the voice. It reads the film of the climb directly.
  */
 export function CabinPicture({ crew }: { crew: readonly string[] }) {
   const frame = useRef<HTMLElement>(null);
-  const [state, setState] = useState<'waits' | 'climbs' | 'floats' | 'lost'>('waits');
+  const [state, setState] = useState<'waits' | 'talks' | 'climbs' | 'floats' | 'lost'>('waits');
+  const dark = useLand((s) => s.dark);
   const [who, setWho] = useState(0);
   useEffect(() => {
     let id = 0;
@@ -598,7 +632,17 @@ export function CabinPicture({ crew }: { crew: readonly string[] }) {
       id = requestAnimationFrame(move);
       const { t, power, lossAt, cutoff, altitude } = ownNow;
       const lost = t >= lossAt;
-      setState(lost ? 'lost' : t > cutoff ? 'floats' : t > -1 ? 'climbs' : 'waits');
+      setState(
+        lost
+          ? 'lost'
+          : t > cutoff
+            ? 'floats'
+            : t > FIRST_WORD
+              ? 'climbs'
+              : t > 1
+                ? 'talks'
+                : 'waits',
+      );
       const shake = lost || !frame.current ? 0 : power * (altitude < 40 ? 1 : 0.45);
       const time = performance.now() / 1000;
       frame.current?.style.setProperty(
@@ -618,11 +662,12 @@ export function CabinPicture({ crew }: { crew: readonly string[] }) {
   const line =
     person === undefined
       ? ''
-      : state === 'climbs'
+      : state === 'talks'
         ? (astronauts[person]?.launch ?? '')
         : state === 'floats'
           ? (astronauts[person]?.space ?? '')
           : '';
+  if (dark) return null;
   return (
     <figure ref={frame} className="crew-cabin land-panel" data-state={state}>
       <div className="crew-cabin-picture">
@@ -631,8 +676,9 @@ export function CabinPicture({ crew }: { crew: readonly string[] }) {
         ) : person === undefined ? (
           <DummyFace />
         ) : (
-          <Portrait person={person} mood={state === 'floats' ? 'happy' : 'worried'} suited />
+          <Portrait person={person} mood={CABIN_MOODS[state]} suited />
         )}
+        {state !== 'lost' && <Helmet />}
         {state !== 'lost' && <b>{text.live}</b>}
       </div>
       <figcaption>

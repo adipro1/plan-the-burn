@@ -70,6 +70,8 @@ const instead = {
   shut: 'In orbit, but the nose never came off.',
   end: 'It was too slow to stay up.',
   fall: 'It comes down again, very fast.',
+  /** With people on top there is no nose. The small rocket over them leaves at the edge of the air. */
+  tower: 'Nobody needed the escape rocket. It leaves first.',
 } as const;
 const COUNTS = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight'] as const;
 
