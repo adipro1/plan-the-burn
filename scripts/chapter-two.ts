@@ -4,6 +4,7 @@
  * and the craft that docks with it.
  * It shows whether anybody gets stuck, how long each part takes, and what the test stand is worth.
  */
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { BUILDINGS, HEADLAND } from '../src/data/company/buildings.ts';
 import { FIRST_ORBIT, SHARED_RIDE } from '../src/data/company/rockets.ts';
 import { play } from '../src/game/company/company.ts';
@@ -54,6 +55,7 @@ import type { RocketPlan } from '../src/game/company/rocket/design.ts';
 import { firingChoice } from '../src/game/company/rocket/firing.ts';
 import { hangarOf, savesForPad } from '../src/game/company/rocket/hangar.ts';
 import { SAMPLES } from '../src/game/company/rocket/samples.ts';
+import { writeSave } from '../src/game/company/save.ts';
 import type { BuildingKind, Company, Difficulty, Level } from '../src/game/company/state.ts';
 import { STYLES, decide, guess, playGame } from './chapter-one.ts';
 import type { Style } from './chapter-one.ts';
@@ -119,6 +121,46 @@ const WAY = [
   'docking',
 ];
 const BESIDE = ['polar-weather', 'sweeping', 'far-watcher'];
+
+/**
+ * Moments of the chapter that are worth a look in the real game. With SAVES=folder in front, the first
+ * game writes a save for each of them.
+ */
+const WALK: Readonly<Record<string, (company: Company) => boolean>> = {
+  '01-begun': (now) => savesForPad(now),
+  '02-pad-in-work': (now) => !savesForPad(now) && levelOf(now, 'pad') === 0,
+  '03-first-on-pad': (now) => stands(now, null),
+  '04-weather-on-pad': (now) => stands(now, FIRST_ROCKET_JOB),
+  '05-saves-for-hall': (now) => jobDone(now, FIRST_ROCKET_JOB) && levelOf(now, 'hall') < 2,
+  '06-orbit-on-pad': (now) => stands(now, FIRST_ORBIT),
+  '07-first-orbit': (now) => jobDone(now, FIRST_ORBIT),
+  '08-capsule-on-pad': (now) => stands(now, 'there-and-back'),
+  '09-two-calls': (now) => jobDone(now, 'there-and-back'),
+  '10-meeting-on-pad': (now) => stands(now, 'lost-satellite') || stands(now, 'sweeping'),
+  '11-saves-for-works': (now) => savingsForWorks(now)?.why === 'station',
+  '12-station-on-pad': (now) => stands(now, 'station'),
+  '13-station-alone': (now) => jobDone(now, 'station'),
+  '14-docking-on-pad': (now) => stands(now, 'docking'),
+  '15-the-end': (now) => jobDone(now, 'docking'),
+};
+const stands = (company: Company, job: string | null): boolean => {
+  const { rocket } = hangarOf(company);
+  return rocket?.stage === 'pad' && rocket.job === job;
+};
+const saves = process.env['SAVES'];
+const kept = new Set<string>();
+function keepSave(company: Company): void {
+  if (!saves) return;
+  mkdirSync(saves, { recursive: true });
+  for (const [name, is] of Object.entries(WALK)) {
+    if (kept.has(name) || !is(company)) continue;
+    kept.add(name);
+    // Everything has been read but the end of the chapter.
+    const end = company.notices.findLast(({ kind }) => kind === 'milestone-reached');
+    const seen = name === '15-the-end' && end ? end.id - 1 : company.nextId;
+    writeFileSync(`${saves}/${name}.json`, writeSave({ company, seen }));
+  }
+}
 
 interface Slice {
   /** M at the end of chapter 1. */
@@ -202,9 +244,11 @@ function playSlice(name: string, difficulty: Difficulty, seed: number): Slice | 
     line = next;
   };
   const attempt = (change: Change): boolean => {
+    keepSave(now);
     const result = act(now, change);
     if (!result.ok) return false;
     now = result.company;
+    keepSave(now);
     if (now.day - acted > 25) waits += 1;
     longest = Math.max(longest, now.day - acted);
     acted = now.day;

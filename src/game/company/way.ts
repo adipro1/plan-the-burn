@@ -234,7 +234,9 @@ function onceMore(company: Company): FlightStep | null {
 export function flightStep(company: Company): FlightStep | null {
   if (!hallIsFree(company)) return null;
   const step = wantedFlight(company);
-  if (step?.kind === 'rocket') return canPay(company, step.job) ? step : null;
+  // Whoever cannot pay for it yet hears of somebody who would pay for another flight.
+  if (step?.kind === 'rocket' && !canPay(company, step.job))
+    return earners(company).length > 0 ? { kind: 'choose', why: 'earn' } : null;
   return step;
 }
 
@@ -247,7 +249,7 @@ function wantedFlight(company: Company): FlightStep | null {
     earners(company).length > 0 ? ({ kind: 'choose', why: 'earn' } as const) : null;
   const ready = worksDone(company) ? aimOf(company).filter((job) => canFlyFor(company, job)) : [];
   if (ready.length > 1)
-    return ready.some((job) => canPay(company, job)) ? { kind: 'choose', why: 'meet' } : null;
+    return ready.some((job) => canPay(company, job)) ? { kind: 'choose', why: 'meet' } : earn();
   const [job] = ready;
   // Whoever has the money for all that is ahead may wait for it, and is not sent to work.
   if (job === undefined) return company.money < priceOfAim(company) ? earn() : null;

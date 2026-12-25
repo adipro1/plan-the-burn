@@ -281,6 +281,13 @@ describe('the way from the first height to the station', () => {
     const poor = enlarged(after(FLOWN.slice(0, 4), 8, { money: 9 }), 'hall', 2);
     expect(nextStep(poor)).toEqual({ kind: 'choose', why: 'earn' });
     expect(chosenJobs(poor)).not.toContain('station');
+    // The same after a loss that has cost everything: nobody waits for money that never comes.
+    const large = enlarged(enlarged({ ...poor, money: 6.5 }, 'hall', 3), 'pad', 2);
+    const { hangar } = large;
+    const lost = { ...report(large), job: 'station', success: false };
+    const broke = { ...large, hangar: { ...hangar!, reports: [lost], paid: { station: 4.2 } } };
+    expect(nextStep(broke)).toEqual({ kind: 'choose', why: 'earn' });
+    expect(nextStep({ ...broke, money: 60 })).toMatchObject({ why: 'again', job: 'station' });
   });
 
   it('celebrates only the first of its kind', () => {

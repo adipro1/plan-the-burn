@@ -208,8 +208,11 @@ const cents = (amount: number) => Math.round(amount * 100) / 100;
 /** The first flight of all is quiet: nothing breaks by chance. A wrong design still fails. */
 const isFirst = (company: Company): boolean => hangarOf(company).reports.length === 0;
 
-const risksOf = (company: Company, plan: RocketPlan) =>
-  isFirst(company) ? [] : rocketRisks(plan, experienceOf(company, plan), careful(company));
+const risksOf = (company: Company, plan: RocketPlan, job: string | null) => {
+  if (isFirst(company)) return [];
+  const twice = AFTER_LOSS.stays ** Math.min(AFTER_LOSS.most, lossesInARow(company, job));
+  return rocketRisks(plan, experienceOf(company, plan), careful(company) * twice);
+};
 
 /** The chance of a design before it is built, as a range. */
 export function designChance(
@@ -219,8 +222,8 @@ export function designChance(
 ): readonly [low: number, high: number] {
   const { goal, payload, height } = taskOf(company, job);
   if (flightOf(plan, payload, goal).flight.highest < height) return [0, 0];
-  const checked = checkOf(company, job);
-  return rocketChance(plan, payload, goal, risksOf(company, plan), ({ test }) =>
+  const checked = checkOf(company);
+  return rocketChance(plan, payload, goal, risksOf(company, plan, job), ({ test }) =>
     test === 'firing' ? 0 : checked,
   );
 }
@@ -232,10 +235,7 @@ export function lossesInARow(company: Company, job: string | null): number {
 }
 
 /** Share of the shaking and vacuum faults that the agency finds while it builds. */
-const checkOf = (company: Company, job: string | null): number => {
-  const looks = AFTER_LOSS.stays ** Math.min(AFTER_LOSS.most, lossesInARow(company, job));
-  return 1 - (1 - ROCKET_CHECK[levelOf(company, 'tests')]) * looks;
-};
+const checkOf = (company: Company): number => ROCKET_CHECK[levelOf(company, 'tests')];
 
 /** What the crew builds besides the rocket. The second time the drawings are there already. */
 function gearFor(company: Company, job: string | null): { price: number; days: number } {
@@ -321,7 +321,7 @@ export function buildRocket(name: string, plan: RocketPlan, job: string | null):
     const until = company.day + buildingDays(company, plan, job);
     const id = newId(company);
     const craft = craftOfJob(job);
-    const checked = checkOf(company, job);
+    const checked = checkOf(company);
     const rocket: BuiltRocket = {
       id,
       name: name.trim(),
@@ -331,7 +331,7 @@ export function buildRocket(name: string, plan: RocketPlan, job: string | null):
       job,
       stage: 'building',
       until,
-      risks: risksOf(company, plan),
+      risks: risksOf(company, plan, job),
       faults: [],
       cost: total,
       ...(craft !== null && { craft }),

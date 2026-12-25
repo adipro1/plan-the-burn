@@ -764,8 +764,8 @@ export const ROCKET_WORK = {
  */
 export const ROCKET_CHECK: Readonly<Record<0 | 1 | 2 | 3, number>> = { 0: 0, 1: 0, 2: 0.4, 3: 0.8 };
 /**
- * After a loss everybody looks twice. This share of those faults stays in the next rocket for the
- * same job, and less after two or three losses in a row. So nobody is stuck at a hard job.
+ * After a loss everybody looks twice. This share of all hidden faults stays in the next rocket for
+ * the same job, and less after two or three losses in a row. So nobody is stuck at a hard job.
  */
 export const AFTER_LOSS = { stays: 0.6, most: 3 } as const;
 /** Share of price and days of a capsule or a tug that is built once more, after a loss or for the next client. */
