@@ -465,6 +465,7 @@ export function moonwalkCall(question: MoonwalkQuestion, snag: Snag) {
 
 export const moonwalkText = {
   opening: 'To the Moon',
+  homes,
   captions,
   warnings,
   alarms: ALARMS,
@@ -484,6 +485,7 @@ export const moonwalkText = {
     lands: (name: string) => `${name} lands it`,
     longs: ['Would be glad to stay', 'Does not mind', 'Wants to go'],
   },
+  ideas: 'Who does it, and how?',
   first: { pick: (name: string) => `${name} goes first` },
   words: {
     own: 'Or your own words',
@@ -530,8 +532,7 @@ export const moonwalkText = {
     text: (agency: string, first: string, second: string, stayed: string) =>
       `${first} and ${second} walked on it. ${stayed} waited above. And all of ${agency} looked up.`,
     days: (days: string) => [days, 'days since the empty field'] as const,
-    rockets: (count: number) =>
-      [String(count), count === 1 ? 'rocket of your own' : 'rockets of your own'] as const,
+    rockets: (count: number) => [String(count), 'of your rockets reached orbit'] as const,
     people: (count: number) =>
       [String(count), count === 1 ? 'person was in space' : 'people were in space'] as const,
     lost: (names: string) => `We think of ${names}.`,

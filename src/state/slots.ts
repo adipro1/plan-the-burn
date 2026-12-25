@@ -47,7 +47,7 @@ export type SlotState =
 /** How writing went. `full` means that the browser has no more room, `off` that it forbids it. */
 export type Written = 'ok' | 'full' | 'off';
 
-export const keyOf = (slot: Slot, part?: 'earlier' | 'about' | 'tab' | 'station') =>
+export const keyOf = (slot: Slot, part?: 'earlier' | 'about' | 'tab' | 'station' | 'moonwalk') =>
   part ? `${KEY}/${String(slot)}/${part}` : `${KEY}/${String(slot)}`;
 
 function get(shelf: Shelf, key: string): string | null {
@@ -193,7 +193,7 @@ export function writeAbout(shelf: Shelf, slot: Slot, about: Partial<About>): voi
 
 export function deleteSlot(shelf: Shelf, slot: Slot): void {
   remove(shelf, keyOf(slot));
-  for (const part of ['earlier', 'about', 'tab', 'station'] as const)
+  for (const part of ['earlier', 'about', 'tab', 'station', 'moonwalk'] as const)
     remove(shelf, keyOf(slot, part));
 }
 

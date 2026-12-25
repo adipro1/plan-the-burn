@@ -156,7 +156,8 @@ export class Finale implements MoonGuest {
     this.#ship.visible = this.#second.visible = this.#porthole.visible = on;
     this.#frost.visible = this.#rope.visible = on;
     if (this.#robot) this.#robot.object.visible = on;
-    for (const flame of Object.values(this.#flames)) flame.set({ power: on ? 1 : 0, thin: 1, time: 0 });
+    for (const flame of Object.values(this.#flames))
+      flame.set({ power: on ? 1 : 0, thin: 1, time: 0 });
     set.flag.object.visible = on;
     for (const { object } of set.people) object.visible = on;
     if (on) set.tug.visible = true;
@@ -476,7 +477,9 @@ export class Finale implements MoonGuest {
     const way = wayAt(at);
     now.far = way.fromEarth;
     now.days = at * 3.65;
-    earthTurn.setFromMatrix4(TURN.makeRotationFromEuler(key === 'growing' ? EARTH_NEAR : EARTH_FAR));
+    earthTurn.setFromMatrix4(
+      TURN.makeRotationFromEuler(key === 'growing' ? EARTH_NEAR : EARTH_FAR),
+    );
     sight.stars = 0.55;
     toMoon.set(1, 0.3, 0.6).normalize().multiplyScalar(way.fromMoon);
     this.#dock(set, 0);
@@ -500,7 +503,10 @@ export class Finale implements MoonGuest {
         body.visible = this.#ship.visible = false;
         this.#porthole.visible = true;
         this.#porthole.position.set(0, 0, -1.28);
-        toEarth.set(0.05 - 0.012 * share, 0.035, -1).normalize().multiplyScalar(way.fromEarth);
+        toEarth
+          .set(0.05 - 0.012 * share, 0.035, -1)
+          .normalize()
+          .multiplyScalar(way.fromEarth);
         lightFrom(sun, 22, -2.1);
         look([0.05 - 0.05 * s, 0.03, 0.12 - 0.12 * s], [0.03, 0, -1.28], 40);
         set.exposure = 0.72;
@@ -556,15 +562,7 @@ export class Finale implements MoonGuest {
       to: readonly [number, number, number],
       fov: number,
       shake = 0,
-    ) =>
-      aimAt(
-        camera,
-        [from[0], high(from[0], from[2]) + from[1], from[2]],
-        to,
-        fov,
-        shake,
-        time,
-      );
+    ) => aimAt(camera, [from[0], high(from[0], from[2]) + from[1], from[2]], to, fov, shake, time);
     const away = key === 'ice' || key === 'hole' || key === 'far';
     if (!away) {
       body.position.set(0, 0, 0);
@@ -604,7 +602,13 @@ export class Finale implements MoonGuest {
         const up = Math.max(0, 0.62 - 0.81 * falls * falls);
         first.stand(time * 0.5, 0.1);
         first.hold(1 - smooth(4.4, 5.6, seconds), 1.4 - 0.05 * (0.62 - up));
-        put(first, LADDER.x + 0.36 + (FOOT - LADDER.x - 0.36) * smooth(0, 0.9, falls), 0, Math.PI, up);
+        put(
+          first,
+          LADDER.x + 0.36 + (FOOT - LADDER.x - 0.36) * smooth(0, 0.9, falls),
+          0,
+          Math.PI,
+          up,
+        );
         prints.show(0);
         const rises = smooth(3.4, 6.5, seconds);
         look(
@@ -693,17 +697,17 @@ export class Finale implements MoonGuest {
         this.#standFar(set, 'tube');
         first.stand(time * 0.5, 0.1);
         first.hold(1, 1.02);
-        put(first, -3.1, 1.55, -2.67);
+        put(first, -0.7, 0.35, -2.67);
         second.stand(time * 0.5 + 2, 0);
         second.hold(1, 1.0);
-        put(second, 1.5, -0.9, -2.67);
+        put(second, 3.4, -1.7, -2.67);
         this.#tie(set, second, first);
         const { target } = this.#lamp;
-        this.#lamp.position.set(-3.5, high(-3.1, 1.55) + 1.75, 1.75);
+        this.#lamp.position.set(-1.1, high(-0.7, 0.35) + 1.75, 0.55);
         target.position.set(-34, -17, 17);
         target.updateMatrixWorld();
         this.#lamp.intensity = 9000 * smooth(0.2, 0.4, share);
-        look([5.6 - 0.8 * s, 1.5 + 0.5 * s, 6.6 - 0.4 * s], [-6.5, 0.2, 1.2], 46);
+        look([5.4 - 0.6 * s, 1.9 + 0.4 * s, 6.4 - 0.3 * s], [-1.6, 0.5, -0.9], 48);
         Object.assign(shade, { x: 0, y: 1, z: 0, wide: 8 });
         return;
       }
@@ -717,16 +721,17 @@ export class Finale implements MoonGuest {
         put(second, -1.7, 1.7, 0.1);
         const { target } = this.#lamp;
         this.#lamp.position.set(0.25, high(0, 0) + 1.72, 0.05);
-        target.position.set(3.6, high(3.6, 0.3), 0.3 + 0.7 * Math.sin(time * 0.35));
+        target.position.set(2.5, high(2.5, 0.5), 0.5 + 0.4 * Math.sin(time * 0.35));
         target.updateMatrixWorld();
-        this.#lamp.intensity = 260;
+        this.#lamp.intensity = 46;
         this.#frost.visible = true;
-        this.#frost.position.set(3.3, 0, 0.2);
-        this.#frost.material.uniforms['time']!.value = time;
-        this.#frost.material.uniforms['shown']!.value = smooth(0.25, 0.6, share);
-        look([5.9 - 0.5 * s, 1.05, 4.6 - 0.4 * s], [1.0, 0.75, -0.3], 42);
-        set.power = 0.012;
-        set.exposure = 0.9;
+        this.#frost.position.set(ICE.x, 0, ICE.z);
+        const { time: now, shown } = this.#frost.material.uniforms;
+        if (now) now.value = time;
+        if (shown) shown.value = smooth(0.25, 0.6, share);
+        look([5.2 - 0.6 * s, 1.15, 4.3 - 0.5 * s], [1.3, 0.85, -0.2], 42);
+        set.power = 0.03;
+        set.exposure = 0.95;
         Object.assign(shade, { x: 1, y: 1, z: 0, wide: 6 });
         return;
       }
@@ -832,7 +837,14 @@ export class Finale implements MoonGuest {
       trod(-0.5, 0.2, 1.4, 22);
       return line(-3.3, 2.3, 0.62 + Math.PI, 14);
     }
-    if (key === 'ice') return trod(-0.6, 0.6, 1.6, 26);
+    if (key === 'ice') {
+      // The ice lies on the ground as it is here.
+      const at = this.#frost.geometry.getAttribute('position');
+      for (let i = 0; i < at.count; i++)
+        at.setY(i, ground.heightAt(ICE.x + at.getX(i), ICE.z + at.getZ(i)) + 0.02);
+      at.needsUpdate = true;
+      return trod(-0.6, 0.6, 1.6, 26);
+    }
     trod(foot + 0.6, 0.3, 1.5, 34);
     trod(FLAG.x - 0.7, FLAG.z - 0.6, 2.2, 52);
     line(foot + 1, 0.6, -0.42, 4.2);
@@ -858,6 +870,8 @@ export class Finale implements MoonGuest {
 const FLAG = { x: 8.4, z: 2.7 } as const;
 /** Where the first boot comes down, beside the foot of the lander. */
 const FOOT = 3.98;
+/** The patch of ice, from where they stand in the shadow. */
+const ICE = { x: 2.5, z: 0.5 } as const;
 const ROBOT = { x: 15.5, z: -8.5 } as const;
 
 const X = new Vector3(1, 0, 0);
@@ -917,7 +931,7 @@ function frost(): Points<BufferGeometry, ShaderMaterial> {
   const dice = new Float32Array(count);
   for (let i = 0; i < count; i++) {
     const [a, b] = [((i * 0.618034) % 1) * 6.283, (i * 0.754878) % 1];
-    const r = 1.9 * Math.sqrt(b);
+    const r = 1.5 * Math.sqrt(b);
     at.set([Math.cos(a) * r, 0.03, Math.sin(a) * r * 0.8], i * 3);
     dice[i] = (i * 0.569841) % 1;
   }

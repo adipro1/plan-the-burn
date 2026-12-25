@@ -36,9 +36,15 @@ export class NightBeach {
       return Math.hypot(ahead - AHEAD, aside) < 3.1 || (ahead > AHEAD && Math.abs(aside) < 4);
     });
     this.#crowd.act('stand', 'wave', 'stand', 'film', 'stand');
-    this.#lights = lights(this.#crowd.places.map(({ at, size = 1 }) => [at[0], at[1] + 1.22 * size, at[2]]));
+    this.#lights = lights(
+      this.#crowd.places.map(({ at, size = 1 }) => [at[0], at[1] + 2.02 * size, at[2]]),
+    );
     this.group.add(this.#crowd.people.group, this.#lights);
-    this.middle.set(eye[0] + AX * AHEAD, height(eye[0] + AX * AHEAD, eye[1] + AZ * AHEAD), eye[1] + AZ * AHEAD);
+    this.middle.set(
+      eye[0] + AX * AHEAD,
+      height(eye[0] + AX * AHEAD, eye[1] + AZ * AHEAD),
+      eye[1] + AZ * AHEAD,
+    );
   }
 
   #at(ahead: number, aside: number, target: Vector3): Vector3 {
@@ -69,13 +75,13 @@ export class NightBeach {
       this.#at(AHEAD - 6.4 + 1.5 * s, 0.9 - 0.6 * s, camera.position);
       camera.position.y += 1.28;
       this.#at(AHEAD + 40, 0.5, LOOK);
-      LOOK.y = camera.position.y + 11.5;
+      LOOK.y = camera.position.y + 9;
       camera.fov = 44;
     } else {
       this.#at(-5.5 + 3.4 * s, -1.6, camera.position);
       camera.position.y += 3.1 - 0.4 * s;
       this.#at(60, 0, LOOK);
-      LOOK.y = camera.position.y + 13.5;
+      LOOK.y = camera.position.y + 9.4;
       camera.fov = 50;
     }
     camera.up.set(0, 1, 0);
@@ -94,14 +100,17 @@ const smooth = (from: number, to: number, x: number) => {
   return s * s * (3 - 2 * s);
 };
 
-/** A candle in a glass, in every second pair of hands. */
+/** A candle in a glass, over every second head. */
 function lights(places: readonly (readonly [number, number, number])[]) {
   const some = places.filter((_, i) => (i * 0.618) % 1 < 0.56);
   const shape = new BufferGeometry();
   shape.setAttribute('position', new BufferAttribute(Float32Array.from(some.flat()), 3));
   shape.setAttribute(
     'dice',
-    new BufferAttribute(Float32Array.from(some, (_, i) => (i * 0.7549) % 1), 1),
+    new BufferAttribute(
+      Float32Array.from(some, (_, i) => (i * 0.7549) % 1),
+      1,
+    ),
   );
   const points = new Points(
     shape,

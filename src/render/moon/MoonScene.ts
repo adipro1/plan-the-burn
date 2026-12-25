@@ -180,6 +180,8 @@ export class MoonScene implements Room {
   }
   /** The film stands still while somebody looks at one moment of it. */
   frozen = false;
+  /** Gets the next finished picture, once. */
+  snap: ((canvas: HTMLCanvasElement) => void) | null = null;
 
   readonly #scene = new Scene();
   readonly #camera = new PerspectiveCamera(40, 16 / 9, 0.1, 400000);
@@ -570,6 +572,9 @@ export class MoonScene implements Room {
     gl.shadowMap.needsUpdate = true;
     gl.render(this.#scene, camera);
     screen.end(gl);
+    const { snap } = this;
+    this.snap = null;
+    snap?.(gl.domElement);
   }
 
   /** A guest has placed everything in this picture. */

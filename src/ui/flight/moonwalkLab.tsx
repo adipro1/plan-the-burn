@@ -1,3 +1,4 @@
+import type { FunctionComponent } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ACESFilmicToneMapping, PCFShadowMap, WebGLRenderer } from 'three';
 import { corpsOf, newAstronaut } from '../../game/company/astronauts/crew.ts';
@@ -169,6 +170,21 @@ if (canvas && root) {
       };
     }
     Object.assign(window, { lab });
-    void createRoot;
+    if (view === 'play' || view === 'end') {
+      const page = await (view === 'end' ? import('./MoonEnd.tsx') : import('./OwnMoonwalk.tsx'));
+      const props = {
+        stage,
+        report: { phase: { kind: 'moonwalk', plan, choices: said, end: null } },
+        onAnswer: (choice: string) => (lab['said'] = [...(lab['said'] as string[]), choice]),
+        onDone: () => (lab['done'] = true),
+        onClose: () => (lab['done'] = true),
+      };
+      const Page = page.default as FunctionComponent<typeof props>;
+      createRoot(root).render(
+        <div className="agency">
+          <Page {...props} />
+        </div>,
+      );
+    }
   }
 }
