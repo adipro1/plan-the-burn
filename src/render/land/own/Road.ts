@@ -122,7 +122,9 @@ export class Road {
     let fov = 40;
     if (view.key === 'walk' || view.key === 'near') {
       if (fresh) this.#people.show(WALKERS.map((): Somebody => WALKING));
-      pad.drive(view.from + (since * PACE) / pad.roadLong, PLACE, WAY);
+      // The road is straight only for a while, and a long rocket is seen there.
+      const early = view.key === 'walk' ? Math.min(0.09, Math.max(0, long - 30) * 0.004) : 0;
+      pad.drive(view.from - early + (since * PACE) / pad.roadLong, PLACE, WAY);
       for (const [i, [side, ahead]] of WALKERS.entries()) {
         const far = ahead * big + 0.12 * Math.sin(time * 0.8 + i * 2.1);
         const off = side + Math.sign(side) * (Math.abs(side) > 1 ? room : 0);
@@ -132,7 +134,7 @@ export class Road {
       }
       if (view.key === 'walk') {
         // Low beside the front, and it comes past.
-        const ahead = mix(4.6, 0.6, ease(share)) * big;
+        const ahead = mix(Math.min(4.6 * big, long / 2 + 7), 0.6 * big, ease(share));
         const side = mix(5.2, 5.7, share) + Math.min(2.6, (big - 1) * 0.8) + room;
         EYE.copy(PLACE).addScaledVector(WAY, ahead);
         EYE.x += WAY.z * side;
@@ -177,8 +179,10 @@ export class Road {
         LOOK.set(foot.x - 0.8, foot.y + long * 0.42, foot.z);
         fov = 44 + Math.min(8, (big - 1) * 2);
       } else {
+        // On the largest pad a ball of hydrogen stands where one would look from otherwise.
+        const aside = clear > 0 ? 0.72 : 1;
         EYE.set(
-          foot.x + mix(10.6, 9.4, share) * back,
+          foot.x + mix(10.6, 9.4, share) * aside * back,
           foot.y - 1.1,
           foot.z + mix(8.6, 9.6, share) * back,
         );

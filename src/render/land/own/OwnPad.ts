@@ -402,7 +402,7 @@ export class OwnPad {
       this.middle.y,
       middle + (half > 6 ? 4 : 1.5) + long / 2 + seconds * 0.9,
     );
-    this.#truck.rotation.y = 0;
+    this.#truck.rotation.set(0, 0, 0);
   }
 
   /** The film of the way is over. */
@@ -484,13 +484,20 @@ export class OwnPad {
 
   #drive(): void {
     // From in front of the hall to the foot of the podium.
-    this.#put(0.02 + 0.965 * this.#rolls);
+    // A long transporter has to stop earlier, or its tractor would stand in the podium.
+    const ahead = Math.max(0, this.#lying.long / 2 - 9) / ROAD_LONG;
+    this.#put(0.02 + (0.965 - ahead) * this.#rolls);
   }
+  /** Its first and its last wheels are on the road, as with every long load in a bend. */
   #put(share: number): void {
-    roadAt(share, PLACE, WAY);
-    const y = this.ground(PLACE.x, PLACE.z);
-    this.#truck.position.set(PLACE.x, y, PLACE.z);
-    this.#truck.rotation.y = Math.atan2(WAY.x, WAY.z);
+    const apart = Math.min(0.35 * this.#lying.long, 19) / ROAD_LONG;
+    roadAt(share - apart, REAR, WAY);
+    roadAt(share + apart, PLACE, WAY);
+    REAR.y = this.ground(REAR.x, REAR.z);
+    PLACE.y = this.ground(PLACE.x, PLACE.z);
+    WAY.subVectors(PLACE, REAR).normalize();
+    this.#truck.position.addVectors(PLACE, REAR).multiplyScalar(0.5);
+    this.#truck.rotation.set(-Math.asin(WAY.y), Math.atan2(WAY.x, WAY.z), 0, 'YXZ');
   }
   /** The height of the road and of the slab. The road climbs to the edge of the slab. */
   ground(x: number, z: number): number {
@@ -593,3 +600,4 @@ const FLAT = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
 const BOX = new Box3();
 const PLACE = new Vector3();
 const WAY = new Vector3();
+const REAR = new Vector3();

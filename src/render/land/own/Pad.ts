@@ -944,3 +944,28 @@ export function needsRoom(x: number, z: number, wide: number): boolean {
   const far = ROAD_WIDE / 2 + 0.5 + wide;
   return NEAR.some((one) => (one.x - x) ** 2 + (one.z - z) ** 2 < far * far);
 }
+
+/** Half of the longest rocket that rolls to the largest pad, m, and how far its wheels are from its middle. */
+const [LONGEST, WHEELS] = [29, 19];
+/** What such a rocket passes over in the bends, as pairs of its two ends. */
+const SWEPT = Array.from({ length: 70 }, (_, i) => {
+  const share = 0.05 + (i / 69) * 0.85;
+  const [rear, front] = [new Vector3(), new Vector3()];
+  curve.getPointAt(Math.max(0, share - WHEELS / ROAD_LONG), rear);
+  curve.getPointAt(Math.min(1, share + WHEELS / ROAD_LONG), front);
+  const middle = rear.clone().add(front).multiplyScalar(0.5);
+  const way = front.sub(rear).normalize();
+  return [middle, way] as const;
+});
+/** The largest rockets do not follow the bends of the road, so the trees beside it have to go too. */
+export function needsWideRoom(x: number, z: number, wide: number): boolean {
+  if (needsRoom(x, z, wide)) return true;
+  // From here everybody watches how it comes past.
+  if (x > 44 - wide && x < 104 + wide && z > -79 - wide && z < -58) return true;
+  const far = 3 + wide;
+  return SWEPT.some(([middle, way]) => {
+    const [dx, dz] = [x - middle.x, z - middle.z];
+    if (Math.abs(dx * way.x + dz * way.z) > LONGEST + wide) return false;
+    return Math.abs(dx * way.z - dz * way.x) < far;
+  });
+}

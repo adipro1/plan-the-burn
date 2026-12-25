@@ -625,7 +625,8 @@ export class LandStage {
   }
   /** No tree stands on the pad, nor in the training centre. */
   #clearPlants(): void {
-    const pad = this.#padView && this.#own ? this.#own.needsRoom : null;
+    const own = this.#padView && this.#own;
+    const pad = own ? (this.#padView?.level === 3 ? own.needsWideRoom : own.needsRoom) : null;
     const later = this.#laterRoom;
     this.#world.makeRoom(
       pad && later ? (x, z, wide) => pad(x, z, wide) || later(x, z, wide) : (pad ?? later),

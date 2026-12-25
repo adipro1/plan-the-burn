@@ -4,7 +4,7 @@ import type { World } from '../World.ts';
 import { Film } from './Film.ts';
 import { Firing } from './Firing.ts';
 import { OwnPad } from './OwnPad.ts';
-import { needsRoom } from './Pad.ts';
+import { needsRoom, needsWideRoom } from './Pad.ts';
 import { Road } from './Road.ts';
 
 /**
@@ -17,6 +17,8 @@ export interface Own {
   readonly road: Road;
   readonly firing: Firing;
   readonly needsRoom: typeof needsRoom;
+  /** The same for the largest pad. */
+  readonly needsWideRoom: typeof needsRoom;
 }
 
 export async function loadOwn(world: World, launch: LaunchView): Promise<Own> {
@@ -35,5 +37,6 @@ export async function loadOwn(world: World, launch: LaunchView): Promise<Own> {
     road: new Road(world, launch, pad),
     firing: new Firing(world, launch, pad, smokePictures),
     needsRoom,
+    needsWideRoom,
   };
 }
