@@ -56,10 +56,10 @@ export function CrewChoice({ choice, act }: SceneProps & { choice: Choice }) {
                   {words?.job}, {ASTRONAUTS[person]?.age}
                 </span>
                 <ul className="file-notes">
+                  <Note person={person} what="doubt" />
                   {known.map((what) => (
                     <Note key={what} person={person} what={what} />
                   ))}
-                  {known.length === 0 && <li className="note">{text.unknown}</li>}
                 </ul>
               </button>
             </li>

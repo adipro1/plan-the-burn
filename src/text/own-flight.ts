@@ -214,6 +214,7 @@ export const ownFlightText = {
     before: 'Paid when they signed',
     seats: 'Paid by the others on board',
     refund: 'Given back to the others on board',
+    owed: 'Back to the people from the city',
   },
   home: 'Back to the land',
   replay: 'Again, slowly',

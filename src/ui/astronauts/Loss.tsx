@@ -1,5 +1,5 @@
-import { findCause, griefOf } from '../../game/company/astronauts/crew.ts';
-import { doIt } from '../../state/agencyStore.ts';
+import { findCause, griefOf, quietUntil } from '../../game/company/astronauts/crew.ts';
+import { doIt, open } from '../../state/agencyStore.ts';
 import { useCompany } from '../agency/parts.tsx';
 import { LostCard } from './SecretCard.tsx';
 
@@ -12,7 +12,11 @@ export default function Loss() {
     <LostCard
       lost={lost}
       from={griefOf(company)?.person ?? null}
-      onClose={() => doIt(findCause())}
+      until={quietUntil(company) ?? company.day}
+      onClose={() => {
+        doIt(findCause());
+        open(null);
+      }}
     />
   );
 }

@@ -341,6 +341,8 @@ export const CREW = {
   centre: { cost: 12, days: 60, steps: 3, /** M a month. */ upkeep: 0.25 },
   /** Days of quiet after a loss, and how long the others talk about it. */
   silence: 90,
+  /** Days after it in which nobody is asked for anything. */
+  mourning: 14,
   grief: 240,
 } as const;
 

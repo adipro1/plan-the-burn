@@ -88,6 +88,12 @@ export type Snag = (typeof SNAGS)[number];
 export const MOON_DANGER = 0.9;
 
 /** The two flights, for the list of jobs. */
+/**
+ * M that people from the city lend for the large pad once a robot stands on the Moon, what they get
+ * back when somebody walks there, and the days until they ask again after a no.
+ */
+export const INVESTORS = { lend: 22, back: 26, again: 90 } as const;
+
 export const MOONWALK_JOBS: Readonly<Record<'moon-lander-up' | 'moon-crew', RocketJobInfo>> = {
   'moon-lander-up': {
     goal: 'low',
@@ -97,8 +103,8 @@ export const MOONWALK_JOBS: Readonly<Record<'moon-lander-up' | 'moon-crew', Rock
     again: 0,
     gear: { price: 12, days: 80 },
     advance: 0.75,
-    // Whoever has lost one could not save for the next for years.
-    second: 0.4,
+    // Whoever has lost one could not save for the next for years. The insurance builds a new one.
+    second: 0.6,
     flown: 0,
     after: ['moon-robot'],
     either: [],

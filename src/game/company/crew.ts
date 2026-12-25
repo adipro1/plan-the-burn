@@ -1,3 +1,4 @@
+import { isMourning } from './astronauts/crew.ts';
 import { LEADERS } from '../../data/company/leaders.ts';
 import { MOMENTS } from '../../data/company/moments.ts';
 import type { Choice, Effect, End, MomentInfo, Nature, Need } from '../../data/company/moments.ts';
@@ -32,7 +33,8 @@ export const natureOf = (person: string): Nature => LEADERS[person]?.nature ?? '
 
 /** Called once a week, after everything else of that day. */
 export function passCrewWeek(company: Company): void {
-  if (company.reports.length === 0) return;
+  // In the first days after a loss nobody comes with a small thing.
+  if (company.reports.length === 0 || isMourning(company)) return;
   maybeBet(company);
   const crew = crewOf(company);
   if (crew.moment || crew.told || company.rescue) return;

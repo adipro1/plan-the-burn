@@ -1,7 +1,10 @@
+import { INVESTORS } from '../../data/company/moonwalk.ts';
+import { answerInvestors } from '../../game/company/moonway.ts';
 import { BUILDINGS, HEADLAND } from '../../data/company/buildings.ts';
 import type { Step } from '../../game/company/guide.ts';
 import { placeBuilding } from '../../game/company/land.ts';
 import { ESCAPE_TEST } from '../../data/company/capsules.ts';
+import { quietUntil } from '../../game/company/astronauts/crew.ts';
 import { beginChoice } from '../../game/company/astronauts/choose.ts';
 import {
   crewPrice,
@@ -19,7 +22,7 @@ import { chapterThreeText } from '../../text/chapter-three.ts';
 import { chapterTwoText as text } from '../../text/chapter-two.ts';
 import { DUMMY } from '../../text/home.ts';
 import { rocketText } from '../../text/rocket.ts';
-import { million, pay } from '../format.ts';
+import { million, monthDay, pay } from '../format.ts';
 
 export const rocketName = (company: Company): string =>
   hangarOf(company).rocket?.name || text.nameless;
@@ -41,6 +44,15 @@ export function rocketWords(
   company: Company,
 ): { readonly text: string; readonly about: string; readonly button: string } | null {
   switch (step.kind) {
+    case 'wait': {
+      if (step.why !== 'quiet') return null;
+      const { text: line, about, run } = chapterThreeText.quiet;
+      return {
+        text: line,
+        about: about(monthDay(quietUntil(company) ?? company.day)),
+        button: run,
+      };
+    }
     case 'pad':
       return { ...text.pad, button: text.pad.button(million(BUILDINGS.pad[1].cost)) };
     case 'rocket': {
@@ -66,6 +78,9 @@ export function rocketWords(
           about: last.failures.length > 0 ? text.fault : text.lessons[last.end],
           button,
         };
+      // In the weeks after a loss nobody makes a joke of it.
+      if (step.why === 'comeback' && quietUntil(company) !== null)
+        return { ...chapterThreeText.quiet.cargo, button };
       if (step.why === 'great') {
         const words = text.great[step.job ?? ''];
         return words ? { ...words, button } : null;
@@ -81,9 +96,15 @@ export function rocketWords(
       const { button } = step.kind === 'fire' ? text.fire : text.rollOut;
       return { text: text.rollOut.text(rocketName(company)), about: aboutStand(company), button };
     }
+    case 'investors': {
+      const { text: line, about, button } = chapterThreeText.steps.investors;
+      const { lend, back } = INVESTORS;
+      return { text: line, about: about(million(lend), million(back)), button };
+    }
     case 'escape': {
       const { text: line, about, button } = chapterThreeText.steps.escape;
-      return { text: line, about, button: button(million(ESCAPE_TEST.cost)) };
+      const { cost, pay: pays } = ESCAPE_TEST;
+      return { text: line, about: about(million(cost), million(pays)), button };
     }
     case 'launch': {
       const { about, button } = text.launch;
@@ -145,6 +166,10 @@ export function rocketAction(step: Step, company: Company): (() => void) | null 
       };
     case 'escape':
       return () => void tryEscapeOwn(step.job);
+    case 'investors':
+      return () => void doIt(answerInvestors(true));
+    case 'choose':
+      return step.why === 'practise' ? () => open('astronauts') : null;
     case 'astronauts':
       return step.why === 'more'
         ? () => {

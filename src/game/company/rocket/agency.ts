@@ -22,7 +22,7 @@ import {
 import type { RocketGoalKey, RocketJobInfo } from '../../../data/company/rockets.ts';
 import { ROCKET_FAULTS } from '../../../data/company/rockets.ts';
 import { CREW_JOBS, DUMMY_FOR, REFIT } from '../../../data/company/capsules.ts';
-import { STATION_JOBS } from '../../../data/company/orbital.ts';
+import { GUEST_JOB, STATION_JOBS } from '../../../data/company/orbital.ts';
 import { SEATS } from '../../../data/company/seats.ts';
 import { findMission } from '../../../data/company/missions.ts';
 import type { RocketFlight } from '../../../sim/rocketAscent.ts';
@@ -607,9 +607,16 @@ export const boardCrew =
     const fit = onGround(company).map(({ person }) => person);
     if (new Set(people).size !== seats || people.length !== seats) return 'astronaut-seats';
     if (!people.every((one) => fit.includes(one))) return 'astronaut-seats';
+    if (needsEscape(company)) return 'guest-needs-escape';
     rocket.crew = [...people];
     return null;
   };
+
+/** Nobody takes a guest along without an escape rocket. The guest's lawyer has asked. */
+export const needsEscape = (company: Company): boolean => {
+  const { rocket } = hangarOf(company);
+  return rocket?.job === GUEST_JOB && rocket.capsule !== undefined && !rocket.capsule.escape;
+};
 
 /**
  * The player says go. All dice are thrown here, and the calculated flight decides everything else.
@@ -622,6 +629,7 @@ export const launchRocket = (): Change => (company) => {
   if (company.money < crewPrice(company)) return 'not-enough-money';
   const people = rocket.crew ?? [];
   if (people.length !== seatsToFill(company)) return 'astronaut-seats';
+  if (needsEscape(company)) return 'guest-needs-escape';
   const { id, name, plan, goal, payload, job, capsule } = rocket;
   const body = bodyOf(plan, payload);
   const { lean } = flightOf(plan, payload, goal);
@@ -771,10 +779,17 @@ function payJob(company: Company, share: number, bonus = 0): void {
   if (job === LAST_JOB && hangar.jobs[job] === 1)
     tell(company, 'milestone-reached', { mission: job }, true);
   if (hangar.paid) delete hangar.paid[job];
+  // Whoever has lent the money for the pad was promised a part of this day.
+  const owed = job === 'moon-crew' ? (company.investors?.owed ?? 0) : 0;
+  if (owed > 0) {
+    company.investors = { day: company.day, owed: 0 };
+    book(company, 'contract', -owed);
+  }
   hangar.reports[hangar.reports.length - 1] = {
     ...report,
     pay,
     ...(advance > 0 && { advance }),
+    ...(owed > 0 && { owed }),
   };
   book(company, 'contract', pay);
   relieve(company);

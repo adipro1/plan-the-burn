@@ -139,13 +139,14 @@ export const chapterTwoText = {
     },
     practise: {
       text: 'Your crew is not ready yet',
-      about: 'They need a little longer. Somebody else would pay for a flight in the meantime.',
+      about: 'Nobody flies who has never sat in the simulator. Decide who trains what.',
     },
     more: {
       text: 'People still call',
       about: 'You have a station, and they have a wish. Some of them pay very well.',
     },
     button: 'See who is calling',
+    plan: 'Plan the week',
     /** In small print, while everybody waits. */
     beside: 'The hall is free, and people are calling',
   },

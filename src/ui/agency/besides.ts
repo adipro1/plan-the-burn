@@ -6,6 +6,7 @@ import {
   savingsForPad,
   type Step,
 } from '../../game/company/guide.ts';
+import { quietUntil } from '../../game/company/astronauts/crew.ts';
 import { savingsForCentre, stationHint } from '../../game/company/moonway.ts';
 import { landForSale } from '../../game/company/land.ts';
 import { moneyLasts } from '../../game/company/money.ts';
@@ -22,6 +23,7 @@ export type Side =
   | 'skip'
   | 'short'
   | 'late'
+  | 'quiet'
   | 'idle'
   | 'knocking'
   | 'pad'
@@ -83,6 +85,8 @@ export function sidesOf(
   step: Step,
   now: { readonly idle?: boolean; readonly skips?: boolean; readonly waits?: boolean } = {},
 ): Side[] {
+  // In the first days after a loss there is nothing beside it.
+  if (step.kind === 'wait' && step.why === 'quiet') return [];
   const works = savingsForWorks(company);
   const [offer] = landForSale(company);
   const lastRocket = hangarOf(company).reports.at(-1)?.day ?? -Infinity;
@@ -91,6 +95,7 @@ export function sidesOf(
     ['skip', now.skips ?? false],
     ['short', moneyLasts(company) !== null],
     ['late', lateJobOf(company) !== undefined],
+    ['quiet', quietUntil(company) !== null],
     ['home', stationHint(company) === 'home'],
     ['idle', now.idle ?? false],
     ['knocking', knocks(company)],

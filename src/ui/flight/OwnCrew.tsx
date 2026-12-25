@@ -376,6 +376,14 @@ function Numbers({ scene }: { scene: CrewScene }) {
   );
 }
 
+/** The film goes on from another second. */
+function cutTo(scene: CrewScene, seconds: number): void {
+  scene.show(seconds);
+  scene.frozen = false;
+}
+/** What is seen of a capsule whose rocket is gone. */
+const AWAY: ReadonlySet<string> = new Set(['far', 'high', 'pulled', 'turned']);
+
 /** One line for each view. What somebody says comes with their face. */
 function Words({
   scene,
@@ -387,7 +395,17 @@ function Words({
   choices: readonly CrewChoice[];
 }) {
   const { beat, share } = useBeat(scene);
-  if (!beat) return null;
+  // Nobody looks at the smoke for long: the film goes on with those who wait by the sea.
+  const [gone] = useState(
+    () => plan.lift.how !== 'orbit' && plan.crew.length > 0 && endCrew(plan).outcome === 'lost',
+  );
+  const leaves = gone && beat !== null && share >= 0.4 && AWAY.has(beat);
+  useEffect(() => {
+    const crowd = scene.film?.beats.find(({ key }) => key === 'hush');
+    if (!leaves || !crowd || scene.now.beat === 'hush') return;
+    cutTo(scene, crowd.start);
+  }, [leaves, scene]);
+  if (!beat || (gone && AWAY.has(beat))) return null;
   const { captions, norman } = text;
   const people = plan.crew.map(({ person }) => person);
   const [first] = people;
@@ -549,7 +567,7 @@ function Question({
         </div>
       </header>
       <div className="trouble-choices" data-many={options.length}>
-        {options.map(({ key, person, call, exact }) => (
+        {options.map(({ key, person, call, exact, price }) => (
           <button
             key={key}
             type="button"
@@ -576,6 +594,11 @@ function Question({
               </span>
               {text.odds(Math.round(exact * 10))}
             </span>
+            {ask === 'above' && (
+              <small className="crew-price" data-price={price}>
+                {text.above.price[price]}
+              </small>
+            )}
           </button>
         ))}
       </div>
@@ -588,7 +611,7 @@ function Question({
 const FIRST_WORD = 24;
 const CABIN_MOODS = { waits: 'calm', talks: 'happy', climbs: 'worried', floats: 'happy' } as const;
 /** The shell of the helmet with its open visor, around whoever sits there. */
-const Helmet = () => (
+export const Helmet = () => (
   <svg viewBox="0 0 172 128" className="crew-helmet" aria-hidden="true">
     <path
       fillRule="evenodd"

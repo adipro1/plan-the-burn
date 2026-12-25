@@ -9,6 +9,9 @@ import { beginChoice, freePlaces } from './astronauts/choose.ts';
 import { testIn } from './astronauts/train.ts';
 import { onGround, stationWants } from './orbital/station.ts';
 import { chaptersOf } from './chapters.ts';
+import { BUILDINGS } from '../../data/company/buildings.ts';
+import { INVESTORS } from '../../data/company/moonwalk.ts';
+import { book } from './engine.ts';
 import type { Change } from './engine.ts';
 import { canComeBack, placesIn } from './rocket/again.ts';
 import { capsuleOf, escapeClosed, wantsEscapeTest } from './rocket/capsule.ts';
@@ -87,7 +90,28 @@ export function stationHint(company: Company): StationHint | null {
   return empty && free >= STATION_CREW ? 'people' : null;
 }
 
+/** Whether somebody from the city would lend the money for the large pad, because it is missing. */
+export function investorsCall(company: Company, left: number): boolean {
+  const pad = company.buildings.find(({ kind }) => kind === 'pad');
+  if (!pad || pad.works || pad.level !== 2 || !flown(company, 'moon-robot')) return false;
+  if (company.money >= BUILDINGS.pad[3].cost + left || flown(company, 'moon-crew')) return false;
+  const { investors } = company;
+  return !investors || (investors.owed === 0 && company.day >= investors.day + INVESTORS.again);
+}
+/** The player shakes hands, or would rather save. They get their money when somebody walks up there. */
+export const answerInvestors =
+  (yes: boolean): Change =>
+  (company) => {
+    if (!investorsCall(company, 0) && !investorsCall(company, INVESTORS.lend))
+      return 'nothing-to-answer';
+    company.investors = { day: company.day, owed: yes ? INVESTORS.back : 0 };
+    if (yes) book(company, 'contract', INVESTORS.lend);
+    return null;
+  };
+
 export type MoonStep =
+  /** The money for the pad of the Moon rocket is missing, and somebody would lend it. */
+  | { readonly kind: 'investors' }
   | { readonly kind: 'astronauts'; readonly why: CrewWhy }
   /** The dummy is home, and nobody knows yet whether the escape rocket of that capsule works. */
   | { readonly kind: 'escape'; readonly job: string }
@@ -102,6 +126,7 @@ export function moonStep(company: Company, left: number): MoonStep | null {
   if (chapterOf(company) < 3) return null;
   const crew = crewStep(company, left);
   if (crew) return { kind: 'astronauts', why: crew };
+  if (investorsCall(company, left)) return { kind: 'investors' };
   const job = escapeFor(company);
   if (job && company.money >= ESCAPE_TEST.cost + left && escapeClosed(company) === null)
     return { kind: 'escape', job };
@@ -130,6 +155,18 @@ export function crewIsFit(company: Company, job: string): boolean {
   if (flightsStopped(company)) return false;
   const fit = onGround(company).filter((one) => one.tests > 0 || (one.weeks.simulator ?? 0) > 0);
   return fit.length >= (info.people ?? info.seats);
+}
+/** Whether the player should send more people to the simulator, so that enough can fly. */
+export function shouldPractise(company: Company, job: string): boolean {
+  const info = CREW_JOBS[job];
+  if (!info || flightsStopped(company) || centreOf(company)?.step !== 0) return false;
+  const needed = info.people ?? info.seats;
+  const well = onGround(company);
+  const learns = well.filter(
+    ({ tests, weeks, station }) =>
+      tests > 0 || (weeks.simulator ?? 0) > 0 || station === 'simulator',
+  );
+  return well.length >= needed && learns.length < needed;
 }
 /** Whether somebody may be sent to this flight: with enough people, and in a capsule that was tried. */
 export function mayBeSent(company: Company, job: string): boolean {

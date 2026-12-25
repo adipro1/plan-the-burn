@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { HEADLAND } from '../../data/company/buildings.ts';
 import { HOME } from '../../data/land.ts';
 import { areasOf, besideStep, lessonOf, nextStep, type Step } from '../../game/company/guide.ts';
-import { centreOf } from '../../game/company/astronauts/crew.ts';
+import { centreOf, quietUntil } from '../../game/company/astronauts/crew.ts';
 import { asksNow, stationHint } from '../../game/company/moonway.ts';
 import { chapterOf } from '../../game/company/rocket/hangar.ts';
 import { greatFlight } from '../../game/company/way.ts';
@@ -82,6 +82,7 @@ import { Face } from './Face.tsx';
 import { CentreSavings, Savings, WorksSavings } from './Headland.tsx';
 import { callsOf, lateJobOf, newsOf, type Side, sidesOf } from './besides.ts';
 import { GreatGoal } from './GreatGoal.tsx';
+import { useCarry } from './carry.ts';
 import { Icon } from './Icon.tsx';
 import { Knocking } from './Knocking.tsx';
 import { NextChapter } from './NextChapter.tsx';
@@ -434,6 +435,7 @@ function Land({
 }) {
   const state = useAgency();
   const { screen, launchDay, result, after } = state;
+  const great = useCarry((s) => s.great);
   const alert = party ? null : alertOf(state);
   const lateJob = useLateJob(alert);
   const { moment, told: ending } = (party ? null : company.crew) ?? {};
@@ -527,7 +529,7 @@ function Land({
         // The end of a chapter comes after the fireworks, and nobody speaks of work until then.
         screen === null &&
         !busy &&
-        !(party && chapterEnds(state)) && <Next company={company} stage={stage} />
+        !(party && (great || chapterEnds(state))) && <Next company={company} stage={stage} />
       )}
       {!busy &&
         !company.rescue &&
@@ -550,7 +552,8 @@ function useAstronauts(company: Company, busy: boolean): boolean {
     // Whatever was said before the words were there is said again with them.
     if (begun) import('../orbital/words.ts').then(() => setReady(true)).catch(console.error);
   }, [begun]);
-  const asked = asksNow(company);
+  // After a loss nobody goes to the training rooms: the stone has a page of its own.
+  const asked = asksNow(company) && company.astronauts?.open === null;
   const elsewhere = useAgency((s) => s.screen !== 'astronauts');
   useEffect(() => {
     if (asked && elsewhere && !busy) open('astronauts');
@@ -563,6 +566,8 @@ const chapterEnds = (state: ReturnType<typeof useAgency.getState>): boolean =>
 
 /** The fireworks have the land for themselves for so long, ms. */
 const PARTY_TIME = 8000;
+/** After a day that nobody will forget they burn a little longer. */
+const GREAT_TIME = 12_000;
 
 /** Whether a success is being celebrated. After a flight it begins when the land can be seen again. */
 function useParty(): boolean {
@@ -573,13 +578,28 @@ function useParty(): boolean {
       useAgency.subscribe(({ result, own, company }, before) => {
         if (before.result && !result && before.result.outcome === 'success') setParty(true);
         const flown = own === null && before.own?.step === 'result' ? before.own.report : null;
-        if (flown && company && greatFlight(company, flown)) setParty(true);
+        if (flown && company && greatFlight(company, flown)) {
+          setParty(true);
+          useCarry.setState({ great: true });
+        }
       }),
     [],
   );
   useEffect(() => {
     if (!party || !seen) return undefined;
-    const timer = setTimeout(() => setParty(false), PARTY_TIME);
+    let timer = 0;
+    const end = () => {
+      // The badge of the day has the land for itself, too. Nothing waits longer than that.
+      const { badge } = useCarry.getState();
+      const waits = badge && alertOf(useAgency.getState()) === null && performance.now() < last;
+      if (waits) timer = window.setTimeout(end, 300);
+      else {
+        setParty(false);
+        useCarry.setState({ great: false });
+      }
+    };
+    const last = performance.now() + PARTY_TIME * 2;
+    timer = window.setTimeout(end, useCarry.getState().great ? GREAT_TIME : PARTY_TIME);
     return () => clearTimeout(timer);
   }, [party, seen]);
   return party;
@@ -788,9 +808,11 @@ function Next({ company, stage }: { company: Company; stage: LandStage }) {
   const wait = skipFor ?? waitNow(company);
   const waits = wait && waitWords(wait, company);
   const waiting = step.kind === 'wait' || step.kind === 'free';
-  const { text: line, about } = waits && waiting ? waits : wordsOf(step, company);
+  const quiet = step.kind === 'wait' && step.why === 'quiet';
+  const { text: line, about } = waits && waiting && !quiet ? waits : wordsOf(step, company);
   // A finished rocket is work for everybody as soon as the player says so.
-  const idle = useAgency((s) => s.idle) && !['fire', 'roll-out', 'launch'].includes(step.kind);
+  const idle =
+    useAgency((s) => s.idle) && !quiet && !['fire', 'roll-out', 'launch'].includes(step.kind);
   const choosing = standsBeforeChoice(step, company);
   if (placing) return <Placing kind={placing} />;
   if (offer) return <NextChapter />;
@@ -805,14 +827,14 @@ function Next({ company, stage }: { company: Company; stage: LandStage }) {
     >
       <div className="flex items-center gap-3">
         <span className="size-14 shrink-0 overflow-hidden rounded-full bg-line">
-          <Face portrait="toni" mood={speech?.mood ?? 'calm'} />
+          <Face portrait="toni" mood={quiet ? 'worried' : (speech?.mood ?? 'calm')} />
         </span>
         <div className="min-w-0">
           <p className="text-sm font-semibold text-sky">{agencyText.toni}</p>
           <h1 className="text-lg">{line}</h1>
         </div>
       </div>
-      {speech ? (
+      {speech && !quiet ? (
         <p className="mt-2 font-semibold">“{speech.words}”</p>
       ) : (
         about && <p className="mt-2 text-muted">{about}</p>
@@ -823,7 +845,7 @@ function Next({ company, stage }: { company: Company; stage: LandStage }) {
         {!choosing && <FollowButton step={step} />}
         {place !== null && <SideButton onClick={() => stage.visit(null)}>{text.back}</SideButton>}
       </div>
-      {wait && waits && waiting && (
+      {wait && waits && waiting && !quiet && (
         <WorkBar name={waits.name} until={wait.until}>
           {waits.day(monthDay(wait.until))}
         </WorkBar>
@@ -874,6 +896,12 @@ function SideLine({
             {agencyText.jobs.due(jobName(late), (late.deadline ?? 0) - company.day)}
           </p>
         )
+      );
+    case 'quiet':
+      return (
+        <p className="mt-3 text-muted">
+          {chapterThreeText.quiet.until(monthDay(quietUntil(company) ?? company.day))}
+        </p>
       );
     case 'idle':
       return <p className="mt-3 text-danger">{shortText.idle(million(fixedCosts(company)))}</p>;

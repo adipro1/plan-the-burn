@@ -3,6 +3,7 @@ import { ASTRONAUTS, CREW, QUESTIONS, type Question } from '../../data/company/a
 import { TELLS, ask, stopTalking } from '../../game/company/astronauts/choose.ts';
 import type { Choice, Known } from '../../game/company/astronauts/crew.ts';
 import { astronautText, astronauts, firstName } from '../../text/astronauts.ts';
+import { visitors } from '../../text/visitors.ts';
 import { MainButton } from '../MainButton.tsx';
 import { play } from '../agency/effects.ts';
 import type { Mood } from '../agency/Face.tsx';
@@ -11,13 +12,26 @@ import { Portrait } from './looks.tsx';
 import { Cup } from './things.tsx';
 
 const text = astronautText.interview;
-/** How somebody looks while they answer. */
-const MOODS: Readonly<Record<Question, Mood>> = {
-  why: 'happy',
-  red: 'calm',
-  wrong: 'worried',
-  home: 'calm',
-};
+/** How somebody looks when they come in, and with each answer. Nobody smiles at everything. */
+const MOODS: Readonly<Record<string, readonly [open: Mood, ...answers: [Mood, Mood, Mood, Mood]]>> =
+  {
+    ines: ['calm', 'calm', 'calm', 'worried', 'happy'],
+    bogdan: ['happy', 'calm', 'calm', 'worried', 'worried'],
+    wanjiru: ['calm', 'happy', 'calm', 'worried', 'calm'],
+    emil: ['happy', 'worried', 'calm', 'worried', 'happy'],
+    soledad: ['calm', 'calm', 'calm', 'worried', 'worried'],
+    kenji: ['worried', 'worried', 'calm', 'angry', 'calm'],
+    priya: ['happy', 'calm', 'happy', 'worried', 'calm'],
+    callum: ['happy', 'calm', 'happy', 'happy', 'worried'],
+    zofia: ['angry', 'calm', 'calm', 'happy', 'worried'],
+    obinna: ['happy', 'happy', 'calm', 'worried', 'happy'],
+    maren: ['angry', 'calm', 'angry', 'worried', 'calm'],
+    tariq: ['worried', 'calm', 'calm', 'worried', 'worried'],
+    odile: ['calm', 'worried', 'happy', 'calm', 'worried'],
+    davi: ['worried', 'happy', 'calm', 'worried', 'worried'],
+  };
+const moodOf = (person: string, question: Question | undefined): Mood =>
+  MOODS[person]?.[question ? QUESTIONS.indexOf(question) + 1 : 0] ?? 'calm';
 
 /** One visitor after the other, and one cup of coffee each. Two of four questions fit into it. */
 export function Interview({ choice, act }: SceneProps & { choice: Choice }) {
@@ -41,7 +55,7 @@ export function Interview({ choice, act }: SceneProps & { choice: Choice }) {
       <Window />
       <p className="talk-count">{text.title(at + 1, invited.length)}</p>
       <div key={person} className="talk-visitor">
-        <Portrait person={person} mood={last ? MOODS[last] : 'calm'} />
+        <Portrait person={person} mood={moodOf(person, last)} />
       </div>
       <blockquote key={said} className="talk-words" aria-live="polite">
         {last && <p className="talk-asked">{text.questions[last]}</p>}
@@ -57,6 +71,7 @@ export function Interview({ choice, act }: SceneProps & { choice: Choice }) {
           {words.job}, {ASTRONAUTS[person]?.age}
         </p>
         <ul>
+          <Note person={person} what="doubt" />
           {mine.map((question) => (
             <Note key={question} person={person} what={TELLS[question]} />
           ))}
@@ -114,19 +129,25 @@ export function Interview({ choice, act }: SceneProps & { choice: Choice }) {
   );
 }
 
-/** One line of what the player knows: a gift, a flaw, or something that was left open. */
-export function Note({ person, what }: { person: string; what: Known }) {
+/** One line of what the player knows: a gift, a doubt, a flaw, or something that was left open. */
+export function Note({ person, what }: { person: string; what: Known | 'doubt' }) {
   const info = ASTRONAUTS[person];
   const words = astronauts[person];
   if (!info || !words) return null;
   const say = {
-    first: () => astronautText.strengths[info.strengths[0]],
-    second: () => astronautText.strengths[info.strengths[1]],
+    first: () => visitors[person]?.gifts[0],
+    second: () => visitors[person]?.gifts[1],
+    doubt: () => visitors[person]?.doubt,
     flaw: () => astronautText.flaws[info.flaw],
     riddle: () => words.riddle,
     secret: () => words.known,
   }[what];
-  const sign = what === 'first' || what === 'second' ? 'good' : what === 'flaw' ? 'bad' : 'open';
+  const sign =
+    what === 'first' || what === 'second'
+      ? 'good'
+      : what === 'flaw' || what === 'doubt'
+        ? 'bad'
+        : 'open';
   return (
     <li className="note" data-sign={sign}>
       <svg viewBox="0 0 24 24" aria-hidden="true">

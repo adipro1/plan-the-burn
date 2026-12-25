@@ -117,6 +117,8 @@ export interface RocketReport {
   readonly seats?: readonly SeatOffer[];
   /** M that they got back after a loss. */
   readonly refund?: number;
+  /** M that went back to the people who had lent it for the pad. */
+  readonly owed?: number;
   /** No room was left: a small triumph. */
   readonly full?: true;
   /** The crew capsule on its top, in the place of a nose. */

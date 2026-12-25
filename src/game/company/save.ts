@@ -55,6 +55,12 @@ export function readSave(text: string | null): Save | null {
       delete company.hangar;
       company.calendar = company.calendar.filter(({ type }) => !type.startsWith('rocket-'));
     }
+    const { investors } = company;
+    if (
+      investors !== undefined &&
+      !(isRecord(investors) && isNumber(investors.day) && isNumber(investors.owed))
+    )
+      delete company.investors;
     if (company.moonwalk !== undefined && !isMoonMemory(company.moonwalk)) delete company.moonwalk;
     mendStages(company);
     mendCapsules(company);

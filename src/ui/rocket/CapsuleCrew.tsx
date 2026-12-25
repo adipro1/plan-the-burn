@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { CREW_JOBS, type Warning } from '../../data/company/capsules.ts';
 import { ROCKET_JOBS } from '../../data/company/rockets.ts';
-import type { Situation } from '../../data/company/astronauts.ts';
-import { type Astronaut, flightsStopped } from '../../game/company/astronauts/crew.ts';
+import { SKILLS, type Situation, type Skill } from '../../data/company/astronauts.ts';
+import { type Astronaut, flightsStopped, quietUntil } from '../../game/company/astronauts/crew.ts';
 import {
   type CapsuleDesign,
   capsuleOf,
@@ -13,6 +13,8 @@ import { GUEST_JOB } from '../../data/company/orbital.ts';
 import { isFree, isUp } from '../../game/company/orbital/station.ts';
 import { moonLaunchOf, moonWarnings } from '../../game/company/rocket/moonwalk.ts';
 import { speakerOf } from '../../game/company/rocket/crewFlight.ts';
+import { chapterThreeText } from '../../text/chapter-three.ts';
+import { date } from '../format.ts';
 import { refusalText } from '../../text/agency.ts';
 import { astronautText, astronauts, firstName } from '../../text/astronauts.ts';
 import { moonwalkText } from '../../text/moonwalk.ts';
@@ -31,6 +33,37 @@ const calmOf = ({ skills, tired, tests }: Astronaut): 0 | 1 | 2 | 3 => {
   const steady = skills.nerve + (tests > 0 ? 1 : 0) - tired * 3;
   return steady < 3 ? 0 : steady < 5 ? 1 : steady < 7.5 ? 2 : 3;
 };
+/**
+ * What each of them is better and worse at than the others, as far as this flight can ask for it.
+ * Nobody gets the same word as somebody else as long as there are other ones.
+ */
+function traitsOf(crew: readonly Astronaut[]): Map<string, { good: Skill; bad: Skill }> {
+  const mean = (skill: Skill) =>
+    crew.reduce((sum, { skills }) => sum + skills[skill], 0) / Math.max(1, crew.length);
+  const all = crew.flatMap(({ person, skills }) =>
+    SKILLS.map((skill) => {
+      const own = SKILLS.reduce((sum, one) => sum + skills[one], 0) / SKILLS.length;
+      return { person, skill, over: skills[skill] - mean(skill) + 0.3 * (skills[skill] - own) };
+    }),
+  );
+  const pick = (sign: 1 | -1) => {
+    const found = new Map<string, Skill>();
+    const used = new Set<Skill>();
+    for (const { person, skill } of all.toSorted((a, b) => sign * (b.over - a.over)))
+      if (!found.has(person) && !(used.has(skill) && used.size < SKILLS.length)) {
+        found.set(person, skill);
+        used.add(skill);
+      }
+    return found;
+  };
+  const [good, bad] = [pick(1), pick(-1)];
+  return new Map(
+    crew.map(({ person }) => [
+      person,
+      { good: good.get(person) ?? 'nerve', bad: bad.get(person) ?? 'science' },
+    ]),
+  );
+}
 const MOODS = ['worried', 'worried', 'calm', 'happy'] as const;
 /** What somebody has handled in the simulator, the most often first. */
 const drilledOf = ({ drilled }: Astronaut): string[] =>
@@ -85,6 +118,7 @@ export default function CapsuleCrew({
     onChosen?.(people.length === seats ? people : null);
   };
   const stopped = flightsStopped(company);
+  const until = quietUntil(company);
   const [seen, setSeen] = useState(crew.find(free)?.person ?? crew[0]?.person ?? '');
   const [asks, setAsks] = useState(false);
   const flying = crew.filter(({ person }) => chosen.includes(person));
@@ -156,6 +190,9 @@ export default function CapsuleCrew({
       </section>
     );
   const drilled = one ? drilledOf(one) : [];
+  const unsafe = job === GUEST_JOB && !(design ?? state.design).escape;
+  const fix = unsafe ? fixes?.('no-escape') : null;
+  const traits = traitsOf(crew);
   return (
     <section className="crew-choose" aria-label={text.title[seats]}>
       <h1>{text.title[seats]}</h1>
@@ -164,6 +201,7 @@ export default function CapsuleCrew({
           const { person } = who;
           const on = chosen.includes(person);
           const ready = free(who);
+          const trait = traits.get(person) ?? { good: 'nerve', bad: 'science' };
           return (
             <li key={person}>
               <button
@@ -183,11 +221,12 @@ export default function CapsuleCrew({
                 <b>{firstName(person)}</b>
                 <small>
                   {ready
-                    ? text.calm[calmOf(who)]
+                    ? text.good[trait.good]
                     : isUp(company, person)
                       ? text.above
                       : text.grounded}
                 </small>
+                {ready && <small className="crew-bad">{text.bad[trait.bad]}</small>}
               </button>
             </li>
           );
@@ -204,6 +243,7 @@ export default function CapsuleCrew({
             <div>
               <dt>{astronauts[seen]?.job}</dt>
               <dd>
+                {`${text.calm[calmOf(one)]}. `}
                 {drilled.length > 0
                   ? text.practised(drilled.join(', '))
                   : one.tests > 0
@@ -215,11 +255,25 @@ export default function CapsuleCrew({
           </dl>
         </article>
       )}
-      {stopped && <p className="land-sheet crew-stopped">{refusalText(stopped)}</p>}
+      {stopped && (
+        <p className="land-sheet crew-stopped">
+          {until === null ? refusalText(stopped) : chapterThreeText.quiet.until(date(until))}
+        </p>
+      )}
+      {unsafe && (
+        <p className="land-sheet crew-stopped">
+          {refusalText('guest-needs-escape')}{' '}
+          {fix && (
+            <button type="button" className="rk-quiet" onClick={fix.go}>
+              {fix.name}
+            </button>
+          )}
+        </p>
+      )}
       <footer className="crew-foot">
         <SideButton onClick={onBack}>{text.back}</SideButton>
         <MainButton
-          disabled={chosen.length !== seats || stopped !== null}
+          disabled={chosen.length !== seats || stopped !== null || unsafe}
           onClick={() => {
             if (warnings.length === 0) return onGo(chosen);
             play('alarm');

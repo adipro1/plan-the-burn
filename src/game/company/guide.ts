@@ -19,6 +19,7 @@ import { firingChoice } from './rocket/firing.ts';
 import { padHolds, canFillSeats } from './rocket/agency.ts';
 import { chapterOf, hangarOf, savesForPad } from './rocket/hangar.ts';
 import { TECHNOLOGIES } from '../../data/company/technologies.ts';
+import { isMourning } from './astronauts/crew.ts';
 import { type MoonStep, hasStation, moonStep } from './moonway.ts';
 import {
   couldFly,
@@ -40,7 +41,16 @@ export type Step =
   | {
       readonly kind: 'wait';
       readonly why:
-        'works' | 'parts' | 'assembly' | 'test' | 'rocket' | 'own-rocket' | 'firing' | 'rolling';
+        // Nobody is asked for anything in the first days after a loss.
+        | 'quiet'
+        | 'works'
+        | 'parts'
+        | 'assembly'
+        | 'test'
+        | 'rocket'
+        | 'own-rocket'
+        | 'firing'
+        | 'rolling';
     }
   /** The headland waits for the launch pad, and there is enough money for it. */
   | { readonly kind: 'pad' }
@@ -151,6 +161,7 @@ export function satelliteBeside(company: Company, step: Step): SatelliteStep | n
  */
 export function besideStep(company: Company, step: Step): Step | null {
   if (step.kind !== 'wait' && step.kind !== 'free') return satelliteBeside(company, step);
+  if (step.kind === 'wait' && step.why === 'quiet') return null;
   if (chapterOf(company) < 2 || lessonOf(company) || !mayRest(company)) return null;
   if (couldFly(company)) return { kind: 'choose', why: 'earn' };
   return openOffers(company).length > 0 && openJobs(company).length === 0 ? { kind: 'sign' } : null;
@@ -258,6 +269,7 @@ const craftAt = (company: Company, ...stages: Craft['stage'][]) =>
 
 export function nextStep(company: Company): Step {
   const step = duty(company);
+  if (step.kind === 'wait' && step.why === 'quiet') return step;
   return step.kind === 'wait' || step.kind === 'free' ? (enlargement(company) ?? step) : step;
 }
 
@@ -351,6 +363,7 @@ const wantsRoom = (company: Company) =>
 /** What has to be done next, or what everybody is waiting for. */
 function duty(company: Company): Step {
   if (!has(company, 'hall')) return { kind: 'build', building: 'hall' };
+  if (isMourning(company)) return { kind: 'wait', why: 'quiet' };
   const signed = company.contracts.some((contract) => contract.stage === 'signed');
   const flown = company.reports.length > 0;
   const rocket = finishedRocket(company);

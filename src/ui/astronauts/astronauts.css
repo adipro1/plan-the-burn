@@ -172,11 +172,15 @@
   clear: both;
   padding-top: 4px;
   font-family: 'Old Standard', Georgia, serif;
-  font-size: 15px;
+  font-size: 18px;
   font-style: italic;
-  line-height: 20px;
-  max-height: 84px;
-  overflow: hidden;
+  line-height: 22px;
+  text-wrap: balance;
+}
+
+/* The lines and staves of a paper stay below its writing. */
+.letter > .letter-lines {
+  border-radius: 3px;
 }
 
 /* The papers. */
@@ -1876,6 +1880,27 @@ button.chair:hover b {
 .quiet p {
   color: var(--mist);
   font-size: 17px;
+}
+.agency .quiet .quiet-cause {
+  max-width: 620px;
+  color: inherit;
+  font-size: 21px;
+  text-wrap: balance;
+}
+.agency .quiet .quiet-helps {
+  display: grid;
+  gap: 4px;
+  padding: 14px 26px;
+  border-radius: 10px;
+  color: inherit;
+  font-size: 19px;
+  font-weight: 650;
+  background: var(--night-2);
+}
+.quiet-helps small {
+  color: var(--mist);
+  font-size: 14px;
+  font-weight: 500;
 }
 .quiet blockquote {
   display: flex;
