@@ -18,6 +18,7 @@ export const COMEBACK_KITS: Readonly<Record<Width, ComebackKit>> = {
   slim: { legs: { mass: 85, price: 0.05 }, steering: { mass: 45, price: 0.05 }, foot: 2.1 },
   medium: { legs: { mass: 210, price: 0.11 }, steering: { mass: 100, price: 0.09 }, foot: 3.1 },
   wide: { legs: { mass: 700, price: 0.28 }, steering: { mass: 300, price: 0.2 }, foot: 5.1 },
+  huge: { legs: { mass: 1900, price: 0.6 }, steering: { mass: 700, price: 0.4 }, foot: 7.4 },
 };
 
 /** The place beside the pad and the ship with its flat deck. M and days to get them, M for one use. */

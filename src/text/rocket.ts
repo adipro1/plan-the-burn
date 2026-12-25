@@ -78,6 +78,7 @@ const changes: Readonly<Record<string, string>> = {
   'research-rocket-stages': 'Ask the lab for stages',
   'research-radiators': 'Ask the lab for radiators',
   'research-precise-burns': 'Ask the lab for precise burns',
+  'research-landing-engine': 'Ask the lab for the landing engine',
   'fire-on-the-stand': 'Fire the engines on the stand first',
   'shake-it': 'Shake the rocket before it flies',
   'test-in-vacuum': 'Test it without air first',
@@ -150,7 +151,7 @@ export const rocketText = {
     add: 'One more stage, or strength from the side?',
   },
   /** The size of a tank from above. */
-  widths: { slim: 'Slim', medium: 'Medium', wide: 'Wide' },
+  widths: { slim: 'Slim', medium: 'Medium', wide: 'Wide', huge: 'Huge' },
   widthTight: 'Narrower than what stands on it',
   widthLoose: 'Wider than what it stands on',
   additions: { top: 'On top', below: 'Below', boosters: 'Boosters', fins: 'Fins' },

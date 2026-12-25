@@ -1,0 +1,209 @@
+import { describe, expect, it } from 'vitest';
+import { PADS } from '../../src/data/company/rockets.ts';
+import { LONGS, MOONSHIP, MOONWALK_JOBS } from '../../src/data/company/moonwalk.ts';
+import { ASTRONAUTS } from '../../src/data/company/astronauts.ts';
+import { corpsOf, newAstronaut } from '../../src/game/company/astronauts/crew.ts';
+import { startCompany } from '../../src/game/company/company.ts';
+import { type CapsuleDesign, capsuleMass } from '../../src/game/company/rocket/capsule.ts';
+import { type RocketPlan, bodyOf, goalOf } from '../../src/game/company/rocket/design.ts';
+import {
+  LONGEST_WORDS,
+  type MoonwalkPlan,
+  type MoonwalkQuestion,
+  bookMoonwalk,
+  cleanWords,
+  endMoonwalk,
+  flyMoonwalk,
+  isMoonMemory,
+  isMoonwalkAnswer,
+  moonWarnings,
+  moonshipWeights,
+  moonwalkChoices,
+  planMoonwalk,
+} from '../../src/game/company/rocket/moonwalk.ts';
+import { readSave, writeSave } from '../../src/game/company/save.ts';
+import { createRandom } from '../../src/sim/rng.ts';
+import { mostPayload } from '../../src/sim/rocketSearch.ts';
+import { massOfRocket } from '../../src/sim/rocketEquation.ts';
+
+const SHIP: CapsuleDesign = {
+  seats: 3,
+  air: 12,
+  shield: 50,
+  escape: true,
+  spare: true,
+  windows: 2,
+};
+const people = ['ines', 'priya', 'kenji'];
+const launch = (more: Partial<Parameters<typeof planMoonwalk>[0]> = {}) => ({
+  design: SHIP,
+  crew: people.map((person) => ({ ...newAstronaut(person, []), tests: 1 })),
+  tried: true,
+  robot: 'plain' as const,
+  bonds: {},
+  mortal: true,
+  ...more,
+});
+const plan = (seed: number, more = {}) => planMoonwalk(launch(more), createRandom(seed));
+
+/** Says one thing after the other until nobody asks any more. */
+function play(of: MoonwalkPlan, say: (question: MoonwalkQuestion) => string) {
+  const said: string[] = [];
+  for (let i = 0; i < 40; i++) {
+    const next = moonwalkChoices(of, said);
+    if (!next) return { said, end: endMoonwalk(of, said), state: flyMoonwalk(of, said) };
+    said.push(say(next));
+  }
+  throw new Error('It never ends.');
+}
+const careful = ({ ask, options, crew }: MoonwalkQuestion) =>
+  ask === 'site'
+    ? 'plain'
+    : (options.find(({ key, warns }) => key === crew && !warns)?.key ?? crew);
+const reckless = ({ ask, options, crew }: MoonwalkQuestion) =>
+  options.find(({ warns }) => warns)?.key ??
+  { site: 'crater', brake: 'late', alarm: 'go', radar: 'trust', dust: 'down' }[ask as string] ??
+  crew;
+
+describe('what it weighs', () => {
+  it('lets two flights bring everything into orbit that the way there and back needs', () => {
+    const { push, needs, tugs } = moonshipWeights({ ...SHIP, shield: 60, air: 13, windows: 3 });
+    expect(push).toBeGreaterThan(needs);
+    expect(Math.min(...tugs)).toBeGreaterThan(0);
+    expect(capsuleMass(SHIP)).toBeLessThan(3200);
+  });
+  it('can be carried by the largest rocket on the largest pad', () => {
+    const rocket: RocketPlan = {
+      stages: [
+        { engine: 'gannet', count: 9, width: 'huge', tank: 24 },
+        { engine: 'gannet', count: 1, width: 'wide', tank: 15 },
+      ],
+      booster: null,
+      fins: false,
+      nose: 'large-fairing',
+    };
+    const body = bodyOf(rocket, MOONSHIP.payload);
+    expect(mostPayload(body, goalOf('low'))).toBeGreaterThan(MOONSHIP.payload * 1.05);
+    expect(massOfRocket(body)).toBeLessThan(PADS[3].holds);
+    for (const { payload } of Object.values(MOONWALK_JOBS)) expect(payload).toBe(MOONSHIP.payload);
+  });
+});
+
+describe('a landing with people', () => {
+  it('knows what everybody longs for', () => {
+    expect(Object.keys(LONGS).toSorted()).toEqual(Object.keys(ASTRONAUTS).toSorted());
+  });
+  it('ends the same way for the same answers', () => {
+    for (let seed = 1; seed < 12; seed++) {
+      const { said, end } = play(plan(seed), careful);
+      expect(endMoonwalk(JSON.parse(JSON.stringify(plan(seed))) as MoonwalkPlan, said)).toEqual(
+        end,
+      );
+    }
+  });
+  it('brings a careful crew down and home', () => {
+    let walked = 0;
+    for (let seed = 1; seed <= 24; seed++) {
+      const { end } = play(plan(seed), careful);
+      expect(end.outcome).not.toBe('lost');
+      if (end.story === 'walked') walked++;
+    }
+    expect(walked).toBeGreaterThan(20);
+  });
+  it('never loses anybody without a warning, whatever is said', () => {
+    for (let seed = 1; seed <= 40; seed++) {
+      const random = createRandom(seed + 5000);
+      const of = plan(seed);
+      expect(of.warned).toEqual([]);
+      const { end, state } = play(of, ({ ask, options }) =>
+        ask === 'words' ? 'own:Hello' : (options[Math.floor(random() * options.length)]?.key ?? ''),
+      );
+      if (end.outcome === 'lost') expect(state.landing?.ignored).toBe(true);
+    }
+  });
+  it('can lose people who went on after a warning, but not with the switch off', () => {
+    const ends = (mortal: boolean) =>
+      Array.from({ length: 60 }, (_, i) => play(plan(i + 1, { mortal }), reckless).end);
+    const all = ends(true);
+    const alone = all.filter(({ story }) => story === 'alone');
+    expect(alone.length).toBeGreaterThan(0);
+    for (const { people: fates, stays } of alone)
+      expect(fates.find(({ person }) => person === stays)?.fate).not.toBe('lost');
+    expect(ends(false).every(({ outcome }) => outcome !== 'lost')).toBe(true);
+  });
+  it('lets everybody turn round, with honour', () => {
+    const near = play(plan(3), (one) => (one.ask === 'go' ? 'home' : one.crew)).end;
+    expect([near.story, near.outcome]).toEqual(['near', 'partial']);
+    const turned = play(plan(3), (one) => (one.ask === 'site' ? 'home' : one.crew)).end;
+    expect(turned.story).toBe('turned');
+    expect(turned.people.every(({ fate }) => fate === 'fine')).toBe(true);
+  });
+  it('takes the words of the player, but nothing that cannot be spoken', () => {
+    const of = plan(4);
+    const said: string[] = [];
+    let question = moonwalkChoices(of, said);
+    while (question && question.ask !== 'words') {
+      said.push(careful(question));
+      question = moonwalkChoices(of, said);
+    }
+    if (!question) throw new Error('Nobody asked for words.');
+    expect(isMoonwalkAnswer(question, 'own:We are here, Gran.')).toBe(true);
+    expect(isMoonwalkAnswer(question, 'say:2')).toBe(true);
+    for (const bad of [
+      'own:',
+      'own: x',
+      'own:a\nb',
+      `own:${'x'.repeat(LONGEST_WORDS + 1)}`,
+      'say:9',
+      4,
+    ])
+      expect(isMoonwalkAnswer(question, bad)).toBe(false);
+    expect(cleanWords('  Hello\n\tMoon <b> ')).toBe('Hello Moon b');
+    expect(endMoonwalk(of, [...said, 'own:We are here, Gran.']).words).toBe(
+      'own:We are here, Gran.',
+    );
+  });
+  it('says what could kill them on the way home', () => {
+    expect(moonWarnings(launch())).toEqual([]);
+    expect(moonWarnings(launch({ design: { ...SHIP, shield: 20 } }))).toContain('thin-shield');
+    expect(moonWarnings(launch({ design: { ...SHIP, air: 9 } }))).toContain('little-air');
+    expect(moonWarnings(launch({ design: { ...SHIP, spare: false } }))).toContain('no-spare');
+    expect(moonWarnings(launch({ robot: null }))).toContain('no-robot');
+  });
+  it('makes a steady hand worth something: a trained pilot sees the stone under the dust', () => {
+    const with_ = (pilot: number) =>
+      launch({
+        crew: people.map((person) => {
+          const one = newAstronaut(person, []);
+          return { ...one, tests: 1, skills: { ...one.skills, pilot } };
+        }),
+      });
+    const sure = (pilot: number) =>
+      Array.from({ length: 12 }, (_, i) => {
+        const of = planMoonwalk(with_(pilot), createRandom(i + 1));
+        // Inês has it in her hands, so she stays above.
+        const { state } = play(of, (one) => (one.ask === 'stays' ? 'ines' : careful(one)));
+        return state.flight?.plan.drift ?? 0;
+      }).reduce((sum, drift) => sum + drift, 0);
+    expect(sure(9)).toBeLessThan(sure(1));
+  });
+});
+
+describe('what stays of it', () => {
+  it('is written into the agency once, and survives being saved', () => {
+    const company = startCompany('Aurora', 'normal', 1);
+    corpsOf(company).crew = people.map((person) => newAstronaut(person, []));
+    const of = plan(2);
+    const { end } = play(of, careful);
+    expect(end.story).toBe('walked');
+    bookMoonwalk(company, of, end);
+    expect(isMoonMemory(company.moonwalk)).toBe(true);
+    expect(company.moonwalk?.first).toBe(end.first);
+    expect(corpsOf(company).crew.every(({ flights }) => flights === 1)).toBe(true);
+    expect(readSave(writeSave({ company, seen: 0 }))?.company.moonwalk).toEqual(company.moonwalk);
+    const broken = { ...company, moonwalk: { ...company.moonwalk, words: 'own:<b>' } };
+    expect(
+      readSave(writeSave({ company: broken as typeof company, seen: 0 }))?.company.moonwalk,
+    ).toBe(undefined);
+  });
+});

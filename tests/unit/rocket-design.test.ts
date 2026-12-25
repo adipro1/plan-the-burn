@@ -77,7 +77,9 @@ describe('the parts', () => {
       ...Object.values(NOSES),
       ...Object.values(BOOSTERS),
     ].flatMap((one) => one.needs ?? []);
-    for (const key of needs) expect(TECHNOLOGIES[key]?.chapter, key).toBe(2);
+    // Only the widest rocket is for the Moon.
+    for (const key of needs)
+      expect(TECHNOLOGIES[key]?.chapter, key).toBe(key === WIDTHS.huge.needs ? 3 : 2);
   });
 
   it('have faults whose shares add up to one', () => {

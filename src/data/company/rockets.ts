@@ -221,7 +221,7 @@ export const ENGINES: Readonly<Record<string, EngineInfo>> = {
   },
 };
 
-export type Width = 'slim' | 'medium' | 'wide';
+export type Width = 'slim' | 'medium' | 'wide' | 'huge';
 export interface WidthInfo {
   /** m */
   readonly across: number;
@@ -270,6 +270,17 @@ export const WIDTHS: Readonly<Record<Width, WidthInfo>> = {
     lengths: [1.5, 3, 6, 10, 15],
     needs: 'radiators',
   },
+  // Only for the way to the Moon. Nine large engines fit side by side under it.
+  huge: {
+    across: 4.4,
+    wall: 26,
+    base: 1300,
+    basePrice: 0.9,
+    tankPrice: 0.016,
+    joint: { mass: 850, price: 0.4, length: 1.4 },
+    lengths: [6, 10, 15, 20, 24],
+    needs: 'landing-engine',
+  },
 };
 /** Share of a tank that is filled, and the share of that which never reaches the engine. */
 export const FILL = { filled: 0.96, unusable: 0.008 } as const;
@@ -315,7 +326,7 @@ export const BOOSTERS: Readonly<Record<string, BoosterInfo>> = {
     length: 9.2,
     across: 1,
     price: 0.55,
-    fits: ['medium', 'wide'],
+    fits: ['medium', 'wide', 'huge'],
     faults: 0.12,
     needs: 'radiators',
   },
@@ -333,6 +344,7 @@ export const FINS: Readonly<Record<Width, FinInfo>> = {
   slim: { area: 3.2, mass: 36, price: 0.03 },
   medium: { area: 7, mass: 90, price: 0.06 },
   wide: { area: 19, mass: 340, price: 0.15 },
+  huge: { area: 41, mass: 780, price: 0.3 },
 };
 
 export interface NoseInfo {
@@ -389,7 +401,7 @@ export const NOSES: Readonly<Record<string, NoseInfo>> = {
     mass: 540,
     length: 7.8,
     across: 3,
-    holds: 8000,
+    holds: 16_000,
     price: 0.4,
     fits: ['medium', 'wide'],
     opens: true,
@@ -600,7 +612,7 @@ export interface RocketJobInfo {
   /** Good flights until it is done. */
   readonly flights: number;
   /** What the player does after the climb: bring a capsule home, or meet another craft. */
-  readonly phase?: 'home' | 'meet' | 'moon';
+  readonly phase?: 'home' | 'meet' | 'moon' | 'moonwalk';
   readonly meeting?: MeetKind;
   /** Nobody asks before this chapter. Missing means the second one. */
   readonly chapter?: Chapter;

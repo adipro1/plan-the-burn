@@ -9,6 +9,7 @@ import { homeChoices } from './rocket/home.ts';
 import { comebackChoices } from './rocket/comeback.ts';
 import { meetChoices } from './rocket/meet.ts';
 import { moonChoices } from './rocket/moon.ts';
+import { isMoonMemory } from './rocket/moonwalk.ts';
 import type { ComingBack, RocketReport } from './rocket/hangar.ts';
 import { ENGINES, NOSES, WIDTHS } from '../../data/company/rockets.ts';
 import type { Company, ResearchProject } from './state.ts';
@@ -49,6 +50,7 @@ export function readSave(text: string | null): Save | null {
       delete company.hangar;
       company.calendar = company.calendar.filter(({ type }) => !type.startsWith('rocket-'));
     }
+    if (company.moonwalk !== undefined && !isMoonMemory(company.moonwalk)) delete company.moonwalk;
     mendStages(company);
     dropBrokenPhase(company);
     company.research = company.research.map(asToday);
