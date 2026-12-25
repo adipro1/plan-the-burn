@@ -35,7 +35,7 @@ import { HEADLAND } from '../../src/data/company/buildings.ts';
 import { start } from './company-c-help.ts';
 
 const ALL = ['rocket-engine', 'rocket-stages', 'precise-burns', 'radiators', 'small-thrusters'];
-const agency = (technologies: string[], hall: 1 | 2 | 3, pad: 1 | 2): Company => {
+const agency = (technologies: string[], hall: 1 | 2 | 3, pad: 1 | 2 | 3): Company => {
   const company = start({ money: 60, technologies });
   return {
     ...company,
@@ -47,6 +47,8 @@ const agency = (technologies: string[], hall: 1 | 2 | 3, pad: 1 | 2): Company =>
   };
 };
 const full = agency(ALL, 3, 2);
+// The two flights with people to the Moon need the largest pad and what their client asks for.
+const fullest = agency([...ALL, 'landing-engine'], 3, 3);
 const knows = (technology: string) => ALL.includes(technology);
 const task = (goal: RocketTask['goal'], payload: number): RocketTask => ({
   goal,
@@ -137,12 +139,13 @@ describe('the drawings to begin with', () => {
     );
     expect(jobs.length).toBeGreaterThan(5);
     for (const { goal, payload } of jobs) {
-      const drawings = run(drawingsFor(full, task(goal, payload)));
+      const place = payload > 5000 ? fullest : full;
+      const drawings = run(drawingsFor(place, task(goal, payload)));
       expect(drawings.length).toBeGreaterThan(0);
       expect(drawings.length).toBeLessThanOrEqual(4);
       for (const { plan, carries } of drawings) {
         expect(carries).toBeGreaterThanOrEqual(payload);
-        expect(glanceAtRocket(full, plan, task(goal, payload)).problem).toBeNull();
+        expect(glanceAtRocket(place, plan, task(goal, payload)).problem).toBeNull();
       }
     }
   });

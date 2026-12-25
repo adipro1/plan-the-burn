@@ -71,8 +71,15 @@ const CapsulePlace = lazy(() => import('./CapsulePlace.tsx'));
 const nothing = () => undefined;
 
 /** The rocket as the hall shows it, with a load under its shell. */
-const inHall = (plan: RocketPlan, livery: Livery, used = false): RocketDesign => {
+const inHall = (
+  plan: RocketPlan,
+  livery: Livery,
+  used = false,
+  job: string | null = null,
+): RocketDesign => {
   const design = { ...designOf(plan, livery), ...(used && { soot: 1 }) };
+  // People sit in a capsule, and that has no nose around it.
+  if (job !== null && job in CREW_JOBS) return { ...design, nose: { kind: 'capsule' } };
   return design.nose.kind === 'fairing'
     ? { ...design, nose: { ...design.nose, load: true } }
     : design;
@@ -270,16 +277,16 @@ function Table({
   const shown = useRef(false);
   useEffect(() => {
     if (shown.current) {
-      hall.show(inHall(plan, livery, use !== 'new'));
+      hall.show(inHall(plan, livery, use !== 'new', job));
       return undefined;
     }
     // The parts come in when the picture has faded in.
     const timer = setTimeout(() => {
       shown.current = true;
-      hall.show(inHall(plan, livery, use !== 'new'), 'first');
+      hall.show(inHall(plan, livery, use !== 'new', job), 'first');
     }, 480);
     return () => clearTimeout(timer);
-  }, [hall, plan, livery, use]);
+  }, [hall, plan, livery, use, job]);
   // One that has been in space stands behind the new rocket, unless it is the first stage of it.
   const spare = (now.hangar?.stages ?? []).findLast(
     (one) => use === 'new' || one.id !== stagesFor(now, plan)[0]?.id,
@@ -301,12 +308,14 @@ function Table({
     const timer = setTimeout(
       () =>
         hall.prepare(
-          nextRockets({ company: now, task, plan }, part).map((one) => inHall(one, livery)),
+          nextRockets({ company: now, task, plan }, part).map((one) =>
+            inHall(one, livery, false, job),
+          ),
         ),
       300,
     );
     return () => clearTimeout(timer);
-  }, [hall, now, task, plan, part, livery]);
+  }, [hall, now, task, plan, part, livery, job]);
   const several = plan.stages.length > 1;
   useEffect(() => {
     hall.tell({

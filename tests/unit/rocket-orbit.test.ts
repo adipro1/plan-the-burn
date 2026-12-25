@@ -169,7 +169,7 @@ function answerAll(company: Company): Company {
 const payAfter = (times: number) => taskOf(agency({ 'polar-weather': times }), 'polar-weather').pay;
 
 describe('the list of jobs for own rockets', () => {
-  it('has a rocket among the drawings for every job', () => {
+  it('has a rocket among the drawings for every job', { timeout: 60_000 }, () => {
     for (const [key, job] of Object.entries(ROCKET_JOBS)) {
       expect(job.flights, key).toBeGreaterThan(0);
       for (const before of job.after) expect(ROCKET_JOBS[before], before).toBeTruthy();

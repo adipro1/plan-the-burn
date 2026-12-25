@@ -49,6 +49,32 @@ const star = (x: number, y: number, r = 2) => (
   <circle key={`${String(x)} ${String(y)}`} cx={x} cy={y} r={r} fill="#fff" />
 );
 
+const earth = (sea: string) => <path d="M0 80q50-22 100 0v20H0z" fill={sea} />;
+/** The core of the own station, from the side. What a flight brings hangs beside it. */
+const core = (
+  <>
+    <path d="M30 42h40l5 5v12l-5 5H30l-5-5V47z" fill={CREAM} />
+    <path d="M25 54h50v5l-5 5H30l-5-5z" fill="#cfd5dc" />
+    <path d="M44 42h5v22h-5z" fill={RED} />
+  </>
+);
+const wing = (x: number, y: number, wide: number) => (
+  <path d={`M${String(x)} ${String(y)}h${String(wide)}v11h-${String(wide)}z`} fill="#3f7fd0" />
+);
+const module = (cloth: string, edge: string, picture: Look['picture']): Look => ({
+  cloth,
+  edge,
+  shape: 'square',
+  picture: (
+    <>
+      {[star(18, 22), star(82, 28, 1.6), star(60, 14, 1.5)]}
+      {earth('#2f86c9')}
+      {core}
+      {picture}
+    </>
+  ),
+});
+
 /** Patches of the flights with people, and of the ones that went before them. */
 export const CREW_LOOKS = {
   /** He never blinks. */
@@ -125,6 +151,116 @@ export const CREW_LOOKS = {
         {[23, 32, 41, 50, 59, 68, 77].map((x, i) => (
           <circle key={x} cx={x} cy={24 - 7 * Math.sin((i / 6) * Math.PI)} r="3.200" fill={GOLD} />
         ))}
+      </>
+    ),
+  },
+  /** It has legs, and nobody in it yet. */
+  'moon-lander-up': {
+    cloth: '#2b2f4a',
+    edge: '#cfd5dc',
+    shape: 'shield',
+    picture: (
+      <>
+        {[star(24, 24), star(78, 22, 2.4), star(68, 40, 1.4)]}
+        <path d="M0 84q50-14 100 0v16H0z" fill="#aeb4bd" />
+        <path d="M34 60L24 80M66 60l10 20M50 62v16" stroke={GOLD} strokeWidth="4" {...line} />
+        <path d="M32 46h36l4 16H28z" fill={GOLD} />
+        <path d="M38 24h24l6 22H32z" fill={CREAM} />
+        <circle cx="50" cy="36" r="6" fill={NIGHT} />
+      </>
+    ),
+  },
+  /** Two sets of footprints, and the Earth over them. */
+  'moon-crew': {
+    cloth: NIGHT,
+    edge: GOLD,
+    shape: 'round',
+    picture: (
+      <>
+        {[star(24, 34), star(74, 22), star(82, 46, 1.5)]}
+        <circle cx="46" cy="28" r="13" fill="#2f86c9" />
+        <path d="M38 24q8-8 14 0t-6 8q-8 2-8-8z" fill="#4fae6a" />
+        <path d="M0 60q50-16 100 0v40H0z" fill="#b9bec6" />
+        {[0, 1, 2].map((i) => (
+          <g key={i} fill="#6d7480">
+            <ellipse cx={34 + i * 9} cy={88 - i * 11} rx="4.500" ry="6" />
+            <ellipse cx={52 + i * 7} cy={90 - i * 11} rx="4.500" ry="6" />
+          </g>
+        ))}
+      </>
+    ),
+  },
+  'module-living': module('#24508c', GOLD, <path d="M75 45h20v16H75z" fill={GOLD} />),
+  'module-power': module(
+    '#17305c',
+    '#7fc4ff',
+    <>
+      <path d="M48 20h4v22h-4z" fill="#cfd5dc" />
+      {wing(12, 18, 34)}
+      {wing(54, 18, 34)}
+    </>,
+  ),
+  'module-greenhouse': module(
+    '#1f5a4a',
+    '#8ff0c0',
+    <>
+      <path d="M36 42V28q14-14 28 0v14z" fill="#d6f5e4" />
+      <path d="M50 42V28M50 36q-9 0-9-8 9 0 9 8zM50 33q8 0 8-7-8 0-8 7z" fill="#4fae6a" />
+    </>,
+  ),
+  'module-cupola': module(
+    '#4a2f6b',
+    GOLD,
+    <>
+      <path d="M36 64h28l-6 13H42z" fill="#7fc4ff" />
+      <path d="M46 64l1 13M54 64l-1 13" stroke={NIGHT} strokeWidth="2" {...line} />
+    </>,
+  ),
+  'module-dock': module(
+    '#7a3b2c',
+    CREAM,
+    <>
+      <path d="M75 48h9v10h-9z" fill="#cfd5dc" />
+      <circle cx="88" cy="53" r="8" fill="none" stroke={GOLD} strokeWidth="4" />
+    </>,
+  ),
+  /** The mustard. */
+  'station-supplies': {
+    cloth: '#8a5a1f',
+    edge: CREAM,
+    shape: 'round',
+    picture: (
+      <>
+        <path d="M40 34h20l4 10v38H36V44z" fill={GOLD} />
+        <path d="M46 20h8l3 14H43z" fill={RED} />
+        <path d="M36 54h28v16H36z" fill={CREAM} />
+        <path d="M42 62h16" stroke={NIGHT} strokeWidth="3" {...line} />
+      </>
+    ),
+  },
+  /** Two beds, and the window between them. */
+  'station-crew': {
+    cloth: '#2f5f6f',
+    edge: GOLD,
+    shape: 'shield',
+    picture: (
+      <>
+        {helmet('translate(32 48)', '#e8b98c')}
+        {helmet('translate(68 48)', '#9a6a48')}
+        {star(50, 22, 3)}
+      </>
+    ),
+  },
+  /** Somebody with a hat has paid for the seat in the middle. */
+  'station-guest': {
+    cloth: '#5a2140',
+    edge: GOLD,
+    shape: 'round',
+    picture: (
+      <>
+        {helmet('translate(50 54) scale(1.2)', '#e8b98c')}
+        <path d="M34 36h32v5H34zM40 16h20v20H40z" fill={NIGHT} />
+        <path d="M40 30h20v5H40z" fill={GOLD} />
       </>
     ),
   },
