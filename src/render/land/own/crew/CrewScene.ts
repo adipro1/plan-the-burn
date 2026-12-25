@@ -13,7 +13,6 @@ import {
   WebGLRenderTarget,
 } from 'three';
 import { EARTH } from '../../../../data/bodies.ts';
-import { MEADOW } from '../../../../data/land.ts';
 import { BOAT } from '../../../../game/company/rocket/home.ts';
 import type { CapsuleDesign } from '../../../../game/company/rocket/capsule.ts';
 import type { CrewChoice, CrewPlan } from '../../../../game/company/rocket/crewFlight.ts';
@@ -74,8 +73,8 @@ const PUFFS = 90;
 const AWAY = new Vector3(0.5, 0, -0.866);
 /** m. Below this the land is drawn, and above it the Earth. */
 const LOW = 7000;
-/** The place behind the crowd on the meadow, m. */
-const BEACH = [14, -169] as const;
+/** The place behind the crowd on the grass over the beach, m. */
+const BEACH = [160, -122] as const;
 
 /** Who and what the films are about. */
 export interface CrewCast {
@@ -251,6 +250,7 @@ export class CrewScene implements Room {
       mirror,
       words,
       own ? { thing: own, friends: crew.length - 1 } : null,
+      true,
     );
     this.#porthole = buildPorthole(yard, orange, crew.length - 1);
     this.#thing = own ? yard.make(own, 0.004) : new Group();
@@ -650,6 +650,11 @@ export class CrewScene implements Room {
     this.#flame.set({ power: key === 'burn' ? this.now.engine : 0, thin: 1, time });
     tower.visible = false;
     if (fled) this.#flee(film.away, key, t, time, 1);
+    this.#puffs.mesh.visible = false;
+    if (key === 'pulled') {
+      if (this.#puffs.mesh.parent !== this.#front) this.#front.add(this.#puffs.mesh);
+      this.#boom(t);
+    }
     const rattle = Math.min(1, push / 9) * (key === 'silence' ? 1 : 0.6);
     if (!fled) {
       this.#body.rotation.x = 0.03 * rattle * Math.sin(time * 17);
@@ -693,6 +698,8 @@ export class CrewScene implements Room {
     const night = 1 - smooth(-0.32, 0.05, sun.y);
     // Fire is so bright that everything else gets darker beside it.
     gl.toneMappingExposure = (1 + 1.5 * night) * (1 - 0.62 * Math.min(1, glow * 1.3));
+    // Nobody can look at the day side without the cameras closing a little.
+    if (looks) gl.toneMappingExposure = 0.62;
     this.#launch.planet.draw(gl, camera, altitude, angle + (key === 'days' ? share * 1.6 : 0), sun);
     gl.toneMappingExposure = 1;
 
@@ -745,6 +752,7 @@ export class CrewScene implements Room {
     shadow.normalBias = 0.004;
     shadow.bias = -0.0004;
     gl.shadowMap.needsUpdate = true;
+    if (this.#puffs.mesh.visible) this.#puffs.draw(this.#list, camera);
     gl.clearDepth();
     gl.render(this.#front, camera);
   }
@@ -757,6 +765,7 @@ export class CrewScene implements Room {
     if (!away) return;
     const { fresh, burnt, service, tower } = this.#craft;
     [fresh.visible, burnt.visible, service.visible] = [true, false, false];
+    this.#bags.visible = false;
     const { free } = away;
     const pulls = escapeAt(away, t).phase === 'pull' && t > 0;
     const has = free > 0 && this.#cast.design.escape;
@@ -802,7 +811,7 @@ export class CrewScene implements Room {
       this.#stand(key, share, time, camera);
       reach = key === 'dawn' ? 60 : key === 'town' ? 40 : 26;
     } else if (key === 'hush' || key === 'shore') {
-      hour = key === 'shore' ? HOURS.shore : HOURS.land + 0.8;
+      hour = key === 'shore' ? HOURS.shore : HOURS.land + 0.15;
       this.#wait(key, share, camera);
       reach = 40;
     } else if (key === 'parade') {
@@ -882,9 +891,9 @@ export class CrewScene implements Room {
       const [bx, bz] = BEACH;
       const ground = this.#world.heightAt(bx, bz);
       EYE.set(bx - 1.6 + 1.8 * s, ground + mix(1.6, 2.3, s), bz + mix(0.8, 0.2, s));
-      LOOK.set(x + 1, y + mix(15, 17, s), z);
-      DECK.set(bx + 8, ground, bz - 2);
-      put(camera, mix(23, 20, s), 0, 0);
+      LOOK.set(x + 1, y + mix(13, 15.5, s), z);
+      DECK.set(bx - 4, ground, bz - 10);
+      put(camera, mix(40, 36, s), 0, 0);
       return;
     }
     if (key === 'tower') {
@@ -982,7 +991,7 @@ export class CrewScene implements Room {
     this.#beach.people.group.visible = true;
     const [bx, bz] = BEACH;
     const ground = this.#world.heightAt(bx, bz);
-    DECK.set(bx + 6, ground, bz - 6);
+    DECK.set(bx - 4, ground, bz - 10);
     const { x, z } = this.#pad.middle;
     if (key === 'hush') {
       this.#mount();
@@ -991,10 +1000,10 @@ export class CrewScene implements Room {
       // From in front of them. Nobody looks into the camera.
       const way = Math.atan2(z - bz, x - bx);
       const [ax, az] = [Math.cos(way), Math.sin(way)];
-      const far = mix(17, 14.4, s);
-      EYE.set(bx + ax * far - az * 5.5, ground + 1.75, bz + az * far + ax * 5.5);
-      LOOK.set(bx + ax * 4, ground + 1.45, bz + az * 4);
-      put(camera, 38, 0, 0);
+      const far = mix(36, 33, s);
+      EYE.set(bx + ax * far - az * 4, ground + 1.8, bz + az * far + ax * 4);
+      LOOK.set(bx + ax * 4, ground + 1.75, bz + az * 4);
+      put(camera, 15, 0, 0);
       return;
     }
     this.#mount();
@@ -1002,7 +1011,8 @@ export class CrewScene implements Room {
     if (this.#pad.rocket) this.#pad.rocket.visible = false;
     this.#beach.act('mourn', 'stand', 'mourn');
     EYE.set(bx + 1.5, ground + mix(2.2, 5.6, s), bz + mix(2.6, 6.4, s));
-    LOOK.set(bx - 26, ground + mix(1.2, 0.4, s), (MEADOW.north as number) - 60);
+    // The pad is empty, and the sea behind it is quiet.
+    LOOK.set(x - 6, ground + mix(9, 7, s), z);
     put(camera, 40, 0, 0);
   }
 
@@ -1033,8 +1043,8 @@ export class CrewScene implements Room {
     }
     parade.crowd.act('jump', 'wave', 'dance', 'film', 'jump', 'wave');
     this.#parade.rain(PLACE.set(STREET.x, y, z - 2.5), time);
-    EYE.set(STREET.x + mix(1.9, -1.5, s), y + mix(1.5, 1.9, s), z - mix(9.4, 6.4, s));
-    LOOK.set(STREET.x, y + mix(1.75, 2.15, s), z);
+    EYE.set(STREET.x + mix(1.9, -1.4, s), y + mix(1.5, 1.95, s), z - mix(8.4, 5.2, s));
+    LOOK.set(STREET.x, y + mix(1.9, 2.25, s), z);
     DECK.set(STREET.x, y, z - 3);
     put(camera, 42, 0.0007, time);
   }
@@ -1074,6 +1084,11 @@ export class CrewScene implements Room {
       if (away && fled) at.x += fled.x - (away.samples.at(-1)?.x ?? 0);
     }
     at.y += altitude;
+    // The rules let it start at sea level, and the table of the pad stands higher.
+    if (this.#test && away)
+      at.y +=
+        (this.#pad.foot.y + 0.1 + this.#ringHigh - (away.samples[0]?.y ?? 0)) *
+        Math.max(0, 1 - Math.max(0, t) / away.time);
     const hard = Math.min(1, (home?.touchdown ?? away?.touchdown ?? 8) / 18);
     const sway = 0.06 * Math.sin(time * 1.15) + 0.03 * Math.sin(time * 2.3);
     this.#body.rotation.set(0.05 * Math.sin(time * 1.4), 0.35 + 0.1 * Math.sin(time * 0.3), sway);
@@ -1085,14 +1100,21 @@ export class CrewScene implements Room {
       if (this.#test && key === 'pulled') {
         // From the ground, where the noise arrives.
         const { x, y, z } = this.#pad.middle;
-        EYE.set(x - 15, y + 1.8, z + 22);
+        EYE.set(x + 34, y + 2.4, z + 44);
         LOOK.copy(at);
-        LOOK.y = Math.max(this.#pad.foot.y + 1.5, at.y + 1);
-        put(camera, mix(44, 34, s), 0.006 * Math.exp(-t * 0.6) + 0.0006, time);
+        LOOK.y = at.y + 1.5 * k;
+        // Whoever holds the camera zooms after it.
+        const fov = (2 * Math.atan(9.5 / EYE.distanceTo(at)) * 180) / Math.PI;
+        put(
+          camera,
+          mix(26, Math.min(26, Math.max(3.4, fov)), smooth(0.4, 1.8, t)),
+          0.004 * Math.exp(-t * 0.9) + 0.0006,
+          time,
+        );
         DECK.copy(this.#pad.foot);
         return 40;
       }
-      EYE.copy(at).add(OFF.set(-5.5 * k + 2 * s, -1.2 * k + 1.5 * s, 6.6 * k));
+      EYE.copy(at).add(OFF.set(-7.5 * k + 3 * s, 0.6 * k + 1.5 * s, mix(12, 7.4, s) * k));
       LOOK.copy(at).add(OFF.set(0, (key === 'pulled' ? 1.5 : 1.2) * k, 0));
       put(camera, 46, key === 'pulled' ? 0.004 : 0.001, time);
       DECK.copy(at);
@@ -1179,8 +1201,8 @@ export class CrewScene implements Room {
       // The cloth sinks down beside it and spreads out.
       const fallen = Math.min(1, over / 2.8) ** 1.5;
       group.scale.set(1 + 0.1 * fallen, 1 - 0.97 * fallen, 1 + 0.1 * fallen);
-      group.position.x += -9 * fallen;
-      group.position.z += -6 * fallen;
+      group.position.x += -9 * fallen * fallen;
+      group.position.z += -6 * fallen * fallen;
       group.position.y -= (group.position.y - PLACE.y - 0.2) * fallen;
     }
     const tied = next < Infinity || (this.#plan?.tied && !this.#plan.design.spare);
@@ -1273,13 +1295,13 @@ export class CrewScene implements Room {
         // What is left of the rocket falls behind, and grows.
         const now = escapeAt(away, t);
         const grow = 1 - Math.exp(-(since + 0.35) * 1.5);
-        const out = (2 + 15 * other) * grow;
+        const out = (1.5 + 12 * other) * grow;
         const level = Math.asin(own * 2 - 1);
         list.push(puff);
         const back = (first?.vx ?? 0) * 0.86 * since;
         const rise = (first?.vy ?? 0) * 0.86 * since;
         puff.x = at.x + ((first?.x ?? 0) + back - now.x) + Math.sin(a) * Math.cos(level) * out;
-        puff.y = at.y + ((first?.y ?? 0) + rise - now.y) - 9 + Math.sin(level) * out;
+        puff.y = at.y + ((first?.y ?? 0) + rise - now.y) - 24 + Math.sin(level) * out;
         puff.z = at.z + Math.cos(a) * Math.cos(level) * out;
         puff.size = 3 + 8 * grow * (0.6 + own);
         puff.cover = 0.75 * Math.exp(-since * 0.22);
@@ -1337,7 +1359,7 @@ const HOMEWARD: ReadonlySet<CrewBeat> = new Set([
 const AWAY_BEATS: ReadonlySet<CrewBeat> = new Set(['pulled', 'turned', 'far', 'high']);
 const LANDED: ReadonlySet<CrewBeat> = new Set(['hush', 'shore', 'boat', 'parade']);
 /** How far around the Earth each view is taken, rad from the place of the burn. */
-const PLACES_SEEN = { round: 0, days: 1.2, earth: 2.55 } as const;
+const PLACES_SEEN = { round: 0, days: 1.2, earth: 0.35 } as const;
 
 const pause = () => new Promise((resolve) => setTimeout(resolve, 0));
 const UP = new Vector3(0, 1, 0);

@@ -77,6 +77,8 @@ export class Cabin {
   readonly #sky = new HemisphereLight(0x8fa9cc, 0x2a2018, 0.35);
   readonly #panel = new PointLight(0x9fd0ff, 0.05, 0, 1.3);
   readonly #string: Mesh;
+  /** The bend of the Earth behind the window, as long as nothing burns there. */
+  readonly #outside: Mesh<PlaneGeometry, MeshBasicMaterial> | null = null;
 
   constructor(
     surface: MeshStandardMaterial,
@@ -85,6 +87,8 @@ export class Cabin {
     mirror: Texture | null,
     words: CabinWords,
     guest: CabinGuest | null = null,
+    /** Whether the Earth is in the window as long as nothing burns there. */
+    sees = false,
   ) {
     const looks = looksOf(livery);
     const cook = (add: (s: Shape) => void, fine = 0.007): Mesh => {
@@ -106,7 +110,7 @@ export class Cabin {
       const head = cook(addHelmet, 0.005);
       head.position.set(...HEAD);
       other.add(head, cook(addSuit));
-      other.position.set(i === 0 ? -0.43 : 0.46, -0.02, -0.12);
+      other.position.set(i === 0 ? -0.43 : 0.57, i === 0 ? -0.02 : -0.1, -0.12);
       this.#friends.push(other);
       this.scene.add(other);
     }
@@ -124,6 +128,16 @@ export class Cabin {
     this.#pane = createPane(noise, 0.112);
     this.#pane.position.set(...PANE).add(OUT.set(-0.006, 0, 0.012));
     this.#pane.rotation.y = -0.62;
+    if (sees) {
+      this.#outside = new Mesh(
+        new PlaneGeometry(0.23, 0.23),
+        new MeshBasicMaterial({ map: bend() }),
+      );
+      this.#outside.material.color.setScalar(1.5);
+      this.#outside.position.set(...PANE).add(OUT.set(-0.0095, 0, 0.0085));
+      this.#outside.rotation.y = -0.62;
+      this.scene.add(this.#outside);
+    }
     this.#hole = createHole(noise, 0.2);
     this.#hole.position.set(-0.43, -0.12, -0.7);
     this.#hole.rotation.y = 0.5;
@@ -265,11 +279,23 @@ export class Cabin {
       this.#star.rotation.z += time * (trouble === 'spin' ? 2.6 : 0.6);
     for (const [i, other] of this.#friends.entries())
       other.position.y =
-        -0.02 + 0.004 * rattle(43 + i * 9, 77) + float * 0.004 * Math.sin(time * 0.6 + i);
+        (i === 0 ? -0.02 : -0.1) +
+        0.004 * rattle(43 + i * 9, 77) +
+        float * 0.004 * Math.sin(time * 0.6 + i);
+    const calm = this.#outside !== null && heat < 0.01;
+    if (this.#outside) {
+      this.#outside.visible = calm;
+      this.#pane.visible = !calm;
+    }
     const flicker =
       0.72 + 0.17 * Math.sin(time * 31) * Math.sin(time * 13.7) + 0.16 * Math.sin(time * 23);
     this.#fire.color.setRGB(1, 0.32 + 0.38 * heat * heat, 0.12 + 0.24 * heat * heat);
     this.#fire.intensity = 0.02 + 1.5 * heat ** 1.4 * flicker;
+    if (calm) {
+      // The day side of the Earth is the brightest lamp up there.
+      this.#fire.color.setRGB(0.5, 0.76, 1);
+      this.#fire.intensity = trouble === 'dark' ? 0.12 : trouble ? 0.3 : 0.75;
+    }
     const through = Math.min(1, Math.max(0, (worn - 0.86) / 0.28));
     this.#ember.intensity = through * 1.3 * flicker;
     put(this.#hole.material, 'grown', through);
@@ -326,6 +352,40 @@ const smooth = (from: number, to: number, x: number) => {
   const s = Math.min(1, Math.max(0, (x - from) / (to - from)));
   return s * s * (3 - 2 * s);
 };
+
+/** The sea, a few clouds and the thin blue line, for the small window. */
+const bend = () =>
+  draw(256, 256, (page) => {
+    page.fillStyle = '#01030a';
+    page.fillRect(0, 0, 256, 256);
+    const air = page.createRadialGradient(150, 470, 330, 150, 470, 372);
+    for (const [at, color] of [
+      [0, '#2b74b8'],
+      [0.5, '#6db7ee'],
+      [0.62, '#d3efff'],
+      [0.72, '#4a9be8'],
+      [1, 'rgb(20 60 140 / 0)'],
+    ] as const)
+      air.addColorStop(at, color);
+    page.fillStyle = air;
+    page.fillRect(0, 0, 256, 256);
+    page.beginPath();
+    page.arc(150, 470, 350, 0, Math.PI * 2);
+    page.clip();
+    const sea = page.createLinearGradient(0, 120, 0, 256);
+    sea.addColorStop(0, '#5fa9dd');
+    sea.addColorStop(1, '#123f78');
+    page.fillStyle = sea;
+    page.fillRect(0, 100, 256, 160);
+    page.filter = 'blur(2px)';
+    page.fillStyle = 'rgb(255 255 255 / 0.75)';
+    for (let i = 0; i < 60; i++) {
+      const y = 134 + ((i * 47) % 116);
+      page.beginPath();
+      page.ellipse((i * 83) % 256, y, 4 + (y - 120) * 0.16, 1 + (y - 120) * 0.035, -0.2, 0, 7);
+      page.fill();
+    }
+  });
 
 /** A small picture with words on it. */
 const draw = (wide: number, high: number, make: (page: CanvasRenderingContext2D) => void) => {
@@ -429,16 +489,11 @@ function addHead(s: Shape): void {
 
 /** A white helmet with a dark window. Whoever is behind it can only be guessed. */
 function addHelmet(s: Shape): void {
-  const shell: Corner[] = [
-    [0.09, -0.135],
-    [0.118, -0.125],
-    [0.142, -0.07],
-    [0.15, 0.01],
-    [0.143, 0.08],
-    [0.115, 0.135],
-    [0.065, 0.165],
-    [0, 0.174],
-  ];
+  // Round at the back and on top, and a little narrower at the neck.
+  const shell: Corner[] = Array.from({ length: 24 }, (_, i) => {
+    const a = -1.12 + (i / 23) * (Math.PI / 2 + 1.12);
+    return [Math.max(0, Math.cos(a) * 0.15), 0.01 + Math.sin(a) * 0.163];
+  });
   s.put(new Matrix4().makeScale(0.98, 1, 1.04), () => {
     s.lathe('white', shell, { sides: 72, soft: true, every: 0.02 });
   });
@@ -480,7 +535,6 @@ function addHelmet(s: Shape): void {
   });
   for (const side of [-1, 1]) {
     s.bar('dull', [side * 0.136, 0.02, 0.03], [side * 0.158, 0.02, 0.03], 0.024, 24, 0.004);
-    s.box('accent', [side * 0.05, 0.16, 0], [0.018, 0.012, 0.13], 0.004);
   }
 }
 

@@ -16,7 +16,7 @@ import {
 } from 'three';
 import { createRandom } from '../../../../sim/rng.ts';
 import type { Yard } from '../../../moon/craft.ts';
-import type { Shape } from '../../../rocket/Shape.ts';
+import type { Corner, Shape } from '../../../rocket/Shape.ts';
 import { Kit, type LookName } from '../../Kit.ts';
 import { type Act, LifePeople, type Somebody } from '../../LifePeople.ts';
 import { addGlow, makeOutdoor } from '../../outdoor.ts';
@@ -241,12 +241,22 @@ export class ParadePlace {
     // It drives towards -z. The bed is 1.15 m high.
     kit.box([0, 0.62, 0.6], [2.2, 0.22, 5.4], 'dark');
     kit.box([0, 0.84, 1.3], [2.3, 0.3, 4], 'gloss').box([0, 1, 1.3], [2.34, 0.09, 4.04], 'red');
-    kit.box([0, 0.7, -1.7], [2.1, 1, 1.5], 'red').box([0, 1.7, -1.55], [1.9, 0.72, 1.2], 'glass');
+    // An open one with a low bonnet, so that everybody can see who stands on it.
+    kit.box([0, 0.7, -2], [1.9, 0.62, 1.4], 'red').box([0, 0.7, -0.95], [2.1, 0.5, 0.9], 'red');
     kit
-      .box([0, 2.42, -1.5], [2, 0.1, 1.35], 'red')
-      .box([0, 0.55, -2.5], [2.2, 0.26, 0.2], 'chrome');
+      .box([0, 1.32, -2], [1.5, 0.05, 1.3], 'gloss')
+      .box([0, 0.55, -2.76], [2.2, 0.24, 0.16], 'chrome');
+    for (let i = 0; i < 7; i++)
+      kit.box([-0.54 + i * 0.18, 0.84, -2.72], [0.07, 0.4, 0.05], 'chrome');
+    kit.beam([-0.95, 1.2, -1.32], [-0.9, 1.72, -1.2], 0.04, 'chrome');
+    kit.beam([0.95, 1.2, -1.32], [0.9, 1.72, -1.2], 0.04, 'chrome');
+    kit.beam([-0.9, 1.72, -1.2], [0.9, 1.72, -1.2], 0.04, 'chrome');
+    // Whoever drives has a cap for the day.
+    kit.tube([-0.45, 1.1, -0.8], 0.2, 0.42, 'navy', { top: 0.17, sides: 12 });
+    kit.ball([-0.45, 1.68, -0.8], 0.12, 'sand', { flat: 1.15, sides: 12 });
+    kit.dome([-0.45, 1.72, -0.81], 0.135, 'white', 12);
     for (const x of [-0.8, 0.8])
-      kit.tube([x, 1.05, -2.47], 0.15, 0.1, 'lamp', { lying: 'z', sides: 16 });
+      kit.tube([x, 1.12, -2.72], 0.15, 0.1, 'lamp', { lying: 'z', sides: 16 });
     for (const x of [-1.02, 1.02])
       for (const z of [-1.6, 1.1, 2.4])
         kit.tube([x, 0.5, z], 0.5, 0.3, 'black', { lying: 'x', sides: 20 });
@@ -405,8 +415,8 @@ export function buildPorthole(yard: Yard, orange: Yard, friends: number): Group 
     one.scale.setScalar(size);
     group.add(one);
   };
-  back(-0.3, -0.42, 0.42, -0.5, 1);
-  if (friends > 0) back(0.36, -0.5, 0.36, 0.5, 0.94);
+  back(-0.32, -0.33, 0.4, -0.5, 0.95);
+  if (friends > 0) back(0.4, -0.42, 0.34, 0.5, 0.9);
   return group;
 }
 export const PORT = 0.44;
@@ -451,20 +461,10 @@ function addBack(s: Shape): void {
     { sides: 56, bevel: 0.004 },
   );
   s.at(0, 0.16, 0, () => {
-    s.lathe(
-      'white',
-      [
-        [0.094, -0.13],
-        [0.13, -0.09],
-        [0.15, -0.01],
-        [0.143, 0.07],
-        [0.11, 0.13],
-        [0.06, 0.158],
-        [0, 0.166],
-      ],
-      { sides: 64, soft: true, every: 0.02 },
-    );
-    for (const side of [-1, 1])
-      s.box('accent', [side * 0.05, 0.151, 0], [0.018, 0.012, 0.12], 0.004);
+    const shell: Corner[] = Array.from({ length: 22 }, (_, i) => {
+      const a = -1.05 + (i / 21) * (Math.PI / 2 + 1.05);
+      return [Math.max(0, Math.cos(a) * 0.15), Math.sin(a) * 0.162];
+    });
+    s.lathe('white', shell, { sides: 96, soft: true });
   });
 }
