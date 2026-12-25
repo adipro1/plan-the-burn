@@ -65,11 +65,21 @@ import { openGoals, recordsOf } from '../src/game/company/records.ts';
 import { rankedRescues } from '../src/game/company/rescue.ts';
 import { canStart, startResearch, stopResearch } from '../src/game/company/research.ts';
 import {
+  answerPhase,
   buildRocket,
+  designChance,
   fireEngines,
   launchRocket,
+  openPhase,
+  problemsOf,
   rollOut,
+  taskOf,
 } from '../src/game/company/rocket/agency.ts';
+import { chosenJobs } from '../src/game/company/way.ts';
+import { priceOfRocket } from '../src/game/company/rocket/design.ts';
+import { homeChoices } from '../src/game/company/rocket/home.ts';
+import type { HomeChoice } from '../src/game/company/rocket/home.ts';
+import { meetChoices } from '../src/game/company/rocket/meet.ts';
 import { SAMPLES } from '../src/game/company/rocket/samples.ts';
 import { readSave, writeSave } from '../src/game/company/save.ts';
 import { order, sellPart, SUPPLIERS } from '../src/game/company/shop.ts';
@@ -199,8 +209,13 @@ function whatTheGameSays(company: Company, dice: () => number): Change | null {
       return placeBuilding('pad', HEADLAND);
     case 'rocket': {
       const small = step.why === 'first';
-      const { plan } = SAMPLES[small ? 0 : 1]!;
-      return buildRocket('Lark', plan, small ? null : FIRST_ROCKET_JOB);
+      const job = small ? null : (step.job ?? FIRST_ROCKET_JOB);
+      return rocketThatFits(company, job, dice);
+    }
+    case 'choose': {
+      const jobs = chosenJobs(company);
+      const job = jobs[Math.floor(dice() * jobs.length)];
+      return job === undefined ? null : rocketThatFits(company, job, dice);
     }
     case 'fire':
       return fireEngines('normal');
@@ -211,6 +226,18 @@ function whatTheGameSays(company: Company, dice: () => number): Change | null {
     case 'wait':
       return null;
   }
+}
+
+/** One of the drawings that can do the job, the cheapest first. */
+function rocketThatFits(company: Company, job: string | null, dice: () => number): Change | null {
+  const { goal, payload } = taskOf(company, job);
+  const plans = SAMPLES.map(({ plan }) => plan)
+    .filter((plan) => problemsOf(company, plan, job).length === 0)
+    .filter((plan) => job === null || designChance(company, plan, job)[1] > 0)
+    .toSorted((a, b) => priceOfRocket(a).total - priceOfRocket(b).total);
+  const plan = plans[dice() < 0.7 ? 0 : Math.min(1, plans.length - 1)];
+  if (!plan) throw new Error(`No drawing for ${String(job)}: ${goal}, ${String(payload)} kg`);
+  return buildRocket('Lark', plan, job);
 }
 
 /** Follows the advice until all is well, puts in something else, or takes something out. */
@@ -273,7 +300,9 @@ export function troublesOf(company: Company): string[] {
   const built = company.buildings.map(({ plot }) => plot);
   need(new Set(built).size === built.length, 'two buildings in one place');
   need(
-    built.every((plot) => ownPlots(company).includes(plot)),
+    company.buildings.every(({ kind, plot }) =>
+      kind === 'pad' ? plot === HEADLAND : ownPlots(company).includes(plot),
+    ),
     'a building on the land of somebody else',
   );
   for (const team of TEAMS) {
@@ -410,6 +439,17 @@ export function playAtRandom(
       const all = [...best, ...others];
       attempt('rescue', takeRescue(all[Math.floor(dice() * all.length)]!));
       return;
+    }
+    // On the way home and beside another craft anything can be answered.
+    for (let i = 0; i < 20 && openPhase(company); i++) {
+      const { phase } = openPhase(company)!;
+      if (!phase) break;
+      const question = phase.kind === 'home' && homeChoices(phase.plan, phase.choice);
+      const said = question && question.options[Math.floor(dice() * question.options.length)]!.key;
+      const list = phase.kind === 'meet' ? meetChoices(phase.plan, phase.choices) : [];
+      const answer = question ? { [question.ask]: said } : list[Math.floor(dice() * list.length)];
+      if (answer === undefined || !attempt('answer', answerPhase(answer as HomeChoice)))
+        throw new Error('Nothing can be answered.');
     }
     if (company.crew?.told) attempt('told', closeMoment);
     if (company.crew?.moment) {

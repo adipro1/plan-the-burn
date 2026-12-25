@@ -3,15 +3,14 @@ import { BUILDINGS, HEADLAND } from '../../src/data/company/buildings.ts';
 import { TECHNOLOGIES } from '../../src/data/company/technologies.ts';
 import { chaptersOf } from '../../src/game/company/chapters.ts';
 import { play } from '../../src/game/company/company.ts';
+import { choose, passCrewWeek } from '../../src/game/company/crew.ts';
 import { launchPrice } from '../../src/game/company/flight.ts';
 import {
   areasOf,
   isIdle,
   isWaiting,
   nextStep,
-  rocketsDone,
   satelliteBeside,
-  savingsForHall,
 } from '../../src/game/company/guide.ts';
 import { chapterNow, goalOfNotice, nextGoal } from '../../src/game/company/journey.ts';
 import { freePlots, placeBuilding } from '../../src/game/company/land.ts';
@@ -21,8 +20,10 @@ import { canStart, technologiesOf } from '../../src/game/company/research.ts';
 import {
   beginRockets,
   buildRocket,
+  designChance,
   fireEngines,
   launchRocket,
+  lossesInARow,
   rollOut,
 } from '../../src/game/company/rocket/agency.ts';
 import type { RocketPlan } from '../../src/game/company/rocket/design.ts';
@@ -30,6 +31,15 @@ import { firingChoice, knownAs } from '../../src/game/company/rocket/firing.ts';
 import { chapterOf, hangarOf } from '../../src/game/company/rocket/hangar.ts';
 import { SAMPLES } from '../../src/game/company/rocket/samples.ts';
 import { readSave, writeSave } from '../../src/game/company/save.ts';
+import {
+  chapterFlown,
+  chosenJobs,
+  earners,
+  greatFlight,
+  nextIdea,
+  savingsForWorks,
+  WAY_IDEAS,
+} from '../../src/game/company/way.ts';
 import { stillComing, waitNow } from '../../src/game/company/skips.ts';
 import type { Company } from '../../src/game/company/state.ts';
 import { OPEN_CHAPTERS } from '../../src/state/open.ts';
@@ -67,6 +77,11 @@ const withPad = (more: Partial<Company> = {}) => {
   const company = begun({ money: 12, ...more });
   return { ...company, buildings: [...company.buildings, pad] };
 };
+/** The lab has nothing left to find out for the chapter. */
+const clever = (company: Company): Company => ({
+  ...company,
+  technologies: [...new Set([...company.technologies, ...WAY_IDEAS])],
+});
 const until = (company: Company, stage: string) => {
   let now = company;
   for (let i = 0; i < 200 && hangarOf(now).rocket?.stage !== stage; i += 1)
@@ -83,14 +98,14 @@ const fly = (company: Company, plan = jump, job: string | null = null) =>
 
 describe('what Toni suggests in chapter 2', () => {
   it('leads to a job while the money for the pad is missing, and to the pad when it is there', () => {
-    expect(nextStep(begun()).kind).not.toBe('pad');
+    expect(nextStep(begun({ money: 4 })).kind).not.toBe('pad');
     expect(nextStep(begun({ money: BUILDINGS.pad[1].cost + 2 }))).toEqual({ kind: 'pad' });
   });
 
   it('goes from the pad to the workshop, out to the pad and to the launch', () => {
     const paid = must(begun({ money: 14 }), placeBuilding('pad', HEADLAND));
     // The rocket can be built while the builders are still busy on the headland.
-    expect(nextStep(paid)).toEqual({ kind: 'rocket', why: 'first' });
+    expect(nextStep(paid)).toEqual({ kind: 'rocket', why: 'first', job: null });
     const ready = until(must(paid, buildRocket('Skylark', jump, null)), 'ready');
     expect(nextStep(ready).kind).not.toBe('roll-out');
     expect(refusal(ready, rollOut())).toBe('rocket-no-pad');
@@ -102,7 +117,7 @@ describe('what Toni suggests in chapter 2', () => {
 
   it('offers the weather job after a flight that went well, and nothing more after the job', () => {
     const flown = fly(withPad());
-    expect(nextStep(flown)).toEqual({ kind: 'rocket', why: 'job' });
+    expect(nextStep(flown)).toEqual({ kind: 'rocket', why: 'job', job: 'weather-balloon' });
     let done = flown;
     for (let i = 0; i < 9 && !hangarOf(done).jobs['weather-balloon']; i += 1)
       done = fly({ ...done, money: 12 }, space, 'weather-balloon');
@@ -113,17 +128,19 @@ describe('what Toni suggests in chapter 2', () => {
   it('says try again after a loss, even before the next satellite is drawn', () => {
     const lost = fly(withPad(), crooked);
     expect(hangarOf(lost).reports.at(-1)?.success).toBe(false);
-    expect(nextStep(lost)).toEqual({ kind: 'rocket', why: 'again' });
+    expect(nextStep(lost)).toEqual({ kind: 'rocket', why: 'again', job: null });
     const busy = { ...lost, contracts: [signed(1, 'university-radio')] };
-    expect(nextStep(busy)).toEqual({ kind: 'rocket', why: 'again' });
+    expect(nextStep(busy)).toEqual({ kind: 'rocket', why: 'again', job: null });
     const building = must(busy, buildRocket('Skylark', jump, null));
-    expect(nextStep(building)).toEqual({ kind: 'design', contract: 1 });
+    // The lab is free, and that takes one click. Then the satellite is next.
+    expect(nextStep(building)).toEqual({ kind: 'research', idea: 'light-frame' });
+    expect(nextStep(clever(building))).toEqual({ kind: 'design', contract: 1 });
   });
 
   it('goes on with the rocket after its flight, and names the satellite that waits beside it', () => {
     const flown = { ...fly(withPad()), contracts: [signed(1, 'university-radio')] };
     const step = nextStep(flown);
-    expect(step).toEqual({ kind: 'rocket', why: 'job' });
+    expect(step).toEqual({ kind: 'rocket', why: 'job', job: 'weather-balloon' });
     expect(satelliteBeside(flown, step)).toEqual({ kind: 'design', contract: 1 });
     expect(satelliteBeside(flown, { kind: 'sign' })).toBeNull();
   });
@@ -140,40 +157,19 @@ describe('what Toni suggests in chapter 2', () => {
     expect(nextStep(due(-5)).kind).toBe('rocket');
   });
 
-  it('dreams of 400 km after the first job, needs the larger hall, and then says that it is done', () => {
-    const base = fly(withPad());
-    const { hangar } = base;
-    if (!hangar) throw new Error('no hangar');
-    const highest = 255;
-    const last = { ...hangar.reports[0]!, highest, job: 'weather-balloon' };
-    const done = {
-      ...base,
-      hangar: { ...hangar, highest, reports: [last], jobs: { 'weather-balloon': 1 } },
-    };
-    const saving = { ...done, money: 5 };
-    expect(nextStep(saving)).not.toMatchObject({ why: 'higher' });
-    expect(savingsForHall(saving)).toEqual({ have: 5, needed: 9 });
-    expect(nextStep({ ...done, money: 10 })).toMatchObject({ kind: 'enlarge', why: 'higher' });
-    const large = {
-      ...done,
-      money: 20,
-      buildings: done.buildings.map((one) =>
-        one.kind === 'hall' ? { ...one, level: 2 as const } : one,
-      ),
-    };
-    expect(nextStep(large)).toEqual({ kind: 'rocket', why: 'higher' });
+  it('gives a patch to a rocket that gets higher than space stations fly, large hall needed', () => {
     const strong: RocketPlan = {
       ...space,
       stages: [{ engine: 'wren', count: 4, width: 'slim', tank: 3 }],
     };
-    expect(refusal(done, buildRocket('Albatross', strong, null))).toBe('rocket-hall-too-small');
-    let up: Company = large;
-    for (let i = 0; i < 9 && !rocketsDone(up); i += 1) up = fly({ ...up, money: 20 }, strong);
-    expect(rocketsDone(up)).toBe(true);
+    const small = { ...fly(withPad()), money: 20 };
+    expect(refusal(small, buildRocket('Albatross', strong, null))).toBe('rocket-hall-too-small');
+    let up: Company = enlarged(small, 'hall', 2);
+    for (let i = 0; i < 9 && !up.goals?.includes('above-stations'); i += 1)
+      up = fly({ ...up, money: 20 }, strong);
     expect(up.goals).toContain('above-stations');
     expect(patches(up)).toEqual(expect.arrayContaining(['edge-of-space', 'above-stations']));
-    expect(nextStep(up).kind).not.toBe('rocket');
-    expect(famousRockets(up).map(({ highest: km }) => km >= 100)).not.toContain(false);
+    expect(famousRockets(up).map(({ highest }) => highest >= 100)).not.toContain(false);
     // Nobody hears of any of this in chapter 1.
     expect(allPatches(finished())).not.toContain('above-stations');
     expect(openGoals(finished()).map(({ key }) => key)).not.toContain('above-stations');
@@ -196,6 +192,153 @@ const second = (job: string | null, plan = space, money = 12) => {
   const ready = until(must({ ...flown, money: 12 }, buildRocket('Curlew', plan, job)), 'ready');
   return { ...ready, money };
 };
+
+/** An agency of chapter 2 that has done some of its jobs and knows some of its ideas. */
+const after = (jobs: string[], ideas: number, more: Partial<Company> = {}): Company => {
+  const base = fly(withPad());
+  const last = { ...hangarOf(base).reports[0]!, job: jobs.at(-1) ?? null, success: true };
+  return {
+    ...base,
+    money: 60,
+    contracts: [],
+    crafts: [],
+    technologies: [...base.technologies, ...WAY_IDEAS.slice(0, ideas)],
+    hangar: {
+      ...hangarOf(base),
+      highest: jobs.length > 1 ? 400 : 255,
+      orbits: Math.max(0, jobs.length - 1),
+      reports: [last],
+      jobs: Object.fromEntries(jobs.map((job) => [job, 1])),
+    },
+    ...more,
+  };
+};
+const report = (company: Company) => hangarOf(company).reports.at(-1)!;
+const enlarged = (company: Company, kind: string, level: 2 | 3): Company => ({
+  ...company,
+  buildings: company.buildings.map((one) => (one.kind === kind ? { ...one, level } : one)),
+});
+/** What the crew has to say once a week. */
+const week = (now: Company) =>
+  must(now, (copy) => {
+    passCrewWeek(copy);
+    return null;
+  });
+const FLOWN = ['weather-balloon', 'first-orbit', 'there-and-back', 'sweeping', 'station'];
+
+describe('the way from the first height to the station', () => {
+  it('asks for the larger hall when orbit needs it, and shows how far the money is', () => {
+    const done = after(FLOWN.slice(0, 1), 0);
+    expect(nextStep(done)).toMatchObject({ kind: 'enlarge', building: 'hall', why: 'orbit' });
+    const saving = { ...done, money: 5 };
+    expect(savingsForWorks(saving)).toMatchObject({
+      have: 5,
+      needed: BUILDINGS.hall[2].cost + 3,
+      why: 'orbit',
+    });
+    expect(nextStep(saving)).toEqual({ kind: 'research', idea: 'light-frame' });
+  });
+
+  it('leads the lab through the ideas in an order in which each can begin', () => {
+    for (const [i, idea] of WAY_IDEAS.entries()) {
+      const company = after(FLOWN.slice(0, 1), i);
+      expect(nextIdea(company)).toBe(idea);
+      const crowd = { ...company, teams: { ...company.teams } };
+      crowd.teams.research = { ...crowd.teams.research, size: 6 };
+      expect(canStart(crowd, idea)).toBeNull();
+    }
+  });
+
+  it('goes from orbit to the capsule, to a choice, to the station and to the docking', () => {
+    const hall = (company: Company) => enlarged(company, 'hall', 2);
+    expect(nextStep(hall(after(FLOWN.slice(0, 1), 8)))).toMatchObject({ job: 'first-orbit' });
+    expect(nextStep(hall(after(FLOWN.slice(0, 2), 8)))).toMatchObject({ job: 'there-and-back' });
+    const choice = hall(after(FLOWN.slice(0, 3), 8));
+    expect(nextStep(choice)).toEqual({ kind: 'choose', why: 'meet' });
+    expect(chosenJobs(choice)).toEqual(['lost-satellite', 'sweeping']);
+    const met = hall(after(FLOWN.slice(0, 4), 8));
+    expect(nextStep(met)).toMatchObject({ kind: 'enlarge', building: 'hall', why: 'station' });
+    const large = enlarged(met, 'hall', 3);
+    expect(nextStep(large)).toMatchObject({ kind: 'enlarge', building: 'pad', why: 'station' });
+    const ready = enlarged(large, 'pad', 2);
+    expect(nextStep(ready)).toMatchObject({ kind: 'rocket', why: 'station', job: 'station' });
+    const up = enlarged(enlarged(after(FLOWN, 8), 'hall', 3), 'pad', 2);
+    expect(nextStep(up)).toMatchObject({ kind: 'rocket', why: 'dock', job: 'docking' });
+    const goals = chaptersOf(up)[1]!.steps.map(({ key, have, needed }) => [key, have, needed]);
+    expect(goals.at(-1)).toEqual(['station', 1, 2]);
+    expect(chapterFlown(up)).toBe(false);
+  });
+
+  it('ends, and somebody still calls', () => {
+    const all = [...FLOWN, 'docking'];
+    const over = enlarged(enlarged(after(all, 8), 'hall', 3), 'pad', 2);
+    expect(chapterFlown(over)).toBe(true);
+    expect(chaptersOf(over)[1]?.state).toBe('done');
+    expect(nextStep(over)).toEqual({ kind: 'choose', why: 'more' });
+    expect(chosenJobs(over)).toContain('the-eye');
+  });
+
+  it('looks for money on the way when the next step costs too much', () => {
+    const poor = enlarged(after(FLOWN.slice(0, 4), 8, { money: 9 }), 'hall', 2);
+    expect(nextStep(poor)).toEqual({ kind: 'choose', why: 'earn' });
+    expect(chosenJobs(poor)).not.toContain('station');
+    // The same after a loss that has cost everything: nobody waits for money that never comes.
+    const large = enlarged(enlarged({ ...poor, money: 6.5 }, 'hall', 3), 'pad', 2);
+    const { hangar } = large;
+    const lost = { ...report(large), job: 'station', success: false };
+    const broke = { ...large, hangar: { ...hangar!, reports: [lost], paid: { station: 4.2 } } };
+    expect(nextStep(broke)).toEqual({ kind: 'choose', why: 'earn' });
+    expect(nextStep({ ...broke, money: 60 })).toMatchObject({ why: 'again', job: 'station' });
+  });
+
+  it('suggests no rocket into orbit while the hall is too small for one', () => {
+    const choice = enlarged(after(FLOWN.slice(0, 3), 8), 'hall', 2);
+    expect(nextStep(choice)).toEqual({ kind: 'choose', why: 'meet' });
+    // Somebody sold the large hall and built a small one.
+    const small = { ...choice, buildings: finished().buildings.concat(pad) };
+    expect(earners(small)).toEqual([]);
+    expect(nextStep(small)).toMatchObject({ kind: 'enlarge', building: 'hall', why: 'orbit' });
+  });
+
+  it('celebrates only the first of its kind', () => {
+    const first = after(FLOWN.slice(0, 3), 8);
+    expect(greatFlight(first, report(first))).toBe(true);
+    first.hangar!.jobs['there-and-back'] = 2;
+    expect(greatFlight(first, report(first))).toBe(false);
+    const lost = after(FLOWN.slice(0, 3), 8);
+    expect(greatFlight(lost, { ...report(lost), success: false })).toBe(false);
+  });
+
+  it('is talked about by two people of the crew, once', () => {
+    const company = after(FLOWN, 8, { money: 10 });
+    company.teams.assembly = {
+      ...company.teams.assembly,
+      leader: { person: 'mira-okonjo', experience: 0 },
+    };
+    const soon = week({ ...company, day: company.day + 5 });
+    expect(soon.crew?.moment?.key).toBe('lamp');
+    const later = week({ ...must(soon, choose(0)), day: soon.day + 7 });
+    expect(later.crew?.moment).toBeNull();
+    expect(later.crew?.met['lamp']).toBe(soon.crew?.moment?.day);
+  });
+});
+
+describe('after a loss', () => {
+  it('looks twice, so that nobody is stuck at a hard job', () => {
+    const company = enlarged(after(FLOWN.slice(0, 2), 8), 'hall', 2);
+    const last = report(company);
+    const { plan } = SAMPLES.find(
+      (one) => designChance(company, one.plan, 'there-and-back')[1] > 0,
+    )!;
+    const lost = { ...last, job: 'there-and-back', success: false };
+    const twice = { ...company, hangar: { ...company.hangar!, reports: [last, lost, lost] } };
+    expect(lossesInARow(company, 'there-and-back')).toBe(0);
+    expect(lossesInARow(twice, 'there-and-back')).toBe(2);
+    expect(designChance(twice, plan, 'there-and-back')[0]).toBeGreaterThan(
+      designChance(company, plan, 'there-and-back')[0],
+    );
+  });
+});
 
 describe('the test stand before the pad', () => {
   it('is not there for the first rocket, and not for one that nobody can pay a firing for', () => {
@@ -228,7 +371,7 @@ describe('the test stand before the pad', () => {
   });
 
   it('is waited for, and leads to the pad afterwards with one harder firing as a choice', () => {
-    const job = { ...second('weather-balloon'), contracts: [], crafts: [] };
+    const job = clever({ ...second('weather-balloon'), contracts: [], crafts: [] });
     const firing = must(job, fireEngines('normal'));
     expect(isWaiting(firing)).toBe(true);
     expect(isIdle(firing)).toBe(false);
@@ -255,7 +398,7 @@ describe('the test stand before the pad', () => {
 
 describe('waiting in chapter 2', () => {
   it('knows the rocket in the hall and the one on its way', () => {
-    const building = must(withPad(), buildRocket('Skylark', jump, null));
+    const building = clever(must(withPad(), buildRocket('Skylark', jump, null)));
     const wait = waitNow({ ...building, contracts: [] });
     expect(wait).toMatchObject({ kind: 'own-rocket', days: hangarOf(building).rocket?.until });
     if (!wait) throw new Error('no wait');

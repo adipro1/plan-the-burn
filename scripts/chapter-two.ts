@@ -4,12 +4,21 @@
  * and the craft that docks with it.
  * It shows whether anybody gets stuck, how long each part takes, and what the test stand is worth.
  */
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { BUILDINGS, HEADLAND } from '../src/data/company/buildings.ts';
 import { FIRST_ORBIT, SHARED_RIDE } from '../src/data/company/rockets.ts';
 import { play } from '../src/game/company/company.ts';
 import { act } from '../src/game/company/engine.ts';
 import type { Change } from '../src/game/company/engine.ts';
 import { FIRST_ROCKET_JOB, savingsForPad } from '../src/game/company/guide.ts';
+import {
+  aimOf,
+  chosenJobs,
+  neededFor,
+  nextIdea,
+  savingsForWorks,
+  worksStep,
+} from '../src/game/company/way.ts';
 import { levelOf, placeBuilding, upgrade } from '../src/game/company/land.ts';
 import { rankedRescues } from '../src/game/company/rescue.ts';
 import { takeRescue } from '../src/game/company/money.ts';
@@ -41,11 +50,12 @@ import type { HomeChoice } from '../src/game/company/rocket/home.ts';
 import type { MeetChoice } from '../src/game/company/rocket/meet.ts';
 import { flyMeet, meetChoices } from '../src/game/company/rocket/meet.ts';
 import { takeSeat } from '../src/game/company/rocket/seats.ts';
-import { canStart, knows, startResearch } from '../src/game/company/research.ts';
+import { canStart, isRunning, startResearch } from '../src/game/company/research.ts';
 import type { RocketPlan } from '../src/game/company/rocket/design.ts';
 import { firingChoice } from '../src/game/company/rocket/firing.ts';
 import { hangarOf, savesForPad } from '../src/game/company/rocket/hangar.ts';
 import { SAMPLES } from '../src/game/company/rocket/samples.ts';
+import { writeSave } from '../src/game/company/save.ts';
 import type { BuildingKind, Company, Difficulty, Level } from '../src/game/company/state.ts';
 import { STYLES, decide, guess, playGame } from './chapter-one.ts';
 import type { Style } from './chapter-one.ts';
@@ -111,6 +121,46 @@ const WAY = [
   'docking',
 ];
 const BESIDE = ['polar-weather', 'sweeping', 'far-watcher'];
+
+/**
+ * Moments of the chapter that are worth a look in the real game. With SAVES=folder in front, the first
+ * game writes a save for each of them.
+ */
+const WALK: Readonly<Record<string, (company: Company) => boolean>> = {
+  '01-begun': (now) => savesForPad(now),
+  '02-pad-in-work': (now) => !savesForPad(now) && levelOf(now, 'pad') === 0,
+  '03-first-on-pad': (now) => stands(now, null),
+  '04-weather-on-pad': (now) => stands(now, FIRST_ROCKET_JOB),
+  '05-saves-for-hall': (now) => jobDone(now, FIRST_ROCKET_JOB) && levelOf(now, 'hall') < 2,
+  '06-orbit-on-pad': (now) => stands(now, FIRST_ORBIT),
+  '07-first-orbit': (now) => jobDone(now, FIRST_ORBIT),
+  '08-capsule-on-pad': (now) => stands(now, 'there-and-back'),
+  '09-two-calls': (now) => jobDone(now, 'there-and-back'),
+  '10-meeting-on-pad': (now) => stands(now, 'lost-satellite') || stands(now, 'sweeping'),
+  '11-saves-for-works': (now) => savingsForWorks(now)?.why === 'station',
+  '12-station-on-pad': (now) => stands(now, 'station'),
+  '13-station-alone': (now) => jobDone(now, 'station'),
+  '14-docking-on-pad': (now) => stands(now, 'docking'),
+  '15-the-end': (now) => jobDone(now, 'docking'),
+};
+const stands = (company: Company, job: string | null): boolean => {
+  const { rocket } = hangarOf(company);
+  return rocket?.stage === 'pad' && rocket.job === job;
+};
+const saves = process.env['SAVES'];
+const kept = new Set<string>();
+function keepSave(company: Company): void {
+  if (!saves) return;
+  mkdirSync(saves, { recursive: true });
+  for (const [name, is] of Object.entries(WALK)) {
+    if (kept.has(name) || !is(company)) continue;
+    kept.add(name);
+    // Everything has been read but the end of the chapter.
+    const end = company.notices.findLast(({ kind }) => kind === 'milestone-reached');
+    const seen = name === '15-the-end' && end ? end.id - 1 : company.nextId;
+    writeFileSync(`${saves}/${name}.json`, writeSave({ company, seen }));
+  }
+}
 
 interface Slice {
   /** M at the end of chapter 1. */
@@ -194,9 +244,11 @@ function playSlice(name: string, difficulty: Difficulty, seed: number): Slice | 
     line = next;
   };
   const attempt = (change: Change): boolean => {
+    keepSave(now);
     const result = act(now, change);
     if (!result.ok) return false;
     now = result.company;
+    keepSave(now);
     if (now.day - acted > 25) waits += 1;
     longest = Math.max(longest, now.day - acted);
     acted = now.day;
@@ -242,16 +294,21 @@ function playSlice(name: string, difficulty: Difficulty, seed: number): Slice | 
       ...(open(SHARED_RIDE) ? [SHARED_RIDE] : []),
     ];
   };
+  /** Whoever listens to Toni flies what he suggests, and takes the best paid job if there is a choice. */
+  const wanted = (): string[] =>
+    name === 'careful'
+      ? [...chosenJobs(now)].toSorted((a, b) => taskOf(now, b).pay - taskOf(now, a).pay)
+      : nextJobs();
   const buildNext = (): void => {
     if (hangarOf(now).rocket || savesForPad(now)) return;
     if (hangarOf(now).reports.length === 0 || !jobDone(now, FIRST_ROCKET_JOB)) {
       const plan = plans[Math.min(rockets, plans.length - 1)] ?? space;
       const job = plan === space && rocketJobs(now).includes(FIRST_ROCKET_JOB);
-      if (now.money >= (reckless ? 0.6 : 1 + keep))
+      if (now.money >= (reckless ? 0.6 : neededFor(now, job ? FIRST_ROCKET_JOB : null)))
         attempt(buildRocket('Skylark', plan, job ? FIRST_ROCKET_JOB : null));
       return;
     }
-    for (const job of nextJobs()) {
+    for (const job of wanted()) {
       const plan = rocketFor(now, job, reckless);
       if (!plan) continue;
       const { total, advance } = billOf(now, plan, job);
@@ -269,35 +326,39 @@ function playSlice(name: string, difficulty: Difficulty, seed: number): Slice | 
     }
     // Whoever follows Toni does not buy a telescope while the money is meant for the pad.
     const saving = savingsForPad(now);
-    const building = !now.buildings.every(({ works }) => works === null);
-    const large = knows(now, 'radiators') && !jobDone(now, 'the-eye');
+    const works = savingsForWorks(now);
     const reserve =
       saving && name === 'careful'
         ? saving.needed
         : saving && !reckless
           ? 4
-          : large && !reckless
-            ? 18
-            : player.style.reserve;
+          : works && !reckless
+            ? works.needed
+            : // The next rocket comes before a larger test centre.
+              name === 'careful' && !hangarOf(now).rocket
+              ? Math.max(player.style.reserve, neededFor(now, aimOf(now)[0] ?? null))
+              : player.style.reserve;
     const desks = levelOf(now, 'office') > 1;
     const style: Style = { ...player.style, reserve, teams: team(desks ? 7 : 4) };
+    if (saving && now.money >= saving.needed - (reckless ? 2 : 0))
+      attempt(placeBuilding('pad', HEADLAND));
     decide(() => now, style, attempt);
     if (player.style.curious) guess(() => now, attempt);
-    if (saving && now.money >= (reckless ? 8 : saving.needed))
-      attempt(placeBuilding('pad', HEADLAND));
+    // The lab can begin while everybody still saves for the pad.
+    // Whoever listens to Toni takes one idea after the other, and the others only at the end.
+    const toni = nextIdea(now);
+    const busy = now.research.some(({ technology }) => isRunning(now, technology));
+    const ideas = name !== 'careful' ? IDEAS : toni ? (busy ? [] : [toni]) : works ? [] : IDEAS;
+    for (const idea of ideas)
+      if (now.money > (saving ? 3 : 1) && canStart(now, idea) === null)
+        attempt(startResearch(idea));
     if (!savesForPad(now)) {
-      for (const idea of IDEAS)
-        if (now.money > (saving ? 4 : 1) && canStart(now, idea) === null)
-          attempt(startResearch(idea));
-      if (!building) {
-        if (jobDone(now, FIRST_ROCKET_JOB)) larger('hall', 2);
+      const step = worksStep(now);
+      if (step) attempt(upgrade(step.id));
+      if (now.buildings.every(({ works: site }) => site === null) && !works) {
         larger('office', 2);
         larger('lab', 2);
-        if (knows(now, 'radiators')) {
-          larger('hall', 3);
-          larger('pad', 2);
-        }
-      }
+      } else larger('office', 2, 3);
       buildNext();
     }
     const { rocket } = hangarOf(now);
@@ -343,7 +404,9 @@ function playSlice(name: string, difficulty: Difficulty, seed: number): Slice | 
     riders,
     waits,
     longest,
-    stuckAt: jobDone(now, 'docking') ? null : (WAY.find((key) => !jobDone(now, key)) ?? null),
+    stuckAt: jobDone(now, 'docking')
+      ? null
+      : (WAY.find((key) => key !== 'the-eye' && !jobDone(now, key)) ?? null),
   };
 }
 

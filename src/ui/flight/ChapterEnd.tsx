@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
+import { LAST_JOB } from '../../data/company/rockets.ts';
 import { chaptersOf } from '../../game/company/chapters.ts';
 import { chapterNow } from '../../game/company/journey.ts';
+import { hangarOf } from '../../game/company/rocket/hangar.ts';
 import type { LandStage } from '../../render/land/LandStage.ts';
 import { open } from '../../state/agencyStore.ts';
 import { canTurnPage } from '../../state/chapter.ts';
@@ -10,6 +12,7 @@ import { journeyText } from '../../text/journey.ts';
 import { MainButton, SideButton } from '../MainButton.tsx';
 import { useRest } from '../agency/carry.ts';
 import { JourneyMap } from '../agency/JourneyMap.tsx';
+import { JourneyPatch } from '../agency/JourneyPictures.tsx';
 import { Treats } from '../agency/JourneyScreen.tsx';
 import { Patch } from '../agency/Patch.tsx';
 import { play } from '../agency/effects.ts';
@@ -19,10 +22,20 @@ import { paintEarth } from './paintEarth.ts';
 const SIZE = 900;
 
 /** The end of the chapter, and then a look at what comes next. */
-export function ChapterEnd({ stage, onClose }: { stage: LandStage; onClose: () => void }) {
+export function ChapterEnd({
+  stage,
+  mission,
+  onClose,
+}: {
+  stage: LandStage;
+  /** The great job that has ended it. */
+  mission: string;
+  onClose: () => void;
+}) {
   useRest(stage, 900);
   const [ahead, setAhead] = useState(false);
-  return ahead ? <Ahead onClose={onClose} /> : <Summary onClose={() => setAhead(true)} />;
+  const Page = mission === LAST_JOB ? StationPage : Summary;
+  return ahead ? <Ahead onClose={onClose} /> : <Page onClose={() => setAhead(true)} />;
 }
 
 /** The journey, with the thread already on its way to the next chapter. */
@@ -117,6 +130,90 @@ function Summary({ onClose }: { onClose: () => void }) {
         </div>
       </div>
     </dialog>
+  );
+}
+
+/** The station over the night side of the Earth, and what it took to get there. */
+function StationPage({ onClose }: { onClose: () => void }) {
+  const company = useCompany();
+  const { orbits, jobs } = hangarOf(company);
+  const text = chapterTwoText.end;
+  const canvas = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    play('confirm');
+    if (canvas.current)
+      paintEarth(canvas.current, { latitude: 41, longitude: 4 }).catch(console.error);
+  }, []);
+  const numbers = [
+    flightText.chapter.days(company.day),
+    text.orbits(orbits),
+    text.jobs(Object.values(jobs).reduce((sum, times) => sum + times, 0)),
+  ];
+  return (
+    <dialog open aria-label={text.title} className="chapter">
+      <div className="chapter-photo" data-station>
+        <canvas ref={canvas} width={SIZE} height={SIZE} aria-label={text.caption} />
+        <Station />
+      </div>
+      <div>
+        <JourneyPatch name="station" size={112} />
+        <h1 className="mt-5">{text.title}</h1>
+        <p className="mt-3 text-xl">{text.text(company.name)}</p>
+        <ul className="chapter-numbers">
+          {numbers.map(([value, what]) => (
+            <li key={what}>
+              <strong className="title">{value}</strong> {what}
+            </li>
+          ))}
+        </ul>
+        <div className="mt-7">
+          <MainButton onClick={onClose}>{text.button}</MainButton>
+        </div>
+      </div>
+    </dialog>
+  );
+}
+
+const wing = (y: number) => (
+  <g key={y}>
+    <path d={`M4 ${String(y)}h30v8H4z`} fill="#24508c" stroke="#dfe8f2" strokeWidth=".5" />
+    <path
+      d={`M10 ${String(y)}v8M16 ${String(y)}v8M22 ${String(y)}v8M28 ${String(y)}v8M4 ${String(y + 4)}h30`}
+      stroke="#dfe8f2"
+      strokeWidth=".3"
+    />
+  </g>
+);
+
+/** One room, two pairs of wings, a door on the left, and the second craft that has just come. */
+function Station() {
+  return (
+    <svg viewBox="-50 -50 100 100" aria-hidden="true" className="chapter-station">
+      <path d="M-49 14a50 13 -18 0198-32" fill="none" stroke="#ffb71b" strokeWidth=".45" />
+      <g transform="translate(-6 1) rotate(-18) scale(.8)">
+        <path d="M18-19v38" stroke="#9aa9bb" strokeWidth="1.600" />
+        <g transform="translate(14 0)">{[-21, -11.5, 3.5, 13].map(wing)}</g>
+        <path d="M-8-6h26c3 0 5 3 5 6s-2 6-5 6H-8z" fill="#f3f0e6" />
+        <path d="M-8 1h31c-.4 3-2.300 5-5 5H-8z" fill="#c8cdd2" />
+        <path d="M-2-6V6M11-6V6" stroke="#9aa5b5" strokeWidth=".6" />
+        <path d="M-2-6h2.400V6H-2z" fill="#d8432f" />
+        <circle cx="6" cy="-.6" r="2.700" fill="#5a7499" />
+        <circle cx="6" cy="-.6" r="2" fill="#ffe27a" />
+        <path d="M-12-3.500h4v7h-4z" fill="#5a6475" />
+        {/* The two lights are green now. */}
+        <circle cx="-9" cy="-5" r="1" fill="#5fe08a" />
+        <circle cx="-14" cy="-5" r="1" fill="#5fe08a" />
+        <path d="M-24-4h12v8h-12z" fill="#ffb71b" />
+        <path d="M-24 1h12v3h-12z" fill="#d18e00" />
+        <path d="M-27-2.500l3 1v3l-3 1z" fill="#5a6475" />
+        <path
+          d="M-21-15h6v11h-6zM-21 4h6v11h-6z"
+          fill="#24508c"
+          stroke="#dfe8f2"
+          strokeWidth=".4"
+        />
+      </g>
+    </svg>
   );
 }
 

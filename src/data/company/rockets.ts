@@ -588,6 +588,8 @@ export interface RocketJobInfo {
   readonly flown: number;
   /** Jobs that have to be done before. */
   readonly after: readonly string[];
+  /** One of these has to be done before, and the player chooses which. */
+  readonly either: readonly string[];
   /** Technologies without which it cannot be done. */
   readonly needs: readonly string[];
   /** Good flights until it is done. */
@@ -599,6 +601,8 @@ export interface RocketJobInfo {
 
 /** The first flight into orbit. After it, own satellites and strangers can ride along. */
 export const FIRST_ORBIT = 'first-orbit';
+/** With it the chapter is over. */
+export const LAST_JOB = 'docking';
 /** A flight that is only for strangers. Its own payload is the frame that holds them. */
 export const SHARED_RIDE = 'shared-ride';
 
@@ -608,7 +612,7 @@ export const ROCKET_JOBS: Readonly<Record<string, RocketJobInfo>> = {
     goal: 'height',
     height: 100,
     payload: 60,
-    pay: 2.5,
+    pay: 4,
     again: 1.2,
     flown: 1,
   }),
@@ -616,7 +620,9 @@ export const ROCKET_JOBS: Readonly<Record<string, RocketJobInfo>> = {
   [FIRST_ORBIT]: job({
     goal: 'low',
     payload: 60,
-    pay: 5,
+    pay: 7,
+    // The beacon. The radio pays for it, so there is money while the first large rocket is built.
+    gear: { price: 0.2, days: 10 },
     after: ['weather-balloon'],
     needs: ['rocket-engine', 'rocket-stages'],
   }),
@@ -676,7 +682,7 @@ export const ROCKET_JOBS: Readonly<Record<string, RocketJobInfo>> = {
     gear: { price: 3.6, days: 25 },
     phase: 'meet',
     meeting: 'telescope',
-    after: ['lost-satellite'],
+    either: ['lost-satellite', 'sweeping'],
     needs: ['rocket-engine', 'rocket-stages', 'precise-burns'],
   }),
   'far-watcher': job({
@@ -692,17 +698,18 @@ export const ROCKET_JOBS: Readonly<Record<string, RocketJobInfo>> = {
   station: job({
     goal: 'station',
     payload: 3000,
-    pay: 22,
+    pay: 14,
     gear: { price: 6, days: 50 },
     phase: 'meet',
     meeting: 'station',
-    after: ['the-eye'],
+    // Whoever has met another craft once can do it with a station, too.
+    either: ['lost-satellite', 'sweeping'],
     needs: ['rocket-engine', 'rocket-stages', 'precise-burns', 'radiators'],
   }),
   docking: job({
     goal: 'station',
     payload: 400,
-    pay: 30,
+    pay: 12,
     gear: { price: 3.8, days: 30 },
     phase: 'meet',
     meeting: 'dock',
@@ -720,6 +727,7 @@ function job(
     gear: null,
     flown: 0,
     after: [],
+    either: [],
     needs: [],
     flights: 1,
     ...info,
@@ -728,7 +736,7 @@ function job(
 /** Share of its first pay that a client brings when the building begins, if there is gear to build. */
 export const ROCKET_ADVANCE = 0.3;
 /** What a job that somebody else asks for again is still worth, and the least of that. */
-export const ROCKET_AGAIN = { each: 0.85, least: 0.5 } as const;
+export const ROCKET_AGAIN = { each: 0.85, least: 0.7 } as const;
 /** Share of the pay for a flight that did its job only in part. */
 export const ROCKET_PARTIAL = 0.5;
 /** kg of instruments in a test flight without a client. */
@@ -755,7 +763,12 @@ export const ROCKET_WORK = {
  * the whole thing.
  */
 export const ROCKET_CHECK: Readonly<Record<0 | 1 | 2 | 3, number>> = { 0: 0, 1: 0, 2: 0.4, 3: 0.8 };
-/** Share of price and days of a capsule or a tug that is built once more after a loss. */
-export const GEAR_AGAIN = 0.6;
+/**
+ * After a loss everybody looks twice. This share of all hidden faults stays in the next rocket for
+ * the same job, and less after two or three losses in a row. So nobody is stuck at a hard job.
+ */
+export const AFTER_LOSS = { stays: 0.6, most: 3 } as const;
+/** Share of price and days of a capsule or a tug that is built once more, after a loss or for the next client. */
+export const GEAR_AGAIN = 0.4;
 /** km. A satellite that wants to fly higher needs the rented rocket. */
 export const HIGHEST_OWN_SATELLITE = 700;

@@ -54,6 +54,8 @@ export type Need =
 
 export interface MomentInfo {
   readonly needs: readonly Need[];
+  /** It belongs to the first success of one of these rocket jobs, and comes in the days after it. */
+  readonly after?: readonly string[];
   /** Who would say something like this, the best one first. */
   readonly bold: readonly Nature[];
   readonly wary: readonly Nature[];
@@ -62,6 +64,52 @@ export interface MomentInfo {
 
 /** The first choice is always the wild one. Over many games both are worth about the same. */
 export const MOMENTS: Readonly<Record<string, MomentInfo>> = {
+  // The great days of chapter 2. Nobody loses anything on them.
+  'nose-cone': {
+    needs: [],
+    after: ['weather-balloon'],
+    bold: ['dreamer', 'optimist', 'daredevil'],
+    wary: ['perfectionist', 'worrier', 'grumbler', 'miser'],
+    choices: [{ ends: [{ fame: 0.03 }] }, { ends: [{ learns: ['engineering', 0.12] }] }],
+  },
+  beacon: {
+    needs: [],
+    after: ['first-orbit'],
+    bold: ['optimist', 'daredevil', 'dreamer'],
+    wary: ['grumbler', 'perfectionist', 'worrier', 'miser'],
+    choices: [
+      { ends: [{ fame: 0.05, tired: ['all', 0.1] }] },
+      { ends: [{ tired: ['all', -0.3] }] },
+    ],
+  },
+  norman: {
+    needs: [],
+    after: ['there-and-back'],
+    bold: ['miser', 'optimist', 'daredevil'],
+    wary: ['perfectionist', 'worrier', 'dreamer', 'grumbler'],
+    choices: [{ ends: [{ money: 0.3 }] }, { ends: [{ learns: ['assembly', 0.15] }] }],
+  },
+  touch: {
+    needs: [],
+    after: ['lost-satellite', 'sweeping'],
+    bold: ['optimist', 'daredevil', 'miser'],
+    wary: ['perfectionist', 'worrier', 'dreamer', 'grumbler'],
+    choices: [{ ends: [{ fame: 0.04 }] }, { ends: [{ learns: ['engineering', 0.12] }] }],
+  },
+  lamp: {
+    needs: [],
+    after: ['station'],
+    bold: ['dreamer', 'optimist', 'daredevil'],
+    wary: ['miser', 'grumbler', 'worrier', 'perfectionist'],
+    choices: [{ ends: [{ fame: 0.05 }] }, { ends: [{ tired: ['all', -0.25] }] }],
+  },
+  chair: {
+    needs: [],
+    after: ['docking'],
+    bold: ['dreamer', 'optimist', 'daredevil'],
+    wary: ['grumbler', 'worrier', 'miser', 'perfectionist'],
+    choices: [{ ends: [{ fame: 0.05 }] }, { ends: [{ tired: ['all', -0.35] }] }],
+  },
   pink: {
     needs: ['hall-busy'],
     bold: ['optimist', 'daredevil', 'miser'],

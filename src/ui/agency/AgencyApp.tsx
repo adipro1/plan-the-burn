@@ -3,18 +3,17 @@ import { HEADLAND } from '../../data/company/buildings.ts';
 import { HOME } from '../../data/land.ts';
 import {
   areasOf,
+  besideStep,
   DUE_SOON,
   lessonOf,
   nextStep,
-  rocketsDone,
-  satelliteBeside,
   type Step,
 } from '../../game/company/guide.ts';
 import { hangarOf } from '../../game/company/rocket/hangar.ts';
+import { chapterFlown, greatFlight } from '../../game/company/way.ts';
 import { chapterTwoText } from '../../text/chapter-two.ts';
 import { restOf } from '../../game/company/contracts.ts';
 import { fixedCosts, moneyLasts, rescueOptions } from '../../game/company/money.ts';
-import { firstInSpace } from '../../game/company/rocket/agency.ts';
 import { landForSale, ownPlots, placeBuilding } from '../../game/company/land.ts';
 import { waitNow } from '../../game/company/skips.ts';
 import type { BuildingKind, Company } from '../../game/company/state.ts';
@@ -85,7 +84,7 @@ import { MomentScene, MomentTold } from '../crew/MomentScene.tsx';
 import { useSound } from '../audio/useSound.ts';
 import { answerClicks, play } from './effects.ts';
 import { Face } from './Face.tsx';
-import { Dream, Savings } from './Headland.tsx';
+import { Savings, WorksSavings } from './Headland.tsx';
 import { Icon } from './Icon.tsx';
 import { NextChapter } from './NextChapter.tsx';
 import { StandChoice, standsBeforeChoice } from './StandChoice.tsx';
@@ -448,7 +447,10 @@ function Land({
       ) : launchDay !== null && after === null ? (
         <LaunchCard craft={launchDay} onWatch={() => watch(stage)} onSkip={() => tell(stage)} />
       ) : (
-        screen === null && !busy && <Next company={company} stage={stage} />
+        // The end of a chapter comes after the fireworks, and nobody speaks of work until then.
+        screen === null &&
+        !busy &&
+        !(party && chapterEnds(state)) && <Next company={company} stage={stage} />
       )}
       {!busy &&
         !company.rescue &&
@@ -459,6 +461,9 @@ function Land({
     </>
   );
 }
+
+const chapterEnds = (state: ReturnType<typeof useAgency.getState>): boolean =>
+  alertOf(state)?.kind === 'milestone-reached';
 
 /** The fireworks have the land for themselves for so long, ms. */
 const PARTY_TIME = 8000;
@@ -472,7 +477,7 @@ function useParty(): boolean {
       useAgency.subscribe(({ result, own, company }, before) => {
         if (before.result && !result && before.result.outcome === 'success') setParty(true);
         const flown = own === null && before.own?.step === 'result' ? before.own.report : null;
-        if (flown && company && firstInSpace(company, flown)) setParty(true);
+        if (flown && company && greatFlight(company, flown)) setParty(true);
       }),
     [],
   );
@@ -698,7 +703,7 @@ function Next({ company, stage }: { company: Company; stage: LandStage }) {
   // A finished rocket is work for everybody as soon as the player says so.
   const idle = useAgency((s) => s.idle) && !['fire', 'roll-out', 'launch'].includes(step.kind);
   const choosing = standsBeforeChoice(step, company);
-  const beside = satelliteBeside(company, step);
+  const beside = besideStep(company, step);
   const lastRocket = hangarOf(company).reports.at(-1)?.day ?? -Infinity;
   const lasts = moneyLasts(company);
   if (placing) return <Placing kind={placing} />;
@@ -748,8 +753,8 @@ function Next({ company, stage }: { company: Company; stage: LandStage }) {
       )}
       <Savings />
       {beside && <Beside step={beside} />}
-      <Dream />
-      {rocketsDone(company) && lastRocket > company.day - 40 && (
+      <WorksSavings />
+      {chapterFlown(company) && lastRocket > company.day - 40 && (
         <p className="mt-3 text-muted">{chapterTwoText.done}</p>
       )}
       {idle && <p className="mt-3 text-danger">{shortText.idle(million(fixedCosts(company)))}</p>}

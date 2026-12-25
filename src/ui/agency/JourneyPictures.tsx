@@ -3,8 +3,11 @@ import type { ChapterGoal, ChapterInfo } from '../../data/company/chapters.ts';
 import type { Unlock } from '../../game/company/journey.ts';
 import type { Treat } from '../../text/journey.ts';
 
+/** Jobs for the own rocket that are no goal. */
+type JobPicture = 'song' | 'poles' | 'rescue' | 'sweeping' | 'telescope' | 'far';
+
 /** Everything on the way to Europa that has a patch of its own. */
-export type PictureName = ChapterInfo['key'] | ChapterGoal | Treat | Unlock;
+export type PictureName = JobPicture | ChapterInfo['key'] | ChapterGoal | Treat | Unlock;
 
 interface Picture {
   readonly cloth: string;
@@ -66,6 +69,142 @@ const earth = (
 );
 
 const PICTURES: Readonly<Record<PictureName, Picture>> = {
+  // The jobs of chapter 2.
+  song: {
+    cloth: '#2a6f8e',
+    art: (
+      <>
+        {earth}
+        {craft('translate(44 42) rotate(-12) scale(.95)')}
+        <g fill={GOLD} stroke={GOLD} strokeWidth="2.600" strokeLinecap="round">
+          <path d="M70 34V20l10-3v13" fill="none" />
+          <circle cx="67.500" cy="34.500" r="2.600" />
+          <circle cx="77.500" cy="30.500" r="2.600" />
+          <path d="M22 24V14" fill="none" />
+          <circle cx="19.500" cy="24.500" r="2.600" />
+        </g>
+      </>
+    ),
+  },
+  poles: {
+    cloth: '#23407a',
+    art: (
+      <>
+        {stars([20, 30, 1.6], [80, 24, 1.3], [82, 74, 1.4])}
+        <circle cx="50" cy="52" r="26" fill="#2f86c9" />
+        <path
+          d="M34 32a26 26 0 0132 0q-6 7-16 5t-16-5zM36 74q14-8 28 0a26 26 0 01-28 0z"
+          fill="#fff"
+        />
+        <path d="M34 48c6-6 14-4 17 1s8 3 6 8-9 6-14 5-12-9-9-14z" fill="#4fae6a" />
+        <ellipse
+          cx="50"
+          cy="52"
+          rx="11"
+          ry="38"
+          fill="none"
+          stroke={GOLD}
+          strokeWidth="2.200"
+          strokeDasharray="60 14 90"
+        />
+        {craft('translate(60 34) rotate(68) scale(.5)', GOLD)}
+      </>
+    ),
+  },
+  rescue: {
+    cloth: '#1f5f6e',
+    art: (
+      <>
+        {earth}
+        {/* It sinks towards the air, and somebody has got hold of it. */}
+        {craft('translate(35 53) rotate(24) scale(.85)', '#b7c0cb')}
+        <path d="M48 45l9-7" stroke={PALE} strokeWidth="4" strokeLinecap="round" />
+        <path
+          d="M52 36l-6 8M58 44l-9 3"
+          stroke={PALE}
+          strokeWidth="3"
+          strokeLinecap="round"
+          fill="none"
+        />
+        <g transform="translate(69 29) rotate(-38)">
+          <path d="M-12-8h22V8h-22z" fill={GOLD} />
+          <path d="M-12 1h22v7h-22z" fill="#d18e00" />
+          <path d="M10-5l6-3V8l-6-3z" fill="#5a6475" />
+        </g>
+        <path
+          d="M24 34V22M19 27l5-6 5 6"
+          stroke={GOLD}
+          strokeWidth="3.500"
+          fill="none"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </>
+    ),
+  },
+  sweeping: {
+    cloth: '#4a3568',
+    art: (
+      <>
+        {stars([26, 20, 1.4], [82, 56, 1.3])}
+        {earth}
+        {/* An old rocket stage goes into the net. */}
+        <g transform="translate(62 38) rotate(32)">
+          <path d="M-9-17H9v30H-9z" fill="#b7c0cb" />
+          <path d="M2-17h7v30H2z" fill="#8b96a5" />
+          <path d="M-9-8H9v4H-9z" fill={RED} />
+          <path d="M-5 13H5l4 8H-9z" fill="#4a5466" />
+        </g>
+        <path
+          d="M36 24c-6 16 4 40 26 46M36 24c16-14 44-8 50 14M46 18c-4 20 6 40 30 44M60 14c0 16 6 30 24 36M34 40c14-10 36-14 50-6M42 56c10-12 26-18 42-14"
+          fill="none"
+          stroke={GOLD}
+          strokeWidth="1.800"
+        />
+        <path d="M36 40L20 50" stroke={PALE} strokeWidth="2.200" />
+        <path d="M10 46h12v10H10z" fill={PALE} />
+      </>
+    ),
+  },
+  telescope: {
+    cloth: '#16254f',
+    art: (
+      <>
+        {stars([74, 18, 2.6], [86, 34, 1.5], [60, 12, 1.3], [22, 26, 1.2])}
+        {earth}
+        <g transform="translate(48 46) rotate(-34)">
+          <path d="M-24-9h14V9h-14zM-8-10H8v20H-8zM10-11h18v22H10z" fill={PALE} />
+          <path d="M-24 2h14v7h-14zM-8 2H8v8H-8zM10 2h18v9H10z" fill="#c2cad6" />
+          <path d="M28-11l7-6v3l-7 25z" fill="#5a6475" />
+          <path d="M-10-7h2V7h-2zM8-7h2V7H8z" fill={GOLD} />
+          <path
+            d="M-6-26H6v14H-6zM-6 12H6v14H-6z"
+            fill="#24508c"
+            stroke={PALE}
+            strokeWidth="1.500"
+          />
+        </g>
+      </>
+    ),
+  },
+  far: {
+    cloth: '#262a55',
+    art: (
+      <>
+        {stars([20, 68, 1.4], [84, 72, 1.6], [16, 24, 1.2])}
+        <circle cx="36" cy="60" r="12" fill="#2f86c9" />
+        <path d="M29 56c4-5 9-3 11 0s3 5 0 7-10 1-11-7z" fill="#4fae6a" />
+        <path
+          d="M36 46c18-14 34-18 42-10 6 8-12 38-42 40"
+          fill="none"
+          stroke={GOLD}
+          strokeWidth="2.200"
+          strokeDasharray="5 4"
+        />
+        {craft('translate(76 32) rotate(20) scale(.68)')}
+      </>
+    ),
+  },
   // The goals of chapter 2.
   'launch-pad': {
     cloth: '#2a7f98',

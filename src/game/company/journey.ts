@@ -6,6 +6,7 @@ import { type Area, areasOf, MILESTONE } from './guide.ts';
 import { landForSale, winsOf } from './land.ts';
 import { missionOfReport } from './records.ts';
 import { knows } from './research.ts';
+import { flightStep, waitsFor } from './way.ts';
 import type { Company, FlightReport, Notice } from './state.ts';
 
 /** The chapter that can be played now. After the last one that is built, it stays that one. */
@@ -23,6 +24,14 @@ export const nextGoal = ({ steps }: ChapterState): GoalState | null =>
 /** How much of a chapter is done, from 0 to 1. Every goal counts the same. */
 export const shareOf = ({ steps }: ChapterState): number =>
   steps.reduce((sum, { have, needed }) => sum + have / needed, 0) / Math.max(1, steps.length);
+
+/** Where the next step to orbit or to the station happens: the lab, the builders, the jobs or the hall. */
+function placeOnWay(company: Company): Area {
+  const waits = waitsFor(company);
+  if (waits === 'research') return areasOf(company).includes('research') ? 'research' : 'build';
+  if (waits === 'build') return 'build';
+  return flightStep(company)?.kind === 'choose' ? 'jobs' : 'rocket';
+}
 
 /** The screen on which the player gets on with a goal. */
 export function placeOfGoal(company: Company, goal: ChapterGoal): Area {
@@ -45,7 +54,8 @@ export function placeOfGoal(company: Company, goal: ChapterGoal): Area {
     case 'edge-of-space':
     case 'own-orbit':
     case 'station':
-      return areas.includes('rocket') ? 'rocket' : 'build';
+      if (!areas.includes('rocket')) return 'build';
+      return goal === 'edge-of-space' ? 'rocket' : placeOnWay(company);
   }
 }
 

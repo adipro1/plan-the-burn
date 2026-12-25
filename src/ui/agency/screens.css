@@ -151,11 +151,14 @@
 .idea[data-state='open'] .idea-window img {
   opacity: 0.85;
 }
-.idea-window .idea-engine {
-  inset: 16px;
+.idea-window .idea-drawing {
+  inset: 14px;
+  width: auto;
+  height: auto;
   rotate: none;
-  fill: var(--mist);
-  opacity: 0.6;
+}
+.idea-drawing path {
+  stroke-linejoin: round;
 }
 .idea-known {
   position: absolute;

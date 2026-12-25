@@ -196,7 +196,9 @@ describe('the list of jobs for own rockets', () => {
     );
     const eye = agency({ 'there-and-back': 1, 'lost-satellite': 1, 'the-eye': 2 });
     expect(rocketJobs(eye)).toContain('the-eye');
-    expect(rocketJobs(eye)).not.toContain('station');
+    // One meeting in space is enough for the station. The telescope is beside the way.
+    expect(rocketJobs(eye)).toContain('station');
+    expect(rocketJobs(agency({ 'there-and-back': 1 }))).not.toContain('station');
     const ready = agency({ 'there-and-back': 1, 'lost-satellite': 1, 'the-eye': 3 });
     expect(rocketJobs(ready)).toContain('station');
     expect(rocketJobs(ready)).not.toContain('the-eye');
@@ -214,7 +216,7 @@ describe('the list of jobs for own rockets', () => {
     expect(payAfter(0)).toBe(13);
     expect(payAfter(1)).toBe(7);
     expect(payAfter(2)).toBeLessThan(7);
-    expect(payAfter(30)).toBe(3.5);
+    expect(payAfter(30)).toBe(4.9);
   });
 });
 
@@ -473,7 +475,7 @@ describe('saves of chapter 2', () => {
     const { work } = TECHNOLOGIES['rocket-engine']!;
     expect(read.research[0]).toMatchObject({ needed: work, done: work / 2 });
     const flew = must(read, launchRocket());
-    expect(last(flew)).toMatchObject({ success: true, pay: 2.5 });
+    expect(last(flew)).toMatchObject({ success: true, pay: ROCKET_JOBS['weather-balloon']!.pay });
     expect(rocketJobBoard(flew).map(({ key }) => key)).toContain('first-orbit');
   });
 

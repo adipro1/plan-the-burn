@@ -35,6 +35,7 @@ export const SCREENS: Partial<Record<Step['kind'], Area>> = {
   design: 'craft',
   finish: 'craft',
   pad: 'build',
+  choose: 'jobs',
   rocket: 'rocket',
 };
 
