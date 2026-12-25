@@ -73,11 +73,12 @@ export function aim(stage: Stage, key: MoonBeat, share: number): void {
       return put(camera, 42, share > 0.12 && share < 0.82 ? 0.0009 : 0, film);
     case 'orbit':
       by(mix(-5.2, -4.4, s), mix(4.4, 3.8, s), mix(5.2, 5.8, s));
-      at(1.5, -0.9, -0.6);
+      // It stays above the card with the first question.
+      at(1.5, mix(-0.9, -1.9, s), -0.6);
       return put(camera, 46);
     case 'low':
       by(mix(-5.6, -5, s), mix(2.5, 2.2, s), mix(4.6, 4.2, s));
-      at(1.8, -0.4, -0.5);
+      at(1.8, mix(-0.7, -1.5, s), -0.5);
       return put(camera, 46);
     case 'round':
       by(mix(-5, -7, s), 1.8, mix(4, 5, s));

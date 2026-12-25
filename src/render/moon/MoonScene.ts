@@ -510,8 +510,8 @@ export class MoonScene implements Room {
       moonTurn.setFromMatrix4(TURN.multiply(SPIN.makeRotationZ(-angle)));
       // Behind the Moon there is no Earth, until it rises ahead over the edge.
       const dip = Math.acos(1737.4 / (1737.4 + high));
-      const rises = key === 'behind' ? -dip - 0.075 + 0.17 * Math.max(0, share - 0.42) : -dip + 0.3;
-      const side = key === 'behind' ? -0.2 : 1.9;
+      const rises = key === 'behind' ? -dip - 0.03 + 0.17 * Math.max(0, share - 0.42) : -dip + 0.3;
+      const side = key === 'behind' ? -0.72 : 1.9;
       toEarth
         .set(Math.cos(rises) * Math.cos(side), Math.sin(rises), Math.cos(rises) * Math.sin(side))
         .multiplyScalar(386000);
