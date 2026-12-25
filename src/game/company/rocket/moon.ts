@@ -164,6 +164,8 @@ export interface MoonFlight {
   readonly end: MoonEnd | null;
   /** Which of the spots lies below. */
   readonly spot: number;
+  /** It has flown past the place that the plan was made for. */
+  readonly far: boolean;
 }
 
 /** A sign is right so often. */
@@ -523,7 +525,7 @@ const upperReaches = (): boolean => (reaches ??= inOrbit(flyUp()));
 export function flyMoon(plan: MoonPlan, choices: readonly MoonChoice[]): MoonFlight {
   const run = new Run(plan, choices).play();
   const { flight, parts, next, end, site, spot } = run;
-  return { plan, site, path: flight.path, parts, next, end, spot };
+  return { plan, site, path: flight.path, parts, next, end, spot, far: !run.back && run.miss() > NEAR };
 }
 /** The next call the player has to make, or null when there is none any more. */
 export const moonChoices = (plan: MoonPlan, soFar: readonly MoonChoice[] = []) =>

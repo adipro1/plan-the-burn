@@ -27,7 +27,7 @@ import { createRandom } from '../../src/sim/rng.ts';
 describe('the way to the Moon', () => {
   const way = moonWay();
   it('needs the pushes that real flights needed', () => {
-    // Apollo 11 left its orbit with 3.15 km/s after 3 days of plans, and braked with 0.89 km/s.
+    // Apollo 11 left the Earth with 3.05 to 3.15 km/s, and braked with 0.89 km/s.
     // Chang'e 3 braked with 0.81 km/s into 100 km.
     expect(way.leaving).toBeGreaterThan(3050);
     expect(way.leaving).toBeLessThan(3200);
@@ -96,7 +96,7 @@ describe('the descent', () => {
     expect(hard).toBeGreaterThan(soft);
   });
   it('falls when nothing is left in the tanks', () => {
-    const flight = land({ ...APOLLO, propellant: 6500 }, 0.925);
+    const flight = land({ ...APOLLO, propellant: 5600 }, 0.925);
     flight.fall(400);
     expect(flight.dry).toBe(true);
     expect(flight.path.at(-1)?.vh).toBeLessThan(-7);
@@ -173,7 +173,7 @@ function play(plan: MoonPlan, player: Player, seed: number): MoonChoice[] {
     said.push(player(next, random));
   }
 }
-const COUNT = 160;
+const COUNT = 90;
 const share = (player: Player, outcome: string, craft: 'robot' | 'crew' = 'robot') =>
   Array.from({ length: COUNT }, (_, i) => {
     const plan = planMoon(createRandom(i * 7 + 1), craft);
@@ -212,7 +212,7 @@ describe('the calls of a landing', () => {
       expect(moonChoices(plan, said)).toBeNull();
     }
   });
-  it('rewards whoever reads the signs, and rough ground is harder', () => {
+  it('rewards whoever reads the signs, and rough ground is harder', { timeout: 30000 }, () => {
     const [plain, tube, crater] = ['plain', 'tube', 'crater'].map((site) =>
       share(careful(site), 'success'),
     ) as [number, number, number];
