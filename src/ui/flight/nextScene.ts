@@ -70,6 +70,8 @@ export const letGoOfMeeting = (): void => {
 /** Begins with it. Whatever goes wrong here is tried again when it is needed. */
 export function makeNext(stage: LandStage, { phase }: RocketReport): void {
   if (!phase || phase.end) return;
+  const page = phase.kind === 'home' ? import('./OwnHome.tsx') : import('./OwnMeet.tsx');
+  page.catch(() => undefined);
   const next = phase.kind === 'home' ? homeScene(stage) : meetRoom(stage, phase);
   next.catch(() => undefined);
 }

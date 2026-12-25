@@ -267,6 +267,26 @@ export const meetText = {
 
 const height = (km: number | null) => `${String(Math.round((km ?? 0) / 10) * 10)} km`;
 
+/** The same in a few words, over the card. The telescope takes three flights. */
+export function endTitle(kind: MeetKind, leg: number, { outcome, cause }: MeetEnd): string {
+  if (outcome === 'lost') return 'So near, and then not';
+  const whole = outcome === 'success';
+  switch (kind) {
+    case 'rescue':
+      return whole ? 'Awake again' : 'Awake, for a while';
+    case 'junk':
+      return whole ? 'Swept clean' : 'Lower, at least';
+    case 'station':
+      return whole ? 'Your station is up' : 'Up, on one wing';
+    case 'dock':
+      return whole ? 'Docked' : 'Docked, just about';
+    case 'telescope':
+      if (cause === 'half-open') return 'Half open';
+      if (leg === 3) return whole ? 'The eye is open' : 'The eye squints';
+      return whole ? `Piece ${String(leg)} of 3 is up` : 'Up, but crooked';
+  }
+}
+
 /** One sentence about how it ended, for the card and the news. */
 export function endText(kind: MeetKind, end: MeetEnd): string {
   const { outcome, cause } = end;

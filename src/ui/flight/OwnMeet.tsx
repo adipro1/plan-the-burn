@@ -166,6 +166,8 @@ export function Meeting({
     const next = flyMeet(plan, said.current);
     setFlight(next);
     room.fly(next);
+    // The next part has words of its own.
+    setSection('');
   };
 
   useEscape(() => {

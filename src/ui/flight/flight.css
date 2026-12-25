@@ -928,6 +928,12 @@
 .own-rows dd[data-less] {
   color: var(--color-danger);
 }
+.own-down {
+  margin-top: 14px;
+  padding: 12px 16px;
+  border-radius: 10px;
+  background: rgb(5 12 24 / 0.45);
+}
 .own-learned {
   margin-top: 6px;
   font-weight: 650;
@@ -1088,5 +1094,39 @@
   .firing-chance:last-child i::after,
   .own-height em {
     animation: none;
+  }
+}
+
+/* In a low window the card of an own flight keeps everything, only closer together. */
+@media (max-height: 640px) {
+  .own-result {
+    top: calc(50% + 24px);
+    max-height: calc(100dvh / var(--big) - 72px);
+    padding: 14px 22px 16px;
+  }
+  .own-result .mission-patch {
+    width: 44px;
+    height: 44px;
+  }
+  .own-result .own-height,
+  .own-result .outcome-money,
+  .own-result .own-down {
+    margin-top: 10px;
+    padding-block: 8px;
+  }
+  .own-result .own-orbit svg {
+    width: 62px;
+  }
+  .own-result .own-orbit strong {
+    font-size: 30px;
+  }
+  .own-result .outcome-money strong {
+    font-size: 32px;
+  }
+  .own-result .own-free {
+    margin-top: 8px;
+  }
+  .own-result .outcome-buttons {
+    margin-top: 12px;
   }
 }
