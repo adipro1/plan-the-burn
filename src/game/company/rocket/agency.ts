@@ -21,7 +21,7 @@ import {
 } from '../../../data/company/rockets.ts';
 import type { RocketGoalKey, RocketJobInfo } from '../../../data/company/rockets.ts';
 import { ROCKET_FAULTS } from '../../../data/company/rockets.ts';
-import { CREW_JOBS } from '../../../data/company/capsules.ts';
+import { CREW_JOBS, DUMMY_FOR, REFIT } from '../../../data/company/capsules.ts';
 import { SEATS } from '../../../data/company/seats.ts';
 import { findMission } from '../../../data/company/missions.ts';
 import type { RocketFlight } from '../../../sim/rocketAscent.ts';
@@ -51,7 +51,7 @@ import type { BuiltRocket, Hangar, RocketPhase, RocketReport } from './hangar.ts
 import { answeredBack, comingBack, endOfBack, fitted, placeHandlers, stageFor } from './again.ts';
 import { daysAgain, priceAgain, riskOf } from './again.ts';
 import type { StageUse } from './again.ts';
-import { capsuleFor, capsuleMass } from './capsule.ts';
+import { capsuleFor, capsuleMass, capsuleOf } from './capsule.ts';
 import { bookCrew, crewChoices, endCrew, liftOf, planOfCompany } from './crewFlight.ts';
 import type { CrewChoice } from './crewFlight.ts';
 import { endHome, homeChoices, planHome } from './home.ts';
@@ -527,6 +527,39 @@ export const canFillSeats = (company: Company, seats = seatsToFill(company)): bo
   seats === 0 ||
   (flightsStopped(company) === null &&
     (company.astronauts?.crew.filter(isReady).length ?? 0) >= seats);
+
+/** Whether the capsule on the finished rocket can still be changed. */
+const isOpen = (rocket: BuiltRocket | null): rocket is BuiltRocket =>
+  rocket?.capsule !== undefined && (rocket.stage === 'ready' || rocket.stage === 'pad');
+/** The capsule of the finished rocket becomes the one on the drawing board, if the rocket can lift it. */
+export const refitCapsule = (): Change => (company) => {
+  const { rocket } = open(company);
+  if (!isOpen(rocket)) return 'rocket-not-ready';
+  const capsule = capsuleFor(company, rocket.job);
+  if (!capsule || JSON.stringify(capsule) === JSON.stringify(rocket.capsule)) return null;
+  if (company.money < REFIT) return 'not-enough-money';
+  const payload = capsuleMass(capsule);
+  if (!flightOf(rocket.plan, payload, rocket.goal).flight.delivered)
+    return 'rocket-carries-too-little';
+  book(company, 'rockets', -REFIT);
+  Object.assign(rocket, { capsule, payload, cost: cents(rocket.cost + REFIT) });
+  return null;
+};
+/** The flight without people that the finished rocket could make first, or null. */
+export function dummyInstead(company: Company): string | null {
+  const { rocket } = hangarOf(company);
+  if (!isOpen(rocket) || !rocket.capsule) return null;
+  const job = DUMMY_FOR[rocket.job ?? ''];
+  return job !== undefined && !capsuleOf(company).dummy.includes(rocket.capsule.seats) ? job : null;
+}
+/** The dummy takes the seat. Whoever wanted to go waits for the next rocket. */
+export const sendDummy = (): Change => (company) => {
+  const { rocket } = open(company);
+  const job = dummyInstead(company);
+  if (!rocket || !job) return 'rocket-not-ready';
+  rocket.job = job;
+  return null;
+};
 
 /** These people fly. The player has chosen them, and has heard every warning. */
 export const boardCrew =

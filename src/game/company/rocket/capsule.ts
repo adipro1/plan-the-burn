@@ -306,8 +306,8 @@ export function wantsEscapeTest(company: Company, job: string | null = null): bo
 export function escapeClosed(company: Company): string | null {
   if (!capsuleOf(company).design.escape) return 'no-escape-rocket';
   if (levelOf(company, 'pad') === 0) return 'rocket-no-pad';
-  const stage = company.hangar?.rocket?.stage;
-  if (stage === 'pad' || stage === 'rolling') return 'pad-not-free';
+  // One that stands there is brought to the side for the afternoon.
+  if (company.hangar?.rocket?.stage === 'rolling') return 'pad-not-free';
   return company.money < ESCAPE_TEST.cost ? 'not-enough-money' : null;
 }
 /** Fires the escape rocket on the pad. The dice are thrown here, and the film shows what they said. */

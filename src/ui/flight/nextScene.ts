@@ -10,6 +10,7 @@ import { liveryOf } from '../../render/rocket/livery.ts';
 import { useAgency } from '../../state/agencyStore.ts';
 import { comebackText } from '../../text/comeback.ts';
 import { homeText } from '../../text/home.ts';
+import { crewScene } from './crewScene.ts';
 
 /**
  * What comes after the climb is made while the film of the climb runs, so that nobody waits between
@@ -112,13 +113,21 @@ export const letGoOfMoon = (): void => {
 };
 
 /** Begins with it. Whatever goes wrong here is tried again when it is needed. */
-export function makeNext(stage: LandStage, { phase, back }: RocketReport): void {
+export function makeNext(
+  stage: LandStage,
+  { phase, back, capsule, crew = [] }: RocketReport,
+): void {
   const all: Promise<unknown>[] = [];
   if (back?.end === null) all.push(import('./OwnComeback.tsx'), comebackScene(stage));
-  if (phase?.end === null) all.push(...partsOf(stage, phase));
+  if (phase?.end === null && phase.kind !== 'crew') all.push(...partsOf(stage, phase));
+  // It was there in the morning already. After loading the page again it comes now.
+  if (phase?.kind === 'crew' && capsule) all.push(crewScene(stage, capsule, crew));
   for (const one of all) one.catch(() => undefined);
 }
-function partsOf(stage: LandStage, phase: RocketPhase): readonly Promise<unknown>[] {
+function partsOf(
+  stage: LandStage,
+  phase: Exclude<RocketPhase, { readonly kind: 'crew' }>,
+): readonly Promise<unknown>[] {
   switch (phase.kind) {
     case 'home':
       return [import('./OwnHome.tsx'), homeScene(stage)];

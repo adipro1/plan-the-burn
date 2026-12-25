@@ -15,6 +15,7 @@ import type { BuiltRocket, RocketReport } from '../../game/company/rocket/hangar
 import { type Place, flightNow, ownNow, snapshots, useLand } from '../../state/landStore.ts';
 import { ChipClock, FrameMeter, Governor, STEPS } from './FrameMeter.ts';
 import { type Fate, QUIET } from './fate.ts';
+import type { CapsuleDesign } from '../../game/company/rocket/capsule.ts';
 import type { RocketPlan } from '../../game/company/rocket/design.ts';
 import type { HallShown } from './HallCraft.ts';
 import { Labels } from './Labels.ts';
@@ -83,6 +84,8 @@ const lowest = (far: number) => {
 const CHOOSING = { level: 0.72, turn: 0.1, fov: 32 } as const;
 /** Own rockets go to their pad early in the morning. */
 const ROAD_HOUR = 7.6;
+/** Whoever flies got up before the Sun, and it is not much later now. */
+const MORNING_HOUR = 7.15;
 /** How long the camera stays with a building that has just been finished, s. */
 const ADMIRE = 4.2;
 
@@ -636,20 +639,26 @@ export class LandStage {
 
   /** Goes to the pad and shows the flight that this report tells about. */
   async playOwn(report: RocketReport, livery: Livery): Promise<void> {
-    if (this.#playing || useLand.getState().mode !== 'land') return;
+    // The morning of whoever flies was a film of its own, and its last picture still stands.
+    const comes = this.#guest !== null;
+    if (this.#playing || (!comes && useLand.getState().mode !== 'land')) return;
     useLand.setState({ dark: true });
     const [own] = await Promise.all([
       this.#loadOwn(),
       new Promise((resolve) => setTimeout(resolve, FADE * 1000)),
     ]);
     if (this.#ended) return;
+    if (comes) {
+      this.#dismiss();
+      useLand.setState({ mode: 'land' });
+    }
     if (!own) {
       // Nobody has to miss the result because a file did not arrive.
       useLand.setState({ dark: false, mode: 'done' });
       return;
     }
     // Whoever launches in the evening of a party still flies at the chosen hour.
-    this.#hour = useLand.getState().hour;
+    this.#hour = report.capsule ? MORNING_HOUR : useLand.getState().hour;
     this.#world.setHour(this.#hour);
     // The film asks at once where the Sun stands, to find the first morning.
     sunAt(this.#hour, outdoor.trueSun.value);
@@ -674,7 +683,7 @@ export class LandStage {
   /** The way of an own rocket to its pad is what is shown. */
   #onRoad = false;
   /** Shows how the player's rocket is brought to its pad and raised there. */
-  async playRoad(plan: RocketPlan, livery: Livery): Promise<void> {
+  async playRoad(plan: RocketPlan, livery: Livery, capsule?: CapsuleDesign): Promise<void> {
     if (this.#playing || useLand.getState().mode !== 'land') return;
     useLand.setState({ dark: true });
     const [own, { ROAD_LASTS }] = await Promise.all([
@@ -688,9 +697,9 @@ export class LandStage {
       return;
     }
     own.pad.show(this.#padView);
-    own.road.prepare(plan, livery);
+    own.road.prepare(plan, livery, capsule);
     // This is how the land finds it afterwards.
-    this.#ownRocket = { plan, livery, stage: 'pad', share: 1 };
+    this.#ownRocket = { plan, livery, stage: 'pad', share: 1, ...(capsule && { capsule }) };
     this.#playing = this.#onRoad = true;
     this.inWorkshop = this.workshop.on = false;
     this.#unseen = [ROAD_LASTS - 0.5, ROAD_LASTS * 0.75, 4.5, 0.02];

@@ -312,6 +312,10 @@ export function stepText(step: Step): { text: string; about?: string; button: st
       return { text: two.pad.text, about: two.pad.about, button: agencyText.build.place };
     case 'astronauts':
       return three.steps[step.why];
+    case 'escape': {
+      const { text, about, short } = three.steps.escape;
+      return { text, about, button: short };
+    }
     case 'place':
       return three.steps.place;
     case 'rocket':

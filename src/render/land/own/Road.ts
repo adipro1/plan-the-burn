@@ -1,4 +1,5 @@
 import { type PerspectiveCamera, Vector3, type WebGLRenderer } from 'three';
+import type { CapsuleDesign } from '../../../game/company/rocket/capsule.ts';
 import type { RocketPlan } from '../../../game/company/rocket/design.ts';
 import type { Livery } from '../../rocket/looks.ts';
 import type { LaunchView } from '../LaunchView.ts';
@@ -61,11 +62,13 @@ export class Road {
     this.#pad = pad;
   }
 
-  prepare(plan: RocketPlan, livery: Livery): void {
+  prepare(plan: RocketPlan, livery: Livery, capsule?: CapsuleDesign): void {
     const pad = this.#pad;
     pad.filming = false;
     pad.showRocket(null);
     pad.build(plan, livery);
+    pad.wear(capsule ?? null, livery);
+    pad.crewTop?.set(-1, 0, 0);
     pad.filming = true;
     this.#world.scene.add(this.#people.group);
     this.#view = -1;

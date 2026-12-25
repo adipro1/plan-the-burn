@@ -27,6 +27,7 @@ const problems: Readonly<Record<string, string>> = {
   'hall-too-small': 'It is too heavy for the crane in the hall.',
   'no-pad': 'It has no pad to fly from yet.',
   'pad-too-small': 'It is too heavy for the pad.',
+  'needs-bridge': 'People need a bridge to their hatch. That is the second level of the pad.',
   'tips-over': 'Without fins it tips over after a few seconds.',
   'too-fast-in-thick-air': 'It gets so fast that the air tears it apart.',
   'burns-against-its-weight': 'It burns most of its fuel just to stay up.',
@@ -201,6 +202,13 @@ export const rocketText = {
     'first-orbit': { name: 'A song from orbit', about: () => 'A beacon that sings up there' },
     groceries: { name: 'Groceries for up there', about: () => 'Food for your station' },
     'moon-robot': { name: 'A robot on the Moon', about: () => 'A lander with everything on it' },
+    'dummy-first': {
+      name: 'Norman goes first',
+      about: () => 'The crew capsule, with a doll in it',
+    },
+    'first-human': { name: 'The first of us', about: () => 'One person, for one day' },
+    'dummy-three': { name: 'Norman and friends', about: () => 'The capsule with three seats' },
+    'week-above': { name: 'A week above', about: () => 'Three people, for seven days' },
     'shared-ride': { name: 'Only strangers', about: () => 'Every seat is for sale' },
     'there-and-back': { name: 'There and back', about: () => 'A capsule that comes home' },
     'polar-weather': {
@@ -226,6 +234,10 @@ export const rocketText = {
     'far-watcher': 'Relay',
     station: 'Station',
     docking: 'Small craft',
+    'dummy-first': 'Crew capsule',
+    'first-human': 'Crew capsule',
+    'dummy-three': 'Large crew capsule',
+    'week-above': 'Large crew capsule',
   } as Readonly<Record<string, string>>,
   where: {
     low: '200 km up',
@@ -365,10 +377,13 @@ export const rocketText = {
   cannot: {
     'hall-too-small': 'Too heavy for the hall',
     'pad-too-small': 'Too heavy for the pad',
+    'needs-bridge': 'The pad has no bridge yet',
     'no-pad': 'No launch pad yet',
     other: 'It cannot fly like this',
     money: 'Not enough money',
   },
+  /** Opens the place where the crew capsule is put together. */
+  capsule: 'Crew capsule',
   build: (price: string) => `Build it for ${price}`,
   days: (days: number) => (days === 1 ? 'Ready in 1 day' : `Ready in ${String(days)} days`),
   short: (price: string, have: string) => `This costs ${price}, and you have ${have}.`,

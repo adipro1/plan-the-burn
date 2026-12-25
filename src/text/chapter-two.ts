@@ -4,6 +4,7 @@ import type { RocketEnd } from '../sim/rocketAscent.ts';
 interface Works {
   readonly orbit: Readonly<Record<string, WorksText>>;
   readonly station: Readonly<Record<string, WorksText>>;
+  readonly people: Readonly<Record<string, WorksText>>;
   readonly button: string;
   readonly keep: (what: string, keep: string) => string;
 }
@@ -138,6 +139,18 @@ export const chapterTwoText = {
         text: 'A pad that can take it',
         about: 'Two Gannets would melt the old one. The gulls have been told.',
         saving: 'Stronger launch pad',
+      },
+    },
+    people: {
+      hall: {
+        text: 'Room for a rocket with seats',
+        about: 'Whoever sits on top wants the largest rocket below. It does not fit in here.',
+        saving: 'The largest hall',
+      },
+      pad: {
+        text: 'Nobody climbs up a rocket',
+        about: 'People need a lift, and a bridge to their hatch. Your pad has a ladder.',
+        saving: 'Pad with lift and bridge',
       },
     },
     button: 'See the building',

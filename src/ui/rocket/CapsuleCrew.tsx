@@ -1,9 +1,15 @@
 import { useState } from 'react';
 import { CREW_JOBS } from '../../data/company/capsules.ts';
 import type { Situation } from '../../data/company/astronauts.ts';
-import { type Astronaut, isReady } from '../../game/company/astronauts/crew.ts';
-import { capsuleOf, riskOf, warningsOf } from '../../game/company/rocket/capsule.ts';
+import { type Astronaut, flightsStopped, isReady } from '../../game/company/astronauts/crew.ts';
+import {
+  type CapsuleDesign,
+  capsuleOf,
+  riskOf,
+  warningsOf,
+} from '../../game/company/rocket/capsule.ts';
 import { speakerOf } from '../../game/company/rocket/crewFlight.ts';
+import { refusalText } from '../../text/agency.ts';
 import { astronautText, astronauts, firstName } from '../../text/astronauts.ts';
 import { crewText, flyers } from '../../text/crewFlight.ts';
 import { Face } from '../agency/Face.tsx';
@@ -32,21 +38,31 @@ const drilledOf = ({ drilled }: Astronaut): string[] =>
 export interface CapsuleCrewProps {
   /** Key of the job, which says how many go and for how long. */
   readonly job: string;
+  /** The capsule on the rocket. Without one it is the one on the drawing board. */
+  readonly design?: CapsuleDesign;
+  /** All seats have somebody, or not any more. */
+  readonly onChosen?: (people: readonly string[] | null) => void;
   /** These go, and the player has heard every warning. */
   readonly onGo: (people: readonly string[]) => void;
   readonly onBack: () => void;
 }
 
 /** Who flies: their faces, why each of them wants to go, and how they really are. */
-export default function CapsuleCrew({ job, onGo, onBack }: CapsuleCrewProps) {
+export default function CapsuleCrew({ job, design, onChosen, onGo, onBack }: CapsuleCrewProps) {
   const company = useCompany();
   const { days, seats } = CREW_JOBS[job] ?? { days: 1, seats: 1 as const };
   const crew = company.astronauts?.crew ?? [];
-  const [chosen, setChosen] = useState<readonly string[]>([]);
+  const [chosen, choose] = useState<readonly string[]>([]);
+  const setChosen = (people: readonly string[]) => {
+    choose(people);
+    onChosen?.(people.length === seats ? people : null);
+  };
+  const stopped = flightsStopped(company);
   const [seen, setSeen] = useState(crew.find(isReady)?.person ?? crew[0]?.person ?? '');
   const [asks, setAsks] = useState(false);
   const flying = crew.filter(({ person }) => chosen.includes(person));
-  const warnings = warningsOf(riskOf(capsuleOf(company), days), flying);
+  const state = capsuleOf(company);
+  const warnings = warningsOf(riskOf(design ? { ...state, design } : state, days), flying);
   const one = crew.find(({ person }) => person === seen);
   const words = flyers[seen];
   const pick = (person: string) => {
@@ -147,10 +163,11 @@ export default function CapsuleCrew({ job, onGo, onBack }: CapsuleCrewProps) {
           </dl>
         </article>
       )}
+      {stopped && <p className="land-sheet crew-stopped">{refusalText(stopped)}</p>}
       <footer className="crew-foot">
         <SideButton onClick={onBack}>{text.back}</SideButton>
         <MainButton
-          disabled={chosen.length !== seats}
+          disabled={chosen.length !== seats || stopped !== null}
           onClick={() => {
             if (warnings.length === 0) return onGo(chosen);
             play('alarm');

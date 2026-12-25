@@ -130,5 +130,12 @@ export const CREW_JOBS: Readonly<Record<string, CrewJob>> = {
   'dummy-three': { days: 7, seats: 3, dummy: true },
   'week-above': { days: 7, seats: 3 },
 };
+/** M for changing the capsule on a rocket that is finished already. The crane has to come. */
+export const REFIT = 0.5;
+/** The same flight with the dummy, for whoever would rather not be the first. */
+export const DUMMY_FOR: Readonly<Record<string, string>> = {
+  'first-human': 'dummy-first',
+  'week-above': 'dummy-three',
+};
 /** Tried from the pad in one afternoon, without a rocket. The first time with each capsule somebody pays, M. */
 export const ESCAPE_TEST = { key: 'escape-test', cost: 1.2, pay: 2 } as const;

@@ -23,6 +23,7 @@ export function useOwn(stage: LandStage | null, company: Company | null, loaded:
           livery: liveryOf(company),
           stage: moving ? 'rolling' : 'pad',
           share: moving ? 1 - left / ROCKET_WORK.roll : 1,
+          ...(rocket.capsule && { capsule: rocket.capsule }),
         } satisfies RocketOnLand)
       : null,
   );
@@ -49,8 +50,9 @@ export function useOwn(stage: LandStage | null, company: Company | null, loaded:
   const arrives = useAgency((s) => s.arrival !== null);
   useEffect(() => {
     const { arrival } = useAgency.getState();
-    const plan = arrival?.hangar?.rocket?.plan;
-    if (loaded && stage && arrives && arrival && plan) void stage.playRoad(plan, liveryOf(arrival));
+    const { plan, capsule } = arrival?.hangar?.rocket ?? {};
+    if (loaded && stage && arrives && arrival && plan)
+      void stage.playRoad(plan, liveryOf(arrival), capsule);
   }, [stage, loaded, arrives]);
   const fires = useAgency((s) => s.firing?.step);
   useEffect(() => {

@@ -58,6 +58,26 @@ export const chapterThreeText = {
       about: 'Nobody flies until we know why.',
       button: 'Go on',
     },
+    more: {
+      text: 'There is a free chair',
+      about: 'The postman has kept the other letters. He knew.',
+      button: 'Read the letters',
+    },
+    escape: {
+      text: 'Pull it off the pad, once',
+      about:
+        'The escape rocket gets people out if everything else goes wrong. Better if somebody has seen it work. The insurance pays.',
+      button: (price: string) => `Try it for ${price}`,
+      short: 'Try it',
+    },
+    /** A finished rocket on its pad that carries people. */
+    people: {
+      about: (price: string) =>
+        `The bridge is out, the lift is up. The crew at the pad costs ${price}.`,
+      button: 'Choose who flies',
+    },
+    dummy: (name: string, price: string) =>
+      `${name} is ready. He always is. The crew at the pad costs ${price}.`,
     place: {
       text: 'Your rockets need a place to land',
       about: 'They have legs now. The sheep would rather not be the landing field.',
@@ -74,10 +94,19 @@ export const chapterThreeText = {
       about:
         'The robot is packed. One flight, one landing, and nobody has done it in a field before.',
     },
-    crew: {
+    dummy: {
       text: 'Before anybody sits in it',
-      about: 'The next flight makes the capsule safe enough for a person.',
+      about: 'You draw a capsule for people, and somebody goes first who does not mind anything.',
     },
+    human: {
+      text: 'It is time',
+      about: 'The capsule has been up there and back. Now one of your three.',
+    },
+  },
+  /** Why a flight with a capsule has to be flown once more. */
+  onceMore: {
+    rocket: 'The rocket gave up, and the capsule did its work. The next rocket is built better.',
+    capsule: 'The rocket was fine. The capsule was not, and now we know what it needs.',
   },
   /** Everything of the chapter has been done. */
   done: 'There is a robot on the Moon, and it is yours. It would like some company.',
@@ -100,12 +129,39 @@ export const chapterThreeText = {
       client: 'Everybody who gets hungry',
       text: 'Noodles, socks and 40 litres of soup for the station. 1.2 tons, please do not shake.',
     },
+    'dummy-first': {
+      name: 'Norman goes first',
+      client: 'The office for safe seats',
+      text: 'A day in space for a doll with a ticket. Bring him back, and a person may follow.',
+    },
+    'first-human': {
+      name: 'The first of us',
+      client: 'Everybody with a television',
+      text: 'One person, one day, sixteen sunrises. The whole island will be on the beach.',
+    },
+    'dummy-three': {
+      name: 'Norman and two friends',
+      client: 'The office for safe seats',
+      text: 'The capsule with three seats has never been anywhere. The other two are sandbags with hats.',
+    },
+    'week-above': {
+      name: 'A week above',
+      client: 'Eleven universities',
+      text: 'Three people, seven days, forty experiments and one toilet.',
+    },
+    'escape-test': {
+      name: 'Off the pad in one second',
+      client: 'The insurance',
+      text: 'Fire the escape rocket with nobody in it. They pay, as long as they can watch.',
+    },
     'moon-robot': {
       name: 'A robot on the Moon',
       client: 'The university, on tiptoe',
       text: 'A lander with a small rover inside. The better the place where it stands, the more they pay.',
     },
   } as Readonly<Record<string, { name: string; client: string; text: string }>>,
+  /** The price in the list of jobs, and what is in the way. */
+  escapeJob: { pays: (money: string) => money, busy: 'The pad has to be free for it.' },
   goals: {
     crew: 'Your first astronauts',
     'first-human': 'First human in space',
@@ -166,6 +222,11 @@ export const chapterThreeText = {
   },
   refusals: {
     'place-there': 'You have that one already.',
+    'astronaut-seats': 'Every seat needs somebody who is well.',
+    'rocket-needs-bridge':
+      'People need a bridge to their hatch. That is the second level of the pad.',
+    'no-escape-rocket': 'There is no escape rocket on this capsule.',
+    'pad-not-free': 'The pad has to be free for it.',
     'no-such-stage': 'No used stage fits this rocket.',
     'rocket-cannot-come-back': 'This rocket cannot bring its first stage back.',
   } as Readonly<Record<string, string>>,

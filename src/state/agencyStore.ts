@@ -17,7 +17,12 @@ import {
   waitNow,
 } from '../game/company/skips.ts';
 import { isIdle, isWaiting, lessonOf } from '../game/company/guide.ts';
-import { type FlightStep, stepOf, unreadReport } from '../game/company/rocket/agency.ts';
+import {
+  type FlightStep,
+  launchRocket,
+  stepOf,
+  unreadReport,
+} from '../game/company/rocket/agency.ts';
 import { asksNow } from '../game/company/moonway.ts';
 import type { BuiltRocket, RocketReport } from '../game/company/rocket/hangar.ts';
 import type {
@@ -48,6 +53,8 @@ export type Screen =
   | 'craft'
   | 'rocket'
   | 'astronauts'
+  /** Who sits in the rocket on the pad. */
+  | 'crew'
   /** The first pages of the next chapter. */
   | 'chapter'
   | 'people'
@@ -87,7 +94,17 @@ export interface OwnLaunch {
   /** The agency after the flight. It counts when the film is over. */
   readonly after: Company;
   /** After the climb there may be a stage that comes back, and then a capsule or another craft. */
-  readonly step: 'film' | FlightStep;
+  readonly step: 'morning' | 'film' | FlightStep;
+}
+
+/** The flight of the rocket on the pad as it will be, or why it cannot fly. The same agency always has the same one. */
+export function launchOf(company: Company): OwnLaunch | string {
+  const flown = act(company, launchRocket());
+  if (!flown.ok) return flown.why;
+  const report = flown.company.hangar?.reports.at(-1);
+  if (!report) return 'rocket-not-on-pad';
+  // People, and a dummy, have a morning before it.
+  return { report, after: flown.company, step: report.capsule ? 'morning' : 'film' };
 }
 
 /** The engines of an own rocket on the test stand: the film first, and then what was found. */
@@ -253,12 +270,19 @@ export function playSlot(slot: Slot): boolean {
   const pending = last?.day === company.day && openCase(company, last.craft) !== null;
   // And whoever left with the card of an own flight open finds the card again.
   const report = unreadReport(company);
-  const own: OwnLaunch | null = report && {
-    report,
-    after: company,
-    // In the middle of the way home the player goes on with the next answer.
-    step: stepOf(report),
-  };
+  const { rocket } = company.hangar ?? {};
+  // Somebody has said good morning already, and is on the way to the rocket.
+  const boarded = !report && rocket?.stage === 'pad' && rocket.crew ? launchOf(company) : null;
+  const own: OwnLaunch | null = report
+    ? {
+        report,
+        after: company,
+        // In the middle of the way home the player goes on with the next answer.
+        step: stepOf(report),
+      }
+    : typeof boarded === 'string'
+      ? null
+      : boarded;
   // The card of a satellite that was on board comes after the one of its rocket.
   const result = pending && report?.craft !== last.craft ? last : null;
   // The same goes for the card of a firing.
@@ -562,7 +586,8 @@ export function open(screen: Screen | null, more: Partial<AgencyState> = {}): vo
   const { launchDay, after, result, own, firing, arrival, company } = useAgency.getState();
   const busy =
     [launchDay, after, result, own, firing, arrival].some((one) => one !== null) ||
-    !!company?.rescue;
+    !!company?.rescue ||
+    !!company?.capsule?.test;
   if (busy && (screen !== null || more.placing)) return;
   useAgency.setState({
     screen,
@@ -596,6 +621,7 @@ export function isRunning(state: AgencyState): boolean {
     state.own === null &&
     state.firing === null &&
     state.arrival === null &&
+    !state.company.capsule?.test &&
     alertOf(state) === null &&
     useLand.getState().mode === 'land'
   );

@@ -113,6 +113,13 @@ const LettersOpening = lazy(() =>
 );
 const Astronauts = lazy(() => import('../astronauts/Screen.tsx'));
 const Loss = lazy(() => import('../astronauts/Loss.tsx'));
+const Boarding = lazy(() => import('../rocket/Boarding.tsx'));
+const EscapeTried = lazy(() => import('../flight/EscapeTried.tsx'));
+const CabinPicture = lazy(() =>
+  import('../flight/OwnCrew.tsx').then((all) => ({ default: all.CabinPicture })),
+);
+
+const NOBODY: readonly string[] = [];
 
 export function AgencyApp() {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -156,6 +163,12 @@ export function AgencyApp() {
     s.own && s.own.step !== 'film' && s.own.step !== 'result' ? s.own.report : null,
   );
   const road = useAgency((s) => s.arrival !== null);
+  /** The escape rocket was fired, and the player has not seen it yet. */
+  const tried = useAgency((s) => !!s.company?.capsule?.test);
+  /** Who is in the cabin while the rocket climbs. Nobody means the dummy. */
+  const inside = useAgency((s) =>
+    s.own?.step === 'film' && s.own.report.capsule ? (s.own.report.crew ?? NOBODY) : null,
+  );
   const firing = useAgency((s) => s.firing !== null);
   useLandPicture(stage);
   const plots = usePlots(company);
@@ -169,6 +182,7 @@ export function AgencyApp() {
       s.own !== null ||
       s.screen === 'rocket' ||
       s.screen === 'astronauts' ||
+      s.screen === 'crew' ||
       s.screen === 'chapter',
   );
   const placing = useAgency((s) => s.placing);
@@ -220,7 +234,14 @@ export function AgencyApp() {
       {playing && (
         <>
           {later && <OwnPhase report={later} stage={stage} />}
-          {mode === 'land' && !later && <Land stage={stage} company={company} party={party} />}
+          {tried && (
+            <Suspense>
+              <EscapeTried stage={stage} />
+            </Suspense>
+          )}
+          {mode === 'land' && !later && !tried && (
+            <Land stage={stage} company={company} party={party} />
+          )}
           <JourneyMoments />
           {mode === 'ready' && !dark && <Ready stage={stage} />}
           {mode === 'launch' &&
@@ -229,7 +250,14 @@ export function AgencyApp() {
             ) : firing ? (
               <OwnFiringNumbers stage={stage} />
             ) : own ? (
-              <OwnNumbers stage={stage} />
+              <>
+                <OwnNumbers stage={stage} />
+                {inside && (
+                  <Suspense>
+                    <CabinPicture crew={inside} />
+                  </Suspense>
+                )}
+              </>
             ) : (
               <FlightNumbers stage={stage} />
             ))}
@@ -438,6 +466,12 @@ function Land({
         <Astronauts />
       </Suspense>
     );
+  if (screen === 'crew' && !busy && !alert)
+    return (
+      <Suspense fallback={<div className="rk-opening" />}>
+        <Boarding stage={stage} />
+      </Suspense>
+    );
   if ((screen === 'rocket' && !alert && !busy) || screen === 'chapter')
     return (
       <Suspense>
@@ -572,6 +606,7 @@ function Screens({ screen, stage }: { screen: Screen; stage: LandStage }) {
     // These fill the whole window and have been shown instead of the land.
     case 'rocket':
     case 'astronauts':
+    case 'crew':
     case 'chapter':
       return null;
   }

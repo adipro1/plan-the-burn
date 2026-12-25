@@ -1,15 +1,23 @@
 import { BUILDINGS, HEADLAND } from '../../data/company/buildings.ts';
 import type { Step } from '../../game/company/guide.ts';
 import { placeBuilding } from '../../game/company/land.ts';
-import { crewPrice, saveRocketDraft, taskOf } from '../../game/company/rocket/agency.ts';
+import { ESCAPE_TEST } from '../../data/company/capsules.ts';
+import { beginChoice } from '../../game/company/astronauts/choose.ts';
+import {
+  crewPrice,
+  saveRocketDraft,
+  seatsToFill,
+  taskOf,
+} from '../../game/company/rocket/agency.ts';
 import { firingChoice } from '../../game/company/rocket/firing.ts';
 import { hangarOf } from '../../game/company/rocket/hangar.ts';
 import { drawingForJob } from '../../game/company/rocket/workshop.ts';
 import type { Company } from '../../game/company/state.ts';
 import { doIt, open } from '../../state/agencyStore.ts';
-import { fireOwn, launchOwn, rollOutOwn } from '../../state/ownFlight.ts';
+import { fireOwn, launchOwn, rollOutOwn, tryEscapeOwn } from '../../state/ownFlight.ts';
 import { chapterThreeText } from '../../text/chapter-three.ts';
 import { chapterTwoText as text } from '../../text/chapter-two.ts';
+import { DUMMY } from '../../text/home.ts';
 import { rocketText } from '../../text/rocket.ts';
 import { million, pay } from '../format.ts';
 
@@ -43,6 +51,13 @@ export function rocketWords(
         return { text: line, about: about(million(brings)), button };
       }
       const last = hangarOf(company).reports.at(-1);
+      if (step.why === 'again' && last?.phase?.kind === 'crew')
+        return {
+          text: text.rocket.again.text,
+          about:
+            chapterThreeText.onceMore[last.phase.plan.lift.how === 'orbit' ? 'capsule' : 'rocket'],
+          button,
+        };
       if (step.why === 'again' && last)
         return {
           text: text.rocket.again.text,
@@ -60,11 +75,29 @@ export function rocketWords(
       const { button } = step.kind === 'fire' ? text.fire : text.rollOut;
       return { text: text.rollOut.text(rocketName(company)), about: aboutStand(company), button };
     }
+    case 'escape': {
+      const { text: line, about, button } = chapterThreeText.steps.escape;
+      return { text: line, about, button: button(million(ESCAPE_TEST.cost)) };
+    }
     case 'launch': {
       const { about, button } = text.launch;
+      const price = pay(crewPrice(company));
+      const { people, dummy } = chapterThreeText.steps;
+      if (seatsToFill(company) > 0)
+        return {
+          text: text.launch.text(rocketName(company)),
+          about: people.about(price),
+          button: people.button,
+        };
+      if (hangarOf(company).rocket?.capsule)
+        return {
+          text: text.launch.text(rocketName(company)),
+          about: dummy(DUMMY, price),
+          button,
+        };
       return {
         text: text.launch.text(rocketName(company)),
-        about: about(pay(crewPrice(company))),
+        about: about(price),
         button,
       };
     }
@@ -98,10 +131,21 @@ export function rocketAction(step: Step, company: Company): (() => void) | null 
     case 'roll-out':
       return () => void rollOutOwn();
     case 'launch':
+      // Whoever flies is chosen on the morning, and that is where it begins.
+      if (seatsToFill(company) > 0) return () => open('crew');
       return () => {
         open(null);
         launchOwn();
       };
+    case 'escape':
+      return () => void tryEscapeOwn(step.job);
+    case 'astronauts':
+      return step.why === 'more'
+        ? () => {
+            doIt(beginChoice());
+            open('astronauts');
+          }
+        : null;
     default:
       return null;
   }
