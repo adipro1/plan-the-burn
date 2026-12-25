@@ -176,6 +176,101 @@ const DRAWINGS: Readonly<Record<string, ReactNode>> = {
       />
     </>
   ),
+  // A lander that stands on its flame, over grey ground.
+  'landing-engine': (
+    <>
+      <path d="M8 84c24-7 60-7 84 0v8H8z" fill="#9da5b7" />
+      <path d="M42 52h16c0 12 5 18 9 28-10 6-24 6-34 0 4-10 9-16 9-28z" fill="#ff8a3d" />
+      <path d="M46 52h8c0 10 3 15 5 24-6 4-12 4-18 0 2-9 5-14 5-24z" fill="#ffe27a" />
+      <path d="M40 40h20l5 13H35z" fill="#5a6475" />
+      <path d="M30 14h40v27H30z" fill="#d8a13a" />
+      <path d="M50 14h20v27H50z" fill="#b07d1f" />
+      <path
+        d="M30 38L18 60M70 38l12 22M12 60h12M76 60h12"
+        stroke="#c3d0de"
+        strokeWidth="4"
+        fill="none"
+        strokeLinecap="round"
+      />
+    </>
+  ),
+  // Three beams feel for the ground.
+  'landing-radar': (
+    <>
+      <path d="M50 34L12 86h20zM50 34l-9 52h18zM50 34l38 52H68z" fill="#8ff0c0" opacity=".55" />
+      <path d="M6 86c26-6 62-6 88 0v6H6z" fill="#9da5b7" />
+      <path d="M30 10h40v17H30z" fill="#c3d0de" />
+      <path d="M50 10h20v17H50z" fill="#a9b7c6" />
+      <path d="M36 27h28l-6 11H42z" fill="#5a6475" />
+      <circle cx="50" cy="18.500" r="4.500" fill="#2c9a63" />
+    </>
+  ),
+  // One dish for the Earth and one for whoever is far away.
+  'relay-satellites': (
+    <>
+      <path d="M38 38h24v24H38z" fill="#ffb71b" />
+      <path d="M50 38h12v24H50z" fill="#d18e00" />
+      <path d="M46 20h8v18h-8z" fill="#8d9db2" />
+      <path d="M46 62h8v18h-8z" fill="#8d9db2" />
+      <path d="M6 41h26v18H6zM68 41h26v18H68z" fill="#4a86cc" />
+      <path d="M32 50h6M62 50h6M19 41v18M81 41v18" stroke="#c3d0de" strokeWidth="3" />
+      <path d="M30 16c4 14 36 14 40 0z" fill="#f4f7fb" />
+      <path d="M50 26.500c10 0 18-3.500 20-10.500H50z" fill="#c3d0de" />
+      <path d="M50 16V6" stroke="#d8432f" strokeWidth="4" strokeLinecap="round" />
+      <path d="M34 82c3-11 29-11 32 0z" fill="#f4f7fb" />
+      <path d="M50 82v9" stroke="#d8432f" strokeWidth="4" strokeLinecap="round" />
+    </>
+  ),
+  // The large ear in the field.
+  'large-dish': (
+    <>
+      <path d="M8 86c26-8 58-8 84 0v6H8z" fill="#4fae6a" />
+      <path d="M46 56h10l10 31H36z" fill="#8d9db2" />
+      <path d="M52 56h4l10 31H54z" fill="#6f8098" />
+      <g transform="rotate(-32 50 46)">
+        <path d="M12 34c4 34 72 34 76 0z" fill="#c3d0de" />
+        <ellipse cx="50" cy="34" rx="38" ry="9" fill="#f4f7fb" />
+        <path d="M30 34L50 12l20 22" stroke="#5a6475" strokeWidth="3" fill="none" />
+        <circle cx="50" cy="11" r="5" fill="#d8432f" />
+      </g>
+    </>
+  ),
+  // The first stage stands again, on four legs.
+  'landing-legs': (
+    <>
+      <path d="M8 84h84v7H8z" fill="#5a6475" />
+      <path d="M40 10h20v58H40z" fill="#f4f7fb" />
+      <path d="M50 10h10v58H50z" fill="#c3d0de" />
+      <path d="M40 10h20v7H40z" fill="#5a6475" />
+      <path d="M40 44h20v6H40z" fill="#d8432f" />
+      <path d="M43 68h14l3 7H40z" fill="#5a6475" />
+      <path
+        d="M41 56L20 82M59 56l21 26M13 83h14M73 83h14"
+        stroke="#ffb71b"
+        strokeWidth="5"
+        fill="none"
+        strokeLinecap="round"
+      />
+    </>
+  ),
+  // Up once, and up again.
+  'reusable-boosters': (
+    <>
+      <path d="M43 22h14v44H43z" fill="#f4f7fb" />
+      <path d="M50 22h7v44h-7z" fill="#c3d0de" />
+      <path d="M43 22h14v6H43z" fill="#5a6475" />
+      <path d="M43 46h14v20H43z" fill="#3a4150" opacity=".55" />
+      <path d="M44 62l-9 11M56 62l9 11" stroke="#ffb71b" strokeWidth="4" strokeLinecap="round" />
+      <path
+        d="M22 66A34 34 0 0142 15M78 34a34 34 0 01-20 51"
+        stroke="#2c9a63"
+        strokeWidth="6"
+        fill="none"
+        strokeLinecap="round"
+      />
+      <path d="M36 7l15 6-11 12zM64 93l-15-6 11-12z" fill="#2c9a63" />
+    </>
+  ),
   any: (
     <>
       <path

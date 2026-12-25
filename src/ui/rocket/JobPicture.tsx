@@ -108,12 +108,112 @@ const waves = (x: number, y: number, way: 1 | -1, color = GOLD) => (
   />
 );
 
+/** The crew capsule, larger than the small ones, with whoever looks out of its window. */
+const cabin = (at: string, inside: ReactNode) => (
+  <g transform={at}>
+    <path d="M-11-24H11l19 40c-17 9-43 9-60 0z" fill={PALE} />
+    <path d="M3-24h8l19 40c-8 4-18 6.500-28 6.700z" fill="#000" opacity=".13" />
+    <path d="M-13-20h26l3 6h-32z" fill={RED} />
+    <path d="M-30 16c17 9 43 9 60 0l-4 8c-14 8-38 8-52 0z" fill="#6b4a35" />
+    <circle cy="0" r="11.500" fill={GREY} />
+    <circle cy="0" r="9.500" fill={INK} />
+    {inside}
+  </g>
+);
+/** A face behind the glass. Only the dummy looks in two directions. */
+const looksOut = (skin: string, dummy = false) => (
+  <>
+    <path d="M-8 5c1-3 4-4 8-4s7 1 8 4c-4 6-12 6-16 0z" fill={dummy ? '#c8521f' : PALE} />
+    <circle cy="-1.500" r="6" fill={skin} />
+    <circle cx="-2.300" cy="-2" r={dummy ? 1.8 : 0.9} fill={dummy ? '#fff' : INK} />
+    <circle cx="2.300" cy="-2" r={dummy ? 1.8 : 0.9} fill={dummy ? '#fff' : INK} />
+    {dummy && (
+      <>
+        <circle cx="-1.700" cy="-1.400" r=".9" fill={INK} />
+        <circle cx="1.700" cy="-2.600" r=".9" fill={INK} />
+      </>
+    )}
+    <path
+      d={dummy ? 'M-2 2h4' : 'M-2.300 1.200q2.300 2 4.600 0'}
+      stroke={INK}
+      strokeWidth="1"
+      strokeLinecap="round"
+      fill="none"
+    />
+  </>
+);
+const sandbag = (at: string) => (
+  <g transform={at}>
+    <path d="M-12 20c-4-20 2-30 12-30s16 10 12 30z" fill="#e2cfa0" />
+    <path d="M0-10c10 0 16 10 12 30H4c4-12 2-24-4-30z" fill="#000" opacity=".13" />
+    <path d="M-13-9h26l-3-4h-20zM-8-13c0-10 16-10 16 0z" fill={RED} />
+  </g>
+);
+
 interface Look {
   readonly sky: string;
   readonly art: ReactNode;
 }
 
 const LOOKS: Readonly<Record<string, Look>> = {
+  'dummy-first': {
+    sky: '#1e4a63',
+    art: (
+      <>
+        {SKY}
+        {earth(80)}
+        {cabin('translate(150 44) rotate(-6) scale(1.15)', looksOut('#d8a768', true))}
+      </>
+    ),
+  },
+  'first-human': {
+    sky: '#101a3a',
+    art: (
+      <>
+        {SKY}
+        <circle cx="224" cy="78" r="30" fill="#ffe27a" opacity=".25" />
+        <circle cx="224" cy="78" r="17" fill="#ffe27a" />
+        {earth(78)}
+        {cabin('translate(150 42) rotate(8) scale(1.15)', looksOut('#e8b98c'))}
+      </>
+    ),
+  },
+  'dummy-three': {
+    sky: '#5b4327',
+    art: (
+      <>
+        {SKY}
+        {earth(84)}
+        {sandbag('translate(116 62)')}
+        {sandbag('translate(184 62)')}
+        {cabin('translate(150 40)', looksOut('#d8a768', true))}
+      </>
+    ),
+  },
+  'week-above': {
+    sky: '#17305c',
+    art: (
+      <>
+        {SKY}
+        {earth(80)}
+        <g transform="translate(150 44) rotate(-4) scale(1.3)">
+          <path d="M-11-24H11l19 40c-17 9-43 9-60 0z" fill={PALE} />
+          <path d="M3-24h8l19 40c-8 4-18 6.500-28 6.700z" fill="#000" opacity=".13" />
+          <path d="M-13-20h26l3 6h-32z" fill={GOLD} />
+          <path d="M-30 16c17 9 43 9 60 0l-4 8c-14 8-38 8-52 0z" fill="#6b4a35" />
+          {(['#8a5a3a', '#f2cda4', '#e8b98c'] as const).map((skin, i) => (
+            <g key={skin} transform={`translate(${String(i * 15 - 15)} ${i === 1 ? '1' : '3'})`}>
+              <g transform="scale(.62)">
+                <circle r="11.500" fill={GREY} />
+                <circle r="9.500" fill={INK} />
+                {looksOut(skin)}
+              </g>
+            </g>
+          ))}
+        </g>
+      </>
+    ),
+  },
   groceries: {
     sky: '#1e4a63',
     art: (
