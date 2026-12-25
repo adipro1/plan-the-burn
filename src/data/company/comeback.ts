@@ -11,6 +11,9 @@ export interface ComebackKit {
   readonly steering: { readonly mass: number; readonly price: number };
   readonly foot: number;
 }
+/** The idea of the lab without which nobody builds legs for a rocket. */
+export const COMEBACK_NEEDS = 'landing-legs';
+
 export const COMEBACK_KITS: Readonly<Record<Width, ComebackKit>> = {
   slim: { legs: { mass: 85, price: 0.05 }, steering: { mass: 45, price: 0.05 }, foot: 2.1 },
   medium: { legs: { mass: 210, price: 0.11 }, steering: { mass: 100, price: 0.09 }, foot: 3.1 },

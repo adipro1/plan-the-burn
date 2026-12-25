@@ -25,7 +25,8 @@ import {
 import type { RocketBody, RocketFlight, RocketGoal } from '../../../sim/rocketAscent.ts';
 import { flyRocket } from '../../../sim/rocketAscent.ts';
 import { mostPayload, planLean } from '../../../sim/rocketSearch.ts';
-import { type RocketPlan, bodyOf, goalOf, tankOf } from './design.ts';
+import { type RocketPlan, bodyOf, goalOf, kitOf, tankOf, thrownAway } from './design.ts';
+export { kitOf } from './design.ts';
 import type { Dice } from './faults.ts';
 
 /**
@@ -163,16 +164,6 @@ const KNOWN = 0.08;
 const tenth = (x: number) => Math.round(x * 10) / 10;
 const cents = (amount: number) => Math.round(amount * 100) / 100;
 
-/** The parts for coming back, kg and M. */
-export function kitOf(plan: RocketPlan) {
-  const kit = COMEBACK_KITS[plan.stages[0]?.width ?? 'slim'];
-  return {
-    ...kit,
-    mass: kit.legs.mass + kit.steering.mass,
-    price: cents(kit.legs.price + kit.steering.price),
-  };
-}
-
 /** M for a new first stage with everything that comes back with it. */
 export function priceOfFirst(plan: RocketPlan): number {
   const first = plan.stages[0];
@@ -189,25 +180,12 @@ export function priceOfFirst(plan: RocketPlan): number {
 
 /** The rocket with legs and fins, that keeps so many kg of propellant for the way back. */
 export function bodyThatReturns(plan: RocketPlan, payload: number, kept: number): RocketBody {
-  const body = bodyOf(plan, payload);
-  const { mass } = kitOf(plan);
-  return {
-    ...body,
-    stages: body.stages.map((one, at) =>
-      at > 0
-        ? one
-        : {
-            ...one,
-            dryMass: one.dryMass + mass + kept,
-            propellant: Math.max(1, one.propellant - kept),
-          },
-    ),
-  };
+  return bodyOf({ ...plan, back: { kept, places: [] } }, payload);
 }
 
 /** Its first stage alone, as it comes back. */
 export function stageThatReturns(plan: RocketPlan, kept: number): ReturnStage {
-  const first = bodyOf(plan, 0).stages[0];
+  const first = bodyOf(thrownAway(plan), 0).stages[0];
   if (!first) throw new Error('A rocket needs a stage.');
   const kit = kitOf(plan);
   return {
@@ -296,10 +274,32 @@ export function rocketThatReturns(
   return found;
 }
 
+/**
+ * The same rocket with a first stage that comes back, for this payload and this orbit. With enough
+ * propellant for the way to the coast it can still choose the ship on the way down. Without any
+ * place that it can reach, `places` is empty.
+ */
+export function comesBack(
+  plan: RocketPlan,
+  payload: number,
+  goal: RocketGoalKey,
+  owned: readonly ReturnPlace[],
+): RocketPlan {
+  const reach = (place: ReturnPlace): RocketPlan | null => {
+    const found = owned.includes(place) ? rocketThatReturns(plan, payload, goal, place) : null;
+    if (!found || !(found.margin >= 0)) return null;
+    // The ship is on the way, so whatever reaches the coast reaches the ship as well.
+    const places = place === 'field' ? owned.toSorted(coastFirst) : [place];
+    return { ...plan, back: { kept: Math.ceil(found.kept), places } };
+  };
+  return reach('field') ?? reach('ship') ?? { ...plan, back: { kept: 0, places: [] } };
+}
+const coastFirst = (a: ReturnPlace) => (a === 'field' ? -1 : 1);
+
 /** What coming back costs, in kg of payload. 0 where this rocket cannot do it. */
 export function payloadsOf(plan: RocketPlan, goal: RocketGoalKey) {
   const target = goalOf(goal);
-  const thrown = mostPayload(bodyOf(plan, 0), target);
+  const thrown = mostPayload(bodyOf(thrownAway(plan), 0), target);
   const back = (place: ReturnPlace) => {
     let payload = thrown * (place === 'field' ? 0.55 : 0.75);
     for (let i = 0; i < 2; i++) {

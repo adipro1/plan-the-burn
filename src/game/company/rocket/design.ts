@@ -1,3 +1,4 @@
+import { COMEBACK_KITS, COMEBACK_NEEDS } from '../../../data/company/comeback.ts';
 import {
   BOOSTERS,
   BOOSTER_COUNTS,
@@ -15,6 +16,7 @@ import {
   densityOf,
 } from '../../../data/company/rockets.ts';
 import type { RocketGoalKey, Width } from '../../../data/company/rockets.ts';
+import type { ReturnPlace } from '../../../sim/boosterReturn.ts';
 import type { RocketBody, RocketGoal, RocketStage } from '../../../sim/rocketAscent.ts';
 import { LEAST_LIFT } from '../../../sim/rocketAscent.ts';
 import { massOfRocket, stageSpeeds } from '../../../sim/rocketEquation.ts';
@@ -34,6 +36,30 @@ export interface RocketPlan {
   readonly booster: { readonly kind: string; readonly count: 2 | 4 } | null;
   readonly fins: boolean;
   readonly nose: string;
+  /** Its first stage comes back. Missing means that it is thrown away. */
+  readonly back?: WayBack;
+}
+/** What the first stage keeps for the way back, and where it could go then. The first one is the plan. */
+export interface WayBack {
+  /** kg of propellant. */
+  readonly kept: number;
+  /** Empty when this rocket cannot do it. */
+  readonly places: readonly ReturnPlace[];
+}
+
+/** Legs, fins that steer and small jets for the first stage, kg and M. */
+export function kitOf({ stages }: RocketPlan) {
+  const kit = COMEBACK_KITS[stages[0]?.width ?? 'slim'];
+  return {
+    ...kit,
+    mass: kit.legs.mass + kit.steering.mass,
+    price: cents(kit.legs.price + kit.steering.price),
+  };
+}
+/** The same rocket, whose first stage is thrown away. */
+export function thrownAway(plan: RocketPlan): RocketPlan {
+  const { back: _, ...rest } = plan;
+  return rest;
 }
 
 export const MOST_STAGES = 3;
@@ -84,11 +110,16 @@ export function bodyOf(plan: RocketPlan, payload: number): RocketBody {
   const stages = plan.stages.map((one, at): RocketStage => {
     const engine = ENGINES[one.engine];
     if (!engine) throw new Error(`There is no engine ${one.engine}.`);
-    const { mass, propellant } = tankOf(one);
+    const { mass, propellant: filled } = tankOf(one);
+    // Whatever it keeps for the way back is only weight on the way up.
+    const kept = at === 0 && plan.back ? Math.min(plan.back.kept, filled - 1) : 0;
+    const propellant = filled - kept;
     const joint = at < top ? WIDTHS[one.width].joint : null;
     return {
       dryMass:
         mass +
+        kept +
+        (at === 0 && plan.back ? kitOf(plan).mass : 0) +
         one.count * engine.mass +
         (joint?.mass ?? 0) +
         (at === 0 ? (fins?.mass ?? 0) : 0) +
@@ -156,6 +187,7 @@ export function priceOfRocket(plan: RocketPlan) {
   const rest =
     (NOSES[plan.nose]?.price ?? 0) +
     (plan.fins && bottom ? FINS[bottom.width].price : 0) +
+    (plan.back ? kitOf(plan).price : 0) +
     (plan.booster ? plan.booster.count * (BOOSTERS[plan.booster.kind]?.price ?? 0) : 0);
   const all = { engines: cents(engines), stages: cents(stages), rest: cents(rest) };
   return { ...all, total: cents(all.engines + all.stages + all.rest) };
@@ -262,6 +294,9 @@ export function checkRocket(
     else if (bottom && info.length > bottom.tank + (ENGINES[bottom.engine]?.length ?? 0) + 1)
       add('boosters-too-long', 'longer-tank', 0);
   }
+  // Somebody has to fly on while it turns round, and boosters would be in the way of its legs.
+  if (plan.back && (plan.back.places.length === 0 || stages.length < 2 || booster))
+    add('cannot-come-back', 'throw-it-away', 0);
   if (found.length > 0) return found;
 
   const unknown = needsOfRocket(plan).filter((one) => !means.knows(one));
@@ -282,6 +317,7 @@ export function needsOfRocket(plan: RocketPlan): string[] {
     plan.stages.length > 1 ? 'rocket-stages' : null,
     plan.booster ? BOOSTERS[plan.booster.kind]?.needs : null,
     NOSES[plan.nose]?.needs,
+    plan.back ? COMEBACK_NEEDS : null,
   ];
   return [...new Set(all.filter((one) => typeof one === 'string'))];
 }
