@@ -849,8 +849,12 @@ export class CrewScene implements Room {
     // The street of the parade looks away from the pad, so nothing there has to be drawn.
     const { group } = this.#pad;
     const { visible } = group;
-    if (key === 'parade') group.visible = false;
+    if (key === 'parade') {
+      group.visible = false;
+      world.bare(true);
+    }
     gl.render(scene, camera);
+    if (key === 'parade') world.bare(false);
     group.visible = visible;
   }
 

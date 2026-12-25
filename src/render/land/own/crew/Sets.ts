@@ -288,7 +288,7 @@ export class ParadePlace {
     this.truck.add(kit.mesh('parade truck'));
     const random = createRandom(23);
     const list: Somebody[] = [];
-    for (let tries = 0; list.length < 116 && tries < 3000; tries++) {
+    for (let tries = 0; list.length < 84 && tries < 3000; tries++) {
       const side = random() < 0.5 ? -1 : 1;
       const x = STREET.x + side * (2.7 + random() ** 1.7 * 5);
       const z = STREET.from + 4 - random() * (STREET.from - STREET.to + 26);

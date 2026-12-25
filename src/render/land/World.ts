@@ -377,6 +377,12 @@ export class World {
     this.life?.crowds(on);
   }
 
+  /** Without the cars and the blades of grass, for a picture that is close to a few people. */
+  bare(on: boolean): void {
+    if (this.#movers) this.#movers.group.visible = !on;
+    if (this.#meadow) this.#meadow.group.visible = !on;
+  }
+
   openRoads(open: boolean): void {
     if (this.#movers) this.#movers.roadsOpen = open;
   }

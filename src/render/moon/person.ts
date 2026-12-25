@@ -412,6 +412,11 @@ export function buildAstronaut(
       }
       if (whole) whole.visible = on;
       for (const one of legs) one.visible = !on;
+      // The visor, the hoses and the badges are inside of the shadow of the suit anyway.
+      object.traverse((one) => {
+        if (one instanceof Mesh && one !== whole)
+          one.castShadow = !on || one.geometry.attributes.position.count > 700;
+      });
     },
     stand(time, look = 0) {
       rest(time);

@@ -345,12 +345,20 @@ export function playMoon(name: string, difficulty: Difficulty, seed: number): Sl
   /** Only the curious one builds a home up there, and answers whoever calls. */
   const stationWork = (): void => {
     if (name !== 'curious' || !hasStation(now)) return;
-    const { modules = [], next = null, event, told, walk, broken = [], visit } = now.orbital ?? {};
+    const {
+      modules = [],
+      next = null,
+      event,
+      told: answered,
+      walk,
+      broken = [],
+      visit,
+    } = now.orbital ?? {};
     const wanted = MODULES.find((key) => !modules.includes(key) && moduleClosed(now, key) === null);
     if (next === null && wanted) attempt(chooseModule(wanted));
     if (now.orbital?.fresh) attempt(seeModule());
     if (event) attempt(answerEvent(0));
-    if (told) attempt(closeEvent());
+    if (answered) attempt(closeEvent());
     const [damage] = broken;
     const [who] = walkers(now);
     if (!walk && damage && who) attempt(beginWalk(damage, who.person));
@@ -440,9 +448,9 @@ export function playMoon(name: string, difficulty: Difficulty, seed: number): Sl
       const practice = job === COMEBACK_JOB && (hangarOf(now).lessons?.landed ?? 0) === 0;
       const home = Object.hasOwn(STATION_JOBS, job);
       // Between the robot and the people on the Moon even the reckless one saves for the large pad.
-      const saves = jobDone(now, 'moon-robot') && !job.startsWith('moon-');
-      const known = jobDone(now, job) || (saves && !(job in CREW_JOBS));
-      if (!(practice && !saves) && !home && known && taskOf(now, job).pay < total + 0.8) continue;
+      const waits = jobDone(now, 'moon-robot') && !job.startsWith('moon-');
+      const known = jobDone(now, job) || (waits && !(job in CREW_JOBS));
+      if (!(practice && !waits) && !home && known && taskOf(now, job).pay < total + 0.8) continue;
       if (
         now.money + advance <
         Math.max(total + keep, name === 'careful' && !used ? neededFor(now, job) : 0)
