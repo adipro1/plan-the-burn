@@ -72,26 +72,42 @@ const STRANGERS: Readonly<Record<string, StrangerText>> = {
 
 export const seatsText = {
   title: 'Seats on your rocket',
-  /** The flight that is only for strangers, in the list of jobs and in the workshop. */
-  ride: {
-    name: 'A flight for strangers',
-    text: 'No client, only seats. Whoever pays for one comes along.',
-  },
   /** News on the land, while the rocket is being built. */
   knocks: (stranger: string): string =>
     `${STRANGERS[stranger]?.name ?? 'Somebody'} would like a seat on your rocket.`,
-  /** Above the list, with the kg that still fit. */
-  left: (places: number, kg: string) =>
-    places === 0
-      ? 'Every place is taken.'
-      : `${places === 1 ? 'One place' : `${String(places)} places`} and ${kg} left.`,
-  nobody: 'Nobody is asking today.',
-  take: (pay: string) => `Sell the seat for ${pay}`,
-  back: 'Give the money back',
-  taken: 'On board',
-  /** What a seat does to the chance. */
-  chance: (now: string, then: string) => `Chance ${now}, then ${then}`,
-  full: 'Not a gap left. The people from the market want to know how you do it.',
+  /** The screen in which they get on board. */
+  free: 'Still free',
+  places: (left: number) =>
+    left === 0 ? 'No place left' : left === 1 ? '1 place left' : `${String(left)} places left`,
+  earned: 'Tickets',
+  chance: 'Chance that it arrives',
+  /** The load that the rocket is built for. */
+  load: { own: 'Your satellite', none: 'Only strangers', job: 'Main load' },
+  nobody: {
+    more: 'Somebody may still come while your crew is building.',
+    none: 'Nobody is asking today.',
+    noRoom: 'Your load needs every kilogram. This time nobody fits beside it.',
+  },
+  /** On the button that lets somebody off again, for those who cannot see the picture. */
+  off: (name: string, pay: string) => `${name} gets off and gets ${pay} back`,
+  thanks: 'Close the nose',
+  /** The drawing board is behind this. */
+  board: 'Draw the next rocket',
+  back: 'Seats for strangers',
+  /** On the drawing board, as soon as something is left. */
+  hint: (pay: string) => `Strangers pay about ${pay} for a seat.`,
+  full: {
+    title: 'Not a gap left',
+    stamp: 'Full',
+    about: 'The people from the market want to know how you do it.',
+  },
+  /** What they say when it does not work, and shake their heads. */
+  no: {
+    'seat-too-heavy': (free: string) => `Only ${free}? Mine will not get any thinner.`,
+    'seat-will-not-share': () => 'Beside that person? I would rather walk.',
+    'seat-wants-firing': () => 'Were your engines on the stand? No? Then I am waiting right here.',
+    'seats-taken': () => 'Every place is taken? I should have got up earlier.',
+  } as Readonly<Record<string, (free: string) => string>>,
   refund: (money: string, seats: number) =>
     `${seats === 1 ? 'A stranger gets' : `${String(seats)} strangers get`} ${money} back.`,
   strangers: STRANGERS,

@@ -72,8 +72,11 @@ const CRANE = 3.4;
 const OPEN = 0.95;
 /** The same while strangers look for a seat, so that nothing stands in front of their places. */
 const WIDE_OPEN = 1.95;
-/** Up there the picture shows so much, as shares of the height of the shell. */
-const UP_THERE = { low: -0.16, high: 1.02 } as const;
+/**
+ * Up there the picture shows at least so much, in sizes of one little satellite, and this share of
+ * it lies below their middle.
+ */
+const UP_THERE = { high: 4.7, wide: 7.5, below: 0.36 } as const;
 
 const kindOf = (key: string): Kind =>
   key === 'nose' || key === 'load'
@@ -443,16 +446,18 @@ export class RocketHall implements Room {
     this.#move(0.2);
   }
 
-  /** Where the middle of a place for a stranger is, in pixels of the page. */
-  placeOf(place: number): { x: number; y: number } {
+  /** The frame for strangers: its middle over the floor, and the size of what it holds, m. */
+  #frameAt(): { y: number; ring: number; size: number } {
     const last = this.#design?.stages.at(-1)?.diameter ?? 1.2;
     const { ring, size, y } = frameOf((last / 2) * 0.9, this.#noseRadius());
+    return { ring, size, y: STAND + (this.#model?.pieces.get('load')?.home.y ?? 0) + y };
+  }
+
+  /** Where the middle of a place for a stranger is, in pixels of the page. */
+  placeOf(place: number): { x: number; y: number } {
+    const { ring, size, y } = this.#frameAt();
     const turn = (PLACES[place] ?? 0) + this.#turn;
-    const { home } = this.#model?.pieces.get('load') ?? {};
-    return this.#pixelOf(
-      Math.sin(turn) * (ring + size * 0.6),
-      STAND + (home?.y ?? 0) + y - (Math.cos(turn) * size) / 9,
-    );
+    return this.#pixelOf(Math.sin(turn) * (ring + size * 0.6), y - (Math.cos(turn) * size) / 9);
   }
 
   /** Pictures of the satellites of these strangers. */
@@ -844,17 +849,18 @@ export class RocketHall implements Room {
     const floor = BELOW * Math.max(1, tall / 12);
     const need = Math.max(CLOSEST, STAND + tall * 1.02 + ABOVE + floor);
     const reach = this.#design?.boosters || tall > 7 ? this.#reach() * 2 + 4.2 : 3;
-    const nose = this.#design?.nose.length ?? 3;
-    const seen = nose * (UP_THERE.high - UP_THERE.low);
-    const across = this.#noseRadius() * (2 + WIDE_OPEN * 2.1);
+    // Up at the nose the frame with its three places counts, and the load that stands on it.
+    const at = this.#frameAt();
+    const seen = at.size * UP_THERE.high;
+    const across = at.size * UP_THERE.wide;
     const high = this.#upThere
       ? Math.max(seen / free, across / wide) * height
       : Math.max(need / free, reach / wide) * height;
     const scale = high / Math.max(1, height);
     const x = (width / 2 - (left + wide / 2)) * scale;
-    const foot = this.#upThere ? STAND + tall - 0.25 - nose * (1 - UP_THERE.low) : -floor;
+    const foot = this.#upThere ? at.y - free * scale * UP_THERE.below : -floor;
     const y = foot - below * scale + high / 2;
-    const eye = this.#upThere ? STAND + tall - nose * 0.35 : EYE.height;
+    const eye = this.#upThere ? at.y + at.size * 2.6 : EYE.height;
     const ease = this.#jump || seconds === 0 ? 1 : 1 - Math.exp(-seconds * 5);
     this.#bay.carry(this.#reach() + 0.35, tall, this.#jump ? 0 : seconds);
     this.#jump = false;

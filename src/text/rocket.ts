@@ -307,6 +307,7 @@ export const rocketText = {
     engines: (count: number) => `Use ${engines(count)}`,
     tank: (length: number) => `Use the ${metres(length)} tank`,
     lighter: 'Make it lighter',
+    drawing: (name: string) => `Take my drawing: ${name}`,
     stage: 'Add a stage',
     lessStage: 'Take a stage off',
     engine: (count: number, name: string) =>

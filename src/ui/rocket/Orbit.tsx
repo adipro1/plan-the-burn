@@ -1,42 +1,23 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import type { ComponentType } from 'react';
+import { useDeferredValue, useMemo } from 'react';
 import { ROCKET_GOALS } from '../../data/company/rockets.ts';
+import { SEATS, STRANGERS } from '../../data/company/seats.ts';
 import { bodyOf, goalOf } from '../../game/company/rocket/design.ts';
 import type { RocketTask } from '../../game/company/rocket/agency.ts';
 import type { RocketPlan } from '../../game/company/rocket/design.ts';
 import type { RocketLook } from '../../game/company/rocket/workshop.ts';
 import { flyRocket } from '../../sim/rocketAscent.ts';
 import { rocketText as text } from '../../text/rocket.ts';
-import { kg, kmPerHour } from '../format.ts';
+import { seatsText } from '../../text/seats.ts';
+import { kg, kmPerHour, million } from '../format.ts';
 import { orbitLine } from './orbitLine.ts';
+import { Running } from './Running.tsx';
 import { STARS } from './stars.ts';
 
 /** m/s of a round orbit just above the air. What is missing is measured against it. */
 const ORBIT_SPEED = 7800;
-
-/** What a place for something else in this panel gets to know: the kg that are free. */
-export type SeatsSlot = ComponentType<{ readonly free: number }>;
-
-/** A number that runs to its new value and never goes through React on the way. */
-function Running({ value, say }: { value: number; say: (value: number) => string }) {
-  const box = useRef<HTMLSpanElement>(null);
-  const shown = useRef(value);
-  // What React knows stays the first value, so that it never writes over a running number.
-  const [first] = useState(() => say(value));
-  useEffect(() => {
-    const from = shown.current;
-    const start = performance.now();
-    const time = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 420;
-    let frame = requestAnimationFrame(function step(now) {
-      const f = Math.min(1, Math.max(0, now - start) / time);
-      shown.current = from + (value - from) * (1 - (1 - f) ** 3);
-      if (box.current) box.current.textContent = say(shown.current);
-      if (f < 1) frame = requestAnimationFrame(step);
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [value, say]);
-  return <span ref={box}>{first}</span>;
-}
+/** M that a stranger pays, on average. */
+const PAYS = Object.values(STRANGERS).map(({ pay }) => pay);
+const SEAT = PAYS.reduce((sum, pay) => sum + pay, 0) / PAYS.length;
 
 /**
  * The way round the Earth. The line comes from the calculated flight: it closes, or it bends back
@@ -48,7 +29,7 @@ export function Orbit({
   look,
   dream,
   waits,
-  seats: Seats,
+  strangers,
 }: {
   plan: RocketPlan;
   task: RocketTask;
@@ -57,7 +38,8 @@ export function Orbit({
   dream: boolean;
   /** The player is still choosing where to begin, so nothing is judged. */
   waits: boolean;
-  seats?: SeatsSlot | undefined;
+  /** Somebody would pay for what is still free. */
+  strangers: boolean;
 }) {
   const { flight, lean, carries } = look;
   const { payload, goal } = task;
@@ -110,7 +92,9 @@ export function Orbit({
             </>
           )}
         </dl>
-        {Seats && free > 0 && <Seats free={free} />}
+        {strangers && !waits && free >= SEATS.gap && (
+          <p className="rk-strangers">{seatsText.hint(million(SEAT))}</p>
+        )}
       </header>
       <div className="rk-round">
         <svg
