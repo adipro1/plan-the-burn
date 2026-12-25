@@ -529,7 +529,12 @@ function Table({
           look={look}
           dream={flight !== null && blocked !== null}
           waits={papers}
-          strangers={now.hangar !== undefined && now.hangar.orbits > 0 && task.goal !== 'transfer'}
+          strangers={
+            !task.capsule &&
+            now.hangar !== undefined &&
+            now.hangar.orbits > 0 &&
+            task.goal !== 'transfer'
+          }
         />
       ) : (
         <Climb
