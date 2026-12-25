@@ -1,5 +1,5 @@
-import { BUILDINGS, LARGEST, LEVEL_NEEDS, PERKS } from '../../data/company/buildings.ts';
-import { levelLocked, officeRoom } from '../../game/company/land.ts';
+import { BUILDINGS, LEVEL_NEEDS, PERKS } from '../../data/company/buildings.ts';
+import { largestOf, levelLocked, officeRoom } from '../../game/company/land.ts';
 import { headcount } from '../../game/company/people.ts';
 import { LEFT } from '../../game/company/way.ts';
 import type { Building, BuildingKind, Company, Level } from '../../game/company/state.ts';
@@ -153,7 +153,7 @@ export interface Growth {
 }
 export function growthOf(company: Company, building: Building): Growth | null {
   const { kind, level: now, works } = building;
-  if (now >= (LARGEST[kind] ?? 3)) return null;
+  if (now >= largestOf(company, kind)) return null;
   const level = (now + 1) as Level;
   const { cost, days } = BUILDINGS[kind][level];
   const locked = levelLocked(company, level);

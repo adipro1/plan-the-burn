@@ -16,6 +16,7 @@ import { comebackChoices } from '../game/company/rocket/comeback.ts';
 import { crewChoices } from '../game/company/rocket/crewFlight.ts';
 import { flyMeet } from '../game/company/rocket/meet.ts';
 import { flyMoon } from '../game/company/rocket/moon.ts';
+import { moonwalkChoices } from '../game/company/rocket/moonwalk.ts';
 import type { Company, TestStrength } from '../game/company/state.ts';
 import { launchOf, save, useAgency } from './agencyStore.ts';
 import { useLand } from './landStore.ts';
@@ -250,6 +251,7 @@ function crewsChoice({ phase, back }: RocketReport): PhaseChoice | null {
     return question ? { end: 'land' } : {};
   }
   if (phase?.kind === 'moon') return flyMoon(phase.plan, phase.choices).next?.crew ?? null;
+  if (phase?.kind === 'moonwalk') return moonwalkChoices(phase.plan, phase.choices)?.crew ?? null;
   if (phase?.kind === 'crew') return crewChoices(phase.plan, phase.choices)?.crew ?? null;
   if (phase?.kind === 'home') return phase.choice.way ? { line: 'wait' } : { way: 'middle' };
   return phase?.kind === 'meet' ? (flyMeet(phase.plan, phase.choices).next?.crew ?? null) : null;

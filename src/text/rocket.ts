@@ -212,6 +212,8 @@ export const rocketText = {
     'first-orbit': { name: 'A song from orbit', about: () => 'A beacon that sings up there' },
     groceries: { name: 'Groceries for up there', about: () => 'Food for your station' },
     'moon-robot': { name: 'A robot on the Moon', about: () => 'A lander with everything on it' },
+    'moon-lander-up': { name: 'A lander for two', about: () => 'It waits in orbit for its people' },
+    'moon-crew': { name: 'People on the Moon', about: () => 'The ship for three, and its stage' },
     'dummy-first': {
       name: 'Norman goes first',
       about: () => 'The crew capsule, with a doll in it',

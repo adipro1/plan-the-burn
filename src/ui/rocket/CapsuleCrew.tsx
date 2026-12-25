@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { CREW_JOBS, type Warning } from '../../data/company/capsules.ts';
+import { ROCKET_JOBS } from '../../data/company/rockets.ts';
 import type { Situation } from '../../data/company/astronauts.ts';
 import { type Astronaut, flightsStopped, isReady } from '../../game/company/astronauts/crew.ts';
 import {
@@ -8,9 +9,11 @@ import {
   riskOf,
   warningsOf,
 } from '../../game/company/rocket/capsule.ts';
+import { moonLaunchOf, moonWarnings } from '../../game/company/rocket/moonwalk.ts';
 import { speakerOf } from '../../game/company/rocket/crewFlight.ts';
 import { refusalText } from '../../text/agency.ts';
 import { astronautText, astronauts, firstName } from '../../text/astronauts.ts';
+import { moonwalkText } from '../../text/moonwalk.ts';
 import { crewText, flyers } from '../../text/crewFlight.ts';
 import { Face } from '../agency/Face.tsx';
 import { play } from '../agency/effects.ts';
@@ -34,6 +37,10 @@ const drilledOf = ({ drilled }: Astronaut): string[] =>
     .toSorted(([, a], [, b]) => b - a)
     .slice(0, 3)
     .map(([what]) => astronautText.short[what as Situation]);
+
+/** What can only go wrong on the way up, or in a capsule that has never been anywhere. */
+const isOfClimb = (key: Warning) =>
+  key === 'no-escape' || key === 'no-escape-test' || key === 'no-dummy';
 
 export interface CapsuleCrewProps {
   /** Key of the job, which says how many go and for how long. */
@@ -71,7 +78,18 @@ export default function CapsuleCrew({
   const [asks, setAsks] = useState(false);
   const flying = crew.filter(({ person }) => chosen.includes(person));
   const state = capsuleOf(company);
-  const warnings = warningsOf(riskOf(design ? { ...state, design } : state, days), flying);
+  const climb = warningsOf(riskOf(design ? { ...state, design } : state, days), flying);
+  // To the Moon it is farther, and the way home is faster. Only the way up is the same.
+  const warnings: readonly { readonly key: Warning | null; readonly line: string }[] =
+    ROCKET_JOBS[job]?.phase === 'moonwalk'
+      ? [
+          ...moonWarnings(moonLaunchOf(company, chosen, design)).map((key) => ({
+            key: key === 'no-robot' ? null : key,
+            line: moonwalkText.warnings[key],
+          })),
+          ...climb.filter(isOfClimb).map((key) => ({ key, line: crewText.warnings[key] })),
+        ]
+      : climb.map((key) => ({ key, line: crewText.warnings[key] }));
   const one = crew.find(({ person }) => person === seen);
   const words = flyers[seen];
   const pick = (person: string) => {
@@ -106,11 +124,11 @@ export default function CapsuleCrew({
           </div>
         </header>
         <ul>
-          {warnings.map((key, i) => {
-            const fix = fixes?.(key);
+          {warnings.map(({ key, line }, i) => {
+            const fix = key && fixes?.(key);
             return (
-              <li key={key} style={{ animationDelay: `${String(0.15 + i * 0.35)}s` }}>
-                {crewText.warnings[key]}
+              <li key={line} style={{ animationDelay: `${String(0.15 + i * 0.35)}s` }}>
+                {line}
                 {fix && (
                   <button type="button" className="rk-quiet" onClick={fix.go}>
                     {fix.name}

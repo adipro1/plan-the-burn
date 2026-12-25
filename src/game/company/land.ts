@@ -4,6 +4,7 @@ import {
   BUILDINGS,
   FIRST_PLOTS,
   HEADLAND,
+  LARGER_FROM,
   LARGEST,
   LEVEL_NEEDS,
   type Neighbour,
@@ -102,6 +103,10 @@ export function placeBuilding(kind: BuildingKind, plot: number): Change {
   };
 }
 
+/** The largest level of a building that has a use in this chapter. */
+export const largestOf = (company: Company, kind: BuildingKind): Level =>
+  chapterOf(company) >= (LARGER_FROM[kind] ?? 1) ? 3 : (LARGEST[kind] ?? 3);
+
 /** Why the builders do not make a building larger yet, apart from the money. */
 export function levelLocked(
   company: Company,
@@ -118,7 +123,7 @@ export function upgrade(id: number): Change {
     const building = company.buildings.find((b) => b.id === id);
     if (!building) return 'no-such-building';
     if (building.works) return 'builders-at-work';
-    if (building.level >= (LARGEST[building.kind] ?? 3)) return 'highest-level';
+    if (building.level >= largestOf(company, building.kind)) return 'highest-level';
     const level = (building.level + 1) as Level;
     const locked = levelLocked(company, level);
     if (locked) return locked;

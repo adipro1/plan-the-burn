@@ -59,6 +59,8 @@ export const BUILDINGS: Readonly<Record<BuildingKind, Readonly<Record<Level, Bui
 
 /** Chapter in which a kind of building opens. The others are there from the start. */
 export const OPENS: Readonly<Partial<Record<BuildingKind, number>>> = { pad: 2 };
+/** In which chapter the last level of such a building gets a use after all. */
+export const LARGER_FROM: Readonly<Partial<Record<BuildingKind, number>>> = { pad: 3 };
 
 /** The largest level that has a use so far. Nobody pays for a pad that no rocket needs yet. */
 export const LARGEST: Readonly<Partial<Record<BuildingKind, Level>>> = { pad: 2 };

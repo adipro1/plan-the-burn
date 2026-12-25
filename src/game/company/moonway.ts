@@ -27,6 +27,7 @@ export const MOON_JOBS: readonly string[] = [
   'dummy-first',
   FIRST_HUMAN,
   'moon-robot',
+  'moon-lander-up',
   'moon-crew',
 ].filter((job) => Object.hasOwn(ROCKET_JOBS, job));
 /** The first flight whose lower half should come home: somebody pays for it, and it is heavy. */

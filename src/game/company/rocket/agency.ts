@@ -52,6 +52,7 @@ import { answeredBack, comingBack, endOfBack, fitted, placeHandlers, stageFor } 
 import { daysAgain, priceAgain, riskOf } from './again.ts';
 import type { StageUse } from './again.ts';
 import { capsuleFor, capsuleMass, capsuleOf } from './capsule.ts';
+import type { CapsuleDesign } from './capsule.ts';
 import { bookCrew, crewChoices, endCrew, liftOf, planOfCompany } from './crewFlight.ts';
 import type { CrewChoice } from './crewFlight.ts';
 import { endHome, homeChoices, planHome } from './home.ts';
@@ -59,6 +60,13 @@ import type { HomeChoice } from './home.ts';
 import { endMeet, meetChoices, planMeet } from './meet.ts';
 import type { MeetChoice } from './meet.ts';
 import { endMoon, moonChoices, planMoon } from './moon.ts';
+import {
+  bookMoonwalk,
+  endMoonwalk,
+  isMoonwalkAnswer,
+  moonwalkChoices,
+  moonwalkOf,
+} from './moonwalk.ts';
 import { isFull, letStrangerIn, seatClosed, sellSeats } from './seats.ts';
 import { fire, learnFrom, standOffer } from './stand.ts';
 import type { StandOffer } from './stand.ts';
@@ -158,10 +166,16 @@ export function taskOf(company: Company, job: string | null): RocketTask {
   if (job === null || !info) return { goal: 'height', height: 0, payload: TEST_PAYLOAD, pay: 0 };
   const { goal, height } = info;
   const capsule = capsuleFor(company, job);
-  const payload = capsule ? capsuleMass(capsule) : info.payload;
+  const payload = capsule ? withCapsule(job, capsule) : info.payload;
   const pay = payOfJob(company, job, info);
   return { goal, height, payload, pay, ...(capsule && { capsule: true }) };
 }
+
+/** kg on top of the rocket. A capsule for the Moon has a ship and a stage below it, which weigh the rest. */
+const withCapsule = (job: string | null, capsule: CapsuleDesign): number =>
+  ROCKET_JOBS[job ?? '']?.phase === 'moonwalk'
+    ? (ROCKET_JOBS[job ?? '']?.payload ?? 0)
+    : capsuleMass(capsule);
 
 const doneOf = (company: Company, job: string): number => hangarOf(company).jobs[job] ?? 0;
 
@@ -543,7 +557,7 @@ export const refitCapsule = (): Change => (company) => {
   const capsule = capsuleFor(company, rocket.job);
   if (!capsule || JSON.stringify(capsule) === JSON.stringify(rocket.capsule)) return null;
   if (company.money < REFIT) return 'not-enough-money';
-  const payload = capsuleMass(capsule);
+  const payload = withCapsule(rocket.job, capsule);
   if (!flightOf(rocket.plan, payload, rocket.goal).flight.delivered)
     return 'rocket-carries-too-little';
   book(company, 'rockets', -REFIT);
@@ -634,24 +648,33 @@ export const launchRocket = (): Change => (company) => {
     ...(rocket.used && { used: { flights: rocket.used.flights, since: rocket.used.since } }),
     ...(capsule && { capsule, crew: people }),
     // Whoever sits in a capsule has a flight of their own, also when their rocket is gone.
-    ...(capsule && job !== null
+    ...(success && capsule && info?.phase === 'moonwalk'
       ? {
           phase: {
-            kind: 'crew' as const,
-            plan: planOfCompany(
-              company,
-              job,
-              people,
-              liftOf(flight, HOME_LATITUDE),
-              () => roll(company),
-              capsule,
-            ),
+            kind: 'moonwalk' as const,
+            plan: moonwalkOf(company, people, () => roll(company), capsule),
             choices: [],
             end: null,
           },
         }
-      : success &&
-        info?.phase && { phase: planPhase(company, info, doneOf(company, job ?? '') + 1) }),
+      : capsule && job !== null
+        ? {
+            phase: {
+              kind: 'crew' as const,
+              plan: planOfCompany(
+                company,
+                job,
+                people,
+                liftOf(flight, HOME_LATITUDE),
+                () => roll(company),
+                capsule,
+              ),
+              choices: [],
+              end: null,
+            },
+          }
+        : success &&
+          info?.phase && { phase: planPhase(company, info, doneOf(company, job ?? '') + 1) }),
   };
   hangar.rocket = null;
   hangar.reports = [...hangar.reports, report];
@@ -689,6 +712,25 @@ export const launchRocket = (): Change => (company) => {
   checkMoney(company);
   return null;
 };
+
+/** They turned round before the Moon. Half of it is paid, and the next try gets only the rest. */
+function payForTry(company: Company, share: number): void {
+  const hangar = open(company);
+  const report = hangar.reports.at(-1);
+  if (!report || report.job === null) return;
+  const { job } = report;
+  const advance = hangar.paid?.[job] ?? 0;
+  const sum = Math.max(advance, tenth(taskOf(company, job).pay * share));
+  const pay = tenth(sum - advance);
+  hangar.paid = { ...hangar.paid, [job]: sum };
+  hangar.reports[hangar.reports.length - 1] = {
+    ...report,
+    pay,
+    ...(advance > 0 && { advance }),
+  };
+  book(company, 'contract', pay);
+  relieve(company);
+}
 
 /** The last flight has done its job, or a part of it. Its client pays what is still open. */
 function payJob(company: Company, share: number, bonus = 0): void {
@@ -738,6 +780,7 @@ export function stepOf({ back, phase }: RocketReport): FlightStep {
   if (back && back.end === null) return 'comeback';
   return phase && phase.end === null ? phase.kind : 'result';
 }
+/** Answers that are plain text: `MoonwalkChoice` is one of them. */
 export type PhaseChoice = HomeChoice | MeetChoice | ComebackChoice | CrewChoice;
 
 /**
@@ -763,11 +806,20 @@ export const answerPhase =
     const { reports } = open(company);
     const outcome = phase.end?.outcome;
     // Whoever was pulled away from a broken rocket is safe, but nobody was up there.
-    const flew = phase.kind !== 'crew' || phase.plan.lift.how === 'orbit';
+    const onTheirWay = ROCKET_JOBS[report.job ?? '']?.phase !== 'moonwalk';
+    const flew = phase.kind !== 'crew' || (phase.plan.lift.how === 'orbit' && onTheirWay);
     reports[reports.length - 1] = { ...report, phase, success: flew && outcome !== 'lost' };
     if (outcome === undefined) return null;
     if (phase.kind === 'crew' && phase.end) bookCrew(company, phase.plan, phase.end);
     if (!flew) {
+      checkGoals(company);
+      return null;
+    }
+    if (phase.kind === 'moonwalk') {
+      const { plan, end } = phase;
+      if (outcome === 'success') payJob(company, 1, end?.bonus ?? 0);
+      else if (outcome === 'partial') payForTry(company, ROCKET_PARTIAL);
+      if (end) bookMoonwalk(company, plan, end);
       checkGoals(company);
       return null;
     }
@@ -811,6 +863,13 @@ function answered(phase: RocketPhase, choice: PhaseChoice): RocketPhase | null {
     const choices = [...phase.choices, choice];
     const over = moonChoices(phase.plan, choices) === null;
     return { ...phase, choices, end: over ? endMoon(phase.plan, choices) : null };
+  }
+  if (phase.kind === 'moonwalk') {
+    const next = moonwalkChoices(phase.plan, phase.choices);
+    if (!next || !isMoonwalkAnswer(next, choice)) return null;
+    const choices = [...phase.choices, choice];
+    const over = moonwalkChoices(phase.plan, choices) === null;
+    return { ...phase, choices, end: over ? endMoonwalk(phase.plan, choices) : null };
   }
   if (!meetChoices(phase.plan, phase.choices).includes(choice)) return null;
   const choices = [...phase.choices, choice];

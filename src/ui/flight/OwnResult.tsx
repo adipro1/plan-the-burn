@@ -1,5 +1,5 @@
 import { chapterThreeText } from '../../text/chapter-three.ts';
-import { type CSSProperties, useEffect, useMemo } from 'react';
+import { type CSSProperties, Suspense, lazy, useEffect, useMemo } from 'react';
 import { LAST_JOB, ROCKET_JOBS, SPACE } from '../../data/company/rockets.ts';
 import { flightOfReport } from '../../game/company/rocket/agency.ts';
 import { FIRST_HUMAN } from '../../game/company/moonway.ts';
@@ -37,6 +37,8 @@ import { SmallEarth } from '../land/SmallEarth.tsx';
 import { enlarged } from '../land/scale.ts';
 import { MainButton } from '../MainButton.tsx';
 
+const MoonwalkResult = lazy(() => import('./MoonwalkResult.tsx'));
+
 /** What later flights bring along. Reports of old games know none of it. */
 type Told = RocketReport & {
   /** M that the client has paid with the signature. */
@@ -55,6 +57,8 @@ function storyOf(phase: RocketReport['phase']): readonly [string, string] | null
   if (phase.kind === 'crew')
     return (phase.plan.crew.length > 0 ? crewText.story : crewText.dummy)[phase.end.story];
   if (phase.kind === 'moon') return [moonTitle(phase.end), moonEndText(phase.end)];
+  // Its words come with its own card.
+  if (phase.kind === 'moonwalk') return null;
   const { plan, end } = phase;
   return [endTitle(plan.kind, plan.leg, end), endText(plan.kind, end, plan.leg)];
 }
@@ -199,7 +203,13 @@ const FACES = {
 } as const;
 
 /** Whoever was on board, and how they are. */
-function OnBoard({ end: { people, push, touchdown, found } }: { end: CrewEnd }) {
+function OnBoard({
+  end: { people, push, touchdown },
+  found,
+}: {
+  end: Pick<CrewEnd, 'people' | 'push' | 'touchdown'>;
+  found: CrewEnd['found'];
+}) {
   // Nobody reads numbers beside somebody who did not come back.
   const quiet = people.some(({ fate }) => fate === 'lost');
   const { down } = text;
@@ -314,7 +324,19 @@ function Paid({ report }: { report: Told }) {
 }
 
 /** What came of a flight of an own rocket. */
-export function OwnResult({ report, stage }: { report: RocketReport; stage: LandStage }) {
+export function OwnResult({
+  report,
+  stage,
+  words,
+  onLeave,
+}: {
+  report: RocketReport;
+  stage: LandStage;
+  /** Title and sentence, where they do not follow from the report alone. */
+  words?: readonly [title: string, about: string];
+  /** What the button does, in place of going back to the land. */
+  onLeave?: () => void;
+}) {
   // One that comes down with its engines on has no parachute left to open.
   const flight = useMemo(() => flightOfReport(report), [report]);
   const { orbit } = flight;
@@ -333,7 +355,7 @@ export function OwnResult({ report, stage }: { report: RocketReport; stage: Land
     phase.end.outcome !== 'lost';
   const fell = phase?.kind === 'home' ? phase.end : null;
   const moon = phase?.kind === 'moon' && phase.end !== null && STANDS.has(phase.end.story);
-  const crew = phase?.kind === 'crew' ? phase.end : null;
+  const crew = phase?.kind === 'crew' || phase?.kind === 'moonwalk' ? phase.end : null;
   /** Somebody did not come back. Then this card is quiet. */
   const lost = crew?.people.some(({ fate }) => fate === 'lost') ?? false;
   const broke = phase?.kind === 'crew' && phase.plan.lift.how !== 'orbit';
@@ -351,7 +373,7 @@ export function OwnResult({ report, stage }: { report: RocketReport; stage: Land
       ? crewText.firstEver(firstName(pioneer.person))
       : first
         ? text.title.first
-        : verdict.title;
+        : (words?.[0] ?? verdict.title);
   const goal = goalAhead(report, hangar?.highest ?? 0);
   // Only what the rules have really counted.
   const safer = [...new Set(report.plan.stages.map(({ engine }) => engine))].find((engine) =>
@@ -380,11 +402,13 @@ export function OwnResult({ report, stage }: { report: RocketReport; stage: Land
     const timer = setTimeout(() => play('win'), 700);
     return () => clearTimeout(timer);
   }, [great]);
-  const leave = () =>
-    stage.home(() => {
-      closeOwnResult();
-      forgetCrew();
-    });
+  const leave =
+    onLeave ??
+    (() =>
+      stage.home(() => {
+        closeOwnResult();
+        forgetCrew();
+      }));
   return (
     <dialog open aria-label={title} className="outcome own-result land-sheet m-0 ml-auto text-text">
       <h1 className="text-2xl">{title}</h1>
@@ -398,8 +422,10 @@ export function OwnResult({ report, stage }: { report: RocketReport; stage: Land
           </p>
         )}
         {moon && <OnTheMoon />}
-        {crew && <p className="own-free">{storyOf(phase)?.[1]}</p>}
-        {crew && <OnBoard end={crew} />}
+        {crew && <p className="own-free">{words?.[1] ?? storyOf(phase)?.[1]}</p>}
+        {crew && (
+          <OnBoard end={crew} found={phase?.kind === 'crew' && phase.end ? phase.end.found : []} />
+        )}
         {orbit && !fell && !touched && !moon && !crew && <InOrbit orbit={orbit} first={first} />}
         {end !== 'no-liftoff' && !orbit && !crew && (
           <p className="own-height" data-good={good || undefined}>
@@ -450,5 +476,11 @@ export function OwnOutcome({ stage }: { stage: LandStage }) {
   // The end of the chapter is told on a page of its own, over the picture of the station.
   if (own?.step === 'result' && own.report.job === LAST_JOB && own.report.success)
     return <StationPage onClose={() => stage.home(closeOwnResult)} />;
+  if (own?.step === 'result' && own.report.phase?.kind === 'moonwalk')
+    return (
+      <Suspense>
+        <MoonwalkResult report={own.report} stage={stage} />
+      </Suspense>
+    );
   return own?.step === 'result' ? <OwnResult report={own.report} stage={stage} /> : null;
 }

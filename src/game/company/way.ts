@@ -59,7 +59,7 @@ export const WAY_IDEAS = [
 ] as const;
 
 /** Why a larger building is needed: for the first rocket into orbit, the one with the station, or for people. */
-export type WorksFor = 'orbit' | 'station' | 'people';
+export type WorksFor = 'orbit' | 'station' | 'people' | 'moon';
 interface Works {
   readonly kind: BuildingKind;
   readonly level: Level;
@@ -75,17 +75,25 @@ const FOR_PEOPLE: readonly Works[] = [
   { kind: 'hall', level: 3, why: 'people' },
   { kind: 'pad', level: 2, why: 'people' },
 ];
+/** 14 tons on top need the widest rocket of all. */
+const FOR_MOON: readonly Works[] = [
+  { kind: 'hall', level: 3, why: 'moon' },
+  { kind: 'pad', level: 3, why: 'moon' },
+];
+const MOONSHIPS: ReadonlySet<string> = new Set(['moon-lander-up', 'moon-crew']);
 /** Jobs for the largest rocket. */
-const LARGE: ReadonlySet<string> = new Set(['station', COMEBACK_JOB, 'moon-robot', 'moon-crew']);
+const LARGE: ReadonlySet<string> = new Set(['station', COMEBACK_JOB, 'moon-robot']);
 /** Every rocket into orbit needs the larger hall, also when somebody has sold it since the first one. */
 const worksFor = (job: string): readonly Works[] =>
   job === FIRST_ROCKET_JOB
     ? []
-    : CREW_JOBS[job]
-      ? FOR_PEOPLE
-      : LARGE.has(job)
-        ? FOR_STATION
-        : FOR_ORBIT;
+    : MOONSHIPS.has(job)
+      ? FOR_MOON
+      : CREW_JOBS[job]
+        ? FOR_PEOPLE
+        : LARGE.has(job)
+          ? FOR_STATION
+          : FOR_ORBIT;
 
 /** What the next rocket is for. */
 export type RocketWhy =
@@ -101,6 +109,8 @@ export type RocketWhy =
   | 'moon'
   | 'dummy'
   | 'human'
+  | 'lander'
+  | 'moonwalk'
   | 'great';
 const WHY: Readonly<Record<string, RocketWhy>> = {
   [FIRST_ROCKET_JOB]: 'job',
@@ -113,7 +123,8 @@ const WHY: Readonly<Record<string, RocketWhy>> = {
   'moon-robot': 'moon',
   'dummy-first': 'dummy',
   'first-human': 'human',
-  'moon-crew': 'moon',
+  'moon-lander-up': 'lander',
+  'moon-crew': 'moonwalk',
 };
 /** Several clients call, and the player says who comes first. */
 export type ChooseWhy = 'meet' | 'earn' | 'more' | 'practise';

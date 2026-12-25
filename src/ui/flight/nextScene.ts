@@ -11,6 +11,7 @@ import { useAgency } from '../../state/agencyStore.ts';
 import { comebackText } from '../../text/comeback.ts';
 import { homeText } from '../../text/home.ts';
 import { crewScene } from './crewScene.ts';
+import { moonwalkScene } from './moonwalkScene.ts';
 
 /**
  * What comes after the climb is made while the film of the climb runs, so that nobody waits between
@@ -135,5 +136,7 @@ function partsOf(
       return [import('./OwnMeet.tsx'), meetRoom(stage, phase)];
     case 'moon':
       return [import('./OwnMoon.tsx'), moonScene(stage, phase.plan.craft)];
+    case 'moonwalk':
+      return [import('./OwnMoonwalk.tsx'), moonwalkScene(stage, phase.plan)];
   }
 }

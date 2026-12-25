@@ -14,6 +14,7 @@ import type { RocketPlan, StagePlan } from './design.ts';
 import type { CapsuleDesign } from './capsule.ts';
 import type { CrewPhase } from './crewFlight.ts';
 import type { HomeChoice, HomeEnd, HomePlan } from './home.ts';
+import type { MoonwalkPhase } from './moonwalk.ts';
 import type { MeetChoice, MeetEnd, MeetPlan } from './meet.ts';
 import type { MoonChoice, MoonEnd, MoonPlan, MoonSite, MoonStory } from './moon.ts';
 import type { EngineLessons, RocketFault, RocketRisk } from './faults.ts';
@@ -159,7 +160,8 @@ export type RocketPhase =
       readonly choices: readonly MoonChoice[];
       readonly end: MoonEnd | null;
     }
-  | CrewPhase;
+  | CrewPhase
+  | MoonwalkPhase;
 
 /** A first stage that has come back and waits in the hall. */
 export interface HallStage extends UsedStage {

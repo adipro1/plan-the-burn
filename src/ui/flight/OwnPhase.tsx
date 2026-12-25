@@ -8,6 +8,7 @@ import { answerOwn, endMorning, endOwnPhase, flyWithoutScene } from '../../state
 const OwnHome = lazy(() => import('./OwnHome.tsx').then((all) => ({ default: all.OwnHome })));
 const OwnMeet = lazy(() => import('./OwnMeet.tsx'));
 const OwnMoon = lazy(() => import('./OwnMoon.tsx'));
+const OwnMoonwalk = lazy(() => import('./OwnMoonwalk.tsx'));
 const OwnMorning = lazy(() => import('./OwnCrew.tsx').then((all) => ({ default: all.OwnMorning })));
 const OwnCrew = lazy(() => import('./OwnCrew.tsx').then((all) => ({ default: all.OwnCrew })));
 const OwnComeback = lazy(() =>
@@ -41,6 +42,8 @@ export function OwnPhase({ report, stage }: { report: RocketReport; stage: LandS
         <OwnCrew key={report.id} report={{ phase }} {...its} />
       ) : phase?.kind === 'moon' ? (
         <OwnMoon key={report.id} report={{ phase }} {...its} />
+      ) : phase?.kind === 'moonwalk' ? (
+        <OwnMoonwalk key={report.id} report={{ phase }} {...its} />
       ) : null}
     </Suspense>
   );

@@ -5,6 +5,7 @@ interface Works {
   readonly orbit: Readonly<Record<string, WorksText>>;
   readonly station: Readonly<Record<string, WorksText>>;
   readonly people: Readonly<Record<string, WorksText>>;
+  readonly moon: Readonly<Record<string, WorksText>>;
   readonly button: string;
   readonly keep: (what: string, keep: string) => string;
 }
@@ -179,6 +180,18 @@ export const chapterTwoText = {
         text: 'Nobody climbs up a rocket',
         about: 'People need a lift, and a bridge to their hatch. Your pad has a ladder.',
         saving: 'Pad with lift and bridge',
+      },
+    },
+    moon: {
+      hall: {
+        text: 'Room for the widest rocket of all',
+        about: '4.4 metres across. Somebody could live in the first stage.',
+        saving: 'The largest hall',
+      },
+      pad: {
+        text: 'A pad for the Moon rocket',
+        about: 'It weighs more than 300 tons when it is full. The old pad would become a hole.',
+        saving: 'Launch pad for the Moon',
       },
     },
     button: 'See the building',

@@ -51,6 +51,7 @@ import type { HomeChoice } from '../src/game/company/rocket/home.ts';
 import type { MeetChoice } from '../src/game/company/rocket/meet.ts';
 import { flyMeet, meetChoices } from '../src/game/company/rocket/meet.ts';
 import { type CrewChoice, crewChoices } from '../src/game/company/rocket/crewFlight.ts';
+import { moonwalkChoices } from '../src/game/company/rocket/moonwalk.ts';
 import { flyMoon } from '../src/game/company/rocket/moon.ts';
 import { takeSeat } from '../src/game/company/rocket/seats.ts';
 import { canStart, isRunning, startResearch } from '../src/game/company/research.ts';
@@ -450,6 +451,7 @@ export function answerOf(company: Company, name: string): HomeChoice | MeetChoic
     if (name === 'careful') return question.crew;
     return any(question.options, phase.choices.length).key;
   }
+  if (phase.kind === 'moonwalk') return moonwalkChoices(phase.plan, phase.choices)?.crew ?? '';
   if (phase.kind === 'moon') return flyMoon(phase.plan, phase.choices).next?.crew ?? '';
   const list = meetChoices(phase.plan, phase.choices);
   const call = flyMeet(phase.plan, phase.choices).next;

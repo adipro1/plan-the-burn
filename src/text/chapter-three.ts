@@ -98,6 +98,14 @@ export const chapterThreeText = {
       text: 'Before anybody sits in it',
       about: 'You draw a capsule for people, and somebody goes first who does not mind anything.',
     },
+    lander: {
+      text: 'First the lander, then the people',
+      about: 'One rocket cannot carry it all. The lander goes up alone and waits for its crew.',
+    },
+    moonwalk: {
+      text: 'The lander is up there. It has a ladder',
+      about: 'Three people, one more rocket, and the longest walk anybody here has ever planned.',
+    },
     human: {
       text: 'It is time',
       about: 'The capsule has been up there and back. Now one of your three.',
@@ -106,10 +114,11 @@ export const chapterThreeText = {
   /** Why a flight with a capsule has to be flown once more. */
   onceMore: {
     rocket: 'The rocket gave up, and the capsule did its work. The next rocket is built better.',
+    moon: 'They are home, and that was right. Another lander is up there. The Moon is still there, too.',
     capsule: 'The rocket was fine. The capsule was not, and now we know what it needs.',
   },
   /** Everything of the chapter has been done. */
-  done: 'There is a robot on the Moon, and it is yours. It would like some company.',
+  done: 'Somebody of yours has walked on the Moon. That red light beside it is Mars.',
   /** Its name on the land. */
   centre: 'Training centre',
   savings: { text: 'A place to practise', about: 'Your crew trains on the stairs for now.' },
@@ -158,6 +167,16 @@ export const chapterThreeText = {
       name: 'A robot on the Moon',
       client: 'The university, on tiptoe',
       text: 'A lander with a small rover inside. The better the place where it stands, the more they pay.',
+    },
+    'moon-lander-up': {
+      name: 'A lander for two',
+      client: 'Everybody who ever looked up',
+      text: 'It waits in orbit until its people come. 14 tons, and it has a ladder.',
+    },
+    'moon-crew': {
+      name: 'People on the Moon',
+      client: 'Everybody who ever looked up',
+      text: 'Three people, nine days. Two of them go all the way down.',
     },
   } as Readonly<Record<string, { name: string; client: string; text: string }>>,
   /** The price in the list of jobs, and what is in the way. */

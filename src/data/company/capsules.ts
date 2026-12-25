@@ -129,6 +129,8 @@ export const CREW_JOBS: Readonly<Record<string, CrewJob>> = {
   'first-human': { days: 1, seats: 1 },
   'dummy-three': { days: 7, seats: 3, dummy: true },
   'week-above': { days: 7, seats: 3 },
+  // There, a day and a half on the ground, and back.
+  'moon-crew': { days: 9, seats: 3 },
 };
 /** M for changing the capsule on a rocket that is finished already. The crane has to come. */
 export const REFIT = 0.5;

@@ -12,7 +12,7 @@ import { capsuleFor, isCapsule, isDesign } from './rocket/capsule.ts';
 import { crewChoices, endCrew } from './rocket/crewFlight.ts';
 import { meetChoices } from './rocket/meet.ts';
 import { moonChoices } from './rocket/moon.ts';
-import { isMoonMemory } from './rocket/moonwalk.ts';
+import { endMoonwalk, isMoonMemory, moonwalkChoices } from './rocket/moonwalk.ts';
 import type { ComingBack, RocketReport } from './rocket/hangar.ts';
 import { ENGINES, NOSES, WIDTHS } from '../../data/company/rockets.ts';
 import type { Company, ResearchProject } from './state.ts';
@@ -94,6 +94,11 @@ function dropBrokenPhase({ hangar }: Company): void {
       return;
     }
     if (phase.kind === 'home' && homeChoices(phase.plan, phase.choice)) return;
+    if (phase.kind === 'moonwalk') {
+      if (!moonwalkChoices(phase.plan, phase.choices)) throw new Error('Nothing left to ask.');
+      endMoonwalk(phase.plan, phase.choices);
+      return;
+    }
     if (phase.kind === 'moon' && moonChoices(phase.plan, phase.choices)) return;
     if (phase.kind === 'meet' && meetChoices(phase.plan, phase.choices).length > 0) return;
   } catch {

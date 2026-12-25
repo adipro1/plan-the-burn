@@ -546,18 +546,6 @@ export const moonwalkText = {
       stay: 'Back to the land',
     },
   },
-  jobs: {
-    'moon-lander-up': {
-      name: 'A lander for two',
-      client: 'Everybody who ever looked up',
-      text: 'It waits in orbit until its people come. 14 tons, and it has a ladder.',
-    },
-    'moon-crew': {
-      name: 'People on the Moon',
-      client: 'Everybody who ever looked up',
-      text: 'Three people, eight days. Two of them go all the way down.',
-    },
-  } as Readonly<Record<string, { name: string; client: string; text: string }>>,
   /** For the paper on the next morning. */
   paper: {
     walked: (first: string) => `${first} walks on the Moon`,

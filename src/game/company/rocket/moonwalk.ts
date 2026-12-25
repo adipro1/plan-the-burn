@@ -354,15 +354,25 @@ export function planMoonwalk(launch: MoonwalkLaunch, dice: Dice): MoonwalkPlan {
 }
 
 /** The plan for a launch of this agency with these people. */
-export function moonwalkOf(company: Company, people: readonly string[], dice: Dice): MoonwalkPlan {
-  return planMoonwalk(moonLaunchOf(company, people), dice);
+export function moonwalkOf(
+  company: Company,
+  people: readonly string[],
+  dice: Dice,
+  capsule?: CapsuleDesign,
+): MoonwalkPlan {
+  return planMoonwalk(moonLaunchOf(company, people, capsule), dice);
 }
-export function moonLaunchOf(company: Company, people: readonly string[]): MoonwalkLaunch {
+export function moonLaunchOf(
+  company: Company,
+  people: readonly string[],
+  /** The one on the rocket. On the drawing board there may be another one by now. */
+  capsule?: CapsuleDesign,
+): MoonwalkLaunch {
   const state = capsuleOf(company);
   const corps = corpsOf(company);
   const stands = company.hangar?.moon?.findLast(({ site }) => site !== null);
   return {
-    design: { ...state.design, seats: 3 },
+    design: { ...(capsule ?? state.design), seats: 3 },
     crew: people.flatMap((person) => corps.crew.find((one) => one.person === person) ?? []),
     tried: state.dummy.includes(3) || corps.crew.some(({ flights }) => flights > 0),
     robot: stands?.site ?? null,

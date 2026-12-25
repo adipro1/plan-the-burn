@@ -58,6 +58,8 @@ export function rocketWords(
             chapterThreeText.onceMore[last.phase.plan.lift.how === 'orbit' ? 'capsule' : 'rocket'],
           button,
         };
+      if (step.why === 'again' && last?.phase?.kind === 'moonwalk')
+        return { text: text.rocket.again.text, about: chapterThreeText.onceMore.moon, button };
       if (step.why === 'again' && last)
         return {
           text: text.rocket.again.text,
