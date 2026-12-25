@@ -1,13 +1,18 @@
 import { useState } from 'react';
 import { ROCKET_GOALS, ROCKET_JOBS, SHARED_RIDE } from '../../data/company/rockets.ts';
+import { ESCAPE_TEST } from '../../data/company/capsules.ts';
 import { SEATS, SHARED_PAY } from '../../data/company/seats.ts';
 import { nextStep } from '../../game/company/guide.ts';
 import { craftOfJob, jobDone, taskOf } from '../../game/company/rocket/agency.ts';
+import { escapeFor } from '../../game/company/moonway.ts';
+import { escapeClosed } from '../../game/company/rocket/capsule.ts';
 import { hangarOf } from '../../game/company/rocket/hangar.ts';
 import { rocketOffers } from '../../game/company/rocket/workshop.ts';
 import type { Company } from '../../game/company/state.ts';
 import { open } from '../../state/agencyStore.ts';
+import { tryEscapeOwn } from '../../state/ownFlight.ts';
 import { technologyText } from '../../text/agency.ts';
+import { chapterThreeText } from '../../text/chapter-three.ts';
 import { rocketJobText } from '../../text/offers.ts';
 import { rocketText } from '../../text/rocket.ts';
 import { MainButton } from '../MainButton.tsx';
@@ -137,8 +142,32 @@ export function RocketJobs() {
       ) : (
         <p className="rj-busy">{text.busy}</p>
       )}
+      <EscapeRow company={company} />
       {next && rocket === null && <Next company={company} {...next} />}
     </section>
+  );
+}
+
+/** The insurance wants to see the escape rocket work, once for each capsule. It needs no rocket. */
+function EscapeRow({ company }: { company: Company }) {
+  const job = escapeFor(company);
+  if (job === null) return null;
+  const { key, cost, pay } = ESCAPE_TEST;
+  const { name = '' } = chapterThreeText.jobs[key] ?? {};
+  return (
+    <button
+      type="button"
+      className="rj-row"
+      disabled={escapeClosed(company) !== null}
+      onClick={() => void tryEscapeOwn(job)}
+    >
+      <JobPicture job={key} small />
+      <span>
+        <b>{name}</b>
+        <small>{chapterThreeText.escapeJob.costs(million(cost))}</small>
+      </span>
+      <em>{million(pay)}</em>
+    </button>
   );
 }
 

@@ -178,6 +178,33 @@ const LOOKS: Readonly<Record<string, Look>> = {
       </>
     ),
   },
+  'escape-test': {
+    sky: '#3a8fd6',
+    art: (
+      <>
+        <path d="M0 80h300v20H0z" fill="#24508c" />
+        <path d="M0 80h132v20H0z" fill="#4fae6a" />
+        <path d="M104 74h28v10h-28z" fill={GREY} />
+        <path
+          d="M120 72c2-14 8-26 20-36"
+          stroke="#fff"
+          strokeWidth="7"
+          strokeLinecap="round"
+          fill="none"
+          opacity=".8"
+        />
+        <g transform="translate(158 34) rotate(32) scale(.62)">
+          <path d="M-9-24L0-40 9-24M-4-32h8" stroke={RED} strokeWidth="2.500" fill="none" />
+          <path d="M-3.500-40v-18l3.500-7 3.500 7v18z" fill={PALE} />
+          <path d="M-4-40l-6 13 5-3zM4-40l6 13-5-3z" fill="#ffe27a" />
+          <path d="M-11-24H11l19 40c-17 9-43 9-60 0z" fill={PALE} />
+          <path d="M3-24h8l19 40c-8 4-18 6.500-28 6.700z" fill="#000" opacity=".13" />
+          <path d="M-30 16c17 9 43 9 60 0l-4 8c-14 8-38 8-52 0z" fill="#6b4a35" />
+          <circle r="9" fill={INK} />
+        </g>
+      </>
+    ),
+  },
   'dummy-three': {
     sky: '#5b4327',
     art: (

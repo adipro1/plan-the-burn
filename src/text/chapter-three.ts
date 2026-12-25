@@ -161,7 +161,7 @@ export const chapterThreeText = {
     },
   } as Readonly<Record<string, { name: string; client: string; text: string }>>,
   /** The price in the list of jobs, and what is in the way. */
-  escapeJob: { pays: (money: string) => money, busy: 'The pad has to be free for it.' },
+  escapeJob: { costs: (price: string) => `No rocket needed. Costs ${price}` },
   goals: {
     crew: 'Your first astronauts',
     'first-human': 'First human in space',

@@ -92,7 +92,7 @@ export function moonStep(company: Company, left: number): MoonStep | null {
 }
 
 /** The flight that the escape rocket should be tried for now, or null. */
-function escapeFor(company: Company): string | null {
+export function escapeFor(company: Company): string | null {
   const { jobs } = hangarOf(company);
   const wanted = [
     ['dummy-first', FIRST_HUMAN],

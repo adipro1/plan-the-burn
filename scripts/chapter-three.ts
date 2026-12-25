@@ -348,7 +348,7 @@ export function playMoon(name: string, difficulty: Difficulty, seed: number): Sl
   if (name === 'reckless')
     attempt(saveCapsule({ ...FIRST_CAPSULE, escape: false, spare: false, shield: 20 }));
 
-  const over = () => jobDone(now, 'moon-robot') && jobDone(now, FIRST_HUMAN);
+  const over = () => jobDone(now, 'moon-robot') && jobDone(now, FIRST_HUMAN) && stood > 0;
   /** The week of three is no part of the way. Whoever wants it gets another year. */
   let ends = Infinity;
   while (!(over() && jobDone(now, WEEK_ABOVE)) && now.day < Math.min(ends, start + LONGEST)) {

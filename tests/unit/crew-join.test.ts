@@ -90,6 +90,7 @@ const BLAST: RocketFault = {
   kind: 'thin-seam',
   part: 'tank',
   chance: 1,
+  found: false,
   stage: 0,
   unit: 0,
 };
