@@ -2,7 +2,7 @@
 
 One step at a time. Each step ends with something Adi tries, and the next one starts only with Adi's OK. A step also has to be measured on Adi's laptop before it counts as finished. What the game should become is in [SPEC.md](SPEC.md).
 
-**Now:** step 2 was reworked in the night of 24 December 2026, after Adi's verdict on the first version (see [PLAY.md](PLAY.md)). Adi on it: "it was really fun"; the sound still waits for a verdict. Measured on Adi's laptop that day at full sharpness: the launch runs at 60 pictures a second, 48 at the slowest, the land at 58, 24 at the slowest, with 26 late pictures. The causes that were found have been fixed since, and the land has to be measured again. Step 1 was approved on 2026-12-23: the land runs at 60 pictures a second on Adi's laptop, 47 at the slowest.
+**Now:** steps 2 to 5 are built and on the test link: chapter 1, chapter 2 (own rockets, up to a small station) and chapter 3 (people in space, up to the Moon). Adi asked on 2026-12-24 for chapters 2 and 3 without a pause between them. Chapter 1: "it was really fun", and smooth on Adi's laptop. Chapters 2 and 3 still wait for Adi's verdict and for a measurement there; the sound of all of them waits for somebody's ears.
 
 | Step                 | What gets built                                                                                             | We go on when                                                | Size       |
 | -------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | ---------- |

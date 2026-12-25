@@ -64,13 +64,15 @@ const EYES = 0.056;
 const SHELL = 0.224;
 const OPENS = 1.0;
 
+/** A piece of a circle, turned round to make a shell. */
+const arc = (r: number, from: number, to: number, steps: number): Corner[] =>
+  Array.from({ length: steps + 1 }, (_, i): Corner => {
+    const a = from + ((to - from) * i) / steps;
+    return [Math.max(0, Math.sin(a) * r), Math.cos(a) * r];
+  });
+
 /** A helmet with its visor pushed up. The head is in its middle, 0.165 m over the neck. */
 export function addOpenHelmet(s: Shape): void {
-  const arc = (r: number, from: number, to: number, steps: number): Corner[] =>
-    Array.from({ length: steps + 1 }, (_, i): Corner => {
-      const a = from + ((to - from) * i) / steps;
-      return [Math.max(0, Math.sin(a) * r), Math.cos(a) * r];
-    });
   s.put(new Matrix4().makeRotationX(Math.PI / 2 - 0.05).setPosition(0, 0.168, -0.012), () => {
     s.lathe('white', arc(SHELL, Math.PI, OPENS, 22), { sides: 64, soft: true });
     s.lathe('lining', arc(SHELL - 0.014, OPENS, Math.PI, 14), { sides: 40, soft: true });

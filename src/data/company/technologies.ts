@@ -10,7 +10,7 @@ export type Branch =
 export type Chapter = 1 | 2 | 3 | 4 | 5;
 
 /** The last chapter that every player can begin. Its later parts may still be missing. */
-export const LAST_CHAPTER: Chapter = 2;
+export const LAST_CHAPTER: Chapter = 3;
 
 /**
  * Technologies of an open chapter whose parts and missions are not in the game yet. Nobody can

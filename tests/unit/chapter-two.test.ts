@@ -465,7 +465,7 @@ describe('everything before chapter 2', () => {
     expect(read).not.toHaveProperty('chapter');
   });
 
-  it('opens with the first part of chapter 2 in the game that is online', () => {
-    expect(OPEN_CHAPTERS).toBe(2);
+  it('opens in the game that is online', () => {
+    expect(OPEN_CHAPTERS).toBeGreaterThanOrEqual(2);
   });
 });

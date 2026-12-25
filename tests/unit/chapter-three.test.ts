@@ -118,8 +118,8 @@ const report = (more: object) => more as unknown as RocketReport;
 const again = (company: Company) => readSave(writeSave({ company, seen: 0 }))?.company ?? null;
 
 describe('the way into chapter 3', () => {
-  it('stays closed for everybody until it is published', () => {
-    expect(OPEN_CHAPTERS).toBe(2);
+  it('is open in the game that is online', () => {
+    expect(OPEN_CHAPTERS).toBe(3);
   });
 
   it('begins after chapter 2, with nine letters on the table', () => {
