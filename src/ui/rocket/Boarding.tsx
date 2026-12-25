@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { HEADLAND } from '../../data/company/buildings.ts';
 import type { Warning } from '../../data/company/capsules.ts';
 import { dummyInstead, refitCapsule, sendDummy } from '../../game/company/rocket/agency.ts';
 import { escapeClosed } from '../../game/company/rocket/capsule.ts';
@@ -26,7 +27,7 @@ export default function Boarding({ stage }: { stage: LandStage }) {
     return () => clearTimeout(timer);
   }, [stage, design, chosen]);
   useEffect(() => {
-    stage.visit('pad');
+    stage.visit(HEADLAND);
     return () => stage.visit(null);
   }, [stage]);
   if (!rocket?.capsule || rocket.job === null) return null;

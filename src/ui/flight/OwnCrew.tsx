@@ -659,14 +659,8 @@ export function CabinPicture({ crew }: { crew: readonly string[] }) {
     return () => cancelAnimationFrame(id);
   }, [crew.length]);
   const person = crew[who];
-  const line =
-    person === undefined
-      ? ''
-      : state === 'talks'
-        ? (astronauts[person]?.launch ?? '')
-        : state === 'floats'
-          ? (astronauts[person]?.space ?? '')
-          : '';
+  // What they say up there comes in the next picture.
+  const line = person !== undefined && state === 'talks' ? (astronauts[person]?.launch ?? '') : '';
   if (dark) return null;
   return (
     <figure ref={frame} className="crew-cabin land-panel" data-state={state}>

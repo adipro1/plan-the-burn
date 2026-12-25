@@ -95,6 +95,15 @@ const BLAST: RocketFault = {
   unit: 0,
 };
 
+const noBridge = (pad: 1 | 2) => {
+  const company = onPad('first-human', { pad });
+  const { rocket } = hangarOf(company);
+  if (!rocket) throw new Error('No rocket.');
+  return problemsOf(company, rocket.plan, 'first-human').some(
+    ({ problem }) => problem === 'needs-bridge',
+  );
+};
+
 describe('a flight with people', () => {
   it('starts only when every seat has somebody who is well', () => {
     const company = onPad('first-human');
@@ -144,15 +153,7 @@ describe('a flight with people', () => {
   });
 
   it('needs the bridge of the second pad', () => {
-    const missing = (pad: 1 | 2) => {
-      const company = onPad('first-human', { pad });
-      const { rocket } = hangarOf(company);
-      if (!rocket) throw new Error('No rocket.');
-      return problemsOf(company, rocket.plan, 'first-human').some(
-        ({ problem }) => problem === 'needs-bridge',
-      );
-    };
-    expect([missing(1), missing(2)]).toEqual([true, false]);
+    expect([noBridge(1), noBridge(2)]).toEqual([true, false]);
   });
 
   it('pays once for the escape test, and its film waits for whoever loads the game again', () => {
