@@ -79,7 +79,8 @@ screen.resize(gl, wide, high, 1, 1);
 planet.width = Math.round(wide * 0.6);
 planet.height = Math.round(high * 0.6);
 let flight: MeetFlight = flyMeet(plan, said);
-const room = await MeetRoom.load(gl, screen, { planet, noise }, flight);
+const room = await MeetRoom.make(gl, screen, { planet, noise }, flight);
+room.rehearse(gl, screen);
 if (wish.get('from') !== 'start') room.startAfter(said.length);
 
 let last = performance.now();

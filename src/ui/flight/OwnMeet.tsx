@@ -7,7 +7,7 @@ import {
   flyMeet,
 } from '../../game/company/rocket/meet.ts';
 import type { LandStage } from '../../render/land/LandStage.ts';
-import { MeetRoom } from '../../render/land/own/meet/MeetRoom.ts';
+import type { MeetRoom } from '../../render/land/own/meet/MeetRoom.ts';
 import { callText, captionOf, meetText as text } from '../../text/meet.ts';
 import { SideButton } from '../MainButton.tsx';
 import { Face } from '../agency/Face.tsx';
@@ -17,6 +17,8 @@ import { duck, shot } from '../audio/engine.ts';
 import { percent } from '../format.ts';
 import { FirstPicture } from './FirstPicture.tsx';
 import { speaker } from './film.ts';
+import { letGoOfMeeting, meetRoom } from './nextScene.ts';
+import { useEscape } from './useEscape.ts';
 import './meet.css';
 
 interface Speaker {
@@ -45,32 +47,34 @@ export default function OwnMeet({
   stage,
   onAnswer,
   onDone,
+  onFail = onDone,
 }: {
   report: MeetReport;
   stage: LandStage;
   onAnswer: (choice: MeetChoice) => void;
   onDone: () => void;
+  /** The scene could not be shown. */
+  onFail?: () => void;
 }) {
   const who = speaker(useCompany());
   const [phase] = useState(report.phase);
   const [room, setRoom] = useState<MeetRoom | null>(null);
   const meet = phase?.kind === 'meet' ? phase : null;
-  const leave = useEffectEvent(onDone);
+  const leave = useEffectEvent(onFail);
   useEffect(() => {
     if (!meet) return undefined;
     let wanted = true;
-    let made: MeetRoom | null = null;
     stage
-      .furnish((gl, screen) =>
-        MeetRoom.load(gl, screen, stage.space, flyMeet(meet.plan, meet.choices ?? [])),
-      )
-      .then((ready) => {
-        made = ready;
-        if (!wanted) return ready.dispose();
+      .host(async (gl, screen) => {
+        const ready = await meetRoom(stage, { ...meet, choices: meet.choices ?? [], end: null });
+        if (!wanted) return null;
+        ready.rehearse(gl, screen);
         ready.startAfter(meet.choices?.length ?? 0);
-        stage.goToWorkshop(true, ready);
-        setRoom(ready);
-        return undefined;
+        letGoOfMeeting();
+        return ready;
+      })
+      .then((ready) => {
+        if (wanted && ready) setRoom(ready);
       })
       .catch((error: unknown) => {
         // Without its picture the flight still ends as it was calculated.
@@ -79,17 +83,9 @@ export default function OwnMeet({
       });
     return () => {
       wanted = false;
-      stage.goToWorkshop(false);
-      // The last picture may still be fading out.
-      setTimeout(() => made?.dispose(), 1500);
     };
   }, [stage, meet]);
-  if (!meet || !room)
-    return (
-      <div className="meet-opening">
-        <output className="title">{text.opening}</output>
-      </div>
-    );
+  if (!meet || !room) return null;
   return (
     <Meeting
       plan={meet.plan}
@@ -152,7 +148,6 @@ export function Meeting({
       },
       onAsk: () => {
         setAsks(true);
-        room.cover(250);
       },
       onSound: (what) => SOUNDS[what](),
       onEnd: () => {
@@ -168,14 +163,20 @@ export function Meeting({
   const answer = (choice: MeetChoice) => {
     if (!asks) return;
     setAsks(false);
-    room.cover(0);
     said.current.push(choice);
     // It is saved before anybody sees what comes of it.
     onAnswer(choice);
     const next = flyMeet(plan, said.current);
     setFlight(next);
     room.fly(next);
+    // The next part has words of its own.
+    setSection('');
   };
+
+  useEscape(() => {
+    if (picture) onDone();
+    else if (!asks) room.skip();
+  });
 
   const caption = captionOf(kind, section, junk, leg);
   const call = asks ? flight.next : null;
@@ -383,10 +384,20 @@ function Question({
       window.removeEventListener('keydown', press);
     };
   }, [crew, time]);
+  const card = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (card.current) now.cover(innerHeight - card.current.getBoundingClientRect().top);
+    return () => now.cover(0);
+  }, [now]);
   const [had] = useState(() => ({ gas: now.now.gas, battery: now.now.battery }));
 
   return (
-    <section className="trouble land-sheet meet-call" role="alertdialog" aria-label={words.says}>
+    <section
+      ref={card}
+      className="trouble land-sheet meet-call"
+      role="alertdialog"
+      aria-label={words.says}
+    >
       <header className="trouble-head">
         <span className="trouble-face">
           <Face portrait={who.portrait} mood={calm || key === 'grab' ? 'calm' : 'worried'} />

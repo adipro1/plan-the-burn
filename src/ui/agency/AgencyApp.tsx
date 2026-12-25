@@ -56,6 +56,7 @@ import { Aftermath } from '../flight/Aftermath.tsx';
 import { OwnNumbers, OwnRoad } from '../flight/OwnNumbers.tsx';
 import { OwnFiringNumbers } from '../flight/OwnFiring.tsx';
 import { OwnOutcome } from '../flight/OwnResult.tsx';
+import { OwnPhase } from '../flight/OwnPhase.tsx';
 import { seesHeadland, useOwn } from '../flight/useOwn.ts';
 import { FlightNumbers } from '../land/FlightNumbers.tsx';
 import { LifeNews } from '../land/LifeNews.tsx';
@@ -139,6 +140,10 @@ export function AgencyApp() {
   useLife(stage, company, loaded);
   useOwn(stage, company, loaded);
   const own = useAgency((s) => s.own !== null);
+  /** The film of the climb is over, and the flight goes on in another scene. */
+  const later = useAgency((s) =>
+    s.own?.step === 'home' || s.own?.step === 'meet' ? s.own.report : null,
+  );
   const road = useAgency((s) => s.arrival !== null);
   const firing = useAgency((s) => s.firing !== null);
   useLandPicture(stage);
@@ -150,6 +155,7 @@ export function AgencyApp() {
     (s) =>
       workshopNow(s) !== null ||
       s.result !== null ||
+      s.own !== null ||
       s.screen === 'rocket' ||
       s.screen === 'chapter',
   );
@@ -201,7 +207,8 @@ export function AgencyApp() {
       {loaded && title === 'settings' && <SettingsSheet />}
       {playing && (
         <>
-          {mode === 'land' && <Land stage={stage} company={company} party={party} />}
+          {later && <OwnPhase report={later} stage={stage} />}
+          {mode === 'land' && !later && <Land stage={stage} company={company} party={party} />}
           <JourneyMoments />
           {mode === 'ready' && !dark && <Ready stage={stage} />}
           {mode === 'launch' &&
@@ -897,6 +904,7 @@ function useKeys(stage: LandStage | null): void {
       };
       const move = moves[event.key];
       if (move) stage.turn(...move);
+      else if (event.key === 'Escape' && useLand.getState().mode === 'launch') stage.skipOwn();
       else if (useLand.getState().mode !== 'land' || useAgency.getState().title) return;
       else if (event.key === 'Escape') {
         open(null);

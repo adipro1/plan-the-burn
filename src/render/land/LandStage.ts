@@ -107,6 +107,8 @@ export interface Room {
   setHour(hour: number): void;
   turn(by: number): void;
   draw(gl: WebGLRenderer, screen: Screen, seconds: number, width: number, height: number): void;
+  /** Made for one time only. */
+  dispose?(): void;
 }
 
 /** Draws the land and the launch, and moves the camera. React only shows what is over it. */
@@ -172,18 +174,58 @@ export class LandStage {
   }
   /** A film that has the whole picture, over the land and over the last picture of a launch. */
   #guest: Room | null = null;
-  host(room: Room | null, then?: () => void): void {
-    const change = () => {
-      if (this.#guest) this.#guest.on = false;
-      this.#guest = room;
-      if (room) room.on = true;
-      this.#labels.hide();
-      this.#clearAt = performance.now() + 1000;
-      then?.();
-    };
+  /** The guest that is being made ready behind the dark. */
+  #coming: object | null = null;
+  /**
+   * Goes dark, lets a film draw everything once at a small size, and then shows it. The film stays
+   * until the way home, so its last picture stands behind the result. Null calls it off.
+   */
+  async host<T extends Room>(
+    ready: (gl: WebGLRenderer, screen: Screen) => Promise<T | null>,
+  ): Promise<T | null> {
+    const coming = {};
+    this.#coming = coming;
     // The picture may be dark already, for the same reason.
-    if (useLand.getState().dark) change();
-    else this.#cut(change);
+    if (!useLand.getState().dark) {
+      useLand.setState({ dark: true });
+      await new Promise((resolve) => setTimeout(resolve, FADE * 1000));
+    }
+    let room: T | null = null;
+    try {
+      this.#screen.resize(this.#gl, 256, 144, 1, 1);
+      this.#sized = '';
+      if (this.#coming === coming && !this.#ended) room = await ready(this.#gl, this.#screen);
+    } finally {
+      // Somebody else may have come in the meantime.
+      if (this.#coming !== coming || this.#ended) {
+        room?.dispose?.();
+        room = null;
+      } else {
+        this.#coming = null;
+        if (room) this.#welcome(room);
+        useLand.setState({ dark: false });
+      }
+    }
+    return room;
+  }
+  #welcome(room: Room): void {
+    this.#dismiss();
+    if (this.#playing) {
+      this.#endOwn();
+      this.#dressPad();
+    }
+    this.#guest = room;
+    room.on = true;
+    this.#labels.hide();
+    this.#clearAt = performance.now() + 1000;
+    useLand.setState({ mode: 'done', place: null, caption: null });
+  }
+  #dismiss(): void {
+    if (!this.#guest) return;
+    this.#guest.on = false;
+    this.#guest.dispose?.();
+    this.#guest = null;
+    this.#world.shadowsNow();
   }
   /** The Earth as it is seen from an orbit, for rooms that lie outside of the air. */
   get space(): Pick<LaunchView, 'planet' | 'noise'> {
@@ -555,6 +597,7 @@ export class LandStage {
     this.#playing = true;
     this.inWorkshop = this.workshop.on = false;
     this.#unseen = own.film.marks();
+    this.#goesOn = report.phase?.end === null;
     Object.assign(ownNow, { on: true, seconds: 0, t: -5, altitude: 0, speed: 0, beat: 'count' });
     Object.assign(ownNow, {
       power: 0,
@@ -634,7 +677,21 @@ export class LandStage {
     if (!film || !this.#playing) return;
     this.#cut(() => {
       ownNow.seconds = film.skipTo(ownNow.seconds);
+      // What comes next begins behind the same dark.
+      if (!this.#goesOn || ownNow.seconds < ownNow.lasts) return false;
+      this.#endFilm();
+      return true;
     });
+  }
+  /** The flight goes on after its film, with the way home or beside another craft. */
+  #goesOn = false;
+  #endFilm(): void {
+    useLand.setState({
+      mode: 'done',
+      launch: this.#meter.result(),
+      launchSlow: slowText(this.#meter),
+    });
+    this.#meter.clear();
   }
 
   #drawOwn(own: Own, seconds: number): void {
@@ -673,14 +730,7 @@ export class LandStage {
     }
     ownNow.seconds = now;
     ownNow.power = this.#onRoad ? 0 : this.#onStand ? own.firing.thrust : film.power;
-    if (now >= ownNow.lasts && mode === 'launch') {
-      useLand.setState({
-        mode: 'done',
-        launch: this.#meter.result(),
-        launchSlow: slowText(this.#meter),
-      });
-      this.#meter.clear();
-    }
+    if (now >= ownNow.lasts && mode === 'launch') this.#endFilm();
   }
 
   /** Shows how the agency is doing: what has grown, who works and who comes to a launch. */
@@ -704,6 +754,9 @@ export class LandStage {
   /** Another agency comes: nothing of the last one stays, neither its things nor its party. */
   reset(): void {
     this.#another = true;
+    if (this.#coming) useLand.setState({ dark: false });
+    this.#coming = null;
+    this.#dismiss();
     this.#endOwn();
     this.#admired = Number.NaN;
     this.#world.forget();
@@ -939,8 +992,7 @@ export class LandStage {
         this.#dressPad();
         this.#world.shadowsNow();
       }
-      if (this.#guest) this.#guest.on = false;
-      this.#guest = null;
+      this.#dismiss();
       this.#fresh = true;
       this.#morning = false;
       this.#clearAt = performance.now() + 1000;
@@ -959,14 +1011,13 @@ export class LandStage {
     });
   }
 
-  /** Changes the scene while the picture is dark. */
-  #cut(change: () => void): void {
+  /** Changes the scene while the picture is dark. It stays dark for what follows if that says so. */
+  #cut(change: () => boolean | undefined | void): void {
     if (useLand.getState().dark) return;
     useLand.setState({ dark: true });
     setTimeout(() => {
       if (this.#ended) return;
-      change();
-      useLand.setState({ dark: false });
+      if (change() !== true) useLand.setState({ dark: false });
     }, FADE * 1000);
   }
 
@@ -996,6 +1047,8 @@ export class LandStage {
         this.#labels.hide();
         this.#clearAt = now + 1000;
       });
+    // Behind the dark something else is being drawn.
+    if (this.#coming && dark) return;
     if (this.#guest) {
       const room = this.#room;
       this.#room = this.#guest;

@@ -6,6 +6,12 @@ import type { Company, FlightPlan, FlightReport } from '../src/game/company/stat
 import { flyNext, nextFlight, play, startCompany } from '../src/game/company/company.ts';
 import { act } from '../src/game/company/engine.ts';
 import { answerTrouble, prepareFlight } from '../src/game/company/flightPlan.ts';
+import { HEADLAND } from '../src/data/company/buildings.ts';
+import { ROCKET_JOBS } from '../src/data/company/rockets.ts';
+import { TECHNOLOGIES } from '../src/data/company/technologies.ts';
+import { answerPhase, launchRocket } from '../src/game/company/rocket/agency.ts';
+import type { HomeChoice } from '../src/game/company/rocket/home.ts';
+import { SAMPLES } from '../src/game/company/rocket/samples.ts';
 
 /** Agencies at moments that show every screen, taken out of games that were played by the rules. */
 const WANTED = {
@@ -109,3 +115,70 @@ export const badEve = () =>
     const { outcome, cause } = after();
     return outcome === 'lost' && cause !== undefined && cause in CASES;
   });
+
+/**
+ * Chapter 2: an own rocket stands on the pad with the capsule that has to come home again. With
+ * these two answers, and the dice of this game, it does.
+ */
+export function capsuleEve(): { readonly save: string; readonly answers: readonly HomeChoice[] } {
+  const JOB = 'there-and-back';
+  const job = ROCKET_JOBS[JOB];
+  const plan = SAMPLES.find(({ key }) => key === 'nine-small')?.plan;
+  if (!job || !plan) throw new Error('The job or its rocket is gone.');
+  const building = { level: 1, works: null } as const;
+  for (let seed = 1; seed < 60; seed++) {
+    const company: Company = {
+      ...startCompany('Test', 'normal', seed),
+      money: 30,
+      nextId: 50,
+      chapter: 2,
+      reports: [{ craft: -1, day: 0, outcome: 'success', fault: null, test: null, pay: 0 }],
+      achieved: ['university-radio', 'earth-photos'],
+      technologies: Object.entries(TECHNOLOGIES).flatMap(([key, { chapter }]) =>
+        chapter <= 2 ? [key] : [],
+      ),
+      buildings: [
+        { ...building, id: 40, kind: 'hall', plot: 0, level: 3 },
+        { ...building, id: 41, kind: 'office', plot: 1, level: 2 },
+        { ...building, id: 42, kind: 'pad', plot: HEADLAND },
+      ],
+      hangar: {
+        draft: null,
+        reports: [],
+        engines: {},
+        flown: {},
+        highest: 400,
+        orbits: 1,
+        jobs: { 'weather-balloon': 1 },
+        rocket: {
+          id: 43,
+          name: 'Gull',
+          plan,
+          goal: job.goal,
+          payload: job.payload,
+          job: JOB,
+          stage: 'pad',
+          until: null,
+          risks: [],
+          faults: [],
+          cost: 3,
+        },
+      },
+    };
+    const up = act(company, launchRocket());
+    if (!up.ok) throw new Error(up.why);
+    for (const way of ['steep', 'middle', 'flat'] as const)
+      for (const line of ['cut', 'wait'] as const) {
+        const answers: HomeChoice[] = [{ way }, { way, line }];
+        let now = up.company;
+        for (const answer of answers) {
+          const next = act(now, answerPhase(answer));
+          if (next.ok) now = next.company;
+        }
+        const phase = now.hangar?.reports.at(-1)?.phase;
+        if (phase?.kind === 'home' && phase.end?.story === 'soft')
+          return { save: text(company), answers };
+      }
+  }
+  throw new Error('He never came home.');
+}

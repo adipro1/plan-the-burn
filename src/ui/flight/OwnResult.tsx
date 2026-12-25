@@ -3,6 +3,7 @@ import { ROCKET_JOBS, SPACE } from '../../data/company/rockets.ts';
 import { flightOfReport } from '../../game/company/rocket/agency.ts';
 import { learnedInFlight } from '../../game/company/rocket/faults.ts';
 import { LOST, hangarOf, type RocketReport } from '../../game/company/rocket/hangar.ts';
+import type { HomeEnd } from '../../game/company/rocket/home.ts';
 import { goalOf } from '../../game/company/rocket/design.ts';
 import { adviceFor } from '../../game/company/rocket/preview.ts';
 import type { RocketFlight } from '../../sim/rocketAscent.ts';
@@ -12,6 +13,8 @@ import { EARTH } from '../../data/bodies.ts';
 import { closeOwnResult } from '../../state/ownFlight.ts';
 import { useAgency } from '../../state/agencyStore.ts';
 import { rocketText } from '../../text/rocket.ts';
+import { homeText } from '../../text/home.ts';
+import { endText, endTitle } from '../../text/meet.ts';
 import { ownFlightText as text } from '../../text/own-flight.ts';
 import { play } from '../agency/effects.ts';
 import { climbed, climbedOf, duration, kg, million } from '../format.ts';
@@ -29,13 +32,15 @@ type Told = RocketReport & {
   readonly seats?: readonly { readonly pay: number }[];
   readonly refund?: number;
   readonly full?: true;
-  /** What the player did after the climb. */
-  readonly phase?: {
-    readonly kind: 'home' | 'meet';
-    readonly plan: object;
-    readonly end: { readonly outcome: 'success' | 'partial' | 'lost' } | null;
-  };
 };
+
+/** What came of the part after the climb, in a few words and in one sentence. */
+function storyOf(phase: RocketReport['phase']): readonly [string, string] | null {
+  if (!phase?.end) return null;
+  if (phase.kind === 'home') return homeText.story[phase.end.story];
+  const { plan, end } = phase;
+  return [endTitle(plan.kind, plan.leg, end), endText(plan.kind, end)];
+}
 
 /** What a flight was, in the fewest words. Higher than ever counts only if it came back whole. */
 export function verdictOf(
@@ -48,8 +53,13 @@ export function verdictOf(
 } {
   const { end, highest, success, record, job } = report;
   const { title } = text;
-  if ((report as Told).phase?.end?.outcome === 'lost')
-    return { title: title.phase, good: false, record };
+  const { phase } = report;
+  if (phase?.end)
+    return {
+      title: storyOf(phase)?.[0] ?? title.phase,
+      good: phase.end.outcome !== 'lost',
+      record,
+    };
   if (end === 'orbit' && success) return { title: title.orbit, good: true, record };
   if (LOST.includes(end) || end === 'wrong-orbit')
     return { title: title.lost(end), good: false, record: false };
@@ -101,10 +111,30 @@ function InOrbit({ orbit, first }: { orbit: Orbit; first: boolean }) {
         </g>
       </svg>
       <span>{text.up.orbit}</span>
-      <strong>{heightsOf(orbit)}</strong>
+      <strong data-long={orbit.apogee >= 1e4 || undefined}>{heightsOf(orbit)}</strong>
       <small>{text.up.round(duration(every))}</small>
       {first && <em>{text.up.first}</em>}
     </div>
+  );
+}
+
+/** A capsule that has left its orbit again: what its passenger went through. */
+function CameDown({ orbit, end }: { orbit: Orbit; end: HomeEnd }) {
+  const { down } = text;
+  const rows = [
+    [down.orbit, heightsOf(orbit)],
+    ...(end.push > 0.5 ? [[down.push, homeText.g(end.push)] as const] : []),
+    ...(end.touchdown > 0 ? [[down.touch, homeText.line.speed(end.touchdown)] as const] : []),
+  ] as const;
+  return (
+    <dl className="own-rows own-down">
+      {rows.map(([name, value]) => (
+        <div key={name}>
+          <dt>{name}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
@@ -112,9 +142,7 @@ function InOrbit({ orbit, first }: { orbit: Orbit; first: boolean }) {
 function Delivered({ report }: { report: Told }) {
   const { craft, seats = [], phase, payload, full = false, success } = report;
   if (phase) {
-    const { kind } = phase.plan as { kind?: string };
-    const lines = text.phases[phase.kind === 'home' ? 'home' : (kind ?? '')];
-    const line = phase.end && lines?.[phase.end.outcome];
+    const line = storyOf(phase)?.[1];
     return line ? <p className="own-free">{line}</p> : null;
   }
   if (!success) return null;
@@ -175,12 +203,14 @@ export function OwnResult({ report, stage }: { report: RocketReport; stage: Land
   const verdict = verdictOf(report, hard);
   const { good, record } = verdict;
   // The rocket has done its part, so nothing about it has to be better.
-  const over = (report as Told).phase !== undefined;
+  const { phase } = report;
+  const over = phase !== undefined;
+  const fell = phase?.kind === 'home' ? phase.end : null;
   const cause = over || (good && report.failures.length === 0) ? null : causeOf(report, flight);
   const { highest, pay, end } = report;
   const company = useAgency((s) => s.company);
   const hangar = company && hangarOf(company);
-  const first = good && report.end === 'orbit' && hangar?.orbits === 1;
+  const first = good && !phase && report.end === 'orbit' && hangar?.orbits === 1;
   const title = first ? text.title.first : verdict.title;
   const goal = goalAhead(report, hangar?.highest ?? 0);
   // Only what the rules have really counted.
@@ -207,7 +237,8 @@ export function OwnResult({ report, stage }: { report: RocketReport; stage: Land
   return (
     <dialog open aria-label={title} className="outcome own-result land-sheet m-0 ml-auto text-text">
       <h1 className="text-2xl">{title}</h1>
-      {orbit && <InOrbit orbit={orbit} first={first} />}
+      {orbit && fell && <CameDown orbit={orbit} end={fell} />}
+      {orbit && !fell && <InOrbit orbit={orbit} first={first} />}
       {end !== 'no-liftoff' && !orbit && (
         <p className="own-height" data-good={good || undefined}>
           <span>{text.highest}</span>

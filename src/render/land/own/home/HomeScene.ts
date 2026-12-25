@@ -3,6 +3,7 @@ import {
   Group,
   HemisphereLight,
   type Mesh,
+  type Object3D,
   PerspectiveCamera,
   PointLight,
   Scene,
@@ -178,8 +179,11 @@ export class HomeScene implements Room {
     for (const canopy of [this.#main, this.#spare]) canopy.group.visible = false;
   }
 
-  /** Makes everything and draws every view once out of sight, so nothing stutters later. */
-  static async load(
+  /**
+   * Makes everything while something else is shown. The graphics chip gets its programs now, so that
+   * it can prepare them beside its other work.
+   */
+  static async make(
     gl: WebGLRenderer,
     screen: Screen,
     world: World,
@@ -187,7 +191,45 @@ export class HomeScene implements Room {
     livery: Livery,
     words: CabinWords,
   ): Promise<HomeScene> {
-    const scene = new HomeScene(world, launch, await RocketKit.load(), livery, words);
+    const kit = await RocketKit.load();
+    await pause();
+    const scene = new HomeScene(world, launch, kit, livery, words);
+    await pause();
+    const camera = scene.#camera;
+    const front = scene.#front;
+    front.environment = launch.mirror;
+    front.add(scene.#body);
+    const all: Promise<unknown>[] = [];
+    screen.begin(gl, true);
+    all.push(gl.compileAsync(front, camera), gl.compileAsync(scene.#cabin.scene, camera));
+    screen.begin(gl, false);
+    const things = new Group();
+    things.add(...scene.#things);
+    all.push(gl.compileAsync(things, camera, world.scene));
+    gl.setRenderTarget(null);
+    await Promise.all(all);
+    scene.#body.removeFromParent();
+    things.clear();
+    return scene;
+  }
+
+  /** Everything that stands on the land while the film is there. */
+  get #things(): Object3D[] {
+    return [
+      this.#body,
+      this.#puffs.mesh,
+      this.#splash.mesh,
+      this.#main.group,
+      this.#spare.group,
+      this.#seaPlace.group,
+      this.#field.group,
+    ];
+  }
+  #ready = false;
+
+  /** Draws every view once behind the dark, so nothing stutters later. The second time it is known. */
+  async rehearse(gl: WebGLRenderer, screen: Screen): Promise<void> {
+    if (this.#ready) return;
     const plan: HomePlan = {
       craft: 'dummy',
       sign: 'green',
@@ -198,26 +240,29 @@ export class HomeScene implements Room {
       held: 30,
       looks: 'breathes',
     };
+    const seen = new Set<string>();
     for (const [choice, land] of [
       [{ way: 'middle', line: 'cut' }, false],
       [{ way: 'middle', line: 'wait' }, true],
       // Without a shield, for the view that nobody wants to see.
       [{ way: 'steep' }, false],
     ] as const) {
-      scene.#set(choice.way === 'steep' ? { ...plan, shield: 0.4 } : plan, choice, land);
-      for (const { start, lasts } of scene.#film?.beats ?? []) {
+      this.#set(choice.way === 'steep' ? { ...plan, shield: 0.4 } : plan, choice, land);
+      for (const { key, start, lasts } of this.#film?.beats ?? []) {
+        if (seen.has(key)) continue;
+        seen.add(key);
         // The page keeps moving between two of them.
-        await new Promise((resolve) => setTimeout(resolve, 0));
+        await pause();
         // Early enough for the water that jumps up, and late enough for all that comes after it.
         for (const share of [0.45, 0.7]) {
-          scene.#seconds = start + lasts * share;
-          scene.#paint(gl, screen, 16 / 9);
+          this.#seconds = start + lasts * share;
+          this.#paint(gl, screen, 16 / 9);
         }
       }
     }
-    scene.#leave();
-    scene.#seconds = 0;
-    return scene;
+    this.#leave();
+    this.#seconds = 0;
+    this.#ready = true;
   }
 
   /** Begins the film. With calls that were made before, it goes on after the last one. */
@@ -231,6 +276,7 @@ export class HomeScene implements Room {
       if (beat) this.#seconds = beat.start;
     }
     this.#asked = this.#ended = false;
+    this.#covered = this.#lifted = 0;
     // Until the first picture stands, nobody should see or hear the end of the last film.
     Object.assign(this.now, { beat: 'night', push: 0, heat: 0, worn: 0, seconds: this.#seconds });
   }
@@ -259,6 +305,14 @@ export class HomeScene implements Room {
   get film(): HomeFilm | null {
     return this.#film;
   }
+
+  /** So many pixels at the lower edge lie under a card. The picture moves up. */
+  cover(pixels: number): void {
+    this.#covered = pixels;
+  }
+  #covered = 0;
+  /** Thousandths of the height of the picture. */
+  #lifted = 0;
 
   /** To the next question, or to the end. */
   skip(): void {
@@ -289,6 +343,8 @@ export class HomeScene implements Room {
     if (!film) return;
     this.#clock += seconds;
     if (!this.frozen) this.#seconds = Math.min(film.lasts, film.asks, this.#seconds + seconds);
+    const lift = Math.min(700, (this.#covered / Math.max(1, height)) * 1000) / 2;
+    this.#lifted += (lift - this.#lifted) * (1 - Math.exp(-seconds * 4));
     this.#paint(gl, screen, width / Math.max(1, height) || 16 / 9);
     if (this.#seconds >= film.asks && !this.#asked) {
       this.#asked = true;
@@ -301,16 +357,7 @@ export class HomeScene implements Room {
 
   /** The land gets everything back. */
   #leave(): void {
-    for (const thing of [
-      this.#body,
-      this.#puffs.mesh,
-      this.#splash.mesh,
-      this.#main.group,
-      this.#spare.group,
-      this.#seaPlace.group,
-      this.#field.group,
-    ])
-      thing.removeFromParent();
+    for (const thing of this.#things) thing.removeFromParent();
     this.#world.scene.fog = null;
     this.#world.shadowsNow();
     outdoor.fireColor.value.setRGB(0, 0, 0);
@@ -338,7 +385,9 @@ export class HomeScene implements Room {
     now.engine = key === 'burn' ? smooth(0.04, 0.12, share) * (1 - smooth(0.86, 0.92, share)) : 0;
     const camera = this.#camera;
     camera.aspect = aspect;
-    if (camera.view) camera.clearViewOffset();
+    if (this.#lifted > 0.5)
+      camera.setViewOffset(1000 * aspect, 1000, 0, this.#lifted, 1000 * aspect, 1000);
+    else if (camera.view) camera.clearViewOffset();
     screen.begin(gl, space || inside);
     gl.toneMappingExposure = 1;
     const fire = Math.min(1, (state.heat / FIERCE) ** 0.85);
@@ -467,16 +516,7 @@ export class HomeScene implements Room {
     const camera = this.#camera;
     const { fresh, burnt, service } = this.#craft;
     const scene = world.scene;
-    if (this.#body.parent !== scene)
-      scene.add(
-        this.#body,
-        this.#puffs.mesh,
-        this.#splash.mesh,
-        this.#main.group,
-        this.#spare.group,
-        this.#seaPlace.group,
-        this.#field.group,
-      );
+    if (this.#body.parent !== scene) scene.add(...this.#things);
     fresh.visible = service.visible = false;
     burnt.visible = true;
     const dry = key === 'field' || key === 'visit';
@@ -685,6 +725,7 @@ const SPACE: ReadonlySet<HomeBeat> = new Set([
 ]);
 const HIGH: ReadonlySet<HomeBeat> = new Set(['blue', 'bang', 'knife', 'opens', 'stuck']);
 
+const pause = () => new Promise((resolve) => setTimeout(resolve, 0));
 const SOUTH = new Vector3(0, 0, 1);
 /** The sea bends down with the Earth, so its water lies a little lower out there. */
 const SEA_AT = new Vector3(SEA.x, -(SEA.x ** 2 + SEA.z ** 2) / (2 * 6371000), SEA.z);

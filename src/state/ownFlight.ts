@@ -10,7 +10,7 @@ import {
 } from '../game/company/rocket/agency.ts';
 import type { BuiltRocket, RocketReport } from '../game/company/rocket/hangar.ts';
 import type { HomeChoice } from '../game/company/rocket/home.ts';
-import type { MeetChoice } from '../game/company/rocket/meet.ts';
+import { type MeetChoice, flyMeet } from '../game/company/rocket/meet.ts';
 import type { Company, TestStrength } from '../game/company/state.ts';
 import { save, useAgency } from './agencyStore.ts';
 import { useLand } from './landStore.ts';
@@ -176,12 +176,28 @@ export function answerOwn(choice: HomeChoice | MeetChoice): RocketReport | null 
   return report;
 }
 
-/** The scene after the climb is over, and its card comes. */
+/** The scene after the climb is over, and its card comes. Never while a question is still open. */
 export function endOwnPhase(): void {
   const { own } = useAgency.getState();
   if (own?.step !== 'home' && own?.step !== 'meet') return;
-  if (!own.report.phase?.end) return;
+  if (own.report.phase?.end === null) return;
   useAgency.setState({ own: { ...own, step: 'result' } });
+}
+
+/**
+ * The scene could not be shown at all, for example because a file did not arrive. The crew does what
+ * it would do without a word from the player, and the card tells what came of it.
+ */
+export function flyWithoutScene(): void {
+  for (let i = 0; i < 30 && useAgency.getState().own?.report.phase?.end === null; i++) {
+    const choice = crewsChoice(useAgency.getState().own?.report.phase);
+    if (choice === null || !answerOwn(choice)) return;
+  }
+  endOwnPhase();
+}
+function crewsChoice(phase: RocketReport['phase']): HomeChoice | MeetChoice | null {
+  if (phase?.kind === 'home') return phase.choice.way ? { line: 'wait' } : { way: 'middle' };
+  return (phase && flyMeet(phase.plan, phase.choices).next?.crew) ?? null;
 }
 
 /** The player has read the card. */

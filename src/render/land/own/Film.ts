@@ -20,6 +20,8 @@ import type { RocketFlight, RocketGoal } from '../../../sim/rocketAscent.ts';
 import { createRandom } from '../../../sim/rng.ts';
 import { NOSES } from '../../../data/company/rockets.ts';
 import { join } from './join.ts';
+import { Whole } from './Whole.ts';
+import { FOLDED, type HomeCraftModel, buildCraft } from './home/Craft.ts';
 import { type SatelliteKit, openWings } from '../../craft/Satellite.ts';
 import type { RocketModel } from '../../rocket/buildRocket.ts';
 import type { Livery } from '../../rocket/looks.ts';
@@ -124,7 +126,7 @@ export class Film {
   /** The payload, with its hinges, its size and the place where it stands. */
   readonly #cargo = new Group();
   readonly #satellites: SatelliteKit;
-  #capsule: RocketModel | null = null;
+  #capsule: HomeCraftModel | null = null;
   #joined: BufferGeometry[] = [];
   #wings: Parameters<typeof openWings>[0] = [];
   #cargoLong = 1.6;
@@ -132,6 +134,7 @@ export class Film {
   #lows: number[] = [];
   /** The upper rims of the stages, m. */
   #joints: number[] = [];
+  #whole: Whole | null = null;
   /** Which way it flies, seen from above: 0 to the east, a quarter turn to the south. */
   #heading = 0;
   #vents: Vents | null = null;
@@ -246,6 +249,8 @@ export class Film {
     this.#chute.paint(livery.accent);
     this.#small = Math.min(1, Math.max(0.24, (long / BIG) * 2.4));
     this.#faults = faultsOf(flight);
+    this.#whole?.dispose();
+    this.#whole = new Whole(rocket);
     this.#light(rocket);
     this.#parts = partsOf(rocket);
     this.#measure(rocket);
@@ -326,8 +331,9 @@ export class Film {
     const stand = rocket.pieces.get('load')?.group;
     if (!stand) return;
     // One job wants its payload back, so a capsule flies there.
-    this.#capsule = report.job === HOMEWARD ? this.#pad.capsule(report.plan, livery) : null;
-    const capsule = this.#capsule?.pieces.get('nose')?.group;
+    // It is the same one that the player sees from close by on its way home.
+    this.#capsule = report.job === HOMEWARD ? buildCraft(this.#pad.surface, livery) : null;
+    const capsule = this.#capsule?.body;
     const kit = this.#satellites;
     const names = capsule ? [] : ['folding-panel', 'rod-antenna', 'earth-camera', 'star-tracker'];
     const parts = names.map((key) => kit.part(key));
@@ -335,8 +341,9 @@ export class Film {
     openWings(this.#wings, () => 0);
     cargo.scale.setScalar(1);
     cargo.position.set(0, 0, 0);
-    if (capsule) {
-      capsule.position.set(0, 0, 0);
+    if (this.#capsule && capsule) {
+      this.#capsule.burnt.removeFromParent();
+      this.#capsule.wings.scale.x = FOLDED;
       capsule.traverse((part) => part.layers.enable(MOVING_LAYER));
       cargo.add(capsule);
     } else
@@ -391,6 +398,8 @@ export class Film {
     this.#rocket?.explode(0);
     for (const { piece, turn } of this.#parts) piece.group.quaternion.copy(turn);
     this.#launch.planet.heading = 0;
+    this.#whole?.dispose();
+    this.#whole = null;
     this.#rocket?.traverse((part) => (part.visible = true));
     outdoor.fireColor.value.setRGB(0, 0, 0);
     this.#front.environment = null;
@@ -679,6 +688,7 @@ export class Film {
     this.#body.position.copy(seen.at);
     this.#body.rotation.set(0, 0, down ? 0 : -seen.lean);
     this.#dress(moment, state, down, lost);
+    this.#whole?.update();
     seen.power = this.#burn(moment, state, time, lost, front);
     this.#lose(gl, lost, camera, space);
     this.#pad.arm = smooth(-1.1, 0.5, t);
@@ -763,6 +773,12 @@ export class Film {
     // A capsule turns its side to the camera, not its dark shield.
     const side = this.#capsule && FAR.has(beat.key) ? -1.2 : 0;
     cargo.rotation.set(0, 0.6 + 0.03 * Math.min(since, 30), side);
+    if (this.#capsule) {
+      const { wings } = this.#capsule;
+      const open = beat.key === 'sunrise' ? 1 : beat.key === 'round' ? smooth(0.1, 0.55, share) : 0;
+      wings.visible = open > 0;
+      wings.scale.x = FOLDED + (1 - FOLDED) * open;
+    }
     const wide = beat.key === 'sunrise' ? 1 : beat.key === 'round' ? share * 1.5 - 0.1 : 0;
     openWings(this.#wings, (hinge) => wide * 2.4 - hinge * 0.55);
   }

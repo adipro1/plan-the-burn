@@ -152,6 +152,7 @@ export const ownFlightText = {
   peak: (height: string) => `${height}, the highest point`,
   title: {
     first: 'Your first orbit',
+    /** The rocket did its part, and what came after it did not work. */
     phase: 'So near, and then not',
     slow: 'Too slow for an orbit',
     orbit: 'It is in orbit',
@@ -188,39 +189,8 @@ export const ownFlightText = {
           ? 'Your passenger is set free.'
           : `Your ${String(count)} passengers are set free.`,
   },
-  /** What came of the part after the climb, by what it was. */
-  phases: {
-    home: {
-      success: 'The capsule is home, and all is well inside.',
-      partial: 'The capsule is home, but it had a hard way.',
-      lost: 'The capsule did not come home.',
-    },
-    rescue: {
-      success: 'The lost satellite is awake again.',
-      partial: 'The lost satellite is awake, but not for long.',
-      lost: 'The lost satellite stays lost.',
-    },
-    junk: {
-      success: 'One dead rocket less up there.',
-      partial: 'The dead rocket flies lower now. It takes longer to fall.',
-      lost: 'The dead rocket is still there.',
-    },
-    telescope: {
-      success: 'The new part sits where it belongs.',
-      partial: 'The new part holds, but it is crooked.',
-      lost: 'The new part has drifted away.',
-    },
-    station: {
-      success: 'Your station is open.',
-      partial: 'Your station is up, but not all of it has opened.',
-      lost: 'The station did not wake up.',
-    },
-    dock: {
-      success: 'The two are one now.',
-      partial: 'They hold together, though not quite straight.',
-      lost: 'They never met.',
-    },
-  } as Readonly<Record<string, Readonly<Record<'success' | 'partial' | 'lost', string>>>>,
+  /** What the way home was like, under its story. */
+  down: { orbit: 'Orbit', push: 'Hardest push', touch: 'Speed at the end' },
   money: {
     before: 'Paid when they signed',
     seats: 'Paid by your passengers',
