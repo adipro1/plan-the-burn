@@ -34,6 +34,8 @@ interface LandState {
   volume: number;
   /** The picture is dark while the scene changes behind it. */
   dark: boolean;
+  /** The last picture of a film, which stays in the place of the dark until the next one begins. */
+  held: string | null;
   /** What the satellite does once it flies alone. A lost one never sends a signal. */
   outcome: 'success' | 'partial' | 'lost';
   flightMood: FlightMood;
@@ -72,6 +74,7 @@ export const useLand = create<LandState>()(() => ({
   muted: false,
   volume: 0.6,
   dark: false,
+  held: null,
   outcome: 'success',
   flightMood: null,
   news: null,

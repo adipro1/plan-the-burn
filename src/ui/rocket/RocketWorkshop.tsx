@@ -41,6 +41,7 @@ import type { PointName, RocketHall } from '../../render/rocket/hall/RocketHall.
 import { liveryOf } from '../../render/rocket/livery.ts';
 import type { Livery } from '../../render/rocket/looks.ts';
 import { doIt, open, useAgency } from '../../state/agencyStore.ts';
+import { useLand } from '../../state/landStore.ts';
 import { refusalText } from '../../text/agency.ts';
 import { rocketRefusal, rocketText as text } from '../../text/rocket.ts';
 import { seatsText } from '../../text/seats.ts';
@@ -348,6 +349,7 @@ function Table({
 
   const room = useRef<HTMLDivElement>(null);
   useRoom(room, hall);
+  const drawn = useDrawn(hall);
   useBeside(room, part, plan);
 
   const { total: cost, advance } = billOf(now, plan, job, use);
@@ -438,7 +440,7 @@ function Table({
   }
 
   return (
-    <div ref={room} className="ws rk">
+    <div ref={room} className="ws rk" data-drawn={drawn}>
       <section className="ws-label rk-label land-sheet">
         <div className="rk-name">
           <input
@@ -717,6 +719,23 @@ function Lift({ value, bad, dream }: { value: number; bad: boolean; dream: boole
       </div>
     </div>
   );
+}
+
+/** Whether the hall is on the screen. Names and panels wait for it, because they belong to its parts. */
+function useDrawn(hall: RocketHall): boolean {
+  const [drawn, setDrawn] = useState(false);
+  useEffect(() => {
+    const [first, began] = [hall.pictures, performance.now()];
+    const timer = setInterval(() => {
+      const stands = hall.on && !useLand.getState().dark && hall.pictures > first + 2;
+      // Whatever happens to the picture, nobody is left without a page.
+      if (!stands && performance.now() - began < 12000) return;
+      clearInterval(timer);
+      setDrawn(true);
+    }, 60);
+    return () => clearInterval(timer);
+  }, [hall]);
+  return drawn;
 }
 
 /** Tells the hall which part of the window the panels leave free. */

@@ -643,6 +643,7 @@ export class LandStage {
     // The morning of whoever flies was a film of its own, and its last picture still stands.
     const comes = this.#guest !== null;
     if (this.#playing || (!comes && useLand.getState().mode !== 'land')) return;
+    if (comes) this.#hold();
     useLand.setState({ dark: true });
     const [own] = await Promise.all([
       this.#loadOwn(),
@@ -679,6 +680,21 @@ export class LandStage {
       touches: own.film.touches,
     });
     useLand.setState({ mode: 'launch', place: null, caption: null });
+  }
+
+  /** Keeps what the film shows now, so that no black page comes between it and the next one. */
+  #hold(): void {
+    const guest = this.#guest;
+    if (!guest || this.#width === 0) return;
+    // Only in the moment of drawing can the picture be read.
+    guest.draw(this.#gl, this.#screen, 0, this.#width, this.#height);
+    useLand.setState({ held: this.#gl.domElement.toDataURL('image/jpeg', 0.85) });
+    const free = useLand.subscribe(({ dark }, before) => {
+      if (dark || !before.dark) return;
+      free();
+      // It fades out first.
+      setTimeout(() => useLand.setState({ held: null }), FADE * 1000 + 300);
+    });
   }
 
   /** The way of an own rocket to its pad is what is shown. */

@@ -121,7 +121,7 @@ export function AgencyApp() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [stage, setStage] = useState<LandStage | null>(null);
   const [hovered, setHovered] = useState<Place | null>(null);
-  const { loaded, failed, mode, dark, place } = useLand();
+  const { loaded, failed, mode, dark, held, place } = useLand();
   const company = useAgency((s) => s.company);
   const screen = useAgency((s) => s.screen);
   const title = useAgency((s) => s.title);
@@ -226,7 +226,10 @@ export function AgencyApp() {
         <Tags stage={stage} plots={plots} hovered={hovered} place={place} />
       )}
       {playing && mode === 'land' && !away && <LifeNews stage={stage} />}
-      <div className={`land-dark ${dark ? 'opacity-100' : 'opacity-0'}`} />
+      <div
+        className={`land-dark ${dark ? 'opacity-100' : 'opacity-0'}`}
+        style={held === null ? undefined : { backgroundImage: `url(${held})` }}
+      />
       {loaded && stage && title !== null && <Title stage={stage} />}
       {loaded && title === 'settings' && <SettingsSheet />}
       {playing && (

@@ -12,6 +12,13 @@
   background: var(--night);
   animation: ws-in 0.25s;
 }
+.rk > * {
+  transition: opacity 0.3s;
+}
+.rk[data-drawn='false'] > * {
+  opacity: 0;
+  pointer-events: none;
+}
 .rk-opening .title {
   font-size: 24px;
 }

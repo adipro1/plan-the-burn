@@ -161,6 +161,8 @@ export class RocketHall implements Room {
   onPick: (part: PartName | null) => void = () => undefined;
   /** After every picture, for names that follow the parts. */
   onFrame: () => void = () => undefined;
+  /** Pictures of the hall so far, so that a page can wait for the first ones. */
+  pictures = 0;
 
   readonly #kit: RocketKit;
   readonly #bay = new Bay();
@@ -670,6 +672,7 @@ export class RocketHall implements Room {
     gl.render(scene, this.camera);
     screen.end(gl);
     gl.toneMappingExposure = exposure;
+    this.pictures += 1;
     this.onFrame();
   }
 
