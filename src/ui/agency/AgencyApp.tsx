@@ -566,6 +566,8 @@ const chapterEnds = (state: ReturnType<typeof useAgency.getState>): boolean =>
 
 /** The fireworks have the land for themselves for so long, ms. */
 const PARTY_TIME = 8000;
+/** After a day that nobody will forget they burn a little longer. */
+const GREAT_TIME = 12_000;
 
 /** Whether a success is being celebrated. After a flight it begins when the land can be seen again. */
 function useParty(): boolean {
@@ -597,7 +599,7 @@ function useParty(): boolean {
       }
     };
     const last = performance.now() + PARTY_TIME * 2;
-    timer = window.setTimeout(end, PARTY_TIME);
+    timer = window.setTimeout(end, useCarry.getState().great ? GREAT_TIME : PARTY_TIME);
     return () => clearTimeout(timer);
   }, [party, seen]);
   return party;

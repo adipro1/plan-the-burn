@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from 'react';
 import {
   type Damage,
+  EVENTS,
   type GuestKey,
   MODULES,
   MODULE_INFOS,
@@ -248,7 +249,13 @@ function Station({
           says={words.says(firstName(a), b ? firstName(b) : '')}
           cover={setBottom}
           onAnswer={(key) => {
-            if (act(answerEvent(key === '1' ? 1 : 0))) play('confirm');
+            const said = key === '1' ? 1 : 0;
+            if (!act(answerEvent(said))) return;
+            play('confirm');
+            // Somebody has to go outside, so the next question is who.
+            const walks =
+              event.key === 'telescope' ? said === 0 : EVENTS[event.key].choices[said].well.walk;
+            if (walks) setPanel('walk');
           }}
           options={words.answers.map(({ name, price }, i) => {
             const chance = chanceOf(company, event, i === 1 ? 1 : 0);
@@ -408,11 +415,16 @@ function Toni({ company }: { company: Company }) {
   const days = daysLeft(orbital);
   const { food, air } = usageOf(orbital);
   const damage = orbital.broken[0];
+  // Whoever comes for a week brings along what they eat.
+  const isVisited =
+    orbital.visit !== null && ['up', 'trouble', 'told'].includes(orbital.visit.stage);
   const words =
     orbital.residents.length === 0
-      ? orbital.modules.includes('living')
-        ? text.empty
-        : text.nobody
+      ? isVisited
+        ? text.visited
+        : orbital.modules.includes('living')
+          ? text.empty
+          : text.nobody
       : days <= STATION.reminds
         ? text.low(days, orbital.food / food < orbital.air / air ? 'food' : 'air')
         : damage
@@ -443,9 +455,21 @@ function Gauges({ company }: { company: Company }) {
   );
   const mood = moods.reduce((all, one) => all + one, 0) / Math.max(1, moods.length);
   const [eats, breathes] = [daysOf(orbital.food, food), daysOf(orbital.air, air)];
+  // Nobody eats it now, so there are no days to count.
+  const stays = orbital.residents.length === 0;
   const rows: readonly (readonly [string, number, string, boolean])[] = [
-    [text.needs.food, Math.min(1, eats / 200), text.days(eats), eats <= STATION.reminds],
-    [text.needs.air, Math.min(1, breathes / 200), text.days(breathes), breathes <= STATION.reminds],
+    [
+      text.needs.food,
+      Math.min(1, stays ? orbital.food / 400 : eats / 200),
+      stays ? kg(orbital.food) : text.days(eats),
+      eats <= STATION.reminds,
+    ],
+    [
+      text.needs.air,
+      Math.min(1, stays ? orbital.air / 400 : breathes / 200),
+      stays ? kg(orbital.air) : text.days(breathes),
+      breathes <= STATION.reminds,
+    ],
     [text.needs.power, Math.min(1, makes / needs), text.powerOf(makes, needs), makes < needs],
     ...(moods.length > 0
       ? [[text.needs.mood, mood, text.moodWord(mood), mood < 0.35] as const]

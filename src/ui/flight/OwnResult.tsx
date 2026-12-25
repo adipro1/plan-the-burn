@@ -465,7 +465,7 @@ export function OwnResult({
           </div>
         )}
         {held && <p className="own-held">{held}</p>}
-        {orbit && !crew && <Delivered report={report} />}
+        {orbit && !crew && !above && <Delivered report={report} />}
         {report.back?.end && <CameBack end={report.back.end} />}
         {hero && pay > 0 && (
           <p className="mt-3 text-sm text-muted">{crewText.paid(million(pay))}</p>

@@ -78,6 +78,9 @@ export function rocketWords(
           about: last.failures.length > 0 ? text.fault : text.lessons[last.end],
           button,
         };
+      // In the weeks after a loss nobody makes a joke of it.
+      if (step.why === 'comeback' && quietUntil(company) !== null)
+        return { ...chapterThreeText.quiet.cargo, button };
       if (step.why === 'great') {
         const words = text.great[step.job ?? ''];
         return words ? { ...words, button } : null;

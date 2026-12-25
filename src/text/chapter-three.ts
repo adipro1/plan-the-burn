@@ -36,6 +36,10 @@ export const chapterThreeText = {
     text: 'It is quiet in the hall',
     about: (day: string) => `Nobody has to do anything now. People fly again from ${day} on.`,
     run: 'Let some days pass',
+    cargo: {
+      text: 'The station still needs food',
+      about: 'Nobody sits in this one. If you like, its first stage can try to land.',
+    },
     until: (day: string) => `People fly again from ${day} on. Rockets without people may go.`,
   },
   /** What the guide says. */

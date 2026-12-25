@@ -676,6 +676,7 @@ export const orbitalText = {
   arrives: (name: string) => `The ${name.toLowerCase()} is coming in`,
   look: (name: string) => `Look into: ${name}`,
   person: (name: string) => `${name}: how are you?`,
+  visited: 'They have brought their own food for the week. Yours is safe.',
   empty: 'Bring a crew up, and the lights go on.',
 
   walk: {
