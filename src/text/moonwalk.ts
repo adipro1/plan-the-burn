@@ -1,6 +1,6 @@
 import type { Call } from '../data/company/astronauts.ts';
 import type { Nature } from '../data/company/moments.ts';
-import type { MoonErrand, MoonWarning, Snag } from '../data/company/moonwalk.ts';
+import type { MoonErrand, MoonPrice, MoonWarning, Snag } from '../data/company/moonwalk.ts';
 import { ASTRONAUTS } from '../data/company/astronauts.ts';
 import type { CallEnd, Fate } from '../game/company/astronauts/crew.ts';
 import type {
@@ -236,7 +236,6 @@ const SIGNS = {
   stays: 'They have not asked you. They have been very polite to each other all day.',
   first: '',
   words: '',
-  errand: '',
 } as const;
 const HOME: readonly [string, string] = [
   'Not today',
@@ -249,11 +248,11 @@ const GO: Readonly<Record<string, Words>> = {
   home: ['Bring them home', 'The Moon will wait. It is good at that'],
 };
 const ERRANDS: Readonly<Record<MoonErrand, Words>> = {
-  ice: ['Down into the shadow', 'There may be ice that has never seen the Sun'],
-  hole: ['Look into the hole', 'One holds the rope. Nobody knows how deep it is'],
-  far: ['Walk until the lander is small', 'And bring back a stone from there'],
-  robot: ['Visit the robot', 'It has been waiting here all alone'],
-  call: ['Call home', 'One call. No science at all'],
+  ice: ['Down into the shadow', 'Maybe ice. A miss costs them their sleep'],
+  hole: ['Look into the hole', 'One hangs on a rope. A miss costs them their sleep'],
+  far: ['Walk until the lander is small', 'A stone from there. Takes 7 hours of air'],
+  robot: ['Visit the robot', 'It may wake up. A miss costs them their sleep'],
+  call: ['Call home', 'No science at all. They sleep well after it'],
 };
 const ERRAND_ENDS: Readonly<
   Record<Exclude<MoonErrand, 'call'>, Readonly<Record<CallEnd, string>>>
@@ -286,8 +285,8 @@ const SNAGS: Readonly<Record<Snag, string>> = {
 };
 const LIFTS: Readonly<Record<CallEnd, string>> = {
   well: 'Three, two, one.',
-  half: 'It works. One round later than planned. Three, two, one.',
-  badly: 'It takes the whole night. Then it works. Three, two, one.',
+  half: 'It works, some hours late. Three, two, one.',
+  badly: 'It takes a whole day, and nobody sleeps. Then it works. Three, two, one.',
 };
 const LIFT_CALLS: Readonly<Record<Snag, Readonly<Record<Call, string>>>> = {
   switch: {
@@ -325,8 +324,8 @@ const DOCK_CALLS: Readonly<Record<Call, string>> = {
 };
 const DOCKS: Readonly<Record<CallEnd, string>> = {
   well: 'Click. Nobody has felt anything.',
-  half: 'It scrapes. Then it holds.',
-  badly: 'Back out, and once more. It holds.',
+  half: 'It scrapes, and then it holds. Some of the landing fuel is gone.',
+  badly: 'Back out, and again, and again. It holds. It has cost a day, and a lot of fuel.',
 };
 
 /** What somebody says aloud against an answer. It stands on the answer itself. */
@@ -335,7 +334,8 @@ const ALARMS: Readonly<Record<MoonAlarm, string>> = {
   map: 'The map is a guess here.',
   lean: 'It will tip over there.',
   fuel: 'There is no fuel left for a mistake.',
-  engine: 'The engine is weak. That is too late.',
+  // The sign above and the distances say enough. Whoever reads them knows it.
+  engine: '',
   drift: 'We are sliding. I can feel it.',
 };
 /** What Toni says before the start. */
@@ -386,12 +386,49 @@ export function moonwalkEndText(end: MoonwalkEnd): readonly [title: string, abou
   }
 }
 
+/** What an idea costs, even if it works. */
+const PRICES: Readonly<
+  Record<'dock' | 'lift' | 'down', Readonly<Partial<Record<MoonPrice, string>>>>
+> = {
+  dock: {
+    time: 'Takes 7 hours of air',
+    fuel: 'Burns 15 s of the landing fuel',
+    stress: 'Nobody sleeps before the landing',
+    risk: 'Quick. A miss costs twice as much',
+  },
+  lift: {
+    time: 'Takes 7 hours of air',
+    fuel: 'Burns more. The ship is harder to find',
+    stress: 'Nobody sleeps before the way home',
+    outside: 'Somebody goes out again. A slip hurts',
+    risk: 'Quick. A miss costs twice as much',
+  },
+  down: {
+    time: 'A longer way, 7 hours of air',
+    stress: 'All on one pair of nerves',
+    risk: 'Quick. A slip is a bad one',
+  },
+};
 const people =
-  (table: Readonly<Record<Call, string>>) =>
-  (key: string): Words => [table[(key.split(':')[1] ?? 'book') as Call], ''];
+  (table: Readonly<Record<Call, string>>, { ask, options }: MoonwalkQuestion) =>
+  (key: string): Words => {
+    const { price } = options.find((one) => one.key === key) ?? {};
+    const costs = ask === 'dock' || ask === 'lift' || ask === 'down' ? PRICES[ask] : {};
+    return [table[(key.split(':')[1] ?? 'book') as Call], (price && costs[price]) ?? ''];
+  };
+/** What the last mistakes and answers have left behind. Somebody says it at the next question. */
+const leftOver = ({ toll, air, ask }: MoonwalkQuestion): string => {
+  if (ask === 'go' && toll.fuel >= 50)
+    return 'Much of the landing fuel is gone. It will be tight down there.';
+  if (ask === 'go' && toll.fuel > 0) return 'There is a little less fuel for the landing now.';
+  if (air < 1) return 'The air is only just enough.';
+  if (toll.tired >= 2) return 'They are worn out. Everything is harder now.';
+  return toll.tired === 1 ? 'They have not slept.' : '';
+};
 /** The words of one question. */
 export function moonwalkCall(question: MoonwalkQuestion, snag: Snag) {
   const { ask, moon, by, sure } = question;
+  const left = leftOver(question);
   if (moon) {
     const words = moonCall(moon);
     return {
@@ -408,41 +445,44 @@ export function moonwalkCall(question: MoonwalkQuestion, snag: Snag) {
         ...quiet,
         says: 'Ten metres. How do they come in?',
         sign: 'The lander turns a little.',
-        choice: people(DOCK_CALLS),
+        choice: people(DOCK_CALLS, question),
       };
     case 'lift':
       return {
         ...quiet,
         says: 'It does not start.',
-        sign: SNAGS[snag],
-        choice: people(LIFT_CALLS[snag]),
+        sign: `${SNAGS[snag]} ${left}`.trim(),
+        choice: people(LIFT_CALLS[snag], question),
       };
     case 'down':
       return {
         ...quiet,
         says: 'Who holds the nose up?',
-        sign: 'Too flat, and they bounce off. Too steep, and nobody can stand it.',
-        choice: people({
-          book: 'By the book, line by line',
-          hand: 'By hand',
-          ear: 'By ear',
-          head: 'Work out the angle first',
-          bold: 'Look out of the window and steer',
-          help: 'Let the ground count along',
-        }),
+        sign: left || 'Too flat, and they bounce off. Too steep, and nobody can stand it.',
+        choice: people(
+          {
+            book: 'By the book, line by line',
+            hand: 'By hand',
+            ear: 'By ear',
+            head: 'Work out the angle first',
+            bold: 'Look out of the window and steer',
+            help: 'Let the ground count along',
+          },
+          question,
+        ),
       };
     case 'go':
       return {
         ...quiet,
         says: SAYS.go,
-        sign: SIGNS.go,
+        sign: left || SIGNS.go,
         choice: (key: string): Words => GO[key] ?? [key, ''],
       };
     case 'errand':
       return {
         ...quiet,
         says: SAYS.errand,
-        sign: SIGNS.errand,
+        sign: left,
         choice: (key: string): Words => ERRANDS[key as MoonErrand],
       };
     case 'stays':
@@ -501,6 +541,11 @@ export const moonwalkText = {
   stands: 'Engine off.',
   pulled: 'They pull the handle. The upper half carries them back up.',
   joined: 'Three again.',
+  /** They have missed each other over the Moon. */
+  again: {
+    half: 'They miss each other. One more round.',
+    badly: 'They miss each other twice. It costs half a day.',
+  },
   /** The one above calls, and nobody answers. */
   quiet: ['Hello? I am right above you.', 'I will come round again.', 'I will come round again.'],
   shore: 'Nobody goes home for a long time.',

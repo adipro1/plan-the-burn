@@ -20,7 +20,7 @@ import type { Mood } from '../agency/Face.tsx';
 import { play } from '../agency/effects.ts';
 import { Portrait } from '../astronauts/looks.tsx';
 import { createCrewSound } from '../audio/crew.ts';
-import { climbed } from '../format.ts';
+import { climbed, tensOf } from '../format.ts';
 import { MainButton, SideButton } from '../MainButton.tsx';
 import { DummyFace } from './DummyFace.tsx';
 import { crewScene } from './crewScene.ts';
@@ -592,7 +592,7 @@ function Question({
               <span className="trouble-gauge">
                 <span data-low={exact < 0.5} style={{ width: `${String(exact * 100)}%` }} />
               </span>
-              {text.odds(Math.round(exact * 10))}
+              {text.odds(tensOf(exact))}
             </span>
             {ask === 'above' && (
               <small className="crew-price" data-price={price}>

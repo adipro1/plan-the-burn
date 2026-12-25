@@ -39,6 +39,7 @@ import { Left, Numbers, SitePhoto } from './OwnMoon.tsx';
 import { crewScene } from './crewScene.ts';
 import { takeMoonwalk } from './moonwalkPhoto.ts';
 import { letGoOfMoonwalk, moonwalkScene } from './moonwalkScene.ts';
+import { tensOf } from '../format.ts';
 import { useEscape } from './useEscape.ts';
 import './meet.css';
 import './moon.css';
@@ -257,6 +258,8 @@ const say = (person: string | undefined, line: 'talk' | 'last' | 'looks' | 'call
     />
   );
 
+/** s */
+const BEFORE_CUT = 0.4;
 /** One line for each view, and none where the picture says it. */
 function Words({
   scene,
@@ -272,9 +275,10 @@ function Words({
   const { beat, share } = useNow(() => {
     const { film, now } = scene;
     const one = film?.beats.findLast(({ start }) => start <= now.seconds + 1e-6);
-    return one
-      ? { beat: one.key, share: (now.seconds - one.start) / one.lasts }
-      : { beat: '', share: 0 };
+    if (!one) return { beat: '', share: 0 };
+    const since = now.seconds - one.start;
+    // A line is gone just before the cut, so that nobody speaks into the next picture.
+    return { beat: one.key, share: one.lasts - since < BEFORE_CUT ? 1 : since / one.lasts };
   });
   const heard = useEffectEvent((now: string) => {
     if (['small', 'smaller', 'smallest', 'part', 'quiet', 'found'].includes(now))
@@ -303,6 +307,7 @@ function Words({
   const [a, b, c] = plan.crew.map(({ person }) => person);
   const { dock, stays, first, landing, words, errand, lift } = state;
   const { captions } = text;
+  if (share >= 1) return null;
   switch (beat) {
     case 'joined':
       return share >= 0.45 && dock ? <Caption>{text.docks[dock]}</Caption> : null;
@@ -344,7 +349,11 @@ function Words({
     case 'climb':
       return <Caption>{landing?.pulled ? text.pulled : moonCaption(beat, null)}</Caption>;
     case 'found':
-      return share >= 0.76 ? say(stays?.person, 'again') : null;
+      return share >= 0.76 ? (
+        say(stays?.person, 'again')
+      ) : state.meet && state.meet !== 'well' && share < 0.6 ? (
+        <Caption>{text.again[state.meet]}</Caption>
+      ) : null;
     case 'quiet':
       return stays ? (
         <Said
@@ -561,13 +570,15 @@ function Call({
               {left !== undefined && (
                 <Left option={{ key, left, ...(misses !== undefined && { misses }) }} />
               )}
-              {warns && <span className="moon-warns">{text.alarms[warns]}</span>}
+              {warns && text.alarms[warns] && (
+                <span className="moon-warns">{text.alarms[warns]}</span>
+              )}
               {exact !== undefined && (
                 <span className="trouble-odds">
                   <span className="trouble-gauge">
                     <span data-low={exact < 0.5} style={{ width: `${String(exact * 100)}%` }} />
                   </span>
-                  {text.odds(Math.round(exact * 10))}
+                  {text.odds(tensOf(exact))}
                 </span>
               )}
             </button>
@@ -771,7 +782,7 @@ function Shore({
   useEscape(() => scene?.skip());
   const { beat, share } = useNow(scene ? () => scene.now : null);
   if (!scene) return null;
-  let line = text.captions[beat] ?? '';
+  let line = share >= 0.95 ? '' : (text.captions[beat] ?? '');
   if (beat === 'shore') line = share < 0.25 ? '' : share < 0.6 ? text.homes[end.home] : text.shore;
   if (beat === 'beach')
     line =

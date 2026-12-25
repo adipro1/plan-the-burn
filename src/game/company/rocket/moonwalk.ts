@@ -1,13 +1,19 @@
 import type { Call, Situation } from '../../../data/company/astronauts.ts';
 import { CAPSULE, CREW_ODDS, DANGER } from '../../../data/company/capsules.ts';
 import {
+  DOCK_PRICES,
+  DOWN_PRICES,
+  LIFT_PRICES,
   LONGS,
   MOONSHIP,
   MOON_DANGER,
   MOON_DAYS,
+  MOON_ODDS,
+  MOON_PRICES,
   MOON_SHIELD,
   MOON_WARNINGS,
   type MoonErrand,
+  type MoonPrice,
   type MoonWarning,
   SNAGS,
   SURE,
@@ -132,6 +138,17 @@ export interface MoonwalkOption {
   /** km too far on if the engine is weak. */
   readonly misses?: number;
   readonly warns?: MoonAlarm;
+  /** What it costs even if it works. */
+  readonly price?: MoonPrice;
+}
+/** What the answers so far have cost. */
+export interface MoonToll {
+  /** Seconds of hovering that the landing has less. */
+  readonly fuel: number;
+  /** Nights without sleep, and mistakes that somebody thinks about. */
+  readonly tired: number;
+  /** Days of air that went on top of the plan. */
+  readonly days: number;
 }
 export interface MoonwalkQuestion {
   readonly ask: MoonwalkAsk;
@@ -149,6 +166,9 @@ export interface MoonwalkQuestion {
   readonly situation?: Situation;
   /** Everything about a call on the way down. */
   readonly moon?: MoonQuestion;
+  readonly toll: MoonToll;
+  /** Days of air that would be left at home if nothing else takes longer. */
+  readonly air: number;
 }
 
 export type MoonwalkStory =
@@ -280,7 +300,8 @@ function mostEaten(design: CapsuleDesign): number {
   return most;
 }
 /** Days that everything takes if every call goes badly. */
-const longest = () => 2 * moonWay().days + MOON_DAYS.walk + 2 * MOON_DAYS.badly;
+const longest = () =>
+  2 * moonWay().days + MOON_DAYS.walk + 2 * MOON_DAYS.badly + 3 * MOON_PRICES.days;
 
 /** Who goes, and in what. The corps and the capsule of the agency, or of a test. */
 export interface MoonwalkLaunch {
@@ -310,6 +331,10 @@ export function moonWarnings({ design, crew, tried, robot }: MoonwalkLaunch): Mo
   return MOON_WARNINGS.filter((key) => yes[key]);
 }
 
+const packed = (share: number): number => {
+  const [least, most] = MOON_PRICES.luggage;
+  return least + (most - least) * share;
+};
 /** Everything that is hidden, in one go. Always the same number of dice. */
 export function planMoonwalk(launch: MoonwalkLaunch, dice: Dice): MoonwalkPlan {
   const { design, crew, tried, robot, bonds, mortal } = launch;
@@ -338,7 +363,8 @@ export function planMoonwalk(launch: MoonwalkLaunch, dice: Dice): MoonwalkPlan {
     wind: Math.round((wind * 2 - 1) * 60) / 10 + 0,
     snag: SNAGS[Math.floor(snag * SNAGS.length)] ?? 'switch',
     tries,
-    moon: planMoon(dice, 'crew'),
+    // Suits, tools, a flag and a second day of air: two people need what the robot had in its tank.
+    moon: { ...planMoon(dice, 'crew'), spilt: packed((tries.errand * 97) % 1) * HOVER_KG },
     crew: crew.map((one) => ({
       person: one.person,
       pilot: one.skills.pilot,
@@ -392,18 +418,31 @@ const together = ({ bonds }: MoonwalkPlan, a: MoonRider, b: MoonRider): number =
       ? -0.05
       : 0;
 
+/** The chance that somebody with this practice does it well, so far away from everybody. */
+const oddsOf = (exact: number, skill: number, more: number): number =>
+  within(
+    MOON_ODDS.least +
+      MOON_ODDS.share * exact +
+      MOON_ODDS.more * Math.max(0, skill - MOON_ODDS.from) +
+      more,
+    0.1,
+    MOON_ODDS.most,
+  );
+
 /** What everybody on board would do. Nobody has the same idea twice, and the best comes first. */
 function ideas(
   riders: readonly MoonRider[],
   which: 'dock' | 'lift' | 'down',
   more: number,
+  { snag, moon }: MoonwalkPlan,
 ): readonly MoonwalkOption[] {
   const all = riders.flatMap((one) =>
     one[which].calls.map(({ call, exact }) => ({
       key: `${one.person}:${call}`,
       person: one.person,
       call,
-      exact: within(exact + more, 0.05, 0.97),
+      exact,
+      skill: which === 'down' ? one.nerve : one.pilot,
     })),
   );
   const taken: (typeof all)[number][] = [];
@@ -415,13 +454,24 @@ function ideas(
     const next = all.find(({ call }) => !taken.some((one) => one.call === call));
     if (next) taken.push(next);
   }
-  return taken;
+  const prices = { dock: DOCK_PRICES, lift: LIFT_PRICES[snag], down: DOWN_PRICES }[which];
+  return taken.map(({ exact, skill, ...one }) => {
+    // A flight that began before its fuel was counted pays in another way.
+    const known = which !== 'dock' || moon.spilt !== undefined;
+    const price = prices[one.call] === 'fuel' && !known ? 'stress' : prices[one.call];
+    const calm = price === 'time' ? MOON_PRICES.calm : 0;
+    return { ...one, price, exact: oddsOf(exact, skill, more + calm) };
+  });
 }
 
+/** kg that a second of hovering takes, with the tank as empty as it is just before the ground. */
+const HOVER_KG = 1.85;
 /** The plan of the landing with those two on board. What they have trained makes them sure. */
 export function landingPlan(
   { moon }: MoonwalkPlan,
   pair: readonly MoonRider[],
+  /** Seconds of hovering that are gone already. */
+  spilt = 0,
 ): {
   readonly moon: MoonPlan;
   readonly sure: Readonly<Record<'pilot' | 'hands' | 'science', MoonRider | null>>;
@@ -454,6 +504,7 @@ export function landingPlan(
     sure,
     moon: {
       ...moon,
+      ...(spilt > 0 && { spilt: (moon.spilt ?? 0) + spilt * HOVER_KG }),
       spots,
       engine: {
         ...moon.engine,
@@ -592,6 +643,9 @@ export interface MoonwalkState {
   readonly lift: CallEnd | null;
   readonly meet: CallEnd | null;
   readonly down: CallEnd | null;
+  readonly toll: MoonToll;
+  /** Who went outside for it and slipped, or did it with their last nerve and missed. */
+  readonly shaken: readonly string[];
   readonly next: MoonwalkQuestion | null;
 }
 
@@ -604,7 +658,7 @@ function flown(
   said: readonly string[],
 ): MoonFlight {
   if (landings?.plan !== plan) landings = { plan, all: new Map() };
-  const key = [stays, ...said].join(' ');
+  const key = [stays, moon.spilt ?? 0, ...said].join(' ');
   let flight = landings.all.get(key);
   if (!flight) landings.all.set(key, (flight = flyMoon(moon, said)));
   return flight;
@@ -635,6 +689,8 @@ class Run {
       lift: null,
       meet: null,
       down: null,
+      toll: { fuel: 0, tired: 0, days: 0 },
+      shaken: [],
       next: null,
     };
   }
@@ -642,8 +698,20 @@ class Run {
     this.state = { ...this.state, ...more };
   }
 
+  #costs({ fuel = 0, tired = 0, days = 0 }: Partial<MoonToll>): void {
+    const { toll } = this.state;
+    this.#put({
+      toll: {
+        fuel: toll.fuel + fuel,
+        tired: Math.max(0, toll.tired + tired),
+        days: toll.days + days,
+      },
+    });
+  }
+
   /** The answer, or null when the player has to give one now. */
-  #ask(question: MoonwalkQuestion): string | null {
+  #ask(asks: Omit<MoonwalkQuestion, 'toll' | 'air'>): string | null {
+    const question = { ...asks, toll: this.state.toll, air: moonAir(this.state) };
     const said = this.choices[this.at];
     if (said === undefined) {
       this.#put({ next: question });
@@ -661,7 +729,8 @@ class Run {
     more: number,
     time: number,
   ): CallEnd | null {
-    const options = ideas(riders, ask, more);
+    const { toll } = this.state;
+    const options = ideas(riders, ask, more - toll.tired * MOON_PRICES.tired, this.plan);
     const first = riders
       .map((one) => `${one.person}:${one[ask].first}`)
       .find((key) => options.some((one) => one.key === key));
@@ -677,9 +746,30 @@ class Run {
       situation,
     });
     if (said === null) return null;
-    const { exact = 0.5 } = options.find(({ key }) => key === said) ?? {};
-    return tryCall(exact, () => this.plan.tries[ask]);
+    const { exact = 0.5, price, person } = options.find(({ key }) => key === said) ?? {};
+    const tried = tryCall(exact, () => this.plan.tries[ask]);
+    // Whoever steers home quickly has no second look.
+    const end = ask === 'down' && price === 'risk' && tried === 'half' ? 'badly' : tried;
+    const { days, fuel } = MOON_PRICES;
+    const twice = price === 'risk' ? 2 : 1;
+    const missed = ask === 'down' || end === 'well' ? 0 : MOON_DAYS[end];
+    this.#costs({
+      days: (price === 'time' ? days : 0) + missed * twice,
+      tired: (price === 'stress' ? 1 : 0) + (end === 'badly' ? twice : 0),
+      ...(ask === 'dock' &&
+        this.plan.moon.spilt !== undefined && {
+          fuel: (price === 'fuel' ? fuel.hand : 0) + (end === 'well' ? 0 : fuel[end] * twice),
+        }),
+    });
+    const slips =
+      (price === 'outside' && end === 'badly') ||
+      (ask === 'down' && price === 'stress' && end !== 'well');
+    if (slips && person !== undefined) this.#put({ shaken: [...this.state.shaken, person] });
+    if (ask === 'lift') this.#thin = price === 'fuel';
+    return end;
   }
+  /** They flew up with little fuel. */
+  #thin = false;
   #calm(ask: MoonwalkAsk, keys: readonly string[], crew: string, by: string | null = null) {
     const options = keys.map((key): MoonwalkOption => {
       const person = this.plan.crew.find((one) => one.person === key)?.person;
@@ -720,7 +810,7 @@ class Run {
 
   #land(pair: readonly MoonRider[]): boolean {
     const { plan } = this;
-    const { moon, sure } = landingPlan(plan, pair);
+    const { moon, sure } = landingPlan(plan, pair, this.state.toll.fuel);
     const said: string[] = [];
     const words: MoonAlarm[] = [];
     const who = this.state.stays?.person ?? '';
@@ -752,7 +842,9 @@ class Run {
           : question.crew,
         by: speaker?.person ?? null,
         sure: knows !== null,
-        time: calm ? 40 : Math.round(12 + 0.8 * nerve),
+        time: calm
+          ? 40
+          : Math.max(8, Math.round(12 + 0.8 * nerve - MOON_PRICES.hurry * this.state.toll.tired)),
         stress: calm ? 0 : within(0.9 - 0.08 * nerve, 0, 1),
         moon: question,
       });
@@ -814,7 +906,12 @@ class Run {
       const { skill } = WALKS[key];
       if (skill === null) return 1;
       const most = Math.max(...pair.map((one) => one[skill]));
-      return within(0.45 + 0.055 * most + together(plan, pilot, other), 0.05, 0.97);
+      const tired = this.state.toll.tired * MOON_PRICES.tired;
+      return within(
+        0.36 + 0.055 * most + together(plan, pilot, other) - tired,
+        0.1,
+        MOON_ODDS.most,
+      );
     };
     const said = this.#ask({
       ask: 'errand',
@@ -827,7 +924,13 @@ class Run {
     });
     if (said === null) return false;
     const key = said as MoonErrand;
-    this.#put({ errand: { key, end: tryCall(chance(key), () => tries.errand) } });
+    const end = tryCall(chance(key), () => tries.errand);
+    this.#put({ errand: { key, end } });
+    // A voice from home is worth a night of sleep. A walk that was for nothing takes one.
+    this.#costs({
+      tired: key === 'call' ? -1 : end === 'badly' ? 1 : 0,
+      days: key === 'far' ? MOON_PRICES.days : 0,
+    });
     const lift = this.#try('lift', 'engine', pair, together(plan, pilot, other), 24);
     if (!lift) return false;
     this.#put({ lift });
@@ -836,8 +939,14 @@ class Run {
 
   /** The two find the third again, and all three fly home. */
   #back(crew: readonly MoonRider[], above: MoonRider): this {
-    const best = above.dock.calls[0]?.exact ?? 0.5;
-    this.#put({ meet: this.state.looked ? null : tryCall(best, () => this.plan.tries.meet) });
+    if (!this.state.looked) {
+      const thin = this.#thin ? -MOON_PRICES.thin : 0;
+      const best = oddsOf(above.dock.calls[0]?.exact ?? 0.5, above.pilot, thin);
+      const meet = tryCall(best, () => this.plan.tries.meet);
+      this.#put({ meet });
+      if (meet !== 'well') this.#costs({ days: MOON_DAYS[meet] / 2 });
+      if (meet === 'badly') this.#costs({ tired: 1 });
+    }
     return this.#home(crew);
   }
   #home(crew: readonly MoonRider[]): this {
@@ -868,14 +977,16 @@ export const isMoonwalkAnswer = (question: MoonwalkQuestion, choice: unknown): c
   (question.options.some(({ key }) => key === choice) ||
     (question.ask === 'words' && isWords(choice)));
 
-const costs = (end: CallEnd | null) =>
-  end === 'badly' ? MOON_DAYS.badly : end === 'half' ? MOON_DAYS.half : 0;
 /** Days of air that are left at the end. Below zero there is none. */
-export function moonAir({ plan, dock, went, lift }: MoonwalkState): number {
-  const needs = went ? 2 * moonWay().days + MOON_DAYS.walk : 1;
-  const left = plan.design.air - needs - costs(dock) - costs(lift);
-  // With the switch off somebody always finds one more bottle.
-  return plan.mortal ? left : Math.max(0, left);
+export function moonAir({
+  plan,
+  went,
+  toll,
+}: Pick<MoonwalkState, 'plan' | 'went' | 'toll'>): number {
+  const needs = went !== false ? 2 * moonWay().days + MOON_DAYS.walk : 1;
+  const left = plan.design.air - needs - toll.days;
+  // Without a word before the start, or with the switch off, somebody always finds one more bottle.
+  return plan.mortal && plan.warned.includes('little-air') ? left : Math.max(0, left);
 }
 
 /** m/s that the capsule takes at the water. */
@@ -920,7 +1031,7 @@ export function endMoonwalk(plan: MoonwalkPlan, choices: readonly MoonwalkChoice
     // Whoever pulled the handle after a warning needs some weeks. Everybody else comes home proud.
     if (landing?.ignored && below) return { person, fate: 'scared' };
     if (landing?.gone) return { person, fate: 'scared' };
-    if (fate === 'scared') return { person, fate };
+    if (fate === 'scared' || state.shaken.includes(person)) return { person, fate: 'scared' };
     return { person, fate: first && lift !== null ? 'proud' : 'fine' };
   });
   const lost = people.filter(({ fate }) => fate === 'lost').length;

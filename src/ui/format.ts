@@ -54,6 +54,11 @@ export const watts = (value: number) => `${number(value)} W`;
 export const kg = (value: number) => `${number(value)} kg`;
 /** A share, as in 0.4 %. */
 export const percent = (value: number) => `${Number((value * 100).toFixed(1))} %`;
+/** Tenths of a chance. Ten of ten is only for what cannot go wrong, and none for what cannot work. */
+export const tensOf = (chance: number) =>
+  chance >= 1 ? 10 : chance <= 0 ? 0 : Math.min(9, Math.max(1, Math.round(chance * 10)));
+/** The chance that somebody does something well, as people say it. */
+export const inTen = (chance: number) => `${String(tensOf(chance))} in 10`;
 /** The chance of a rocket: the middle of the estimate, everywhere in the same words. */
 export const chanceOf = ([low, high]: readonly [number, number]) =>
   percent(Math.round(((low + high) / 2) * 100) / 100);

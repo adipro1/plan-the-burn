@@ -87,6 +87,8 @@ export interface MoonPlan {
   /** m/s to the side that nobody sees in the dust, and what the last picture showed. */
   readonly drift: number;
   readonly drifts: 'still' | 'aside';
+  /** kg that are not in the tank any more when the landing begins. */
+  readonly spilt?: number;
 }
 
 export type MoonAsk = 'site' | 'brake' | 'alarm' | 'radar' | 'spot' | 'dust';
@@ -275,7 +277,9 @@ class Run {
     this.choices = choices;
     this.#peeks = peeks;
     this.craft = MOON_CRAFTS[plan.craft];
-    this.flight = new Descent(this.craft.lander, { strength: plan.engine.strength });
+    const { lander } = this.craft;
+    const propellant = lander.propellant - (plan.spilt ?? 0);
+    this.flight = new Descent({ ...lander, propellant }, { strength: plan.engine.strength });
   }
 
   part(key: MoonPart['key']): void {

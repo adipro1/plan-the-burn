@@ -94,7 +94,7 @@ export const moneyText = {
   curve: 'If you do nothing new',
   curveAbout: 'Jobs you finish come on top.',
   now: 'Today',
-  empty: (day: string) => `Empty in ${day}`,
+  empty: (day: string) => `Empty on ${day}`,
   last: 'The last 90 days',
   quiet: 'Nothing was paid yet.',
   label: (day: string, amount: string) => `${day}: ${amount}`,

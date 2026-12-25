@@ -223,6 +223,13 @@ const events: Readonly<Record<EventKey | 'telescope', EventWords>> = {
   },
 };
 
+interface GuestAnswer {
+  readonly name: string;
+  /** What it costs if it goes wrong, in three words or four. */
+  readonly risk: string;
+  readonly well: string;
+  readonly badly: string;
+}
 export interface GuestWords {
   readonly name: string;
   readonly short: string;
@@ -232,10 +239,7 @@ export interface GuestWords {
   /** What it means to grant it. */
   readonly grant: string;
   readonly trouble: string;
-  readonly answers: readonly [
-    { readonly name: string; readonly well: string; readonly badly: string },
-    { readonly name: string; readonly well: string; readonly badly: string },
-  ];
+  readonly answers: readonly [GuestAnswer, GuestAnswer];
   /** One star or two, three, four or five, and somebody who will call every Sunday. */
   readonly reviews: readonly [string, string, string, string];
 }
@@ -252,12 +256,14 @@ const guests: Readonly<Record<GuestKey, GuestWords>> = {
     answers: [
       {
         name: 'Ask for one more song',
+        risk: 'nobody sleeps tonight',
         well: 'She sang to the sunrise and then slept for eleven hours. So did everybody.',
         badly:
           'One more song has nine verses. The crew knows all of them now, and does not want to.',
       },
       {
         name: 'Ask for silence',
+        risk: 'an offended star',
         well: 'She nodded, bowed, and hummed. Humming is allowed.',
         badly: 'She was silent for two days. It was the loudest silence ever heard in orbit.',
       },
@@ -282,11 +288,13 @@ const guests: Readonly<Record<GuestKey, GuestWords>> = {
     answers: [
       {
         name: 'Loosen his fingers, kindly',
+        risk: 'he grabs somebody',
         well: 'One finger a minute, with a story for each. By the thumb he was floating.',
         badly: 'He has let go of the rail. He now holds on to the astronaut.',
       },
       {
         name: 'Bring the window to him',
+        risk: 'he looks down',
         well: 'They turned the whole station until he saw England. He let go to wave.',
         badly: 'He saw how far down it is. He has found a second handrail.',
       },
@@ -309,11 +317,13 @@ const guests: Readonly<Record<GuestKey, GuestWords>> = {
     answers: [
       {
         name: 'Let him cook',
+        risk: 'sauce in the walls',
         well: 'Six bags, one onion, two hours. The crew cried. It was only partly the onion.',
         badly: 'He is a critic, not a cook. The sauce is behind panel seven.',
       },
       {
         name: 'Say it is a local dish',
+        risk: 'he sees through it',
         well: 'He wrote down: "Honest. From a tube. With a view." Then he had another.',
         badly: 'He has asked which place it is local to. In detail.',
       },
@@ -338,11 +348,13 @@ const guests: Readonly<Record<GuestKey, GuestWords>> = {
     answers: [
       {
         name: 'Lock the hatch',
+        risk: 'she never forgives it',
         well: 'She laughed, and gave back the key that nobody had missed.',
         badly: 'She has not said a word since. She is looking at the hatch like a cat at a fish.',
       },
       {
         name: 'Let her stand in the open lock',
+        risk: 'twenty minutes outside',
         well: 'Two lines, two astronauts, four minutes. She came back in and was quiet for the first time in her life.',
         badly: 'Four minutes became twenty. Somebody lost a glove and several years.',
       },
@@ -366,11 +378,13 @@ const guests: Readonly<Record<GuestKey, GuestWords>> = {
     answers: [
       {
         name: 'Everybody looks for Rüdiger',
+        risk: 'a day for nothing',
         well: 'He was in the greenhouse, between the tomatoes. Where else.',
         badly: 'They found a sock, a spoon and a very old sandwich. Rüdiger is still free.',
       },
       {
         name: 'Say that he is on a walk',
+        risk: 'Horst believes it',
         well: 'Horst thought about it, and smiled. He has always wanted that for him.',
         badly: 'Horst now stands at the window and waves. It is hard to watch.',
       },
@@ -394,11 +408,13 @@ const guests: Readonly<Record<GuestKey, GuestWords>> = {
     answers: [
       {
         name: 'Clean the whole station',
+        risk: 'a day for nothing',
         well: 'It took all day. It now smells of lemon, and a little of victory.',
         badly: 'They found it. It was the crew.',
       },
       {
         name: 'Let her smell the airlock',
+        risk: 'a very short book',
         well: 'Burnt metal, and something sweet. She wrote for six hours and forgot the rest.',
         badly: 'It smelled of glove. She has written "glove" in her book and closed it.',
       },
@@ -422,11 +438,13 @@ const guests: Readonly<Record<GuestKey, GuestWords>> = {
     answers: [
       {
         name: 'Play him for all of it',
+        risk: 'the coffee goes too',
         well: 'Cards do not fall when you have no weight. He had not thought of that. We had.',
         badly: 'He has won the coffee as well. And a sleeping bag.',
       },
       {
         name: 'Forbid the game',
+        risk: 'he bets on that',
         well: 'He gave everything back and taught them three card tricks.',
         badly: 'Now he bets on when we will forbid the next thing. He is winning.',
       },
@@ -450,11 +468,13 @@ const guests: Readonly<Record<GuestKey, GuestWords>> = {
     answers: [
       {
         name: 'Remind her of the timetable',
+        risk: 'she reads the contract',
         well: 'She looked at the clock, then at the storm, and said: "Quite right. Tea first."',
         badly: 'She has read the contract. All of it. She knows it better than we do.',
       },
       {
         name: 'Watch one more storm with her',
+        risk: 'the ship waits',
         well: 'It went from Cuba to Ireland. She knew every cloud by its first name.',
         badly: 'One storm became four. The ship had to wait, and it is not a taxi.',
       },
@@ -627,7 +647,7 @@ export const orbitalText = {
   needs: { food: 'Food', air: 'Air', power: 'Power', mood: 'Mood' },
   days: (n: number) =>
     Number.isFinite(n) ? (n > 999 ? 'over 999 days' : `${String(n)} days`) : 'no end',
-  powerOf: (makes: number, needs: number) => `${String(needs)} of ${String(makes)} kW`,
+  powerOf: (makes: number, needs: number) => `needs ${String(needs)}, makes ${String(makes)} kW`,
   moodWord: (mood: number) =>
     mood > 0.72 ? 'cheerful' : mood > 0.5 ? 'fine' : mood > 0.3 ? 'low' : 'very low',
   research: (money: string) => `${money} every four weeks from research`,
@@ -744,6 +764,8 @@ export const orbitalText = {
     refuse: 'No, sorry',
     grantCost: (money: string) => `costs ${money}`,
     refuseCost: 'There will be a star less',
+    /** What an answer costs if it goes wrong. The review always shows it. */
+    risk: (what: string) => `If not: ${what}, and two stars less`,
     here: (name: string) => `${name} is your guest`,
     trouble: 'Trouble above',
     review: 'The review',

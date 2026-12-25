@@ -1,3 +1,4 @@
+import type { Call } from './astronauts.ts';
 import type { RocketJobInfo } from './rockets.ts';
 
 /**
@@ -83,6 +84,74 @@ export type MoonErrand = keyof typeof WALKS;
 /** What is wrong with the engine that has to bring them up again. It is always something small. */
 export const SNAGS = ['switch', 'valve', 'clock'] as const;
 export type Snag = (typeof SNAGS)[number];
+
+/**
+ * What an answer costs, whether it works or not: air for some hours, fuel, sleep, or somebody who has
+ * to go outside. `risk` costs nothing at first, and twice as much if it goes wrong.
+ */
+export type MoonPrice = 'time' | 'fuel' | 'stress' | 'outside' | 'risk';
+export const DOCK_PRICES: Readonly<Record<Call, MoonPrice>> = {
+  book: 'time',
+  hand: 'fuel',
+  ear: 'stress',
+  head: 'stress',
+  bold: 'risk',
+  help: 'time',
+};
+export const LIFT_PRICES: Readonly<Record<Snag, Readonly<Record<Call, MoonPrice>>>> = {
+  switch: {
+    book: 'time',
+    hand: 'stress',
+    ear: 'stress',
+    head: 'fuel',
+    bold: 'risk',
+    help: 'time',
+  },
+  valve: {
+    book: 'time',
+    hand: 'outside',
+    ear: 'outside',
+    head: 'stress',
+    bold: 'risk',
+    help: 'time',
+  },
+  clock: {
+    book: 'time',
+    hand: 'fuel',
+    ear: 'outside',
+    head: 'stress',
+    bold: 'risk',
+    help: 'time',
+  },
+};
+export const DOWN_PRICES: Readonly<Record<Call, MoonPrice>> = {
+  book: 'time',
+  hand: 'stress',
+  ear: 'stress',
+  head: 'stress',
+  bold: 'risk',
+  help: 'time',
+};
+export const MOON_PRICES = {
+  /** Days of air for an answer that takes its time, and how much surer it is. */
+  days: 0.3,
+  calm: 0.04,
+  /** Seconds of hovering that are gone when the two craft meet: by hand, after a scrape, after a miss. */
+  fuel: { hand: 15, half: 30, badly: 60 },
+  /** Seconds of hovering that the lander gives up for everything that two people need down there,
+   * at least and at most. It is packed at the last moment, and nobody knows it exactly. */
+  luggage: [94, 120],
+  /** How much less sure everybody is after a night without sleep, and seconds less to decide. */
+  tired: 0.06,
+  hurry: 2,
+  /** Little fuel on the way up makes it so much harder to find the ship again. */
+  thin: 0.15,
+} as const;
+/**
+ * How sure somebody with practice is of something up there. Nothing is ever certain so far from home:
+ * the best of an ordinary crew reaches 8 in 10, and only great skill makes 9 of it.
+ */
+export const MOON_ODDS = { least: 0.08, share: 0.72, from: 6, more: 0.0225, most: 0.92 } as const;
 
 /** How bad it is for the two of them if a landing goes wrong that somebody has warned about. */
 export const MOON_DANGER = 0.9;

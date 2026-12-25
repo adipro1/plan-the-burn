@@ -14,7 +14,7 @@ import { Face } from '../agency/Face.tsx';
 import { play } from '../agency/effects.ts';
 import { useCompany } from '../agency/parts.tsx';
 import { duck, shot } from '../audio/engine.ts';
-import { percent } from '../format.ts';
+import { inTen } from '../format.ts';
 import { FirstPicture } from './FirstPicture.tsx';
 import { speaker } from './film.ts';
 import { letGoOfMeeting, meetRoom } from './nextScene.ts';
@@ -461,7 +461,7 @@ function Question({
                   <span className="trouble-gauge" aria-hidden="true">
                     <span style={{ width: `${String(chance * 100)}%` }} data-low={chance < 0.5} />
                   </span>
-                  {text.chance(who.short, percent(Math.round(chance * 100) / 100))}
+                  {text.chance(who.short, inTen(chance))}
                 </span>
               )}
             </button>

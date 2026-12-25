@@ -225,6 +225,7 @@ export function Numbers({ scene }: { scene: MoonScene }) {
   const height = useRef<HTMLElement>(null);
   const unit = useRef<HTMLSpanElement>(null);
   const falls = useRef<HTMLElement>(null);
+  const moves = useRef<HTMLElement>(null);
   const fuel = useRef<HTMLElement>(null);
   useEffect(() => {
     let frame = 0;
@@ -237,7 +238,10 @@ export function Numbers({ scene }: { scene: MoonScene }) {
       const [value, of] = text.heightValue(now.height);
       put(height.current, value);
       put(unit.current, of);
-      put(falls.current, text.fallsValue(now.falls));
+      // In orbit nothing falls. There the speed over the ground is the one that counts.
+      const flat = now.falls < 1 && now.along > 30;
+      put(moves.current, flat ? text.along : text.falls);
+      put(falls.current, text.fallsValue(flat ? now.along : now.falls));
       fuel.current?.style.setProperty('--full', now.fuel.toFixed(3));
       if (fuel.current) fuel.current.dataset['low'] = String(now.fuel < 0.08);
       // On the way there and after the landing there is nothing to read.
@@ -259,7 +263,7 @@ export function Numbers({ scene }: { scene: MoonScene }) {
           </dd>
         </div>
         <div>
-          <dt>{text.falls}</dt>
+          <dt ref={moves}>{text.falls}</dt>
           <dd>
             <b ref={falls} />
             {text.fallsUnit}

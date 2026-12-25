@@ -41,7 +41,7 @@ import { play } from '../agency/effects.ts';
 import type { SceneProps } from '../astronauts/Astronauts.tsx';
 import { Portrait } from '../astronauts/looks.tsx';
 import { shot } from '../audio/engine.ts';
-import { kg, million, percent } from '../format.ts';
+import { inTen, kg, million } from '../format.ts';
 import { useEscape } from '../flight/useEscape.ts';
 import { Ask, Odds, Said, useCover } from './Ask.tsx';
 import { GuestLetters, GuestNow, GuestTold, hasGuestCard } from './Guests.tsx';
@@ -265,10 +265,7 @@ function Station({
               name,
               price,
               more: chance < 1 && (
-                <Odds
-                  chance={chance}
-                  words={text.odds(firstName(a), percent(Math.round(chance * 100) / 100))}
-                />
+                <Odds chance={chance} words={text.odds(firstName(a), inTen(chance))} />
               ),
             };
           })}

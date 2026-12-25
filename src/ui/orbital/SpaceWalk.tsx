@@ -12,7 +12,7 @@ import { play } from '../agency/effects.ts';
 import type { SceneProps } from '../astronauts/Astronauts.tsx';
 import { Portrait } from '../astronauts/looks.tsx';
 import { shot } from '../audio/engine.ts';
-import { percent } from '../format.ts';
+import { inTen, percent } from '../format.ts';
 import { useEscape } from '../flight/useEscape.ts';
 import { Ask, Left, Odds, useCover } from './Ask.tsx';
 import type { OrbitStage } from './stage.ts';
@@ -155,7 +155,7 @@ function Outside({
             price: words.answers[key]?.[1] ?? '',
             more:
               chance !== null ? (
-                <Odds chance={chance} words={percent(Math.round(chance * 100) / 100)} />
+                <Odds chance={chance} words={inTen(chance)} />
               ) : (
                 <Left
                   rows={[

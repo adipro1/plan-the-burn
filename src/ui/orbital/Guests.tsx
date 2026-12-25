@@ -18,7 +18,7 @@ import { MainButton, SideButton } from '../MainButton.tsx';
 import { play } from '../agency/effects.ts';
 import type { SceneProps } from '../astronauts/Astronauts.tsx';
 import { Portrait } from '../astronauts/looks.tsx';
-import { million, percent } from '../format.ts';
+import { inTen, million } from '../format.ts';
 import { Ask, Odds, Said } from './Ask.tsx';
 import { GuestFace } from './guestLooks.tsx';
 
@@ -209,13 +209,13 @@ export function GuestNow({
         says={words.trouble}
         cover={cover}
         onAnswer={(key) => act(answerGuest(key === '1' ? 1 : 0))}
-        options={words.answers.map(({ name }, i) => {
+        options={words.answers.map(({ name, risk }, i) => {
           const chance = visitChance(company, i === 1 ? 1 : 0);
           return {
             key: String(i),
             name,
-            price: '',
-            more: <Odds chance={chance} words={percent(Math.round(chance * 100) / 100)} />,
+            price: text.risk(risk),
+            more: <Odds chance={chance} words={inTen(chance)} />,
           };
         })}
       />

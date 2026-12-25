@@ -6,6 +6,7 @@ import { astronautText, astronauts, firstName } from '../../text/astronauts.ts';
 import { MainButton } from '../MainButton.tsx';
 import { play } from '../agency/effects.ts';
 import type { Mood } from '../agency/Face.tsx';
+import { tensOf } from '../format.ts';
 import type { SceneProps } from './Astronauts.tsx';
 import { Cockpit } from './Cockpit.tsx';
 import { Note } from './Interview.tsx';
@@ -166,7 +167,7 @@ function OfferCard({
   onTake: () => void;
   onAim: (seconds: number) => void;
 }) {
-  const tens = Math.round(exact * 10);
+  const tens = tensOf(exact);
   return (
     <button
       type="button"

@@ -101,7 +101,7 @@ const CAPTIONS: Readonly<Record<string, string>> = {
   climb: 'Not today.',
   round: 'Next time.',
   ladder: '',
-  two: 'Two people. Nobody else for 384,000 km.',
+  two: 'Two people. Nobody else for 384 400 km.',
   flag: 'It will never move in any wind.',
   stand: 'Everyone they know is up there.',
 };
@@ -123,6 +123,7 @@ export const moonText = {
   timer: 'Time to decide',
   height: 'Height',
   falls: 'Going down',
+  along: 'Sideways',
   fuel: 'Fuel',
   heightValue: (m: number): readonly [string, string] =>
     m >= 1000 ? [(m / 1000).toFixed(m >= 10000 ? 0 : 1), 'km'] : [m.toFixed(m < 20 ? 1 : 0), 'm'],
