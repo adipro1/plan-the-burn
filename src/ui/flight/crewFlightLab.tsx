@@ -87,7 +87,7 @@ function planned(company: Company): CrewPlan {
   // What everybody can do belongs to the trouble, so the dice are thrown until it is the asked one.
   let seed = number('seed', 1);
   let plan = roll(seed);
-  for (let i = 0; wanted && plan.trouble !== wanted && i < 200; i++) plan = roll(++seed);
+  if (wanted) for (let i = 0; plan.trouble !== wanted && i < 200; i++) plan = roll(++seed);
   return {
     ...plan,
     days: number('days', plan.days),
@@ -175,7 +175,10 @@ if (canvas && root) {
     else if (part === 'test') film.startTest(escapeFlight({ design, late: asked.has('late') }));
     else film.start(plan, calls);
     film.frozen = true;
-    await stage.host(async () => film);
+    await stage.host(async (gl, screen) => {
+      if (asked.has('warm')) await film.rehearse(gl, screen);
+      return film;
+    });
     lab['beats'] = film.film?.beats.map(({ key }) => key);
     lab['at'] = (key: string, share: number) => {
       const beat = film.film?.beats.find((one) => one.key === key);

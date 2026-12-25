@@ -73,6 +73,19 @@ const worst = (plan: CrewPlan) => {
   return endCrew(plan, said);
 };
 
+const offers = (person: string) => {
+  const plan = planCrew(launch(risk(), ORBIT, [person]), createRandom(4));
+  const one = crewChoices(plan);
+  expect(one?.ask).toBe('above');
+  expect(one?.options.some(({ key }) => key === one.crew)).toBe(true);
+  const two = crewChoices(plan, [one?.crew ?? '']);
+  expect(two?.ask).toBe('down');
+  expect(crewChoices(plan, [one?.crew ?? '', two?.crew ?? ''])).toBeNull();
+  return JSON.stringify(two?.options.map(({ call }) => call));
+};
+const flightTo = (end: 'exploded' | 'orbit') =>
+  ({ end, events: [], time: 60, samples: [] }) as unknown as ReturnType<typeof flyRocket>;
+
 describe('the crew capsule', () => {
   it('weighs about 1200 kg for one and 2600 kg for three', () => {
     expect(capsuleMass(FIRST_CAPSULE)).toBeGreaterThan(1050);
@@ -168,16 +181,6 @@ describe('a flight with people', () => {
   });
 
   it('asks twice, and what is offered depends on who sits there', () => {
-    const offers = (person: string) => {
-      const plan = planCrew(launch(risk(), ORBIT, [person]), createRandom(4));
-      const one = crewChoices(plan);
-      expect(one?.ask).toBe('above');
-      expect(one?.options.some(({ key }) => key === one.crew)).toBe(true);
-      const two = crewChoices(plan, [one?.crew ?? '']);
-      expect(two?.ask).toBe('down');
-      expect(crewChoices(plan, [one?.crew ?? '', two?.crew ?? ''])).toBeNull();
-      return JSON.stringify(two?.options.map(({ call }) => call));
-    };
     expect(offers('ines')).not.toEqual(offers('obinna'));
   });
 
@@ -232,10 +235,8 @@ describe('a flight with people', () => {
   });
 
   it('reads from the flight of the rocket where the capsule left it', () => {
-    const flight = (end: 'exploded' | 'orbit') =>
-      ({ end, events: [], time: 60, samples: [] }) as unknown as ReturnType<typeof flyRocket>;
-    expect(liftOf(flight('orbit'), 37)).toEqual({ how: 'orbit' });
-    expect(liftOf(flight('exploded'), 37)).toMatchObject({ how: 'low', height: 20 });
+    expect(liftOf(flightTo('orbit'), 37)).toEqual({ how: 'orbit' });
+    expect(liftOf(flightTo('exploded'), 37)).toMatchObject({ how: 'low', height: 20 });
   });
 
   it('sends the dummy first and mends what it has found', () => {

@@ -28,9 +28,9 @@ export class Crowd {
   readonly people: LifePeople;
   readonly #places: readonly Somebody[];
   #acts = '';
-  constructor(places: readonly Somebody[]) {
+  constructor(places: readonly Somebody[], near = 26) {
     this.#places = places;
-    this.people = new LifePeople(places.length, Math.min(46, places.length));
+    this.people = new LifePeople(places.length, Math.min(near, places.length));
   }
   /** Everybody does one of these, always the same person the same one. */
   act(...acts: readonly Act[]): void {

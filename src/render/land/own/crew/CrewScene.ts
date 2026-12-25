@@ -1074,26 +1074,39 @@ export class CrewScene implements Room {
       this.#flee(away, key, t, time, 0);
       this.#boom(t);
       const s = smooth(0, 1, share);
-      if (this.#test && key === 'pulled') {
-        // From the ground, where the noise arrives.
-        const { x, y, z } = this.#pad.middle;
-        EYE.set(x + 34, y + 2.4, z + 44);
-        LOOK.copy(at);
-        LOOK.y = at.y + 1.5 * k;
-        // Whoever holds the camera zooms after it.
-        const fov = (2 * Math.atan(9.5 / EYE.distanceTo(at)) * 180) / Math.PI;
-        put(
-          camera,
-          mix(26, Math.min(26, Math.max(3.4, fov)), smooth(0.4, 1.8, t)),
-          0.004 * Math.exp(-t * 0.9) + 0.0006,
-          time,
-        );
-        DECK.copy(this.#pad.foot);
-        return 40;
+      if (key === 'pulled') {
+        const watched = this.#test && t < CUTS;
+        if (watched) {
+          // From the ground, where the noise arrives. Whoever holds the camera zooms after it.
+          const { x, y, z } = this.#pad.middle;
+          EYE.set(x + 34, y + 2.4, z + 44);
+          LOOK.copy(at);
+          LOOK.y = at.y + 1.5 * k;
+          const fov = (2 * Math.atan(9.5 / EYE.distanceTo(at)) * 180) / Math.PI;
+          put(
+            camera,
+            mix(26, Math.min(26, Math.max(3.4, fov)), smooth(0.4, 1.8, t)),
+            0.004 * Math.exp(-t * 0.9) + 0.0006,
+            time,
+          );
+          DECK.copy(this.#pad.foot);
+          return 40;
+        }
+        // Ahead of it, looking back: the capsule comes towards us, and what it flees from is behind.
+        const far = this.#test ? mix(7.4, 6.4, s) : mix(6.6, 5.2, s);
+        EYE.copy(at)
+          .addScaledVector(NOSE, (this.#test ? 3.6 : mix(3.4, 5.8, s)) * k)
+          .add(OFF.set(-1.6 * k, 0, this.#test ? 0 : far * k));
+        // In the test the pad and the coast lie behind it.
+        if (this.#test) EYE.addScaledVector(AWAY, far * k);
+        LOOK.copy(at).addScaledVector(NOSE, (this.#test ? 0.9 : 0.1) * k);
+        put(camera, 50, 0.005 * Math.exp(-share * 1.4), time);
+        DECK.copy(at);
+        return 14;
       }
       EYE.copy(at).add(OFF.set(-7.5 * k + 3 * s, 0.6 * k + 1.5 * s, mix(12, 7.4, s) * k));
-      LOOK.copy(at).add(OFF.set(0, (key === 'pulled' ? 1.5 : 1.2) * k, 0));
-      put(camera, 46, key === 'pulled' ? 0.004 : 0.001, time);
+      LOOK.copy(at).add(OFF.set(0, 1.2 * k, 0));
+      put(camera, 46, 0.001, time);
       DECK.copy(at);
       return 14;
     }
@@ -1251,13 +1264,13 @@ export class CrewScene implements Room {
       const own = (i * 0.7549) % 1;
       const other = (i * 0.5698) % 1;
       const a = i * 2.399;
-      if (test || i % 3 === 0) {
+      if (test || i % 2 === 0) {
         // The trail of the escape rocket, as long as it burned.
-        const born = own * Math.min(since, 2.7);
+        const born = Math.max(0, Math.min(since, 2.7) - 1.3 * own * own - 0.03);
         const age = since - born;
         if (since <= 0) continue;
         const then = escapeAt(away, born);
-        const out = (0.6 + 2.2 * other) * Math.min(1.6, age + 0.3);
+        const out = (0.4 + 2.2 * other) * Math.min(1.6, age + 0.15);
         list.push(puff);
         const [dx, dz] = test ? [AWAY.x, AWAY.z] : [1, 0];
         const now = escapeAt(away, t);
@@ -1272,17 +1285,19 @@ export class CrewScene implements Room {
         // What is left of the rocket falls behind, and grows.
         const now = escapeAt(away, t);
         const grow = 1 - Math.exp(-(since + 0.35) * 1.5);
-        const out = (1.5 + 12 * other) * grow;
+        const out = (2 + 15 * other) * grow;
         const level = Math.asin(own * 2 - 1);
         list.push(puff);
-        const back = (first?.vx ?? 0) * 0.86 * since;
-        const rise = (first?.vy ?? 0) * 0.86 * since;
+        // The air stops the pieces soon, and the capsule flies on.
+        const drift = 2 * (1 - Math.exp(-since / 2));
+        const back = (first?.vx ?? 0) * drift;
+        const rise = (first?.vy ?? 0) * drift;
         puff.x = at.x + ((first?.x ?? 0) + back - now.x) + Math.sin(a) * Math.cos(level) * out;
-        puff.y = at.y + ((first?.y ?? 0) + rise - now.y) - 24 + Math.sin(level) * out;
+        puff.y = at.y + ((first?.y ?? 0) + rise - now.y) - 30 + Math.sin(level) * out;
         puff.z = at.z + Math.cos(a) * Math.cos(level) * out;
-        puff.size = 3 + 8 * grow * (0.6 + own);
+        puff.size = 3 + 11 * grow * (0.6 + own);
         puff.cover = 0.75 * Math.exp(-since * 0.22);
-        puff.heat = 1.5 * Math.exp(-since * (1.1 + own));
+        puff.heat = 2 * Math.exp(-since * (0.8 + own));
         puff.soot = 0.7;
       }
     }
@@ -1293,6 +1308,8 @@ export class CrewScene implements Room {
 }
 
 const MORNING: ReadonlySet<CrewBeat> = new Set(['dawn', 'walk', 'wave', 'lift', 'hatch', 'town']);
+/** Seconds after the alarm at which the test is seen from the capsule instead of from the ground. */
+const CUTS = 1.5;
 /** Seen from inside of the capsule. */
 const INSIDE: ReadonlySet<CrewBeat> = new Set(['quiet', 'trouble', 'after', 'waits', 'window']);
 /** Views in which the Earth is a ball below. */
