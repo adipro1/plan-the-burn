@@ -585,6 +585,8 @@ export interface RocketJobInfo {
   readonly again: number;
   /** What the crew builds besides the rocket, such as a capsule: M, and days beside the rocket. */
   readonly gear: { readonly price: number; readonly days: number } | null;
+  /** Share of the pay that comes when the building begins. Missing means `ROCKET_ADVANCE`. */
+  readonly advance?: number;
   /** Flights of own rockets, good or bad, before anybody asks. */
   readonly flown: number;
   /** Jobs that have to be done before. */
@@ -738,6 +740,8 @@ export const ROCKET_JOBS: Readonly<Record<string, RocketJobInfo>> = {
     pay: 26,
     again: 13,
     bonus: 3,
+    // A whole country pays for it, so nobody has to save for a year.
+    advance: 0.5,
     gear: { price: 14, days: 70 },
     phase: 'moon',
     chapter: 3,

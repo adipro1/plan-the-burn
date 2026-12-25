@@ -281,7 +281,8 @@ export function gearBill(
 ): Pick<RocketBill, 'gear' | 'advance'> {
   const { price: gear } = gearFor(company, job);
   const paid = job !== null && hangarOf(company).paid?.[job] !== undefined;
-  const advance = gear > 0 && !paid ? tenth(taskOf(company, job).pay * ROCKET_ADVANCE) : 0;
+  const { advance: part = ROCKET_ADVANCE } = (job !== null && ROCKET_JOBS[job]) || {};
+  const advance = gear > 0 && !paid ? tenth(taskOf(company, job).pay * part) : 0;
   return { gear, advance };
 }
 
