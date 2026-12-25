@@ -694,6 +694,7 @@ export const astronautText = {
     },
     better: 'New jobs pay more',
     worse: 'New jobs pay less',
+    tiring: 'the team gets tired',
     welcome: 'Your crew',
     start: 'Welcome them',
   },
