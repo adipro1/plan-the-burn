@@ -1,6 +1,7 @@
 import type { Step } from '../game/company/guide.ts';
 import type { Notice } from '../game/company/state.ts';
 import { TAX } from '../game/company/tax.ts';
+import { TECHNOLOGIES } from '../data/company/technologies.ts';
 import { playText } from './play.ts';
 import { extrasText, goalText, newMoneyKinds } from './jobs.ts';
 import { companyTextA as a } from './company-a.ts';
@@ -254,6 +255,8 @@ export function stepText(step: Step): { text: string; about?: string; button: st
         button: 'See the offer',
       };
     case 'enlarge': {
+      const works = step.why && two.works[step.why][step.building];
+      if (works) return { text: works.text, about: works.about, button: two.works.button };
       const [text, about] = larger[step.building] ?? ['', ''];
       return { text, about, button: 'See the building' };
     }
@@ -270,11 +273,20 @@ export function stepText(step: Step): { text: string; about?: string; button: st
     case 'hire-scientists':
       return {
         text: 'The lab needs scientists',
-        about: 'Three of them are enough to start.',
+        about: step.idea
+          ? two.scientists(
+              TECHNOLOGIES[step.idea]?.scientists ?? 0,
+              technologyText(step.idea).name.toLowerCase(),
+            )
+          : 'Three of them are enough to start.',
         button: 'Find scientists',
       };
     case 'research':
-      return { text: 'Your scientists are free', button: 'Choose a project' };
+      return {
+        text: 'Your scientists are free',
+        ...(step.idea && { about: two.ideas[step.idea] ?? '' }),
+        button: 'Choose a project',
+      };
     case 'design':
       return { text: 'Build the satellite for your job', button: 'Open the workshop' };
     case 'finish':
@@ -283,6 +295,8 @@ export function stepText(step: Step): { text: string; about?: string; button: st
       return { text: two.pad.text, about: two.pad.about, button: agencyText.build.place };
     case 'rocket':
       return { text: two.rocket[step.why].text, button: two.rocket.button };
+    case 'choose':
+      return { ...two.choose[step.why], button: two.choose.button };
     case 'fire':
       return { text: two.rollOut.text(two.nameless), button: two.fire.button };
     case 'roll-out': {

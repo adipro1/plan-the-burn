@@ -588,6 +588,8 @@ export interface RocketJobInfo {
   readonly flown: number;
   /** Jobs that have to be done before. */
   readonly after: readonly string[];
+  /** One of these has to be done before, and the player chooses which. */
+  readonly either: readonly string[];
   /** Technologies without which it cannot be done. */
   readonly needs: readonly string[];
   /** Good flights until it is done. */
@@ -608,7 +610,7 @@ export const ROCKET_JOBS: Readonly<Record<string, RocketJobInfo>> = {
     goal: 'height',
     height: 100,
     payload: 60,
-    pay: 2.5,
+    pay: 4,
     again: 1.2,
     flown: 1,
   }),
@@ -676,7 +678,7 @@ export const ROCKET_JOBS: Readonly<Record<string, RocketJobInfo>> = {
     gear: { price: 3.6, days: 25 },
     phase: 'meet',
     meeting: 'telescope',
-    after: ['lost-satellite'],
+    either: ['lost-satellite', 'sweeping'],
     needs: ['rocket-engine', 'rocket-stages', 'precise-burns'],
   }),
   'far-watcher': job({
@@ -692,17 +694,18 @@ export const ROCKET_JOBS: Readonly<Record<string, RocketJobInfo>> = {
   station: job({
     goal: 'station',
     payload: 3000,
-    pay: 22,
+    pay: 16,
     gear: { price: 6, days: 50 },
     phase: 'meet',
     meeting: 'station',
-    after: ['the-eye'],
+    // Whoever has met another craft once can do it with a station, too.
+    either: ['lost-satellite', 'sweeping'],
     needs: ['rocket-engine', 'rocket-stages', 'precise-burns', 'radiators'],
   }),
   docking: job({
     goal: 'station',
     payload: 400,
-    pay: 30,
+    pay: 20,
     gear: { price: 3.8, days: 30 },
     phase: 'meet',
     meeting: 'dock',
@@ -720,6 +723,7 @@ function job(
     gear: null,
     flown: 0,
     after: [],
+    either: [],
     needs: [],
     flights: 1,
     ...info,

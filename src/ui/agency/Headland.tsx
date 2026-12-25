@@ -1,10 +1,6 @@
 import { BUILDINGS } from '../../data/company/buildings.ts';
-import {
-  hallForHigher,
-  nextStep,
-  savingsForHall,
-  savingsForPad,
-} from '../../game/company/guide.ts';
+import { nextStep, savingsForPad } from '../../game/company/guide.ts';
+import { LEFT, savingsForWorks } from '../../game/company/way.ts';
 import { open } from '../../state/agencyStore.ts';
 import { agencyText, buildingText } from '../../text/agency.ts';
 import { chapterTwoText } from '../../text/chapter-two.ts';
@@ -57,27 +53,29 @@ export function Savings() {
   );
 }
 
-/** The bonus after the first job, as long as the money for its larger hall is not there. */
-export function Dream() {
+/** The larger building that the next step needs, as long as the money for it is not there. */
+export function WorksSavings() {
   const company = useCompany();
-  const savings = savingsForHall(company);
-  const hall = hallForHigher(company);
-  if (!savings || !hall || savings.have >= savings.needed) return null;
-  const { title, text: about, saving, button } = chapterTwoText.dream;
+  const savings = savingsForWorks(company);
+  if (!savings || savings.have >= savings.needed) return null;
+  const { why, building } = savings;
+  const words = chapterTwoText.works[why][building.kind];
+  if (!words) return null;
+  const { button, keep } = chapterTwoText.works;
   return (
     <div className="mt-4 border-t border-line pt-3">
-      <p className="font-bold">{title}</p>
+      <p className="font-bold">{words.text}</p>
       <p className="mb-2 text-sm text-muted">
-        {about}{' '}
+        {words.about}{' '}
         <button
           type="button"
           className="text-sky underline"
-          onClick={() => open('build', { plot: hall.plot })}
+          onClick={() => open('build', { plot: building.plot })}
         >
           {button}
         </button>
       </p>
-      <SavingsBar {...savings} saving={saving(million(savings.needed - BUILDINGS.hall[2].cost))} />
+      <SavingsBar {...savings} saving={keep(words.saving, million(LEFT))} />
     </div>
   );
 }

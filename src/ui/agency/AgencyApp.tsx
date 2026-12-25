@@ -3,14 +3,14 @@ import { HEADLAND } from '../../data/company/buildings.ts';
 import { HOME } from '../../data/land.ts';
 import {
   areasOf,
+  besideStep,
   DUE_SOON,
   lessonOf,
   nextStep,
-  rocketsDone,
-  satelliteBeside,
   type Step,
 } from '../../game/company/guide.ts';
 import { hangarOf } from '../../game/company/rocket/hangar.ts';
+import { chapterFlown } from '../../game/company/way.ts';
 import { chapterTwoText } from '../../text/chapter-two.ts';
 import { restOf } from '../../game/company/contracts.ts';
 import { fixedCosts, moneyLasts, rescueOptions } from '../../game/company/money.ts';
@@ -84,7 +84,7 @@ import { MomentScene, MomentTold } from '../crew/MomentScene.tsx';
 import { useSound } from '../audio/useSound.ts';
 import { answerClicks, play } from './effects.ts';
 import { Face } from './Face.tsx';
-import { Dream, Savings } from './Headland.tsx';
+import { Savings, WorksSavings } from './Headland.tsx';
 import { Icon } from './Icon.tsx';
 import { NextChapter } from './NextChapter.tsx';
 import { StandChoice, standsBeforeChoice } from './StandChoice.tsx';
@@ -691,7 +691,7 @@ function Next({ company, stage }: { company: Company; stage: LandStage }) {
   // A finished rocket is work for everybody as soon as the player says so.
   const idle = useAgency((s) => s.idle) && !['fire', 'roll-out', 'launch'].includes(step.kind);
   const choosing = standsBeforeChoice(step, company);
-  const beside = satelliteBeside(company, step);
+  const beside = besideStep(company, step);
   const lastRocket = hangarOf(company).reports.at(-1)?.day ?? -Infinity;
   const lasts = moneyLasts(company);
   if (placing) return <Placing kind={placing} />;
@@ -741,8 +741,8 @@ function Next({ company, stage }: { company: Company; stage: LandStage }) {
       )}
       <Savings />
       {beside && <Beside step={beside} />}
-      <Dream />
-      {rocketsDone(company) && lastRocket > company.day - 40 && (
+      <WorksSavings />
+      {chapterFlown(company) && lastRocket > company.day - 40 && (
         <p className="mt-3 text-muted">{chapterTwoText.done}</p>
       )}
       {idle && <p className="mt-3 text-danger">{shortText.idle(million(fixedCosts(company)))}</p>}

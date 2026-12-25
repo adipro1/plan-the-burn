@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { TECHNOLOGIES } from '../../data/company/technologies.ts';
-import { finishedRocket, nextRocketStep, openJobs } from '../../game/company/guide.ts';
+import { finishedRocket, openJobs } from '../../game/company/guide.ts';
+import { flightStep } from '../../game/company/way.ts';
 import { goalOfNotice } from '../../game/company/journey.ts';
 import { people } from '../../game/company/people.ts';
 import { canStart, runningProjects } from '../../game/company/research.ts';
@@ -127,9 +128,10 @@ export function useOf(
     case 'office':
       return { name: text.use.office, go: () => open('people') };
     case 'hall': {
-      const higher = nextRocketStep(company);
-      if (higher?.kind === 'rocket' && higher.why === 'higher') {
-        const action = actionOf(higher, company);
+      // It was enlarged for a rocket, so the rocket comes next.
+      const rocket = flightStep(company);
+      if (rocket) {
+        const action = actionOf(rocket, company);
         if (action?.name) return { name: action.name, go: action.go };
       }
       const [job] = openJobs(company);
@@ -146,7 +148,7 @@ export function useOf(
     case 'station':
       return null;
     case 'pad': {
-      const step = finishedRocket(company) ?? nextRocketStep(company);
+      const step = finishedRocket(company) ?? flightStep(company);
       const action = step && actionOf(step, company);
       return action?.name ? { name: action.name, go: action.go } : null;
     }

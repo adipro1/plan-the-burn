@@ -181,6 +181,7 @@ export function rocketJobBoard(company: Company): RocketJobState[] {
     const again = jobDone(company, key);
     if (hangarOf(company).reports.length < info.flown) return [];
     if (!info.after.every((before) => jobDone(company, before))) return [];
+    if (info.either.length > 0 && !info.either.some((one) => jobDone(company, one))) return [];
     if (again && info.again === 0 && key !== SHARED_RIDE) return [];
     const missing = info.needs.filter((technology) => !knows(company, technology));
     const done = doneOf(company, key);
@@ -244,10 +245,18 @@ export interface RocketBill {
 }
 export function billOf(company: Company, plan: RocketPlan, job: string | null): RocketBill {
   const rocket = priceOfRocket(plan).total;
+  const { gear, advance } = gearBill(company, job);
+  return { rocket, gear, total: cents(rocket + gear), advance };
+}
+/** The part of the bill that is the same for every rocket. */
+export function gearBill(
+  company: Company,
+  job: string | null,
+): Pick<RocketBill, 'gear' | 'advance'> {
   const { price: gear } = gearFor(company, job);
   const paid = job !== null && hangarOf(company).paid?.[job] !== undefined;
   const advance = gear > 0 && !paid ? tenth(taskOf(company, job).pay * ROCKET_ADVANCE) : 0;
-  return { rocket, gear, total: cents(rocket + gear), advance };
+  return { gear, advance };
 }
 
 /** Days until the rocket is finished, with everything that the crew builds beside it for the job. */

@@ -1,6 +1,19 @@
 import type { RocketEnd } from '../sim/rocketAscent.ts';
 
-/** Everything that leads through the first part of chapter 2: the opening, the steps and the job. */
+/** The words for a larger building: why it is needed, and what for. */
+interface Works {
+  readonly orbit: Readonly<Record<string, WorksText>>;
+  readonly station: Readonly<Record<string, WorksText>>;
+  readonly button: string;
+  readonly keep: (what: string, keep: string) => string;
+}
+interface WorksText {
+  readonly text: string;
+  readonly about: string;
+  readonly saving: string;
+}
+
+/** Everything that leads through chapter 2: the opening, the steps and the jobs. */
 export const chapterTwoText = {
   /** On the page after the end of chapter 1, and on Toni's card for whoever played on. */
   offer: {
@@ -65,24 +78,82 @@ export const chapterTwoText = {
       about: (pay: string) =>
         `The weather service has 60 kg of instruments and ${pay}. It has to be above 100 km.`,
     },
-    higher: {
-      text: 'Higher than the space station?',
-      about: 'It flies 400 km up. The large hall can lift a rocket that gets there.',
-      /** After a try that did not get there. */
-      tried: (km: string) =>
-        `The station flies 400 km up, and you got to ${km}. More tank, more engines.`,
+    orbit: {
+      text: 'Now all the way round',
+      about:
+        'The harbour radio has a beacon that sings. Get it fast enough, and it never comes down.',
+    },
+    home: {
+      text: 'Up, and home again',
+      about: 'A capsule with a test dummy inside. Up is the easy part.',
+    },
+    meet: {
+      text: 'Two calls before lunch',
+      about: 'One satellite wants to be saved. One dead rocket wants to be swept up. You choose.',
+    },
+    station: {
+      text: 'Your station is waiting',
+      about: 'Three tons and a round window. Your largest rocket, and the loudest.',
+    },
+    dock: {
+      text: 'Somebody has to go after it',
+      about: 'Your station is alone up there. Send a second craft, and let them shake hands.',
     },
     button: 'Open the workshop',
   },
-  /** The bonus after the first job. It needs the larger hall first. */
-  dream: {
-    title: 'Higher than the space station?',
-    text: 'It flies 400 km up. A rocket that gets there needs a larger hall.',
-    button: 'See the hall',
-    saving: (keep: string) => `Larger hall, and ${keep} to live on`,
+  /** Several clients call at once. */
+  choose: {
+    meet: {
+      text: 'Two calls before lunch',
+      about: 'One satellite wants to be saved. One dead rocket wants to be swept up. You choose.',
+    },
+    earn: {
+      text: 'Big plans need money',
+      about: 'Somebody out there would pay for your next flight. Pick the one you like.',
+    },
+    button: 'See who is calling',
+    /** In small print, while everybody waits. */
+    beside: 'The hall is free, and people are calling',
   },
-  /** When everything has been done that there is for own rockets. */
-  done: 'We are still building the next part of this chapter. Until then, your satellites go on.',
+  /** A larger building that the next step needs, and the money for it. */
+  works: {
+    orbit: {
+      hall: {
+        text: 'Orbit needs a larger hall',
+        about: 'A rocket with two stages does not fit through the old door.',
+        saving: 'Larger hall',
+      },
+    },
+    station: {
+      hall: {
+        text: 'Room for something huge',
+        about: 'Its rocket weighs as much as two elephants, and that is without the fuel.',
+        saving: 'The largest hall',
+      },
+      pad: {
+        text: 'A pad that can take it',
+        about: 'Two Gannets would melt the old one. The gulls have been told.',
+        saving: 'Stronger launch pad',
+      },
+    },
+    button: 'See the building',
+    keep: (what: string, keep: string) => `${what}, and ${keep} to live on`,
+  } as Works,
+  /** What an idea of the lab is good for on the way, for Toni's card. */
+  ideas: {
+    'light-frame': 'Every kilo that stays on the ground is a present. Start with a lighter frame.',
+    'rocket-stages': 'Throw away what is empty, and the rest gets to orbit.',
+    'small-thrusters': 'Small ones first. Large engines work the same way, only louder.',
+    'rocket-engine': 'Wren is brave, but small. Orbit needs an engine with a pump.',
+    'star-tracker': 'To find somebody up there, you first have to know where you are.',
+    'precise-burns': 'A gentle push at the right second. That is how two craft meet.',
+    'insulating-foil': 'Really large engines get really hot. It starts with a bit of foil.',
+    radiators: 'Cooled engines are the last thing between you and a station.',
+  } as Readonly<Record<string, string>>,
+  /** For the lab, when it needs more people for the next idea. */
+  scientists: (n: number, idea: string) => `${String(n)} people could begin with this: ${idea}.`,
+  /** When the last craft has docked. */
+  done: 'Your station goes round and round. So can you: people still call.',
   /** On the page of the chapter, when its next step has to wait for the usual work. */
   meanwhile: (what: string) => `Meanwhile: ${what.charAt(0).toLowerCase()}${what.slice(1)}`,
   /** What the last flight has taught, in front of the next rocket. */

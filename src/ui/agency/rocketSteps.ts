@@ -1,5 +1,5 @@
 import { BUILDINGS, HEADLAND } from '../../data/company/buildings.ts';
-import { FIRST_ROCKET_JOB, type Step } from '../../game/company/guide.ts';
+import type { Step } from '../../game/company/guide.ts';
 import { placeBuilding } from '../../game/company/land.ts';
 import { crewPrice, saveRocketDraft, taskOf } from '../../game/company/rocket/agency.ts';
 import { firingChoice } from '../../game/company/rocket/firing.ts';
@@ -8,7 +8,7 @@ import type { Company } from '../../game/company/state.ts';
 import { doIt, open } from '../../state/agencyStore.ts';
 import { fireOwn, launchOwn, rollOutOwn } from '../../state/ownFlight.ts';
 import { chapterTwoText as text } from '../../text/chapter-two.ts';
-import { climbed, million, pay } from '../format.ts';
+import { million, pay } from '../format.ts';
 
 export const rocketName = (company: Company): string =>
   hangarOf(company).rocket?.name || text.nameless;
@@ -33,31 +33,19 @@ export function rocketWords(
     case 'pad':
       return { ...text.pad, button: text.pad.button(million(BUILDINGS.pad[1].cost)) };
     case 'rocket': {
-      const { first, again, job, higher } = text.rocket;
       const { button } = text.rocket;
       if (step.why === 'job') {
-        const { pay: brings } = taskOf(company, FIRST_ROCKET_JOB);
-        return { text: job.text, about: job.about(million(brings)), button };
+        const { pay: brings } = taskOf(company, step.job);
+        const { text: line, about } = text.rocket.job;
+        return { text: line, about: about(million(brings)), button };
       }
       const last = hangarOf(company).reports.at(-1);
       if (step.why === 'again' && last)
-        return { text: again.text, about: text.lessons[last.end], button };
-      if (step.why === 'higher' && last) {
-        // Whoever has been in the larger hall since then knows that it is about the rocket now.
-        const tried = last.job === null;
-        return {
-          text: higher.text,
-          about: tried ? higher.tried(climbed(hangarOf(company).highest)) : higher.about,
-          button,
-        };
-      }
+        return { text: text.rocket.again.text, about: text.lessons[last.end], button };
+      if (step.why !== 'first' && step.why !== 'again') return { ...text.rocket[step.why], button };
+      const { first } = text.rocket;
       const working = company.buildings.some(({ kind, works }) => kind === 'pad' && works);
       return { text: first.text, about: working ? first.meanwhile : first.about, button };
-    }
-    case 'enlarge': {
-      if (!step.why) return null;
-      const { title, text: about, button } = text.dream;
-      return { text: title, about, button };
     }
     case 'fire':
     case 'roll-out': {
@@ -95,11 +83,7 @@ export function rocketAction(step: Step, company: Company): (() => void) | null 
       return () =>
         toRocketWorkshop(
           company,
-          step.why === 'job'
-            ? FIRST_ROCKET_JOB
-            : step.why === 'higher'
-              ? null
-              : (hangarOf(company).draft?.job ?? null),
+          step.why === 'again' ? (hangarOf(company).draft?.job ?? step.job) : step.job,
         );
     case 'fire':
       return () => void fireOwn('normal');

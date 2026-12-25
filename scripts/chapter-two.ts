@@ -10,6 +10,7 @@ import { play } from '../src/game/company/company.ts';
 import { act } from '../src/game/company/engine.ts';
 import type { Change } from '../src/game/company/engine.ts';
 import { FIRST_ROCKET_JOB, savingsForPad } from '../src/game/company/guide.ts';
+import { chosenJobs, nextIdea, savingsForWorks, worksStep } from '../src/game/company/way.ts';
 import { levelOf, placeBuilding, upgrade } from '../src/game/company/land.ts';
 import { rankedRescues } from '../src/game/company/rescue.ts';
 import { takeRescue } from '../src/game/company/money.ts';
@@ -41,7 +42,7 @@ import type { HomeChoice } from '../src/game/company/rocket/home.ts';
 import type { MeetChoice } from '../src/game/company/rocket/meet.ts';
 import { flyMeet, meetChoices } from '../src/game/company/rocket/meet.ts';
 import { takeSeat } from '../src/game/company/rocket/seats.ts';
-import { canStart, knows, startResearch } from '../src/game/company/research.ts';
+import { canStart, isRunning, startResearch } from '../src/game/company/research.ts';
 import type { RocketPlan } from '../src/game/company/rocket/design.ts';
 import { firingChoice } from '../src/game/company/rocket/firing.ts';
 import { hangarOf, savesForPad } from '../src/game/company/rocket/hangar.ts';
@@ -242,6 +243,11 @@ function playSlice(name: string, difficulty: Difficulty, seed: number): Slice | 
       ...(open(SHARED_RIDE) ? [SHARED_RIDE] : []),
     ];
   };
+  /** Whoever listens to Toni flies what he suggests, and takes the best paid job if there is a choice. */
+  const wanted = (): string[] =>
+    name === 'careful'
+      ? [...chosenJobs(now)].toSorted((a, b) => taskOf(now, b).pay - taskOf(now, a).pay)
+      : nextJobs();
   const buildNext = (): void => {
     if (hangarOf(now).rocket || savesForPad(now)) return;
     if (hangarOf(now).reports.length === 0 || !jobDone(now, FIRST_ROCKET_JOB)) {
@@ -251,7 +257,7 @@ function playSlice(name: string, difficulty: Difficulty, seed: number): Slice | 
         attempt(buildRocket('Skylark', plan, job ? FIRST_ROCKET_JOB : null));
       return;
     }
-    for (const job of nextJobs()) {
+    for (const job of wanted()) {
       const plan = rocketFor(now, job, reckless);
       if (!plan) continue;
       const { total, advance } = billOf(now, plan, job);
@@ -269,35 +275,36 @@ function playSlice(name: string, difficulty: Difficulty, seed: number): Slice | 
     }
     // Whoever follows Toni does not buy a telescope while the money is meant for the pad.
     const saving = savingsForPad(now);
-    const building = !now.buildings.every(({ works }) => works === null);
-    const large = knows(now, 'radiators') && !jobDone(now, 'the-eye');
+    const works = savingsForWorks(now);
     const reserve =
       saving && name === 'careful'
         ? saving.needed
         : saving && !reckless
           ? 4
-          : large && !reckless
-            ? 18
+          : works && !reckless
+            ? works.needed
             : player.style.reserve;
     const desks = levelOf(now, 'office') > 1;
     const style: Style = { ...player.style, reserve, teams: team(desks ? 7 : 4) };
+    if (saving && now.money >= saving.needed - (reckless ? 2 : 0))
+      attempt(placeBuilding('pad', HEADLAND));
     decide(() => now, style, attempt);
     if (player.style.curious) guess(() => now, attempt);
-    if (saving && now.money >= (reckless ? 8 : saving.needed))
-      attempt(placeBuilding('pad', HEADLAND));
+    // The lab can begin while everybody still saves for the pad.
+    // Whoever listens to Toni takes one idea after the other, and the others only at the end.
+    const toni = nextIdea(now);
+    const busy = now.research.some(({ technology }) => isRunning(now, technology));
+    const ideas = name !== 'careful' ? IDEAS : toni ? (busy ? [] : [toni]) : works ? [] : IDEAS;
+    for (const idea of ideas)
+      if (now.money > (saving ? 3 : 1) && canStart(now, idea) === null)
+        attempt(startResearch(idea));
     if (!savesForPad(now)) {
-      for (const idea of IDEAS)
-        if (now.money > (saving ? 4 : 1) && canStart(now, idea) === null)
-          attempt(startResearch(idea));
-      if (!building) {
-        if (jobDone(now, FIRST_ROCKET_JOB)) larger('hall', 2);
+      const step = worksStep(now);
+      if (step) attempt(upgrade(step.id));
+      if (now.buildings.every(({ works: site }) => site === null) && !works) {
         larger('office', 2);
         larger('lab', 2);
-        if (knows(now, 'radiators')) {
-          larger('hall', 3);
-          larger('pad', 2);
-        }
-      }
+      } else larger('office', 2, 3);
       buildNext();
     }
     const { rocket } = hangarOf(now);
@@ -343,7 +350,7 @@ function playSlice(name: string, difficulty: Difficulty, seed: number): Slice | 
     riders,
     waits,
     longest,
-    stuckAt: jobDone(now, 'docking') ? null : (WAY.find((key) => !jobDone(now, key)) ?? null),
+    stuckAt: jobDone(now, 'docking') ? null : (WAY.find((key) => key !== 'the-eye' && !jobDone(now, key)) ?? null),
   };
 }
 
