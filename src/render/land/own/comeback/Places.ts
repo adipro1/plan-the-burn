@@ -1,8 +1,10 @@
 import {
+  BufferGeometry,
   CanvasTexture,
   CircleGeometry,
   type Color,
   DoubleSide,
+  Float32BufferAttribute,
   Group,
   Mesh,
   MeshBasicMaterial,
@@ -42,14 +44,20 @@ export class Crew {
   #acts = '';
 
   /** Before they run nobody is there. `since` s. */
-  run(since: number, from: readonly [number, number], y: number, reach: number): void {
+  run(
+    since: number,
+    from: readonly [number, number],
+    y: number,
+    reach: number,
+    spread = 0.8,
+  ): void {
     const { people } = this;
     if (since < 0) {
       people.group.visible = false;
       return;
     }
     const states = RUNNERS.map(([, , , late], i) => {
-      const [x, z, turn, there] = this.#at(i, since - late, from, reach);
+      const [x, z, turn, there] = this.#at(i, since - late, from, reach, spread);
       return { x, z, turn, there };
     });
     const acts = states.map(({ there }) => (there ? 'x' : 'r')).join('');
@@ -72,14 +80,15 @@ export class Crew {
     since: number,
     [fx, fz]: readonly [number, number],
     reach: number,
+    spread: number,
   ): [x: number, z: number, turn: number, there: boolean] {
     const [off, angle] = RUNNERS[i] ?? [[0, 0], 0];
     const [ax, az] = [fx + off[0], fz + off[1]];
     const base = Math.atan2(fx, fz);
     const r = reach + (i % 3) * 0.8;
     const [bx, bz] = [
-      Math.sin(base + (angle - 1.1) * 0.8) * r,
-      Math.cos(base + (angle - 1.1) * 0.8) * r,
+      Math.sin(base + (angle - 1.1) * spread) * r,
+      Math.cos(base + (angle - 1.1) * spread) * r,
     ];
     const far = Math.hypot(bx - ax, bz - az);
     // People who run for joy, 5 m/s.
@@ -145,7 +154,7 @@ export class ShipPlace {
   readonly crew = new Crew();
   readonly #boat = new Group();
   readonly #watchers = new LifePeople(5);
-  readonly #foam: Mesh<RingGeometry, MeshBasicMaterial>;
+  readonly #foam: Mesh<BufferGeometry, MeshBasicMaterial>;
   readonly #scorch: Mesh<CircleGeometry, MeshBasicMaterial>;
 
   constructor(name: string) {
@@ -156,25 +165,28 @@ export class ShipPlace {
     const other = side.clone();
     other.position.x = -DECK.x - 0.06;
     other.rotation.y = -Math.PI / 2;
+    const front = side.clone();
+    front.position.set(0, DECK.high - 1.35, DECK.z + 0.03);
+    front.rotation.y = 0;
     const floor = lettered(name, 25, 1.9, '#e9e7e0');
     floor.rotation.set(-Math.PI / 2, 0, Math.PI / 2);
     floor.position.set(14.7, DECK.high + 0.06, 0);
     this.#scorch = scorch();
     this.#scorch.position.y = DECK.high + 0.07;
-    this.deck.add(ship, side, other, floor, this.#scorch, this.crew.people.group);
+    this.deck.add(ship, side, other, front, floor, this.#scorch, this.crew.people.group);
     this.#boat.add(boatKit().mesh('crew boat'), this.#watchers.group);
     this.#foam = new Mesh(
-      new RingGeometry(0.93, 1.06, 72, 3).rotateX(-Math.PI / 2),
+      foam(),
       new MeshBasicMaterial({
         color: 0xdfe9ee,
+        vertexColors: true,
+        side: DoubleSide,
         transparent: true,
-        opacity: 0.34,
         depthWrite: false,
       }),
     );
     this.#foam.renderOrder = 3;
-    this.#foam.position.y = 0.22;
-    this.#foam.scale.set(DECK.x * 1.36, 1, DECK.z * 1.32);
+    this.#foam.position.y = 0.25;
     this.group.add(this.deck, this.#boat, this.#foam);
     this.group.visible = false;
   }
@@ -190,19 +202,21 @@ export class ShipPlace {
       -(slope + 0.004) * slow,
     );
     const { material } = this.#foam;
-    material.opacity = 0.2 + 0.25 * rough + 0.05 * Math.sin(time * 1.1);
+    material.opacity = 0.55 + 0.4 * rough + 0.05 * Math.sin(time * 1.1);
     this.#scorch.visible = black > 0;
     this.#scorch.material.opacity = 0.62 * black;
   }
 
   /** Where the crew waits: far off, or beside the ship when it is over. */
-  boat(near: number, sad: boolean, rough: number, time: number): void {
+  boat(near: number, sad: boolean, rough: number, time: number, beside = 0): void {
     const boat = this.#boat;
     boat.position.set(
-      27 + 70 * (1 - near),
+      30 + 70 * (1 - near),
       0.1 + 0.3 * rough * Math.sin(time * 1.1),
-      12 + 90 * (1 - near),
+      18.5 + 90 * (1 - near),
     );
+    // Towards a stage that swims.
+    if (beside !== 0 && near > 0) boat.position.set(beside * 57, boat.position.y, 24);
     boat.rotation.set(0.04 * rough * Math.sin(time), -2.5, 0.06 * rough * Math.sin(time * 1.3));
     if (!sad) this.#watchers.group.visible = false;
     else if (!this.#watchers.group.visible)
@@ -220,6 +234,39 @@ export class ShipPlace {
         })),
       );
   }
+}
+
+/** Where the waves break against the hull: white at its wall, and nothing a few metres out. */
+function foam(): BufferGeometry {
+  const steps = 160;
+  const places: number[] = [];
+  const colors: number[] = [];
+  const index: number[] = [];
+  for (let i = 0; i <= steps; i++) {
+    const a = (i / steps) * Math.PI * 2;
+    // Around the rectangle of the hull.
+    const [c, s] = [Math.cos(a), Math.sin(a)];
+    const k = 1 / Math.max(Math.abs(c) / (DECK.x - 0.5), Math.abs(s) / (DECK.z - 1));
+    const wide = 1.3 + 0.9 * Math.sin(i * 1.9) * Math.sin(i * 0.63) + 0.7 * Math.sin(i * 0.37) ** 2;
+    for (const [out, cover] of [
+      [0, 0.75],
+      [wide * 0.4, 0.4],
+      [wide * 1.5, 0],
+    ] as const) {
+      const r = k + out;
+      places.push(c * r, 0, s * r);
+      colors.push(1, 1, 1, cover);
+    }
+    if (i === steps) continue;
+    const b = i * 3;
+    for (const o of [0, 1])
+      index.push(b + o, b + o + 3, b + o + 1, b + o + 1, b + o + 3, b + o + 4);
+  }
+  const shape = new BufferGeometry();
+  shape.setAttribute('position', new Float32BufferAttribute(places, 3));
+  shape.setAttribute('color', new Float32BufferAttribute(colors, 4));
+  shape.setIndex(index);
+  return shape;
 }
 
 function shipKit(): Kit {
@@ -330,7 +377,7 @@ export class CoastPlace {
 }
 /** The top of its concrete over the grass, m, and where its shelter stands. */
 export const COAST_HIGH = 0.35;
-export const SHELTER = [-25, 13] as const;
+const SHELTER = [-25, 13] as const;
 
 export function coastKit(): Kit {
   const kit = new Kit();

@@ -34,7 +34,7 @@ import { Pieces } from '../home/Pieces.ts';
 import { Plasma } from '../home/Plasma.ts';
 import { Splash } from '../home/Splash.ts';
 import { lyingHigh, roadAt, roadKit, transporterKit } from '../Pad.ts';
-import { COAST_HIGH, CoastPlace, DECK, SHELTER, ShipPlace } from './Places.ts';
+import { COAST_HIGH, CoastPlace, DECK, ShipPlace } from './Places.ts';
 import { ComebackStage } from './Stage.ts';
 import { type ComebackBeat, type ComebackFilm, beatAt, comebackFilm } from './schedule.ts';
 
@@ -217,6 +217,15 @@ export class ComebackScene implements Room {
         { place: 'ship', end: 'land' },
       ],
       [calm, { place: 'ship', end: 'aside' }],
+      // Too fast and nearly empty, for the view that nobody wants to see.
+      [
+        {
+          ...calm,
+          stage: { ...plan.stage, propellant: plan.stage.propellant * 0.03 },
+          start: { ...plan.start, vx: plan.start.vx * 1.4, vy: plan.start.vy * 1.4 },
+        },
+        { place: 'ship', end: 'land' },
+      ],
     ] as const) {
       scene.#set(one, choice);
       for (const { key, start, lasts } of scene.#film?.beats ?? []) {
@@ -245,7 +254,7 @@ export class ComebackScene implements Room {
     this.#stage = stage;
     this.#body.add(stage.group);
     stage.group.position.set(0, -stage.tall / 2, 0);
-    this.#size = 0.16 + width * 0.09;
+    this.#size = 0.11 + width * 0.055;
     // The fire of the air stands in front of the engines.
     this.#plasma.mesh.scale.setScalar(width * 0.72);
     this.#plasma.mesh.position.y = -stage.tall / 2 + stage.clear;
@@ -331,7 +340,7 @@ export class ComebackScene implements Room {
       if (this.#wet) this.#place.set(x + 18, 0.1, z - 175);
     }
     this.#blast.group.scale.setScalar(this.#size);
-    this.#blast.flash = this.#size * 0.8;
+    this.#blast.flash = this.#size * 0.3;
     this.#blast.show(-1, 40, 1);
     this.#blasted = NaN;
   }
@@ -456,7 +465,10 @@ export class ComebackScene implements Room {
     const camera = this.#camera;
     const time = this.#clock;
     const { heat } = this.now;
-    const { tilt, altitude, range } = state;
+    const { altitude, range } = state;
+    // It leaves with its nose ahead, and has to turn over its back.
+    const lead = Math.atan2(state.along, -state.sinks);
+    const tilt = key === 'parted' ? mix(lead, state.tilt, smooth(0.8, 8.4, t)) : state.tilt;
     if (this.#body.parent !== this.#front) this.#front.add(this.#body);
     const body = this.#body;
     body.position.set(0, 0, 0);
@@ -472,11 +484,12 @@ export class ComebackScene implements Room {
       key === 'high' ? smooth(0.2, 0.6, share) : key === 'parted' || key === 'back' ? 0 : 1;
     stage.pose({ legs: 0, fins, steer: state.fins, time });
     const thin = Math.min(1, altitude / 45);
+    const warm = key === 'entry' ? 0.5 : key === 'fire' || key === 'gone' ? 1 : 0;
     const start = key === 'back' || key === 'entry' ? 1 : 0;
     const flicker = 0.94 + 0.06 * Math.sin(time * 47);
     stage.burn(start * this.now.engine * flicker, true, thin, time);
     this.#plasma.set(
-      lost > 0 ? Math.exp(-lost * 0.5) : Math.min(1.15, heat * 1.25) * (key === 'entry' ? 0.55 : 1),
+      lost > 0 ? Math.exp(-lost * 0.5) : Math.min(1.15, heat * 1.25) * warm,
       time,
       0.7 * Math.min(1, lost * 2.2) * Math.exp(-lost * 0.5),
       Math.exp(-lost * 3),
@@ -490,8 +503,7 @@ export class ComebackScene implements Room {
     const rest = this.#rest;
     rest.visible = key === 'parted';
     if (rest.visible) {
-      const lead = returnAt(this.#film?.flight.samples ?? [], 0).tilt;
-      const far = tall * 0.56 + 1.6 * t + 2.6 * t * t;
+      const far = tall * 0.56 + 2.4 * t + 2.2 * t * t;
       rest.position.set(Math.sin(lead) * far, Math.cos(lead) * far, 0);
       rest.rotation.set(0, 0, -lead);
       this.#restFlame?.set({ power: smooth(1.1, 1.8, t), thin: 1, time });
@@ -523,7 +535,7 @@ export class ComebackScene implements Room {
     this.#front.environmentIntensity = 0.95;
     const fire = Math.max(heat, start * this.now.engine * 0.9);
     this.#blaze.color.setRGB(1, 0.5, 0.2);
-    this.#blaze.intensity = 60 * tall * fire * (0.9 + 0.1 * Math.sin(time * 37));
+    this.#blaze.intensity = 36 * tall * fire * (0.9 + 0.1 * Math.sin(time * 37));
     this.#blaze.position
       .set(tall * 0.24, -tall * 0.62, tall * 0.16)
       .applyAxisAngle(FRONT, body.rotation.z);
@@ -633,8 +645,7 @@ export class ComebackScene implements Room {
       stage.group.rotation.set(0, 0, 0);
       stage.group.position.set(0, -stage.tall / 2, 0);
       this.#stand(stage, state, over);
-      const legs =
-        over > 0 ? 1 : smooth(film.flight.time - 3, film.flight.time - 1, film.flight.time + over);
+      const legs = over > 0 ? 1 : smooth(-2.3, -0.7, over);
       const weak = story === 'leg' && over > 0 ? 0.75 * smooth(0.2, 1.3, over) : 0;
       stage.pose({
         legs: over > 0 && story === 'hard' ? 1.07 : legs,
@@ -759,7 +770,7 @@ export class ComebackScene implements Room {
   /** On its transporter, towards the hall. */
   #roll(stage: ComebackStage, share: number): void {
     const truck = this.#truck;
-    roadAt(mix(0.62, 0.5, share), CAST, OFF);
+    roadAt(mix(0.535, 0.46, share), CAST, OFF);
     truck.position.copy(CAST).setY(this.#world.heightAt(CAST.x, CAST.z) + 0.1);
     truck.rotation.set(0, Math.atan2(-OFF.x, -OFF.z), 0);
     if (this.#body.parent !== truck) truck.add(this.#body);
@@ -798,9 +809,15 @@ export class ComebackScene implements Room {
     const reach = plan.stage.foot + 3.2;
     const lost = this.#end !== null && !good;
     if (this.#onShip) {
-      this.#ship.boat(key === 'after' || key === 'joy' ? 1 : 0, lost, rough, time);
+      this.#ship.boat(
+        key === 'after' || key === 'joy' ? 1 : 0,
+        lost,
+        rough,
+        time,
+        this.#wet ? Math.sign(this.#body.position.x - SHIP_AT.x) : 0,
+      );
       const { crew } = this.#ship;
-      if (key === 'joy') crew.run(over - 19, [3, -17.5], DECK.high + 0.02, reach);
+      if (key === 'joy') crew.run(over - 19, [-2.4, -18], DECK.high + 0.02, reach, 1.5);
       else crew.hide();
       return;
     }
@@ -808,15 +825,12 @@ export class ComebackScene implements Room {
     if (key === 'joy') crew.run(over - 19, [-21, 11], COAST_HIGH + 0.02, reach);
     else if (key === 'after')
       crew.stand(
-        (['despair', 'mourn', 'film', 'despair', 'stand', 'mourn'] as const).map((act, i) => ({
-          at: [
-            SHELTER[0] + 4.6 + (i % 3) * 1.5,
-            0.1,
-            SHELTER[1] - 5 + Math.floor(i / 3) * 1.7 + 0.5 * (i % 2),
-          ],
-          turn: Math.atan2(SHELTER[1] - 5, -SHELTER[0] - 5),
-          act,
-        })),
+        (['despair', 'mourn', 'film', 'despair', 'stand', 'mourn'] as const).map((act, i) => {
+          const x = (this.#wet ? -31 : -14) + (i % 3) * 1.6 + 0.4 * Math.floor(i / 3);
+          const z = (this.#wet ? -40 : 17) + Math.floor(i / 3) * 1.6 + 0.5 * (i % 2);
+          const y = this.#world.heightAt(FIELD_AT.x + x, FIELD_AT.z + z) - FIELD_AT.y;
+          return { at: [x, y + 0.03, z], turn: this.#wet ? 1.1 : 0.9, act };
+        }),
       );
     else crew.hide();
   }
@@ -841,7 +855,7 @@ export class ComebackScene implements Room {
     const height = (gl.getRenderTarget()?.height ?? 720) * k;
     this.#blast.show(shown ? lost / Math.sqrt(k) : -1, camera.fov, height);
     this.#splash.mesh.position.set(this.#body.position.x, this.#place.y, this.#body.position.z);
-    this.#splash.mesh.scale.setScalar(2.4 + this.#size * 4);
+    this.#splash.mesh.scale.setScalar(2 + this.#size * 8);
     this.#splash.set(this.#wet && over > 3.2 ? (over - 3.2) * 0.7 : 0, 1.1);
     if (!shown) return;
     const { middle, light } = this.#blast;
@@ -923,22 +937,26 @@ export class ComebackScene implements Room {
   /** A bank of cloud high up that it falls through. */
   #cloudsAround(at: Vector3): void {
     const { x, y, z } = this.#place;
-    for (let i = 0; i < 74; i++) {
+    // One of them is right in its way.
+    for (let i = 0; i < 190; i++) {
       const puff = this.#next();
       if (!puff) break;
+      const bank = i % 9;
       const own = (i * 0.7549) % 1;
       const other = (i * 0.5698 + 0.3) % 1;
-      const a = i * 2.399;
-      const r = 40 + 560 * Math.sqrt(own);
-      puff.size = 55 + 70 * other;
-      puff.x = x + 60 + Math.sin(a) * r;
-      puff.z = z + Math.cos(a) * r;
-      puff.y = y + 3480 + 150 * (((i * 0.377) % 1) - 0.5) - r * 0.12;
-      puff.turn = a;
+      const a = bank * 2.399 + 0.6;
+      const r = bank === 0 ? 30 : 150 + 85 * bank;
+      const b = i * 1.7;
+      const wide = (bank === 0 ? 90 : 135) * Math.sqrt(own);
+      puff.size = 74 + 30 * other - 0.25 * wide;
+      puff.x = x + 40 + Math.sin(a) * r + Math.sin(b) * wide * 1.3;
+      puff.z = z + Math.cos(a) * r + Math.cos(b) * wide;
+      puff.y = y + 3330 - 190 * (bank % 3) + 40 * other * (1 - wide / 200);
+      puff.turn = i;
       puff.cell = i % 4;
-      // Those that it goes through fade, or the picture would be white for too long.
+      // Those that it goes through are thin, or the picture would be white for too long.
       const far = Math.hypot(puff.x - at.x, puff.z - at.z);
-      puff.cover = 0.75 * Math.min(1, 0.35 + far / 260);
+      puff.cover = 0.8 * Math.min(1, 0.45 + far / 200);
       puff.heat = 0;
       puff.soot = 0;
     }
@@ -950,10 +968,10 @@ export class ComebackScene implements Room {
     const x = this.#body.position.x;
     const dark = this.#end?.story === 'dark';
     if (dark) return;
-    const rate = 46;
-    const first = -Math.min(1.5, 0.3 + this.#size * 2.4);
+    const rate = 60;
+    const first = -Math.min(1.5, 0.3 + this.#size * 4);
     const last = this.#end?.story === 'dry' ? -0.9 : 0.35;
-    const k = 0.5 + this.#size * 1.2;
+    const k = 0.4 + this.#size * 2.2;
     for (let n = 0; n < rate * (last - first); n++) {
       const born = first + n / rate;
       const age = over - born;
@@ -968,11 +986,15 @@ export class ComebackScene implements Room {
       puff.x = x + Math.sin(a) * out + age * 0.8;
       puff.z = place.z + Math.cos(a) * out;
       puff.y = place.y + k * (0.5 + age * (0.5 + 1.5 * own) + 0.5 * other);
-      puff.size = k * (0.9 + 3.6 * (1 - Math.exp(-age * 1.1)) * (0.6 + 0.6 * own));
+      puff.size =
+        k * (this.#wet ? 1.7 : 1) * (0.9 + 3.6 * (1 - Math.exp(-age * 1.1)) * (0.6 + 0.6 * own));
       puff.turn = a + age * (own - 0.5) * 0.8;
       puff.cell = n % 4;
       puff.cover =
-        0.5 * strong * Math.min(1, age * 9) * Math.max(0, 1 - age / (2.4 + 2.4 * own)) ** 1.5;
+        (this.#wet ? 0.4 : 0.72) *
+        strong *
+        Math.min(1, age * 9) *
+        Math.max(0, 1 - age / (2.4 + 2.4 * own)) ** 1.5;
       puff.heat = 0;
       puff.soot = this.#wet ? 0 : this.#onShip ? 0.12 : 0.28;
     }
@@ -999,15 +1021,18 @@ export class ComebackScene implements Room {
         // Close to the fins that steer, and then far enough to see where it goes.
         const far = mix(0.62, 1.5, smooth(0.25, 1, share));
         EYE.copy(at).add(OFF.set(-0.55 * far * tall, tall * mix(0.62, 1.15, s), 0.95 * far * tall));
-        LOOK.copy(at).add(OFF.set(0, tall * mix(0.34, -0.1, s), 0));
+        LOOK.copy(at).add(OFF.set(0, tall * mix(0.34, -0.72, s), 0));
         put(camera, 46, 0.003, time);
         return;
       }
       case 'light': {
         // From above, past the stage and its fire, down to where it wants to go.
-        EYE.copy(at).add(OFF.set(-0.8 * tall, tall * mix(1.5, 1.15, s), 1.15 * tall));
-        LOOK.copy(at).lerp(OFF.copy(base), mix(0.05, 0.16, s));
-        put(camera, 48, 0.004, time);
+        CAST.copy(at).sub(base).normalize();
+        EYE.copy(at).addScaledVector(CAST, tall * mix(1.75, 1.3, s));
+        EYE.x -= 0.62 * tall;
+        EYE.z += 0.98 * tall;
+        LOOK.copy(at).add(OFF.set(-0.34 * tall, 0, 0.54 * tall));
+        put(camera, 54, 0.004, time);
         return;
       }
       case 'again': {
@@ -1016,22 +1041,32 @@ export class ComebackScene implements Room {
       }
       case 'joy':
         EYE.set(base.x + (ship ? -11.5 : -19), deck + 1.75, base.z + (ship ? 4 : 17));
-        if (ship) EYE.set(base.x + 12.5 - 1.5 * s, deck + 1.7, base.z - 15 + 1.5 * s);
-        LOOK.copy(at).setY(deck + tall * mix(0.3, 0.42, s));
-        put(camera, 58, 0.0012, time * 0.12);
+        if (ship) EYE.set(base.x - 12.5 + s, deck + 1.7, base.z + 15.5 - s);
+        LOOK.copy(at).setY(deck + tall * mix(0.4, 0.46, s));
+        put(camera, 66, 0.0012, time * 0.12);
         return;
       case 'after':
+        if (this.#wet) {
+          this.#lookOut(at, s);
+          put(camera, ship ? 46 : 30, 0.001, time * 0.1);
+          return;
+        }
         if (ship) {
           EYE.set(base.x + 40 - 3 * s, base.y + 3.4, base.z + 26);
           LOOK.set(base.x + 2, base.y + 7, base.z + 2);
         } else {
-          EYE.set(base.x + SHELTER[0] - 5 + s, deck + 1.9, base.z + SHELTER[1] + 0.5);
-          LOOK.set(base.x + 2, deck + 3.4, base.z - 4);
+          EYE.set(base.x - 17 + s, deck + 1.9, base.z + 27 - s);
+          LOOK.set(base.x + 1, deck + 4.4, base.z - 4);
         }
-        if (this.#wet) LOOK.lerp(OFF.copy(at).setY(place.y + 2), 0.6);
         put(camera, 50, 0.001, time * 0.1);
         return;
       default: {
+        if (this.#wet && !ship) {
+          this.#lookOut(at, 0);
+          LOOK.y = Math.max(place.y + tall * 0.4, at.y);
+          put(camera, 30, 0, 0);
+          return;
+        }
         const near = this.#end !== null && this.#end.outcome !== 'lost' && over > 1.5;
         if (near) {
           // On the ground beside it, while the steam still blows away.
@@ -1044,7 +1079,7 @@ export class ComebackScene implements Room {
         // From the boat, or from the meadow: first the stage, then the place comes up to it.
         const high = Math.max(0, at.y - tall / 2 - deck);
         const far = tall * (ship ? 3.5 : 3.1);
-        EYE.set(base.x - far * 0.62, base.y + (ship ? 3.2 : 2.4), base.z + far * 0.86);
+        EYE.set(base.x - far * 0.24, base.y + (ship ? 3.2 : 2.4), base.z + far * 1.02);
         if (!ship) EYE.y = Math.max(EYE.y, this.#world.heightAt(EYE.x, EYE.z) + 1.7);
         const up = deck + tall * 0.5;
         LOOK.set(
@@ -1055,6 +1090,19 @@ export class ComebackScene implements Room {
         put(camera, mix(33, 40, Math.min(1, high / 90)), over > -2 && over < 0.4 ? 0.002 : 0, time);
       }
     }
+  }
+
+  /** It lies in the water: seen from the crew's boat, or from the edge of the cliff. */
+  #lookOut(at: Vector3, s: number): void {
+    if (this.#onShip) {
+      const side = Math.sign(at.x - SHIP_AT.x);
+      EYE.set(SHIP_AT.x + side * (52 - 2 * s), SHIP_AT.y + 3.6, SHIP_AT.z + 44);
+      LOOK.set(SHIP_AT.x + side * 50, SHIP_AT.y + 3.5, SHIP_AT.z);
+      return;
+    }
+    EYE.set(FIELD_AT.x - 30 + s, 0, FIELD_AT.z - 34);
+    EYE.y = this.#world.heightAt(EYE.x, EYE.z) + 1.9;
+    LOOK.copy(at).setY(4);
   }
 
   /** The last seconds from close by, there where it went wrong. */
@@ -1069,6 +1117,15 @@ export class ComebackScene implements Room {
     const { tall, foot } = stage;
     const cause = this.#end?.cause;
     const base = this.#onShip ? SHIP_AT : FIELD_AT;
+    const story = this.#end?.story;
+    if (story === 'dark' || story === 'dry' || (story === 'fast' && cause !== 'fins')) {
+      // Right below the engines, that do nothing or too little.
+      EYE.copy(at).add(OFF.set(-0.42 * tall, -0.62 * tall, 0.72 * tall));
+      EYE.y = Math.max(EYE.y, deck + 2);
+      LOOK.copy(at).setY(Math.max(at.y - tall * 0.26, deck + 2.5));
+      put(camera, 50, over > 0 && over < 0.4 ? 0.006 : 0.001, over * 9);
+      return;
+    }
     if (this.#wet) {
       // From above, so that everybody can measure it.
       EYE.set(base.x - 14, base.y + 66 - 6 * s, base.z + 52);
@@ -1159,7 +1216,8 @@ function look(
     case 'parted':
       // Behind it, with the upper stage on its way ahead.
       around(tall * mix(1.75, 1.95, s), mix(-0.75, -0.5, s), mix(-0.05, 0.12, s));
-      LOOK.set(tall * 0.35, tall * 0.2, 0);
+      // While the player thinks, it stays above the question.
+      LOOK.set(tall * mix(0.35, 0.05, s), tall * mix(0.2, -0.46, s), 0);
       put(camera, 44, 0, 0);
       return;
     case 'back':

@@ -18,7 +18,7 @@ import '../styles.css';
 /**
  * The way back of a first stage without the game around it. The address says what happens: `seed`,
  * `tries` before this one, `perfect`, `fault`, `sea`, `wind`, `places` (`ship`, `field` or both),
- * and `place` and `end` for calls that were made before.
+ * `luck` (its numbers as JSON), and `place` and `end` for calls that were made before.
  */
 const asked = new URLSearchParams(location.search);
 const number = (key: string, otherwise: number) => Number(asked.get(key) ?? otherwise);
@@ -43,11 +43,18 @@ const fault = (asked.get('fault') ?? null) as ComebackPlan['fault'];
 const plan: ComebackPlan = {
   ...rolled,
   ...(asked.has('perfect') && {
-    luck: { ...PERFECT, dark: fault === 'spark' },
+    luck: {
+      ...PERFECT,
+      dark: fault === 'spark',
+      ...(JSON.parse(asked.get('luck') ?? '{}') as Partial<typeof PERFECT>),
+    },
     wind: { ship: wind, field: wind },
-    slope: 0,
+    slope: number('slope', 0),
     fault,
     sign: fault ?? 'green',
+  }),
+  ...(asked.has('kept') && {
+    stage: { ...rolled.stage, propellant: rolled.stage.propellant * number('kept', 1) },
   }),
   ...(asked.has('sea') && { sea: asked.get('sea') as ComebackPlan['sea'] }),
 };

@@ -29,3 +29,9 @@
   font-weight: 600;
   color: var(--sky);
 }
+.comeback-bar {
+  transition: opacity 0.4s;
+}
+.comeback-bar[data-silent='true'] {
+  opacity: 0;
+}

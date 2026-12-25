@@ -83,7 +83,7 @@ export function comebackFilm(plan: ComebackPlan, choice: ComebackChoice): Comeba
         : Infinity,
     };
   };
-  add('parted', 5, 0.6, 5.6);
+  add('parted', 5.2, 0.4, 9);
   if (!choice.place && plan.places.length > 1) return done(start - 0.05);
   const [back, off] = [at('back'), at('back-off')];
   if (back !== undefined && off !== undefined) add('back', 4.4, back - 1, off - 0.5);
@@ -105,10 +105,13 @@ export function comebackFilm(plan: ComebackPlan, choice: ComebackChoice): Comeba
   const lit = Math.min(at('landing') ?? time - 7, time - NEAR - 2.4);
   const from = Math.max(low + FALLS, lit - 1.3);
   add('light', Math.min(6, time - NEAR - from), from, time - NEAR);
-  const film = endComeback(plan, choice);
+  const end = endComeback(plan, choice);
   add('land', NEAR + 5, time - NEAR, time + 5);
-  if (film.outcome === 'lost') {
-    add('again', 7, time - 1.1, time + 1.7);
+  if (end.outcome === 'lost') {
+    // Where it burst at once, the reason lies before that.
+    const burst = end.story === 'fast' || end.story === 'dark' || end.story === 'dry';
+    if (burst) add('again', 6, time - 1.7, time + 0.3);
+    else add('again', 7, time - 1.1, time + 2.2);
     add('after', 5, time + 14, time + 19);
   } else {
     add('joy', 6, time + 20, time + 26);

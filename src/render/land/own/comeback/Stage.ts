@@ -80,6 +80,7 @@ export class ComebackStage {
       model.traverse(shadow);
       this.group.add(model);
     }
+    blacken(this.#used, length);
     // The leg turns around its joint low on the hull, and its foot has to reach the ground.
     this.#joint = this.plate + r * 0.32;
     const out = this.foot - r - 0.06;
@@ -189,6 +190,38 @@ const shadow = (part: Object3D) => {
   part.castShadow = !(part.material as MeshStandardMaterial).transparent;
   part.receiveShadow = true;
 };
+/**
+ * Soot from the fire that it flew through tail first: thick below, in streaks up to the top, and a
+ * pale band where the tank was so cold that ice kept it clean.
+ */
+function blacken(model: RocketModel, length: number): void {
+  const base = model.pieces.get('stage-1-tank')?.home.y ?? 0;
+  for (const { key, group, home } of model.pieces.values())
+    for (const part of group.children) {
+      if (!(part instanceof Mesh) || part instanceof InstancedMesh || !key.startsWith('stage-1'))
+        continue;
+      const old = (part as Mesh).geometry;
+      if (!old.hasAttribute('coat')) continue;
+      const shape = old.clone();
+      model.own(shape);
+      const place = shape.getAttribute('position');
+      const soot = shape.getAttribute('coat');
+      for (let i = 0; i < place.count; i++) {
+        const share = (place.getY(i) + home.y - base) / length;
+        const turn = Math.atan2(place.getX(i), place.getZ(i));
+        const streak =
+          0.5 +
+          0.28 * Math.sin(turn * 5 + 1) +
+          0.16 * Math.sin(turn * 11 + 2) +
+          0.1 * Math.sin(turn * 23);
+        const pale = share > 0.36 && share < 0.56 ? 0.45 : 1;
+        const much = Math.max(0, 0.92 - 0.6 * Math.max(0, share)) * (0.5 + 0.75 * streak) * pale;
+        soot.setY(i, Math.max(soot.getY(i), Math.min(1, much)));
+      }
+      (part as Mesh).geometry = shape;
+    }
+}
+
 function four(shape: Mesh['geometry'], surface: MeshStandardMaterial): InstancedMesh {
   const mesh = new InstancedMesh(shape, surface, FEET);
   mesh.castShadow = mesh.receiveShadow = true;

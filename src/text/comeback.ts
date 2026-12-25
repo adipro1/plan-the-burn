@@ -61,14 +61,14 @@ const captions: Readonly<Record<string, string>> = {
 
 /** What everybody says when it has come down. */
 const story: Readonly<Record<ComebackStory, readonly [title: string, text: string]>> = {
-  landed: ['It stands!', 'In the middle, black as a chimney.'],
+  landed: ['It stands!', 'Black as a chimney, and all in one piece.'],
   grass: ['It stands, on the grass', 'A little beside the field. Nobody had mown there.'],
   hard: ['It stands, a little shorter', 'That was hard. The legs have to be new.'],
   tipped: ['It landed, and then lay down', 'Standing is part of it.'],
   leg: ['Three legs were not enough', 'It came down well. One leg did not lock.'],
-  fast: ['Down, much too fast', 'It hit the middle. That was the only good thing.'],
+  fast: ['Down, much too fast', 'Landing is mostly about slowing down.'],
   dark: ['The engine did not light', 'It had one thing left to do.'],
-  dry: ['Out of propellant', 'Only a few metres were missing.'],
+  dry: ['Out of propellant', 'The tanks were empty a little too early.'],
   missed: ['A perfect landing', 'The ship was over there.'],
   burnt: ['It did not get through the air', 'There was too little left to brake with.'],
   aside: ['Into the water', 'It floats. Nobody had ordered a boat.'],
