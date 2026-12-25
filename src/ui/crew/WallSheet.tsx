@@ -29,6 +29,10 @@ const RocketPhoto = lazy(() =>
   import('./RocketPhoto.tsx').then((all) => ({ default: all.RocketPhoto })),
 );
 
+/** From here somebody was still there to send a photo. */
+const STANDS: ReadonlySet<string> = new Set(['soft', 'tilted', 'lies', 'hard', 'far']);
+const MoonPhoto = lazy(() => import('./MoonPhoto.tsx'));
+
 /** The newest pictures. More would take too long to develop at once. */
 const ALBUM = 6;
 /** Goals that are shown at a time, the nearest first. */
@@ -53,7 +57,10 @@ export function WallSheet({ stage }: { stage: LandStage }) {
         .toReversed(),
     [company],
   );
-  const { highest } = hangarOf(company);
+  const { highest, moon: visits } = hangarOf(company);
+  const moon = visits?.flatMap(({ story, site, day }) =>
+    site !== null && STANDS.has(story) ? [{ site, day }] : [],
+  )[0];
   const records = [
     ...(highest >= 1 ? [[chapterTwoText.highest, climbed(highest), undefined] as const] : []),
     [text.record.heaviest, heaviest && kg(heaviest.value), heaviest?.mission],
@@ -82,6 +89,11 @@ export function WallSheet({ stage }: { stage: LandStage }) {
           </ul>
           <Heading>{text.photos}</Heading>
           <ul className="wall-photos">
+            {moon && (
+              <Suspense>
+                <MoonPhoto site={moon.site} day={moon.day} />
+              </Suspense>
+            )}
             {rockets.length > 0 && (
               <Suspense>
                 {rockets.toReversed().map((report) => (
@@ -98,11 +110,14 @@ export function WallSheet({ stage }: { stage: LandStage }) {
                 mission={missionOfReport(company, report)}
               />
             ))}
-            {Array.from({ length: Math.max(0, 3 - photos.length - rockets.length) }, (_, i) => (
-              <li key={i} data-open aria-hidden="true">
-                <span className="wall-blank" />
-              </li>
-            ))}
+            {Array.from(
+              { length: Math.max(0, 3 - photos.length - rockets.length - (moon ? 1 : 0)) },
+              (_, i) => (
+                <li key={i} data-open aria-hidden="true">
+                  <span className="wall-blank" />
+                </li>
+              ),
+            )}
           </ul>
         </section>
         <section>

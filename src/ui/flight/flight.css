@@ -868,6 +868,29 @@
   font-size: 14px;
 }
 /* A flight that stays up there: the ring closes once, and the craft goes on round. */
+/* The first stage has come back, or has tried to. */
+.own-back {
+  display: grid;
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--night-2);
+  text-align: left;
+}
+.own-back span {
+  color: var(--mist);
+  font-size: 13px;
+}
+.own-back b {
+  font-size: 18px;
+}
+.own-back[data-good] b {
+  color: var(--go);
+}
+.own-back p {
+  color: var(--mist);
+  font-size: 14px;
+}
 .own-orbit {
   grid-template-columns: auto 1fr;
   align-items: center;

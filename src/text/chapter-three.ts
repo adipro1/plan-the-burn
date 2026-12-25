@@ -81,6 +81,8 @@ export const chapterThreeText = {
   },
   /** Everything of the chapter has been done. */
   done: 'There is a robot on the Moon, and it is yours. It would like some company.',
+  /** Its name on the land. */
+  centre: 'Training centre',
   savings: { text: 'A place to practise', about: 'Your crew trains on the stairs for now.' },
   centreKeep: (keep: string) => `Training centre, and ${keep} to live on`,
   ideas: {

@@ -140,6 +140,10 @@ export const PLOTS: readonly (readonly [x: number, z: number])[] = [
  * It is no plot, because nothing else can stand there.
  */
 export const OWN_PAD = { at: [140, -186], size: [52, 40] } as const;
+/** The training centre: the middle of its 60 by 42 m, east of the road to the pad. It looks south. */
+export const TRAINING = [150, -89] as const;
+/** The round field where first stages come down, on the headland east of the launch pad. */
+export const COAST = [232, -202] as const;
 /** The road from the hall to the pad, m. It begins on the road of the first plots. */
 export const OWN_ROAD: readonly (readonly [x: number, z: number])[] = [
   [0.5, -36],

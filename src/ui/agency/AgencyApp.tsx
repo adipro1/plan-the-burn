@@ -9,6 +9,7 @@ import {
   nextStep,
   type Step,
 } from '../../game/company/guide.ts';
+import { centreOf } from '../../game/company/astronauts/crew.ts';
 import { asksNow } from '../../game/company/moonway.ts';
 import { chapterOf, hangarOf } from '../../game/company/rocket/hangar.ts';
 import { chapterFlown, greatFlight } from '../../game/company/way.ts';
@@ -93,6 +94,7 @@ import { NextChapter } from './NextChapter.tsx';
 import { StandChoice, standsBeforeChoice } from './StandChoice.tsx';
 import { Talk } from './Talk.tsx';
 import { SaleNews } from './LandDeal.tsx';
+import { useLater } from './useLater.ts';
 import { waitWords } from './waits.ts';
 import { workshopNow } from '../workshop/place.ts';
 import { enlarged } from '../land/scale.ts';
@@ -147,6 +149,7 @@ export function AgencyApp() {
   useKeys(stage);
   useLife(stage, company, loaded);
   useOwn(stage, company, loaded);
+  useLater(stage, company, loaded);
   const own = useAgency((s) => s.own !== null);
   /** The film of the climb is over, and the flight goes on in another scene. */
   const later = useAgency((s) =>
@@ -280,6 +283,10 @@ function goTo(stage: LandStage, place: Place): void {
     stage.visit('pad');
     return;
   }
+  if (place === 'centre') {
+    open('astronauts');
+    return;
+  }
   const building = company.buildings.find((one) => one.plot === place);
   const screens = { hall: 'craft', office: 'people', lab: 'research', warehouse: 'store' } as const;
   const own =
@@ -355,6 +362,7 @@ function Tags({
       ? [[offer.plot, text.neighbours[offer.key as keyof typeof text.neighbours]] as const]
       : []),
     ['pad', agencyText.pad],
+    ...(company && centreOf(company) ? [['centre', chapterThreeText.centre] as const] : []),
   ];
   return (
     <div className="on-land pointer-events-none absolute inset-0 overflow-hidden">

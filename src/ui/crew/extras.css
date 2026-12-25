@@ -46,6 +46,7 @@
   rotate: 1.2deg;
 }
 .wall-photos img,
+.wall-moon,
 .wall-blank {
   display: block;
   width: 100%;

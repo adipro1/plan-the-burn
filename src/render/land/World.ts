@@ -171,6 +171,7 @@ export class World {
     this.#meadow?.share(share);
   }
 
+  #inside: ((x: number, z: number, wide: number) => boolean) | null = null;
   /** Plants that had to go, with where they stood. */
   #cut: { mesh: InstancedMesh; index: number; at: Matrix4 }[] = [];
   /**
@@ -178,7 +179,8 @@ export class World {
    * brings all of them back.
    */
   makeRoom(inside: ((x: number, z: number, wide: number) => boolean) | null): void {
-    if (!inside === (this.#cut.length === 0)) return;
+    if (inside === this.#inside) return;
+    this.#inside = inside;
     for (const { mesh, index, at } of this.#cut) {
       mesh.setMatrixAt(index, at);
       mesh.instanceMatrix.needsUpdate = true;

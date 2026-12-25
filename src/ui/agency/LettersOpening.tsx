@@ -239,7 +239,7 @@ function Table() {
       <g className="post-nine">
         <path d="M0 0h1600v900H0z" fill="#0b1526" opacity=".5" />
         {NINE.map(([x, y, turn], i) => (
-          <g key={x} transform={at(x, y, turn)}>
+          <g key={x} transform={`${at(x * 1.24 - 192, y * 1.3 - 20, turn)} scale(1.2)`}>
             <g className="post-best" style={late(0.15 + i * 0.08)}>
               <Envelope
                 paper={PAPERS[i % 5] ?? '#fbf8ef'}

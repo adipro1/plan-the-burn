@@ -9,7 +9,7 @@ import {
 } from 'three';
 import { PARTS } from '../../data/company/parts.ts';
 import { HEADLAND } from '../../data/company/buildings.ts';
-import { HOME, LAND, OWN_PAD, PAD, PLOTS, placeOf } from '../../data/land.ts';
+import { HOME, LAND, OWN_PAD, PAD, PLOTS, TRAINING, placeOf } from '../../data/land.ts';
 import { stepOf } from '../../game/company/rocket/agency.ts';
 import type { BuiltRocket, RocketReport } from '../../game/company/rocket/hangar.ts';
 import { type Place, flightNow, ownNow, snapshots, useLand } from '../../state/landStore.ts';
@@ -22,6 +22,7 @@ import type { Livery } from '../rocket/looks.ts';
 import type { Own } from './own/Own.ts';
 import { IGNITION } from './own/schedule.ts';
 import type { PadView, RocketOnLand } from './own/OwnPad.ts';
+import type { Later, LaterView, roomFor } from './Later.ts';
 import { LaunchView } from './LaunchView.ts';
 import type { PhotoOrder } from './Postcard.ts';
 import { CALM_MORNING } from './weather.ts';
@@ -53,6 +54,14 @@ const view = (
   fov: number,
 ): View => ({ look: new Vector3(...look), far, turn, level, fov });
 
+const CENTRE_VIEW = view([TRAINING[0], LAND.level + 3, TRAINING[1]], 84, 0.28, 0.36, 38);
+const EMPTY: LaterView = {
+  centre: null,
+  spinning: false,
+  flying: false,
+  field: null,
+  stones: 0,
+};
 const OVERVIEW = view([-6, 20, -62], 300, 0.12, 0.27, 32);
 const HALL = view([43, 28.5, -30], 48, -0.24, 0.12, 40);
 const OFFICE = view([-51, 27, 22], 40, 0.62, 0.2, 40);
@@ -143,7 +152,7 @@ export class LandStage {
   #clearBoxes(): void {
     for (const place of this.#boxes.keys())
       if (
-        place !== 'pad' &&
+        typeof place === 'number' &&
         place !== this.#sale?.plot &&
         !this.#plots.some(({ plot }) => plot === place)
       )
@@ -566,8 +575,52 @@ export class LandStage {
     const own = this.#own;
     if (!own || this.#playing) return;
     own.pad.show(this.#padView);
-    this.#world.makeRoom(this.#padView ? own.needsRoom : null);
+    this.#clearPlants();
     own.pad.showRocket(this.#padView?.level ? this.#ownRocket : null);
+  }
+
+  #later: Later | null = null;
+  #laterLoads: Promise<void> | null = null;
+  #laterView: LaterView | null = null;
+  #laterRoom: ReturnType<typeof roomFor> | null = null;
+  /** What chapter 3 adds. It is fetched when there is something to show, and drawn once in the dark. */
+  showLater(seen: LaterView | null): void {
+    this.#laterView = seen;
+    if (!this.#later && seen)
+      this.#laterLoads ??= import('./Later.ts')
+        .then(async ({ Later, roomFor }) => {
+          const later = new Later(this.#world);
+          this.#roomFor = roomFor;
+          await this.#gl.compileAsync(later.group, this.#camera, this.#world.scene);
+          this.#later = later;
+          this.#world.land.add(later.group);
+          this.#dressLater();
+        })
+        .catch((error: unknown) => {
+          console.error(error);
+          this.#laterLoads = null;
+        });
+    else this.#dressLater();
+  }
+  #roomFor: typeof roomFor | null = null;
+  #dressLater(): void {
+    const [later, seen] = [this.#later, this.#laterView];
+    if (!later) return;
+    later.show(seen ?? EMPTY);
+    this.#laterRoom = seen ? (this.#roomFor?.(seen) ?? null) : null;
+    this.#clearPlants();
+    if (seen?.centre != null) {
+      const [x, z] = TRAINING;
+      this.#boxes.set('centre', box(x, this.#world.heightAt(x, z), z, 56, 12, 38));
+    } else this.#boxes.delete('centre');
+  }
+  /** No tree stands on the pad, nor in the training centre. */
+  #clearPlants(): void {
+    const pad = this.#padView && this.#own ? this.#own.needsRoom : null;
+    const later = this.#laterRoom;
+    this.#world.makeRoom(
+      pad && later ? (x, z, wide) => pad(x, z, wide) || later(x, z, wide) : (pad ?? later),
+    );
   }
 
   /** The film of an own rocket is running, or its last picture stands behind the result. */
@@ -872,6 +925,7 @@ export class LandStage {
   /** The hall and the office have views of their own, which move along with them. */
   #viewOf(place: Place): View {
     if (place === 'pad') return PAD_VIEW;
+    if (place === 'centre') return CENTRE_VIEW;
     const { kind, level } = this.#plotAt(place);
     const [x, z] = placeOf(place);
     const y = this.#heightOf(place);
@@ -1218,6 +1272,14 @@ export class LandStage {
     this.#world.setHour(this.#hour);
     this.#aimShadows();
     this.#launch.rest(camera);
+    const later = this.#later;
+    if (later) {
+      later.move(seconds, this.#clock);
+      if (later.changed) {
+        later.changed = false;
+        this.#world.shadowsNow();
+      }
+    }
     const pad = this.#own?.pad;
     if (pad) {
       pad.update(this.#clock, seconds, camera);

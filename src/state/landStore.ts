@@ -4,7 +4,7 @@ import type { Growth } from '../game/company/life.ts';
 /** What the player is looking at. */
 export type LandMode = 'land' | 'ready' | 'launch' | 'done';
 /** The number of a plot, or the launch pad across the bay. */
-export type Place = number | 'pad';
+export type Place = number | 'pad' | 'centre';
 /** `auto` follows the graphics chip. The others stay on one side of the scale. */
 export type Look = 'auto' | 'smooth' | 'beautiful';
 

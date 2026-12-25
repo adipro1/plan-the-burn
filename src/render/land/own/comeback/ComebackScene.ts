@@ -34,13 +34,13 @@ import { Pieces } from '../home/Pieces.ts';
 import { Plasma } from '../home/Plasma.ts';
 import { Splash } from '../home/Splash.ts';
 import { lyingHigh, roadAt, roadKit, transporterKit } from '../Pad.ts';
+import { COAST } from '../../../../data/land.ts';
 import { COAST_HIGH, CoastPlace, DECK, ShipPlace } from './Places.ts';
 import { ComebackStage } from './Stage.ts';
 import { type ComebackBeat, type ComebackFilm, beatAt, comebackFilm } from './schedule.ts';
 
-/** Open water for the ship, m, and the round field on the headland, east of the launch pad. */
+/** Open water for the ship, m. */
 const SEA = [3500, -4600] as const;
-export const COAST = [232, -202] as const;
 /** The hours on the clock at both places. */
 const HOURS = { ship: 7.7, field: 8.1 } as const;
 const PUFFS = MOST_CLOUDS + 30;
@@ -222,7 +222,7 @@ export class ComebackScene implements Room {
       [{ ...plan, fault: 'leg' as const }, { place: 'ship', end: 'land' }, 'ship'],
       [calm, { place: 'ship', end: 'aside' }, 'water'],
     ] as const) {
-      const T1=performance.now();this.#set(one, choice);console.log('T: set',Math.round(performance.now()-T1));
+      this.#set(one, choice);
       for (const { key, start, lasts } of this.#film?.beats ?? []) {
         // The place looks the same from every view of it, and nothing else depends on it.
         const view = key === 'land' ? `${key} ${shows}` : key;
@@ -232,7 +232,7 @@ export class ComebackScene implements Room {
         await new Promise((resolve) => setTimeout(resolve, 0));
         for (const share of key === 'land' ? [0.38, 0.97] : [0.5]) {
           this.#seconds = start + lasts * share;
-          const T0=performance.now();this.#paint(gl, screen, 16 / 9);gl.getContext().finish();console.log('T:',view,share,Math.round(performance.now()-T0),gl.info.programs?.length);
+          this.#paint(gl, screen, 16 / 9);
         }
       }
     }
@@ -405,11 +405,18 @@ export class ComebackScene implements Room {
       this.#road,
     ])
       thing.removeFromParent();
+    this.#showLand(true);
     this.#world.openRoads(true);
     this.#world.showCrowds(true);
     this.#world.shadowsNow();
     outdoor.clouds.value = 1;
     outdoor.fireColor.value.setRGB(0, 0, 0);
+  }
+
+  /** The land has a landing field of its own once there is one. Two at the same place flicker. */
+  #showLand(on: boolean): void {
+    const field = this.#world.land.getObjectByName('landing field on the land');
+    if (field) for (const part of field.children) part.visible = on;
   }
 
   #paint(gl: WebGLRenderer, screen: Screen, aspect: number): void {
@@ -607,7 +614,8 @@ export class ComebackScene implements Room {
     const time = this.#clock;
     const place = this.#place;
     const story = this.#end?.story;
-    if (this.#puffs.mesh.parent !== scene)
+    if (this.#puffs.mesh.parent !== scene) {
+      this.#showLand(false);
       scene.add(
         this.#puffs.mesh,
         this.#splash.mesh,
@@ -617,6 +625,7 @@ export class ComebackScene implements Room {
         this.#truck,
         this.#road,
       );
+    }
     if (key !== 'home' && this.#body.parent !== scene) scene.add(this.#body);
     const home = key === 'home';
     const rough = plan.sea === 'rough' ? 1 : plan.sea === 'swell' ? 0.5 : 0.1;

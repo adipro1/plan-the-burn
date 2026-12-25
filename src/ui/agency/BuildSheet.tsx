@@ -19,6 +19,7 @@ import { million } from '../format.ts';
 import { growthOf, winsOfLevel } from './growth.ts';
 import { Headland } from './Headland.tsx';
 import { LandDeal, OfferCard, PlotStrip } from './LandDeal.tsx';
+import { LandingPlaces } from './LandingPlaces.tsx';
 import { BuildingPicture, GrowthMark, Pips, Standing } from './Standing.tsx';
 import { Heading, More, Sheet, Small, useCompany } from './parts.tsx';
 
@@ -99,6 +100,7 @@ function Overview({ visit }: { visit: (plot: number) => void }) {
   return (
     <Sheet icon="build" title={agencyText.screens.build}>
       <Headland />
+      <LandingPlaces />
       <PlotStrip />
       {free > 0 ? (
         <>
