@@ -9,6 +9,10 @@ export type Skill = (typeof SKILLS)[number];
 export const STATIONS = ['centrifuge', 'pool', 'simulator', 'rest'] as const;
 export type Station = (typeof STATIONS)[number];
 
+/** What can be asked in the interview. */
+export const QUESTIONS = ['why', 'red', 'wrong', 'home'] as const;
+export type Question = (typeof QUESTIONS)[number];
+
 /** What somebody is good at. Each does something in the rules. */
 export interface StrengthInfo {
   /** Added to how exact a call is, from 0 to 1. */
@@ -188,7 +192,7 @@ export const ASTRONAUTS: Readonly<Record<string, AstronautInfo>> = {
   wanjiru: {
     age: 29,
     nature: 'daredevil',
-    strengths: ['quick', 'brave'],
+    strengths: ['brave', 'quick'],
     flaw: 'own-way',
     secret: { at: 'simulator', weeks: 3, hurts: ['engine', 'spin'], by: 0.25 },
     skills: skills(7, 3, 3, 6),
@@ -208,7 +212,7 @@ export const ASTRONAUTS: Readonly<Record<string, AstronautInfo>> = {
   soledad: {
     age: 38,
     nature: 'worrier',
-    strengths: ['brave', 'tireless'],
+    strengths: ['tireless', 'brave'],
     flaw: 'goes-back',
     secret: { at: 'rest', weeks: 3, hurts: ['outside', 'injury'], by: 0.2 },
     skills: skills(3, 5, 3, 7),
@@ -238,7 +242,7 @@ export const ASTRONAUTS: Readonly<Record<string, AstronautInfo>> = {
   callum: {
     age: 27,
     nature: 'daredevil',
-    strengths: ['quick', 'brave'],
+    strengths: ['brave', 'quick'],
     flaw: 'show-off',
     secret: { at: 'pool', weeks: 2, hurts: ['splash'], by: 0.45 },
     skills: skills(5, 5, 2, 7),
@@ -298,7 +302,7 @@ export const ASTRONAUTS: Readonly<Record<string, AstronautInfo>> = {
   davi: {
     age: 30,
     nature: 'worrier',
-    strengths: ['quick', 'tireless'],
+    strengths: ['tireless', 'quick'],
     flaw: 'self-blame',
     secret: { at: 'back', hurts: [], by: 0, fame: -0.03 },
     skills: skills(4, 6, 2, 5),
@@ -347,10 +351,10 @@ export interface ExamInfo {
   readonly steps: readonly [Situation, Situation, Situation];
 }
 export const EXAMS = {
-  smoke: { time: 66, steps: ['smoke', 'dark', 'injury'] },
-  spin: { time: 62, steps: ['engine', 'spin', 'dock'] },
-  leak: { time: 60, steps: ['leak', 'dark', 'return'] },
-  sea: { time: 58, steps: ['return', 'leak', 'splash'] },
+  smoke: { time: 74, steps: ['smoke', 'dark', 'injury'] },
+  spin: { time: 70, steps: ['engine', 'spin', 'dock'] },
+  leak: { time: 68, steps: ['leak', 'dark', 'return'] },
+  sea: { time: 66, steps: ['return', 'leak', 'splash'] },
 } as const satisfies Readonly<Record<string, ExamInfo>>;
 export type ExamKey = keyof typeof EXAMS;
 export const EXAM = {

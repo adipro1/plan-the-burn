@@ -2,6 +2,7 @@ import type {
   Call,
   ExamKey,
   Flaw,
+  Question,
   Situation,
   Skill,
   Station,
@@ -9,9 +10,6 @@ import type {
 } from '../data/company/astronauts.ts';
 
 /** The people who want to fly, in their own words. */
-
-export const QUESTIONS = ['why', 'red', 'wrong', 'home'] as const;
-export type Question = (typeof QUESTIONS)[number];
 
 export interface AstronautText {
   readonly name: string;
@@ -30,6 +28,8 @@ export interface AstronautText {
   readonly yes: string;
   /** Not chosen, or sent home. */
   readonly no: string;
+  /** A card that comes back some weeks later. */
+  readonly thanks: string;
   readonly training: readonly [string, string];
   readonly tired: string;
   readonly hurt: string;
@@ -60,7 +60,8 @@ export const astronauts: Readonly<Record<string, AstronautText>> = {
     answers: {
       why: 'I can put 900 tonnes next to a wall in a storm. I want to know what else I can park.',
       red: 'Look at it. Breathe out. Do one thing. Most people do three.',
-      wrong: 'Last winter. The engine was ill for a week and I told nobody. I wanted to fix it alone.',
+      wrong:
+        'Last winter. The engine was ill for a week and I told nobody. I wanted to fix it alone.',
       home: 'A cat, a timetable and a bucket. The bucket is a long story.',
     },
     riddle: 'What is the bucket for?',
@@ -68,6 +69,7 @@ export const astronauts: Readonly<Record<string, AstronautText>> = {
     known: 'Seasick for eleven years',
     yes: 'Good. I will tell the ferry. She will not take it well.',
     no: 'Understood. The 16:40 leaves with or without me. With me, then.',
+    thanks: 'Got your letter. Pinned it up in the wheelhouse, next to the tides.',
     training: [
       'Round and round. Like the harbour in August.',
       'Nine good ones. The tenth was pretty.',
@@ -106,6 +108,8 @@ export const astronauts: Readonly<Record<string, AstronautText>> = {
     known: 'His heart skips now and then',
     yes: 'Vesna! I have to sit down. No, not the heart. Joy.',
     no: 'Then I still have a good shirt and a free afternoon. Thank you for the coffee.',
+    thanks:
+      'Vesna has framed your letter. It hangs where the clock was. Now I am late, a little, and I do not mind.',
     training: [
       'Twelve rounds and always the same stop. I feel at home.',
       'They changed two buttons. Please never do that to me again.',
@@ -115,7 +119,8 @@ export const astronauts: Readonly<Record<string, AstronautText>> = {
     praise: 'On time! Vesna will want this in writing.',
     slip: 'I was still at step four. The young ones were at nine.',
     fear: 'My hands are quiet. The rest of me is walking up and down.',
-    warns: 'With a light like this I would not take the tram out. And the tram has a road under it.',
+    warns:
+      'With a light like this I would not take the tram out. And the tram has a road under it.',
     launch: 'Doors are closing. Please hold on.',
     space: 'Vesna, there is a window. There is a window, and it does not stop.',
     home: 'Last stop. I would like to stay seated for a moment.',
@@ -143,6 +148,7 @@ export const astronauts: Readonly<Record<string, AstronautText>> = {
     known: 'Crashed once, and blamed the engine',
     yes: 'Yes! When? Now? I have my bag in the car.',
     no: 'Your loss. No, mine. But a bit yours.',
+    thanks: 'Flew over your hall today. Did you see me wave? With the wing?',
     training: [
       'Can it go faster? I am asking for a friend. I am the friend.',
       'They took the handle away from me. I had plans for that handle.',
@@ -171,7 +177,8 @@ export const astronauts: Readonly<Record<string, AstronautText>> = {
     answers: {
       why: 'My hands do not shake. The rest of me may, but it is kept well away from the work.',
       red: 'I say something nice to everybody first. Frightened people bite.',
-      wrong: 'I told a man it would only pinch. It did not only pinch. I do that. I say it is fine.',
+      wrong:
+        'I told a man it would only pinch. It did not only pinch. I do that. I say it is fine.',
       home: 'Two daughters. When they scrape a knee, my husband does it. We have an agreement.',
     },
     riddle: 'Why does his husband do the knees?',
@@ -180,6 +187,7 @@ export const astronauts: Readonly<Record<string, AstronautText>> = {
     known: 'Faints when he sees blood',
     yes: 'Oh. Oh, how lovely. I have to cancel about 900 appointments.',
     no: 'Quite all right. While you are here, that one at the back needs looking at.',
+    thanks: 'What a kind letter. I read it to a patient. He could not say anything, but he nodded.',
     training: [
       'Changed a pump in gloves, upside down. Easier than wisdom teeth.',
       'Everybody was very nervous, so I told them about flossing. It helped.',
@@ -209,7 +217,8 @@ export const astronauts: Readonly<Record<string, AstronautText>> = {
     answers: {
       why: 'I can walk for nineteen hours and carry somebody for the last six. It is not a talent. It is a habit.',
       red: 'Then it is real. I am better when it is real.',
-      wrong: 'I went back for a rucksack. In a storm. It was not even a good rucksack. I go back. I always go back.',
+      wrong:
+        'I went back for a rucksack. In a storm. It was not even a good rucksack. I go back. I always go back.',
       home: 'My sister. And I write to somebody, every October. He does not answer.',
     },
     riddle: 'Who does she write to in October?',
@@ -218,6 +227,7 @@ export const astronauts: Readonly<Record<string, AstronautText>> = {
     known: 'Once had to leave somebody behind',
     yes: 'All right. I will take care of them. That is what you are asking, no?',
     no: 'The mountain is still there. It is good at that.',
+    thanks: 'Thank you for writing by hand. I carried it up. The view was for both of us.',
     training: [
       'They asked if I was dizzy. I asked when it starts.',
       'I pulled the dummy out first. Nobody had said that the dummy was in the exercise.',
@@ -231,8 +241,10 @@ export const astronauts: Readonly<Record<string, AstronautText>> = {
     launch: 'One step. The next step. The next.',
     space: 'I found my mountain. It is so small. I put my thumb on it, to keep it warm.',
     home: 'All down. All of us. I would like to hear all the names, please.',
-    friend: (name) => `${name} walked home with me. We did not say anything the whole way. It was nice.`,
-    quarrel: (name) => `I told ${name} to turn round, and ${name} wanted to look at one more thing.`,
+    friend: (name) =>
+      `${name} walked home with me. We did not say anything the whole way. It was nice.`,
+    quarrel: (name) =>
+      `I told ${name} to turn round, and ${name} wanted to look at one more thing.`,
     loss: (name) => `I write two letters in October now. ${name} would laugh at my spelling.`,
   },
   kenji: {
@@ -245,8 +257,9 @@ export const astronauts: Readonly<Record<string, AstronautText>> = {
     open: 'Your fridge is about to die. Two weeks. I heard it from the corridor.',
     answers: {
       why: 'I heard your last launch on the radio. The third engine was a little flat. I could not sleep.',
-      red: 'The lamp is the last to know. I listen to what was different before.',
-      wrong: 'A brass band moved in downstairs. I lasted one evening. Then I lived in the garage for a month.',
+      red: 'I finish the string I am on. I put the key down, softly. Then the lamp. My hands do not hurry.',
+      wrong:
+        'A brass band moved in downstairs. I lasted one evening. Then I lived in the garage for a month.',
       home: 'A piano, and a chair to the right of it. Guests always sit on the right. I ask them to.',
     },
     riddle: 'Why always on the right?',
@@ -255,6 +268,7 @@ export const astronauts: Readonly<Record<string, AstronautText>> = {
     known: 'Deaf in one ear',
     yes: 'Thank you. May I start with the fridge?',
     no: 'I understand. Two weeks. Please think of the milk.',
+    thanks: 'Thank you. Your pen scratches at the letter k. I liked it. How is the fridge?',
     training: [
       'It hums in B. By Thursday it hummed in C. I have told the mechanics.',
       'Underwater everything is one half-tone lower. It is wonderful.',
@@ -264,26 +278,29 @@ export const astronauts: Readonly<Record<string, AstronautText>> = {
     praise: 'That was in tune. All of it.',
     slip: 'I heard it. I just did not know from where.',
     fear: 'It is very loud in here. I think that is me.',
-    warns: 'There is a second note under the first one. It should not be there. Please do not start this.',
+    warns:
+      'There is a second note under the first one. It should not be there. Please do not start this.',
     launch: 'So loud. But every engine is on the note.',
     space: 'I finally know what silence sounds like. It is an F.',
     home: 'Birds. Somebody left the birds on. How nice.',
     friend: (name) => `${name} closes doors quietly. You notice such people.`,
     quarrel: (name) => `${name} hums. Not songs. Just hums.`,
-    loss: (name) => `${name} walked in three-four time. I still hear it in the corridor, around nine.`,
+    loss: (name) =>
+      `${name} walked in three-four time. I still hear it in the corridor, around nine.`,
   },
   priya: {
     name: 'Priya Venkatraman',
     job: 'Volcanologist',
     letter: [
       'I have stood on nine volcanoes while they were busy. It is like visiting a very old relative. You bring a gift and you know where the door is.',
-      'Is it true that you might go to the Moon? It is ALL old lava. Sorry. I am calm.',
+      'Is it true that you might go to the Moon? It is all old lava. Sorry. I am calm.',
     ],
     open: 'Your hill is basalt! Did you know that your hill is basalt?',
     answers: {
       why: 'I do numbers in my head. How high, how hot, how long until we run. I have always been right about when to run.',
       red: 'I want to know how it works. I pick up new things quickly. Usually while they are on fire.',
-      wrong: 'They said ten more minutes. I heard twenty. My boots melted. I stay too long, everywhere. I was a very late baby.',
+      wrong:
+        'They said ten more minutes. I heard twenty. My boots melted. I stay too long, everywhere. I was a very late baby.',
       home: 'My parents, and my shelves. The floor had to be made stronger, for the shelves.',
     },
     riddle: 'What is on those shelves?',
@@ -292,13 +309,14 @@ export const astronauts: Readonly<Record<string, AstronautText>> = {
     known: 'Always has a stone in her pocket',
     yes: 'I am going to be so sensible. Starting tomorrow.',
     no: 'Oh. Can I keep a piece of your hill?',
+    thanks: 'I enclose a small stone. It is not a bribe. It is a very good stone, though.',
     training: [
       'It makes you as heavy as a cow. I worked it out. A small cow.',
       'I asked eleven questions. They have asked me to stop at eleven.',
     ],
     tired: 'I fell asleep on a rock. It was a good rock.',
     hurt: 'I wanted to see what is behind it. There was a step behind it.',
-    praise: 'Yes! And did you see WHY it worked?',
+    praise: 'Yes! And did you see why it worked?',
     slip: 'I was looking at something. I am sorry. It was really interesting.',
     fear: 'My heart is doing 148. That is a lot. That is a very good heart, though.',
     warns: 'You know I never say stop. Stop. This one is really going to blow.',
@@ -307,7 +325,8 @@ export const astronauts: Readonly<Record<string, AstronautText>> = {
     home: 'It smells of ground. Oh, I missed you, ground.',
     friend: (name) => `${name} carried my bag. It was heavy. ${name} did not ask why.`,
     quarrel: (name) => `${name} counts the minutes when I look at things. Out loud.`,
-    loss: (name) => `I put a stone on the headland for ${name}. It is my best one. It is from Iceland.`,
+    loss: (name) =>
+      `I put a stone on the headland for ${name}. It is my best one. It is from Iceland.`,
   },
   callum: {
     name: 'Callum Reid',
@@ -320,7 +339,8 @@ export const astronauts: Readonly<Record<string, AstronautText>> = {
     answers: {
       why: 'Before a jump everybody is quiet and I am so awake. I would like to be that awake for a week.',
       red: 'I am quick. You have about a second over bus six, and I once used it to wave.',
-      wrong: 'There were supposed to be ten buses. A girl shouted eleven. I like it when they shout.',
+      wrong:
+        'There were supposed to be ten buses. A girl shouted eleven. I like it when they shout.',
       home: 'My gran. She has seen every jump. She only does not come to the ones over water.',
     },
     riddle: 'Why not over water?',
@@ -329,6 +349,7 @@ export const astronauts: Readonly<Record<string, AstronautText>> = {
     known: 'Cannot swim',
     yes: 'Gran is going to scream. Wait, I will ring her. You have to hear this.',
     no: 'Fair enough. Can I at least jump over the hall?',
+    thanks: 'Twelve buses! I dedicated the last one to you. The landing we do not mention.',
     training: [
       'They gave me a certificate. I asked for a crowd.',
       'I did it with one hand. Nobody asked me to. Nobody said well done, either.',
@@ -366,6 +387,7 @@ export const astronauts: Readonly<Record<string, AstronautText>> = {
     known: 'Writes a novel about all of you',
     yes: 'Good. Who is cooking until now? Nobody? I thought so.',
     no: 'Then I leave you the soup. The pot I want back.',
+    thanks: 'You wrote that you eat well. You lie badly. The recipe is on the back.',
     training: [
       'They spin you after breakfast. Who had this idea? Send him to me.',
       'In the water it is like home. Only wetter.',
@@ -381,8 +403,7 @@ export const astronauts: Readonly<Record<string, AstronautText>> = {
     home: 'Now real bread. No talking until everyone has bread.',
     friend: (name) => `${name} did the washing up. Without being told. I nearly cried.`,
     quarrel: (name) => `${name} eats standing. Like a horse.`,
-    loss: (name) =>
-      `I still cook for one more. ${name} liked it too salty. I leave it too salty.`,
+    loss: (name) => `I still cook for one more. ${name} liked it too salty. I leave it too salty.`,
   },
   obinna: {
     name: 'Obinna Eze',
@@ -395,7 +416,8 @@ export const astronauts: Readonly<Record<string, AstronautText>> = {
     answers: {
       why: 'I like it when a hard thing suddenly becomes easy. I do it in my head on the bus. People move away a little.',
       red: 'I talk. Calmly, one sentence at a time. If 31 children can hear me, so can Mission Control.',
-      wrong: 'Parents’ evening. I explained triangles until the lights went out. They have a timer. They installed it because of me.',
+      wrong:
+        'Parents’ evening. I explained triangles until the lights went out. They have a timer. They installed it because of me.',
       home: 'The class. They may already have a small party planned. With a banner. Never mind.',
     },
     riddle: 'What is on the banner?',
@@ -404,6 +426,7 @@ export const astronauts: Readonly<Record<string, AstronautText>> = {
     known: 'Told his class too early',
     yes: 'Oh, thank goodness. I mean, what a surprise!',
     no: 'I see. May I ask you a favour? Could you tell them?',
+    thanks: 'I have read your letter to the class. They gave it a B plus. They are strict.',
     training: [
       'I worked out how fast it turns. Then I was sick. The two are connected.',
       'I explained the pump to the pump man. He has asked for my number. To block it, I think.',
@@ -442,8 +465,9 @@ export const astronauts: Readonly<Record<string, AstronautText>> = {
     known: 'Cannot tell red from green',
     yes: 'Fine. Good. Stop looking at me, I am not smiling.',
     no: 'You could have written that. I took a train.',
+    thanks: 'Nobody writes letters. You did. So, thanks. That is the whole card.',
     training: [
-      'It is a pool. It has a floor. You can SEE the floor. Lovely.',
+      'It is a pool. It has a floor. You can see the floor. Lovely.',
       'The machine beeped at me. I beeped back.',
     ],
     tired: 'Do not talk to me before Thursday.',
@@ -452,7 +476,7 @@ export const astronauts: Readonly<Record<string, AstronautText>> = {
     slip: 'Who labels these things? Who? I want a name.',
     fear: 'I am not angry. This is just what it looks like.',
     warns: 'Listen. I like money and I like danger. I am not getting into that.',
-    launch: 'Come on, then. COME ON.',
+    launch: 'Come on, then. Come on!',
     space: 'It is not like water. It is better. Nothing touches you.',
     home: 'Somebody hugged me. I let them. Do not make it a thing.',
     friend: (name) => `${name} is all right. That is all you get.`,
@@ -479,6 +503,7 @@ export const astronauts: Readonly<Record<string, AstronautText>> = {
     known: 'Afraid of flying',
     yes: 'Say again? Please say again. Thank you. I wanted to hear it twice.',
     no: 'Understood. Have a pleasant day. Goodbye. I say that very often.',
+    thanks: 'Message received and understood. I have read it back to myself twice.',
     training: [
       'They asked if I was ready. I had a few questions. It is now tomorrow.',
       'I closed my eyes and listened to the tower in my head. She was very kind.',
@@ -507,7 +532,8 @@ export const astronauts: Readonly<Record<string, AstronautText>> = {
     answers: {
       why: 'If you spill 800 000 years on the floor, nobody can drill them again. So I do things slowly, and once.',
       red: 'I have spent four months in a hut with three men and one stove. A lamp does not impress me.',
-      wrong: 'I walk to the ice with the students. At noon they are still walking and I am having a picnic. I say it is for the view.',
+      wrong:
+        'I walk to the ice with the students. At noon they are still walking and I am having a picnic. I say it is for the view.',
       home: 'My garden, and small yellow notes. On the kettle, on the door. I write myself notes now.',
     },
     riddle: 'What are the notes for?',
@@ -516,6 +542,7 @@ export const astronauts: Readonly<Record<string, AstronautText>> = {
     known: 'Is slowly losing her memory',
     yes: 'Thank you. I shall write it down at once.',
     no: 'Do not look like that, dear. I asked, and it was a lovely day out.',
+    thanks: 'Your letter lies on the kettle, where I find it every morning. It is new every time.',
     training: [
       'In the machine I weigh as much as my piano. We had a good talk, it and I.',
       'The young man showed me the button three times. I remembered it twice. That is not bad.',
@@ -525,12 +552,14 @@ export const astronauts: Readonly<Record<string, AstronautText>> = {
     praise: 'Now that was worth writing down.',
     slip: 'It was on the tip of my hand. Give me the note, please.',
     fear: 'Oh, I am afraid. At my age one does it sitting down.',
-    warns: 'I have listened to ice for 35 years. This is the sound just before. Everybody off, now.',
+    warns:
+      'I have listened to ice for 35 years. This is the sound just before. Everybody off, now.',
     launch: 'So this is what they were in such a hurry for.',
     space: 'All my winters, in one small white cap. I am not going to need a note for this.',
     home: 'I still have it. All of it. Quick, somebody ask me something.',
     friend: (name) => `${name} read me my notes in a funny voice. I laughed until I had to sit.`,
-    quarrel: (name) => `${name} said hurry up. I wrote it down, so that I can be cross again tomorrow.`,
+    quarrel: (name) =>
+      `${name} said hurry up. I wrote it down, so that I can be cross again tomorrow.`,
     loss: (name) => `I wrote ${name} on a yellow note. It is over my bed. That one stays.`,
   },
   davi: {
@@ -544,7 +573,8 @@ export const astronauts: Readonly<Record<string, AstronautText>> = {
     answers: {
       why: 'I have never got tired in the 90th minute. That is when they shoot. You can ask anybody.',
       red: 'My hands are there before I am. Then I look at what they are holding.',
-      wrong: 'Sunday, 63rd minute, low, left. I have seen it every night since. They say let it go. I did let it go. That is the problem.',
+      wrong:
+        'Sunday, 63rd minute, low, left. I have seen it every night since. They say let it go. I did let it go. That is the problem.',
       home: 'My mum. She has every match on tape. Every one except the last one of 2019. We do not talk about it.',
     },
     riddle: 'What happened in the last match of 2019?',
@@ -553,6 +583,7 @@ export const astronauts: Readonly<Record<string, AstronautText>> = {
     known: 'Once let a goal in for money',
     yes: 'Me? Are you sure? You can still think about it. No? Me!',
     no: 'I knew it. It was the chair. No, it is all right. Thank you for looking.',
+    thanks: 'You wrote that it was not the chair. I sleep better now. We won on Sunday, 1 to 0.',
     training: [
       'I caught the wrench they dropped. And the other one. They have stopped dropping things.',
       'I made one mistake on Monday. Today is Friday. I am still at Monday.',
@@ -654,7 +685,10 @@ export const astronautText = {
     title: 'And the others?',
     about: 'They are waiting for the post.',
     ways: {
-      hand: { name: 'Write to each of them', about: 'Four evenings with a pen. People talk about it.' },
+      hand: {
+        name: 'Write to each of them',
+        about: 'Four evenings with a pen. People talk about it.',
+      },
       launch: { name: 'Invite them to the first launch', about: 'Good seats, and lunch.' },
       print: { name: 'Send the printed card', about: '"We regret." The usual.' },
     },
@@ -721,7 +755,10 @@ export const astronautText = {
     } satisfies Record<ExamKey, string>,
     ends: {
       passed: { title: 'Passed', about: 'The instructor is looking for something harder.' },
-      close: { title: 'Passed, just', about: 'The clock said three seconds. The instructor said nothing.' },
+      close: {
+        title: 'Passed, just',
+        about: 'The clock said three seconds. The instructor said nothing.',
+      },
       failed: { title: 'Everybody is wet', about: 'It was only the sprinkler. This time.' },
     },
     learned: 'What you have seen',
@@ -869,6 +906,8 @@ export const astronautText = {
     'astronaut-no-test': 'The simulator is still being mopped.',
     'astronaut-too-few': 'Somebody has to sit in it.',
     'astronaut-no-secret': 'Nobody has anything to tell you.',
+    'astronaut-silence': 'Nobody flies for a while. It is too quiet here.',
+    'astronaut-cause-open': 'Nobody flies until we know why.',
     'nothing-to-answer': 'There is nothing to decide now.',
   } as Readonly<Record<string, string>>,
   notices: {
