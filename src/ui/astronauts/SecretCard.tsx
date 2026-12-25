@@ -1,5 +1,5 @@
 import { date } from '../format.ts';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { answerSecret } from '../../game/company/astronauts/train.ts';
 import type { Lost } from '../../game/company/astronauts/crew.ts';
 import { astronautText, astronauts, firstName, nameOfAstronaut } from '../../text/astronauts.ts';
@@ -42,16 +42,35 @@ export function SecretCard({ person, act }: Pick<SceneProps, 'act'> & { person: 
 
 /** Somebody did not come back. No music, no sum, no picture of it. Only a stone by the sea. */
 export function LostCard({
-  lost: { person, day },
+  lost: { person, day, cause },
   from,
+  until,
   onClose,
 }: {
   lost: Lost;
   /** Who of the others says something. */
   from: string | null;
+  /** The day on which people may fly again. */
+  until: number;
   onClose: () => void;
 }) {
   const words = astronautText.lost;
+  const [known, setKnown] = useState(false);
+  if (known) {
+    const [what, helps] = words.causes[cause] ?? words.other;
+    return (
+      <div key="why" className="astro quiet">
+        <h1>{words.why}</h1>
+        <p className="quiet-cause">{what}</p>
+        <p className="quiet-helps">
+          <small>{words.helps}</small>
+          {helps}
+        </p>
+        <p>{words.until(date(until))}</p>
+        <SideButton onClick={onClose}>{words.leave}</SideButton>
+      </div>
+    );
+  }
   return (
     <div className="astro quiet">
       <figure>
@@ -88,8 +107,7 @@ export function LostCard({
           {astronauts[from]?.loss(firstName(person))}
         </blockquote>
       )}
-      <p className="quiet-end">{words.quiet}</p>
-      <SideButton onClick={onClose}>{words.close}</SideButton>
+      <SideButton onClick={() => setKnown(true)}>{words.close}</SideButton>
     </div>
   );
 }

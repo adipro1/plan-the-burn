@@ -278,7 +278,7 @@ export function stepText(step: Step): { text: string; about?: string; button: st
       return { text, about, button: 'See the building' };
     }
     case 'wait':
-      return { text: waits[step.why], button: null };
+      return { text: step.why === 'quiet' ? '' : waits[step.why], button: null };
     case 'sign':
       return { text: 'Choose your next job', button: 'See the jobs' };
     case 'hire-builders':

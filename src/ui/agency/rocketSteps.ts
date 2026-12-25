@@ -2,6 +2,7 @@ import { BUILDINGS, HEADLAND } from '../../data/company/buildings.ts';
 import type { Step } from '../../game/company/guide.ts';
 import { placeBuilding } from '../../game/company/land.ts';
 import { ESCAPE_TEST } from '../../data/company/capsules.ts';
+import { quietUntil } from '../../game/company/astronauts/crew.ts';
 import { beginChoice } from '../../game/company/astronauts/choose.ts';
 import {
   crewPrice,
@@ -19,7 +20,7 @@ import { chapterThreeText } from '../../text/chapter-three.ts';
 import { chapterTwoText as text } from '../../text/chapter-two.ts';
 import { DUMMY } from '../../text/home.ts';
 import { rocketText } from '../../text/rocket.ts';
-import { million, pay } from '../format.ts';
+import { million, monthDay, pay } from '../format.ts';
 
 export const rocketName = (company: Company): string =>
   hangarOf(company).rocket?.name || text.nameless;
@@ -41,6 +42,15 @@ export function rocketWords(
   company: Company,
 ): { readonly text: string; readonly about: string; readonly button: string } | null {
   switch (step.kind) {
+    case 'wait': {
+      if (step.why !== 'quiet') return null;
+      const { text: line, about, run } = chapterThreeText.quiet;
+      return {
+        text: line,
+        about: about(monthDay(quietUntil(company) ?? company.day)),
+        button: run,
+      };
+    }
     case 'pad':
       return { ...text.pad, button: text.pad.button(million(BUILDINGS.pad[1].cost)) };
     case 'rocket': {

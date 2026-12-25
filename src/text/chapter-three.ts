@@ -31,6 +31,13 @@ export const chapterThreeText = {
     line: 'You choose three of them. They will trust you with everything they have.',
     begin: 'Read the first nine',
   },
+  /** After a loss. Nobody makes a joke here. */
+  quiet: {
+    text: 'It is quiet in the hall',
+    about: (day: string) => `Nobody has to do anything now. People fly again from ${day} on.`,
+    run: 'Let some days pass',
+    until: (day: string) => `People fly again from ${day} on. Rockets without people may go.`,
+  },
   /** What the guide says. */
   steps: {
     letters: {

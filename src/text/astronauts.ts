@@ -894,9 +894,42 @@ export const astronautText = {
   lost: {
     /** On the stone on the headland. Name, and the years. */
     title: (name: string) => name,
-    quiet: 'Nobody flies until we know why.',
     stone: 'There is a stone on the headland now. Somebody brings flowers every morning.',
-    close: 'Close the door quietly',
+    close: 'Find out why',
+    why: 'We know why now',
+    /** What it was, and what would have helped. By the key of the cause. */
+    causes: {
+      alone: [
+        'The rocket broke, and nothing could pull the capsule away.',
+        'Build an escape rocket.',
+      ],
+      late: [
+        'The escape rocket lit a second too late.',
+        'Try it on the pad before anybody sits in it.',
+      ],
+      hole: [
+        'A block of the heat shield was missing.',
+        'Build a thicker shield, and send Norman first.',
+      ],
+      burnt: ['The heat shield was too thin.', 'Build a thicker one, and send Norman first.'],
+      fell: ['The only parachute stayed tied up.', 'Pack a second one.'],
+      air: ['Something took longer, and the air ran out.', 'Take more days of air along.'],
+      spacewalk: [
+        'Outside, something went wrong that nobody could mend.',
+        'Send whoever is rested, and has practised in the pool.',
+      ],
+      moon: [
+        'The lander did not come up again.',
+        'Practise the landing, and turn back while there is time.',
+      ],
+    } as Readonly<Record<string, readonly [string, string]>>,
+    other: [
+      'It came down harder than anybody can stand.',
+      'Practise the way home once more.',
+    ] as const,
+    helps: 'What helps',
+    until: (day: string) => `Nobody flies before ${day}. Rockets without people may.`,
+    leave: 'Back to the land',
   },
   hurt: (name: string) => `${name} is hurt and comes home. It will take a while.`,
 

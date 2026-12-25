@@ -351,6 +351,8 @@ export const crewText = {
   noSignal: 'No signal',
   skip: 'Skip',
   done: 'Good',
+  /** Under the portrait of somebody who did not come back. */
+  on: 'Go on',
   waits: 'The engine does not light. They try again tomorrow.',
   day: (day: number) => `Day ${String(day)}`,
   /** Under the picture of the parade. */

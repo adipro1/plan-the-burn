@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { CREW_JOBS, type Warning } from '../../data/company/capsules.ts';
 import { ROCKET_JOBS } from '../../data/company/rockets.ts';
 import type { Situation } from '../../data/company/astronauts.ts';
-import { type Astronaut, flightsStopped } from '../../game/company/astronauts/crew.ts';
+import { type Astronaut, flightsStopped, quietUntil } from '../../game/company/astronauts/crew.ts';
 import {
   type CapsuleDesign,
   capsuleOf,
@@ -13,6 +13,8 @@ import { GUEST_JOB } from '../../data/company/orbital.ts';
 import { isFree, isUp } from '../../game/company/orbital/station.ts';
 import { moonLaunchOf, moonWarnings } from '../../game/company/rocket/moonwalk.ts';
 import { speakerOf } from '../../game/company/rocket/crewFlight.ts';
+import { chapterThreeText } from '../../text/chapter-three.ts';
+import { date } from '../format.ts';
 import { refusalText } from '../../text/agency.ts';
 import { astronautText, astronauts, firstName } from '../../text/astronauts.ts';
 import { moonwalkText } from '../../text/moonwalk.ts';
@@ -85,6 +87,7 @@ export default function CapsuleCrew({
     onChosen?.(people.length === seats ? people : null);
   };
   const stopped = flightsStopped(company);
+  const until = quietUntil(company);
   const [seen, setSeen] = useState(crew.find(free)?.person ?? crew[0]?.person ?? '');
   const [asks, setAsks] = useState(false);
   const flying = crew.filter(({ person }) => chosen.includes(person));
@@ -215,7 +218,11 @@ export default function CapsuleCrew({
           </dl>
         </article>
       )}
-      {stopped && <p className="land-sheet crew-stopped">{refusalText(stopped)}</p>}
+      {stopped && (
+        <p className="land-sheet crew-stopped">
+          {until === null ? refusalText(stopped) : chapterThreeText.quiet.until(date(until))}
+        </p>
+      )}
       <footer className="crew-foot">
         <SideButton onClick={onBack}>{text.back}</SideButton>
         <MainButton

@@ -275,9 +275,19 @@ export function flightsStopped(company: Company): Refusal | null {
   const { astronauts: corps } = company;
   if (!corps) return null;
   if (corps.open !== null) return 'astronaut-cause-open';
-  const last = corps.lost.at(-1);
-  return last && company.day < last.day + CREW.silence ? 'astronaut-silence' : null;
+  return quietUntil(company) === null ? null : 'astronaut-silence';
 }
+/** The day on which people may fly again after a loss, or null if nobody has to wait. */
+export const quietUntil = (company: Company): number | null => {
+  const last = company.astronauts?.lost.at(-1);
+  const until = last ? last.day + CREW.silence : -Infinity;
+  return until > company.day ? until : null;
+};
+/** The first days after a loss, in which nobody is asked for anything. */
+export const isMourning = (company: Company): boolean => {
+  const last = company.astronauts?.lost.at(-1);
+  return last !== undefined && company.day < last.day + CREW.mourning;
+};
 /** The cause of a loss is found, so that it cannot happen the same way again. */
 export function findCause(): Change {
   return (company) => {

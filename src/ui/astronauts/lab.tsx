@@ -104,9 +104,9 @@ function Lab() {
   const lost = company.astronauts?.lost.at(-1);
   if (at === 'lost' && lost)
     return (
-      <LostCard lost={lost} from={griefOf(company)?.person ?? null} onClose={() => undefined} />
+      <LostCard lost={lost} from={griefOf(company)?.person ?? null} until={90} onClose={() => undefined} />
     );
-  return <Astronauts company={company} act={doIt} onClose={() => undefined} />;
+  return <Astronauts company={company} act={doIt} until={90} onClose={() => undefined} />;
 }
 
 function Faces() {

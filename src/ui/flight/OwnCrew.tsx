@@ -376,6 +376,9 @@ function Numbers({ scene }: { scene: CrewScene }) {
   );
 }
 
+/** What is seen of a capsule whose rocket is gone. */
+const AWAY: ReadonlySet<string> = new Set(['far', 'high', 'pulled', 'turned']);
+
 /** One line for each view. What somebody says comes with their face. */
 function Words({
   scene,
@@ -387,7 +390,18 @@ function Words({
   choices: readonly CrewChoice[];
 }) {
   const { beat, share } = useBeat(scene);
-  if (!beat) return null;
+  // Nobody looks at the smoke for long: the film goes on with those who wait by the sea.
+  const [gone] = useState(
+    () => plan.lift.how !== 'orbit' && plan.crew.length > 0 && endCrew(plan).outcome === 'lost',
+  );
+  const leaves = gone && beat !== null && share >= 0.4 && AWAY.has(beat);
+  useEffect(() => {
+    const crowd = scene.film?.beats.find(({ key }) => key === 'hush');
+    if (!leaves || !crowd || scene.now.beat === 'hush') return;
+    scene.show(crowd.start);
+    scene.frozen = false;
+  }, [leaves, scene]);
+  if (!beat || (gone && AWAY.has(beat))) return null;
   const { captions, norman } = text;
   const people = plan.crew.map(({ person }) => person);
   const [first] = people;

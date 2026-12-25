@@ -479,6 +479,9 @@ export function OwnResult({
               {chapterThreeText.station.go}
             </MainButton>
           </>
+        ) : lost ? (
+          // The stone by the sea comes next.
+          <SideButton onClick={leave}>{crewText.on}</SideButton>
         ) : (
           <MainButton onClick={leave}>{text.home}</MainButton>
         )}

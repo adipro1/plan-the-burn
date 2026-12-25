@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { HEADLAND } from '../../data/company/buildings.ts';
 import { HOME } from '../../data/land.ts';
 import { areasOf, besideStep, lessonOf, nextStep, type Step } from '../../game/company/guide.ts';
-import { centreOf } from '../../game/company/astronauts/crew.ts';
+import { centreOf, quietUntil } from '../../game/company/astronauts/crew.ts';
 import { asksNow, stationHint } from '../../game/company/moonway.ts';
 import { chapterOf } from '../../game/company/rocket/hangar.ts';
 import { greatFlight } from '../../game/company/way.ts';
@@ -788,9 +788,11 @@ function Next({ company, stage }: { company: Company; stage: LandStage }) {
   const wait = skipFor ?? waitNow(company);
   const waits = wait && waitWords(wait, company);
   const waiting = step.kind === 'wait' || step.kind === 'free';
-  const { text: line, about } = waits && waiting ? waits : wordsOf(step, company);
+  const quiet = step.kind === 'wait' && step.why === 'quiet';
+  const { text: line, about } = waits && waiting && !quiet ? waits : wordsOf(step, company);
   // A finished rocket is work for everybody as soon as the player says so.
-  const idle = useAgency((s) => s.idle) && !['fire', 'roll-out', 'launch'].includes(step.kind);
+  const idle =
+    useAgency((s) => s.idle) && !quiet && !['fire', 'roll-out', 'launch'].includes(step.kind);
   const choosing = standsBeforeChoice(step, company);
   if (placing) return <Placing kind={placing} />;
   if (offer) return <NextChapter />;
@@ -805,14 +807,14 @@ function Next({ company, stage }: { company: Company; stage: LandStage }) {
     >
       <div className="flex items-center gap-3">
         <span className="size-14 shrink-0 overflow-hidden rounded-full bg-line">
-          <Face portrait="toni" mood={speech?.mood ?? 'calm'} />
+          <Face portrait="toni" mood={quiet ? 'worried' : (speech?.mood ?? 'calm')} />
         </span>
         <div className="min-w-0">
           <p className="text-sm font-semibold text-sky">{agencyText.toni}</p>
           <h1 className="text-lg">{line}</h1>
         </div>
       </div>
-      {speech ? (
+      {speech && !quiet ? (
         <p className="mt-2 font-semibold">“{speech.words}”</p>
       ) : (
         about && <p className="mt-2 text-muted">{about}</p>
@@ -823,7 +825,7 @@ function Next({ company, stage }: { company: Company; stage: LandStage }) {
         {!choosing && <FollowButton step={step} />}
         {place !== null && <SideButton onClick={() => stage.visit(null)}>{text.back}</SideButton>}
       </div>
-      {wait && waits && waiting && (
+      {wait && waits && waiting && !quiet && (
         <WorkBar name={waits.name} until={wait.until}>
           {waits.day(monthDay(wait.until))}
         </WorkBar>
@@ -874,6 +876,12 @@ function SideLine({
             {agencyText.jobs.due(jobName(late), (late.deadline ?? 0) - company.day)}
           </p>
         )
+      );
+    case 'quiet':
+      return (
+        <p className="mt-3 text-muted">
+          {chapterThreeText.quiet.until(monthDay(quietUntil(company) ?? company.day))}
+        </p>
       );
     case 'idle':
       return <p className="mt-3 text-danger">{shortText.idle(million(fixedCosts(company)))}</p>;

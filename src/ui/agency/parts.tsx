@@ -101,6 +101,11 @@ export function FollowButton({ step }: { step: Step }) {
         )}
       </>
     );
+  // After a loss nothing here is golden, and nobody hurries.
+  if (step.kind === 'wait' && step.why === 'quiet')
+    return running ? null : (
+      <SideButton onClick={() => runTime(true)}>{wordsOf(step, company).button}</SideButton>
+    );
   return (
     <>
       {!running && <MainButton onClick={() => runTime(true)}>{text.run}</MainButton>}
