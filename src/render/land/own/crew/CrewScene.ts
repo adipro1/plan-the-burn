@@ -232,7 +232,7 @@ export class CrewScene implements Room {
       noise,
       mirror,
       words,
-      own ? { thing: own, friends: crew.length - 1 } : null,
+      own ? { thing: own, who: first, friends: crew.slice(1) } : null,
       true,
     );
     this.#porthole = buildPorthole(yard, orange, crew.length - 1);

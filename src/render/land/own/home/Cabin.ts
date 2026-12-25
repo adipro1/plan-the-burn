@@ -20,6 +20,7 @@ import {
 import { type Livery, looksOf } from '../../../rocket/looks.ts';
 import { shadeOf } from '../../../rocket/shade.ts';
 import { type Corner, Shape, type Spot } from '../../../rocket/Shape.ts';
+import { LiveHead } from '../../../people/LiveHead.ts';
 import { addGlow } from '../../outdoor.ts';
 import { createHole, createPane, put } from './Plasma.ts';
 
@@ -32,8 +33,9 @@ export interface CabinWords {
 /** A person in the seat instead of the dummy, with something of their own on the string. */
 export interface CabinGuest {
   readonly thing: (s: Shape) => void;
-  /** How many sit further back. */
-  readonly friends: number;
+  readonly who: string;
+  /** Who sits further back. */
+  readonly friends: readonly string[];
 }
 /** What is wrong in there. */
 export type CabinTrouble = 'smoke' | 'leak' | 'dark' | 'spin' | 'weightless';
@@ -75,6 +77,10 @@ export class Cabin {
   readonly #ember = new PointLight(0xff6a20, 0, 0, 1.6);
   readonly #lamps: MeshBasicMaterial[] = [];
   readonly #friends: Group[] = [];
+  /** The faces, first the one in front. */
+  readonly #faces: LiveHead[] = [];
+  /** Only with faces: it falls on them from the side of the camera. */
+  readonly #soft = new PointLight(0xffe9d2, 0, 0, 1.2);
   readonly #sky = new HemisphereLight(0x8fa9cc, 0x2a2018, 0.35);
   readonly #panel = new PointLight(0x9fd0ff, 0.05, 0, 1.3);
   readonly #string: Mesh;
@@ -103,12 +109,24 @@ export class Cabin {
     this.scene.environment = mirror;
     this.scene.environmentIntensity = 0.05;
     this.#head.position.set(...HEAD);
-    if (guest) this.#head.add(cook(addHelmet, 0.005));
-    else this.#head.add(cook(addHead, 0.005), ...this.#eyes());
-    for (let i = 0; i < (guest?.friends ?? 0); i++) {
-      // The others lie beside, half out of the light.
+    const face = (who: string): Group => {
+      const live = new LiveHead(surface, who, { helmet: true });
+      live.object.scale.setScalar(FACE);
+      live.object.position.y = -0.112;
+      this.#faces.push(live);
+      const holder = new Group();
+      holder.add(live.object, cook(addCollar, 0.005));
+      return holder;
+    };
+    if (guest) {
+      this.#head.add(face(guest.who));
+      this.#soft.position.set(-0.32, 0.26, 0.02);
+      this.scene.add(this.#soft);
+    } else this.#head.add(cook(addHead, 0.005), ...this.#eyes());
+    for (const [i, who] of (guest?.friends ?? []).entries()) {
+      // The others lie beside, a little further back.
       const other = new Group();
-      const head = cook(addHelmet, 0.005);
+      const head = face(who);
       head.position.set(...HEAD);
       other.add(head, cook(addSuit));
       other.position.set(i === 0 ? -0.43 : 0.57, i === 0 ? -0.02 : -0.1, -0.12);
@@ -232,6 +250,32 @@ export class Cabin {
     };
   }
 
+  /** What each of them feels, and where they look. */
+  #feel(face: LiveHead, i: number, moment: CabinMoment, shake: number): void {
+    const { push, heat, time, share, loose = 0, trouble = null } = moment;
+    const { gaze } = face;
+    if (trouble) {
+      face.feels = i === 1 ? 'amazed' : 'worried';
+      [gaze.x, gaze.y] = [0.9 * Math.sin(time * 1.4 + i * 2), 0.3];
+    } else if (push > 0.4) {
+      face.feels = push > 3.5 || heat > 0.5 ? 'worried' : 'amazed';
+      [gaze.x, gaze.y] = [0.5 + 0.3 * shake * Math.sin(time * 9), 0.2];
+    } else if (loose > 0) {
+      // The thing crosses the picture, and all of them follow it.
+      face.feels = loose > 0.45 - i * 0.12 ? 'glad' : 'amazed';
+      [gaze.x, gaze.y] = [(i === 2 ? -0.4 : 0.9) - 1.3 * loose, 0.5];
+    } else {
+      face.feels = share > 0.3 + i * 0.1 ? 'glad' : 'happy';
+      [gaze.x, gaze.y] = [0.8, 0.1];
+    }
+    face.update(time);
+    face.object.rotation.set(
+      0.05 * gaze.y - 0.06,
+      0.32 * gaze.x + (i === 1 ? 0.35 : i === 2 ? -0.45 : 0),
+      0,
+    );
+  }
+
   /** Puts everything where it is at this moment. */
   set(moment: CabinMoment, camera: PerspectiveCamera): void {
     const { push, heat, worn, time, share, loose = 0, trouble = null } = moment;
@@ -251,6 +295,7 @@ export class Cabin {
       0.06 * rattle(39, 67) + float * 0.05 * Math.sin(time * 0.5),
     );
     this.#body.position.set(0.0026 * rattle(57, 83), 0.0032 * rattle(69, 43), -0.006 * shake);
+    for (const [i, one] of this.#faces.entries()) this.#feel(one, i, moment, shake);
     for (const [i, pupil] of this.#pupils.entries()) {
       const wild = 0.3 + 0.7 * shake;
       const a = time * (7 + i * 2.3) + i * 2 + 5 * rattle(31, 77);
@@ -321,6 +366,11 @@ export class Cabin {
     this.#sky.intensity = 0.35 * dim * (loose > 0 || trouble ? 2.6 : 1);
     this.#panel.intensity = (loose > 0 || trouble ? 0.22 : 0.05) * dim;
     this.#panel.color.setRGB(0.62, 0.82, 1);
+    if (this.#faces.length > 0) {
+      // A small lamp over the camera, so that everybody sees who is up there.
+      this.#sky.intensity = Math.max(this.#sky.intensity, 0.5 * dim);
+      this.#soft.intensity = trouble === 'dark' ? 0.05 : trouble ? 0.16 : 0.3;
+    }
     if (trouble) {
       const beat = 0.5 + 0.5 * Math.sin(time * 6.5);
       this.#panel.color.setRGB(1, 0.16, 0.08);
@@ -489,16 +539,10 @@ function addHead(s: Shape): void {
     );
 }
 
-/** A white helmet with a dark window. Whoever is behind it can only be guessed. */
-function addHelmet(s: Shape): void {
-  // Round at the back and on top, and a little narrower at the neck.
-  const shell: Corner[] = Array.from({ length: 24 }, (_, i) => {
-    const a = -1.12 + (i / 23) * (Math.PI / 2 + 1.12);
-    return [Math.max(0, Math.cos(a) * 0.15), 0.01 + Math.sin(a) * 0.163];
-  });
-  s.put(new Matrix4().makeScale(0.98, 1, 1.04), () => {
-    s.lathe('white', shell, { sides: 72, soft: true, every: 0.02 });
-  });
+/** How large a drawn head is in here. */
+const FACE = 0.74;
+/** The ring that the helmet sits on. */
+function addCollar(s: Shape): void {
   s.lathe(
     'steel',
     [
@@ -509,35 +553,6 @@ function addHelmet(s: Shape): void {
     ],
     { sides: 60, bevel: 0.004 },
   );
-  // The window bulges forward, in a grey frame.
-  s.put(new Matrix4().makeRotationX(Math.PI / 2 - 0.06).setPosition(0, 0.008, 0.052), () => {
-    s.put(new Matrix4().makeScale(1.12, 1, 0.92), () => {
-      s.lathe(
-        'dull',
-        [
-          [0.106, 0.052],
-          [0.116, 0.06],
-          [0.112, 0.074],
-          [0.098, 0.08],
-        ],
-        { sides: 60, bevel: 0.003 },
-      );
-      s.lathe(
-        'glass',
-        [
-          [0.104, 0.056],
-          [0.096, 0.082],
-          [0.072, 0.105],
-          [0.038, 0.119],
-          [0, 0.123],
-        ],
-        { sides: 60, soft: true },
-      );
-    });
-  });
-  for (const side of [-1, 1]) {
-    s.bar('dull', [side * 0.136, 0.02, 0.03], [side * 0.158, 0.02, 0.03], 0.024, 24, 0.004);
-  }
 }
 
 /** An orange suit with belts, from the collar down to where the picture ends. */
