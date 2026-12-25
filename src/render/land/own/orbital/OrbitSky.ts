@@ -113,7 +113,7 @@ export class OrbitSky {
     this.#flare.material.opacity = into * 0.6;
     const { stars, moon } = planet;
     planet.stars = 0.35 + 0.65 * (1 - this.day);
-    planet.moon = 1;
+    planet.moon = 0.5;
     planet.draw(gl, camera, this.altitude, downrange, this.sun, place);
     planet.stars = stars;
     planet.moon = moon;

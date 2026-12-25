@@ -197,6 +197,14 @@ function buildModule(
       const { x, foot, top } = MAST;
       b.put(upright(x, foot), () => {
         addNeck(b, 0, 0.3, 0.5);
+        b.turned(
+          'craft paint',
+          [
+            [0.3, 0.5],
+            [0.3, 0],
+          ],
+          SLATE,
+        );
         const high = top - foot;
         for (const [y, z] of [
           [0.2, 0.2],
@@ -251,7 +259,7 @@ function buildModule(
     case 'greenhouse': {
       const { at, from, to, r } = CANS.greenhouse;
       b.put(upright(at[0], 0), () => {
-        addNeck(b, 1.1, from - 0.02, 0.6);
+        addNeck(b, 0.68, from - 0.02, 0.6);
         addCan(b, { ...CANS.greenhouse }, 0x3fae6a, 2);
         // A roof of glass, so that the plants see the stars, and the pink of their lamps is seen.
         b.turned(
@@ -293,7 +301,7 @@ function buildModule(
       const { at, from, r } = CANS.cupola;
       // Six windows around, and one that looks straight down.
       b.put(upright(at[0], 0, false), () => {
-        addNeck(b, 1.1, 1.24, 0.62);
+        addNeck(b, 0.68, 1.24, 0.6);
         b.turned(
           'craft paint',
           [
@@ -342,7 +350,7 @@ function buildModule(
       break;
     }
     case 'dock': {
-      addNeck(b, 9.8, 10.05, 0.6);
+      addNeck(b, 9.42, 10.08, 0.6);
       addCan(b, CANS.dock, AMBER, 2);
       addWindows(b, group, panes, [10.9, 11.7], CANS.dock.r);
       b.put(place(12.95), () => addPort(b, 0.5));
