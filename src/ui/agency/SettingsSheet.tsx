@@ -13,6 +13,9 @@ import { Heading, More, Sheet } from './parts.tsx';
 const Mortal = lazy(() => import('../astronauts/Mortal.tsx'));
 const LOOKS: readonly Look[] = ['auto', 'smooth', 'beautiful'];
 
+/** The version for itch.io comes without the older game. */
+const WITH_OLD = import.meta.env['VITE_ITCH'] !== '1';
+
 export function SettingsSheet() {
   const { hour: chosen, skyHour, look } = useLand();
   const hour = skyHour ?? chosen;
@@ -78,9 +81,11 @@ export function SettingsSheet() {
         <button type="button" onClick={() => setCredits(true)} className="word">
           {land.credits}
         </button>
-        <a href="./old.html" className="word flex items-center">
-          {land.old}
-        </a>
+        {WITH_OLD && (
+          <a href="./old.html" className="word flex items-center">
+            {land.old}
+          </a>
+        )}
       </p>
       {credits && <Credits onClose={() => setCredits(false)} />}
     </Sheet>

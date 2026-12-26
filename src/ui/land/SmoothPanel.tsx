@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { type Smoothness, useLand } from '../../state/landStore.ts';
 import { landText as text } from '../../text/land.ts';
 import { SideButton } from '../MainButton.tsx';
+import { copyText } from '../copyText.ts';
 import { percent } from '../format.ts';
 
 export const smoothText = (value: Smoothness | null) =>
@@ -9,7 +10,7 @@ export const smoothText = (value: Smoothness | null) =>
     ? text.smooth.value(Math.round(value.average), Math.round(value.slowest))
     : text.smooth.none;
 
-/** How smoothly the game runs here, measured. The player can send the numbers to Claude. */
+/** How smoothly the game runs here, measured. The player can send the numbers to whoever makes the game. */
 export function SmoothPanel() {
   const [copied, setCopied] = useState(false);
   const { land, launch, sharpness, drawn, screen, chip, chipTime, look } = useLand();
@@ -31,9 +32,8 @@ export function SmoothPanel() {
       [text.smooth.slowLand, landSlow.join('; ') || text.smooth.noneLate] as const,
       [text.smooth.slowLaunch, launchSlow.join('; ') || text.smooth.noneLate] as const,
     ];
-    navigator.clipboard
-      .writeText(all.map(([name, value]) => `${name}: ${value}`).join('\n'))
-      .then(() => setCopied(true))
+    copyText(all.map(([name, value]) => `${name}: ${value}`).join('\n'))
+      .then(setCopied)
       .catch(() => setCopied(false));
   };
   return (
