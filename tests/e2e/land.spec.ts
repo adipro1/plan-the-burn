@@ -89,13 +89,13 @@ async function dragPart(page: Page): Promise<void> {
       const [x, y] = ['--to-x', '--to-y'].map((name) => element.style.getPropertyValue(name));
       return [left, top, x, y].map((length) => Number.parseFloat(length ?? ''));
     });
-  // The camera is still on its way into the room.
+  // The camera is still on its way into the room. The card itself always bobs by about 4 pixels.
   let before: number[] = [];
   await expect
     .poll(
       async () => {
         const now = await way();
-        const calm = now.every((value, i) => Math.abs(value - (before[i] ?? NaN)) < 1);
+        const calm = now.every((value, i) => Math.abs(value - (before[i] ?? NaN)) < 6);
         before = now;
         return calm;
       },
