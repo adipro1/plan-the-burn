@@ -13,6 +13,7 @@ import { LAND } from '../../data/land.ts';
 import { loadData, loadModel, loadPicture } from './load.ts';
 import { makeOutdoor, outdoor } from './outdoor.ts';
 import { alsoCompile, contactMaterial, MIRROR, vehicleMaterial } from './Paint.ts';
+import { unzip } from './unzip.ts';
 
 /** The colours and the light of a building come from two pictures that Blender made. */
 export function bakedMaterial(color: Texture, light: Texture, rough = 0.72): MeshStandardMaterial {
@@ -209,9 +210,8 @@ export const lampOutside = () =>
 const ZIPPED = new Set(['hall', 'office', 'yard', 'deck']);
 
 async function loadZipped(name: string): Promise<Object3D> {
-  const zipped = new Blob([await loadData(`${name}.model`)]);
-  const open = zipped.stream().pipeThrough(new DecompressionStream('gzip'));
-  return (await new GLTFLoader().parseAsync(await new Response(open).arrayBuffer(), '')).scene;
+  const open = await unzip(await loadData(`${name}.model`));
+  return (await new GLTFLoader().parseAsync(open, '')).scene;
 }
 
 export async function loadBuilding(name: string): Promise<Object3D> {
