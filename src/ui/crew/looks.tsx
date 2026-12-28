@@ -613,6 +613,208 @@ export const LOOKS: Readonly<Record<string, Look>> = {
       </>
     ),
   },
+  // Ines, the optimist who checks twice: short hair to one side, and a loupe on her forehead.
+  'portrait-15': {
+    skin: '#e6b48a',
+    hair: '#5b3a2c',
+    head: HEADS.heart,
+    brow: 3,
+    nose: 'long',
+    behind: (
+      <path
+        d="M23 46C18 20 34 9 52 9S84 22 78 46L77 58C70 62 66 58 66 54H34C32 60 28 62 23 58Z"
+        fill="#5b3a2c"
+      />
+    ),
+    clothes: shirt(
+      '#f2c14e',
+      '#fff6dd',
+      <path d="M22 98h14v3H22ZM22 103h9v3H22Z" fill="#b5801a" />,
+    ),
+    top: (
+      <>
+        <path
+          d="M25 47C19 22 36 9 54 10S80 26 75 46C74 36 70 29 61 25 53 33 38 36 29 34 26 38 26 42 25 47Z"
+          fill="#5b3a2c"
+        />
+        <path d="M36 16C43 12 53 12 60 16" stroke="#86594a" strokeWidth="3" {...line} />
+        <path d="M24 30C38 24 62 21 77 31" stroke={NAVY} strokeWidth="4" {...line} />
+        <circle cx="64" cy="24" r="8" fill={NAVY} />
+        <circle cx="64" cy="24" r="5.200" fill="#9be0c8" />
+        <path d="M61.500 25l4-4" stroke="#fff" strokeWidth="2" {...line} />
+      </>
+    ),
+  },
+  // Dariush, the worrier of the hall: a turned-up collar, tidy waves and a tape measure.
+  'portrait-16': {
+    skin: '#b9794f',
+    hair: '#17161b',
+    head: HEADS.long,
+    brow: 4.6,
+    nose: 'long',
+    clothes: (
+      <>
+        {overall('#c9d6e2', '#4f7a52')}
+        <path d="M35 80L30 92 46 98 50 88ZM65 80L70 92 54 98 50 88Z" fill="#e9f0f6" />
+      </>
+    ),
+    onSkin: (
+      <path
+        d="M29 50C28 72 36 85 50 85S72 72 71 50C70 60 67 64 61 64 55 59 45 59 39 64 33 64 30 60 29 50Z"
+        fill="#17161b"
+        fillOpacity=".55"
+      />
+    ),
+    top: (
+      <>
+        <path
+          d="M27 47C22 34 24 20 34 17 38 8 52 6 60 11 71 10 80 22 73 47 72 38 70 33 66 30 60 32 56 28 52 26 46 31 38 32 32 31 29 35 28 40 27 47Z"
+          fill="#17161b"
+        />
+        <path
+          d="M36 20c6-5 12-5 17-2M57 16c6 0 10 4 11 9"
+          stroke="#3f3d4a"
+          strokeWidth="2.600"
+          {...line}
+        />
+        <g transform="rotate(8 78 98)">
+          <rect x="70" y="91" width="15" height="14" rx="4" fill="#ffb71b" />
+          <circle cx="77.500" cy="98" r="3.600" fill="#b5801a" />
+        </g>
+      </>
+    ),
+  },
+  // Petra, the grumbler of the lab: a silver crop, large earrings and no time.
+  'portrait-17': {
+    skin: '#6f432b',
+    hair: '#c9ced6',
+    head: HEADS.oval,
+    brow: 3.6,
+    nose: 'wide',
+    clothes: labCoat('#a8325a'),
+    onSkin: (
+      <>
+        <path d="M34 60l3.500 2M66 60l-3.500 2" stroke="#4f2d1c" strokeWidth="1.800" {...line} />
+        <path d="M25.500 57l4 8h-8ZM74.500 57l4 8h-8Z" fill="#ffb71b" />
+      </>
+    ),
+    top: (
+      <>
+        <path
+          d="M27 42C22 24 30 12 38 14 42 6 54 5 59 11 70 9 78 24 73 42 71 35 69 31 65 28 55 30 43 30 35 28 31 32 29 36 27 42Z"
+          fill="#c9ced6"
+        />
+        <path
+          d="M38 19c4-2 7-2 10 0M53 16c4-1 8 1 10 4"
+          stroke="#fff"
+          strokeWidth="2.400"
+          {...line}
+        />
+      </>
+    ),
+    glasses: (
+      <g stroke="#a8325a" strokeWidth="2.800" {...line}>
+        <path
+          d="M31 47h17c0 7-4 9.500-8.500 9.500S31 54 31 47ZM52 47h17c0 7-4 9.500-8.500 9.500S52 54 52 47Z"
+          fill="#fff"
+          fillOpacity=".14"
+        />
+        <path d="M48 47.500h4" />
+      </g>
+    ),
+  },
+  // Luca, the optimist of the lab: a quiff, a rolled napkin behind the ear, and sunburn.
+  'portrait-18': {
+    skin: '#f3c3a1',
+    hair: '#c9702c',
+    brows: '#8f4a18',
+    head: HEADS.square,
+    brow: 4,
+    nose: 'round',
+    clothes: labCoat('#3aa6a0'),
+    onSkin: (
+      <g fill="#e58a72" fillOpacity=".45">
+        <circle cx="34" cy="60" r="5" />
+        <circle cx="66" cy="60" r="5" />
+      </g>
+    ),
+    top: (
+      <>
+        <path
+          d="M25 46C22 36 23 28 28 24 22 8 44-2 62 2 78 5 80 15 74 22 77 28 77 37 75 46 74 38 72 33 69 29 58 30 42 30 32 27 28 31 27 38 25 46Z"
+          fill="#c9702c"
+        />
+        <path
+          d="M34 18C42 8 56 6 68 11M42 22C50 15 60 14 69 18"
+          stroke="#eb9a55"
+          strokeWidth="3"
+          {...line}
+        />
+      </>
+    ),
+  },
+  // Amina, the perfectionist of mission control: a wrapped scarf without a crease.
+  'portrait-19': {
+    skin: '#c48a60',
+    hair: '#2a1d18',
+    head: HEADS.oval,
+    brow: 3,
+    nose: 'sharp',
+    behind: (
+      <path
+        d="M18 52C12 16 32 4 50 4S88 16 82 52C82 74 74 92 50 95 26 92 18 74 18 52Z"
+        fill="#5d2f73"
+      />
+    ),
+    clothes: (
+      <>
+        <path d={SHOULDERS} fill="#22314e" />
+        <path d="M27 84C34 100 66 100 73 84L79 95C66 110 34 110 21 95Z" fill="#7b419a" />
+        <path d="M30 93C40 102 60 102 70 93" stroke="#4a235e" strokeWidth="2" {...line} />
+      </>
+    ),
+    top: (
+      <>
+        <path
+          d="M26 58C20 22 34 7 50 7S80 22 74 58C75 38 68 25 50 25S25 38 26 58Z"
+          fill="#7b419a"
+        />
+        <path
+          d="M29 34C35 20 48 14 66 17M33 26C41 16 52 12 62 12"
+          stroke="#4a235e"
+          strokeWidth="2"
+          {...line}
+        />
+        {headset('#16253d', '#ffcf5a')}
+      </>
+    ),
+  },
+  // Otis, the optimist of mission control: round curls and a radio from before he was born.
+  'portrait-20': {
+    skin: '#724932',
+    hair: '#1a1414',
+    head: HEADS.round,
+    brow: 4,
+    nose: 'wide',
+    behind: (
+      <path
+        d="M20 48C8 46 9 30 17 27 14 14 28 6 35 8 42-1 58-1 65 8 73 5 86 14 83 27 91 30 92 46 80 48Z"
+        fill="#1a1414"
+      />
+    ),
+    clothes: jumper('#e4552b', '#ffcf5a'),
+    top: (
+      <>
+        <path
+          d="M25 45C20 28 32 13 50 13S80 28 75 45C73 37 70 33 65 31 61 34 56 33 52 30 48 34 42 34 38 31 32 33 27 37 25 45Z"
+          fill="#1a1414"
+        />
+        {headset('#7a2f1a', '#43d692')}
+        <path d="M80 42V14" stroke="#c9ced6" strokeWidth="2.400" {...line} />
+        <circle cx="80" cy="12" r="3" fill="#d8432f" />
+      </>
+    ),
+  },
 };
 
 const PEOPLE = new Map(Object.values(LEADERS).map(({ portrait, nature }) => [portrait, nature]));

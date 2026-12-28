@@ -1,10 +1,15 @@
 import { useState } from 'react';
 import {
+  daysToApplicants,
   dismissLeader,
   headcount,
   hireLeader,
   MEMBER_SALARY,
+  othersFor,
   people,
+  replaceLeader,
+  SEARCH_PRICE,
+  searchAgain,
   setTeamSize,
   TEAMS,
   TIRED,
@@ -113,23 +118,36 @@ function Team({ team, full, asked }: { team: TeamName; full: boolean; asked: boo
   const applicants = applicantsFor(company, team).slice(0, 2);
   const have = people(company, team);
   const missing = GOOD_SIZE[team] - have;
+  const [looking, setLooking] = useState(false);
   const hire = () => doIt(setTeamSize(team, size + 1));
+  // Who leaves needs no desk any more, so there is always one for the next.
+  const choose = (person: string) =>
+    leader
+      ? doIt(replaceLeader(team, person)) && setLooking(false)
+      : doIt(hireLeader(team, person));
+  const offers = (
+    <>
+      <div className="grid grid-cols-2 gap-2.5">
+        {applicants.map((person) => (
+          <Badge
+            key={person}
+            person={person}
+            {...((leader || !full) && { onChoose: () => choose(person) })}
+          />
+        ))}
+      </div>
+      <Search team={team} />
+    </>
+  );
   if (!leader)
     return (
       <>
         <h2 className="text-lg font-medium">{hireText.title(teamName(team))}</h2>
         <p className="mb-3 text-muted">{applicants.length > 0 ? text.does[team] : text.nobody}</p>
-        <div className="grid grid-cols-2 gap-2.5">
-          {applicants.map((person) => (
-            <Badge
-              key={person}
-              person={person}
-              {...(!full && { onChoose: () => doIt(hireLeader(team, person)) })}
-            />
-          ))}
-        </div>
+        {offers}
       </>
     );
+  const name = leaderName(leader.person).split(' ')[0] ?? '';
   return (
     <>
       <div className="flex items-center gap-4">
@@ -165,7 +183,37 @@ function Team({ team, full, asked }: { team: TeamName; full: boolean; asked: boo
             ? text.need(missing)
             : text.enough}
       </p>
+      {looking ? (
+        <div className="mt-4 border-t border-line pt-4">
+          <p className="mb-3 text-muted">
+            {hireText.instead(name, pay(LEADERS[leader.person]?.salary ?? 0))}
+          </p>
+          {offers}
+          <div className="mt-3">
+            <Small onClick={() => setLooking(false)}>{hireText.keep(name)}</Small>
+          </div>
+        </div>
+      ) : (
+        <button type="button" className="mt-2 text-sky underline" onClick={() => setLooking(true)}>
+          {hireText.other}
+        </button>
+      )}
     </>
+  );
+}
+
+/** When the next people write by themselves, and a way to meet others at once. */
+function Search({ team }: { team: TeamName }) {
+  const company = useCompany();
+  return (
+    <div className="mt-3 flex items-center justify-between gap-4">
+      <p className="text-sm text-muted">{hireText.next(daysToApplicants(company))}</p>
+      {othersFor(company, team).length > 0 && (
+        <Small onClick={() => doIt(searchAgain(team))}>
+          {hireText.search(million(SEARCH_PRICE))}
+        </Small>
+      )}
+    </div>
   );
 }
 

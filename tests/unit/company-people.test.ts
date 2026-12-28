@@ -4,12 +4,17 @@ import { act, advance } from '../../src/game/company/engine.ts';
 import type { Change } from '../../src/game/company/engine.ts';
 import {
   careful,
+  daysToApplicants,
   dismissLeader,
   headcount,
   hireLeader,
   learn,
+  othersFor,
   peopleHandlers,
+  replaceLeader,
   salaries,
+  SEARCH_PRICE,
+  searchAgain,
   setTeamSize,
   startPeople,
   strength,
@@ -86,12 +91,14 @@ function withTeam(team: TeamName, person: string | null, size: number, experienc
   return company;
 }
 
+const of = (company: Company, team: TeamName) =>
+  company.applicants.filter((person) => LEADERS[person]?.team === team);
 const applicantFor = (company: Company, team: TeamName) =>
   company.applicants.find((person) => LEADERS[person]?.team === team) ?? 'nobody';
 
 describe('the leaders on offer', () => {
   it('cost what the spec says and have two traits that change something', () => {
-    expect(Object.keys(LEADERS)).toHaveLength(14);
+    expect(Object.keys(LEADERS)).toHaveLength(20);
     for (const [key, leader] of Object.entries(LEADERS)) {
       expect(leader.salary).toBeGreaterThanOrEqual(0.015);
       expect(leader.salary).toBeLessThanOrEqual(0.04);
@@ -125,6 +132,46 @@ describe('the leaders on offer', () => {
     }
     expect(seen.size).toBeGreaterThan(1);
   });
+
+  it('come on a day that everybody can look up, and most of them are new then', () => {
+    const start = newCompany();
+    expect(daysToApplicants(start)).toBe(30);
+    const later = advance(start, 12, peopleHandlers);
+    expect(daysToApplicants(later)).toBe(18);
+    expect(later.applicants).toEqual(start.applicants);
+    const next = advance(start, 30, peopleHandlers);
+    expect(daysToApplicants(next)).toBe(30);
+    // In every team there are at least three more people than places on the list.
+    expect(next.applicants.filter((person) => start.applicants.includes(person))).toEqual([]);
+  });
+
+  it('can be looked for again for a price, without waiting and only for one team', () => {
+    const start = newCompany();
+    const found = must(start, searchAgain('research'));
+    expect(found.money).toBeCloseTo(start.money - SEARCH_PRICE);
+    expect(of(found, 'research')).toHaveLength(2);
+    expect(of(found, 'research')).not.toEqual(of(start, 'research'));
+    for (const team of ['engineering', 'assembly', 'operations'] as const)
+      expect(of(found, team)).toEqual(of(start, team));
+    // The next ones still come on their day.
+    expect(daysToApplicants(found)).toBe(30);
+    expect(act({ ...start, money: 0.05 }, searchAgain('research'))).toEqual({
+      ok: false,
+      why: 'not-enough-money',
+    });
+  });
+
+  it('shows everybody sooner or later to somebody who keeps looking', () => {
+    let company = advance(newCompany(), 30, peopleHandlers);
+    const seen = new Set<string>();
+    for (let i = 0; i < 12; i++) {
+      company = must(company, searchAgain('operations'));
+      for (const person of company.applicants) seen.add(person);
+      expect(othersFor(company, 'operations')).toHaveLength(3);
+    }
+    for (const [person, { team }] of Object.entries(LEADERS))
+      if (team === 'operations') expect(seen).toContain(person);
+  });
 });
 
 describe('hiring', () => {
@@ -145,6 +192,21 @@ describe('hiring', () => {
     world.office = 0;
     const four = must(newCompany(), setTeamSize('assembly', 4));
     expect(act(four, setTeamSize('assembly', 5))).toEqual({ ok: false, why: 'cabin-full' });
+  });
+
+  it('swaps a leader in one go, even when every desk is taken', () => {
+    const start = newCompany();
+    const first = applicantFor(start, 'engineering');
+    const led = must(must(start, hireLeader('engineering', first)), setTeamSize('assembly', 9));
+    const second = applicantFor(led, 'engineering');
+    const swapped = must(led, replaceLeader('engineering', second));
+    expect(swapped.teams.engineering.leader?.person).toBe(second);
+    expect(headcount(swapped)).toBe(10);
+    // Whoever leaves gets one more month of pay.
+    expect(swapped.money).toBeCloseTo(led.money - (LEADERS[first]?.salary ?? 0));
+    // Nobody leaves for somebody who does not come.
+    const why = act(led, replaceLeader('engineering', applicantFor(led, 'research')));
+    expect(why).toEqual({ ok: false, why: 'wrong-team' });
   });
 
   it('always lets people go, even when there are too many for the office', () => {

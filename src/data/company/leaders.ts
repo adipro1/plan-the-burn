@@ -111,7 +111,56 @@ export const LEADERS: Readonly<Record<string, LeaderInfo>> = {
   ),
   'hana-novotna': person('operations', 0.03, 'quick', 'demanding', 0.35, 'worrier', 'portrait-13'),
   'tala-whitcombe': person('operations', 0.016, 'curious', 'slow', 0.1, 'dreamer', 'portrait-14'),
+
+  'ines-falkenrath': person(
+    'engineering',
+    0.022,
+    'careful',
+    'demanding',
+    0.2,
+    'optimist',
+    'portrait-15',
+  ),
+  'dariush-navabi': person('assembly', 0.027, 'quick', 'loner', 0.3, 'worrier', 'portrait-16'),
+  'petra-oyelaran': person('research', 0.02, 'tireless', 'slow', 0.3, 'grumbler', 'portrait-17'),
+  'luca-winterhalter': person(
+    'research',
+    0.024,
+    'quick',
+    'stubborn',
+    0.2,
+    'optimist',
+    'portrait-18',
+  ),
+  'amina-soltvedt': person(
+    'operations',
+    0.034,
+    'organised',
+    'slow',
+    0.5,
+    'perfectionist',
+    'portrait-19',
+  ),
+  'otis-marchetti': person(
+    'operations',
+    0.019,
+    'tireless',
+    'loner',
+    0.2,
+    'optimist',
+    'portrait-20',
+  ),
 };
+
+/** They hear of the agency later, so none of them is among the first who apply. */
+export const LATER: ReadonlySet<string> = new Set([
+  'ines-falkenrath',
+  'dariush-navabi',
+  'petra-oyelaran',
+  'luca-winterhalter',
+  'amina-soltvedt',
+  'otis-marchetti',
+]);
 
 function person(
   team: TeamName,

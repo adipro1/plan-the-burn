@@ -119,6 +119,12 @@ export const quotes: Readonly<Record<string, string>> = {
   'mateo-ibarrola': 'Computers. In my day we shouted.',
   'hana-novotna': 'I have a list of what could explode.',
   'tala-whitcombe': 'I wave at every satellite. Just in case.',
+  'ines-falkenrath': 'I tap everything twice. For luck.',
+  'dariush-navabi': 'I count the tools. Then the fingers.',
+  'petra-oyelaran': 'Peer review? I have no peers.',
+  'luca-winterhalter': 'It worked on the napkin.',
+  'amina-soltvedt': 'My checklist has a checklist.',
+  'otis-marchetti': 'I called Houston once. We still chat.',
 };
 
 /** Strengths and weaknesses in a few words. */
@@ -139,6 +145,14 @@ export const hireText = {
   title: (team: string) => `Who leads ${team.toLowerCase()}?`,
   hire: (name: string) => `Hire ${name}`,
   pay: (amount: string) => `${amount} a month`,
+  /** Under the people who apply, so that nobody thinks these two are the only ones there are. */
+  next: (days: number) =>
+    days === 1 ? 'New people apply tomorrow' : `New people apply in ${String(days)} days`,
+  search: (price: string) => `Search again for ${price}`,
+  other: 'Look for somebody else',
+  keep: (name: string) => `Keep ${name}`,
+  instead: (name: string, pay: string) =>
+    `Whoever you hire takes over at once. ${name} leaves with everything learnt so far, and one more month of pay: ${pay}.`,
 } as const;
 
 /** The scene with two people and a decision. */

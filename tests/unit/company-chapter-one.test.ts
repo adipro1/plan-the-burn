@@ -3,8 +3,8 @@ import { average, largerOf, middle, playGame, STYLES } from '../../scripts/chapt
 import type { Style } from '../../scripts/chapter-one.ts';
 
 const GAMES = 48;
-const games = (style: Style, difficulty: 'easy' | 'normal' | 'hard' = 'normal') =>
-  Array.from({ length: GAMES }, (_, i) => playGame(style, difficulty, (i + 1) * 7919));
+const games = (style: Style, difficulty: 'easy' | 'normal' | 'hard' = 'normal', count = GAMES) =>
+  Array.from({ length: count }, (_, i) => playGame(style, difficulty, (i + 1) * 7919));
 const successRate = (list: ReturnType<typeof games>) =>
   average(list.map(({ successes, flights }) => successes / flights));
 const days = (list: ReturnType<typeof games>) =>
@@ -24,16 +24,18 @@ describe('chapter 1', () => {
   });
 
   it('carries somebody who plays it for the first time', () => {
-    const curious = games(STYLES.curious);
+    // One game in ten needs help. With 48 of them, luck alone could make that one in six.
+    const many = GAMES * 3;
+    const curious = games(STYLES.curious, 'normal', many);
     // The lab waits for the shepherd's land, so whoever strays from the way takes longer than before.
     const late = curious.filter(({ milestone }) => (milestone ?? Infinity) > 1200);
     expect(days(curious)).toBeLessThan(900);
-    expect(late.length).toBeLessThanOrEqual(GAMES * 0.15);
+    expect(late.length).toBeLessThanOrEqual(many * 0.15);
     // Land and larger buildings are worth saving for, so the money gets tight once or twice, on
     // purpose, but nobody sits in front of nothing.
     expect(middle(curious.map(({ lowestMoney }) => lowestMoney))).toBeGreaterThan(0.5);
-    expect(curious.filter(({ rescues }) => rescues > 0).length).toBeLessThan(GAMES * 0.13);
-  });
+    expect(curious.filter(({ rescues }) => rescues > 0).length).toBeLessThan(many * 0.13);
+  }, 90_000);
 
   it('has the first launch after about three months', () => {
     const first = middle(normal.map(({ firstLaunch }) => firstLaunch));

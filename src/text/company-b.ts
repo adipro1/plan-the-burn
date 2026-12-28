@@ -21,6 +21,12 @@ export const companyTextB = {
     'mateo-ibarrola': 'Mateo Ibarrola',
     'hana-novotna': 'Hana Novotna',
     'tala-whitcombe': 'Tala Whitcombe',
+    'ines-falkenrath': 'Ines Falkenrath',
+    'dariush-navabi': 'Dariush Navabi',
+    'petra-oyelaran': 'Petra Oyelaran',
+    'luca-winterhalter': 'Luca Winterhalter',
+    'amina-soltvedt': 'Amina Soltvedt',
+    'otis-marchetti': 'Otis Marchetti',
   },
   traits: {
     careful: { name: 'Careful', text: 'Checks everything twice, so fewer faults stay hidden.' },
@@ -37,6 +43,7 @@ export const companyTextB = {
   refusals: {
     'not-applying': 'This person is not looking for a job here right now.',
     'wrong-team': 'This person would like to lead a different team.',
+    'nobody-else': 'Nobody else is looking for this job right now.',
     'team-has-leader': 'This team already has a leader.',
     'no-leader': 'This team has no leader.',
     'impossible-team-size': 'A team cannot have this size.',
