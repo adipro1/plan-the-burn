@@ -27,6 +27,7 @@ const canvas = document.querySelector('canvas');
 if (canvas) {
   const stage = new LandStage(canvas);
   await stage.load();
+  await stage.whole();
   const { world } = stage;
   // Without the marks that empty land has while the player chooses.
   stage.showPlots([]);

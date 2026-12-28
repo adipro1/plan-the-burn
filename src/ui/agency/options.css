@@ -41,3 +41,18 @@
 .options-answer button:hover {
   color: var(--white);
 }
+/* What is already going on, under the choice. */
+.work-now {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid rgb(255 255 255 / 0.12);
+}
+.work-now button {
+  margin-top: 8px;
+  min-height: 28px;
+  color: var(--sky);
+  font-weight: 600;
+}
+.work-now button:hover {
+  color: var(--white);
+}

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { InstancedMesh, Matrix4, Mesh, type Object3D, Vector3 } from 'three';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { LAND } from '../src/data/land.ts';
 
@@ -17,7 +18,7 @@ const DEEP = Math.round((SOUTH - NORTH) / SQUARE);
 export async function readBuilding(name: string): Promise<Object3D> {
   const file = gunzipSync(readFileSync(`public/land/${name}.model`));
   const data = new Uint8Array(file).buffer;
-  return (await new GLTFLoader().parseAsync(data, '')).scene;
+  return (await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(data, '')).scene;
 }
 
 /** A map of the land that knows where something stands in the way of people and vehicles. */

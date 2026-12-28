@@ -19,7 +19,12 @@ export interface Smoothness {
 }
 
 interface LandState {
+  /** The land is there, and the title can be shown. */
   loaded: boolean;
+  /** So are the launch and the workshop, which follow quietly. */
+  whole: boolean;
+  /** The player has gone on faster than that. */
+  waits: boolean;
   /** Share of the loading that is done, 0 to 1. */
   progress: number;
   failed: boolean;
@@ -64,6 +69,8 @@ interface LandState {
 
 export const useLand = create<LandState>()(() => ({
   loaded: false,
+  whole: false,
+  waits: false,
   progress: 0,
   failed: false,
   mode: 'land',

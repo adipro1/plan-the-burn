@@ -1,3 +1,4 @@
+import { readGround } from './grid.ts';
 import {
   Color,
   DirectionalLight,
@@ -95,7 +96,7 @@ export class World {
       await Promise.all([
         loadPicture('ground', { color: true }),
         loadPicture('island', { color: true }),
-        loadData('ground.bin'),
+        loadData('ground.bin').then(readGround),
         loadData('trees.bin'),
         loadPicture('trees'),
         loadPicture('trees-color'),

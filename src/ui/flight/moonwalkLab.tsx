@@ -147,6 +147,7 @@ if (canvas && root) {
   else {
     const stage = new LandStage(canvas);
     await stage.load();
+    await stage.whole();
     useLand.setState({ loaded: true, dark: false });
     const company = startCompany('Field Works', 'normal', 1);
     company.capsule = { design, dummy: [3], escape: [] };

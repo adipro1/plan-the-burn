@@ -102,6 +102,9 @@ export class LaunchView {
     this.#world = world;
     this.launcher = new Launcher(this.noise);
     this.planet = new Planet(this.noise, LOOK_TEST_FLIGHT);
+    // The numbers of a flight are asked for before its pictures are there.
+    this.#ascent = planAscent(RENTED_ROCKET, LOOK_TEST_FLIGHT);
+    this.#shots = this.#whole = launchShots(this.#ascent);
     this.#sun.castShadow = true;
     this.#sun.shadow.mapSize.set(2048, 2048);
     this.#sun.shadow.radius = 1.4;
@@ -210,9 +213,8 @@ export class LaunchView {
     return to;
   }
 
-  async load(gl: WebGLRenderer): Promise<void> {
-    this.#ascent = planAscent(RENTED_ROCKET, LOOK_TEST_FLIGHT);
-    this.#shots = this.#whole = launchShots(this.#ascent);
+  /** It pauses between pieces of work, so that whoever watches the land does not notice it. */
+  async load(gl: WebGLRenderer, pause: () => Promise<void>): Promise<void> {
     const [a, b, cloudsA, cloudsB] = await Promise.all([
       loadPicture('smoke-a', { flip: true }),
       loadPicture('smoke-b', { flip: true }),
@@ -222,12 +224,14 @@ export class LaunchView {
       this.planet.load(),
       this.#postcard.load(),
     ]);
+    await pause();
     const light = { sun: this.#world.sunColor, sky: this.#world.skyColor };
     this.smokePictures = { a, b };
     this.#smokePuffs = new Puffs(620 + MOST_CLOUDS, { a, b }, light);
     this.#smokePuffs.setFloor(PAD.level, 3);
     this.#smoke = new Smoke(this.#smokePuffs);
     this.#blast = new Blast(light);
+    await pause();
     const space = { sun: this.#spaceSun, sky: this.#spaceSky };
     this.#burst = new Blast(space);
     this.#burstPuffs = new Puffs(80, { a, b }, space);
@@ -237,6 +241,8 @@ export class LaunchView {
     this.#clouds = new Clouds({ a: cloudsA, b: cloudsB }, light);
     this.#world.scene.add(this.#clouds.mesh, this.#smokePuffs.mesh);
     this.#world.land.add(this.launcher.pad);
+    await pause();
+    this.launcher.pad.visible = this.launcher.rocket.visible = true;
     // How the pad looks from the player's land, with and without the rocket.
     this.launcher.pose(-60, this.state(0), this.ascent, 0, 0);
     this.launcher.rocket.position.copy(PAD_FOOT);
@@ -246,7 +252,24 @@ export class LaunchView {
     // Their shadows are drawn anew while the arms swing and the rocket rises.
     for (const things of [this.launcher.pad, this.launcher.rocket])
       things.traverse((part) => part.layers.enable(MOVING_LAYER));
+    this.#ready = true;
+    this.#resting = false;
+    await pause();
     this.#makeMirror(gl);
+  }
+  /** The pad and its rocket are there. */
+  #ready = false;
+
+  /** Puts together the programs for all that a launch shows, over the land or in space. */
+  async compile(gl: WebGLRenderer, space: boolean): Promise<void> {
+    // Without this, all would be put together in one go. Then rather view by view, as it is drawn.
+    if (!gl.extensions.has('KHR_parallel_shader_compile')) return;
+    const scene = space ? this.#front : this.#world.scene;
+    if (space) this.#front.environment = this.mirror;
+    this.#place(scene, PAD_FOOT);
+    // The land takes its rocket back with its next picture.
+    this.#resting = false;
+    await gl.compileAsync(scene, this.camera);
   }
 
   /** Works out the flight for another satellite, which weighs something else and goes elsewhere. */
@@ -317,6 +340,11 @@ export class LaunchView {
 
   /** The rocket stands on its pad, far away, while the player looks at the land. */
   rest(camera: PerspectiveCamera): void {
+    if (!this.#ready) {
+      this.#world.setWeather(1, 1);
+      this.#world.openRoads(true);
+      return;
+    }
     this.#clouds?.sort(camera.position);
     const far = this.#showFar(camera.position);
     this.launcher.rocket.visible = !far;

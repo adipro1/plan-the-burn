@@ -8,6 +8,7 @@ import { placeBuilding, freePlots, ownPlots } from '../../src/game/company/land.
 import { POOR } from '../../src/game/company/money.ts';
 import { optionsOf, stepAmong } from '../../src/game/company/options.ts';
 import { setTeamSize } from '../../src/game/company/people.ts';
+import { workNow } from '../../src/game/company/skips.ts';
 import type { Company } from '../../src/game/company/state.ts';
 import { optionsText } from '../../src/text/options.ts';
 
@@ -69,6 +70,13 @@ describe('the good things to do next', () => {
   it('tell a screen what it was opened for', () => {
     for (const company of choices)
       for (const step of optionsOf(company)) expect(stepAmong(company, step.kind)).toEqual(step);
+  });
+
+  it('stand beside the work that already goes on', () => {
+    const working = choices.filter(({ crafts }) => crafts.some(({ stage }) => stage === 'parts'));
+    expect(working.length).toBeGreaterThan(0);
+    for (const company of working) expect(workNow(company)?.days).toBeGreaterThanOrEqual(0);
+    expect(workNow(startCompany('Test', 'normal', 1))).toBeNull();
   });
 
   it('have a short name and a reason each', () => {

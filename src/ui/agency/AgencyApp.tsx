@@ -17,7 +17,7 @@ import { chapterTwoText } from '../../text/chapter-two.ts';
 import { restOf } from '../../game/company/contracts.ts';
 import { fixedCosts, moneyLasts, rescueOptions } from '../../game/company/money.ts';
 import { landForSale, ownPlots, placeBuilding } from '../../game/company/land.ts';
-import { waitNow } from '../../game/company/skips.ts';
+import { waitNow, workNow } from '../../game/company/skips.ts';
 import type { BuildingKind, Company } from '../../game/company/state.ts';
 import { useOffer } from '../../state/chapter.ts';
 import { LandStage } from '../../render/land/LandStage.ts';
@@ -130,11 +130,15 @@ const SILENT = ['astronauts', 'station', 'extras', 'wall'] as const;
 const isSilent = (screen: Screen): screen is (typeof SILENT)[number] =>
   (SILENT as readonly Screen[]).includes(screen);
 
+/** The steps of the first satellite that only need the land. */
+const EARLY = ['hall', 'works', 'job', 'team'] as const;
+const isEarly = (lesson: string | null) => (EARLY as readonly (string | null)[]).includes(lesson);
+
 export function AgencyApp() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [stage, setStage] = useState<LandStage | null>(null);
   const [hovered, setHovered] = useState<Place | null>(null);
-  const { loaded, failed, mode, dark, held, place } = useLand();
+  const { loaded, whole, failed, mode, dark, held, place } = useLand();
   const company = useAgency((s) => s.company);
   const screen = useAgency((s) => s.screen);
   const title = useAgency((s) => s.title);
@@ -170,7 +174,7 @@ export function AgencyApp() {
   useSound(stage);
   useKeys(stage);
   useLife(stage, company, loaded);
-  useOwn(stage, company, loaded);
+  useOwn(stage, company, whole);
   useLater(stage, company, loaded);
   const own = useAgency((s) => s.own !== null);
   /** The film of the climb is over, and the flight goes on in another scene. */
@@ -236,7 +240,10 @@ export function AgencyApp() {
     if (mode === 'done') endFlight();
   }, [mode]);
 
-  const playing = loaded && stage !== null && company !== null && title === null;
+  // A new agency needs neither the workshop nor a launch for a while, and need not wait for them.
+  const waits = title === null && company !== null && !whole && !isEarly(lesson);
+  useEffect(() => useLand.setState({ waits }), [waits]);
+  const playing = loaded && stage !== null && company !== null && title === null && !waits;
   return (
     <main ref={page} className="agency relative overflow-hidden select-none">
       <canvas ref={canvas} className="block size-full touch-none" aria-label={NEW_NAME} />
@@ -298,7 +305,7 @@ export function AgencyApp() {
       {loaded && stage && <Unsaved />}
       {elsewhere && <Elsewhere />}
       {moved && <Moved />}
-      <Sewing failed={failed} />
+      <Sewing waits={waits} failed={failed} />
     </main>
   );
 }
@@ -897,7 +904,10 @@ function Next({ company, stage }: { company: Company; stage: LandStage }) {
         tip && <TipLine key={tip} about={tip} />
       )}
       {chooses ? (
-        <Options key={step.kind} company={company} options={options} />
+        <>
+          <Options key={step.kind} company={company} options={options} />
+          <WorkNow company={company} />
+        </>
       ) : (
         <GreatGoal step={step} />
       )}
@@ -913,6 +923,27 @@ function Next({ company, stage }: { company: Company; stage: LandStage }) {
       )}
       {side && <SideLine side={side} company={company} step={step} waits={waits} />}
     </section>
+  );
+}
+
+/** What goes on while the player could do something else. Time may pass before they choose. */
+function WorkNow({ company }: { company: Company }) {
+  const running = useAgency((s) => s.running);
+  const work = workNow(company);
+  if (!work) return null;
+  const words = waitWords(work, company);
+  return (
+    <div className="work-now">
+      <p>{words.text}</p>
+      <WorkBar name={words.name} until={work.until}>
+        {words.day(monthDay(work.until))}
+      </WorkBar>
+      {!running && (
+        <button type="button" onClick={() => runTime(true)}>
+          {agencyText.run}
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -1098,25 +1129,22 @@ function Ready({ stage }: { stage: LandStage }) {
   const first = useAgency((s) => s.company?.reports.length === 0);
   return (
     <section className="guide guide-corner land-sheet pops">
-      <Talk
-        title={text.launch.ready}
-        aside={
-          <>
-            {!first && (
-              <SideButton
-                onClick={() => {
-                  useAgency.setState({ after: null });
-                  useLand.setState({ flightMood: null });
-                  stage.home();
-                }}
-              >
-                {text.launch.notNow}
-              </SideButton>
-            )}
-            <MainButton onClick={() => stage.go()}>{text.launch.go}</MainButton>
-          </>
-        }
-      />
+      <Talk title={text.launch.ready}>
+        <div className="mt-3 flex gap-3">
+          {!first && (
+            <SideButton
+              onClick={() => {
+                useAgency.setState({ after: null });
+                useLand.setState({ flightMood: null });
+                stage.home();
+              }}
+            >
+              {text.launch.notNow}
+            </SideButton>
+          )}
+          <MainButton onClick={() => stage.go()}>{text.launch.go}</MainButton>
+        </div>
+      </Talk>
     </section>
   );
 }

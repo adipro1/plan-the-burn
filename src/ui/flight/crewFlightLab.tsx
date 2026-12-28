@@ -140,6 +140,7 @@ if (canvas && root) {
   const lab: Record<string, unknown> = { stage, design };
   Object.assign(window, { lab });
   await stage.load();
+  await stage.whole();
   const view = asked.get('view') ?? 'room';
   useLand.setState({ loaded: true, dark: false });
   const company = startCompany('Aurora', 'normal', 1);

@@ -35,6 +35,7 @@ import type {
   FlightReport,
   Notice,
 } from '../game/company/state.ts';
+import { optionsOf } from '../game/company/options.ts';
 import { useLand } from './landStore.ts';
 import {
   canKeep,
@@ -500,6 +501,9 @@ useAgency.subscribe(({ company, held }, { company: before }) => {
   if (!company || !before || company === before) return;
   const waiting = isWaiting(company);
   if (waiting !== isWaiting(before)) useAgency.setState({ running: waiting && !held });
+  // Time may run while there is a choice. When only one thing is left to do, it needs the player.
+  else if (!waiting && optionsOf(company).length === 0 && optionsOf(before).length > 0)
+    useAgency.setState({ running: false });
 });
 
 export { isWaiting };
@@ -678,7 +682,8 @@ export function isRunning(state: AgencyState): boolean {
     state.arrival === null &&
     !state.company.capsule?.test &&
     alertOf(state) === null &&
-    useLand.getState().mode === 'land'
+    useLand.getState().mode === 'land' &&
+    !useLand.getState().waits
   );
 }
 
