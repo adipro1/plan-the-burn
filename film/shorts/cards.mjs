@@ -9,13 +9,14 @@ import { chromium } from '@playwright/test';
 const [, , folder = 'cards', photo = ''] = process.argv;
 mkdirSync(folder, { recursive: true });
 const home = `http://localhost:${process.env.PORT ?? '5199'}`;
-const browser = await chromium.launch({
-  args: ['--enable-unsafe-swiftshader'],
-  executablePath: process.env.CHROMIUM_PATH,
-});
 
 /** Opens a page in which only the card is left. */
 async function open(address, card, width) {
+  // A new browser each time: a second film in the same one doesn't start.
+  const browser = await chromium.launch({
+    args: ['--enable-unsafe-swiftshader'],
+    executablePath: process.env.CHROMIUM_PATH,
+  });
   const page = await browser.newPage({ viewport: { width, height: 960 }, deviceScaleFactor: 2.4 });
   await page.goto(`${home}/${address}`, { timeout: 300_000 });
   await page.waitForFunction((one) => window.lab?.film || document.querySelector(one), card, {
@@ -31,8 +32,14 @@ async function open(address, card, width) {
 }
 const take = (page, card, name) =>
   page.locator(card).screenshot({ path: `${folder}/${name}.png`, omitBackground: true });
+/** For a page with a single card. */
+async function only(address, card, width, name) {
+  const page = await open(address, card, width);
+  await take(page, card, name);
+  await page.context().browser().close();
+}
 
-await take(await open('film/shorts/cards.html?card=job', '.bet', 500), '.bet', 'job');
+await only('film/shorts/cards.html?card=job', '.bet', 500, 'job');
 if (photo)
   await take(
     await open(`film/shorts/cards.html?card=paper&photo=${photo}`, '.paper', 640),
@@ -54,8 +61,10 @@ for (const [line, beats] of [
     await page.waitForTimeout(3500);
     await take(page, '.home-heard', key);
   }
+  await page.context().browser().close();
 }
-const page = await open(film + 'wait', '.home-ask', 500);
+// Without an answer in the address the film asks.
+const page = await open(film.replace('&line=', ''), '.home-ask', 500);
 await page.evaluate(() => window.lab.film.skip());
 const next = (old) => document.querySelector('.trouble-clock span')?.textContent !== old;
 await page.locator('.home-ask').waitFor({ timeout: 60_000 });
@@ -64,4 +73,4 @@ for (let i = 0; i < 6; i++) {
   await take(page, '.home-ask', `ask-${left}`);
   await page.waitForFunction(next, left, { timeout: 30_000 });
 }
-await browser.close();
+await page.context().browser().close();
