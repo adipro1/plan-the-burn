@@ -1,5 +1,5 @@
 /**
- * Makes the version for itch.io: `npm run itch`, then upload `itch/field-to-orbit-itch.zip`.
+ * Makes the version for itch.io: `npm run itch`, then upload `itch/mission-horizon-itch.zip`.
  * It has no older game in it, and the files that only the older game needs are left out. It stops
  * when something breaks a rule of itch.io: https://itch.io/docs/creators/html5
  */
@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
-const [OUT, ZIP] = ['itch/game', 'field-to-orbit-itch.zip'];
+const [OUT, ZIP] = ['itch/game', 'mission-horizon-itch.zip'];
 /** Only the older game asks for these. */
 const OLD = ['film/', 'craft.glb', 'parts.glb', 'hall.webp', 'stars.bin'];
 const RULES = { files: 1000, all: 500e6, one: 200e6, path: 240 };

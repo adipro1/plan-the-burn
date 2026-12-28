@@ -38,7 +38,7 @@ const seed = Number(asked.get('seed') ?? 1);
 const all = { ...handlers, ...astronautHandlers };
 
 function begin(): Company {
-  let company = startCompany('Field to Orbit', 'normal', seed);
+  let company = startCompany('Mission Horizon', 'normal', seed);
   company.money = 40;
   const go = (change: Change) => {
     const result = act(company, change);

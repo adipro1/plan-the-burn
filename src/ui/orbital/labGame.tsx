@@ -35,7 +35,7 @@ export async function playable(
   see: string,
   modules: readonly ModuleKey[],
 ) {
-  let company = startCompany('Field to Orbit', 'normal', 3);
+  let company = startCompany('Mission Horizon', 'normal', 3);
   const [what = '', which = '', say = ''] = see.split(':');
   company.money = 120;
   company.calendar = [];

@@ -1,4 +1,4 @@
-# Field to Orbit (proposed name; the older game is "Plan the Burn")
+# Mission Horizon (the older game is "Plan the Burn")
 
 A browser game about building a private space agency, from an empty field to Europa. Docs: [SPEC](docs/SPEC.md), [PLAY](docs/PLAY.md) (how it should feel and look), [SOUND](docs/SOUND.md), [ROADMAP](docs/ROADMAP.md), [DECISIONS](docs/DECISIONS.md).
 
@@ -16,7 +16,7 @@ Now: chapters 1, 2 ([CHAPTER2](docs/CHAPTER2.md)) and 3 ([CHAPTER3](docs/CHAPTER
 - `npm run chapter-one` plays chapter 1 of the new game automatically and prints the balance
 - `npm run chapter-two` goes on from there: launch pad, own rockets, orbit, and the station at the end of chapter 2
 - `npm run chapter-three` goes on through chapter 3: letters, training centre, rockets that land, the robot and the people on the Moon, the own station and its guests. Chapter 3 is open to everybody
-- `npm run itch` makes `itch/field-to-orbit-itch.zip`, the file for itch.io, without the older game
+- `npm run itch` makes `itch/mission-horizon-itch.zip`, the file for itch.io, without the older game
 - `npm run format` fixes formatting
 - Remaking the land files: see [README](README.md)
 

@@ -1,6 +1,6 @@
 # Spec: the space agency game
 
-Proposed name: **Field to Orbit**. The name is kept in one constant (`NEW_NAME` in `src/text/land.ts`), because it may change and a legal check is still missing.
+Name: **Mission Horizon** (Adi, 2026-12-28). It is kept in one constant (`NEW_NAME` in `src/text/land.ts`). A legal check is still missing.
 
 This is the compact version of the game design document that Adi agreed to on 2026-12-23. It replaces the older spec, "Plan the Burn", which is kept in the git history: `git show 316e0b8:docs/SPEC.md`. The order of work is in [ROADMAP.md](ROADMAP.md), technical choices are in [DECISIONS.md](DECISIONS.md).
 

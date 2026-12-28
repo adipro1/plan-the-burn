@@ -1,4 +1,4 @@
-# Field to Orbit
+# Mission Horizon
 
 A browser game about building your own space agency: start with an empty field, design spacecraft, and direct their flights. The name is a proposal.
 
