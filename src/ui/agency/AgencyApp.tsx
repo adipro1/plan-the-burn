@@ -1,3 +1,6 @@
+import { optionsOf } from '../../game/company/options.ts';
+import { optionsText } from '../../text/options.ts';
+import { Options } from './Options.tsx';
 import { freshAreas } from '../../game/company/tips.ts';
 import { tipText } from '../../text/tips.ts';
 import { TipLine, useLearned } from './Tip.tsx';
@@ -849,17 +852,28 @@ function Next({ company, stage }: { company: Company; stage: LandStage }) {
   const waits = wait && waitWords(wait, company);
   const waiting = step.kind === 'wait' || step.kind === 'free';
   const quiet = step.kind === 'wait' && step.why === 'quiet';
-  const { text: line, about } = waits && waiting && !quiet ? waits : wordsOf(step, company);
+  const options = optionsOf(company);
+  const chooses = options.length > 0;
+  const { text: line, about } = chooses
+    ? { text: optionsText.title, about: undefined }
+    : waits && waiting && !quiet
+      ? waits
+      : wordsOf(step, company);
   // A finished rocket is work for everybody as soon as the player says so.
   const idle =
     useAgency((s) => s.idle) && !quiet && !['fire', 'roll-out', 'launch'].includes(step.kind);
-  const tip = step.kind === 'sign' ? 'lead' : waits && waiting ? 'time' : null;
+  const tip = chooses || step.kind === 'sign' ? 'lead' : waits && waiting ? 'time' : null;
   const choosing = standsBeforeChoice(step, company);
   if (placing) return <Placing kind={placing} />;
   if (offer) return <NextChapter />;
   const more = wait !== null && !waiting;
   // One main thing and one line beside it. All the rest are red dots on the menu.
-  const [side] = sidesOf(company, step, { idle, skips: more && skipFor !== null, waits: more });
+  const [side] = sidesOf(company, step, {
+    idle,
+    skips: more && skipFor !== null,
+    waits: more,
+    chooses,
+  });
   return (
     <section
       className="land-sheet absolute top-[84px] left-4 w-[348px] p-4"
@@ -882,10 +896,14 @@ function Next({ company, stage }: { company: Company; stage: LandStage }) {
       ) : (
         tip && <TipLine key={tip} about={tip} />
       )}
-      <GreatGoal step={step} />
+      {chooses ? (
+        <Options key={step.kind} company={company} options={options} />
+      ) : (
+        <GreatGoal step={step} />
+      )}
       {choosing && <StandChoice />}
       <div className="mt-3 flex flex-wrap gap-3 empty:hidden">
-        {!choosing && <FollowButton step={step} />}
+        {!choosing && !chooses && <FollowButton step={step} />}
         {place !== null && <SideButton onClick={() => stage.visit(null)}>{text.back}</SideButton>}
       </div>
       {wait && waits && waiting && !quiet && (
