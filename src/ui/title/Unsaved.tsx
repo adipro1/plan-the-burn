@@ -1,12 +1,15 @@
 import {
   gameAsText,
   keepPicture,
+  moveAway,
   playSlot,
   showTitle,
   useAgency,
 } from '../../state/agencyStore.ts';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { create } from 'zustand';
 import type { LandStage } from '../../render/land/LandStage.ts';
+import { isEmbedded, openOwnWindow, showOwnWindow } from '../../state/ownWindow.ts';
 import { useLand } from '../../state/landStore.ts';
 import { savingText as text } from '../../text/screens.ts';
 import { MainButton, SideButton } from '../MainButton.tsx';
@@ -40,19 +43,78 @@ export function Elsewhere() {
   );
 }
 
-/** The browser does not keep the game, so the player can. */
+/** The game has moved to a window of its own. */
+export function Moved() {
+  return (
+    <div className="elsewhere">
+      <section role="alertdialog" aria-label={text.moved} className="land-sheet pops w-[460px] p-6">
+        <h1 className="text-2xl">{text.moved}</h1>
+        <p className="mt-1 text-muted">{text.movedText}</p>
+        <div className="mt-5 flex gap-3">
+          <MainButton onClick={showOwnWindow}>{text.show}</MainButton>
+          <SideButton onClick={() => moveAway(false)}>{text.stay}</SideButton>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+const useNote = create<{ closed: boolean }>()(() => ({ closed: false }));
+
+/**
+ * The browser does not keep the game, so the player can. The box stands where nobody speaks, and
+ * once it was closed only a small sign stays. Nothing is shown over a flight or an open screen.
+ */
 export function Unsaved() {
   const saving = useAgency((s) => s.saving);
+  const title = useAgency((s) => s.title);
+  const screen = useAgency((s) => s.screen);
+  const mode = useLand((s) => s.mode);
+  const { closed } = useNote();
+  const [blocked, setBlocked] = useState(false);
   if (saving !== 'full' && saving !== 'off') return null;
+  if (title === null ? screen !== null || mode !== 'land' : title !== 'home') return null;
+  const inside = saving === 'off' && isEmbedded();
+  // On the title nothing can be lost yet, so only what helps is said there.
+  if (title !== null && !inside) return null;
+  if (closed && title === null)
+    return (
+      <button
+        type="button"
+        className="unsaved unsaved-sign land-sheet"
+        onClick={() => useNote.setState({ closed: false })}
+      >
+        {text.sign}
+      </button>
+    );
   return (
     <section className="unsaved land-sheet pops">
-      <output className="block">{text[saving]}</output>
-      <div className="mt-3">
-        <SideButton
-          onClick={() => saveFile(useAgency.getState().company?.name ?? null, gameAsText() ?? '')}
+      {title === null && (
+        <button
+          type="button"
+          aria-label={text.close}
+          title={text.close}
+          className="round-button unsaved-close"
+          onClick={() => useNote.setState({ closed: true })}
         >
-          {savesText.file}
-        </SideButton>
+          <svg viewBox="0 0 20 20" className="size-5 stroke-current stroke-2" aria-hidden="true">
+            <path d="M5 5l10 10M15 5L5 15" />
+          </svg>
+        </button>
+      )}
+      <output className="block pr-8">
+        {blocked ? text.blocked : inside ? text.inside : text[saving]}
+        {title !== null && ` ${text.insideTitle}`}
+      </output>
+      <div className="mt-3 flex flex-col items-start gap-2">
+        {inside && <MainButton onClick={() => setBlocked(!openOwnWindow())}>{text.own}</MainButton>}
+        {title === null && (
+          <SideButton
+            onClick={() => saveFile(useAgency.getState().company?.name ?? null, gameAsText() ?? '')}
+          >
+            {savesText.file}
+          </SideButton>
+        )}
       </div>
     </section>
   );

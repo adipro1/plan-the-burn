@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { play, startCompany } from '../../src/game/company/company.ts';
 import { writeSave } from '../../src/game/company/save.ts';
 import {
+  canKeep,
+  memoryShelf,
   claim,
   copySlot,
   deleteSlot,
@@ -230,5 +232,28 @@ describe('two pages with the same game', () => {
     expect(isOurs(shelf, 1, 'first page')).toBe(false);
     expect(isOurs(shelf, 1, 'second page')).toBe(true);
     expect(isOurs(shelf, 2, 'second page')).toBe(false);
+  });
+});
+
+const refuse = (name: string) => (): never => {
+  throw new DOMException('No', name);
+};
+describe('a browser that forbids to keep anything', () => {
+  it('is noticed, and a full one is not taken for one', () => {
+    const denied = refuse('SecurityError');
+    expect(canKeep({ getItem: denied, setItem: denied, removeItem: denied })).toBe(false);
+    const full = { ...memoryShelf(), setItem: refuse('QuotaExceededError') };
+    expect(canKeep(full)).toBe(true);
+    const shelf = memoryShelf();
+    expect(canKeep(shelf)).toBe(true);
+    expect(shelf.getItem('field-to-orbit/test')).toBeNull();
+  });
+
+  it('still lets several games exist until the page is closed', () => {
+    const shelf = memoryShelf();
+    expect(importSlot(shelf, 2, game('A'))).toBe('ok');
+    expect(latestSlot(shelf)).toBe(2);
+    deleteSlot(shelf, 2);
+    expect(latestSlot(shelf)).toBeNull();
   });
 });

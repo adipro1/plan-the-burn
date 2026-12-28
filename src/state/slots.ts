@@ -50,6 +50,24 @@ export type Written = 'ok' | 'full' | 'off';
 export const keyOf = (slot: Slot, part?: 'earlier' | 'about' | 'tab' | 'station' | 'moonwalk') =>
   part ? `${KEY}/${String(slot)}/${part}` : `${KEY}/${String(slot)}`;
 
+/** A place that forgets everything with the page, for browsers that forbid any other. */
+export function memoryShelf(): Shelf {
+  const kept = new Map<string, string>();
+  return {
+    getItem: (key) => kept.get(key) ?? null,
+    setItem: (key, text) => void kept.set(key, text),
+    removeItem: (key) => void kept.delete(key),
+  };
+}
+
+/** Whether the browser lets this page keep anything. A full one does, once there is room again. */
+export function canKeep(shelf: Shelf): boolean {
+  const key = `${KEY}/test`;
+  const written = set(shelf, key, '1');
+  remove(shelf, key);
+  return written !== 'off';
+}
+
 function get(shelf: Shelf, key: string): string | null {
   try {
     return shelf.getItem(key);

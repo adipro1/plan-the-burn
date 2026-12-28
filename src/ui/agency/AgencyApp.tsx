@@ -97,7 +97,8 @@ import { enlarged } from '../land/scale.ts';
 import { WorkshopScreen } from '../workshop/WorkshopScreen.tsx';
 import { actionOf, FollowButton, useCompany, WorkBar, wordsOf } from './parts.tsx';
 import { Sewing, Title } from '../title/Title.tsx';
-import { Elsewhere, Unsaved, useLandPicture } from '../title/Unsaved.tsx';
+import { fetchGame, isOwnWindow, listenToOwnWindow } from '../../state/ownWindow.ts';
+import { Elsewhere, Moved, Unsaved, useLandPicture } from '../title/Unsaved.tsx';
 
 const RocketWorkshop = lazy(() => import('../rocket/RocketWorkshop.tsx'));
 const ChapterOpening = lazy(() =>
@@ -127,9 +128,12 @@ export function AgencyApp() {
   const screen = useAgency((s) => s.screen);
   const title = useAgency((s) => s.title);
   const elsewhere = useAgency((s) => s.saving === 'elsewhere');
+  const moved = useAgency((s) => s.saving === 'moved');
   useEffect(() => {
     if (!canvas.current) return undefined;
     loadAgency();
+    const stopListening = listenToOwnWindow();
+    if (isOwnWindow()) void fetchGame();
     const stopKeeping = keepPreferences();
     const made = new LandStage(canvas.current);
     made.onHover = setHovered;
@@ -142,6 +146,7 @@ export function AgencyApp() {
     const stopClock = runClock();
     return () => {
       stopClock();
+      stopListening();
       stopKeeping();
       made.dispose();
     };
@@ -278,8 +283,9 @@ export function AgencyApp() {
         </div>
       )}
       {playing && <Advert />}
-      {playing && <Unsaved />}
+      {loaded && stage && <Unsaved />}
       {elsewhere && <Elsewhere />}
+      {moved && <Moved />}
       <Sewing failed={failed} />
     </main>
   );

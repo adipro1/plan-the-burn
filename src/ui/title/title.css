@@ -329,14 +329,32 @@
 .unsaved {
   display: block;
   position: absolute;
-  bottom: 108px;
-  left: 16px;
-  z-index: 2;
+  top: 84px;
+  right: 16px;
+  z-index: 5;
   width: 300px;
   padding: 14px 16px;
 }
-.agency:has(.unsaved) .bubble {
-  display: none;
+.unsaved-close {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+}
+/* What stays of it. It opens the box again. */
+.unsaved-sign {
+  width: auto;
+  padding: 6px 14px;
+  color: var(--color-foil);
+  font-weight: 600;
+}
+.unsaved-sign:hover {
+  text-decoration: underline;
+}
+.agency:has(.unsaved-sign) .skip-kept {
+  top: 130px;
+}
+.agency:has(section.unsaved) .skip-kept {
+  right: 332px;
 }
 .elsewhere {
   position: absolute;

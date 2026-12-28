@@ -36,10 +36,12 @@ import type {
 } from '../game/company/state.ts';
 import { useLand } from './landStore.ts';
 import {
+  canKeep,
   claim,
   isOurs,
   keyOf,
   latestSlot,
+  memoryShelf,
   readSlot,
   type Slot,
   SLOTS,
@@ -132,8 +134,11 @@ interface AgencyState {
   slot: Slot | null;
   /** Goes up whenever another game comes onto the land. */
   game: number;
-  /** Whether saving works. `elsewhere`: the same game was opened in another tab. */
-  saving: Written | 'elsewhere';
+  /**
+   * Whether saving works. `elsewhere`: the same game was opened in another tab. `moved`: it goes on
+   * in a window of its own, where it can be saved.
+   */
+  saving: Written | 'elsewhere' | 'moved';
   /** The last notice that the player has seen. */
   seen: number;
   speed: Speed;
@@ -176,12 +181,25 @@ interface AgencyState {
   arrival: Company | null;
 }
 
+/** Where the browser keeps games, or null if it forbids that. Some throw as soon as it is mentioned. */
+const cupboard = (() => {
+  try {
+    return canKeep(localStorage) ? localStorage : null;
+  } catch {
+    return null;
+  }
+})();
+/** Without a cupboard the games are there until the page is closed, so everything else still works. */
+export const shelf = cupboard ?? memoryShelf();
+/** How writing really went: what only this page remembers is not saved. */
+const honest = (written: Written): Written => (cupboard ? written : 'off');
+
 export const useAgency = create<AgencyState>()(() => ({
   company: null,
   title: 'home',
   slot: null,
   game: 0,
-  saving: 'ok',
+  saving: honest('ok'),
   seen: 0,
   speed: 2,
   running: false,
@@ -224,18 +242,6 @@ const session = {
     }
   },
 };
-/** Some browsers throw as soon as storage is mentioned. The slots deal with one that does. */
-const refuse = (): never => {
-  throw new Error('No storage.');
-};
-export const shelf = (() => {
-  try {
-    return localStorage;
-  } catch {
-    return { getItem: refuse, setItem: refuse, removeItem: refuse };
-  }
-})();
-
 /** Whoever loads the page again in the middle of a game goes on with it. Everybody else gets the title. */
 export function loadAgency(): void {
   takeOverOldGame(shelf);
@@ -329,7 +335,7 @@ let playing: { readonly slot: Slot; readonly claimed: boolean } | null = null;
 function begin(slot: Slot): void {
   const claimed = claim(shelf, slot, TAB);
   playing = { slot, claimed: claimed === 'ok' };
-  useAgency.setState({ saving: claimed });
+  useAgency.setState({ saving: honest(claimed) });
   session.write(slot);
   touch(slot);
 }
@@ -350,8 +356,8 @@ export function save(): void {
   const { company, seen, saving } = useAgency.getState();
   saved = performance.now();
   unsaved = false;
-  if (!company || !playing || !mayWrite()) return;
-  const written = writeSlot(shelf, playing.slot, writeSave({ company, seen }), company.day);
+  if (!company || !playing || saving === 'moved' || !mayWrite()) return;
+  const written = honest(writeSlot(shelf, playing.slot, writeSave({ company, seen }), company.day));
   if (written !== saving) useAgency.setState({ saving: written });
   if (saved - touched > TOUCH_REST) touch(playing.slot);
 }
@@ -373,6 +379,18 @@ function flush(): void {
   if (unsaved) save();
 }
 window.addEventListener('pagehide', flush);
+// Whoever closes the page would lose everything, so the browser asks first.
+window.addEventListener('beforeunload', (event) => {
+  const { company, title, saving } = useAgency.getState();
+  const lost = saving === 'off' || saving === 'full';
+  if (lost && company && title === null && company.buildings.length > 0) event.preventDefault();
+});
+
+/** The game goes on in a window of its own. This page stands still, or goes on after all. */
+export function moveAway(moved: boolean): void {
+  if (moved) endSkip(false);
+  useAgency.setState(moved ? { saving: 'moved', running: false } : { saving: honest('ok') });
+}
 
 /** A small picture of the land, for the list of saved games. */
 export function keepPicture(picture: string): void {
@@ -631,6 +649,7 @@ export function isRunning(state: AgencyState): boolean {
     state.company !== null &&
     state.title === null &&
     state.saving !== 'elsewhere' &&
+    state.saving !== 'moved' &&
     (lessonOf(state.company) ? isWaiting(state.company) : state.running) &&
     !state.company.rescue &&
     state.screen === null &&

@@ -213,8 +213,8 @@ describe('the evening before a launch', () => {
   });
 });
 
+const site = (days: number, more: Partial<Company> = {}) => waiting(days, { money: 40, ...more });
 describe('behind another tab', () => {
-  const site = (days: number, more: Partial<Company> = {}) => waiting(days, { money: 40, ...more });
   const month = { id: 1001, day: 30, type: 'month', about: 0 };
 
   it('time goes on at the same speed, even if the browser wakes the page once a minute', () => {

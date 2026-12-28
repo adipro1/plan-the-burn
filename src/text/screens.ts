@@ -50,7 +50,18 @@ export const savingText = {
   here: 'Play here',
   toTitle: 'Main menu',
   full: 'Your browser is full, so the game cannot be saved. Keep it as a file.',
-  off: 'Your browser does not allow saving. Keep the game as a file.',
+  off: 'Your browser does not allow this page to save. Allow cookies for it, or keep the game as a file.',
+  /** Inside the page of somebody else, such as itch.io. */
+  inside: 'Your browser does not let the game save inside this page. In its own window it can.',
+  insideTitle: 'Saved games are there, too.',
+  sign: 'Not saved',
+  close: 'Close',
+  own: 'Play in its own window',
+  blocked: 'Your browser has blocked the window. Allow it, or keep the game as a file.',
+  moved: 'The game goes on in its own window',
+  movedText: 'It is saved there, so you can close this page.',
+  show: 'Show the window',
+  stay: 'Play here without saving',
 } as const;
 
 export const settingsText = {
