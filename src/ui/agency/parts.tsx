@@ -1,3 +1,6 @@
+import type { Tip as TipKey } from '../../game/company/tips.ts';
+import { tipText } from '../../text/tips.ts';
+import { Tip } from './Tip.tsx';
 import type { ReactNode } from 'react';
 import { type Area, areasOf } from '../../game/company/guide.ts';
 import type { Step } from '../../game/company/guide.ts';
@@ -194,6 +197,7 @@ export function Sheet({
           </svg>
         </button>
       </header>
+      {icon && icon in tipText.tips && <Tip about={icon as TipKey} />}
       <Scrolls className="flex-auto px-5">
         <div className="pb-5">{children}</div>
       </Scrolls>

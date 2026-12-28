@@ -1,3 +1,4 @@
+import { Tip } from '../agency/Tip.tsx';
 import { CREW_JOBS } from '../../data/company/capsules.ts';
 import {
   Suspense,
@@ -533,6 +534,7 @@ function Table({
         )}
       </section>
       <Corner />
+      <Tip about="rocket" floats />
       {orbit ? (
         <Orbit
           plan={plan}

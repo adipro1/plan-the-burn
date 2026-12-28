@@ -1,3 +1,4 @@
+import { Tip } from '../agency/Tip.tsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import { BODIES } from '../../data/company/bodies.ts';
@@ -240,6 +241,7 @@ export function Build({ stage, contract }: { stage: LandStage; contract: Contrac
         )}
       </Label>
       <Corner />
+      <Tip about="workshop" floats />
       <Makers stage={stage} draft={draft} />
       {chosen !== null && (
         <PartPanel

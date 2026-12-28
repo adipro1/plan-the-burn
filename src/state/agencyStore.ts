@@ -1,3 +1,4 @@
+import { isNew, learn, type Tip } from '../game/company/tips.ts';
 import { create } from 'zustand';
 import { BUILDINGS } from '../data/company/buildings.ts';
 import { flyNext, nextFlight, play, startCompany } from '../game/company/company.ts';
@@ -447,6 +448,16 @@ export function doIt(change: Change): boolean {
   patience = PATIENCE;
   save();
   return true;
+}
+
+/** Notes that something has been explained. It is no action of the player, so nothing else changes. */
+export function learnTip(tip: Tip): void {
+  const { company } = useAgency.getState();
+  if (!company || !isNew(company, tip)) return;
+  const result = act(company, learn(tip));
+  if (!result.ok) return;
+  useAgency.setState({ company: result.company });
+  save();
 }
 
 /** Several actions that only make sense together. */

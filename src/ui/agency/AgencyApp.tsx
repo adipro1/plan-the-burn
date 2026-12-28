@@ -1,3 +1,6 @@
+import { freshAreas } from '../../game/company/tips.ts';
+import { tipText } from '../../text/tips.ts';
+import { TipLine, useLearned } from './Tip.tsx';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { HEADLAND } from '../../data/company/buildings.ts';
 import { HOME } from '../../data/land.ts';
@@ -119,6 +122,11 @@ const CabinPicture = lazy(() =>
 
 const NOBODY: readonly string[] = [];
 
+/** These explain themselves, so having been there is enough. */
+const SILENT = ['astronauts', 'station', 'extras', 'wall'] as const;
+const isSilent = (screen: Screen): screen is (typeof SILENT)[number] =>
+  (SILENT as readonly Screen[]).includes(screen);
+
 export function AgencyApp() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [stage, setStage] = useState<LandStage | null>(null);
@@ -153,6 +161,7 @@ export function AgencyApp() {
   }, []);
   const above = useAgency((s) => s.screen === 'station');
   const party = useParty();
+  useLearned(screen !== null && isSilent(screen) ? screen : null);
   const page = useRef<HTMLElement>(null);
   useEffect(() => (page.current ? answerClicks(page.current) : undefined), []);
   useSound(stage);
@@ -763,6 +772,7 @@ function Dock({ company }: { company: Company }) {
   // What lies within another screen lights up the button that leads there.
   const shown = screen !== null && screen in WITHIN ? WITHIN[screen as Within] : screen;
   const calls = useMemo(() => callsOf(company), [company]);
+  const fresh = freshAreas(company);
   if (areas.length === 0) return null;
   return (
     <nav
@@ -775,6 +785,7 @@ function Dock({ company }: { company: Company }) {
           key={key}
           type="button"
           aria-pressed={shown === key}
+          title={shown !== key && fresh.includes(key) ? tipText.fresh : undefined}
           data-calls={calls.has(key) && shown !== key ? '' : undefined}
           // From one building the way leads back to all of them.
           onClick={() => open(screen === key && plot === null ? null : key)}
@@ -782,6 +793,11 @@ function Dock({ company }: { company: Company }) {
         >
           <Icon name={key} />
           {screens[key]}
+          {shown !== key && !calls.has(key) && fresh.includes(key) && (
+            <span className="dock-new" aria-hidden="true">
+              {tipText.fresh}
+            </span>
+          )}
         </button>
       ))}
     </nav>
@@ -839,6 +855,7 @@ function Next({ company, stage }: { company: Company; stage: LandStage }) {
   // A finished rocket is work for everybody as soon as the player says so.
   const idle =
     useAgency((s) => s.idle) && !quiet && !['fire', 'roll-out', 'launch'].includes(step.kind);
+  const tip = step.kind === 'sign' ? 'lead' : waits && waiting ? 'time' : null;
   const choosing = standsBeforeChoice(step, company);
   if (placing) return <Placing kind={placing} />;
   if (offer) return <NextChapter />;
@@ -862,8 +879,10 @@ function Next({ company, stage }: { company: Company; stage: LandStage }) {
       </div>
       {speech && !quiet ? (
         <p className="mt-2 font-semibold">“{speech.words}”</p>
+      ) : about ? (
+        <p className="mt-2 text-muted">{about}</p>
       ) : (
-        about && <p className="mt-2 text-muted">{about}</p>
+        tip && <TipLine key={tip} about={tip} />
       )}
       <GreatGoal step={step} />
       {choosing && <StandChoice />}

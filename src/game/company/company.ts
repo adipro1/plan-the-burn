@@ -69,6 +69,7 @@ export function startCompany(name: string, difficulty: Difficulty, seed: number)
     rescue: false,
     calendar: [],
     notices: [],
+    tips: [],
   };
   startMonths(company);
   startContracts(company);

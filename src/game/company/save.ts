@@ -46,6 +46,7 @@ export function readSave(text: string | null): Save | null {
     if (company.crew !== undefined && !isCrew(company.crew)) delete company.crew;
     if (company.aunt !== undefined && !(isNumber(company.aunt) && company.aunt >= 0))
       delete company.aunt;
+    if (company.tips !== undefined && !isWords(company.tips)) delete company.tips;
     if (company.skips !== undefined && !(isNumber(company.skips) && company.skips >= 0))
       delete company.skips;
     if (company.chapter !== undefined && ![1, 2, 3, 4, 5].includes(company.chapter))
@@ -71,6 +72,9 @@ export function readSave(text: string | null): Save | null {
     return null;
   }
 }
+
+const isWords = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every((one) => typeof one === 'string');
 
 /** Work that was begun when an idea took longer keeps its share of the whole. */
 function asToday(project: ResearchProject): ResearchProject {

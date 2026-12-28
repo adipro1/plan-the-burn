@@ -1,3 +1,4 @@
+import { Tip } from '../agency/Tip.tsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { needsOf } from '../../game/company/design.ts';
 import { act } from '../../game/company/engine.ts';
@@ -158,6 +159,7 @@ export function Bench({ stage, craft }: { stage: LandStage; craft: Craft }) {
         )}
       </Label>
       <Corner />
+      <Tip about="bench" floats />
       <div className="ws-bottom">
         <Says
           mood={

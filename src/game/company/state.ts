@@ -354,6 +354,8 @@ export interface Company {
   aunt?: number;
   /** Goals of the agency that have been reached, in order. */
   goals?: string[];
+  /** What Toni has explained already. Missing in older saves. Read it with `tipsOf`. */
+  tips?: string[];
   /** Unfinished satellites by the number of their contract. Older saves have none. */
   drafts?: Record<string, Draft>;
   /** Missing in saves from before the crew had opinions. Read it with `crewOf`. */
