@@ -1,3 +1,8 @@
+import { astronautHandlers } from '../../src/game/company/astronauts/train.ts';
+import { orbitalHandlers } from '../../src/game/company/orbital/station.ts';
+import { touristHandlers } from '../../src/game/company/orbital/tourists.ts';
+import { rocketHandlers } from '../../src/game/company/rocket/agency.ts';
+import { taxHandlers } from '../../src/game/company/tax.ts';
 import { expect, it } from 'vitest';
 import { handlers, play, startCompany } from '../../src/game/company/company.ts';
 import {
@@ -7,6 +12,7 @@ import {
   progress,
   sign,
 } from '../../src/game/company/contracts.ts';
+import { crewHandlers } from '../../src/game/company/crew.ts';
 import { findMission } from '../../src/data/company/missions.ts';
 import { saveDesign } from '../../src/game/company/design.ts';
 import { flightHandlers, launch } from '../../src/game/company/flight.ts';
@@ -43,7 +49,7 @@ function pass(company: Company, until: number): Company {
 }
 /** An agency whose first satellite is finished and waits for the launch. */
 function withCraft(seed = 5): Company {
-  let now = must(startCompany('Echo', 'normal', seed), placeBuilding('hall', 0));
+  let now = must(startCompany('Echo', 'normal', seed), placeBuilding('hall', 1));
   now = must(now, setTeamSize('engineering', 2));
   now = must(now, setTeamSize('assembly', 2));
   now = must(now, sign(openOffers(now)[0]!.id));
@@ -56,7 +62,7 @@ function withCraft(seed = 5): Company {
 
 it('starts with empty land, one job, applicants and a full calendar', () => {
   const company = startCompany('  Echo ', 'hard', 12.7);
-  expect(company).toMatchObject({ name: 'Echo', day: 0, buildings: [], plots: 4, money: 9 });
+  expect(company).toMatchObject({ name: 'Echo', day: 0, buildings: [], plots: 2, money: 7 });
   expect(openOffers(company).map((offer) => offer.mission)).toEqual([mission]);
   expect(company.applicants).toHaveLength(8);
   expect(JSON.parse(JSON.stringify(company))).toEqual(company);
@@ -75,6 +81,12 @@ it('has one handler for every kind of event, and no two with the same name', () 
     shopHandlers,
     workshopHandlers,
     flightHandlers,
+    crewHandlers,
+    taxHandlers,
+    rocketHandlers,
+    astronautHandlers,
+    orbitalHandlers,
+    touristHandlers,
   ];
   const names = lists.flatMap((list) => Object.keys(list));
   expect(new Set(names).size).toBe(names.length);

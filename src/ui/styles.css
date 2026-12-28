@@ -1,4 +1,17 @@
 @import 'tailwindcss';
+@import './workshop/workshop.css';
+@import './base.css';
+@import './crew/crew.css';
+@import './flight/flight.css';
+@import './title/title.css';
+@import './agency/screens.css';
+@import './agency/growth.css';
+@import './agency/Journey.css';
+@import './workshop/wishes.css';
+@import './workshop/play.css';
+@import './crew/extras.css';
+@import './flight/photo.css';
+@import './land/scale.css';
 
 /* Small laptop windows. */
 @custom-variant short (@media (max-height: 720px));
@@ -31,6 +44,12 @@
   --color-plan: #ff8a3d;
   /* Only for danger and failure. */
   --color-danger: #f0605a;
+  --color-panel: #0f1c30;
+  --color-raised: #1a2c47;
+  --color-line: #294263;
+  --color-foil: #ffb71b;
+  --color-sky: #5cc0ff;
+  --color-go: #43d692;
   --font-sans: 'Field Sans', system-ui, sans-serif;
   /* Field Mono has no Greek letters, so Δ comes from Field Sans. */
   --font-mono: 'Field Mono', 'Field Sans', ui-monospace, monospace;
@@ -427,14 +446,14 @@
 .land-dark {
   position: absolute;
   inset: 0;
-  background: #000;
+  background: #000 center / cover;
   pointer-events: none;
   transition: opacity 0.42s ease-in-out;
 }
 /* The name of a place floats over its roof, with a line down to it. */
 .land-tag {
   position: absolute;
-  bottom: 22px;
+  bottom: var(--stalk, 22px);
   left: 0;
   translate: -50% 0;
   min-height: 32px;
@@ -451,7 +470,7 @@
   top: 100%;
   left: 50%;
   width: 1px;
-  height: 22px;
+  height: var(--stalk, 22px);
   background: rgb(232 230 225 / 0.7);
 }
 .land-tag:hover,
@@ -469,4 +488,530 @@
   accent-color: var(--color-text);
   height: 24px;
   cursor: pointer;
+}
+
+/* The agency: the bar on top, the screens on the right, cards on the left. */
+.land-sheet {
+  background: rgb(14 15 18 / 0.98);
+}
+.land-tab {
+  min-height: 44px;
+  padding: 0 12px;
+  color: var(--color-muted);
+}
+.land-tab:hover,
+.land-tab-on {
+  color: var(--color-text);
+}
+.land-tab-on {
+  box-shadow: inset 0 -2px var(--color-text);
+}
+.land-field {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid rgb(143 146 151 / 0.5);
+  border-radius: 2px;
+  background: var(--color-ground);
+  color: var(--color-text);
+}
+.tick {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--color-text);
+}
+/*
+ * The agency has a look of its own, see docs/PLAY.md: night-blue instruments that float over a
+ * sunny land, and gold foil for the one thing to do next.
+ */
+@font-face {
+  font-family: 'Archivo';
+  src: url('./fonts/archivo.woff2') format('woff2');
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-display: swap;
+}
+.agency {
+  --night: #0f1c30;
+  --night-2: #1a2c47;
+  --night-3: #294263;
+  --white: #f4f7fb;
+  --mist: #a3b5cc;
+  --foil: #ffb71b;
+  --foil-dark: #b56a00;
+  --sky: #5cc0ff;
+  --go: #43d692;
+  --alarm: #ff6251;
+  --font-mono: var(--font-sans);
+  --font-sans: 'Archivo', system-ui, sans-serif;
+  --color-ground: var(--night);
+  --color-text: var(--white);
+  --color-muted: var(--mist);
+  --color-plan: var(--foil);
+  --color-danger: var(--alarm);
+  /* The way things move: quick to start, soft to stop. */
+  --land: cubic-bezier(0.2, 0.9, 0.25, 1);
+  --bounce: cubic-bezier(0.3, 1.6, 0.5, 1);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+.agency h1,
+.agency .title {
+  font-stretch: 115%;
+  font-weight: 750;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+.agency h2,
+.agency h3,
+.agency .font-medium {
+  font-stretch: 108%;
+  font-weight: 650;
+}
+.agency :focus-visible {
+  outline: 3px solid var(--sky);
+  outline-offset: 2px;
+}
+.agency .land-sheet,
+.agency .land-panel {
+  background: var(--night);
+  border-radius: 14px;
+  box-shadow:
+    inset 0 1px rgb(255 255 255 / 0.09),
+    0 10px 30px rgb(5 14 30 / 0.35);
+}
+
+/* The main button is a piece of gold foil with a thick edge. It goes down when it is pressed. */
+.agency .action-tag {
+  min-height: 48px;
+  padding: 0 22px;
+  color: #241500;
+  font-stretch: 108%;
+  font-weight: 750;
+  white-space: nowrap;
+  background: var(--foil);
+  border-radius: 10px;
+  box-shadow:
+    inset 0 1px rgb(255 255 255 / 0.55),
+    0 4px 0 var(--foil-dark);
+  transition:
+    translate 0.08s,
+    box-shadow 0.08s,
+    background-color 0.12s;
+}
+.agency .action-tag:hover:not(:disabled) {
+  background: #ffc94d;
+  translate: 0 -1px;
+  box-shadow:
+    inset 0 1px rgb(255 255 255 / 0.55),
+    0 5px 0 var(--foil-dark);
+}
+.agency .action-tag:active:not(:disabled) {
+  translate: 0 4px;
+  box-shadow: inset 0 2px rgb(0 0 0 / 0.15);
+}
+.agency .action-tag:disabled {
+  color: var(--mist);
+  background: var(--night-3);
+  box-shadow: none;
+}
+.agency .side-button {
+  border: 0;
+  border-radius: 8px;
+  color: var(--white);
+  font-weight: 600;
+  background: var(--night-3);
+  box-shadow: 0 3px 0 rgb(0 0 0 / 0.35);
+  transition:
+    translate 0.08s,
+    box-shadow 0.08s,
+    background-color 0.12s;
+}
+.agency .side-button:hover:not(:disabled) {
+  background: #365580;
+}
+.agency .side-button:active:not(:disabled) {
+  translate: 0 3px;
+  box-shadow: none;
+}
+.agency .side-button:disabled {
+  color: var(--mist);
+  background: var(--night-2);
+  box-shadow: none;
+}
+.agency .round-button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  color: var(--mist);
+}
+.agency .round-button:hover {
+  color: var(--white);
+  background: var(--night-3);
+}
+.agency .round-button[aria-pressed='true'] {
+  color: var(--foil);
+}
+.agency .land-field {
+  border: 0;
+  border-radius: 8px;
+  background: var(--night-2);
+  box-shadow: inset 0 0 0 1.5px var(--night-3);
+  font-weight: 600;
+}
+.agency .tick {
+  appearance: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: var(--night-2);
+  box-shadow: inset 0 0 0 2px var(--night-3);
+  cursor: pointer;
+  transition: background-color 0.12s;
+}
+.agency label:hover .tick {
+  box-shadow: inset 0 0 0 2px var(--sky);
+}
+.agency .tick:checked {
+  background: var(--sky);
+  box-shadow: none;
+}
+.agency .tick::before {
+  content: '';
+  width: 7px;
+  height: 12px;
+  margin-top: -3px;
+  border: solid var(--night);
+  border-width: 0 3px 3px 0;
+  rotate: 42deg;
+  scale: 0;
+  transition: scale 0.18s var(--bounce);
+}
+.agency .tick:checked::before {
+  scale: 1;
+}
+.agency .land-slider,
+.agency .choice {
+  accent-color: var(--foil);
+}
+.agency .land-caption {
+  color: #fff;
+  font-weight: 600;
+}
+.agency .land-caption:not(:empty) {
+  padding: 8px 18px;
+  border-radius: 10px;
+  background: rgb(9 18 33 / 0.8);
+  text-shadow: none;
+}
+
+/* Things that lie on a panel. */
+.agency .card {
+  border-radius: 10px;
+  padding: 14px;
+  background: var(--night-2);
+}
+.agency .onward {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+  font-weight: 700;
+  text-align: left;
+}
+.agency .onward svg:last-child {
+  margin-left: auto;
+}
+.agency .onward:hover {
+  background: var(--night-3);
+}
+.agency .well {
+  border-radius: 10px;
+  padding: 10px 14px;
+  background: rgb(5 12 24 / 0.45);
+}
+
+/* Money, the calendar and the areas of the agency. */
+.hud {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 56px;
+  padding: 0 8px;
+}
+.dock {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  translate: -50% 0;
+  display: flex;
+  gap: 4px;
+  padding: 6px;
+  transition: left 0.28s var(--land);
+}
+/* An open screen covers the right side, so the dock keeps to the middle of what is left. */
+.dock[data-beside] {
+  left: calc((100% - 456px) / 2);
+}
+/* A wide screen leaves too little room beside it, so it ends above the dock. */
+.dock[data-beside='wide'] {
+  left: 50%;
+}
+.sheet-wide.sheet-wide {
+  max-height: calc(100dvh / var(--big) - 84px - 110px);
+}
+.dock-button {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  min-width: 84px;
+  padding: 7px 8px 6px;
+  border-radius: 10px;
+  color: var(--mist);
+  font-size: 13px;
+  font-weight: 600;
+  transition:
+    color 0.12s,
+    background-color 0.12s;
+}
+/* All ten areas fit beside an open screen on a small laptop. */
+@media (max-width: 1400px) {
+  .dock[data-beside] .dock-button {
+    min-width: 62px;
+    padding-inline: 4px;
+  }
+}
+.dock-button svg {
+  width: 32px;
+  height: 32px;
+  transition: translate 0.2s var(--bounce);
+}
+.dock-button:hover {
+  color: var(--white);
+  background: var(--night-2);
+}
+.dock-button:hover svg {
+  translate: 0 -3px;
+}
+.dock-button[aria-pressed='true'] {
+  color: var(--white);
+  background: var(--night-3);
+}
+.dock-button[aria-pressed='true'] svg {
+  color: var(--foil);
+}
+/* A piece of thread under the open one. */
+.dock-button[aria-pressed='true']::before {
+  content: '';
+  position: absolute;
+  right: 24px;
+  bottom: 2px;
+  left: 24px;
+  border-bottom: 2px dashed var(--foil);
+}
+/* Something waits for the player in there. */
+.dock-button[data-calls]::after {
+  content: '';
+  position: absolute;
+  top: 7px;
+  right: 20px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--alarm);
+  box-shadow: 0 0 0 3px var(--night);
+}
+/* It has just come up, and nobody has looked at it yet. */
+.dock-new {
+  position: absolute;
+  top: 1px;
+  right: 6px;
+  padding: 1px 6px;
+  border-radius: 7px;
+  color: var(--night);
+  background: var(--foil);
+  font-size: 11px;
+  font-weight: 700;
+}
+.dock-new::before {
+  content: attr(data-word);
+}
+.drawer {
+  animation: drawer 0.28s var(--land);
+}
+@keyframes drawer {
+  from {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+}
+.pops {
+  animation: pops 0.32s var(--bounce);
+}
+@keyframes pops {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.96);
+  }
+}
+
+/* Names over buildings. */
+.agency .land-tag {
+  min-height: 34px;
+  padding: 0 14px;
+  border-radius: 8px;
+  color: var(--white);
+  font-size: 14px;
+  font-weight: 650;
+  background: var(--night);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s;
+}
+.agency .land-tag::after {
+  background: var(--night);
+}
+.agency .land-tag:focus-visible,
+.agency .land-tag-on,
+.agency .land-tag-stays {
+  opacity: 1;
+}
+/* It is always there, so a click on it counts. One that only follows the mouse must not. */
+.agency .land-tag-stays {
+  pointer-events: auto;
+}
+.agency .land-tag-act {
+  opacity: 1;
+  pointer-events: auto;
+  color: #241500;
+  background: var(--foil);
+  animation: call 1.4s ease-in-out infinite;
+}
+.agency .land-tag-act:hover {
+  background: #ffc94d;
+}
+@keyframes call {
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+/* Somebody of the crew talks to the player. */
+.guide {
+  position: absolute;
+  left: 50%;
+  bottom: 20px;
+  translate: -50% 0;
+  width: min(660px, calc(100vw / var(--big) - 32px));
+}
+.guide-high {
+  bottom: 108px;
+}
+/* On the pad the rocket stands in the middle, so the question keeps to the corner. */
+.agency .guide-corner {
+  left: 16px;
+  bottom: 16px;
+  width: 500px;
+  translate: none;
+}
+.guide-steps {
+  display: flex;
+  gap: 6px;
+  padding: 14px 20px 0;
+  color: var(--mist);
+  font-size: 13px;
+  font-weight: 600;
+}
+.guide-steps li {
+  flex: 1;
+  padding-top: 7px;
+  border-top: 4px solid var(--night-3);
+}
+.guide-steps li[data-done] {
+  border-color: var(--go);
+}
+.guide-steps li[aria-current] {
+  color: var(--white);
+  border-color: var(--foil);
+}
+.speaker {
+  flex: none;
+  align-self: flex-end;
+  width: 118px;
+  margin: 12px 0 0 -4px;
+  overflow: hidden;
+  border-radius: 12px 12px 0 0;
+}
+.speaker svg {
+  display: block;
+}
+.work-bar {
+  height: 12px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--night-3);
+}
+.work-bar {
+  position: relative;
+}
+/* The days that a delay has added. */
+.work-bar > i {
+  position: absolute;
+  inset: 0 0 0 auto;
+  background: repeating-linear-gradient(-45deg, #6d87a8 0 4px, transparent 4px 8px);
+}
+.work-day {
+  color: var(--mist);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.work-bar > div {
+  position: relative;
+  height: 100%;
+  border-radius: 6px;
+  background: var(--sky);
+  transition: width 0.2s linear;
+}
+
+.agency summary {
+  display: inline-block;
+  cursor: pointer;
+  color: var(--sky);
+  font-weight: 600;
+  list-style: none;
+}
+.agency summary:hover {
+  color: var(--white);
+}
+.agency summary::-webkit-details-marker {
+  display: none;
+}
+.agency ::-webkit-scrollbar {
+  width: 10px;
+}
+.agency ::-webkit-scrollbar-thumb {
+  border: 3px solid var(--night);
+  border-radius: 5px;
+  background: var(--night-3);
+}
+@media (prefers-reduced-motion: reduce) {
+  .agency *,
+  .agency *::before,
+  .agency *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

@@ -1,6 +1,11 @@
+import { jobClients, jobMissions, newBetClients, newBets, newRefusals } from './jobs.ts';
+import { betClients, betMissions, crewRefusals } from './crew.ts';
+
 /** Texts for the land, the money and the contracts of the agency. */
 export const companyTextA = {
   refusals: {
+    ...crewRefusals,
+    ...newRefusals,
     'chapter-not-open': 'This belongs to a later chapter.',
     'plot-not-yours': 'This land is not yours yet.',
     'plot-taken': 'There is already a building here.',
@@ -9,6 +14,9 @@ export const companyTextA = {
     'builders-at-work': 'Builders are already working here.',
     'highest-level': 'This building cannot get any bigger.',
     'no-more-land': 'All the land around you is already yours.',
+    'neighbour-waits': 'The neighbour does not want to sell yet.',
+    'more-wins': 'The builders want to see more good flights first.',
+    'no-skips': 'No skips left. Every flight brings one back.',
     'office-in-use': 'Your people would have nowhere to work.',
     'hall-in-use': 'A spacecraft still needs this hall.',
     'lab-in-use': 'A research project still needs this lab.',
@@ -17,7 +25,7 @@ export const companyTextA = {
     'control-in-use': 'A flight is still being directed from here.',
     'offer-gone': 'This offer is no longer open.',
     'technology-missing': 'You need to finish some research before you can take this job.',
-    'too-many-contracts': 'You already have three jobs. Finish one first.',
+    'too-many-contracts': 'Three jobs at a time are the most. Finish one first.',
     'rescue-not-possible': 'This way out is no longer possible.',
   },
   notices: {
@@ -31,7 +39,7 @@ export const companyTextA = {
   buildings: {
     office: { name: 'Office', text: 'Room for your people.' },
     hall: { name: 'Assembly hall', text: 'Its size limits how heavy a spacecraft can be.' },
-    lab: { name: 'Research lab', text: 'Each level lets one more project run.' },
+    lab: { name: 'Research lab', text: 'Better parts, and with them better jobs.' },
     tests: { name: 'Test centre', text: 'Finds hidden faults before the launch does.' },
     warehouse: { name: 'Warehouse', text: 'Keeps spare parts for later.' },
     control: { name: 'Mission control', text: 'Lets you fly several missions at the same time.' },
@@ -39,6 +47,9 @@ export const companyTextA = {
     pad: { name: 'Launch pad', text: 'For launches with your own rocket.' },
   },
   missions: {
+    ...betMissions,
+    ...newBets,
+    ...jobMissions,
     'university-radio': {
       name: 'University radio',
       text: 'Students want to hear their own satellite call from space.',
@@ -57,7 +68,7 @@ export const companyTextA = {
     },
     'earth-photos': {
       name: 'The whole Earth',
-      text: 'Three working satellites that photograph Earth. Each one brings part of the pay.',
+      text: 'Three satellites for three places: the day side, the poles and the night side.',
     },
     'rescue-job': {
       name: 'Rush job',
@@ -67,15 +78,26 @@ export const companyTextA = {
   /** Small contracts are named after their building blocks, as in `small-photo-high`. */
   smallJobs: {
     message: { name: 'Radio relay', text: 'Pass on short radio messages.' },
+    experiment: {
+      name: 'Experiment flight',
+      text: 'Give an experiment a place on board. It needs a lot of power, day and night.',
+    },
+    load: {
+      name: 'Heavy load',
+      text: 'Carry 112 kg of equipment into orbit. That leaves little weight for the rest.',
+    },
     photo: { name: 'Photo job', text: 'Take pictures of the ground.' },
     signal: { name: 'Listening job', text: 'Collect signals from devices on the ground.' },
   },
   smallOrbits: {
-    low: 'Low orbit',
-    middle: 'Middle orbit',
-    high: 'High orbit, needs an engine',
+    low: '450 km up',
+    middle: '600 km up',
+    high: '1000 km up, so it needs an engine',
   },
   clients: {
+    ...betClients,
+    ...newBetClients,
+    ...jobClients,
     university: 'The university',
     'weather-service': 'The weather service',
     'harbour-office': 'The harbour office',

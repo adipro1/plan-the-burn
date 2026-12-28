@@ -1,8 +1,10 @@
-import { LAST_CHAPTER, TECHNOLOGIES } from '../../data/company/technologies.ts';
+import { PERKS } from '../../data/company/buildings.ts';
+import { NOT_BUILT, TECHNOLOGIES } from '../../data/company/technologies.ts';
 import type { Technology } from '../../data/company/technologies.ts';
+import { chapterOf } from './rocket/hangar.ts';
 import { cancel, schedule, tell } from './engine.ts';
 import type { Change, Handlers, Refusal } from './engine.ts';
-import { labRoom } from './land.ts';
+import { labRoom, perk } from './land.ts';
 import { people, strength } from './people.ts';
 import type { Company, ResearchProject } from './state.ts';
 
@@ -30,13 +32,19 @@ export const researchHandlers: Handlers = {
   },
 };
 
+/** The technologies that an agency can work on in its chapter, known ones included. */
+export const technologiesOf = (company: Company): string[] =>
+  Object.entries(TECHNOLOGIES)
+    .filter(([key, { chapter }]) => chapter <= chapterOf(company) && !NOT_BUILT.has(key))
+    .map(([key]) => key);
+
 /** The reason why a project cannot start now, or null if it can. */
 export function canStart(company: Company, technology: string): Refusal | null {
   const info = TECHNOLOGIES[technology];
   if (!info) return 'unknown-technology';
   if (knows(company, technology)) return 'already-known';
   if (isRunning(company, technology)) return 'already-researching';
-  if (info.chapter > LAST_CHAPTER) return 'chapter-not-open';
+  if (info.chapter > chapterOf(company) || NOT_BUILT.has(technology)) return 'chapter-not-open';
   if (info.needs.some((needed) => !knows(company, needed))) return 'needs-other-technology';
   const room = labRoom(company);
   if (room === 0) return 'needs-lab';
@@ -99,6 +107,32 @@ export function daysLeft(company: Company, technology: string): number | null {
 }
 
 /**
+ * The last day of every running project if nothing changes, the first one first. Whoever is left
+ * gets the whole team, and a larger lab counts from the day on which it is finished.
+ */
+export function researchEnds(company: Company): { technology: string; day: number }[] {
+  const running = runningProjects(company).map(({ technology, done, needed }) => ({
+    technology,
+    left: needed - done,
+  }));
+  const larger = company.buildings.find(({ kind, works }) => kind === 'lab' && works)?.works;
+  const now = perk(company, 'lab')?.pace ?? 1;
+  const later = larger ? Math.max(now, PERKS.lab[larger.level].pace) : now;
+  const work = DAILY_WORK * strength(company, 'research');
+  const ends: { technology: string; day: number }[] = [];
+  if (work <= 0) return ends;
+  let left = running;
+  for (let day = company.day + 1; left.length > 0; day++) {
+    const pace = larger && day > larger.ready ? later : now;
+    const share = (work * pace) / left.length;
+    for (const one of left) one.left -= share;
+    for (const { technology, left: rest } of left) if (rest <= 0) ends.push({ technology, day });
+    left = left.filter((one) => one.left > 0);
+  }
+  return ends;
+}
+
+/**
  * Data of a mission helps the projects that it fits, also those that have not started yet. It
  * saves a part of the remaining work, so the same data helps less and less. `share` is less than 1
  * if only a part of the data has arrived.
@@ -114,7 +148,8 @@ export function useData(company: Company, mission: string, share = 1): void {
 
 /** The team shares its time evenly between the running projects. */
 function dailyWork(company: Company, projects: number): number {
-  return (DAILY_WORK * strength(company, 'research')) / projects;
+  const lab = perk(company, 'lab')?.pace ?? 1;
+  return (DAILY_WORK * strength(company, 'research') * lab) / projects;
 }
 
 function finish(company: Company, project: ResearchProject): void {

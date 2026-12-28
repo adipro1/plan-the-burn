@@ -1,0 +1,131 @@
+/* The way home of the capsule. The rest of its looks comes from flight.css. */
+.home-bar {
+  padding: 0 22px;
+}
+.home-heat {
+  position: relative;
+  display: block;
+  width: 118px;
+  height: 9px;
+  margin-top: 7px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: rgb(255 255 255 / 0.13);
+}
+.home-heat::before {
+  position: absolute;
+  inset: 0;
+  border-radius: 5px;
+  background: linear-gradient(90deg, #7c2413, #ff6a2b 45%, #ffc46b 78%, #fff6e2);
+  clip-path: inset(0 calc(100% - 100% * var(--hot, 0)) 0 0 round 5px);
+  content: '';
+}
+.home-bar dl {
+  transition: opacity 0.4s;
+}
+.home-bar[data-silent='true'] dl {
+  opacity: 0;
+}
+.home-silent {
+  position: absolute;
+  inset: 0;
+  justify-content: center;
+  align-items: center !important;
+  font-weight: 650;
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+.home-bar[data-silent='true'] .home-silent {
+  opacity: 1;
+}
+.home-heard {
+  bottom: 24px;
+}
+/* Beside him, so that the name on his chest can be read. */
+.home-heard[data-inside='true'] {
+  left: 70%;
+}
+.home-skip .side-button {
+  background: rgb(5 12 24 / 0.55);
+}
+.home-ask .trouble-sign[data-green='true'] {
+  color: var(--go);
+}
+.home-path {
+  width: 100%;
+  height: 58px;
+  margin: -4px 0 4px;
+}
+.home-air {
+  fill: rgb(92 192 255 / 0.17);
+}
+.home-earth {
+  fill: #2d6b9c;
+}
+.home-line {
+  fill: none;
+  stroke: var(--white);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-dasharray: 1 6;
+}
+.home-path circle {
+  fill: var(--white);
+}
+.home-gauges {
+  display: grid;
+  grid-template-columns: auto 1fr minmax(38px, auto);
+  align-items: center;
+  gap: 5px 10px;
+  margin-top: 7px;
+  font-size: 14px;
+}
+.home-gauges > b {
+  font-weight: 650;
+  text-align: right;
+}
+.home-gauges > i {
+  position: relative;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: rgb(255 255 255 / 0.13);
+}
+.home-gauges > i::before {
+  position: absolute;
+  inset: 0;
+  border-radius: 4px;
+  background: var(--sky);
+  clip-path: inset(0 calc(100% - 100% * var(--share)) 0 0 round 4px);
+  content: '';
+}
+.home-gauges > i[data-hot='true']::before {
+  background: linear-gradient(90deg, #7c2413, #ff6a2b 45%, #ffc46b 78%, #fff6e2);
+}
+.home-gauges > i[data-marked='true']::before {
+  background: var(--go);
+}
+.home-gauges > i[data-over='true']::before {
+  background: var(--alarm);
+}
+.home-gauges > i[data-marked='true']::after,
+.home-mark > i {
+  width: 3px;
+  background: var(--white);
+}
+.home-gauges > i[data-marked='true']::after {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(100% * var(--mark));
+  content: '';
+}
+.home-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-right: 22px;
+}
+.home-mark > i {
+  height: 12px;
+}

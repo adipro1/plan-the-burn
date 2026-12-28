@@ -94,14 +94,89 @@ const FRAGMENT = GROUND_FRAGMENT.replace(
     north = cross(g, eastwards) * toGlobe;`,
   );
 
-const AIR = AIR_FRAGMENT.replace(
+/**
+ * At night every town is a handful of single lamps. The map only says how many there are, and each
+ * cell of a fine grid decides whether it has one. Far away they flow together to the same light.
+ */
+const NIGHT_FRAGMENT = FRAGMENT.replace(
+  'void main() {',
+  /* glsl */ `float lampsAt(vec2 q, float town) {
+    float blur = length(fwidth(q));
+    q += 0.45 * sin(q.yx * 1.7 + 2.1 * sin(q * 0.61));
+    vec2 cell = floor(q);
+    vec3 p = fract(vec3(cell.xyx) * vec3(0.1031, 0.1030, 0.0973));
+    p += dot(p, p.yxz + 33.33);
+    vec3 dice = fract((p.xxy + p.yzz) * p.zyx);
+    float size = max(0.2, blur);
+    float lamp = (1.0 - smoothstep(0.0, size, length(q - cell - 0.12 - 0.76 * dice.xy))) * 0.055 / (size * size);
+    return mix(lamp * (dice.z < town ? 1.0 : 0.0) * (0.4 + 1.2 * fract(dice.z * 57.0)), town * 0.3, smoothstep(0.2, 0.55, blur));
+  }
+  void main() {`,
+).replace(
+  'color += vec3(1.0, 0.62, 0.30) * min(lamps, 0.8)',
+  /* glsl */ `// The soft map becomes quarters and streets first, and then lamps.
+      float quarters = texture2D(noiseMap, mapPlace * vec2(190.0, 95.0)).r * 0.5 + texture2D(noiseMap, mapPlace * vec2(520.0, 260.0) + 0.3).g * 0.5;
+      float town = smoothstep(0.10, 0.95, cities) * (0.12 + 1.5 * smoothstep(0.42, 0.72, quarters));
+      lamps = 0.035 * town + 0.9 * lampsAt(mapPlace * mat2(3300.0, 1300.0, -1000.0, 1950.0), town * 0.55) + 0.8 * lampsAt(mapPlace * mat2(7900.0, -2900.0, 3100.0, 4700.0), town * town * 0.8);
+      color += vec3(1.0, 0.68, 0.36) * min(lamps, 1.6)`,
+);
+
+/** In a full Moon the clouds and the coasts can be seen, pale and blue. */
+const MOON_FRAGMENT = NIGHT_FRAGMENT.replace(
+  'uniform mat3 toGlobe;',
+  'uniform mat3 toGlobe; uniform float moonlight;',
+).replace(
+  '// Where the line of sight enters the air.',
+  `color += (ground * vec3(0.36, 0.44, 0.7) + cloud * vec3(0.11, 0.135, 0.175) + vec3(0.004, 0.007, 0.012)) * moonlight * (1.0 - smoothstep(-0.16, 0.02, height));
+    // Where the line of sight enters the air.`,
+);
+
+/** The rim of the planet ends softly within one pixel, instead of in steps. */
+const SOFT_FRAGMENT = MOON_FRAGMENT.replace(
+  '#include <tonemapping_fragment>',
+  /* glsl */ `{
+      float ahead = dot(-cameraPosition, ray);
+      float rim = sqrt(max(dot(cameraPosition, cameraPosition) - ahead * ahead, 0.0));
+      gl_FragColor.a = clamp((${EARTH_RADIUS.toFixed(4)} - rim) / max(fwidth(rim) * 1.5, 1e-6), 0.0, 1.0);
+    }
+    #include <tonemapping_fragment>`,
+);
+
+const AIR = `uniform float starlight;\n${AIR_FRAGMENT}`.replace(
   'gl_FragColor = vec4(added * soft, 1.0);',
   /* glsl */ `
     // The Sun, with the glare that a lens makes of it.
     float r = acos(clamp(dot(ray, sun), -1.0, 1.0));
     vec3 disc = vec3(1.0, 0.95, 0.88) * (smoothstep(0.0062, 0.0046, r) * 60.0 + 0.0009 / (r * r + 0.0009) * 0.9 + 0.05 * exp(-r * 7.0));
+    // A hint of stars. The planet is so bright that a camera hardly sees them.
+    vec3 q = abs(ray);
+    vec2 flat_ = q.y > q.x && q.y > q.z ? ray.xz / q.y : q.x > q.z ? ray.yz / q.x + 7.0 : ray.xy / q.z + 13.0;
+    vec2 grid = flat_ * 46.0, cell = floor(grid);
+    vec3 dice = fract(sin(vec3(dot(cell, vec2(127.1, 311.7)), dot(cell, vec2(269.5, 183.3)), dot(cell, vec2(419.2, 371.9)))) * 43758.5453);
+    float size = max(length(fwidth(ray)) * 46.0, 0.02);
+    float star = smoothstep(size, 0.0, length(fract(grid) - 0.25 - 0.5 * dice.xy)) * (pow(dice.z, 7.0) * 0.55 + 0.05 * step(0.6, dice.z));
+    disc += mix(vec3(1.0, 0.88, 0.76), vec3(0.78, 0.88, 1.0), dice.x) * star * starlight * smoothstep(0.06, 0.16, low);
     gl_FragColor = vec4(added * soft + (floor_ > 0.0 ? vec3(0.0) : disc), 1.0);`,
 );
+
+interface Place {
+  readonly latitude: number;
+  readonly longitude: number;
+}
+
+/** From x east, y up and z south at a place on the ground to the globe of the map. */
+function globeAt({ latitude, longitude }: Place): Matrix4 {
+  // Three.js puts north at +y and longitude 0 at +x, with east towards -z.
+  const lat = (latitude * Math.PI) / 180;
+  const lon = (longitude * Math.PI) / 180;
+  const up = new Vector3(
+    Math.cos(lat) * Math.cos(lon),
+    Math.sin(lat),
+    -Math.cos(lat) * Math.sin(lon),
+  );
+  const east = new Vector3(-Math.sin(lon), 0, -Math.cos(lon));
+  return new Matrix4().makeBasis(east, up, new Vector3().crossVectors(east, up));
+}
 
 /** The Earth behind the rocket. It is drawn at fewer pixels than the rocket in front of it. */
 export class Planet {
@@ -119,23 +194,21 @@ export class Planet {
   readonly #size = new Vector2();
   readonly #flat = new OrthographicCamera();
   readonly #ground: ShaderMaterial;
-  readonly #padToGlobe = new Matrix4();
+  readonly #padToGlobe: Matrix4;
   /** The size it is drawn at, in pixels. */
+  /** How bright the stars are. A camera that looks at the Earth hardly sees them. */
+  stars = 1;
+  readonly #starlight = { value: 1 };
+  /** How much the Moon lights the night side: 0 in a launch, up to 1 beside another craft. */
+  moon = 0;
+  readonly #moonlight = { value: 0 };
+  /** Which way the flight goes, as a turn around the pad: 0 to the east. */
+  heading = 0;
   width = 960;
   height = 540;
 
-  constructor(noise: Texture, place: { latitude: number; longitude: number }) {
-    // Three.js puts north at +y and longitude 0 at +x, with east towards -z.
-    const lat = (place.latitude * Math.PI) / 180;
-    const lon = (place.longitude * Math.PI) / 180;
-    const up = new Vector3(
-      Math.cos(lat) * Math.cos(lon),
-      Math.sin(lat),
-      -Math.cos(lat) * Math.sin(lon),
-    );
-    const east = new Vector3(-Math.sin(lon), 0, -Math.cos(lon));
-    // Over the land x points east, y up and z south.
-    this.#padToGlobe.makeBasis(east, up, new Vector3().crossVectors(east, up));
+  constructor(noise: Texture, place: Place) {
+    this.#padToGlobe = globeAt(place);
     this.#ground = new ShaderMaterial({
       uniforms: {
         dayMap: { value: null },
@@ -150,9 +223,11 @@ export class Planet {
         cloudDrift: { value: 0 },
         sun: { value: this.#sun },
         toGlobe: { value: this.#toGlobe },
+        moonlight: this.#moonlight,
       },
       vertexShader: VERTEX,
-      fragmentShader: FRAGMENT,
+      fragmentShader: SOFT_FRAGMENT,
+      transparent: true,
       depthTest: false,
       depthWrite: false,
     });
@@ -163,7 +238,7 @@ export class Planet {
         depthTest: false,
         depthWrite: false,
         blending: AdditiveBlending,
-        uniforms: { sun: { value: this.#sun } },
+        uniforms: { sun: { value: this.#sun }, starlight: this.#starlight },
         vertexShader: AIR_VERTEX,
         fragmentShader: AIR,
       }),
@@ -184,6 +259,11 @@ export class Planet {
           uniform vec2 size;
           varying vec2 at;
           ${GLOW}
+          // The Sun is so bright that the curve would swing below black around it.
+          vec3 seen(vec2 p) {
+            vec3 c = texture2D(picture, p).rgb;
+            return c / (1.0 + max(c.r, max(c.g, c.b)));
+          }
           // Enlarges with a smooth curve (Catmull-Rom) instead of straight lines, for sharper coasts.
           void main() {
             vec2 p = at * size, middle = floor(p - 0.5) + 0.5, f = p - middle;
@@ -191,13 +271,14 @@ export class Planet {
             vec2 w2 = f * (0.5 + f * (2.0 - 1.5 * f)), w3 = f * f * (-0.5 + 0.5 * f);
             vec2 w12 = w1 + w2;
             vec2 a = (middle - 1.0) / size, b = (middle + w2 / w12) / size, c = (middle + 2.0) / size;
-            vec3 color = texture2D(picture, vec2(b.x, a.y)).rgb * w12.x * w0.y;
-            color += texture2D(picture, vec2(a.x, b.y)).rgb * w0.x * w12.y;
-            color += texture2D(picture, b).rgb * w12.x * w12.y;
-            color += texture2D(picture, vec2(c.x, b.y)).rgb * w3.x * w12.y;
-            color += texture2D(picture, vec2(b.x, c.y)).rgb * w12.x * w3.y;
+            vec3 color = seen(vec2(b.x, a.y)) * w12.x * w0.y;
+            color += seen(vec2(a.x, b.y)) * w0.x * w12.y;
+            color += seen(b) * w12.x * w12.y;
+            color += seen(vec2(c.x, b.y)) * w3.x * w12.y;
+            color += seen(vec2(b.x, c.y)) * w12.x * w3.y;
             float all = w12.x * w0.y + w0.x * w12.y + w12.x * w12.y + w3.x * w12.y + w12.x * w3.y;
-            color = max(color / all, 0.0);
+            color = clamp(color / all, 0.0, 0.985);
+            color /= 1.0 - max(color.r, max(color.g, color.b));
             gl_FragColor = vec4(color, 1.0 - glowOf(color));
             #include <tonemapping_fragment>
             #include <colorspace_fragment>
@@ -242,7 +323,8 @@ export class Planet {
 
   /**
    * Draws the planet as seen from the rocket. `camera` stands in metres around it, with y up and
-   * x east; `altitude` in km; `downrange` is the angle travelled from the pad, rad.
+   * x east; `altitude` in km; `downrange` is the angle travelled from the pad, rad. A photo can be
+   * taken over another place than the pad.
    */
   draw(
     gl: WebGLRenderer,
@@ -250,6 +332,7 @@ export class Planet {
     altitude: number,
     downrange: number,
     sun: Vector3,
+    over?: Place,
   ): void {
     const { width, height } = this;
     this.#size.set(width, height);
@@ -257,13 +340,21 @@ export class Planet {
       this.#target.setSize(width, height);
     this.#sun.copy(sun);
     // From the place of the rocket back to the pad, then onto the map.
-    this.#toGlobe.setFromMatrix4(TURN.makeRotationZ(-downrange).premultiply(this.#padToGlobe));
+    const from = over ? globeAt(over) : this.#padToGlobe;
+    this.#toGlobe.setFromMatrix4(
+      TURN.makeRotationZ(-downrange)
+        .premultiply(HEAD.makeRotationY(this.heading))
+        .premultiply(from),
+    );
     const view = this.#camera;
     view.position.copy(camera.position).multiplyScalar(1e-6);
     view.position.y += EARTH_RADIUS + altitude / 1000;
     view.quaternion.copy(camera.quaternion);
     view.fov = camera.fov;
     view.aspect = camera.aspect;
+    view.view = camera.view;
+    this.#starlight.value = this.stars;
+    this.#moonlight.value = this.moon * 0.3;
     view.updateProjectionMatrix();
     this.#air.position.copy(view.position);
     const before = gl.getRenderTarget();
@@ -276,3 +367,4 @@ export class Planet {
 }
 
 const TURN = new Matrix4();
+const HEAD = new Matrix4();

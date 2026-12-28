@@ -1,0 +1,723 @@
+/* Growing: levels of buildings, neighbours and their land, skips, and the stand-in for adverts. */
+
+/* The level of a building. */
+.pips {
+  display: inline-flex;
+  gap: 3px;
+}
+.pips i {
+  width: 9px;
+  height: 15px;
+  border-radius: 3px;
+  background: var(--night-3);
+}
+.pips i[data-on] {
+  background: var(--sky);
+}
+.pips i[data-working] {
+  background: var(--foil);
+  animation: blinks 1.4s ease-in-out infinite;
+}
+@keyframes blinks {
+  50% {
+    opacity: 0.3;
+  }
+}
+.level-tag {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 0 11px;
+  border-radius: 8px;
+  color: var(--mist);
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--night-2);
+}
+.level-tag:hover {
+  color: var(--white);
+  background: var(--night-3);
+}
+.level-tag:hover .pips i:not([data-on]) {
+  background: var(--night);
+}
+.growth-mark {
+  width: 20px;
+  height: 20px;
+}
+.growth-mark circle {
+  fill: var(--sky);
+}
+.growth-mark path {
+  fill: none;
+  stroke: var(--night);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Two levels beside each other. */
+.levels {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+  text-align: left;
+}
+.levels thead th {
+  position: relative;
+  padding: 0 0 6px;
+}
+.levels tr > :first-child:not([colspan]) {
+  padding-right: 10px;
+}
+.levels tr > :last-child:not([colspan]) {
+  padding-left: 10px;
+}
+.levels .building-picture {
+  aspect-ratio: 1.7;
+}
+.levels-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 9px;
+  font-weight: 700;
+}
+.levels tbody th {
+  padding-top: 7px;
+  border-top: 1px solid var(--night-2);
+  color: var(--mist);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+.levels td {
+  padding-bottom: 7px;
+  color: var(--mist);
+  font-weight: 600;
+  line-height: 1.3;
+}
+.levels td:last-child {
+  color: var(--white);
+}
+.levels td[data-better] {
+  color: var(--go);
+  font-weight: 700;
+}
+.levels[data-later] td[data-better] {
+  color: var(--white);
+}
+.levels[data-later] thead th:last-child .building-picture {
+  filter: brightness(0.42) saturate(0.6);
+}
+.levels-later {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 10px;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1.7;
+  font-size: 17px;
+  font-stretch: 112%;
+  font-weight: 750;
+}
+
+/* Marks for things that somebody wants to see. */
+.seen-marks {
+  display: inline-flex;
+  flex: none;
+  gap: 4px;
+}
+.seen-marks svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.seen-marks circle {
+  stroke: var(--mist);
+  stroke-width: 1.6;
+  stroke-dasharray: 3.4 3.3;
+}
+.seen-marks [data-on] circle {
+  fill: var(--go);
+  stroke: var(--go);
+  stroke-dasharray: none;
+}
+.seen-marks path {
+  stroke: #06281a;
+  stroke-width: 2.6;
+}
+
+/* The list of buildings. */
+.plot-strip {
+  margin-bottom: 18px;
+}
+.plot-strip > div {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: 5px;
+}
+.plot-strip i {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border-radius: 6px;
+  background: rgb(5 12 24 / 0.45);
+}
+.plot-strip [data-state='used'] {
+  color: var(--night);
+  background: var(--sky);
+}
+.plot-strip [data-state='free'] {
+  background: none;
+  outline: 2px dashed var(--sky);
+  outline-offset: -2px;
+}
+.plot-strip p {
+  margin-top: 8px;
+}
+.agency .card.own-building {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 0 14px 0 0;
+  overflow: hidden;
+  text-align: left;
+}
+.agency .card.own-building:hover {
+  background: var(--night-3);
+}
+.own-building:hover .pips i:not([data-on], [data-working]) {
+  background: var(--night-2);
+}
+.own-building .building-picture {
+  flex: none;
+  aspect-ratio: 1.55;
+  width: 104px;
+  border-radius: 0;
+}
+.own-building-grow {
+  display: flex;
+  align-items: center;
+  color: var(--mist);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.own-building-grow[data-ready] {
+  color: var(--sky);
+}
+/* The one that would help most now. */
+.agency .card.own-building[data-best] {
+  box-shadow: inset 0 0 0 2.5px var(--foil);
+}
+.own-building[data-best] .own-building-grow {
+  color: var(--foil);
+}
+.own-building[data-best] .growth-mark circle {
+  fill: var(--foil);
+}
+.waiting-buildings {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  color: var(--mist);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.waiting-buildings .building-picture {
+  margin-bottom: 5px;
+  filter: saturate(0.35) brightness(0.62);
+}
+
+/* Selling is possible, but nobody should come across it by accident. */
+.sell-quiet {
+  display: block;
+  margin: 40px 0 0 auto;
+  color: var(--mist);
+  font-size: 13.5px;
+}
+.sell-quiet:hover {
+  color: var(--white);
+  text-decoration: underline;
+}
+
+/* The builders are done. The old picture gives way to the new one, then the pip fills. */
+.agency .finished {
+  display: flex;
+  width: min(760px, calc(100vw / var(--big) - 32px));
+  padding: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--white);
+}
+.finished-picture {
+  position: relative;
+  flex: none;
+  width: 340px;
+}
+.finished-picture .building-picture {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+}
+.finished-picture .building-picture + .building-picture {
+  animation: grows 0.65s 0.35s cubic-bezier(0.5, 0, 0.2, 1) backwards;
+}
+@keyframes grows {
+  from {
+    clip-path: inset(100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+.finished-words {
+  flex: 1;
+  min-width: 0;
+  padding: 22px 24px 24px;
+}
+.finished-level {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 8px;
+  color: var(--mist);
+  font-weight: 600;
+}
+.finished-level .pips {
+  gap: 4px;
+}
+.finished-level .pips i {
+  width: 12px;
+  height: 20px;
+}
+.finished-level .pips i[data-new] {
+  background: var(--foil);
+  animation: fills 0.45s 0.9s var(--bounce) backwards;
+}
+@keyframes fills {
+  from {
+    background: var(--night-3);
+    scale: 1 0.2;
+  }
+  60% {
+    scale: 1.5;
+  }
+}
+.finished-wins {
+  display: grid;
+  gap: 5px;
+  margin-top: 12px;
+  color: var(--go);
+  font-size: 16.5px;
+  font-weight: 650;
+}
+.finished-wins li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  animation: from-left 0.35s calc(1.1s + var(--at, 0s)) var(--land) backwards;
+}
+.finished-wins li:nth-child(2) {
+  --at: 0.13s;
+}
+.finished-wins li:nth-child(3) {
+  --at: 0.26s;
+}
+.finished-wins svg {
+  width: 20px;
+  stroke-width: 3.2;
+}
+
+/* An idea has become a part. It turns once in the light. */
+.found-picture {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 290px;
+  min-height: 262px;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 46%, #3c6ea6, #1e4271 68%);
+}
+.found-picture > :not(.found-ring) {
+  position: relative;
+  width: 214px;
+  height: 186px;
+  object-fit: contain;
+  filter: brightness(1.3) drop-shadow(0 14px 12px rgb(5 14 30 / 0.45));
+  animation: found 0.6s 0.15s var(--bounce) backwards;
+}
+@keyframes found {
+  from {
+    opacity: 0;
+    transform: translateY(46px) scale(0.6) rotate(-9deg);
+  }
+}
+.found-ring {
+  position: absolute;
+  width: 236px;
+  height: 236px;
+  border: 2px dashed rgb(255 183 27 / 0.55);
+  border-radius: 50%;
+}
+.found-jobs {
+  margin-top: 16px;
+}
+.found-jobs ul {
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  justify-content: start;
+  gap: 8px 22px;
+  margin-top: 8px;
+}
+.found-jobs li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-weight: 650;
+  line-height: 1.2;
+  animation: from-left 0.35s 0.7s var(--land) backwards;
+}
+.found-jobs li:nth-child(n + 2) {
+  animation-delay: 0.83s;
+}
+.found-goal {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1.5px dashed var(--night-3);
+}
+.found-goal .goal-steps {
+  font-size: 14px;
+}
+.found-goal .goal-steps i[data-new] {
+  animation: fills 0.45s 1.1s var(--bounce) backwards;
+}
+/* No free desk: the office that would have some. */
+.agency .crowded {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+.crowded .building-picture {
+  flex: none;
+  width: 118px;
+}
+.skip-kept {
+  position: absolute;
+  top: 84px;
+  right: 16px;
+  z-index: 6;
+  padding: 9px 16px;
+  color: var(--mist);
+  font-weight: 600;
+  animation: dims 0.3s 0.4s backwards;
+}
+
+/* The neighbours. */
+.agency .offer-card {
+  display: flex;
+  gap: 14px;
+}
+.offer-face {
+  flex: none;
+  align-self: flex-start;
+  width: 72px;
+  height: 72px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: #86b8d6;
+}
+.neighbour {
+  display: flex;
+  align-items: flex-end;
+  gap: 18px;
+}
+/* Everybody stands in front of the same sky and meadow. */
+.neighbour-face {
+  flex: none;
+  width: 148px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: linear-gradient(#86b8d6 72%, #7d9e5c 0);
+}
+.neighbour-face svg {
+  display: block;
+  margin: 10px 0 0;
+}
+.neighbour[data-glad] .neighbour-face svg {
+  animation: nods 0.5s 0.15s ease-in-out 2;
+}
+@keyframes nods {
+  40% {
+    translate: 0 6px;
+  }
+}
+.neighbour blockquote {
+  align-self: center;
+  min-width: 0;
+}
+.around {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 5px;
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid var(--night-3);
+}
+.around li {
+  overflow: hidden;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--night-2);
+}
+.around li[data-state='sold'] {
+  background: #7d9e5c;
+}
+.around li[data-state='next'] {
+  background: #86b8d6;
+  box-shadow: 0 0 0 2.5px var(--foil);
+}
+/* Whoever is not next yet is only a shadow. */
+.around li[data-state='later'] svg {
+  scale: 0.8;
+  translate: 0 3px;
+  filter: brightness(0);
+  opacity: 0.55;
+}
+.around li[data-state='later'] {
+  background: var(--night-3);
+}
+.neighbour[data-shadow] .neighbour-face {
+  width: 112px;
+  background: linear-gradient(#456a86 72%, #46593a 0);
+}
+.neighbour[data-shadow] .neighbour-face svg {
+  filter: brightness(0);
+  opacity: 0.6;
+}
+
+/* Skipping time. */
+.agency .skip-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 48px;
+  padding: 0 9px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.agency .skip-button[data-running] {
+  color: var(--sky);
+}
+.skip-marks {
+  display: inline-flex;
+  gap: 3px;
+}
+.skip-marks i {
+  width: 7px;
+  height: 14px;
+  border-radius: 2.5px;
+  background: rgb(5 12 24 / 0.5);
+  transition: background-color 0.3s;
+}
+.skip-marks i[data-on] {
+  background: var(--sky);
+}
+
+/* The stand-in for an advertisement. */
+.agency .advert {
+  width: 640px;
+  max-width: calc(100vw / var(--big) - 32px);
+  max-height: calc(100dvh / var(--big) - 32px);
+  margin: auto;
+  padding: 0;
+  overflow: hidden auto;
+  color: var(--white);
+}
+/* It has the keyboard only until there is a button worth pressing. */
+.agency .advert:focus-visible {
+  outline: none;
+}
+.advert[open] {
+  animation: pops 0.32s var(--bounce);
+}
+.advert::backdrop {
+  background: rgb(5 12 24 / 0.72);
+}
+.advert header {
+  padding: 18px 24px 14px;
+}
+.advert header h1 {
+  font-size: 22px;
+}
+.advert header p {
+  margin-top: 3px;
+  color: var(--mist);
+}
+.advert-frame {
+  position: relative;
+  overflow: hidden;
+}
+.advert-corner {
+  position: absolute;
+  top: 34px;
+  right: -52px;
+  width: 210px;
+  padding: 5px 0;
+  color: var(--white);
+  font-weight: 700;
+  text-align: center;
+  background: var(--night);
+  rotate: 45deg;
+}
+.advert footer {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 80px;
+  padding: 12px 24px 14px;
+}
+.advert-ring {
+  width: 48px;
+  height: 48px;
+  fill: none;
+}
+.advert-ring circle {
+  stroke: var(--night-3);
+  stroke-width: 5;
+}
+.advert-ring circle + circle {
+  stroke: var(--sky);
+  rotate: -90deg;
+  transform-origin: center;
+  transition: stroke-dashoffset 1s linear;
+}
+.advert-ring path {
+  stroke: var(--go);
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.advert-ring path ~ circle,
+.advert-ring:has(path) circle + circle {
+  stroke: var(--go);
+}
+.advert-ring text {
+  fill: var(--white);
+  font-size: 18px;
+  font-weight: 700;
+  text-anchor: middle;
+}
+.poster {
+  display: block;
+  width: 100%;
+}
+.poster-name {
+  font-size: 37px;
+  font-stretch: 118%;
+  font-weight: 850;
+  letter-spacing: -0.02em;
+}
+.poster-line {
+  font-size: 19px;
+  font-weight: 600;
+}
+.poster-small {
+  font-size: 16px;
+  font-weight: 600;
+}
+.poster-steam path {
+  opacity: 0.6;
+  animation: steams 2.6s ease-in-out infinite alternate;
+}
+.poster-steam path + path {
+  animation-delay: -1.3s;
+}
+@keyframes steams {
+  to {
+    opacity: 0.15;
+    translate: 0 -14px;
+  }
+}
+
+/* The choice between the launch pad and the test stand, on Toni's card. */
+.stand-choice {
+  display: grid;
+  gap: 12px;
+  margin-top: 14px;
+}
+.stand-choice > .action-tag,
+.stand-choice > .side-button,
+.stand-choice > div > button {
+  width: 100%;
+}
+.stand-chance p,
+.stand-terms {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.stand-chance b {
+  font-size: 1.125rem;
+  line-height: 1.3;
+}
+.stand-bar {
+  position: relative;
+  overflow: hidden;
+  height: 12px;
+  margin-top: 4px;
+  border-radius: 6px;
+  background: var(--night-3);
+}
+.stand-bar > * {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 6px;
+}
+.stand-bar > div {
+  background: var(--sky);
+  transition: width 600ms ease-out;
+}
+/* What a firing would add. */
+.stand-bar > i {
+  background: repeating-linear-gradient(-45deg, var(--go) 0 3px, transparent 3px 6px);
+}
+.stand-terms {
+  margin-top: 10px;
+  font-size: 0.875rem;
+}
+.stand-terms b {
+  color: var(--go);
+}
+.stand-risk,
+.stand-harder {
+  color: var(--mist);
+  font-size: 0.875rem;
+  line-height: 1.35;
+}
+.stand-harder {
+  padding-top: 10px;
+  border-top: 1px solid var(--night-3);
+}
+.stand-harder button {
+  color: var(--sky);
+  text-decoration: underline;
+}
+.stand-harder span {
+  display: block;
+}

@@ -4,6 +4,9 @@ import { defineConfig } from 'vitest/config';
 import { GAME_NAME } from './src/text/en.ts';
 import { NEW_NAME } from './src/text/land.ts';
 
+/** `npm run itch` makes the version for itch.io, without the older game. */
+const forItch = process.env['VITE_ITCH'] === '1';
+
 export default defineConfig({
   // Relative addresses, so the built game also runs from a subfolder, as on itch.io.
   base: './',
@@ -16,7 +19,7 @@ export default defineConfig({
         html.replaceAll('%GAME_NAME%', GAME_NAME).replaceAll('%NEW_NAME%', NEW_NAME),
     },
   ],
-  // The look test is the front page. The older game stays playable on its own page.
-  build: { rolldownOptions: { input: ['index.html', 'old.html'] } },
+  // The older game stays playable on a page of its own, but only on the test link.
+  build: { rolldownOptions: { input: forItch ? ['index.html'] : ['index.html', 'old.html'] } },
   test: { include: ['tests/unit/**/*.test.ts'] },
 });

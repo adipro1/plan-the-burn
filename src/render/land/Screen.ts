@@ -55,6 +55,14 @@ const LARGER = /* glsl */ `
     gl_FragColor = vec4(texture2D(picture, at).rgb * 0.5 + c * 0.0875, 1.0);
   }`;
 
+/** The shine, and a little more contrast and colour, as a lens and film would give. */
+const FINISH = /* glsl */ `
+  vec3 finish(vec3 color, vec3 shine) {
+    color = 1.0 - (1.0 - color) * (1.0 - min(shine, 1.0));
+    color = mix(color, color * color * (3.0 - 2.0 * color), 0.09);
+    return mix(vec3(dot(color, vec3(0.2126, 0.7152, 0.0722))), color, 1.03);
+  }`;
+
 /**
  * Brings the picture to the full size of the screen. It looks at the twelve pixels around each
  * place, finds the direction of the edge there, and stretches its filter along it, so edges stay
@@ -67,6 +75,7 @@ const ENLARGE = /* glsl */ `
   uniform vec2 share;
   uniform float sharpen;
   varying vec2 at;
+  ${FINISH}
   float bright(vec3 c) { return c.g + 0.5 * (c.r + c.b); }
   void edge(inout vec2 way, inout float len, float w, float up, float left, float mid, float right, float down) {
     vec2 d = vec2(right - left, down - up);
@@ -92,8 +101,15 @@ const ENLARGE = /* glsl */ `
     vec3 least = min(min(f, g), min(j, k)), most = max(max(f, g), max(j, k));
     vec3 color = mix(mix(f, g, p.x), mix(j, k, p.x), p.y);
     vec3 span = most - least;
+    if (share.x > 0.99) {
+      // Drawn as large as the screen: nothing to enlarge, only a little sharpness.
+      vec3 c = pick(ivec2(gl_FragCoord.xy)), l = pick(ivec2(gl_FragCoord.xy) - ivec2(1, 0)), d = pick(ivec2(gl_FragCoord.xy) - ivec2(0, 1));
+      vec3 r = pick(ivec2(gl_FragCoord.xy) + ivec2(1, 0)), u = pick(ivec2(gl_FragCoord.xy) + ivec2(0, 1));
+      vec3 low = min(c, min(min(l, r), min(u, d))), high = max(c, max(max(l, r), max(u, d)));
+      color = clamp(c + (c - (l + r + u + d) * 0.25) * sharpen * 0.45, low, high);
+    }
     // Smooth places such as the sky need no work.
-    if (max(span.r, max(span.g, span.b)) > 0.012) {
+    else if (max(span.r, max(span.g, span.b)) > 0.012) {
       vec3 b = pick(i + ivec2(0, -1)), c = pick(i + ivec2(1, -1)), e = pick(i + ivec2(-1, 0)), h = pick(i + ivec2(2, 0));
       vec3 m = pick(i + ivec2(-1, 1)), l = pick(i + ivec2(2, 1)), n = pick(i + ivec2(0, 2)), o = pick(i + ivec2(1, 2));
       float fL = bright(f), gL = bright(g), jL = bright(j), kL = bright(k);
@@ -132,12 +148,22 @@ const ENLARGE = /* glsl */ `
       vec3 high = max(most, max(max(max(b, c), max(e, h)), max(max(m, l), max(n, o))));
       color = clamp(color + (color - around) * sharpen, mix(least, low, 0.6), mix(most, high, 0.6));
     }
-    vec3 shine = texture2D(glow, at).rgb;
-    color = 1.0 - (1.0 - color) * (1.0 - min(shine, 1.0));
-    // A little more contrast and colour, as a lens and film would give.
-    color = mix(color, color * color * (3.0 - 2.0 * color), 0.09);
-    color = mix(vec3(dot(color, vec3(0.2126, 0.7152, 0.0722))), color, 1.03);
-    gl_FragColor = vec4(color, 1.0);
+    gl_FragColor = vec4(finish(color, texture2D(glow, at).rgb), 1.0);
+  }`;
+
+/** A small copy of the picture. Every place is the average of what it covers. */
+const SHRINK = /* glsl */ `
+  uniform sampler2D picture;
+  uniform sampler2D glow;
+  varying vec2 at;
+  ${FINISH}
+  void main() {
+    vec2 across = dFdx(at), up = dFdy(at);
+    vec3 color = vec3(0.0);
+    for (int x = 0; x < 4; x++)
+      for (int y = 0; y < 4; y++)
+        color += texture2D(picture, at + across * (float(x) - 1.5) * 0.25 + up * (float(y) - 1.5) * 0.25).rgb;
+    gl_FragColor = vec4(finish(color / 16.0, texture2D(glow, at).rgb), 1.0);
   }`;
 
 /** More pixels than this are not worth their time, on very large screens. */
@@ -171,6 +197,7 @@ export class Screen {
     share: { value: this.#share },
     sharpen: { value: 0.35 },
   });
+  readonly #shrink = pass(SHRINK, { glow: { value: null } });
   /** Pixels of the screen under the picture. */
   width = 1;
   height = 1;
@@ -257,6 +284,36 @@ export class Screen {
     this.#size.set(from.width, from.height);
     this.#share.set(from.width / this.width, from.height / this.height);
     this.#run(gl, this.#enlarge, from.texture, from.width, from.height, null);
+  }
+
+  /**
+   * A small copy of the middle of the picture that `end` has just put on the screen. The graphics
+   * chip makes it, and it is fetched only when it is ready. Reading the screen itself would hold up
+   * everything for as long as 0.1 s.
+   */
+  async copy(
+    gl: WebGLRenderer,
+    width: number,
+    height: number,
+  ): Promise<Uint8ClampedArray<ArrayBuffer>> {
+    const from = this.#now;
+    const target = small();
+    target.setSize(width, height);
+    // A little closer than the player sees it: the rest lies outside of the small picture.
+    const wide = Math.min(from.width, (from.height * width) / height) * 0.72;
+    const large = width / wide;
+    const [w, h] = [from.width * large, from.height * large];
+    target.viewport.set((width - w) / 2, (height - h) * 0.38, w, h);
+    set(this.#shrink, 'glow', this.#back[0].texture);
+    this.#run(gl, this.#shrink, from.texture, from.width, from.height, target);
+    gl.setRenderTarget(null);
+    const dots = new Uint8Array(width * height * 4);
+    try {
+      await gl.readRenderTargetPixelsAsync(target, 0, 0, width, height, dots);
+    } finally {
+      target.dispose();
+    }
+    return new Uint8ClampedArray(dots.buffer);
   }
 
   #run(

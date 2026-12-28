@@ -1,0 +1,253 @@
+import { SKIPS } from '../../data/company/skips.ts';
+import { centreOf } from './astronauts/crew.ts';
+import type { Change } from './engine.ts';
+import { isWaiting } from './guide.ts';
+import { forecast } from './money.ts';
+import { isRunning, researchEnds } from './research.ts';
+import { hangarOf } from './rocket/hangar.ts';
+import type { BuiltRocket } from './rocket/hangar.ts';
+import type { Company, Notice } from './state.ts';
+import { TAX, taxDay, taxDue } from './tax.ts';
+import { hallPlan } from './workshop.ts';
+
+/** Time skips that the player can use now. */
+export const skipsOf = (company: Company): number => company.skips ?? SKIPS.most;
+
+export function earnSkips(company: Company, count: number): void {
+  company.skips = Math.min(SKIPS.most, skipsOf(company) + count);
+}
+
+/** Takes one away when a skip begins. */
+export const takeSkip = (): Change => (company) => {
+  const left = skipsOf(company);
+  if (left < 1) return 'no-skips';
+  company.skips = left - 1;
+  return null;
+};
+
+/** One comes back when a skip was over at once, and some come for an advertisement. */
+export const giveSkips =
+  (count: number): Change =>
+  (company) => {
+    earnSkips(company, count);
+    return null;
+  };
+
+/** What a wait is about. `making` is the whole way from the order to the finished satellite. */
+export type WaitKind =
+  | 'making'
+  | 'testing'
+  | 'rocket'
+  | 'own-rocket'
+  | 'firing'
+  | 'rolling'
+  | 'research'
+  | 'works'
+  | 'centre'
+  | 'place'
+  | 'deadline'
+  | 'money'
+  | 'mayor';
+
+/** The next moment that needs the player, as far as anybody can plan it. */
+export interface Wait {
+  readonly kind: WaitKind;
+  /** The satellite that it is about, for `making`, `testing` and `rocket`. */
+  readonly craft?: number;
+  /** For `research`. */
+  readonly technology?: string;
+  /** For `own-rocket`, `firing` and `rolling`: the rocket that is built, fired or brought to the pad. */
+  readonly rocket?: number;
+  /** For `works`: the number of the building. */
+  readonly building?: number;
+  /** For `deadline`: the job that will be late. */
+  readonly contract?: number;
+  readonly until: number;
+  /** `until`, counted from today. */
+  readonly days: number;
+}
+type Planned = Omit<Wait, 'days'> & {
+  /** What the agency is like after it. It changes a copy that has lists of its own. */
+  readonly after: (copy: Company) => void;
+  /** It needs the player, whatever else there is to do. */
+  readonly stops?: true;
+};
+
+const nothing = () => undefined;
+const payMayor = (copy: Company) => void (copy.money -= taxDue(copy));
+
+/** So long before his visit the player hears of the mayor's letter, even in the middle of a skip. */
+const WARNING = 10;
+
+/** What the stages of an own rocket are to somebody who waits. */
+const AT_WORK: Readonly<Partial<Record<BuiltRocket['stage'], WaitKind>>> = {
+  building: 'own-rocket',
+  firing: 'firing',
+  rolling: 'rolling',
+};
+
+/** Everything that is in the calendar for sure and can end a wait, the next one first. */
+function planned(company: Company): Planned[] {
+  const { crafts, buildings, calendar, contracts } = company;
+  const list: Planned[] = [];
+  const hall = hallPlan(company);
+  for (const { id, stage, until } of crafts) {
+    const craft = { craft: id, after: nothing, stops: true } as const;
+    const ready = hall.get(id);
+    if (ready !== undefined) list.push({ ...craft, kind: 'making', until: ready });
+    else if (stage === 'testing' && until !== null) list.push({ ...craft, kind: 'testing', until });
+    else if (stage === 'waiting' && until !== null) list.push({ ...craft, kind: 'rocket', until });
+  }
+  const { rocket } = hangarOf(company);
+  if (rocket && rocket.until !== null) {
+    list.push({
+      kind: AT_WORK[rocket.stage] ?? 'rolling',
+      rocket: rocket.id,
+      until: rocket.until,
+      after: (copy) => {
+        const stage = rocket.stage === 'rolling' ? 'pad' : 'ready';
+        copy.hangar = { ...hangarOf(copy), rocket: { ...rocket, stage, until: null } };
+      },
+    });
+  }
+  for (const { technology, day: until } of researchEnds(company))
+    list.push({
+      kind: 'research',
+      technology,
+      until,
+      after: (copy) => {
+        copy.technologies = [...copy.technologies, technology];
+        copy.research = copy.research.filter((one) => one.technology !== technology);
+      },
+    });
+  for (const { id, works } of buildings)
+    if (works)
+      list.push({
+        kind: 'works',
+        building: id,
+        until: works.ready,
+        after: (copy) => {
+          copy.buildings = copy.buildings.map((one) =>
+            one.id === id ? { ...one, level: works.level, works: null } : one,
+          );
+        },
+      });
+  const centre = centreOf(company);
+  if (centre && centre.step !== 0)
+    list.push({ kind: 'centre', until: centre.ready, after: nothing });
+  const nextPlace = Math.min(
+    ...Object.values(hangarOf(company).places ?? {}).filter((day) => day > company.day),
+  );
+  if (nextPlace < Infinity) list.push({ kind: 'place', until: nextPlace, after: nothing });
+  // The first time that a job is late, the client asks what should happen now.
+  for (const { type, about, day: until } of calendar)
+    if (type === 'deadline') {
+      const job = contracts.find(({ id }) => id === about);
+      if (job?.stage === 'signed' && !job.extended)
+        list.push({ kind: 'deadline', contract: about, until, after: nothing, stops: true });
+    }
+  // The end of a month can empty the bank, or bring what the next step costs.
+  let before = company.money;
+  for (const { day: until, money } of forecast(company)) {
+    const change = money - before;
+    before = money;
+    list.push({ kind: 'money', until, after: (copy) => void (copy.money += change) });
+  }
+  const visit = taxDay(company);
+  if (visit !== null) list.push({ kind: 'mayor', until: visit, after: payMayor });
+  const letter = calendar.find(({ type }) => type === 'tax-letter')?.day;
+  if (letter !== undefined && company.money > TAX.free)
+    list.push({
+      kind: 'mayor',
+      until: letter + TAX.notice - WARNING,
+      after: nothing,
+      stops: true,
+    });
+  return list.toSorted((a, b) => a.until - b.until);
+}
+
+/** Something new, even if it leaves nothing to do. */
+const WORTH_IT: readonly WaitKind[] = [
+  'works',
+  'centre',
+  'place',
+  'research',
+  'own-rocket',
+  'firing',
+  'rolling',
+];
+
+/**
+ * What everybody is waiting for, and until when: the first planned thing after which the player has
+ * something to do. If none of them leaves anything to do, it is the next building or idea. Only
+ * promised dates count, so it never gives away a delay that has not happened yet. Null if nothing
+ * is coming, or if there is something to do today.
+ */
+export function waitNow(company: Company): Wait | null {
+  if (!isWaiting(company)) return null;
+  const list = planned(company);
+  const copy = { ...company };
+  const needed = list.find(({ after, stops }) => {
+    after(copy);
+    return stops || copy.money < 0 || !isWaiting(copy);
+  });
+  const next = needed ?? list.find(({ kind }) => WORTH_IT.includes(kind));
+  if (!next) return null;
+  const { after: _after, stops: _stops, ...what } = next;
+  return { ...what, days: Math.max(0, next.until - company.day) };
+}
+
+/** Days of the present wait, or null if there is none. */
+export const waitLeft = (company: Company): number | null => waitNow(company)?.days ?? null;
+
+/** Whether the thing that somebody waited for is still to come. */
+export function stillComing(company: Company, wait: Wait): boolean {
+  switch (wait.kind) {
+    case 'making':
+      return company.crafts.some(
+        ({ id, stage }) => id === wait.craft && (stage === 'parts' || stage === 'assembly'),
+      );
+    case 'testing':
+      return company.crafts.some(({ id, stage }) => id === wait.craft && stage === 'testing');
+    case 'rocket':
+      return company.crafts.some(({ id, stage }) => id === wait.craft && stage === 'waiting');
+    case 'own-rocket':
+    case 'firing':
+    case 'rolling': {
+      const { rocket } = hangarOf(company);
+      return rocket !== null && rocket.id === wait.rocket && AT_WORK[rocket.stage] === wait.kind;
+    }
+    case 'research':
+      return wait.technology !== undefined && isRunning(company, wait.technology);
+    case 'works':
+      return company.buildings.some(({ id, works }) => id === wait.building && works !== null);
+    case 'centre':
+    case 'place':
+    case 'deadline':
+    case 'money':
+    case 'mayor':
+      return company.day < wait.until;
+  }
+}
+
+/** Whether an advertisement can be offered: no skip is left, and there is a long wait to skip. */
+export const adWorth = (company: Company): boolean =>
+  skipsOf(company) < 1 && (waitLeft(company) ?? 0) >= SKIPS.worthAd;
+
+/** News that can be told after a skip. If it leaves something to do, the wait is over anyway. */
+const NEWS = ['building-ready', 'research-done', 'tax-letter', 'tax-paid', 'tax-gift'];
+export const canWait = ({ kind }: Notice): boolean => NEWS.includes(kind);
+
+/**
+ * News from a skip that nobody has to read after it. New ideas are always told. A building can be
+ * seen on the land, so only the last one is told, and only if there is no other news.
+ */
+export function notWorthTelling(alerts: readonly Notice[]): number[] {
+  const last = alerts.at(-1);
+  return alerts
+    .filter(({ kind, id }) => {
+      if (kind !== 'building-ready') return false;
+      return id !== last?.id || alerts.some((one) => one.kind !== 'building-ready');
+    })
+    .map(({ id }) => id);
+}

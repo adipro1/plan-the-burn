@@ -14,13 +14,24 @@ export const outdoor = {
   detail: { value: null as Texture | null },
   /** What the lamps shine on, seen from above. */
   stain: { value: null as Texture | null },
+  /** Where the light on the land comes from: the Sun, or the Moon at night. */
   sun: { value: new Vector3(0, 1, 0) },
+  /** Where the Sun really is, also below the horizon. The sky and everything in space need it. */
+  trueSun: { value: new Vector3(0, 1, 0) },
+  /** 0 by day, 1 when it is really dark. */
+  night: { value: 0 },
+  /** The share of windows with light behind them. */
+  windows: { value: 0 },
+  /** How dark the flat shadows of people and trucks are. */
+  shade: { value: 0.5 },
   /** How fast far things fade into the air, per metre. */
   haze: { value: 0.000055 },
   /** How bright the lamps are: inside, outside. */
   lampsInside: { value: 1 },
   lampsOutside: { value: 0 },
   time: { value: 0 },
+  /** The colour of the meadows in this month, as a factor. */
+  season: { value: new Color(1, 1, 1) },
   /** Whether the shadows of clouds fall on things. Not in space. */
   clouds: { value: 1 },
   /** The fire of a launch lights everything around it. */
@@ -32,9 +43,10 @@ export const outdoor = {
 export const SKY_LOOKUP = /* glsl */ `
   uniform sampler2D skyMap;
   uniform vec3 sunDirection;
+  uniform vec3 trueSun;
   vec2 skyPlace(vec3 ray) {
     vec2 a = normalize(ray.xz + vec2(1e-5, 0.0));
-    vec2 b = normalize(sunDirection.xz + vec2(1e-5, 0.0));
+    vec2 b = normalize(trueSun.xz + vec2(1e-5, 0.0));
     float turn = acos(clamp(dot(a, b), -1.0, 1.0)) / 3.14159265;
     float up = asin(clamp(ray.y, -1.0, 1.0)) / 1.5707963;
     return vec2(turn, 0.5 + 0.5 * sign(up) * sqrt(abs(up)));
@@ -79,14 +91,22 @@ const SHADOW = /* glsl */ `
     s += w2.x * w2.y * texture(map, vec3(base + o2, at.z));
     return s / 144.0;
   }
+  // One read that mixes four spots. Enough for leaves, and for everything far away.
+  float plainShadow(sampler2DShadow map, vec3 at) { return texture(map, at); }
   float landShadow() {
+    #ifdef PLAIN_SHADOW
+      bool plain = true;
+    #else
+      vec3 fromEye = onLand - cameraPosition;
+      bool plain = dot(fromEye, fromEye) > 40000.0;
+    #endif
     vec3 near = vDirectionalShadowCoord[0].xyz;
     vec2 rim = abs(near.xy - 0.5) * 2.0;
     float out_ = smoothstep(0.86, 0.98, max(rim.x, rim.y));
     float shadow = 1.0;
     if (out_ < 1.0 && near.z < 1.0) {
       near.z += directionalLightShadows[0].shadowBias;
-      shadow = softShadow(directionalShadowMap[0], directionalLightShadows[0].shadowMapSize.x, near);
+      shadow = plain ? plainShadow(directionalShadowMap[0], near) : softShadow(directionalShadowMap[0], directionalLightShadows[0].shadowMapSize.x, near);
     }
     if (out_ > 0.0) {
       vec3 far = vDirectionalShadowCoord[1].xyz;
@@ -94,7 +114,7 @@ const SHADOW = /* glsl */ `
       float wide = 1.0;
       if (max(edge.x, edge.y) < 0.5 && far.z < 1.0) {
         far.z += directionalLightShadows[1].shadowBias;
-        wide = softShadow(directionalShadowMap[1], directionalLightShadows[1].shadowMapSize.x, far);
+        wide = plain ? plainShadow(directionalShadowMap[1], far) : softShadow(directionalShadowMap[1], directionalLightShadows[1].shadowMapSize.x, far);
       }
       shadow = mix(shadow, wide, out_);
     }
@@ -122,17 +142,18 @@ const LIGHTS = ShaderChunk.lights_fragment_begin.replace(
 const HEAD = /* glsl */ `
   ${SKY_LOOKUP}
   ${GLOW}
+  varying vec3 onLand;
   ${SHADOW}
   uniform sampler2D detailMap;
   uniform float hazeAmount;
   uniform float lampsInside;
   uniform float lampsOutside;
   uniform float windTime;
+  uniform vec3 season;
   uniform float cloudAmount;
   uniform sampler2D groundLight;
   uniform vec3 fireAt;
   uniform vec3 fireColor;
-  varying vec3 onLand;
   // Light of the engines, on the sides that face them.
   vec3 fireLight(vec3 side) {
     if (fireColor.r <= 0.0) return vec3(0.0);
@@ -206,10 +227,12 @@ export function makeOutdoor<T extends Material>(material: T, options: OutdoorOpt
       skyMap: outdoor.sky,
       detailMap: outdoor.detail,
       sunDirection: outdoor.sun,
+      trueSun: outdoor.trueSun,
       hazeAmount: outdoor.haze,
       lampsInside: outdoor.lampsInside,
       lampsOutside: outdoor.lampsOutside,
       windTime: outdoor.time,
+      season: outdoor.season,
       cloudAmount: outdoor.clouds,
       groundLight: outdoor.stain,
       fireAt: outdoor.fireAt,

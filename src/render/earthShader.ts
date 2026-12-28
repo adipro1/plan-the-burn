@@ -180,8 +180,8 @@ export const AIR_FRAGMENT = /* glsl */ `
     float closest = dot(cameraPosition, cameraPosition) - middle * middle;
     float shell = SURFACE + ${AIR_TOP};
     float half_ = sqrt(max(shell * shell - closest, 0.0));
-    // The ground covers everything behind it.
-    float floor_ = SURFACE * SURFACE - closest;
+    // The ground covers everything behind it, but nobody who looks up sees ground.
+    float floor_ = middle > 0.0 ? SURFACE * SURFACE - closest : -1.0;
     float far = floor_ > 0.0 ? middle - sqrt(floor_) : middle + half_;
     float near = max(middle - half_, 0.0);
     vec3 added, left;

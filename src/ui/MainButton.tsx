@@ -23,7 +23,7 @@ export function MainButton({
       type={submit ? 'submit' : 'button'}
       onClick={onClick}
       disabled={disabled}
-      className={`rounded-sm font-medium transition-colors active:brightness-95 ${quiet ? 'border border-plan/60 text-plan hover:border-plan' : 'bg-plan text-ground hover:brightness-110'} disabled:bg-muted/30 disabled:text-text ${large ? 'min-h-14 px-10 text-xl' : 'min-h-11 px-6'}`}
+      className={`action-tag rounded-sm font-medium transition-colors active:brightness-95 ${quiet ? 'border border-plan/60 text-plan hover:border-plan' : 'bg-plan text-ground hover:brightness-110'} disabled:bg-muted/30 disabled:text-text ${large ? 'min-h-14 px-10 text-xl' : 'min-h-11 px-6'}`}
     >
       {children}
     </button>
@@ -35,7 +35,7 @@ export function SideButton({ onClick, children }: { onClick: () => void; childre
     <button
       type="button"
       onClick={onClick}
-      className="min-h-11 rounded-sm border border-muted/50 px-4 hover:border-text"
+      className="side-button min-h-11 rounded-sm border border-muted/50 px-4 hover:border-text"
     >
       {children}
     </button>

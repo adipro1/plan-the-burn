@@ -1,4 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { findMission } from '../../src/data/company/missions.ts';
+import { answers } from '../../src/game/company/answers.ts';
+import { legOf } from '../../src/game/company/contracts.ts';
+import { needsFor, works } from '../../src/game/company/design.ts';
+import type { Plan } from '../../src/game/company/design.ts';
 import { saveDesign } from '../../src/game/company/design.ts';
 import { advance } from '../../src/game/company/engine.ts';
 import { order, shopHandlers } from '../../src/game/company/shop.ts';
@@ -12,7 +17,7 @@ import {
   workload,
   workshopHandlers,
 } from '../../src/game/company/workshop.ts';
-import { basics, must, refusal, signed, start } from './company-c-help.ts';
+import { basics, firstFlight, must, refusal, signed, start } from './company-c-help.ts';
 
 const people = vi.hoisted(() => ({ strength: 1, careful: 1 }));
 vi.mock('../../src/game/company/people.ts', () => ({
@@ -29,7 +34,11 @@ const handlers = { ...shopHandlers, ...workshopHandlers };
 
 /** With a saved design for the first job, and that job signed as number 500. */
 function ready(more: Partial<Company> = {}): Company {
-  const company = start({ contracts: [signed(500, 'university-radio')], ...more });
+  const company = start({
+    contracts: [signed(500, 'university-radio')],
+    reports: [firstFlight],
+    ...more,
+  });
   return must(company, saveDesign('Echo', 'small-satellite', basics));
 }
 const designId = (company: Company) => company.designs[0]!.id;
@@ -48,6 +57,7 @@ const width = (company: Company) => {
   return high - low;
 };
 const centre = { id: 902, kind: 'tests', plot: 1, level: 3, works: null } as const;
+const small = { ...centre, level: 1 } as const;
 
 const stages = (company: Company) => company.crafts.map((craft) => craft.stage).toSorted();
 
@@ -59,7 +69,7 @@ describe('starting a spacecraft', () => {
     expect(begun.stock.every((item) => item.craft === craftOf(begun).id)).toBe(true);
     // Body, antenna and panels are new; the battery is paid for already.
     expect(stocked.money - begun.money).toBeCloseTo(0.5 + 0.28 + 0.25);
-    expect(craftOf(begun).cost).toBeCloseTo(0.5 + 0.28 + 0.25 + 0.09);
+    expect(craftOf(begun).cost).toBeCloseTo(0.5 + 0.28 + 0.25 + 0.12 * 0.68);
   });
 
   it('waits for the last part, builds, and stops the clock when it is finished', () => {
@@ -107,7 +117,11 @@ describe('starting a spacecraft', () => {
     expect(refusal(company, startCraft(12345, 500))).toBe('unknown-design');
     expect(refusal({ ...company, buildings: [] }, startCraft(id, 500))).toBe('no-hall');
     expect(refusal(company, startCraft(id, 501))).toBe('contract-not-signed');
-    expect(refusal({ ...company, money: 0.5 }, startCraft(id, 500))).toBe('not-enough-money');
+    // A client who still owes enough lends what is missing, but nobody lends twice.
+    const poor = { ...company, money: 0.5 };
+    const broke = { ...poor, contracts: poor.contracts.map((c) => ({ ...c, paid: c.pay })) };
+    expect(refusal(broke, startCraft(id, 500))).toBe('not-enough-money');
+    expect(refusal(poor, startCraft(id, 500))).toBeNull();
     expect(refusal(must(company, startCraft(id, 500)), startCraft(id, 500))).toBe(
       'contract-has-craft',
     );
@@ -119,13 +133,25 @@ describe('starting a spacecraft', () => {
   it('lets the milestone have a craft for each of its three satellites', () => {
     let company = ready({
       contracts: [signed(500, 'earth-photos')],
-      technologies: ['earth-camera'],
+      technologies: findMission('earth-photos').technologies.slice(),
     });
-    const parts = { ...basics, 'instrument-1': 'wide-camera' };
-    company = must(company, saveDesign('Eye', 'small-satellite', parts));
-    const eye = company.designs[1]!.id;
-    for (let i = 0; i < 3; i++) company = must(company, startCraft(eye, 500));
-    expect(refusal(company, startCraft(eye, 500))).toBe('contract-has-craft');
+    const job = company.contracts[0]!;
+    const used: Plan[] = [];
+    for (let leg = 0; leg < 3; leg++) {
+      expect(legOf(company, job)).toBe(leg);
+      const needs = needsFor(job, leg);
+      // The satellite for one place is not good enough for the next one.
+      const last = used.at(-1);
+      if (last) expect(works(last, needs, company)).toBe(false);
+      const [plan] = answers(company, needs);
+      used.push(plan!);
+      company = must(company, saveDesign(`Eye ${leg}`, plan!.body, plan!.parts));
+      company = must(company, startCraft(company.designs.at(-1)!.id, 500));
+    }
+    expect(company.crafts.map(({ leg }) => leg)).toEqual([0, 1, 2]);
+    expect(refusal(company, startCraft(company.designs.at(-1)!.id, 500))).toBe(
+      'contract-has-craft',
+    );
   });
 
   it('gives a craft without a contract a job later', () => {
@@ -141,7 +167,7 @@ describe('tests', () => {
   it('can be rented for two weeks before there is a test centre, at a higher price', () => {
     const built = build(ready());
     const rented = testOffer(built, craftOf(built), 'shaking');
-    const own = testOffer({ ...built, buildings: [centre] }, craftOf(built), 'shaking');
+    const own = testOffer({ ...built, buildings: [small] }, craftOf(built), 'shaking');
     expect(rented).toMatchObject({ days: 14, rented: true });
     expect(own).toMatchObject({ days: 7, rented: false });
     // About 5 percent of the craft in your own test centre.
@@ -206,7 +232,7 @@ function plugFaults(failures: number): number {
   const report = { craft: 1, day: 0, outcome: 'lost', fault, test: 'shaking', pay: 0 } as const;
   let sum = 0;
   for (let i = 0; i < 1500; i++) {
-    const reports = Array.from({ length: failures }, () => report);
+    const reports = [firstFlight, ...Array.from({ length: failures }, () => report)];
     const { faults: hidden } = craftOf(build(ready({ dice: i * 104729, reports })));
     sum += hidden.filter((one) => one.kind === 'loose-plug').length;
   }
@@ -278,4 +304,116 @@ it('ignores entries about things that are gone', () => {
   expect(() => advance(begun, 100, handlers)).not.toThrow();
   for (const [type, handler] of Object.entries(handlers))
     expect(() => handler(start(), 12345), type).not.toThrow();
+});
+
+const likely = (one: Company, part: string) =>
+  craftOf(one)
+    .risks.filter((risk) => risk.part === part)
+    .reduce((sum, risk) => sum + risk.likely, 0);
+
+describe('a supplier for each part', () => {
+  it('orders every part where the player wants it, and the rest as usual', () => {
+    const company = ready();
+    const begun = must(
+      company,
+      startCraft(designId(company), 500, { body: 'premium', battery: 'budget' }),
+    );
+    const from = Object.fromEntries(begun.stock.map((item) => [item.part, item.supplier]));
+    expect(from).toEqual({
+      'small-satellite': 'premium',
+      'rod-antenna': 'standard',
+      'small-battery': 'budget',
+      'fixed-panels': 'standard',
+    });
+    expect(company.money - begun.money).toBeCloseTo(0.5 * 1.5 + 0.28 + 0.12 * 0.68 + 0.25);
+    // The slowest part decides when the crew can begin.
+    expect(craftOf(begun).until).toBe(24);
+  });
+
+  it('puts the risk where the cheap part is', () => {
+    const company = ready();
+    const built = advance(
+      must(company, startCraft(designId(company), 500, { antenna: 'budget' })),
+      200,
+      handlers,
+    );
+    const usual = build(ready());
+    expect(likely(built, 'rod-antenna')).toBeCloseTo(likely(usual, 'rod-antenna') * 1.35);
+    expect(likely(built, 'small-battery')).toBeCloseTo(likely(usual, 'small-battery'));
+  });
+});
+
+describe('the test bench', () => {
+  it('shows at once what a test finds, and the repairs take the days', () => {
+    const built = build(ready());
+    const shaken = must(built, runTest(craftOf(built).id, 'shaking'));
+    expect(craftOf(shaken)).toMatchObject({ stage: 'testing', until: built.day + 14 });
+    const { found } = craftOf(shaken).lastTest!;
+    expect(found).toHaveLength(craftOf(shaken).faults.filter((fault) => fault.found).length);
+    const done = advance(shaken, 400, handlers);
+    expect(craftOf(done)).toMatchObject({ stage: 'ready', until: null });
+    expect(craftOf(done).faults).toEqual(craftOf(shaken).faults);
+  });
+
+  it('lets a second test follow while the craft is on the bench', () => {
+    const built = build(ready({ buildings: [...ready().buildings, centre] }));
+    const { id } = craftOf(built);
+    const both = must(must(built, runTest(id, 'shaking')), runTest(id, 'vacuum'));
+    // The largest centre needs about a third of the usual 7 and 14 days.
+    expect(craftOf(both).until).toBe(built.day + 3 + 5);
+    const half = advance(both, built.day + 4, handlers);
+    expect(craftOf(half).stage).toBe('testing');
+    const done = advance(both, 400, handlers);
+    expect(done.day).toBe(built.day + 8);
+    expect(craftOf(done)).toMatchObject({ stage: 'ready', tests: ['shaking', 'vacuum'] });
+  });
+
+  it('finds more when it is hard, but sometimes breaks a good part', () => {
+    let [normal, hard, broke, days] = [0, 0, 0, 0];
+    for (let i = 0; i < 1500; i++) {
+      const built = build(ready({ dice: i * 104729 }));
+      const { id } = craftOf(built);
+      normal += craftOf(must(built, runTest(id, 'shaking'))).lastTest!.found.length;
+      const after = craftOf(must(built, runTest(id, 'shaking', 'hard')));
+      hard += after.lastTest!.found.length;
+      expect(after.lastTest!.found.map(({ part }) => part)).not.toContain(after.lastTest!.broke);
+      if (after.lastTest!.broke === null) continue;
+      broke += 1;
+      days = after.until! - built.day;
+      expect(after.cost).toBeGreaterThan(craftOf(built).cost * 1.1);
+    }
+    expect(hard).toBeGreaterThan(normal * 1.2);
+    expect(broke / 1500).toBeGreaterThan(0.15);
+    expect(broke / 1500).toBeLessThan(0.25);
+    expect(days).toBe(14 + 5);
+  });
+
+  it('makes the player surer when it was hard', () => {
+    const built = build(ready());
+    const { id } = craftOf(built);
+    const after = (strength: 'normal' | 'hard') =>
+      middle(must(built, runTest(id, 'shaking', strength)));
+    // With the same faults found, a hard test leaves less room for hidden ones.
+    const [a, b] = [
+      must(built, runTest(id, 'shaking')),
+      must(built, runTest(id, 'shaking', 'hard')),
+    ];
+    if (craftOf(a).lastTest!.found.length === craftOf(b).lastTest!.found.length)
+      expect(after('hard')).toBeGreaterThan(after('normal'));
+    expect(after('normal')).toBeGreaterThan(middle(built));
+  });
+
+  it('finishes a test that an older save had begun', () => {
+    const built = build(ready());
+    const old = structuredClone(built);
+    Object.assign(craftOf(old), { stage: 'testing', until: old.day + 3 });
+    old.calendar.push({
+      id: 99999,
+      day: old.day + 3,
+      type: 'test-shaking',
+      about: craftOf(old).id,
+    });
+    const done = advance(old, 400, handlers);
+    expect(craftOf(done)).toMatchObject({ stage: 'ready', tests: ['shaking'] });
+  });
 });

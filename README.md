@@ -2,17 +2,18 @@
 
 A browser game about building your own space agency: start with an empty field, design spacecraft, and direct their flights. The name is a proposal.
 
-It is at its first step, the **look test**: your land with two buildings and one live rocket launch. It shows whether the game can look real and stay smooth on an ordinary laptop. There is nothing to manage yet.
+It is at its second step, the **rough game**: the first chapter can be played from an empty field to three satellites that photograph the Earth. You take a job or a crazy bet, build the satellite by hand, shake it until the weak part falls off, launch it, and have seconds to decide when something goes wrong. New buildings still look plain.
 
-[Spec](docs/SPEC.md) · [Roadmap](docs/ROADMAP.md) · [Decisions](docs/DECISIONS.md)
+[Spec](docs/SPEC.md) · [How it should feel](docs/PLAY.md) · [Sound](docs/SOUND.md) · [Roadmap](docs/ROADMAP.md) · [Decisions](docs/DECISIONS.md)
 
 ## Try it
 
-Open https://adipro1.github.io/plan-the-burn/ on a computer. The first load is close to 20 MB.
+Open https://adipro1.github.io/plan-the-burn/ on a computer. The first load is about 25 MB.
 
 - Drag to look around, scroll to go closer, click a building to visit it.
-- "Go to the launch pad" starts the launch.
-- "Smoothness and detail" shows how smoothly it runs, and "Copy for Claude" copies the numbers.
+- Follow Toni: the first satellite takes a few minutes. Turn the sound on.
+- There are four places for saved games. The game saves by itself in the browser, and "Save as a file" keeps a copy.
+- "Details" in the settings shows how smoothly it runs, and "Copy the numbers" copies the numbers.
 
 The older game, Plan the Burn, is at https://adipro1.github.io/plan-the-burn/old.html.
 
@@ -36,6 +37,12 @@ mkdir -p /tmp/land-previews
 
 # The ground, the island and where the plants stand. Previews go to the first folder.
 python land/ground.py /tmp/land-previews public/land
+
+# The workshop room. The first file is a picture of the launch pad, seen through its window
+python land/workshop.py launch-pad.jpg public/land
+
+# The tall hall for own rockets, about ten minutes
+python land/rocket_hall.py public/land 2400 64
 
 # The close-up pictures of grass, meadow, gravel and asphalt
 python land/ground_tiles.py /tmp/land-previews public/land

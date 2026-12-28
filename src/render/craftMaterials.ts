@@ -14,12 +14,17 @@ const LOOKS: Record<
 > = {
   'gold foil': [0xf3b85c, 0.33, 1, 0.8, 3.1],
   'silver foil': [0xe0e1e4, 0.31, 1, 0.9, 3.1],
+  // The player's satellite is seen from close by, where deep creases would only flicker.
+  'calm gold foil': [0xffb236, 0.22, 0.9, 0, 1],
+  'calm silver foil': [0xf6f5f2, 0.19, 0.95, 0, 1],
+  'calm pink': [0xf0609c, 0.36, 0.3, 0, 1],
   'craft paint': [0xf0efea, 0.45, 0, 0.006, 1],
   carbon: [0x17171a, 0.5, 0, 0.03, 5],
   steel: [0xa5a39e, 0.34, 1, 0.04, 3],
   bell: [0x75655a, 0.36, 1, 0.05, 4],
   'bell inside': [0x3a3431, 0.55, 0.6, 0.03, 4],
-  'solar cells': [0x101a3c, 0.22, 0.35, 0, 1],
+  glass: [0x0c2038, 0.05, 0.2, 0, 1],
+  'solar cells': [0x14265e, 0.14, 0.45, 0, 1],
   'old skin': [0x9a8f7c, 0.62, 0.35, 0.25, 2],
   stand: [0x34373c, 0.5, 0.2, 0.02, 2],
 };
@@ -45,6 +50,36 @@ const FOIL_CREASES = /* glsl */ `
   diffuseColor.rgb *= mix(1.12, 0.38, smoothstep(0.3, 1.15, length(push) + 0.6 * length(fold)));
 `;
 
+/**
+ * Insulating foil from near by: one loose blanket on each side of the body, with long creases that
+ * mirror the room in soft bands, held at the rim and across the middle by smooth tape and buttons.
+ */
+const CRINKLED = /* glsl */ `
+  float flat_ = smoothstep(0.97, 0.995, max(max(abs(craftNormal.x), abs(craftNormal.y)), abs(craftNormal.z)));
+  vec2 sheet = share.x > 0.5 ? onCraft.zy : share.y > 0.5 ? onCraft.xz : onCraft.xy;
+  float side_ = share.x > 0.5 ? sign(craftNormal.x) * 0.31 : share.y > 0.5 ? 0.17 : sign(craftNormal.z) * 0.43;
+  vec3 folded = texture2D(crinkleMap, sheet * 0.62 + side_).rgb;
+  float pixel_ = max(length(fwidth(onCraft)), 1e-5);
+  // A strip of tape runs across the middle of the upright sides, with buttons above and below.
+  float seam = share.y > 0.5 ? abs(sheet.x) : abs(sheet.y - 0.6);
+  float tape = (1.0 - smoothstep(0.016, 0.016 + pixel_, seam)) * flat_;
+  float under = exp(-max(seam - 0.016, 0.0) * 55.0) * (1.0 - tape) * flat_;
+  vec2 tilted = (folded.rg - 0.5) * mix(CREASED, 0.12, tape);
+  // The foil is pulled in towards the tape.
+  tilted -= (share.y > 0.5 ? vec2(sign(sheet.x), 0.0) : vec2(0.0, sign(sheet.y - 0.6))) * under * 0.32;
+  vec2 at_ = vec2(fract(sheet.x / 0.26 + 0.5) - 0.5, (abs(sheet.y - (share.y > 0.5 ? 0.0 : 0.6)) - 0.27) / 0.26) * 0.26;
+  float far_ = length(at_);
+  float button = BUTTONS * (1.0 - smoothstep(0.013, 0.013 + pixel_, far_)) * flat_;
+  // Small folds run together at each button.
+  float star = exp(-far_ * 24.0) * (1.0 - button) * flat_;
+  tilted -= at_ / max(far_, 0.004) * star * 0.55;
+  tilted += vec2(-at_.y, at_.x) / max(far_, 0.004) * sin(atan(at_.y, at_.x) * 7.0) * star * 0.3;
+  vec3 tilt3 = share.x > 0.5 ? vec3(0.0, tilted.y, tilted.x) : share.y > 0.5 ? vec3(tilted.x, 0.0, tilted.y) : vec3(tilted, 0.0);
+  normal = normalize(normal - normalMatrix * tilt3 * (1.0 - button));
+  diffuseColor.rgb *= (1.0 - 0.4 * under) * (1.0 - 0.45 * star);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.9), button);
+`;
+
 /** Dark blue cells with fine silver lines between them. */
 const CELLS = /* glsl */ `
   vec3 grid = abs(fract(onCraft / 0.256) - 0.5);
@@ -53,14 +88,26 @@ const CELLS = /* glsl */ `
   float lines = share.x * max(line.y, line.z) + share.y * max(line.x, line.z) + share.z * max(line.x, line.y);
   vec3 cell = floor(onCraft / 0.256);
   float tint = fract(sin(dot(cell, vec3(12.9, 78.2, 37.7))) * 4375.5);
-  diffuseColor.rgb = mix(diffuseColor.rgb * (0.75 + 0.5 * tint), vec3(0.42, 0.44, 0.48), lines * 0.8);
+  // Thin silver fingers across each cell, and no two cells lie quite the same, so they glint one by one.
+  vec3 fingers = abs(fract(onCraft / 0.0256) - 0.5);
+  float thin = max(share.x, share.z) * smoothstep(0.40, 0.48, fingers.y) * (1.0 - smoothstep(0.15, 0.4, step_.y * 10.0));
+  vec3 lean_ = fract(sin(cell.xyz * 57.3 + cell.yzx * 113.1) * 4375.5) - 0.5;
+  normal = normalize(normal + normalMatrix * lean_ * 0.07);
+  diffuseColor.rgb = mix(diffuseColor.rgb * (0.7 + 0.7 * tint), vec3(0.42, 0.44, 0.48), max(lines * 0.85, thin * 0.28));
 `;
+
+/** The facets of foil that is seen from near by. See `land/crinkle.py`. */
+const CLOSE: { crinkle: { value: Texture | null } } = { crinkle: { value: null } };
 
 /** The picture of crumpled foil that all craft materials share. */
 export async function loadFolds(): Promise<Texture> {
   const folds = await new TextureLoader().loadAsync(`${import.meta.env.BASE_URL}foil.webp`);
   folds.wrapS = folds.wrapT = RepeatWrapping;
   folds.anisotropy = 8;
+  const { crinkle } = CLOSE;
+  crinkle.value ??= await new TextureLoader().loadAsync(`${import.meta.env.BASE_URL}crinkle.webp`);
+  crinkle.value.wrapS = crinkle.value.wrapT = RepeatWrapping;
+  crinkle.value.anisotropy = 4;
   return folds;
 }
 
@@ -73,10 +120,13 @@ export function craftMaterial(name: string, folds: Texture | null): MeshStandard
     metalness,
     vertexColors: true,
   });
+  // Thin foil throws back almost all light, more than the soft picture of the room holds.
+  if (name.startsWith('calm')) material.envMapIntensity = name === 'calm pink' ? 1 : 2.3;
   if (name === 'bell inside') material.side = BackSide;
   // Creases in the foil and small unevenness in the paint, from the noise picture.
   material.onBeforeCompile = (shader) => {
     shader.uniforms['noiseMap'] = { value: folds };
+    if (name.startsWith('calm')) shader.uniforms['crinkleMap'] = CLOSE.crinkle;
     shader.vertexShader = shader.vertexShader
       .replace('void main() {', 'varying vec3 onCraft;\nvarying vec3 craftNormal;\nvoid main() {')
       .replace(
@@ -90,6 +140,7 @@ export function craftMaterial(name: string, folds: Texture | null): MeshStandard
         'void main() {',
         /* glsl */ `
           uniform sampler2D noiseMap;
+          uniform sampler2D crinkleMap;
           varying vec3 onCraft;
           varying vec3 craftNormal;
           uniform mat3 normalMatrix;
@@ -107,9 +158,23 @@ export function craftMaterial(name: string, folds: Texture | null): MeshStandard
           vec3 cx = crease(on.zy), cy = crease(on.xz), cz = crease(on.xy);
           vec3 push = vec3(0.0, cx.y, cx.x) * share.x + vec3(cy.x, 0.0, cy.y) * share.y + vec3(cz.x, cz.y, 0.0) * share.z;
           normal = normalize(normal - normalize(normalMatrix * push + 1e-6) * length(push) * ${crumple.toFixed(3)} * 1.5);
-          ${name === 'bell' ? BELL_TUBES : name === 'solar cells' ? CELLS : name.endsWith('foil') ? FOIL_CREASES : ''}`,
+          ${
+            name === 'bell'
+              ? BELL_TUBES
+              : name === 'solar cells'
+                ? CELLS
+                : name.startsWith('calm')
+                  ? CRINKLED.replace('CREASED', name === 'calm pink' ? '0.5' : '1.1').replace(
+                      'BUTTONS',
+                      name === 'calm pink' ? '0.0' : '1.0',
+                    )
+                  : name.endsWith('foil')
+                    ? FOIL_CREASES
+                    : ''
+          }`,
       );
   };
-  material.customProgramCacheKey = () => name;
+  material.customProgramCacheKey = () =>
+    name.startsWith('calm') && name !== 'calm pink' ? 'calm' : name;
   return material;
 }

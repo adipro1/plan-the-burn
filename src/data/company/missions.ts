@@ -1,17 +1,28 @@
 import type { Difficulty, TeamName } from '../../game/company/state.ts';
+import { BETS } from './bets.ts';
+import { JOBS_WITH_CHARACTER } from './jobs.ts';
+import type { Twist } from './twists.ts';
 
 /** What a part can do. A mission asks for functions, so the player chooses the parts. */
-export type PartFunction = 'radio' | 'camera' | 'receiver' | 'grapple' | 'engine';
+export type PartFunction =
+  'radio' | 'camera' | 'receiver' | 'grapple' | 'engine' | 'cover' | 'computer';
+
+export interface Cargo {
+  readonly mass: number;
+  readonly uses: number;
+}
 
 export interface Mission {
   readonly key: string;
-  readonly type: 'handmade' | 'small' | 'milestone' | 'rescue';
+  readonly type: 'handmade' | 'small' | 'milestone' | 'rescue' | 'bet';
   readonly client: string;
   /** M in total, before a small contract is adapted to its client. */
   readonly pay: number;
   /** Days from signing to the deadline, on normal difficulty. */
   readonly days: number;
   readonly equipment: readonly PartFunction[];
+  /** What the client brings along: kg, and W that it needs. It takes no spot. */
+  readonly cargo?: Cargo;
   /** km above the ground. */
   readonly altitude: number;
   /** m/s that the spacecraft's own engine has to give, or null if it needs none. */
@@ -27,6 +38,27 @@ export interface Mission {
   readonly lifeDays: number;
   /** Successful flights until the contract is fulfilled. */
   readonly flights: number;
+  /** Share of the pay that comes with the signature, where it is not the usual one. */
+  readonly advance?: number;
+  /** What a loss costs besides the satellite: M, and a part of the good name for a year. */
+  readonly penalty?: { readonly money: number; readonly fame: number };
+  /** A fault that the cargo can have, and how likely it is. */
+  readonly delicate?: { readonly fault: string; readonly likely: number };
+  /** What makes the job different from the others. */
+  readonly twist?: Twist;
+  /** One place for each of several satellites, each with its own rules. */
+  readonly legs?: readonly Leg[];
+  /** Successful flights before the client has heard of the agency. */
+  readonly wins?: number;
+  /** After the deadline the pay falls every ten days instead of every month. */
+  readonly strict?: true;
+}
+
+/** One satellite of a job that needs several. */
+export interface Leg {
+  readonly key: string;
+  readonly altitude: number;
+  readonly twist: Twist;
 }
 
 /** Three years. */
@@ -58,7 +90,7 @@ const HANDMADE: readonly Mission[] = [
     key: 'weather-camera',
     type: 'handmade',
     client: 'weather-service',
-    pay: 6,
+    pay: 5,
     days: 180,
     equipment: ['radio', 'camera'],
     altitude: 600,
@@ -66,6 +98,8 @@ const HANDMADE: readonly Mission[] = [
     staff: LARGER_STAFF,
     technologies: ['earth-camera'],
     after: [FIRST_MISSION],
+    // A cloud has to be seen before it is a storm: the big camera, or the small one held still.
+    twist: { asks: { sharp: 2 } },
     ownIncome: 0.12,
     lifeDays: LIFE,
     flights: 1,
@@ -74,7 +108,7 @@ const HANDMADE: readonly Mission[] = [
     key: 'ship-tracking',
     type: 'handmade',
     client: 'harbour-office',
-    pay: 5.5,
+    pay: 4.6,
     days: 180,
     equipment: ['radio', 'receiver'],
     altitude: 550,
@@ -82,6 +116,8 @@ const HANDMADE: readonly Mission[] = [
     staff: LARGER_STAFF,
     technologies: ['better-antenna'],
     after: [FIRST_MISSION],
+    // Ships also sail through the longest night.
+    twist: { dark: 1.6 },
     ownIncome: 0.1,
     lifeDays: LIFE,
     flights: 1,
@@ -90,7 +126,7 @@ const HANDMADE: readonly Mission[] = [
     key: 'space-junk',
     type: 'handmade',
     client: 'orbit-watch',
-    pay: 8,
+    pay: 7,
     days: 240,
     equipment: ['radio', 'grapple', 'engine'],
     altitude: 700,
@@ -107,12 +143,22 @@ const HANDMADE: readonly Mission[] = [
     key: 'earth-photos',
     type: 'milestone',
     client: 'earth-atlas',
-    pay: 14,
-    days: 540,
-    equipment: ['radio', 'camera'],
+    pay: 17,
+    days: 720,
+    equipment: ['radio', 'camera', 'computer'],
     altitude: 600,
     deltaV: null,
     staff: LARGER_STAFF,
+    // Three places on Earth, and none of them is content with the satellite for another.
+    legs: [
+      { key: 'day', altitude: 600, twist: { asks: { sharp: 3, signal: 3, life: 2 } } },
+      { key: 'ice', altitude: 700, twist: { asks: { sharp: 3, warmth: 2, life: 2 }, most: 122 } },
+      {
+        key: 'night',
+        altitude: 550,
+        twist: { asks: { sharp: 2, signal: 2, life: 2 }, dark: 1.3, room: 20 },
+      },
+    ],
     // Good pictures, a strong enough radio to send them, and years of work without a repair.
     technologies: ['earth-camera', 'better-antenna', 'reliable-electronics'],
     after: [FIRST_MISSION],
@@ -140,7 +186,7 @@ const RESCUE: Mission = {
   flights: 1,
 };
 
-type Job = Pick<Mission, 'pay' | 'equipment' | 'technologies'>;
+type Job = Pick<Mission, 'pay' | 'equipment' | 'technologies' | 'cargo'>;
 type Orbit = Pick<Mission, 'altitude' | 'deltaV'> & {
   readonly payFactor: number;
   readonly equipment: readonly PartFunction[];
@@ -149,14 +195,18 @@ type Orbit = Pick<Mission, 'altitude' | 'deltaV'> & {
 
 /** The building blocks of small contracts: what to do, and where. */
 const JOBS: Readonly<Record<string, Job>> = {
-  message: { pay: 3.6, equipment: ['radio'], technologies: [] },
+  message: { pay: 3.5, equipment: ['radio'], technologies: [] },
+  // Needs little space but a lot of power, so the small battery is not enough.
+  experiment: { pay: 3.9, equipment: ['radio'], technologies: [], cargo: { mass: 15, uses: 20 } },
+  // Almost as much as the frame can carry. There is no weight left for anything better.
+  load: { pay: 4, equipment: ['radio'], technologies: [], cargo: { mass: 112, uses: 0 } },
   photo: {
-    pay: 4.4,
+    pay: 3.9,
     equipment: ['radio', 'camera'],
     technologies: ['earth-camera'],
   },
   signal: {
-    pay: 4.1,
+    pay: 3.6,
     equipment: ['radio', 'receiver'],
     technologies: ['better-antenna'],
   },
@@ -189,25 +239,35 @@ export const HURRY: readonly { readonly days: number; readonly pay: number }[] =
 ];
 
 const SMALL: readonly Mission[] = Object.entries(JOBS).flatMap(([jobKey, job]) =>
-  Object.entries(ORBITS).map(([orbitKey, orbit]): Mission => ({
-    key: `small-${jobKey}-${orbitKey}`,
-    type: 'small',
-    client: '',
-    pay: job.pay * orbit.payFactor,
-    days: 150,
-    equipment: [...job.equipment, ...orbit.equipment],
-    altitude: orbit.altitude,
-    deltaV: orbit.deltaV,
-    staff: SMALL_STAFF,
-    technologies: [...job.technologies, ...orbit.technologies],
-    after: [],
-    ownIncome: null,
-    lifeDays: LIFE,
-    flights: 1,
-  })),
+  // With the heavy load on board, no engine and tank would fit any more.
+  Object.entries(ORBITS)
+    .filter(([orbitKey]) => jobKey !== 'load' || orbitKey !== 'high')
+    .map(([orbitKey, orbit]): Mission => ({
+      key: `small-${jobKey}-${orbitKey}`,
+      type: 'small',
+      client: '',
+      pay: job.pay * orbit.payFactor,
+      days: 150,
+      equipment: [...job.equipment, ...orbit.equipment],
+      ...(job.cargo && { cargo: job.cargo }),
+      altitude: orbit.altitude,
+      deltaV: orbit.deltaV,
+      staff: SMALL_STAFF,
+      technologies: [...job.technologies, ...orbit.technologies],
+      after: [],
+      ownIncome: null,
+      lifeDays: LIFE,
+      flights: 1,
+    })),
 );
 
-export const MISSIONS: readonly Mission[] = [...HANDMADE, ...SMALL, RESCUE];
+export const MISSIONS: readonly Mission[] = [
+  ...HANDMADE,
+  ...JOBS_WITH_CHARACTER,
+  ...SMALL,
+  ...BETS,
+  RESCUE,
+];
 
 export function findMission(key: string): Mission {
   const mission = MISSIONS.find((m) => m.key === key);
@@ -216,6 +276,6 @@ export function findMission(key: string): Mission {
 }
 
 /** M on the first day. */
-export const START_MONEY: Readonly<Record<Difficulty, number>> = { easy: 16, normal: 12, hard: 9 };
+export const START_MONEY: Readonly<Record<Difficulty, number>> = { easy: 12, normal: 8, hard: 7 };
 /** Factor on every deadline. */
 export const DEADLINES: Readonly<Record<Difficulty, number>> = { easy: 1.4, normal: 1, hard: 0.8 };

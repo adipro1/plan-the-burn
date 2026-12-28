@@ -50,6 +50,12 @@ export function book(company: Company, kind: MoneyKind, amount: number): void {
   company.bookings.push({ day: company.day, kind, amount: tidy(amount) });
 }
 
+/**
+ * What clients pay is always a whole number of tenths of a million, so that every screen shows the
+ * same amount and the parts of a pay add up.
+ */
+export const tenth = (amount: number): number => Math.round(amount * 10 + 1e-6) / 10;
+
 /** Whole credits, so that small errors do not add up. */
 const tidy = (amount: number) => Math.round(amount * 1e6) / 1e6;
 

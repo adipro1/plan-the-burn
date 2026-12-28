@@ -13,6 +13,7 @@ import { LAND } from '../../data/land.ts';
 import { loadData, loadModel, loadPicture } from './load.ts';
 import { makeOutdoor, outdoor } from './outdoor.ts';
 import { alsoCompile, contactMaterial, MIRROR, vehicleMaterial } from './Paint.ts';
+import { unzip } from './unzip.ts';
 
 /** The colours and the light of a building come from two pictures that Blender made. */
 export function bakedMaterial(color: Texture, light: Texture, rough = 0.72): MeshStandardMaterial {
@@ -53,7 +54,7 @@ function wallMaterial(color: Texture, light: Texture): MeshStandardMaterial {
 }
 
 /** Small things: each corner carries its colour, its shine and its light, so they stay crisp. */
-function partsMaterial(): MeshStandardMaterial {
+export function partsMaterial(): MeshStandardMaterial {
   const material = makeOutdoor(new MeshStandardMaterial({ vertexColors: true, metalness: 1 }), {
     vertexHead: 'attribute vec3 color_1; varying vec3 partLight; varying vec2 surface;',
     // The file holds the roots of the values, which keeps dark colours apart.
@@ -80,7 +81,10 @@ function partsMaterial(): MeshStandardMaterial {
   });
 }
 
-/** Clear foil: milky where it is seen from the side, with soft folds. */
+/**
+ * Clear foil: milky where it is seen from the side, with soft folds. Both sides are drawn at once
+ * (`forceSinglePass`). Otherwise Three.js sets the material up anew three times in every picture.
+ */
 const film = () =>
   makeOutdoor(
     new MeshStandardMaterial({
@@ -89,6 +93,7 @@ const film = () =>
       transparent: true,
       opacity: 0.2,
       side: DoubleSide,
+      forceSinglePass: true,
       depthWrite: false,
     }),
     {
@@ -99,9 +104,12 @@ const film = () =>
   );
 
 /** Two flags in the colours of the agency. The wind moves the cloth, more at the free end. */
-const cloth = () =>
+/** 1 when the flags hang low and heavy after a loss. */
+export const flagsLow = { value: 0 };
+export const cloth = () =>
   makeOutdoor(new MeshStandardMaterial({ roughness: 0.9, side: DoubleSide }), {
-    vertexHead: 'varying vec2 onCloth;',
+    uniforms: { flagsLow },
+    vertexHead: 'varying vec2 onCloth; uniform float flagsLow;',
     vertex: `onCloth = uv;
       {
         float free = uv.x, half_ = step(0.5, uv.y);
@@ -114,7 +122,9 @@ const cloth = () =>
           slope += cos(free * k - t * float(i) * 0.8 + uv.y * 3.0) * 5.5;
         }
         vec3 lift = vec3(-0.10 * free * free, -0.16 * free * free, 0.13 * reach * sqrt(free)) / length(modelMatrix[0].xyz);
-        transformed += lift;
+        transformed += lift * (1.0 - 0.6 * flagsLow);
+        // Half way down the pole, and without wind.
+        transformed += vec3(-1.45 * free, -1.7 - 1.05 * free, 0.0) * flagsLow / length(modelMatrix[0].xyz);
         vNormal = normalize(normalMatrix * vec3(-slope * 0.055 * sqrt(free), 0.12, 1.0));
       }`,
     head: 'varying vec2 onCloth;',
@@ -164,6 +174,7 @@ const wire = () =>
       color: 0x31453a,
       transparent: true,
       side: DoubleSide,
+      forceSinglePass: true,
       depthWrite: false,
       map: null,
     }),
@@ -184,7 +195,7 @@ const wire = () =>
 const lampFace = new MeshBasicMaterial({ color: new Color(6, 5.4, 4.6) });
 
 /** Street lamps and signs glow only when it gets dark. */
-const lampOutside = () =>
+export const lampOutside = () =>
   alsoCompile(new MeshBasicMaterial({ color: 0xffffff }), 'lamp outside', (shader) => {
     shader.uniforms['lampsOutside'] = outdoor.lampsOutside;
     shader.fragmentShader = shader.fragmentShader
@@ -199,9 +210,8 @@ const lampOutside = () =>
 const ZIPPED = new Set(['hall', 'office', 'yard', 'deck']);
 
 async function loadZipped(name: string): Promise<Object3D> {
-  const zipped = new Blob([await loadData(`${name}.model`)]);
-  const open = zipped.stream().pipeThrough(new DecompressionStream('gzip'));
-  return (await new GLTFLoader().parseAsync(await new Response(open).arrayBuffer(), '')).scene;
+  const open = await unzip(await loadData(`${name}.model`));
+  return (await new GLTFLoader().parseAsync(open, '')).scene;
 }
 
 export async function loadBuilding(name: string): Promise<Object3D> {

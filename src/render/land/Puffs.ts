@@ -21,11 +21,13 @@ import { SKY_LOOKUP, outdoor } from './outdoor.ts';
 const VERTEX = /* glsl */ `
   attribute vec4 spot;
   attribute vec4 look;
-  attribute float heat;
+  attribute vec2 heat;
   ${SKY_LOOKUP}
   uniform vec3 fireAt;
   uniform vec3 sunColor;
   uniform vec3 skyColor;
+  uniform vec3 lightAbove;
+  uniform float litTo;
   uniform vec3 fireColor;
   uniform vec3 tint;
   uniform float hazeAmount;
@@ -59,7 +61,7 @@ const VERTEX = /* glsl */ `
     vec3 fire = fireColor / (1.0 + d * d / 420.0);
     vec3 a2 = toSun * toSun, b2 = toSky * toSky, c2 = toFire * toFire;
     vec3 even = (skyColor * 0.75 + fire * 0.35) / 6.0;
-    vec3 sun = sunColor * 0.85, sky = skyColor * 0.55;
+    vec3 sun = mix(sunColor, lightAbove, clamp(high / litTo, 0.0, 1.0)) * 0.85, sky = skyColor * 0.55;
     side0 = even + sun * a2.x * step(0.0, toSun.x) + sky * b2.x * step(0.0, toSky.x) + fire * c2.x * step(0.0, toFire.x);
     side1 = even + sun * a2.x * step(toSun.x, 0.0) + sky * b2.x * step(toSky.x, 0.0) + fire * c2.x * step(toFire.x, 0.0);
     side2 = even + sun * a2.y * step(0.0, toSun.y) + sky * b2.y * step(0.0, toSky.y) + fire * c2.y * step(0.0, toFire.y);
@@ -70,8 +72,8 @@ const VERTEX = /* glsl */ `
     float far = length(place - cameraPosition);
     float veil = 1.0 - exp(-far * hazeAmount * (0.35 + 0.65 * exp(-max(cameraPosition.y, 0.0) / 2600.0)) * exp(-max(high, 0.0) / 5000.0));
     vec3 ray = (place - cameraPosition) / far;
-    vec3 hot = vec3(9.0, 3.4, 0.8) * heat * heat;
-    vec3 through = tint / 3.14159 * (1.0 - veil);
+    vec3 hot = mix(vec3(9.0, 3.4, 0.8), vec3(6.5, 1.35, 0.07), heat.y) * heat.x * heat.x;
+    vec3 through = tint * (1.0 - 0.9 * heat.y) / 3.14159 * (1.0 - veil);
     side0 = side0 * through + hot / 6.0 * (1.0 - veil);
     side1 = side1 * through + hot / 6.0 * (1.0 - veil);
     side2 = side2 * through + hot / 6.0 * (1.0 - veil);
@@ -119,6 +121,8 @@ export interface Puff {
   cover: number;
   /** How much it glows by itself, 0 to 1. */
   heat: number;
+  /** How dark it is, 0 for steam and 1 for soot. */
+  soot?: number;
   /** Its size at the start. Only used to give every puff its own grain. */
   first?: number;
 }
@@ -132,6 +136,9 @@ export class Puffs {
   readonly #order: { index: number; far: number }[];
   readonly fireAt = new Vector3();
   readonly fireColor = new Color(0, 0, 0);
+  /** Sunlight high over the land, and the height, m, at which it is that strong. */
+  readonly lightAbove = new Color(0, 0, 0);
+  readonly litTo = { value: 1e9 };
 
   constructor(
     most: number,
@@ -150,7 +157,7 @@ export class Puffs {
     };
     this.#spot = make(4);
     this.#look = make(4);
-    this.#heat = make(1);
+    this.#heat = make(2);
     geometry.setAttribute('spot', this.#spot);
     geometry.setAttribute('look', this.#look);
     geometry.setAttribute('heat', this.#heat);
@@ -161,12 +168,15 @@ export class Puffs {
         uniforms: {
           skyMap: outdoor.sky,
           sunDirection: outdoor.sun,
+          trueSun: outdoor.trueSun,
           hazeAmount: outdoor.haze,
           detailMap: outdoor.detail,
           sheetA: { value: pictures.a },
           sheetB: { value: pictures.b },
           sunColor: { value: light.sun },
           skyColor: { value: light.sky },
+          lightAbove: { value: this.lightAbove },
+          litTo: this.litTo,
           fireAt: { value: this.fireAt },
           fireColor: { value: this.fireColor },
           tint: { value: tint },
@@ -213,7 +223,7 @@ export class Puffs {
       if (!p) continue;
       this.#spot.setXYZW(k, p.x, p.y, p.z, p.size);
       this.#look.setXYZW(k, p.turn, p.cell, p.cover, p.first ?? 0);
-      this.#heat.setX(k, p.heat);
+      this.#heat.setXY(k, p.heat, p.soot ?? 0);
     }
     for (const attribute of [this.#spot, this.#look, this.#heat]) {
       attribute.clearUpdateRanges();

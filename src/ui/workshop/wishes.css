@@ -1,0 +1,45 @@
+/* What makes one job different from the last, and Toni's advice for whoever asks. */
+.wish {
+  margin-top: 12px;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.wish > p + p {
+  margin-top: 6px;
+}
+.wish-said {
+  padding-left: 10px;
+  border-left: 3px solid var(--foil);
+  color: var(--white);
+  font-weight: 600;
+}
+.wish-ticks {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+}
+.wish-ticks li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--alarm);
+  font-weight: 600;
+}
+.wish-ticks li[data-good='true'] {
+  color: var(--go);
+}
+.advice {
+  padding-right: 8px;
+}
+.advice-ask {
+  flex: none;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 10px;
+  background: var(--night-3);
+  color: var(--white);
+  font-weight: 650;
+}
+.advice-ask:hover {
+  background: var(--night-4, #35517a);
+}

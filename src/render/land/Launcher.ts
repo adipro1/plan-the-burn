@@ -1,7 +1,4 @@
 import {
-  BoxGeometry,
-  BufferAttribute,
-  type BufferGeometry,
   Color,
   CustomBlending,
   Group,
@@ -10,6 +7,7 @@ import {
   type Object3D,
   OneFactor,
   PlaneGeometry,
+  type Quaternion,
   ShaderMaterial,
   type Texture,
   Vector3,
@@ -17,6 +15,10 @@ import {
 } from 'three';
 import { LAND, PAD } from '../../data/land.ts';
 import { type Ascent, type AscentState, airDensity } from '../../sim/ascent.ts';
+import { BODIES } from '../../data/company/bodies.ts';
+import { PARTS } from '../../data/company/parts.ts';
+import { loadSatellite, openWings } from '../craft/Satellite.ts';
+import type { PartModel, SatelliteKit } from '../craft/Satellite.ts';
 import { craftMaterial, loadFolds } from '../craftMaterials.ts';
 import { loadBuilding } from './Buildings.ts';
 import { Flame } from './Flame.ts';
@@ -38,7 +40,7 @@ const smooth = (from: number, to: number, x: number) => {
 };
 
 /** A round shine that keeps a least size on the screen, so a far flame can still be seen. */
-function createGlare(): Mesh<PlaneGeometry, ShaderMaterial> {
+export function createGlare(): Mesh<PlaneGeometry, ShaderMaterial> {
   const glare = new Mesh(
     new PlaneGeometry(2, 2),
     new ShaderMaterial({
@@ -85,13 +87,32 @@ function createGlare(): Mesh<PlaneGeometry, ShaderMaterial> {
   return glare;
 }
 
-const white = (geometry: BufferGeometry) => {
-  const count = geometry.getAttribute('position').count;
-  geometry.setAttribute('color', new BufferAttribute(new Float32Array(count * 3).fill(1), 3));
-  return geometry;
+/** The rented rocket with everything that comes off it, and the pad it stands on. */
+/** What goes wrong on a flight, as far as it can be seen on the rocket and the satellite. */
+export interface Mishap {
+  /** Seconds that one half of the shell hangs on, and whether it hits the satellite. */
+  readonly shellHangs: number;
+  readonly shellHits: boolean;
+  /** Mission time between which the engines cough. */
+  readonly rough: readonly [from: number, to: number];
+  /** One wing stays folded until this many seconds after the release. */
+  readonly wingOpens: number;
+  /** How fast the satellite turns after the release, rad/s, and when that ends, s. */
+  readonly spin: number;
+  readonly spinEnds: number;
+  /** Mission time from which on nothing burns any more. */
+  readonly over: number;
+}
+export const NO_MISHAP: Mishap = {
+  shellHangs: 0,
+  shellHits: false,
+  rough: [Infinity, Infinity],
+  wingOpens: 0,
+  spin: 0,
+  spinEnds: Infinity,
+  over: Infinity,
 };
 
-/** The rented rocket with everything that comes off it, and the pad it stands on. */
 export class Launcher {
   /** Booster, upper stage, fairing and satellite. Its origin is the foot of the booster. */
   readonly rocket = new Group();
@@ -99,8 +120,11 @@ export class Launcher {
   readonly #booster = new Group();
   readonly #upper = new Group();
   readonly #satellite = new Group();
+  /** The model of the upper stage. */
+  #stage: Object3D | null = null;
   readonly #halves: Object3D[] = [];
-  readonly #wings: Object3D[][] = [];
+  #kit: SatelliteKit | null = null;
+  #wings: PartModel['wings'] = [];
   readonly #arms: Object3D[] = [];
   readonly #fire: Flame;
   readonly #jet: Flame;
@@ -112,6 +136,8 @@ export class Launcher {
   power = 0;
   /** Close to the rocket the shine would hide it. */
   shine = 1;
+  /** What goes wrong on this flight. */
+  mishap: Mishap = NO_MISHAP;
 
   constructor(noise: Texture) {
     this.#fire = new Flame(noise, 1.75, false, 5);
@@ -126,12 +152,12 @@ export class Launcher {
   }
 
   async load(): Promise<void> {
-    const [booster, half, deck, upper, satellite, tower, folds] = await Promise.all([
+    const [booster, half, deck, upper, kit, tower, folds] = await Promise.all([
       loadBuilding('booster'),
       loadBuilding('fairing'),
       loadBuilding('deck'),
       loadModel('upper'),
-      loadModel('satellite'),
+      loadSatellite(),
       loadModel('tower'),
       loadFolds(),
     ]);
@@ -154,10 +180,11 @@ export class Launcher {
         part.castShadow = part.receiveShadow = true;
       });
     dress(upper);
-    dress(satellite);
     this.#upper.add(upper);
-    this.#satellite.add(satellite);
-    this.#addWings(folds);
+    this.#stage = upper;
+    this.#kit = kit;
+    // Everything is on board until the first design is known, so that nothing is new later.
+    this.showParts([...Object.keys(PARTS), 'small-satellite-light'], true);
     // The pad.
     deck.position.set(PAD.at[0], PAD.level, PAD.at[1]);
     tower.position.copy(deck.position);
@@ -171,35 +198,41 @@ export class Launcher {
     this.pad.add(deck, tower);
   }
 
-  /** Two wings of three panels each. They lie folded against the sides until the satellite is free. */
-  #addWings(folds: Texture): void {
-    const cells = craftMaterial('solar cells', folds);
-    const back = craftMaterial('craft paint', folds);
-    const steel = craftMaterial('steel', folds);
-    const panel = white(new BoxGeometry(0.02, 0.96, 1.02).translate(-0.012, 0, 0.55));
-    const plate = white(new BoxGeometry(0.02, 0.98, 1.04).translate(0.012, 0, 0.55));
-    const arm = white(new BoxGeometry(0.035, 0.05, 0.3).translate(0, 0, 0.1));
-    for (const side of [0, Math.PI]) {
-      const root = new Group();
-      root.position.set(0, 0.58, 0);
-      root.rotation.y = side;
-      this.#satellite.add(root);
-      let holder: Object3D = root;
-      const chain: Object3D[] = [];
-      for (let k = 0; k < 3; k++) {
-        const hinge = new Group();
-        hinge.position.set(k ? 0 : 0.0, 0, k ? 1.09 : 0.6);
-        // The cells of both wings look the same way.
-        const shown = [new Mesh(panel, cells), new Mesh(plate, back), new Mesh(arm, steel)];
-        if (side) for (const part of shown) part.scale.x = -1;
-        hinge.add(...shown);
-        for (const part of hinge.children) part.castShadow = part.receiveShadow = true;
-        holder.add(hinge);
-        chain.push(hinge);
-        holder = hinge;
-      }
-      this.#wings.push(chain);
-    }
+  /** Shows the satellite with exactly the body and the parts that the player has chosen. */
+  showParts(design: readonly string[], cargo: boolean): void {
+    const kit = this.#kit;
+    if (!kit) return;
+    const body = design.find((key) => key in BODIES) ?? 'small-satellite';
+    const parts = design.filter((key) => key in PARTS).map((key) => kit.part(key));
+    this.#wings = parts.flatMap(({ wings }) => wings);
+    this.#satellite.clear();
+    this.#satellite.add(
+      kit.body(body, design.includes('insulating-foil'), design.includes('pink')).object,
+      ...parts.map(({ object }) => object),
+      ...(cargo ? [kit.cargo()] : []),
+    );
+    const { mask } = this.#satellite.layers;
+    this.#satellite.traverse((part) => (part.layers.mask = mask));
+  }
+
+  /** After a blast only the front part is left. It flies on by itself. */
+  breakUp(at: Vector3, turn: Quaternion, whole: boolean): void {
+    this.#booster.visible = false;
+    this.#upper.visible = whole;
+    this.#upper.position.set(0, -4, 0);
+    this.rocket.position.copy(at);
+    this.rocket.quaternion.copy(turn);
+    this.rocket.updateMatrixWorld();
+  }
+
+  /** The satellite is thrown off its stage when that bursts under it. */
+  throwOff(since: number): void {
+    this.#booster.visible = false;
+    for (const part of this.#upper.children) if (part !== this.#satellite) part.visible = false;
+    this.#satellite.position.y = SATELLITE_AT + 9 * since;
+    this.#satellite.position.x = 2.2 * since;
+    this.#satellite.rotation.set(1.9 * since, 0.5 * since, 0.9 * since);
+    this.rocket.updateMatrixWorld();
   }
 
   /**
@@ -207,12 +240,24 @@ export class Launcher {
    * lift-off `t` is negative and the rocket stands still.
    */
   pose(t: number, s: AscentState, { events }: Ascent, time: number, floor: number): void {
-    const { rocket } = this;
-    rocket.rotation.z = -s.lean;
+    const { rocket, mishap } = this;
+    rocket.rotation.set(0, 0, -s.lean);
+    this.#upper.position.set(0, UPPER_AT, 0);
+    this.#upper.visible = true;
+    // What is still inside the rocket need not be drawn.
+    if (this.#stage) this.#stage.visible = t > events.boosterCutoff - 2;
+    this.#satellite.visible = t > events.fairing - 0.5;
+    // Irregular, as an engine that gets too little fuel.
+    const [roughFrom, roughTo] = mishap.rough;
+    const cough =
+      t > roughFrom && t < roughTo
+        ? 0.62 + 0.38 * Math.sin(time * 23) * Math.sin(time * 9.7 + 1) - 0.2 * Math.sin(time * 61)
+        : 1;
     const thin = 1 - Math.min(1, (airDensity(s.altitude) / 1.225) ** 0.42 * 1.02);
     const lit =
       smooth(IGNITION, IGNITION + 1.6, t) * (1 - smooth(0, 0.35, t - events.boosterCutoff));
-    this.power = lit * (t < 0 ? 0.75 + 0.25 * lit : s.throttle * 0.6 + 0.4);
+    this.power =
+      t >= mishap.over ? 0 : lit * cough * (t < 0 ? 0.75 + 0.25 * lit : s.throttle * 0.6 + 0.4);
     this.#fire.set({ power: this.power, thin, time }, floor);
     this.glare.visible = this.power > 0.01;
     const { power, size } = this.glare.material.uniforms;
@@ -232,33 +277,42 @@ export class Launcher {
     this.#booster.visible = gap < 9000;
     this.#booster.position.set(-0.004 * free * free, -gap, 0.12 * free);
     this.#booster.rotation.set(0.006 * free, 0.01 * free, 0.011 * free + 0.0016 * free * free);
-    const jet = smooth(0, 0.5, burning) * (1 - smooth(0, 0.2, t - events.upperCutoff));
+    const jet =
+      t >= mishap.over
+        ? 0
+        : cough * smooth(0, 0.5, burning) * (1 - smooth(0, 0.2, t - events.upperCutoff));
     this.#jet.set({ power: jet * (1 + 2.5 * Math.exp(-burning * 5)), thin: 1, time });
 
     // The two shells swing outwards and stay behind.
-    const open = Math.max(0, t - events.fairing);
     this.#halves.forEach((half, i) => {
       const side = i ? 1 : -1;
-      half.visible = open < 60;
+      half.visible = t - events.fairing < 60;
+      // The half that hangs on is held at its upper end and swings around it.
+      const late = i ? mishap.shellHangs : 0;
+      const hangs = Math.min(Math.max(0, t - events.fairing), late);
+      const open = Math.max(0, t - events.fairing - late);
+      const swung = i && late > 0 ? 0.13 * Math.sin(hangs * 2.4) * smooth(0, 1, hangs) : 0;
       half.position.set(
         0,
         FAIRING_AT - UPPER_AT - 0.5 * upperPull * open * open * 0.16,
         side * 3.1 * open,
       );
-      half.rotation.x = side * (0.42 * open + 0.03 * open * open);
+      half.rotation.x = side * (0.42 * open + 0.03 * open * open) + swung;
     });
 
     // The satellite floats off, unfolds its wings and turns them to the Sun.
     const alone = Math.max(0, t - events.release);
     this.#satellite.position.set(0, SATELLITE_AT + 0.55 * alone, 0);
-    this.#satellite.rotation.set(0, 0.035 * alone, 0);
-    for (const chain of this.#wings)
-      chain.forEach((hinge, k) => {
-        const out = smooth(3 + k * 1.1, 6.2 + k * 1.1, alone);
-        // Folded, the panels lie on each other like a letter.
-        hinge.rotation.x =
-          (1 - out) * (k === 0 ? -Math.PI / 2 : k === 1 ? Math.PI * 0.97 : -Math.PI * 0.97);
-      });
+    // A knock from the shell leaves it crooked, and once it is free it turns head over heels.
+    const knock = mishap.shellHits
+      ? 0.2 * smooth(0, 0.25, t - events.fairing - mishap.shellHangs - 0.35)
+      : 0;
+    const turning = mishap.spin * Math.min(alone, mishap.spinEnds + spinDown(alone, mishap));
+    this.#satellite.rotation.set(knock + turning, 0.035 * alone, turning * 0.42 - knock * 0.6);
+    openWings(
+      this.#wings,
+      (hinge, wing) => (alone - 3 - hinge * 1.1 - (wing ? mishap.wingOpens : 0)) / 3.2,
+    );
     this.#upper.rotation.set(0, 0, 0);
 
     const away = smooth(ARMS_AWAY, ARMS_AWAY + 4.5, t);
@@ -279,6 +333,10 @@ export class Launcher {
     } else outdoor.fireColor.value.setRGB(0, 0, 0);
   }
 }
+
+/** A spin that is stopped runs out within two seconds. */
+const spinDown = (alone: number, { spinEnds }: Mishap) =>
+  alone > spinEnds ? 1 - Math.exp(-(alone - spinEnds)) : 0;
 
 export const PAD_FOOT = new Vector3(PAD.at[0], PAD.level + PAD.mount, PAD.at[1]);
 export const LAND_MIDDLE = new Vector3(0, LAND.level, 0);

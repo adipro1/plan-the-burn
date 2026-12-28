@@ -24,6 +24,7 @@ import { companyTextB } from '../../src/text/company-b.ts';
 const world = vi.hoisted(() => ({ office: 1, lab: 1, load: 0 }));
 vi.mock('../../src/game/company/land.ts', () => ({
   levelOf: () => world.office as 0 | Level,
+  perk: () => null,
   officeRoom: () => [4, 10, 40, 150][world.office],
   labRoom: () => world.lab,
 }));

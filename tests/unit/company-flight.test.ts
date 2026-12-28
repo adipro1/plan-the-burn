@@ -4,7 +4,7 @@ import { copyDesign, saveDesign } from '../../src/game/company/design.ts';
 import { advance } from '../../src/game/company/engine.ts';
 import { flightHandlers, launch, launchOffer, nextRocket } from '../../src/game/company/flight.ts';
 import { shopHandlers } from '../../src/game/company/shop.ts';
-import type { Company, Craft, TestKind } from '../../src/game/company/state.ts';
+import type { Company, Craft, FlightReport, TestKind } from '../../src/game/company/state.ts';
 import {
   runTest,
   startCraft,
@@ -12,7 +12,7 @@ import {
   workshopHandlers,
 } from '../../src/game/company/workshop.ts';
 import { companyTextC } from '../../src/text/company-c.ts';
-import { basics, must, refusal, signed, start } from './company-c-help.ts';
+import { basics, firstFlight, must, refusal, signed, start } from './company-c-help.ts';
 
 const calls = vi.hoisted(() => ({
   settle: vi.fn((_company: unknown, _contract: number, outcome: string) =>
@@ -30,6 +30,11 @@ vi.mock('../../src/game/company/people.ts', () => ({
 vi.mock('../../src/game/company/contracts.ts', () => ({
   settle: calls.settle,
   progress: () => ({ done: 0, needed: 1 }),
+  legOf: () => 0,
+  stakeOf: () => 0,
+  clientLends: (state: Company, _: number, price: number) => (state.money >= price ? 0 : null),
+  borrow: () => undefined,
+  rethinkOffers: () => undefined,
 }));
 vi.mock('../../src/game/company/research.ts', () => ({
   useData: calls.useData,
@@ -41,6 +46,8 @@ vi.mock('../../src/data/company/missions.ts', async (original) => {
     ...real,
     findMission: (key: string) => ({
       ...real.findMission(key),
+      // A plain photo job, so that these flights are about the flight and not about the parts.
+      ...(key === 'earth-photos' && { legs: undefined, equipment: ['radio', 'camera'] }),
       ownIncome: key === 'earth-photos' ? 0.1 : null,
       lifeDays: 900,
     }),
@@ -53,8 +60,14 @@ const centre = { id: 902, kind: 'tests', plot: 1, level: 3, works: null } as con
 const craftOf = (company: Company): Craft => company.crafts[0]!;
 
 /** A finished craft, with the design under two names. */
-function built(parts: Record<string, string>, mission: string, dice = 1, flown = 0): Company {
-  let company = start({ dice, contracts: [signed(500, mission)] });
+function built(
+  parts: Record<string, string>,
+  mission: string,
+  dice = 1,
+  flown = 0,
+  reports: FlightReport[] = [],
+): Company {
+  let company = start({ dice, reports, contracts: [signed(500, mission)] });
   company.buildings.push({ ...centre });
   company = must(company, saveDesign('Echo', 'small-satellite', parts));
   company.designs[0]!.flown = flown;
@@ -121,12 +134,13 @@ describe('a flight without faults', () => {
     expect(after.reports).toMatchObject([
       { outcome: 'success', fault: null, test: null, pay: 3.5 },
     ]);
-    expect(calls.settle).toHaveBeenCalledWith(expect.anything(), 500, 'success');
+    expect(calls.settle).toHaveBeenCalledWith(expect.anything(), 500, 'success', undefined);
     expect(calls.learn).toHaveBeenCalledWith(expect.anything(), 'success');
     expect(calls.useData).toHaveBeenCalledWith(expect.anything(), 'earth-photos');
     // The same design under another name is proven too.
     expect(after.designs.map((design) => design.flown)).toEqual([1, 1]);
-    expect(after.satellites).toMatchObject([{ mission: 'earth-photos', until: after.day + 900 }]);
+    // Every idea is known here, and long-life parts make 900 days half as long again.
+    expect(after.satellites).toMatchObject([{ mission: 'earth-photos', until: after.day + 1350 }]);
     expect(after.satellites[0]!.income).toBeGreaterThan(0);
     expect(after.notices.at(-1)).toMatchObject({ kind: 'flight-success', stop: true });
     expect(craftOf(after).stage).toBe('gone');
@@ -233,25 +247,25 @@ describe('the chance of success', () => {
     let low = 0;
     let high = 0;
     for (let i = 0; i < RUNS; i++) {
-      let company = built(parts, mission, i * 104729, flown);
+      let company = built(parts, mission, i * 104729, flown, [firstFlight]);
       for (const kind of tests)
         company = advance(must(company, runTest(craftOf(company).id, kind)), 1000, handlers);
       const range = successRange(company, craftOf(company));
       low += range[0] / RUNS;
       high += range[1] / RUNS;
-      if (fly(company).reports[0]?.outcome === 'success') successes += 1;
+      if (fly(company).reports.at(-1)?.outcome === 'success') successes += 1;
     }
     return { rate: successes / RUNS, low, high };
   }
 
   for (const [name, parts, mission, tests] of designs)
-    it(`of a ${name} is about 75, 90 and 95 percent, and the estimate is honest`, () => {
+    it(`of a ${name} is about 75, 90 and 94 percent, and the estimate is honest`, () => {
       const untested = measure(parts, mission, []);
       const tested = measure(parts, mission, tests);
       const proven = measure(parts, mission, tests, 1);
       expect(Math.abs(untested.rate - 0.75)).toBeLessThan(0.06);
       expect(Math.abs(tested.rate - 0.9)).toBeLessThan(0.04);
-      expect(Math.abs(proven.rate - 0.95)).toBeLessThan(0.025);
+      expect(Math.abs(proven.rate - 0.94)).toBeLessThan(0.025);
       for (const { rate, low, high } of [untested, tested, proven]) {
         expect(rate).toBeGreaterThan(low);
         expect(rate).toBeLessThan(high);

@@ -6,6 +6,7 @@ import {
   progress,
   settle,
   sign,
+  trust,
   startContracts,
 } from '../../src/game/company/contracts.ts';
 import { act, advance } from '../../src/game/company/engine.ts';
@@ -114,7 +115,17 @@ describe('offers', () => {
   });
 
   it('bring every handmade mission to a player who waits', () => {
-    const state = pass(known(5, ALL), 1500);
+    const wise = known(5, ALL);
+    // Some clients have to hear of a few successes first.
+    wise.reports = Array.from({ length: 5 }, (_, i) => ({
+      craft: -1 - i,
+      day: 0,
+      outcome: 'success',
+      fault: null,
+      test: null,
+      pay: 1,
+    }));
+    const state = pass(wise, 4000);
     const seen = new Set(state.notices.map((n) => n.values['mission']));
     for (const mission of MISSIONS.filter((m) => m.type === 'handmade' || m.type === 'milestone'))
       expect(seen).toContain(mission.key);
@@ -151,7 +162,9 @@ describe('signing', () => {
   it('pays 30% at once', () => {
     const state = company();
     const contract = signed(state, 'university-radio');
-    expect(state.money).toBeCloseTo(12 + 0.3 * contract.pay);
+    // Everything that a client pays is a whole number of tenths.
+    expect(contract.paid).toBe(Math.round(3 * contract.pay) / 10);
+    expect(state.money).toBeCloseTo(12 + contract.paid);
     expect(contract.deadline).toBe(contract.days);
     expect(sign(contract.id)(state)).toBe('offer-gone');
   });
@@ -185,23 +198,35 @@ function flown(outcome: 'success' | 'partial' | 'lost', day = 10, dice = 7) {
   return { state, contract, share: (contract?.paid ?? 0) / pay, paid, id };
 }
 
+it('pays less to an agency that has lost satellites, but only for a year', () => {
+  const agency = known(4, []);
+  const lost = { craft: 1, day: 0, outcome: 'lost', fault: null, test: null, pay: 0 } as const;
+  expect(trust(agency)).toBe(1);
+  agency.reports = [lost];
+  expect(trust(agency)).toBeCloseTo(0.88);
+  agency.reports = Array.from({ length: 20 }, () => lost);
+  expect(trust(agency)).toBe(0.6);
+  agency.day = 400;
+  expect(trust(agency)).toBe(1);
+});
+
 describe('the pay after a flight', () => {
   it('is the whole rest after a success', () => {
     const { state, contract, share, paid, id } = flown('success');
     expect(share).toBeCloseTo(1);
     expect(state.money).toBeCloseTo(12 + (contract?.pay ?? 0));
-    expect(paid).toBeCloseTo(0.7 * (contract?.pay ?? 0));
+    expect(Math.abs(paid - 0.7 * (contract?.pay ?? 0))).toBeLessThan(0.0501);
     expect(contract?.stage).toBe('done');
     expect(state.achieved).toEqual(['university-radio']);
     expect(settle(state, id, 'success')).toBe(0);
   });
 
-  it('is a quarter to two thirds in total after a partial success', () => {
+  it('is a third to two thirds of the rest after a partial success', () => {
     const shares = Array.from({ length: 40 }, (_, i) => flown('partial', 10, i * 977).share);
-    // The advance of 30% stays, so nobody ends below it.
-    expect(Math.min(...shares)).toBeGreaterThanOrEqual(0.3 - 1e-9);
-    expect(Math.max(...shares)).toBeLessThanOrEqual(0.65);
-    expect(new Set(shares).size).toBeGreaterThan(10);
+    // The advance of 30% stays, and the client pays a part of the other 70%.
+    expect(Math.min(...shares)).toBeGreaterThanOrEqual(0.3 + 0.7 * 0.35 - 0.012);
+    expect(Math.max(...shares)).toBeLessThanOrEqual(0.3 + 0.7 * 0.65 + 0.012);
+    expect(new Set(shares).size).toBeGreaterThan(8);
     expect(flown('partial').state.achieved).toEqual([]);
   });
 
@@ -209,7 +234,7 @@ describe('the pay after a flight', () => {
     const { state, contract, paid } = flown('lost');
     expect(paid).toBe(0);
     expect(contract?.stage).toBe('failed');
-    expect(state.money).toBeCloseTo(12 + 0.3 * (contract?.pay ?? 0));
+    expect(Math.abs(state.money - 12 - 0.3 * (contract?.pay ?? 0))).toBeLessThan(0.0501);
   });
 
   it('falls in steps after the deadline, but the job can still be done', () => {
@@ -231,7 +256,7 @@ describe('the pay after a flight', () => {
 describe('the milestone', () => {
   const mission = findMission('earth-photos');
 
-  it('pays 14 M in stages for three working satellites', () => {
+  it('pays 17 M in stages for three working satellites', () => {
     const state = known(7, ALL);
     const before = state.money;
     const contract = signed(state, 'earth-photos');
@@ -242,13 +267,13 @@ describe('the milestone', () => {
       expect(contract.stage).toBe(flight < 3 ? 'signed' : 'done');
     }
     for (const payment of payments) expect(payment).toBeGreaterThan(2);
-    expect(state.money - before).toBeCloseTo(14);
+    expect(state.money - before).toBeCloseTo(17);
     expect(state.achieved).toContain('earth-photos');
     expect(state.notices.some((n) => n.kind === 'milestone-reached' && n.stop)).toBe(true);
     expect(openOffers(state).map((c) => c.mission)).not.toContain('earth-photos');
   });
 
-  it('goes on after losses and half successes, without paying more than 14 M', () => {
+  it('goes on after losses and half successes, without paying more than 17 M', () => {
     const state = known(7, ALL);
     const contract = signed(state, 'earth-photos');
     expect(settle(state, contract.id, 'lost')).toBe(0);
@@ -257,7 +282,7 @@ describe('the milestone', () => {
     for (let flight = 0; flight < 3; flight++)
       expect(settle(state, contract.id, 'success')).toBeGreaterThan(1);
     expect(contract.stage).toBe('done');
-    expect(contract.paid).toBeCloseTo(14);
+    expect(contract.paid).toBeCloseTo(17);
   });
 });
 

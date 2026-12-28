@@ -1,0 +1,64 @@
+/* The day of the flight beside the button, and what is said before something is done. */
+.ws-flies {
+  margin-bottom: 8px;
+  color: var(--mist);
+  font-size: 14px;
+  line-height: 1.3;
+  text-align: center;
+}
+.ws-flies b {
+  display: block;
+  color: var(--go);
+  font-weight: 650;
+}
+.ws-flies[data-late] b {
+  color: var(--alarm);
+}
+.ws-surprise {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--night-3);
+  font-size: 14px;
+  text-align: center;
+}
+.ws-surprise[data-high] {
+  color: var(--foil);
+}
+
+/* The big goal on top of the jobs. */
+.goal {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--night-2);
+  box-shadow: inset 0 0 0 1.5px var(--night-3);
+}
+.goal-steps {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 4px;
+  color: var(--mist);
+  font-size: 13px;
+}
+.goal-steps i {
+  width: 22px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--night-3);
+}
+.goal-steps i[data-done] {
+  background: var(--foil);
+}
+.goal-steps span {
+  margin-left: 4px;
+}
+
+/* On the beach the guests keep their place, and the words go above them. */
+.land-caption[data-high] {
+  top: 96px;
+  bottom: auto;
+}

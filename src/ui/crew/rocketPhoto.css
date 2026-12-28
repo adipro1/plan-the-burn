@@ -1,0 +1,26 @@
+.rocket-photo svg {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+}
+.rocket-photo .rk-drawing .rk-engine[data-lit] {
+  fill: #6f7d8f;
+}
+.rocket-photo .rk-drawing .rk-tank[data-lit] {
+  fill: #f4f1ea;
+}
+.rocket-photo .rk-drawing .rk-band[data-lit],
+.rocket-photo .rk-drawing .rk-fin[data-lit],
+.rocket-photo .rk-drawing .rk-nose[data-lit] {
+  fill: var(--accent);
+}
+.wall-photos .rocket-photo p {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+}
+.wall-photos .rocket-photo .rocket-photo-why {
+  margin-top: 2px;
+  color: #5b6775;
+  font-weight: 500;
+}

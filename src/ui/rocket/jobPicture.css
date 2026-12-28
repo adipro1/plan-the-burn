@@ -1,0 +1,10 @@
+.job-picture {
+  display: block;
+  width: 100%;
+}
+.job-picture[data-small] {
+  flex: none;
+  width: 52px;
+  height: 52px;
+  border-radius: 9px;
+}

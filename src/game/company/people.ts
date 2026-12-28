@@ -1,8 +1,10 @@
-import { LEADERS, TRAITS } from '../../data/company/leaders.ts';
+import { EFFECTS } from '../../data/company/extras.ts';
+import { owns } from './extras.ts';
+import { LATER, LEADERS, TRAITS } from '../../data/company/leaders.ts';
 import type { Effects, LeaderInfo } from '../../data/company/leaders.ts';
 import { book, roll, schedule, tell } from './engine.ts';
 import type { Change, Handlers, Refusal } from './engine.ts';
-import { levelOf, officeRoom } from './land.ts';
+import { levelOf, officeRoom, perk } from './land.ts';
 import type { Company, Outcome, TeamName } from './state.ts';
 import { workload } from './workshop.ts';
 
@@ -15,6 +17,8 @@ const WEEK = 7;
 const APPLICANTS_EVERY = 30;
 /** Two for each team, so that there is always a choice. */
 const APPLICANTS_PER_TEAM = 2;
+/** What it costs to look for two other people for one team at once, M. */
+export const SEARCH_PRICE = 0.1;
 
 /** From here on a team counts as tired, and the player hears about it. */
 export const TIRED = 0.5;
@@ -50,6 +54,38 @@ export function hireLeader(team: TeamName, person: string): Change {
     company.applicants = company.applicants.filter((other) => other !== person);
     return null;
   };
+}
+
+/** Two other people for one team, without waiting for the next ones to write by themselves. */
+export function searchAgain(team: TeamName): Change {
+  return (company) => {
+    if (othersFor(company, team).length === 0) return 'nobody-else';
+    if (company.money < SEARCH_PRICE) return 'not-enough-money';
+    book(company, 'salaries', -SEARCH_PRICE);
+    const found = draw(company, team);
+    company.applicants = [
+      ...company.applicants.filter((person) => LEADERS[person]?.team !== team),
+      ...found,
+    ];
+    return null;
+  };
+}
+
+/** Somebody who applies takes over from the leader of the team, who leaves. */
+export function replaceLeader(team: TeamName, person: string): Change {
+  return (company) => {
+    // Nobody is sent away for somebody who cannot come.
+    const info = LEADERS[person];
+    if (!info || !company.applicants.includes(person)) return 'not-applying';
+    if (info.team !== team) return 'wrong-team';
+    return dismissLeader(team)(company) ?? hireLeader(team, person)(company);
+  };
+}
+
+/** Days until new people apply. */
+export function daysToApplicants(company: Company): number {
+  const entry = company.calendar.find(({ type }) => type === 'applicants');
+  return Math.max(1, (entry?.day ?? company.day) - company.day);
 }
 
 /**
@@ -169,7 +205,9 @@ function weeklyStrain(company: Company, team: TeamName): number {
   const heads = people(company, team);
   if (heads === 0) return -1;
   const load = workload(company, team) / heads;
-  if (load > 1) return 0.1 * Math.min(2, load - 1) * traitEffect(company, team, 'strain');
+  const coffee = owns(company, 'coffee') ? EFFECTS.coffee.strain : 1;
+  const calm = coffee * (perk(company, 'office')?.strain ?? 1);
+  if (load > 1) return 0.1 * Math.min(2, load - 1) * traitEffect(company, team, 'strain') * calm;
   // A busy team recovers half as fast as one with nothing to do.
   return -0.08 * (1 - load / 2);
 }
@@ -185,15 +223,31 @@ function toldRecently(company: Company, team: TeamName): boolean {
 
 /** Draws new applicants from everybody who is not working for the player. */
 function findApplicants(company: Company): void {
-  company.applicants = TEAMS.flatMap((team) => {
-    const free = Object.keys(LEADERS).filter(
-      (key) => LEADERS[key]?.team === team && company.teams[team].leader?.person !== key,
-    );
-    const drawn: string[] = [];
+  company.applicants = TEAMS.flatMap((team) => draw(company, team));
+}
+
+/** Everybody who could lead a team and does not do it already. */
+const candidates = (company: Company, team: TeamName) =>
+  Object.keys(LEADERS).filter(
+    (key) =>
+      LEADERS[key]?.team === team &&
+      company.teams[team].leader?.person !== key &&
+      (company.day > 0 || !LATER.has(key)),
+  );
+
+/** Those among them who do not apply at the moment. */
+export const othersFor = (company: Company, team: TeamName): string[] =>
+  candidates(company, team).filter((key) => !company.applicants.includes(key));
+
+/** Two people for a team: new faces first, and known ones only if there are not enough. */
+function draw(company: Company, team: TeamName): string[] {
+  const others = othersFor(company, team);
+  const known = candidates(company, team).filter((key) => !others.includes(key));
+  const drawn: string[] = [];
+  for (const free of [others, known])
     while (drawn.length < APPLICANTS_PER_TEAM && free.length > 0)
       drawn.push(...free.splice(Math.floor(roll(company) * free.length), 1));
-    return drawn;
-  });
+  return drawn;
 }
 
 function leaderInfo(company: Company, team: TeamName): LeaderInfo | undefined {

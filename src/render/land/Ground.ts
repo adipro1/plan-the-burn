@@ -1,7 +1,9 @@
 import {
+  Box3,
   BufferAttribute,
   BufferGeometry,
   DataTexture,
+  Group,
   LinearFilter,
   LinearMipmapLinearFilter,
   Mesh,
@@ -10,11 +12,14 @@ import {
   RingGeometry,
   ShaderMaterial,
   SRGBColorSpace,
+  Sphere,
   type Texture,
+  Vector3,
   Vector4,
 } from 'three';
-import { LAND, POLES } from '../../data/land.ts';
+import { LAND, PLOT_SIZE, POLES } from '../../data/land.ts';
 import { loadPicture } from './load.ts';
+import { floors } from './Site.ts';
 import { SKY_LOOKUP, STAIN_WIDTH, makeOutdoor, outdoor } from './outdoor.ts';
 
 const STAIN = 256;
@@ -43,7 +48,7 @@ function groundLight(): DataTexture {
         const far2 = (x - px) ** 2 + (z - pz) ** 2 + high * high;
         lamps += (power * high ** 2) / far2 ** 2;
       };
-      for (const [px, pz, side] of POLES) shine(px + side * 1.5, pz, 7, 46);
+      for (const [px, pz, side] of POLES) shine(px + side * 1.5, pz, 9, 74);
       for (const dx of [-8.5, 0, 8.5]) shine(LAND.hall[0] + dx, LAND.hall[1] + 16.2, 8, 40);
       shine(LAND.office[0] - 4.4, LAND.office[1] + 5.8, 3.5, 10);
       shine(LAND.office[0] + 4, LAND.office[1] + 5.8, 3.5, 10);
@@ -68,8 +73,11 @@ function groundLight(): DataTexture {
   return texture;
 }
 
+/** The ground is cut into so many by so many pieces. Those out of sight are not drawn. */
+const PIECES = 4;
+
 /** Reads the grid that `land/ground.py` made: places, then slopes. */
-function readGrid(buffer: ArrayBuffer): BufferGeometry {
+function readGrid(buffer: ArrayBuffer): BufferGeometry[] {
   const n = new Uint32Array(buffer, 0, 1)[0] ?? 0;
   const count = n * n;
   const geometry = new BufferGeometry();
@@ -78,8 +86,7 @@ function readGrid(buffer: ArrayBuffer): BufferGeometry {
     'normal',
     new BufferAttribute(new Int8Array(buffer, 4 + count * 12, count * 4), 4, true),
   );
-  const index = new Uint32Array((n - 1) * (n - 1) * 6);
-  let k = 0;
+  const lists = Array.from({ length: PIECES * PIECES }, (): number[] => []);
   const heights = geometry.getAttribute('position');
   for (let j = 0; j < n - 1; j++) {
     for (let i = 0; i < n - 1; i++) {
@@ -87,13 +94,45 @@ function readGrid(buffer: ArrayBuffer): BufferGeometry {
       const corners = [a, a + 1, a + n, a + n + 1] as const;
       // Ground deep under the sea is never seen.
       if (corners.every((c) => heights.getY(c) < -10)) continue;
-      index.set([a, a + n, a + 1, a + 1, a + n, a + n + 1], k);
-      k += 6;
+      const piece = Math.floor((j * PIECES) / n) * PIECES + Math.floor((i * PIECES) / n);
+      lists[piece]?.push(a, a + n, a + 1, a + 1, a + n, a + n + 1);
     }
   }
-  geometry.setIndex(new BufferAttribute(index.slice(0, k), 1));
-  geometry.computeBoundingSphere();
-  return geometry;
+  const at = new Vector3();
+  return lists
+    .filter((list) => list.length > 0)
+    .map((list) => {
+      const piece = new BufferGeometry();
+      piece.setAttribute('position', geometry.getAttribute('position'));
+      piece.setAttribute('normal', geometry.getAttribute('normal'));
+      piece.setIndex(new BufferAttribute(new Uint32Array(list), 1));
+      const box = new Box3();
+      for (const corner of list) box.expandByPoint(at.fromBufferAttribute(heights, corner));
+      piece.boundingBox = box;
+      piece.boundingSphere = box.getBoundingSphere(new Sphere());
+      return piece;
+    });
+}
+
+/** Tells the height of the ground at a place, m, from the same grid. */
+export function groundHeights(buffer: ArrayBuffer): (x: number, z: number) => number {
+  const n = new Uint32Array(buffer, 0, 1)[0] ?? 0;
+  const at = new Float32Array(buffer, 4, n * n * 3);
+  const xs = Array.from({ length: n }, (_, i) => at[i * 3] ?? 0);
+  const zs = Array.from({ length: n }, (_, j) => at[j * n * 3 + 2] ?? 0);
+  const find = (list: readonly number[], value: number) => {
+    const next = list.findIndex((one) => one > value);
+    const i = Math.min(n - 2, Math.max(0, (next < 0 ? n : next) - 1));
+    const [a = 0, b = 1] = [list[i], list[i + 1]];
+    return [i, Math.min(1, Math.max(0, (value - a) / (b - a)))] as const;
+  };
+  const y = (a: number, b: number) => at[(b * n + a) * 3 + 1] ?? 0;
+  return (x, z) => {
+    const [i, s] = find(xs, x);
+    const [j, t] = find(zs, z);
+    const near = y(i, j) + (y(i + 1, j) - y(i, j)) * s;
+    return near + (y(i, j + 1) + (y(i + 1, j + 1) - y(i, j + 1)) * s - near) * t;
+  };
 }
 
 /** The picture of the island: west and north edge, width and depth, m. Also in `land/ground.py`. */
@@ -112,6 +151,9 @@ const GROUND_HEAD = /* glsl */ `
   uniform sampler2D stonesMap;
   uniform sampler2D tarMap;
   uniform vec4 maps;
+  uniform vec2 hallShift;
+  uniform vec2 officeShift;
+  uniform vec4 freePlots;
   // How far a place is from a box, below 0 inside.
   float boxed(vec2 p, vec2 middle, vec2 size) {
     vec2 q = abs(p - middle) - size * 0.5;
@@ -154,11 +196,39 @@ const GROUND_COLOR = /* glsl */ `
     clean = near.a;
   }
 
+  // The first four plots: a mown field with a chalk line while they are empty, then a gravel yard.
+  float chalk = 0.0;
+  vec2 plotSpot = vec2(abs(spot.x) - 44.0, spot.y > -1.0 ? spot.y - 28.0 : spot.y + 30.0);
+  float plotEdge = boxed(plotSpot, vec2(0.0), vec2(${m(PLOT_SIZE[0] - 5)}, ${m(PLOT_SIZE[1] - 5)})) - 1.5;
+  if (plotEdge < 4.0) {
+    float free = spot.y > -1.0 ? (spot.x < 0.0 ? freePlots.z : freePlots.w) : (spot.x < 0.0 ? freePlots.x : freePlots.y);
+    // The neighbours' plots are 2: nothing is marked there and nothing is mown.
+    float theirs = clamp(free - 1.0, 0.0, 1.0);
+    free = min(free, 1.0) - theirs;
+    float mown = smoothstep(-0.12, 0.12, sin(spot.x * 0.6283));
+    // Outside the line the turf runs out softly into the meadow.
+    float turf = (free + theirs) * (1.0 - smoothstep(0.0, 4.0, plotEdge));
+    vec3 lawn = mix(vec3(0.104, 0.134, 0.030), vec3(0.124, 0.154, 0.038), plotEdge < 0.0 ? mix(mown, 0.5, theirs) : 0.5);
+    earth = mix(earth, lawn, turf);
+    grassy = mix(grassy, 1.0, turf);
+    clean = mix(clean, 1.0, turf);
+    float yard = (1.0 - free - theirs) * (1.0 - smoothstep(-0.4, 0.4, plotEdge)) * 0.75;
+    earth = mix(earth, vec3(0.330, 0.300, 0.235), yard);
+    grassy *= 1.0 - yard;
+    // Only the corners are marked, and a dash here and there, as surveyors do it.
+    vec2 corner = vec2(${m(PLOT_SIZE[0] / 2 - 1)}, ${m(PLOT_SIZE[1] / 2 - 1)}) - abs(plotSpot);
+    float along = max(corner.x, corner.y);
+    chalk = free * (along < 6.0 || abs(fract(along / 6.0) - 0.5) < 0.12 ? 1.0 : 0.0) * line(abs(plotEdge + 0.35), 0.17, max(dotSize, 0.03)) * min(1.0, 0.34 / dotSize);
+  }
+
   // Roads, yards and floors have exact edges, so their distance is worked out here.
   float tar = 9.0, slab = 9.0, road = 9.0, lane = 9.0;
   vec2 joints = vec2(9.0);
+  // The floors go where the hall and the office stand. Their paths are only at their first places.
+  vec2 hallSpot = spot - hallShift, officeSpot = spot - officeShift;
+  float noPath = min(dot(abs(hallShift), vec2(1.0)), 1.0) * 1e5, noCars = min(dot(abs(officeShift), vec2(1.0)), 1.0) * 1e5;
   float tone = 1.0;
-  bool built = abs(spot.x) < 330.0 && spot.y > -62.0 && spot.y < 128.0;
+  bool built = abs(spot.x) < 330.0 && spot.y > -170.0 && spot.y < 128.0;
   if (built) {
     float a = spot.x / 100.0;
     float bend = roadTurn(a);
@@ -168,17 +238,19 @@ const GROUND_COLOR = /* glsl */ `
     // The corner where the lane leaves the road is round.
     float blend = max(5.0 - abs(wide - lane), 0.0) / 5.0;
     tar = min(wide, lane) - blend * blend * 1.25;
-    tar = min(tar, min(boxed(spot, vec2(-34.0, 41.5), vec2(27.0, 11.0)), boxed(spot, vec2(-11.0, 40.0), vec2(20.0, 5.6))));
+    tar = min(tar, noCars + min(boxed(spot, vec2(-34.0, 41.5), vec2(27.0, 11.0)), boxed(spot, vec2(-11.0, 40.0), vec2(20.0, 5.6))));
     vec4 floors = vec4(
-      boxed(spot, vec2(44.0, -7.0), vec2(26.0, 13.0)),
-      boxed(spot, vec2(44.0, -32.0), vec2(27.0, 37.0)),
-      boxed(spot, vec2(-52.0, 24.0), vec2(31.0, 17.0)),
-      boxed(spot, vec2(23.0, -7.0), vec2(18.0, 6.0)));
+      boxed(hallSpot, vec2(44.0, -7.0), vec2(26.0, 13.0)),
+      boxed(hallSpot, vec2(44.0, -32.0), vec2(27.0, 37.0)),
+      boxed(officeSpot, vec2(-52.0, 24.0), vec2(31.0, 17.0)),
+      noPath + boxed(spot, vec2(23.0, -7.0), vec2(18.0, 6.0)));
     slab = min(min(floors.x, floors.y), min(floors.z, floors.w));
+    // The picture of the ground only knows the dirt of the floors at their first places.
+    if (slab < 0.0 && (min(floors.x, floors.y) < 0.0 ? noPath : noCars) > 0.0) clean = 1.0;
     if (slab < 0.0) {
       vec3 grid = floors.x < 0.0 ? vec3(31.0, -13.5, 4.333) : floors.y < 0.0 ? vec3(30.5, -50.5, 4.5)
         : floors.z < 0.0 ? vec3(-67.5, 15.5, 3.1) : vec3(14.0, -10.0, 3.0);
-      vec2 cell = (spot - grid.xy) / grid.z;
+      vec2 cell = ((min(floors.x, floors.y) < 0.0 ? hallSpot : floors.z < 0.0 ? officeSpot : spot) - grid.xy) / grid.z;
       joints = (0.5 - abs(fract(cell) - 0.5)) * grid.z;
       tone = 0.93 + 0.13 * chance(floor(cell) + grid.xy);
     }
@@ -198,7 +270,7 @@ const GROUND_COLOR = /* glsl */ `
     float over = smoothstep(0.38, 0.62, grassy + (blades.a - stones.a) * 0.55 + (meadow.a - 0.4) * 0.35);
     float far = smoothstep(15.0, 90.0, eyeAway);
     stones.rgb = max(vec3(0.15), (stones.rgb - 1.0) * 1.7 + 0.96);
-    vec3 green = max(vec3(0.1), (blades.rgb - 1.0) * 1.2 + 1.0) * mix(vec3(1.0), meadow.rgb, mix(0.55, 1.0, far));
+    vec3 green = max(vec3(0.1), (blades.rgb - 1.0) * 1.2 + 1.0) * mix(vec3(1.0), meadow.rgb, mix(0.55, 1.0, far)) * season;
     float speck = dot(meadow.rgb, vec3(0.333));
     vec3 loose = stones.rgb * mix(1.0, speck, 0.45) * vec3(0.90, 0.87, 0.82);
     earth *= mix(loose, green, over);
@@ -219,7 +291,7 @@ const GROUND_COLOR = /* glsl */ `
       paved *= 1.0 - 0.62 * line(joint, 0.014, soft) * min(1.0, 0.03 / soft);
       paved *= 1.0 - 0.14 * line(joint, 0.16, 0.14);
       // The yellow line in front of the great door.
-      float door = abs(boxed(spot, vec2(44.0, -6.5), vec2(21.0, 9.5)));
+      float door = abs(boxed(hallSpot, vec2(44.0, -6.5), vec2(21.0, 9.5)));
       paved = mix(paved, vec3(0.62, 0.36, 0.05) * (0.7 + 0.3 * grain.r), line(door, 0.075, soft) * smoothstep(0.42, 0.62, worn) * 0.85);
     } else {
       paved = vec3(0.108, 0.106, 0.101) * grain * (0.42 + 0.95 * worn);
@@ -251,6 +323,7 @@ const GROUND_COLOR = /* glsl */ `
     float edge = hard + max(creep, -0.05) * (1.0 - smoothstep(4.0, 9.0, abs(road)) * 0.75);
     earth = mix(earth, paved, 1.0 - smoothstep(-soft, soft, edge));
   }
+  earth = mix(earth, vec3(0.62, 0.61, 0.56), chalk * 0.85);
   // Real meadows are less bright green than they are remembered.
   earth = mix(vec3(dot(earth, vec3(0.30, 0.59, 0.11))), earth, 0.88);
   // Wet sand and rock at the water line.
@@ -261,6 +334,9 @@ const GROUND_COLOR = /* glsl */ `
     vec3 stain = texture2D(groundLight, stainPlace).rgb;
     openSky = stain.r;
     lampLight = vec2(stain.b * 1.6, stain.g * stain.g * 2.4);
+    // The office shines on its own yard, so an empty plot stays dark. Its home is at (-44, 28).
+    vec2 away = abs(spot - vec2(-44.0, 28.0));
+    if (noCars > 0.0) lampLight *= max(smoothstep(24.0, 34.0, away.x), smoothstep(3.0, 16.0, away.y));
   }`;
 
 const SEA_FRAGMENT = /* glsl */ `
@@ -280,10 +356,12 @@ const SEA_FRAGMENT = /* glsl */ `
     // Waves of three sizes. Far away they are smaller than a pixel and only roughen the water.
     vec2 w1 = texture2D(detailMap, place.xz / 190.0 + windTime * vec2(0.012, 0.007)).ba - 0.5;
     vec2 w2 = texture2D(detailMap, place.xz / 47.0 - windTime * vec2(0.021, -0.013)).ba - 0.5;
-    vec2 w3 = texture2D(detailMap, place.xz / 11.0 + windTime * vec2(0.05, 0.04)).ba - 0.5;
+    // The smallest cannot be seen from further off.
+    float small = exp(-away / 900.0);
+    vec2 w3 = small > 0.08 ? (texture2D(detailMap, place.xz / 11.0 + windTime * vec2(0.05, 0.04)).ba - 0.5) * (small - 0.08) : vec2(0.0);
     float gust = texture2D(detailMap, place.xz / 2900.0 + windTime * 0.0006).r;
     float fade = 1.0 / (1.0 + away / 2600.0);
-    vec2 slope = (w1 * 0.20 + w2 * 0.20 + w3 * 0.16 * exp(-away / 900.0)) * mix(0.55, 1.25, gust) * fade;
+    vec2 slope = (w1 * 0.20 + w2 * 0.20 + w3 * 0.17) * mix(0.55, 1.25, gust) * fade;
     vec3 normal = normalize(vec3(-slope.x, 1.0, -slope.y));
     float facing = max(dot(normal, view), 0.0);
     float mirror = 0.02 + 0.98 * pow(1.0 - facing, 5.0);
@@ -301,12 +379,14 @@ const SEA_FRAGMENT = /* glsl */ `
     vec3 deep = vec3(0.004, 0.019, 0.034), pale = vec3(0.016, 0.085, 0.088);
     color += mix(deep, pale, shallow * shallow) * light / 3.14159 * (1.0 - mirror) * 2.2;
 
-    // Foam where waves meet the rocks.
-    float line = texture2D(detailMap, place.xz / 23.0 + windTime * 0.02).r * 0.6 + texture2D(detailMap, place.xz / 7.0).g * 0.4;
-    float swell = 0.5 + 0.5 * sin(shallow * 38.0 - windTime * 0.55 + line * 5.0);
-    float foam = smoothstep(0.72, 0.97, shallow + (line - 0.5) * 0.35) * (0.35 + 0.65 * swell) * smoothstep(0.40, 0.62, line + shallow * 0.12);
-    float caps = smoothstep(0.72, 0.92, w2.x + 0.5 + (gust - 0.5) * 0.5 + (line - 0.5) * 0.25) * exp(-away / 2500.0) * mix(0.18, 0.4, smoothstep(100.0, 500.0, away));
-    color = mix(color, light * 0.24, clamp(foam + caps, 0.0, 0.9));
+    // Foam where waves meet the rocks, and white caps on the open sea.
+    if (shallow > 0.4 || away < 5000.0) {
+      float line = texture2D(detailMap, place.xz / 23.0 + windTime * 0.02).r * 0.6 + texture2D(detailMap, place.xz / 7.0).g * 0.4;
+      float swell = 0.5 + 0.5 * sin(shallow * 38.0 - windTime * 0.55 + line * 5.0);
+      float foam = smoothstep(0.72, 0.97, shallow + (line - 0.5) * 0.35) * (0.35 + 0.65 * swell) * smoothstep(0.40, 0.62, line + shallow * 0.12);
+      float caps = smoothstep(0.72, 0.92, w2.x + 0.5 + (gust - 0.5) * 0.5 + (line - 0.5) * 0.25) * exp(-away / 2500.0) * mix(0.18, 0.4, smoothstep(100.0, 500.0, away));
+      color = mix(color, light * 0.24, clamp(foam + caps, 0.0, 0.9));
+    }
 
     // The Sun on the waves.
     vec3 between = normalize(sunDirection + view);
@@ -368,20 +448,23 @@ export function createGround(pictures: GroundPictures) {
     tarMap: tile('ground-asphalt'),
   };
   const ready = Promise.all(Object.values(tiles).map((one) => one.ready)).then(() => undefined);
-  const land = new Mesh(
-    readGrid(pictures.grid),
-    makeOutdoor(new MeshLambertMaterial(), {
-      head: GROUND_HEAD,
-      color: GROUND_COLOR,
-      uniforms: {
-        nearMap: { value: pictures.near },
-        islandMap: { value: pictures.island },
-        maps,
-        ...tiles,
-      },
-    }),
-  );
-  land.receiveShadow = true;
+  const paint = makeOutdoor(new MeshLambertMaterial(), {
+    head: GROUND_HEAD,
+    color: GROUND_COLOR,
+    uniforms: {
+      nearMap: { value: pictures.near },
+      islandMap: { value: pictures.island },
+      maps,
+      ...floors,
+      ...tiles,
+    },
+  });
+  const land = new Group();
+  for (const shape of readGrid(pictures.grid)) {
+    const piece = new Mesh(shape, paint);
+    piece.receiveShadow = true;
+    land.add(piece);
+  }
   for (const picture of [pictures.near, pictures.island]) {
     picture.minFilter = LinearMipmapLinearFilter;
     picture.anisotropy = 4;
@@ -394,6 +477,7 @@ export function createGround(pictures: GroundPictures) {
         skyMap: outdoor.sky,
         detailMap: outdoor.detail,
         sunDirection: outdoor.sun,
+        trueSun: outdoor.trueSun,
         windTime: outdoor.time,
         hazeAmount: outdoor.haze,
         islandMap: { value: pictures.island },
