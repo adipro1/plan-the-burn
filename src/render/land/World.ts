@@ -13,6 +13,7 @@ import {
   Vector3,
   type WebGLRenderer,
 } from 'three';
+import { Barrier } from './Barrier.ts';
 import { loadLandBuildings } from './Buildings.ts';
 import { LAND, PLOTS } from '../../data/land.ts';
 import { createGround, groundHeights } from './Ground.ts';
@@ -110,7 +111,11 @@ export class World {
     lights.sunColor.value = this.#sun.color;
     lights.skyColor.value = this.#skyColor;
     const { shapes, paint } = cutCars(buildings.yard);
-    this.#movers = new Movers(movers, paint ? { shape: shapes[1], paint } : null);
+    this.#movers = new Movers(
+      movers,
+      paint ? { shape: shapes[1], paint } : null,
+      new Barrier(buildings.yard),
+    );
     for (const vehicle of this.#movers.vehicles) detail.add(vehicle);
     const { plants, meadow } = createPlants(list, leaves, leafColors);
     this.#meadow = meadow;

@@ -1,6 +1,4 @@
 import {
-  BufferAttribute,
-  BufferGeometry,
   Group,
   InstancedMesh,
   Matrix4,
@@ -14,6 +12,7 @@ import {
 } from 'three';
 import { HOME, LAND, PLOTS, PLOT_SIZE } from '../../data/land.ts';
 import type { BuildingKind } from '../../game/company/state.ts';
+import { cutOut } from './cutOut.ts';
 import { cloth } from './Buildings.ts';
 import { Kit, kitMaterial } from './Kit.ts';
 import { detail } from './far.ts';
@@ -91,7 +90,10 @@ export class Site {
     this.#more = { hall: new Group(), office: new Group() };
     for (const kind of ['hall', 'office'] as const) {
       const [x, z] = PLOTS[HOME[kind]] ?? [0, 0];
-      this.#homes[kind].add(buildings[kind], cutOut(buildings.yard, x, z));
+      const [wide, deep] = PLOT_SIZE;
+      const onPlot = (at: Vector3) =>
+        Math.abs(at.x - x) < wide / 2 && Math.abs(at.z - z) < deep / 2;
+      this.#homes[kind].add(buildings[kind], cutOut(buildings.yard, onPlot));
       this.#more[kind].position.set(x, LAND.level, z);
       this.#homes[kind].add(this.#more[kind]);
       this.group.add(this.#homes[kind]);
@@ -352,54 +354,4 @@ function claimFlag(): PlaneGeometry {
   const uv = shape.getAttribute('uv');
   for (let i = 0; i < uv.count; i++) uv.setY(i, uv.getY(i) * 0.48);
   return shape;
-}
-
-/** Takes everything that stands on a plot out of the merged yard, and returns it as a group. */
-function cutOut(yard: Object3D, x: number, z: number): Group {
-  const group = new Group();
-  yard.updateMatrixWorld(true);
-  const at = new Vector3();
-  const meshes: Mesh[] = [];
-  yard.traverse((part) => {
-    if (part instanceof Mesh) meshes.push(part);
-  });
-  for (const mesh of meshes) {
-    const shape = mesh.geometry as BufferGeometry;
-    const place = shape.getAttribute('position');
-    const index = shape.index?.array ?? Array.from({ length: place.count }, (_, i) => i);
-    const inside: number[] = [];
-    const outside: number[] = [];
-    for (let i = 0; i < index.length; i += 3) {
-      const corners = [index[i] ?? 0, index[i + 1] ?? 0, index[i + 2] ?? 0];
-      at.set(0, 0, 0);
-      for (const corner of corners) {
-        at.x += place.getX(corner) / 3;
-        at.y += place.getY(corner) / 3;
-        at.z += place.getZ(corner) / 3;
-      }
-      at.applyMatrix4(mesh.matrixWorld);
-      const here = Math.abs(at.x - x) < PLOT_SIZE[0] / 2 && Math.abs(at.z - z) < PLOT_SIZE[1] / 2;
-      (here ? inside : outside).push(...corners);
-    }
-    if (inside.length === 0) continue;
-    const piece = new Mesh(withCorners(shape, inside), mesh.material);
-    piece.castShadow = mesh.castShadow;
-    piece.receiveShadow = mesh.receiveShadow;
-    piece.renderOrder = mesh.renderOrder;
-    mesh.matrixWorld.decompose(piece.position, piece.quaternion, piece.scale);
-    group.add(piece);
-    mesh.geometry = withCorners(shape, outside);
-  }
-  return group;
-}
-
-/** The same corners with fewer triangles. */
-function withCorners(shape: BufferGeometry, corners: readonly number[]): BufferGeometry {
-  const part = new BufferGeometry();
-  for (const [name, attribute] of Object.entries(shape.attributes))
-    part.setAttribute(name, attribute);
-  part.setIndex(new BufferAttribute(new Uint32Array(corners), 1));
-  part.boundingSphere = shape.boundingSphere?.clone() ?? null;
-  if (!part.boundingSphere) part.computeBoundingSphere();
-  return part;
 }

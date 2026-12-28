@@ -209,7 +209,9 @@ export class LifeView {
     ]);
     if (working !== this.#peopleFor) {
       this.#peopleFor = working;
-      this.#crew.show(this.#crewPeople(life));
+      const { people, weld } = crewPeople(life, this.#places, this.#party, this.#land.height);
+      this.#weld.splice(0, 4, ...weld);
+      this.#crew.show(this.#neighbour ? [this.#neighbour, ...people] : people);
     }
   }
 
@@ -268,144 +270,6 @@ export class LifeView {
     mesh.name = 'life cars';
     mesh.castShadow = mesh.receiveShadow = true;
     return mesh;
-  }
-
-  /** The people who are always there, and those who celebrate. */
-  #crewPeople(life: Life): Somebody[] {
-    const list: Somebody[] = [];
-    const add = (
-      x: number,
-      z: number,
-      turn: number,
-      act: Somebody['act'],
-      more: { size?: number; y?: number } = {},
-    ) => {
-      const { size, y = 0 } = more;
-      list.push({ at: [x, FLOOR + 0.03 + y, z], turn, act, ...(size && { size }) });
-    };
-    if (this.#neighbour) list.push(this.#neighbour);
-    // Builders carry, measure and discuss, by day and in the evening.
-    for (const { plot, works } of this.#places) {
-      if (!works) continue;
-      const [px, pz] = PLOTS[plot] ?? [0, 0];
-      const [wx, wz] = [px + works[0], pz + works[1]];
-      const y = this.#land.height(wx, wz) - FLOOR;
-      add(wx - 1.4, wz + 1, 2.2, 'work', { y });
-      add(wx + 2.2, wz + 1.2, 2.6, 'point', { y });
-      add(wx + 3, wz + 0.4, 2.9, 'talk', { y });
-      add(wx + 5, wz - 0.6, 0.7, 'work', { y });
-    }
-    const has = (name: Growth) => life.grown.includes(name);
-    if (!has('camp')) return list;
-    // South is minus a quarter turn, because a person without a turn looks east.
-    const south = -Math.PI / 2;
-    if (this.#party) {
-      this.#gathering(life, add);
-    } else {
-      const [x, z] = LIFE_SPOTS.camp;
-      add(x - 1.2, z + 3.5, 1.7, 'sit');
-      add(x + 1.3, z + 2.6, 2.6, 'talk');
-      if (life.crew > 3) add(x + 0.2, z + 3.6, 0.9, 'stand');
-    }
-    if (has('coffee')) {
-      const [x, z] = LIFE_SPOTS.coffee;
-      add(x - 3.1, z - 0.6, south, 'work', { y: 0.55 });
-      if (!this.#party) {
-        for (const [dx, dz, turn, act] of [
-          [0.5, -0.6, -0.9, 'sit'],
-          [1.7, 0.9, 2.5, 'sit'],
-          [3.7, 0.6, -1, 'sit'],
-          [4.9, 2.1, 2.4, 'sit'],
-          [0.8, 2.6, -0.9, 'sit'],
-          [-2.6, 1.7, 1.5, 'stand'],
-          [-1.7, 2.1, 2, 'talk'],
-        ] as const)
-          add(x + dx, z + dz, turn, act);
-      }
-    }
-    if (has('wall') && !this.#party) {
-      const [x, z] = LIFE_SPOTS.wall;
-      add(x - 2.4, z + 3.2, 1.5, 'point');
-      add(x - 1.6, z + 3.3, 1.8, 'stand');
-      if (has('garden')) add(x + 3.8, z + 3.6, 1.4, 'film');
-    }
-    if (has('garden')) {
-      add(-7.2, 21.1, 0, 'sit');
-      add(7.2, 31.9, Math.PI, 'sit');
-      add(5.6, 36.2, 0.3, 'work');
-    }
-    if (has('rocket')) {
-      const [x, z] = LIFE_SPOTS.rocket;
-      add(x - 1.4, z + 5.6, 1.4, 'film');
-      add(x - 0.4, z + 5.9, 1.7, 'talk');
-    }
-    if (has('dish')) add(LIFE_SPOTS.dish[0] - 2.8, LIFE_SPOTS.dish[1] + 3.6, 1.6, 'work');
-    if (has('playground') && this.#party !== 'loss') {
-      const [x, z] = LIFE_SPOTS.playground;
-      add(x + 2.5, z + 1.6, south, 'sit', { size: 0.62, y: 0.12 });
-      add(x - 3.6, z + 1.6, 0.4, 'jump', { size: 0.6 });
-      add(x + 0.4, z - 2.6, 2.4, 'dance', { size: 0.66 });
-      add(x - 5.4, z + 3.7, 1.2, 'wave');
-    }
-    if (has('helipad')) add(LIFE_SPOTS.helipad[0] + 2.6, LIFE_SPOTS.helipad[1] + 1.2, 2.6, 'work');
-    // At work: one who welds at the hall, one at the desk of the shaker, one in the yard.
-    this.#weld[3] = 0;
-    for (const { kind, plot } of this.#places) {
-      const [px, pz] = PLOTS[plot] ?? [0, 0];
-      if (kind === 'hall' && life.work.hall && !this.#party) {
-        add(px + 7.4, pz + 17.8, 0.2, 'work');
-        // The others hold things, look at plans and give directions to the forklift.
-        add(px - 5.6, pz + 17.4, 0.5, 'point');
-        add(px - 4.4, pz + 18.1, 2.9, 'work');
-        add(px - 1.6, pz + 13.2, 1.8, 'work');
-        add(px + 2.3, pz + 12.6, 2.6, 'work');
-        this.#weld.splice(0, 4, px + 8.35, FLOOR + 1.02, pz + 17.9, 1);
-      }
-      if (kind === 'tests') {
-        add(px - 5.8, pz + 0.7, Math.PI, life.work.tests ? 'work' : 'talk');
-        if (life.work.tests) add(px - 13.6, pz + 4.6, 0.8, 'point');
-      }
-      if (kind === 'warehouse') add(px + 3.6, pz + 8.4, life.work.warehouse ? 0.4 : 2, 'work');
-      if (kind === 'lab') {
-        add(px - 9.2, pz + 8.5, south, 'sit');
-        if (life.work.lab) add(px + 6.6, pz + 9.4, 2.2, 'talk');
-      }
-    }
-    return list;
-  }
-
-  /** Around the fire after a success, or close together after a loss. */
-  #gathering(
-    life: Life,
-    add: (x: number, z: number, turn: number, act: Somebody['act']) => void,
-  ): void {
-    const [x, z] = LIFE_SPOTS.fire;
-    const random = createRandom(5);
-    const count = Math.min(44, 14 + life.crew);
-    for (let i = 0; i < count; i++) {
-      const a = (i / count) * Math.PI * 2 * (i % 2 ? 1 : 1.03);
-      if (this.#party === 'win') {
-        const r = 3.6 + (i % 3) * 1.5 + random() * 0.6;
-        const d = random();
-        const act =
-          d < 0.58 ? 'dance' : d < 0.76 ? 'jump' : d < 0.86 ? 'wave' : d < 0.94 ? 'film' : 'talk';
-        add(
-          x + Math.cos(a) * r * 1.35,
-          z + Math.sin(a) * Math.min(r, 4.4),
-          a + 1 + random() * 2,
-          act,
-        );
-      } else {
-        // Two loose rows that look at the board, with somebody's arm around somebody.
-        const r = 1 + Math.sqrt(i / count) * 5;
-        add(
-          x + Math.cos(i * 2.4) * r * 1.5,
-          z - 1.6 + Math.sin(i * 2.4) * r * 0.62,
-          Math.PI / 2 + (random() - 0.5) * 0.9,
-          random() < 0.72 ? 'mourn' : random() < 0.5 ? 'despair' : 'stand',
-        );
-      }
-    }
   }
 
   /** The meadow above the cliff on launch day. The first guests stand where the view is best. */
@@ -591,6 +455,150 @@ export class LifeView {
     const high = { wall: 7, dish: 11, rocket: 13, blimp: BLIMP_HEIGHT + 3, ring: 12, dome: 7 };
     const [x, z] = LIFE_SPOTS[name];
     return new Vector3(x, FLOOR + ((high as Partial<Record<Growth, number>>)[name] ?? 5), z);
+  }
+}
+
+/** The people who are always there, and those who celebrate. */
+export function crewPeople(
+  life: Life,
+  places: readonly Workplace[],
+  party: 'win' | 'loss' | null,
+  height: LifeLand['height'],
+): { people: Somebody[]; weld: [x: number, y: number, z: number, on: number] } {
+  let weld: [number, number, number, number] = [0, 0, 0, 0];
+  const list: Somebody[] = [];
+  const add = (
+    x: number,
+    z: number,
+    turn: number,
+    act: Somebody['act'],
+    more: { size?: number; y?: number } = {},
+  ) => {
+    const { size, y = 0 } = more;
+    list.push({ at: [x, FLOOR + 0.03 + y, z], turn, act, ...(size && { size }) });
+  };
+  // Builders carry, measure and discuss, by day and in the evening.
+  for (const { plot, works } of places) {
+    if (!works) continue;
+    const [px, pz] = PLOTS[plot] ?? [0, 0];
+    const [wx, wz] = [px + works[0], pz + works[1]];
+    const y = height(wx, wz) - FLOOR;
+    add(wx - 2.6, wz + 1.2, 2.2, 'work', { y });
+    add(wx + 2.2, wz + 1.2, 2.6, 'point', { y });
+    add(wx + 1.1, wz + 1, -0.2, 'talk', { y });
+    add(wx + 4, wz + 3.3, 1.3, 'work', { y });
+  }
+  const has = (name: Growth) => life.grown.includes(name);
+  if (!has('camp')) return { people: list, weld };
+  // South is minus a quarter turn, because a person without a turn looks east.
+  const south = -Math.PI / 2;
+  if (party) {
+    gathering(life, party, add);
+  } else {
+    const [x, z] = LIFE_SPOTS.camp;
+    add(x - 1.2, z + 3.5, 1.7, 'sit');
+    add(x + 1.3, z + 2.6, 2.6, 'talk');
+    if (life.crew > 3) add(x + 0.2, z + 3.6, 0.9, 'stand');
+  }
+  if (has('coffee')) {
+    const [x, z] = LIFE_SPOTS.coffee;
+    add(x - 3.1, z - 0.6, south, 'work', { y: 0.55 });
+    if (!party) {
+      for (const [dx, dz, turn, act] of [
+        [0.5, -0.6, -0.9, 'sit'],
+        [1.7, 0.9, 2.5, 'sit'],
+        [3.7, 0.6, -1, 'sit'],
+        [4.9, 2.1, 2.4, 'sit'],
+        [0.8, 2.6, -0.9, 'sit'],
+        [-2.6, 1.7, 1.5, 'stand'],
+        [-1.7, 2.1, 2, 'talk'],
+      ] as const)
+        add(x + dx, z + dz, turn, act);
+    }
+  }
+  if (has('wall') && !party) {
+    const [x, z] = LIFE_SPOTS.wall;
+    add(x - 2.4, z + 3.2, 1.5, 'point');
+    add(x - 1.6, z + 3.3, 1.8, 'stand');
+    if (has('garden')) add(x + 3.8, z + 3.6, 1.4, 'film');
+  }
+  if (has('garden')) {
+    add(-7.2, 21.1, 0, 'sit');
+    add(7.2, 31.9, Math.PI, 'sit');
+    add(5.6, 36.2, 0.3, 'work');
+  }
+  if (has('rocket')) {
+    const [x, z] = LIFE_SPOTS.rocket;
+    add(x - 1.4, z + 5.6, 1.4, 'film');
+    add(x - 0.4, z + 5.9, 1.7, 'talk');
+  }
+  if (has('dish')) add(LIFE_SPOTS.dish[0] - 2.8, LIFE_SPOTS.dish[1] + 3.6, 1.6, 'work');
+  if (has('playground') && party !== 'loss') {
+    const [x, z] = LIFE_SPOTS.playground;
+    add(x + 2.5, z + 1.6, south, 'sit', { size: 0.62, y: 0.12 });
+    add(x - 3.6, z + 1.6, 0.4, 'jump', { size: 0.6 });
+    add(x + 0.4, z - 2.6, 2.4, 'dance', { size: 0.66 });
+    add(x - 5.4, z + 3.7, 1.2, 'wave');
+  }
+  if (has('helipad')) add(LIFE_SPOTS.helipad[0] + 2.6, LIFE_SPOTS.helipad[1] + 1.2, 2.6, 'work');
+  // At work: one who welds at the hall, one at the desk of the shaker, one in the yard.
+  for (const { kind, plot } of places) {
+    const [px, pz] = PLOTS[plot] ?? [0, 0];
+    if (kind === 'hall' && life.work.hall && !party) {
+      // At the corner of the hall, where neither the forklift nor anybody else comes by.
+      add(px + 10.6, pz + 15.9, Math.PI, 'work');
+      // The others hold things, look at plans and give directions to the forklift.
+      add(px - 9.4, pz + 16, 0.5, 'point');
+      add(px - 10.7, pz + 16.1, -0.1, 'work');
+      add(px - 1.6, pz + 13.2, 1.8, 'work');
+      add(px + 2.3, pz + 12.6, 2.6, 'work');
+      weld = [px + 10, FLOOR + 0.85, pz + 15.9, 1];
+    }
+    if (kind === 'tests') {
+      add(px - 4.2, pz + 0.8, Math.PI, life.work.tests ? 'work' : 'talk');
+      if (life.work.tests) add(px - 13.6, pz + 4.6, 0.8, 'point');
+    }
+    if (kind === 'warehouse') add(px + 3.6, pz + 8.4, life.work.warehouse ? 0.4 : 2, 'work');
+    if (kind === 'lab') {
+      add(px - 9.2, pz + 8.5, south, 'sit');
+      if (life.work.lab) add(px + 6.6, pz + 9.4, 2.2, 'talk');
+    }
+  }
+  return { people: list, weld };
+}
+
+/** Around the fire after a success, or close together after a loss. */
+function gathering(
+  life: Life,
+  party: 'win' | 'loss',
+  add: (x: number, z: number, turn: number, act: Somebody['act']) => void,
+): void {
+  const [x, z] = LIFE_SPOTS.fire;
+  const random = createRandom(5);
+  const count = Math.min(44, 14 + life.crew);
+  for (let i = 0; i < count; i++) {
+    const a = (i / count) * Math.PI * 2 * (i % 2 ? 1 : 1.03);
+    if (party === 'win') {
+      const r = 3.6 + (i % 3) * 1.5 + random() * 0.6;
+      const d = random();
+      const act =
+        d < 0.58 ? 'dance' : d < 0.76 ? 'jump' : d < 0.86 ? 'wave' : d < 0.94 ? 'film' : 'talk';
+      add(
+        x + Math.cos(a) * r * 1.35,
+        z + Math.sin(a) * Math.min(r, 4.4),
+        a + 1 + random() * 2,
+        act,
+      );
+    } else {
+      // Two loose rows that look at the board, with somebody's arm around somebody.
+      const r = 1 + Math.sqrt(i / count) * 5;
+      add(
+        x + Math.cos(i * 2.4) * r * 1.5,
+        z - 1.6 + Math.sin(i * 2.4) * r * 0.62,
+        Math.PI / 2 + (random() - 0.5) * 0.9,
+        random() < 0.72 ? 'mourn' : random() < 0.5 ? 'despair' : 'stand',
+      );
+    }
   }
 }
 

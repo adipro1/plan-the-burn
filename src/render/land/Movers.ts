@@ -17,6 +17,7 @@ import {
   Vector3,
 } from 'three';
 import { LAND, WAYS } from '../../data/land.ts';
+import type { Barrier } from './Barrier.ts';
 import { type Level, addLevels } from './far.ts';
 import { makeOutdoor, outdoor } from './outdoor.ts';
 import { Kit } from './Kit.ts';
@@ -26,8 +27,9 @@ import { alsoCompile, contactMaterial, vehicleMaterial } from './Paint.ts';
 interface Walker {
   readonly path: CatmullRomCurve3;
   readonly length: number;
-  readonly speed: number;
-  readonly start: number;
+  /** How far it has walked, m, and how fast it goes now: 0 stands, 1 walks. */
+  gone: number;
+  pace: number;
 }
 interface Driver {
   readonly model: Object3D;
@@ -52,7 +54,7 @@ interface Driver {
 export const TIMETABLE = 170;
 /** When each leaves in every round, s, and where the delivery stops: after how many metres, how long. */
 export const DEPARTURES = {
-  delivery: { start: -40, stop: [497, 24] },
+  delivery: { start: -40, stop: [448, 24] },
   road: { start: 34 },
   back: { start: 8 },
 } as const;
@@ -60,8 +62,17 @@ export const DEPARTURES = {
 const EXTRA = { from: 238, pace: 1.6 } as const;
 /** Nobody comes closer to somebody who drives the same way, m. */
 const APART = 22;
-/** Between the store of the hall and its gate, with a rest at both ends, m and m/s. */
-const FORK = { from: [60.4, -12.4], to: [45.6, -17.4], speed: 2.6, rest: 3.2 } as const;
+/** The forklift: m/s, and the rest at both ends of its way, s. */
+const FORK = { speed: 2.4, rest: 3.4 } as const;
+/** Everybody walks as fast as the others, so that nobody catches up with anybody, m/s. */
+const WALK = 1.3;
+/** How long and wide the vehicles are, m, and how far the middle of the forklift is from its own. */
+export const SIZES = { truck: [10.4, 2.6], fork: [3.4, 1.3], forkAhead: 0.6 } as const;
+/** So much room people want beside a vehicle, m, and so far they look ahead, s. */
+const ROOM = 0.55;
+const FORESEE = Array.from({ length: 15 }, (_, i) => i * 0.35);
+/** What they do about it: go on, stop, or hurry. */
+const PACES = [1, 0, 1.5] as const;
 /** How fast it goes on the road and on the land, m/s. */
 const ON_ROAD = 11;
 const ON_LAND = 5;
@@ -134,11 +145,11 @@ const LOOKS: readonly Looks[] = [
   [0x8c6f9c, 0x2a313d, 0x9b6748, 0x17100b, BAG],
 ];
 /** People who stand and work or talk: place, the way they look, and what their arms do. */
-const STANDING: readonly (readonly [x: number, z: number, turn: number, arms: 1 | 2])[] = [
+export const STANDING: readonly (readonly [x: number, z: number, turn: number, arms: 1 | 2])[] = [
   [42.5, -21.2, 0.1, 2],
   [36.0, -23.2, Math.PI, 2],
-  [-33.2, 31.5, 0.5, 1],
-  [-32.1, 30.7, 0.5 + Math.PI, 1],
+  [-37.2, 34.1, 0.5, 1],
+  [-36.1, 33.3, 0.5 + Math.PI, 1],
 ];
 
 /**
@@ -172,24 +183,25 @@ const personPose = (colored: boolean) => /* glsl */ `
   {
     int limb = int(uv.x + 0.5), kind = int(uv.y + 0.5);
     vec3 n = normal;
-    bool walks = pose.y < 0.5;
+    // Whoever stops for a truck comes to rest softly, so the stride fades into standing.
+    float still = clamp(pose.y, 0.0, 1.0);
     float t = pose.x + (limb == 2 || limb == 4 ? 3.14159265 : 0.0);
     if (limb == 1 || limb == 2) {
-      float hip = walks ? hipAngle(t) : 0.0, knee = walks ? kneeAngle(t) : 0.02;
+      float hip = hipAngle(t) * (1.0 - still), knee = mix(kneeAngle(t), 0.02, still);
       turnAt(transformed, n, 0.08, -(hip - knee) * 0.55 * smoothstep(0.13, 0.07, transformed.y));
       turnAt(transformed, n, 0.48, -knee * smoothstep(0.55, 0.41, position.y));
       turnAt(transformed, n, 0.90, hip);
     } else if (limb > 2) {
-      float arm = walks ? -0.42 * cos(t) - 0.04 : pose.y > 1.5 ? 0.55 + 0.05 * sin(pose.x * 1.7 + t) : 0.05;
-      float elbow = walks ? 0.38 - 0.24 * cos(t) : pose.y > 1.5 ? 0.95 + 0.14 * sin(pose.x * 2.3 + t * 1.3) : 0.25 + (limb == 3 ? 1.25 : 0.0);
+      bool busy = pose.y > 1.5, talks = pose.y > 0.5 && fract(pose.y) == 0.0;
+      float arm = busy ? 0.55 + 0.05 * sin(pose.x * 1.7 + t) : mix(-0.42 * cos(t) - 0.04, 0.05, still);
+      float elbow = busy ? 0.95 + 0.14 * sin(pose.x * 2.3 + t * 1.3) : mix(0.38 - 0.24 * cos(t), 0.25 + (limb == 3 && talks ? 1.25 : 0.0), still);
       turnAt(transformed, n, 1.12, elbow * smoothstep(1.19, 1.05, position.y));
       turnAt(transformed, n, 1.41, arm);
     }
-    if (walks) {
-      transformed.x += transformed.z * 0.16 * cos(pose.x) * smoothstep(0.95, 1.4, position.y);
-      transformed.x += (position.y - 0.9) * 0.035 * float(position.y > 0.9);
-      transformed.y -= 0.90 - max(reach(pose.x), reach(pose.x + 3.14159265));
-    } else transformed.x += 0.012 * sin(pose.x * 0.6) * position.y;
+    transformed.x += (1.0 - still) * transformed.z * 0.16 * cos(pose.x) * smoothstep(0.95, 1.4, position.y);
+    transformed.x += (1.0 - still) * (position.y - 0.9) * 0.035 * float(position.y > 0.9);
+    transformed.y -= (1.0 - still) * (0.90 - max(reach(pose.x), reach(pose.x + 3.14159265)));
+    if (pose.y > 0.999) transformed.x += 0.012 * sin(pose.x * 0.6) * position.y;
     if ((kind == 5 && !has(jacketColor.a, 1.0)) || (kind == 6 && !has(jacketColor.a, 2.0)) ||
         (kind == 7 && !has(jacketColor.a, 4.0)) || (kind == 8 && !has(jacketColor.a, 8.0)))
       transformed = vec3(0.0, 1.2, 0.0);
@@ -206,6 +218,26 @@ const personPose = (colored: boolean) => /* glsl */ `
     }
   }`;
 
+/** A place on the land that a vehicle takes. */
+export interface Taken {
+  readonly x: number;
+  readonly z: number;
+  /** Cosine and sine of its direction. */
+  readonly c: number;
+  readonly s: number;
+  readonly long: number;
+  readonly wide: number;
+}
+
+/** Whether one of these vehicles is, or nearly is, at this place. */
+const inWay = (x: number, z: number, then: readonly Taken[]) =>
+  then.some((one) => {
+    const [dx, dz] = [x - one.x, z - one.z];
+    return (
+      Math.abs(dx * one.c - dz * one.s) < one.long / 2 + ROOM &&
+      Math.abs(dx * one.s + dz * one.c) < one.wide / 2 + ROOM
+    );
+  });
 const heightOf = (i: number) => 0.95 + ((i * 0.37) % 1) * 0.09;
 const both = (hall: boolean, office: boolean) => hall && office;
 const inHall = (hall: boolean) => hall;
@@ -235,6 +267,7 @@ export class Movers {
   readonly #contact: InstancedMesh;
   /** The people in full, and simpler for a camera that sees the whole land. */
   readonly #levels: (readonly [BufferGeometry, readonly Level[]])[] = [];
+  readonly #barrier: Barrier | null;
   /** Vehicles, for whoever looks after their detail. */
   readonly vehicles: Mesh[] = [];
   readonly #flat = new Matrix4();
@@ -253,7 +286,9 @@ export class Movers {
   constructor(
     models: Object3D,
     car: { shape: BufferGeometry | undefined; paint: Material } | null,
+    barrier: Barrier | null = null,
   ) {
+    this.#barrier = barrier;
     const find = (name: string) => {
       const found = models.getObjectByName(name.replace(/ /g, '_')) ?? models.getObjectByName(name);
       if (!(found instanceof Mesh)) throw new Error(`No model called ${name}.`);
@@ -263,13 +298,16 @@ export class Movers {
     const walk = way(WAYS.walk, true);
     const hall = way(WAYS.hall, true);
     const yard = way(WAYS.yard, true);
-    [walk, walk, walk, hall, hall, yard, walk, yard].forEach((path, i) => {
-      this.#walkers.push({
-        path,
-        length: path.getLength(),
-        speed: 1.15 + ((i * 0.37) % 0.4),
-        start: (i * 0.618) % 1,
-      });
+    const ways = [walk, walk, walk, hall, hall, yard, walk, yard];
+    ways.forEach((path, i) => {
+      // They begin evenly along their way.
+      const [before, all] = [
+        ways.slice(0, i).filter((one) => one === path).length,
+        ways.filter((one) => one === path).length,
+      ];
+      const length = path.getLength();
+      const gone = ((before + 0.3) / all) * length;
+      this.#walkers.push({ path, length, gone, pace: 1 });
     });
     const count = this.#walkers.length + STANDING.length;
     const people = alsoCompile(
@@ -372,6 +410,15 @@ export class Movers {
       car?.shape ? { shape: car.shape, paint: car.paint } : null,
     );
     add(WAYS.back, back.start);
+    if (barrier) {
+      this.group.add(barrier.group);
+      for (const part of barrier.parts) {
+        const shadow = new Mesh(part.geometry, this.#shadowMaterial);
+        shadow.matrixAutoUpdate = false;
+        this.group.add(shadow);
+        this.#shadows.push({ from: part, shadow });
+      }
+    }
     // The soft dark patch below everybody and below the trucks.
     const patch = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
     this.#contact = new InstancedMesh(patch, contactMaterial(), count + this.#drivers.length + 1);
@@ -387,6 +434,23 @@ export class Movers {
   readonly #fork = forklift(new Kit(), 0, 0, 0).mesh('forklift');
   #forked = 0;
 
+  readonly #forkWay = way(WAYS.fork, false);
+  readonly #forkLong = this.#forkWay.getLength();
+
+  /** Where the forklift is some seconds from now: a rest, there, a rest, and backwards again. */
+  #forkAt(later: number, at: Vector3): number {
+    const { speed, rest } = FORK;
+    const drive = this.#forkLong / speed;
+    const t = (this.#forked + later) % (2 * (drive + rest));
+    const along = t < drive ? t / drive : t < drive + rest ? 1 : 1 - (t - drive - rest) / drive;
+    const share = Math.max(0, along);
+    const gone = share * share * (3 - 2 * share);
+    this.#forkWay.getPointAt(gone, at);
+    const { x, z } = this.#forkWay.getTangentAt(gone, AHEAD);
+    // Its fork is at the end that looks along minus x.
+    return Math.atan2(z, -x);
+  }
+
   #carry(seconds: number, on: boolean): void {
     this.#fork.visible = on && this.#delivers;
     const i = this.#walkers.length + STANDING.length + this.#drivers.length;
@@ -395,20 +459,108 @@ export class Movers {
       return;
     }
     this.#forked += seconds;
-    const { from, to, speed, rest } = FORK;
-    const [dx, dz] = [to[0] - from[0], to[1] - from[1]];
-    const drive = Math.hypot(dx, dz) / speed;
-    const t = this.#forked % (2 * (drive + rest));
-    // There, a rest, back, a rest. It drives backwards on the way out, as they do.
-    const along = t < drive ? t / drive : t < drive + rest ? 1 : 1 - (t - drive - rest) / drive;
-    const share = Math.max(0, along);
-    const gone = share * share * (3 - 2 * share);
-    const [x, z] = [from[0] + dx * gone, from[1] + dz * gone];
-    // Its fork is at the end that looks along minus x.
-    const turn = Math.atan2(dz, -dx);
+    const turn = this.#forkAt(0, POINT);
+    const { x, z } = POINT;
     this.#fork.position.set(x, LAND.level + 0.02, z);
     this.#fork.rotation.y = turn;
     this.#patch(i, x, z, turn, 4, 2.2);
+  }
+
+  /** For each of the next moments: the places that vehicles take then. */
+  #foresee(time: number): Taken[][] {
+    return FORESEE.map((later) => this.#takenAt(time, later));
+  }
+
+  #takenAt(time: number, later: number): Taken[] {
+    const taken: Taken[] = [];
+    const add = (at: Vector3, turn: number, [long, wide]: readonly [number, number]) =>
+      taken.push({ x: at.x, z: at.z, c: Math.cos(turn), s: Math.sin(turn), long, wide });
+    for (const d of this.#drivers) {
+      if (!d.model.visible) continue;
+      const gone = this.#goneOf(d, time + later);
+      if (gone === null) continue;
+      const share = Math.min(1, gone / d.length);
+      d.path.getPointAt(share, POINT);
+      // Those on the public road are nobody's business here.
+      if (POINT.z > 70) continue;
+      const { x, z } = d.path.getTangentAt(share, AHEAD);
+      add(POINT, Math.atan2(-z, x), SIZES.truck);
+    }
+    if (!this.#fork.visible) return taken;
+    const turn = this.#forkAt(later, POINT);
+    POINT.x -= Math.cos(turn) * SIZES.forkAhead;
+    POINT.z += Math.sin(turn) * SIZES.forkAhead;
+    add(POINT, turn, SIZES.fork);
+    return taken;
+  }
+
+  /** Everybody goes on, unless a vehicle or somebody else is in the way. */
+  #walk(time: number, seconds: number): void {
+    const taken = this.#foresee(time);
+    const quiet = taken.every((then) => then.length === 0);
+    /** How many moments go well for somebody who keeps this pace. */
+    const goesWell = (w: Walker, pace: number) => {
+      const first = taken.findIndex((then, k) => {
+        if (then.length === 0) return false;
+        const gone = w.gone + pace * WALK * (FORESEE[k] ?? 0);
+        const { x, z } = w.path.getPointAt((gone / w.length) % 1, POINT);
+        return inWay(x, z, then);
+      });
+      return first < 0 ? taken.length : first;
+    };
+    const places = this.#walkers.map((w) => {
+      const share = (w.gone / w.length) % 1;
+      const { x, z } = w.path.getPointAt(share, POINT);
+      const ahead = w.path.getTangentAt(share, AHEAD);
+      return { x, z, dx: ahead.x, dz: ahead.z };
+    });
+    this.#walkers.forEach((w, i) => {
+      const me = places[i];
+      if (!me || this.#here[i] === false) return;
+      const queue = places.some((you, k) => {
+        if (k === i || this.#here[k] === false) return false;
+        const [x, z] = [you.x - me.x, you.z - me.z];
+        const ahead = x * me.dx + z * me.dz;
+        // Where two ways meet, both can have the other ahead. Then the first one goes.
+        if (i < k && x * you.dx + z * you.dz < -0.1) return false;
+        return ahead > 0.1 && Math.hypot(x, z) < 1.2 && you.dx * me.dx + you.dz * me.dz > 0.2;
+      });
+      let wanted: number = queue ? 0 : 1;
+      if (!quiet && !(queue && goesWell(w, 0) === taken.length)) {
+        const chances = PACES.map((pace) => goesWell(w, pace));
+        wanted = PACES[chances.indexOf(Math.max(...chances))] ?? 0;
+      }
+      w.pace += Math.max(-3 * seconds, Math.min(3 * seconds, wanted - w.pace));
+      w.gone += w.pace * WALK * seconds;
+    });
+  }
+
+  /** For tests: where everybody and every vehicle is now. */
+  get places(): {
+    readonly people: readonly { x: number; z: number }[];
+    readonly vehicles: readonly Taken[];
+  } {
+    const people = this.#walkers.flatMap((w, i) => {
+      if (this.#here[i] === false) return [];
+      const { x, z } = w.path.getPointAt((w.gone / w.length) % 1, POINT);
+      return [{ x, z }];
+    });
+    const vehicles: Taken[] = [];
+    for (const { model } of this.#drivers) {
+      if (!model.visible) continue;
+      const [c, s] = [Math.cos(model.rotation.y), Math.sin(model.rotation.y)];
+      const [long, wide] = SIZES.truck;
+      vehicles.push({ x: model.position.x, z: model.position.z, c, s, long, wide });
+    }
+    if (this.#fork.visible) {
+      const turn = this.#fork.rotation.y;
+      const [c, s] = [Math.cos(turn), Math.sin(turn)];
+      const { x, z } = this.#fork.position;
+      const [long, wide] = SIZES.fork;
+      const { forkAhead: far } = SIZES;
+      vehicles.push({ x: x - c * far, z: z + s * far, c, s, long, wide });
+    }
+    return { people, vehicles };
   }
 
   /** Somebody brings the parts that were ordered, unless a truck is on its way already. */
@@ -510,8 +662,9 @@ export class Movers {
     const opacity = outdoor.shade.value;
     for (const material of this.#shadeMaterials) material.opacity = opacity;
 
+    this.#walk(time, seconds);
     this.#walkers.forEach((w, i) => {
-      const gone = w.start * w.length + time * w.speed;
+      const { gone } = w;
       const at = w.path.getPointAt((gone / w.length) % 1, POINT);
       const ahead = w.path.getTangentAt((gone / w.length) % 1, AHEAD);
       TURN.setFromAxisAngle(UP, Math.atan2(-ahead.z, ahead.x));
@@ -520,6 +673,7 @@ export class Movers {
       this.#peopleShadow.setMatrixAt(i, BASE);
       // One turn of the stride is two steps, 1.45 m together.
       this.#pose.setX(i, (gone * 4.33) % (Math.PI * 2));
+      this.#pose.setY(i, Math.max(0, Math.min(0.99, 1 - w.pace)));
       this.#pose.setZ(i, underRoof(at.x, at.z));
       const size = this.#here[i] === false ? 0 : 0.75;
       this.#patch(i, at.x, at.z, 0, size, size);
@@ -540,12 +694,33 @@ export class Movers {
       this.#patch(i, x, z, d.model.rotation.y, 10.4 * size, 4.4 * size);
     });
     this.#contact.instanceMatrix.needsUpdate = true;
+    this.#barrier?.update(this.#arrives(time), seconds);
     for (const { from, shadow } of this.#shadows) {
       from.updateMatrixWorld();
       shadow.matrix.multiplyMatrices(this.#flat, from.matrixWorld);
       shadow.matrixWorldNeedsUpdate = true;
       shadow.visible = from.visible;
     }
+  }
+
+  /** Whether somebody drives in now or in a moment. */
+  #arrives(time: number): boolean {
+    return [0, 1.5, 3].some((later) =>
+      this.#drivers.some((d) => {
+        const gone = d.model.visible ? this.#goneOf(d, time + later) : null;
+        if (gone === null || gone > d.length / 2) return false;
+        const { x, z } = d.path.getPointAt(gone / d.length, POINT);
+        return Math.abs(x) < 4 && Math.abs(z - 63) < 8;
+      }),
+    );
+  }
+
+  /** How far a vehicle has come at a time, m, or null while it is not on its way. */
+  #goneOf(d: Driver, time: number): number | null {
+    const k =
+      (d.extra === null ? roundOf(time, d.start) : Math.max(0, time - d.extra) * EXTRA.pace) / HALF;
+    const [from, to] = [d.trip[Math.floor(k)], d.trip[Math.floor(k) + 1]];
+    return from === undefined || to === undefined ? null : from + (to - from) * (k % 1);
   }
 
   #drive(d: Driver, time: number): void {
@@ -556,16 +731,11 @@ export class Movers {
       d.extra = null;
       d.waits = true;
     }
-    const from = d.trip[Math.floor(k)];
-    const to = d.trip[Math.floor(k) + 1];
+    const gone = this.#goneOf(d, time);
     d.model.visible =
-      from !== undefined &&
-      to !== undefined &&
-      !d.waits &&
-      this.roadsOpen &&
-      (!d.delivers || this.#delivers);
-    if (!d.model.visible || from === undefined || to === undefined) return;
-    const share = Math.min(1, (from + (to - from) * (k % 1)) / d.length);
+      gone !== null && !d.waits && this.roadsOpen && (!d.delivers || this.#delivers);
+    if (!d.model.visible || gone === null) return;
+    const share = Math.min(1, gone / d.length);
     d.model.position.copy(d.path.getPointAt(share, POINT));
     const ahead = d.path.getTangentAt(share, AHEAD);
     d.model.rotation.y = Math.atan2(-ahead.z, ahead.x);
