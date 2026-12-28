@@ -24,6 +24,8 @@ import {
   unreadReport,
 } from '../game/company/rocket/agency.ts';
 import { asksNow } from '../game/company/moonway.ts';
+import { stopsUnwatched, type Stop } from '../game/company/unwatched.ts';
+import { awayText } from '../text/away.ts';
 import type { BuiltRocket, RocketReport } from '../game/company/rocket/hangar.ts';
 import type {
   BuildingKind,
@@ -78,6 +80,10 @@ const SKIP_SPEED = 45;
 const PATIENCE = 20;
 /** Days a second while the first satellite is made, so that nobody has to wait long for it. */
 const LESSON_SPEED = 7;
+/** Browsers wake a hidden page once a minute. After more than this the computer was asleep, s. */
+const LONGEST_NAP = 90;
+/** Fewer days than this are not worth a word to somebody who comes back. */
+const WORTH_TELLING = 5;
 /** The game is saved at most this often while time runs, ms. Writing takes a moment each time. */
 const SAVE_REST = 2000;
 /** How often it is written down when a game was last played, ms. */
@@ -144,6 +150,8 @@ interface AgencyState {
   passed: readonly number[];
   /** The last skip is used up, and the player can watch an advertisement for more. */
   advert: boolean;
+  /** What happened while the player was in another tab. It is told until the next click. */
+  away: { readonly days: number; readonly why: Stop | null } | null;
   /** The clock has stopped, because nobody had anything to do. */
   idle: boolean;
   screen: Screen | null;
@@ -183,6 +191,7 @@ export const useAgency = create<AgencyState>()(() => ({
   skipKept: false,
   passed: [],
   advert: false,
+  away: null,
   idle: false,
   screen: null,
   plot: null,
@@ -409,7 +418,13 @@ export function doIt(change: Change): boolean {
     useAgency.setState({ why: result.why });
     return false;
   }
-  useAgency.setState({ company: result.company, why: null, idle: false, skipKept: false });
+  useAgency.setState({
+    company: result.company,
+    why: null,
+    idle: false,
+    skipKept: false,
+    away: null,
+  });
   idleDays = 0;
   patience = PATIENCE;
   save();
@@ -463,7 +478,14 @@ export { isWaiting };
 /** The player starts or stops the clock. That also ends a skip, which is then used up. */
 export const runTime = (running: boolean, more: Partial<AgencyState> = {}): void => {
   endSkip(false);
-  useAgency.setState({ running, held: !running, idle: false, skipKept: false, ...more });
+  useAgency.setState({
+    running,
+    held: !running,
+    idle: false,
+    skipKept: false,
+    away: null,
+    ...more,
+  });
 };
 
 let skippedFrom = 0;
@@ -598,6 +620,7 @@ export function open(screen: Screen | null, more: Partial<AgencyState> = {}): vo
     bench: null,
     plot: null,
     placing: null,
+    ...(screen !== null && { away: null }),
     ...more,
   });
 }
@@ -705,26 +728,45 @@ export function endFlight(): void {
   save();
 }
 
-/** Lets days pass at the chosen speed. Returns a function that stops it. */
+/**
+ * Lets days pass at the chosen speed, also behind another tab: there the browser wakes the page only
+ * now and then, so it catches up. Returns a function that stops it.
+ */
 export function runClock(): () => void {
   let part = 0;
   let last = performance.now();
-  const timer = setInterval(() => {
+  /** The day on which the player looked away, and whether time went on then. */
+  let left: { readonly day: number; readonly ran: boolean; readonly game: number } | null = null;
+  let stopped: Stop | null = null;
+  const { title } = document;
+
+  /** Behind another tab the clock also stops for what creeps up without asking. */
+  const watched = (): boolean => {
+    const { company, skipTo } = useAgency.getState();
+    if (!left || !company || skipTo !== null || lessonOf(company)) return true;
+    stopped = stopsUnwatched(company, left.day);
+    if (stopped) useAgency.setState({ running: false });
+    return stopped === null;
+  };
+
+  const tick = () => {
     const now = performance.now();
-    const seconds = Math.min(0.5, (now - last) / 1000);
+    const seconds = Math.min(left ? LONGEST_NAP : 0.5, (now - last) / 1000);
     last = now;
     const state = useAgency.getState();
     const skipping = state.skipTo !== null;
-    if (!isRunning(state) || document.hidden) {
+    // A skip waits behind another tab, because it was meant to be watched.
+    if (!isRunning(state) || (skipping && document.hidden)) {
       flush();
       part = 0;
-      // Whoever opens a screen ends the skip. Behind another tab it only waits.
+      // Whoever opens a screen ends the skip.
       if (skipping && !isRunning(state)) endSkip(state.screen === null && state.placing === null);
+      if (left?.ran && !skipping) document.title = `${awayText.turn} ${title}`;
       return;
     }
     const lesson = state.company !== null && lessonOf(state.company) !== null;
     part += seconds * (lesson ? LESSON_SPEED : skipping ? SKIP_SPEED : state.speed);
-    while (part >= 1 && isRunning(useAgency.getState())) {
+    while (part >= 1 && isRunning(useAgency.getState()) && watched()) {
       part -= 1;
       passDay();
       const { skipTo, skipFor, company } = useAgency.getState();
@@ -740,8 +782,32 @@ export function runClock(): () => void {
       }
     }
     if (skipping && !isRunning(useAgency.getState())) endSkip(true);
-  }, 50);
-  return () => clearInterval(timer);
+  };
+
+  const look = () => {
+    tick();
+    const state = useAgency.getState();
+    if (document.hidden) {
+      const { company, game } = state;
+      left = company && { day: company.day, ran: isRunning(state), game };
+      stopped = null;
+      return;
+    }
+    document.title = title;
+    const { company, game } = state;
+    const days = company && left?.game === game ? company.day - left.day : 0;
+    if (left?.ran && (days >= WORTH_TELLING || stopped))
+      useAgency.setState({ away: { days, why: stopped } });
+    left = null;
+  };
+
+  const timer = setInterval(tick, 50);
+  document.addEventListener('visibilitychange', look);
+  return () => {
+    clearInterval(timer);
+    document.removeEventListener('visibilitychange', look);
+    document.title = title;
+  };
 }
 
 /** Which picture of the works at a finished building the land shows, from 1 to 4. */

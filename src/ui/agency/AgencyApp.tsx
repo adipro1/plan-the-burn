@@ -41,6 +41,7 @@ import {
   refusalText,
 } from '../../text/agency.ts';
 import { NEW_NAME, landText as text } from '../../text/land.ts';
+import { awayText } from '../../text/away.ts';
 import { skipText } from '../../text/skips.ts';
 import { shortText } from '../../text/money.ts';
 import { MainButton, SideButton } from '../MainButton.tsx';
@@ -502,6 +503,12 @@ function Land({
       {/* Whatever has ended the skip may cover the land, so this stands under the clock. */}
       {state.skipKept && screen === null && !busy && (
         <output className="skip-kept land-sheet">{skipText.kept}</output>
+      )}
+      {state.away && !state.skipKept && screen === null && !busy && (
+        <output className="skip-kept land-sheet">
+          {state.away.days > 0 && <span className="block">{awayText.days(state.away.days)}</span>}
+          {state.away.why && <span className="block">{awayText.why[state.away.why]}</span>}
+        </output>
       )}
       {!busy && !company.rescue && <JourneyMark company={company} />}
       <Bubble />

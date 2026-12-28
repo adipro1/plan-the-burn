@@ -1,10 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SKIPS } from '../../src/data/company/skips.ts';
 import type { Company, Notice } from '../../src/game/company/state.ts';
-import { firstFlight, start } from './company-c-help.ts';
+import { firstFlight, signed, start } from './company-c-help.ts';
 
 // The clock of the game with a browser that only has what the clock asks for.
-const page = { hidden: false };
+const page = {
+  hidden: false,
+  title: 'Game',
+  look: () => undefined as void,
+  addEventListener: (_: string, look: () => void) => void (page.look = look),
+  removeEventListener: () => undefined,
+};
+/** The player goes to another tab, or comes back. */
+const hide = (hidden: boolean) => {
+  page.hidden = hidden;
+  page.look();
+};
 const box = () => {
   const kept = new Map<string, string>();
   return {
@@ -199,5 +210,95 @@ describe('the evening before a launch', () => {
     useAgency.setState({ company: { ...now().company!, rescue: false } });
     open('jobs');
     expect(now().screen).toBe('jobs');
+  });
+});
+
+describe('behind another tab', () => {
+  const site = (days: number, more: Partial<Company> = {}) => waiting(days, { money: 40, ...more });
+  const month = { id: 1001, day: 30, type: 'month', about: 0 };
+
+  it('time goes on at the same speed, even if the browser wakes the page once a minute', () => {
+    play(site(400));
+    hide(true);
+    vi.advanceTimersByTime(20_000);
+    expect(day()).toBeGreaterThanOrEqual(39);
+    expect(day()).toBeLessThanOrEqual(40);
+    expect(page.title).toBe('Game');
+    hide(false);
+    expect(now().away).toEqual({ days: day(), why: null });
+    // It is told until the player does something.
+    runTime(true);
+    expect(now().away).toBeNull();
+    // A page that sleeps for a minute catches up in one go.
+    hide(true);
+    const at = day();
+    const clock = vi.spyOn(performance, 'now').mockReturnValue(performance.now() + 60_000);
+    vi.advanceTimersByTime(50);
+    clock.mockRestore();
+    expect(day() - at).toBeGreaterThanOrEqual(119);
+    expect(day() - at).toBeLessThanOrEqual(121);
+  });
+
+  it('time stops for whatever needs an answer, and the tab says so', () => {
+    play(site(20));
+    hide(true);
+    vi.advanceTimersByTime(60_000);
+    expect(day()).toBe(20);
+    expect(alertOf(now())?.kind).toBe('building-ready');
+    expect(page.title).toContain('Your turn!');
+    hide(false);
+    expect(page.title).toBe('Game');
+    expect(now().away).toEqual({ days: 20, why: null });
+  });
+
+  it('time stops long before the bank is empty', () => {
+    const teams = {
+      ...site(400).teams,
+      assembly: { leader: null, size: 60, tired: 0 },
+    };
+    play(site(400, { money: 4, teams, calendar: [month] }));
+    hide(true);
+    vi.advanceTimersByTime(120_000);
+    expect(now().company!.money).toBeGreaterThan(0.5);
+    expect(now().company!.rescue).toBe(false);
+    expect(day()).toBeGreaterThan(30);
+    hide(false);
+    expect(now().away).toMatchObject({ why: 'money' });
+    expect(isRunning(now())).toBe(false);
+    // The player may go on all the same, as long as somebody looks.
+    runTime(true);
+    const at = day();
+    vi.advanceTimersByTime(3000);
+    expect(day()).toBeGreaterThan(at);
+  });
+
+  it('time stops two weeks before a deadline, and after a year at the latest', () => {
+    const contract = { ...signed(7, 'earth-photos'), deadline: 60 };
+    const craft = { id: 8, contract: 7, stage: 'parts' };
+    play(site(400, { contracts: [contract], crafts: [craft as never] }));
+    useAgency.setState({ running: true });
+    hide(true);
+    vi.advanceTimersByTime(120_000);
+    expect(day()).toBe(46);
+    hide(false);
+    expect(now().away).toEqual({ days: 46, why: 'deadline' });
+
+    play(site(900));
+    hide(true);
+    vi.advanceTimersByTime(400_000);
+    expect(day()).toBe(365);
+    hide(false);
+    expect(now().away).toEqual({ days: 365, why: 'year' });
+  });
+
+  it('time stays where it is if it stood still before', () => {
+    play(site(400));
+    runTime(false);
+    hide(true);
+    vi.advanceTimersByTime(60_000);
+    expect(day()).toBe(0);
+    expect(page.title).toBe('Game');
+    hide(false);
+    expect(now().away).toBeNull();
   });
 });
