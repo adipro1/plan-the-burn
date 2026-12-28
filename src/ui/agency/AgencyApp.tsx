@@ -794,9 +794,7 @@ function Dock({ company }: { company: Company }) {
           <Icon name={key} />
           {screens[key]}
           {shown !== key && !calls.has(key) && fresh.includes(key) && (
-            <span className="dock-new" aria-hidden="true">
-              {tipText.fresh}
-            </span>
+            <span className="dock-new" data-word={tipText.fresh} aria-hidden="true" />
           )}
         </button>
       ))}
