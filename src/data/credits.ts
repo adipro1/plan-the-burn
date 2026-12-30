@@ -40,6 +40,14 @@ export const CREDITS: readonly Credit[] = [
     ],
   },
   {
+    what: 'The map of Mars, in the landing trial',
+    who: 'Solar System Scope, based on NASA data, under CC BY 4.0. Packed smaller for the game.',
+    links: [
+      { label: 'Source', url: 'https://www.solarsystemscope.com/textures/' },
+      { label: 'Licence', url: 'https://creativecommons.org/licenses/by/4.0/' },
+    ],
+  },
+  {
     what: 'Stars',
     who: 'The Hipparcos catalogue by ESA, as prepared by Olaf Frohn for d3-celestial, under the BSD License.',
     links: [{ label: 'Source', url: 'https://github.com/ofrohn/d3-celestial' }],

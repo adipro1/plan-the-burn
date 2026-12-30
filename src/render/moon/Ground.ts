@@ -24,8 +24,16 @@ import {
 } from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createRandom } from '../../sim/rng.ts';
-import type { MoonLand } from './heights.ts';
-import { REACH, moonSurface, regolith } from './regolith.ts';
+import { REACH, type Regolith, moonSurface, regolith } from './regolith.ts';
+
+/** What a ground has to know about itself. Heights and lengths in m. */
+export interface Land {
+  /** Stones on 100 m². */
+  readonly place: { readonly stones: number };
+  /** Details smaller than `fine` are left out. */
+  heightAt(x: number, z: number, fine: number): number;
+  normalAt(x: number, z: number, fine: number): readonly [number, number, number];
+}
 
 /** Rings around the lander, each a little larger than the one before, out to the horizon. */
 const AROUND = 176;
@@ -102,7 +110,7 @@ interface Copy {
   readonly sectors: readonly Mesh<BufferGeometry>[];
   readonly stones: readonly InstancedMesh[];
   centre: { x: number; z: number };
-  land: MoonLand | null;
+  land: Land | null;
 }
 
 /**
@@ -119,8 +127,11 @@ export class Ground {
   #work: Generator<void, void> | null = null;
   readonly #materials: readonly [MeshLambertMaterial, MeshLambertMaterial];
 
-  constructor() {
-    this.#materials = [moonSurface(false), moonSurface(true)];
+  readonly #marks: Regolith;
+
+  constructor(surface: (rock: boolean) => MeshLambertMaterial = moonSurface, marks = regolith) {
+    this.#marks = marks;
+    this.#materials = [surface(false), surface(true)];
     const shapes = STONES.map(({ detail }, i) => stone(detail, 11 + i * 5));
     const index = this.#index();
     this.#copies = [this.#copy(index, shapes), this.#copy(index, shapes)];
@@ -135,7 +146,7 @@ export class Ground {
         minFilter: NearestFilter,
         magFilter: NearestFilter,
       });
-      const shade = regolith.shades[i];
+      const shade = this.#marks.shades[i];
       if (shade) shade.value = depth;
       return target;
     });
@@ -191,7 +202,7 @@ export class Ground {
   }
 
   /** Begins to make the ground around another place. `step` goes on with it. */
-  prepare(land: MoonLand, centre: { x: number; z: number }, foot: number): void {
+  prepare(land: Land, centre: { x: number; z: number }, foot: number): void {
     const copy = this.#copies[1 - this.#shown];
     if (!copy) return;
     copy.land = land;
@@ -216,7 +227,7 @@ export class Ground {
       copy.group.visible = i === this.#shown;
     });
     const { centre } = this.#now;
-    regolith.moved.value.set(centre.x, 0, centre.z);
+    this.#marks.moved.value.set(centre.x, 0, centre.z);
   }
   /** Leaves out the wide ground that this camera cannot see. */
   look(camera: PerspectiveCamera): void {
@@ -255,7 +266,7 @@ export class Ground {
     return land ? land.normalAt(centre.x + x, centre.z + z, 0.4) : [0, 1, 0];
   }
 
-  *#make(copy: Copy, land: MoonLand, centre: { x: number; z: number }, foot: number) {
+  *#make(copy: Copy, land: Land, centre: { x: number; z: number }, foot: number) {
     const place = copy.place.array as Float32Array;
     const normal = copy.normal.array as Float32Array;
     const level = land.heightAt(centre.x, centre.z, 0.2);
@@ -298,7 +309,7 @@ export class Ground {
 
   *#throwStones(
     copy: Copy,
-    land: MoonLand,
+    land: Land,
     centre: { x: number; z: number },
     level: number,
     foot: number,
@@ -340,7 +351,7 @@ export class Ground {
 
   /** Draws the shadows of hills and stones once. They stay as long as the Sun does. */
   shade(gl: WebGLRenderer, scene: Scene, which: readonly number[] = [0, 1, 2]): void {
-    const sun = regolith.sun.value;
+    const sun = this.#marks.sun.value;
     const before = gl.getRenderTarget();
     const fresh = gl.shadowMap.needsUpdate;
     gl.shadowMap.needsUpdate = false;
@@ -380,11 +391,11 @@ export class Ground {
       gl.clear();
       gl.render(scene, camera);
       sectors.forEach(({ geometry }, s) => (geometry.drawRange.count = ranges[s] ?? Infinity));
-      regolith.toShade.value[i]
+      this.#marks.toShade.value[i]
         ?.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1)
         .multiply(camera.projectionMatrix)
         .multiply(camera.matrixWorldInverse);
-      regolith.dots.value.setComponent(i, (2 * wide) / SHADE);
+      this.#marks.dots.value.setComponent(i, (2 * wide) / SHADE);
     });
     for (const one of this.#now.stones) one.visible = true;
     scene.overrideMaterial = material;
