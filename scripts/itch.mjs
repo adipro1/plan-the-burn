@@ -8,8 +8,16 @@ import { existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs
 import { join, relative } from 'node:path';
 
 const [OUT, ZIP] = ['itch/game', 'mission-horizon-itch.zip'];
-/** Only the older game asks for these. */
-const OLD = ['film/', 'craft.glb', 'parts.glb', 'hall.webp', 'stars.bin'];
+/** Only the older game asks for these, and the landing trial for the last two. */
+const OLD = [
+  'film/',
+  'craft.glb',
+  'parts.glb',
+  'hall.webp',
+  'stars.bin',
+  'mars/',
+  'audio/mars.mp3',
+];
 const RULES = { files: 1000, all: 500e6, one: 200e6, path: 240 };
 
 rmSync('itch', { recursive: true, force: true });

@@ -11,6 +11,7 @@ import { MarsLand } from '../../src/render/mars/heights.ts';
 import { marsBeatAt, marsFilm } from '../../src/render/mars/schedule.ts';
 import { EDGE, Entry, MARS_GRAVITY } from '../../src/sim/mars/entry.ts';
 import { createRandom } from '../../src/sim/rng.ts';
+import { marsLevels } from '../../src/ui/audio/mars.ts';
 import { marsCall, marsCaption, marsCosts, marsEndText, marsTitle } from '../../src/text/mars.ts';
 
 const planOf = (seed: number): MarsPlan => planMars(createRandom(seed * 7919));
@@ -202,5 +203,40 @@ describe('the ground of Mars', () => {
     expect(wild('dunes')).toBeGreaterThan(wild('plain') * 2);
     const river = new MarsLand('river', []);
     expect(river.heightAt(0, -420, 1) - river.heightAt(0, 0, 1)).toBeGreaterThan(40);
+  });
+});
+
+describe('the sound of the landing', () => {
+  const now = {
+    beat: 'fly',
+    seconds: 40,
+    height: 200,
+    speed: 30,
+    push: 0.4,
+    fuel: 0.5,
+    engine: 0.6,
+    heat: 0,
+    thick: 0.1,
+  } as const;
+  it('is never louder than it was mixed, and steps back while the player thinks', () => {
+    for (const engine of [0, 0.4, 1])
+      for (const heat of [0, 2e5, 9e5])
+        for (const thick of [0, 0.5, 1]) {
+          const loud = marsLevels({ ...now, engine, heat, thick }, 60, false);
+          const calm = marsLevels({ ...now, engine, heat, thick }, 60, true);
+          for (const [name, level] of Object.entries(loud)) {
+            expect(level, name).toBeLessThanOrEqual(1);
+            expect(calm[name as keyof typeof calm], name).toBeLessThanOrEqual(level * 0.5);
+          }
+        }
+  });
+  it('leaves only the wind when the engines are gone', () => {
+    const after = marsLevels(
+      { ...now, beat: 'still', seconds: 70, engine: 0, thick: 0 },
+      60,
+      false,
+    );
+    expect(after['mars-wind']).toBeGreaterThan(1);
+    expect(after['mars-engine'] + after['mars-fire'] + after['mars-creak']).toBe(0);
   });
 });

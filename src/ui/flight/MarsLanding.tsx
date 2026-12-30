@@ -14,7 +14,7 @@ import type { MarsBeat } from '../../render/mars/schedule.ts';
 import { MARS_PHOTO, marsPhoto } from '../../render/mars/sitePhoto.ts';
 import { marsCall, marsCaption, marsCosts, marsText as text } from '../../text/mars.ts';
 import { SideButton } from '../MainButton.tsx';
-import { play } from '../agency/effects.ts';
+import { shot } from '../audio/engine.ts';
 import { createMarsSound } from '../audio/mars.ts';
 import { Ask, type Speaker } from './Ask.tsx';
 
@@ -53,14 +53,15 @@ export function MarsLanding({
       frame = requestAnimationFrame(watch);
       const { now, film } = scene;
       if (now.beat !== last) setBeat((last = now.beat));
-      sound.follow(now, film?.lands ?? Infinity, film?.flight.end?.outcome === 'lost');
+      const { lands = Infinity, asks: until = Infinity } = film ?? {};
+      sound.follow(now, lands, film?.flight.end?.outcome ?? null, now.seconds >= until);
     };
     watch();
     scene.listen({
       onAsk: () => {
         setAsks(true);
         scene.cover(true);
-        if (ALARMS.has(scene.film?.ask ?? '')) play('alarm');
+        if (ALARMS.has(scene.film?.ask ?? '')) shot('alarm', { gain: 0.35 });
       },
       onEnd: () => finish(),
     });
@@ -103,6 +104,7 @@ export function MarsLanding({
           mood={ALARMS.has(call.ask) || call.ask === 'swing' ? 'worried' : 'calm'}
           who={who}
           timer={text.timer}
+          ticks={3}
           onAnswer={answer}
           answers={call.options.map((option) => {
             const [name, price] = words.choice(option.key);

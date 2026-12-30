@@ -48,6 +48,20 @@ export const CREDITS: readonly Credit[] = [
     ],
   },
   {
+    what: 'Wind and wheels on Mars, in the landing trial',
+    who: 'Recorded on Mars by the rover Perseverance. Courtesy NASA/JPL-Caltech/LANL/CNES/CNRS/ISAE-Supaero. Cut and filtered for the game.',
+    links: [
+      {
+        label: 'Wind',
+        url: 'https://science.nasa.gov/resource/perseverance-rovers-supercam-records-wind-on-mars',
+      },
+      {
+        label: 'Wheels',
+        url: 'https://science.nasa.gov/resource/sounds-of-perseverance-mars-rover-driving-sol-16-90-second-highlights/',
+      },
+    ],
+  },
+  {
     what: 'Stars',
     who: 'The Hipparcos catalogue by ESA, as prepared by Olaf Frohn for d3-celestial, under the BSD License.',
     links: [{ label: 'Source', url: 'https://github.com/ofrohn/d3-celestial' }],

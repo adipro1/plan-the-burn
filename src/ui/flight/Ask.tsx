@@ -30,6 +30,7 @@ export function Ask({
   mood,
   who,
   timer,
+  ticks = 5,
   onAnswer,
 }: {
   says: string;
@@ -42,6 +43,8 @@ export function Ask({
   who: Speaker;
   /** What the clock is called for people who cannot see it. */
   timer: string;
+  /** The last seconds are heard. */
+  ticks?: number;
   onAnswer: (choice: string) => void;
 }) {
   const ring = useRef<SVGCircleElement>(null);
@@ -73,7 +76,7 @@ export function Ask({
       if (seconds.current) seconds.current.textContent = String(shown);
       if (shown < whole) {
         whole = shown;
-        if (shown < 6) play('tick');
+        if (shown <= ticks) play('tick');
       }
       if (left <= 0) return send(crew);
       frame = requestAnimationFrame(tick);
@@ -86,7 +89,7 @@ export function Ask({
       cancelAnimationFrame(frame);
       window.removeEventListener('keydown', press);
     };
-  }, [crew, time]);
+  }, [crew, time, ticks]);
 
   return (
     <section className="trouble land-sheet meet-call" role="alertdialog" aria-label={says}>

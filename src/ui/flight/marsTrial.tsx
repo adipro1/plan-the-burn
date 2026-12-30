@@ -102,7 +102,7 @@ function Trial({ canvas }: { canvas: HTMLCanvasElement }) {
   const start = (next: MarsPlan) => {
     if (!stage) return;
     wake();
-    for (const group of ['desk', 'launch'] as const) void loadGroup(group);
+    for (const group of ['desk', 'mars', 'launch'] as const) void loadGroup(group);
     if (round > 0) said.current = [];
     setPlan(next);
     setBefore(said.current);
