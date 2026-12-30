@@ -4,7 +4,7 @@ name: Test link
 
 on:
   push:
-    branches: ['claude/project-thread-hg6a2z']
+    branches: ['claude/project-thread-hg6a2z', 'claude/project-thread-cx5n98']
   workflow_dispatch:
 
 permissions:

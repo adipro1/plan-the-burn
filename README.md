@@ -15,7 +15,7 @@ Open https://adipro1.github.io/plan-the-burn/ on a computer. The first load is a
 - There are four places for saved games. The game saves by itself in the browser, and "Save as a file" keeps a copy.
 - "Details" in the settings shows how smoothly it runs, and "Copy the numbers" copies the numbers.
 
-The older game, Plan the Burn, is at https://adipro1.github.io/plan-the-burn/old.html.
+The older game, Plan the Burn, is at https://adipro1.github.io/plan-the-burn/old.html. A trial landing on Mars, for chapter 4, is at https://adipro1.github.io/plan-the-burn/mars.html.
 
 ## Run it on your own computer
 
