@@ -12,7 +12,7 @@ export class MarsStage {
   readonly screen: Screen;
   readonly meter = new FrameMeter();
   readonly #chip: ChipClock;
-  readonly #governor = new Governor();
+  readonly #governor = new Governor(3);
   #last = 0;
 
   private constructor(gl: WebGLRenderer, screen: Screen, scene: MarsScene) {

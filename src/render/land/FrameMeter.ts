@@ -77,12 +77,18 @@ const ROOM = 13.5;
 /** Chooses the step of detail that this graphics chip can draw without stuttering. */
 export class Governor {
   step = 2;
+  /** So many of 30 pictures may come late. Without it only the usual picture counts. */
+  readonly #late: number;
   #times: number[] = [];
   #good = 0;
   /** A step that was too much is tried again only after a long time. */
   #ceiling: number = STEPS.length - 1;
   #patience = 0;
   #bad = 0;
+
+  constructor(late = Infinity) {
+    this.#late = late;
+  }
 
   /**
    * Returns true when the step has changed. `work` is how long the graphics chip itself needs for
@@ -96,8 +102,10 @@ export class Governor {
     if (this.#times.length < 30) return false;
     // The middle one of 30 pictures: a single hitch does not cost any sharpness.
     const usual = this.#times.toSorted((a, b) => a - b)[15] ?? 0;
+    // A chip that is only just too slow misses every third picture, and the usual one looks fine.
+    const late = this.#times.filter((one) => one > 25).length > this.#late;
     this.#times.length = 0;
-    this.#bad = usual > 18.6 ? this.#bad + 1 : 0;
+    this.#bad = usual > 18.6 || late ? this.#bad + 1 : 0;
     // One slow half second can be a building that appears. Only a lasting one costs sharpness.
     if (this.#bad >= 2 && this.step > lowest) {
       this.#bad = 0;
@@ -107,7 +115,7 @@ export class Governor {
       this.step--;
       return true;
     }
-    this.#good = usual < 17.4 ? this.#good + 1 : 0;
+    this.#good = usual < 17.4 && !late ? this.#good + 1 : 0;
     if (++this.#patience > 120) {
       this.#patience = 0;
       this.#ceiling = Math.min(STEPS.length - 1, this.#ceiling + 1);

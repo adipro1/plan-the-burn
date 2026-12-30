@@ -59,6 +59,7 @@ const STONES = [
 const CLEAN = 7;
 
 const WAY = new Vector3();
+const PUT = new Matrix4();
 /** Where along a sector the camera asks whether it sees it, m. */
 const LOOKS = [38, 90, 400, 200000] as const;
 
@@ -111,6 +112,8 @@ interface Copy {
   readonly stones: readonly InstancedMesh[];
   centre: { x: number; z: number };
   land: Land | null;
+  /** Where the stone lies that can also lie under a foot. */
+  readonly first: Matrix4;
 }
 
 /**
@@ -198,7 +201,16 @@ export class Ground {
       group.add(mesh);
       return mesh;
     });
-    return { group, place, normal, sectors, stones, centre: { x: 0, z: 0 }, land: null };
+    return {
+      group,
+      place,
+      normal,
+      sectors,
+      stones,
+      centre: { x: 0, z: 0 },
+      land: null,
+      first: new Matrix4(),
+    };
   }
 
   /** Begins to make the ground around another place. `step` goes on with it. */
@@ -229,11 +241,25 @@ export class Ground {
     const { centre } = this.#now;
     this.#marks.moved.value.set(centre.x, 0, centre.z);
   }
+  /** Puts a stone of this size under a foot, or takes it away again with 0. Nothing else changes. */
+  foot(size: number): void {
+    const { stones, first } = this.#now;
+    const mesh = stones[1];
+    if (!mesh) return;
+    PUT.copy(first);
+    if (size > 0) {
+      PUT.makeScale(size * 0.8, size * 0.92, size * 0.8);
+      PUT.setPosition(0.95, size * 0.28, 0.95);
+    }
+    mesh.setMatrixAt(0, PUT);
+    mesh.instanceMatrix.needsUpdate = true;
+  }
   /** Leaves out the wide ground that this camera cannot see. */
   look(camera: PerspectiveCamera): void {
     const { sectors } = this.#now;
     camera.getWorldDirection(WAY);
-    const steep = WAY.y < -0.84;
+    // The lower corners of a picture from above look back past the camera.
+    const steep = WAY.y < -0.5;
     const flat = Math.hypot(WAY.x, WAY.z) || 1;
     const half = Math.atan(Math.tan((camera.fov * Math.PI) / 360) * camera.aspect);
     const most = Math.cos(Math.min(3.1, half / Math.max(0.5, flat) + 0.2));
@@ -343,6 +369,7 @@ export class Ground {
           size.set(foot * 0.8, foot * 0.92, foot * 0.8);
         }
         mesh.setMatrixAt(i, move.compose(at, turn, size));
+        if (i === 0 && n === 1) copy.first.copy(move);
         if (i % 40 === 39) yield;
       }
       mesh.instanceMatrix.needsUpdate = true;

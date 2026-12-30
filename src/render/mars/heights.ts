@@ -29,10 +29,12 @@ export const SHORE = { z: -210, high: 74 } as const;
 const LARGEST = 6000;
 
 /** Hard layers stand out, and soft ones slide. From 0 at the foot to 1 at the top. */
-const step = (value: number): number => {
+const step = (value: number, soft: number): number => {
   const s = Math.min(1, Math.max(0, value)) * 5;
   const whole = Math.floor(s);
-  return (whole + smooth(0.45, 0.95, s - whole)) / 5;
+  const sharp = (whole + smooth(0.45, 0.95, s - whole)) / 5;
+  // Edges that are finer than the mesh would only make teeth.
+  return sharp + (Math.min(1, Math.max(0, value)) - sharp) * soft;
 };
 
 export class MarsLand {
@@ -78,7 +80,7 @@ export class MarsLand {
     if (fine < 2) h += this.#small(x, z, fine);
     h += this.#skyline(x, z);
     if (site === 'dunes') h += this.#dune(x, z, fine);
-    if (site === 'river') h += this.#river(x, z);
+    if (site === 'river') h += this.#river(x, z, fine);
     return h + this.#craters(x, z, fine, site === 'dunes' ? 0.08 : 0.34);
   }
 
@@ -100,12 +102,14 @@ export class MarsLand {
   }
 
   /** A cliff of layers that settled in a lake, a table that was left standing, and the river bed. */
-  #river(x: number, z: number): number {
-    const edge = 60 * hills(x / 260, z / 260, 51) + 21 * hills(x / 64, z / 64, 52);
+  #river(x: number, z: number, fine: number): number {
+    const soft = smooth(1, 9, fine);
+    const edge =
+      60 * hills(x / 260, z / 260, 51) + 21 * (1 - smooth(4, 14, fine)) * hills(x / 64, z / 64, 52);
     const past = (SHORE.z - z + edge) / 120;
-    let h = SHORE.high * (0.35 * smooth(0, 1, past) + 0.65 * step(past));
+    let h = SHORE.high * (0.35 * smooth(0, 1, past) + 0.65 * step(past, soft));
     const table = 1.25 - Math.hypot((x - 560) / 210, (z + 40 + edge * 0.6) / 130);
-    h = Math.max(h, 52 * (0.35 * smooth(0, 0.6, table) + 0.65 * step(table / 0.62)));
+    h = Math.max(h, 52 * (0.35 * smooth(0, 0.6, table) + 0.65 * step(table / 0.62, soft)));
     const bed = (z - 62 - 34 * Math.sin(x / 190) - 9 * hills(x / 50, z / 50, 53)) / 34;
     return h - 4.5 * Math.exp(-(bed ** 4));
   }

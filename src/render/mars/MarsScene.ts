@@ -24,7 +24,6 @@ import {
 import {
   MARS_CRAFT,
   type MarsChoice,
-  type MarsFlight,
   type MarsPlan,
   type MarsSite,
 } from '../../game/company/rocket/mars.ts';
@@ -83,6 +82,11 @@ const SLOPES_TO = 2.3;
 /** The rope is so long, and so quickly swings what hangs on it, rad/s. */
 const SWINGS = Math.sqrt(MARS_GRAVITY / MARS_CRAFT.rope);
 
+/** One of the places on one of the sites. */
+interface Wanted {
+  readonly site: MarsSite;
+  readonly spot: number;
+}
 interface Baked {
   readonly tile: Texture;
   readonly map: Texture;
@@ -149,11 +153,13 @@ export class MarsScene implements Room {
   readonly #stage: Stage;
   #plan: MarsPlan | null = null;
   #film: MarsFilm | null = null;
-  /** The ground that is ready, and the one that is being made. */
+  /** The ground that is on the screen, and the one that is ready or being made behind it. */
   #place = '';
   #making = '';
-  /** So many of the three pictures with shadows belong to this ground already. */
-  #shades = 0;
+  /** What lies under a wheel is known only at the end. */
+  #foot = 0;
+  /** Which of the three pictures with shadows still show the ground from before. */
+  #shades: number[] = [];
   #seconds = 0;
   #clock = 0;
   #asked = false;
@@ -223,8 +229,9 @@ export class MarsScene implements Room {
     this.#ground.prepare(new MarsLand('plain', []), { x: 0, z: 0 }, 0);
     this.#ground.show();
     this.#place = this.#making = '';
+    this.#foot = 0;
     this.#body.position.set(0, 2, 0);
-    this.#ship.fire(1, 1, 0, -10);
+    this.#ship.fire(1, 0, -10);
     this.#plasma.set(1, 0, 0, 1);
     this.#canopy.set(1, 0, 1, 0);
     this.#dust.set(1, 5, 1e9);
@@ -268,18 +275,37 @@ export class MarsScene implements Room {
   #set(plan: MarsPlan, film: MarsFilm): void {
     this.#plan = plan;
     this.#film = film;
-    if (film.flight.parts.length > 0) this.#prepare(film.flight);
+    if (film.flight.parts.length > 0) this.#ahead();
   }
-  /** The ground around the next place is made in small steps while the film goes on. */
-  #prepare({ plan, site, spot, far, end }: MarsFlight): void {
-    const real: MarsSite = far ? 'plain' : site;
-    // A stone under a wheel is known only at the end.
-    const foot = end && end.outcome !== 'lost' ? (plan.spots[real][spot]?.stone ?? 0) : 0;
-    const key = `${real} ${String(spot)} ${String(foot)} ${String(plan.gaps[0])}`;
-    if (key === this.#making) return;
-    this.#making = key;
+  /** Which ground a view needs. High up the wind has not carried it away yet. */
+  #under({ flight }: MarsFilm, high: boolean): Wanted {
+    const site: MarsSite = flight.far && !high ? 'plain' : flight.site;
+    return { site, spot: high ? 0 : flight.spot };
+  }
+  /** Begins with the next ground while the film goes on, so that it is ready when it is needed. */
+  #ahead(): void {
+    const film = this.#film;
+    if (!film) return;
+    const [above, below] = [this.#under(film, true), this.#under(film, false)];
+    const { key } = marsBeatAt(film, this.#seconds).beat;
+    const up = SPACE.has(key) || HIGH.has(key);
+    if (up && this.#place !== this.#name(above)) this.#prepare(above);
+    else if (this.#place !== this.#name(below)) this.#prepare(below);
+    // While the player thinks about this place, the next one is made.
+    else if (film.ask === 'spot') this.#prepare({ ...below, spot: below.spot + 1 });
+  }
+  #name({ site, spot }: Wanted): string {
+    const gaps = this.#plan?.gaps ?? [];
+    return `${site} ${String(spot)} ${String(gaps[0])}`;
+  }
+  #prepare(wanted: Wanted): void {
+    const plan = this.#plan;
+    const name = this.#name(wanted);
+    if (!plan || name === this.#making) return;
+    this.#making = name;
+    const { site, spot } = wanted;
     const gaps = [0, plan.gaps[0] ?? 40, (plan.gaps[0] ?? 40) + (plan.gaps[1] ?? 40)];
-    const flats = plan.spots[real].map(({ slope }, i) => ({
+    const flats = plan.spots[site].map(({ slope }, i) => ({
       x: gaps[i] ?? 0,
       z: 0,
       slope,
@@ -287,14 +313,29 @@ export class MarsScene implements Room {
       long: 0,
       wide: 0.9,
     }));
-    this.#ground.prepare(new MarsLand(real, flats), { x: gaps[spot] ?? 0, z: 0 }, foot);
+    this.#ground.prepare(new MarsLand(site, flats), { x: gaps[spot] ?? 0, z: 0 }, 0);
   }
   /** The ground for this view has to stand, whatever it takes. */
-  #settle(): void {
-    if (this.#place === this.#making) return;
-    this.#ground.show();
-    this.#place = this.#making;
-    this.#shades = 0;
+  #settle(film: MarsFilm, high: boolean): void {
+    const wanted = this.#under(film, high);
+    const name = this.#name(wanted);
+    if (this.#place !== name) {
+      this.#prepare(wanted);
+      this.#ground.show();
+      // The other copy holds the ground from before.
+      [this.#place, this.#making] = [name, this.#place];
+      this.#shades = [0, 1, 2];
+      // This copy may still have the stone of an earlier landing.
+      this.#foot = -1;
+      this.#ahead();
+    }
+    const { plan, end } = film.flight;
+    const stone = plan.spots[wanted.site][wanted.spot]?.stone ?? 0;
+    const foot = high || !end || end.outcome === 'lost' ? 0 : stone;
+    if (foot === this.#foot) return;
+    this.#foot = foot;
+    this.#ground.foot(foot);
+    if (!this.#shades.includes(0)) this.#shades.push(0);
   }
 
   get film(): MarsFilm | null {
@@ -336,6 +377,7 @@ export class MarsScene implements Room {
     if (this.frozen) return;
     if (this.#seconds >= film.asks && !this.#asked) {
       this.#asked = true;
+      this.#ahead();
       this.#onAsk();
     } else if (this.#seconds >= film.lasts && !this.#ended && film.asks === Infinity) {
       this.#ended = true;
@@ -353,14 +395,17 @@ export class MarsScene implements Room {
     camera.aspect = aspect;
     this.now.beat = key;
     this.now.seconds = this.#seconds;
-    if (!space) this.#settle();
+    if (!space) this.#settle(film, HIGH.has(key));
     this.#ground.group.visible = !space;
     stage.film = this.#clock;
     stage.over = this.#seconds - film.lands;
     const { site, far } = film.flight;
     const place = MARS_PLACES[far && !HIGH.has(key) ? 'plain' : site];
     air.sand.value = place.sand;
-    this.#sunAt(space ? (key === 'near' ? 24 : 32) : place.sun, space ? 0.62 : place.from);
+    // Over the ball it shines from the side. From behind the camera, craters look like hills.
+    if (key === 'near') this.#sunAt(24, 0.62);
+    else if (space) this.#sunAt(27, 2.45);
+    else this.#sunAt(place.sun, place.from);
     if (key === 'near') this.#approach(share);
     else this.#pose(film, key, share, t, beat.from, beat.to, beat.spot);
     aim(stage, key, share);
@@ -369,11 +414,9 @@ export class MarsScene implements Room {
     camera.fov *= 1 + 0.24 * eased;
     if (eased > 0) camera.setViewOffset(aspect, 1, 0, 0.19 * eased, aspect, 1);
     else if (camera.view) camera.clearViewOffset();
-    if (!space && this.#shades < 3) {
-      // One of the three pictures of the shadows after each cut: all at once is too much for a frame.
-      this.#ground.shade(gl, this.#scene, [this.#shades]);
-      this.#shades += 1;
-    }
+    // One of the three pictures of the shadows after each cut: all at once is too much for a frame.
+    const shade = space ? undefined : this.#shades.shift();
+    if (shade !== undefined) this.#ground.shade(gl, this.#scene, [shade]);
     if (!space) this.#ground.look(camera);
     const high = space
       ? this.now.height
@@ -418,7 +461,7 @@ export class MarsScene implements Room {
     this.#ship.rover.object.visible = false;
     this.#canopy.group.visible = this.#dust.mesh.visible = this.#pieces.visible = false;
     this.#plasma.set(0, 0, 0, 1);
-    this.#ship.fire(0, 1, 0, -1e9);
+    this.#ship.fire(0, 0, -1e9);
     this.#lit(0);
     Object.assign(this.now, {
       height: this.#far * 1000,
@@ -553,7 +596,7 @@ export class MarsScene implements Room {
     }
     this.#ship.ropes(rope, aside, down && t > last + 0.8);
     const floor = SPACE.has(key) ? -1e9 : ground;
-    this.#ship.fire(power > 0 ? 0.3 + 0.7 * power : 0, 0.86, time, floor);
+    this.#ship.fire(power > 0 ? 0.3 + 0.7 * power : 0, time, floor);
 
     this.#hang(film, t, time, m.cloth);
     // What the engines blow up, by how near they are to the ground.

@@ -7,9 +7,9 @@ import {
   type Object3D,
   type Texture,
 } from 'three';
-import { Flame } from '../land/Flame.ts';
 import type { Yard } from '../moon/craft.ts';
 import type { Corner, Spot } from '../rocket/Shape.ts';
+import { Jet } from './Jet.ts';
 
 /**
  * What flies to Mars. All parts share one origin: the ground under the wheels while the rover still
@@ -23,7 +23,7 @@ export interface MarsShip {
   readonly rover: MarsRover;
   /** Lets the rover down by so many metres, with it so far aside, or cuts the ropes. */
   ropes(out: number, aside: number, cut: boolean): void;
-  fire(power: number, thin: number, time: number, floor: number): void;
+  fire(power: number, time: number, floor: number): void;
 }
 export interface MarsRover {
   readonly object: Group;
@@ -411,7 +411,7 @@ export function buildMarsShip(yard: Yard, noise: Texture): MarsShip {
   );
   const pods = [-1.25, 1.25].flatMap((x) =>
     [-1, 1].map((z) => {
-      const flame = new Flame(noise, 0.17, false, 0.26);
+      const flame = new Jet(noise, 0.17, x * 0.31 + z * 0.17);
       flame.mesh.position.set(x, UNDER - 0.12, z);
       // They look outwards a little, so that they do not burn the rover.
       flame.mesh.rotation.set(-z * 0.16, 0, x * 0.14);
@@ -453,8 +453,8 @@ export function buildMarsShip(yard: Yard, noise: Texture): MarsShip {
         one.rotation.x = -Math.atan2(aside, straight);
       }
     },
-    fire: (power, thin, time, floor) => {
-      for (const one of pods) one.set({ power, thin, time }, floor);
+    fire: (power, time, floor) => {
+      for (const one of pods) one.set(power, time, floor);
     },
   };
 }

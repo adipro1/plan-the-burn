@@ -39,7 +39,7 @@ export const AIR = /* glsl */ `
     float mean = exp(-max(airHigh, 0.0) / ${FADES.toFixed(1)});
     float climbs = far * rise / ${FADES.toFixed(1)};
     float along = abs(climbs) < 0.01 ? 1.0 : (1.0 - exp(-climbs)) / climbs;
-    return 1.0 - exp(-far * mean * along * ${(THICK / FADES).toExponential(4)} * 1.25);
+    return 1.0 - exp(-far * mean * along * ${(THICK / FADES).toExponential(4)} * 0.72);
   }`;
 export const airUniforms = { airHigh: air.high, airPower: air.power };
 export const SKY_THICK = THICK;
