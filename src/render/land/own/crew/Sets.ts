@@ -1,5 +1,6 @@
 import {
   CircleGeometry,
+  ConeGeometry,
   Color,
   DoubleSide,
   Group,
@@ -279,18 +280,31 @@ export class TownPlace {
         );
       kit.box([at, y - 0.6, z + 0.35], [0.8, 2.4, 0.7], 'black');
     }
-    // Small flags on strings across the square.
-    for (let line = 0; line < 3; line++)
-      for (let i = 0; i < 34; i++) {
-        const t = i / 33;
-        const sag = 1.7 * Math.sin(t * Math.PI);
-        const [fx, fz] = [-22.5 + t * 45, -6 - line * 5 + Math.sin(t * 5 + line) * 0.5];
-        kit.box(
-          [fx, 8.3 - sag, fz],
-          [0.34, 0.44, 0.02],
-          (['red', 'yellow', 'sky', 'white', 'green'] as const)[(i + line) % 5] ?? 'red',
+    // Pennants on strings across the square, each hanging a little in its own way.
+    for (let line = 0; line < 3; line++) {
+      const place = (t: number): [number, number, number] => [
+        -22.5 + t * 45,
+        8.62 - 1.7 * Math.sin(t * Math.PI),
+        -6 - line * 5 + Math.sin(t * 5 + line) * 0.5,
+      ];
+      for (let i = 0; i < 12; i++) kit.beam(place(i / 12), place((i + 1) / 12), 0.03, 'dark', 3);
+      for (let i = 0; i < 52; i++) {
+        const [fx, fy, fz] = place((i + 0.5) / 52);
+        const [swings, turns] = [(random() - 0.5) * 0.7, (random() - 0.5) * 0.5];
+        const look = (['red', 'yellow', 'sky', 'white', 'green'] as const)[(i + line) % 5] ?? 'red';
+        kit.add(
+          () =>
+            new ConeGeometry(0.3, 0.62, 4, 1)
+              .rotateX(Math.PI)
+              .scale(1, 1, 0.05)
+              .translate(0, -0.31, 0)
+              .rotateX(swings)
+              .rotateY(turns)
+              .translate(fx, fy, fz),
+          look,
         );
       }
+    }
     this.group.add(ground, kit.mesh('town'));
     this.screen = new Mesh(new PlaneGeometry(wide, high), new MeshBasicMaterial({ map: picture }));
     this.screen.material.color.setScalar(1.35);

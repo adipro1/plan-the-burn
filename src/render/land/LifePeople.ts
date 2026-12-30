@@ -375,6 +375,66 @@ const COLORS = /* glsl */ `
   vec3 skinOf(float d) { return mix(vec3(0.68, 0.36, 0.23), vec3(0.13, 0.058, 0.03), d * d); }
   vec3 hairOf(float d) { return d < 0.5 ? vec3(0.022, 0.014, 0.010) : d < 0.75 ? vec3(0.10, 0.05, 0.022) : d < 0.9 ? vec3(0.36, 0.22, 0.08) : vec3(0.33, 0.31, 0.29); }`;
 
+/**
+ * What makes cloth of a colour: collars, cuffs, a zip, stripes, folds, and a face for those who look
+ * back. All of it is worked out for each dot, and lines finer than a dot fade away, so far people
+ * stay as calm and as cheap as they were.
+ */
+const CLOTH = /* glsl */ `
+  varying vec4 wear; // where on the body, as it stands still, and which paint
+  varying vec2 mine; // a number of their own, and the limb
+  float lot(float n) { return fract(sin(mine.x * 91.7 + n * 37.3) * 4375.5); }
+  // 1 between two heights, soft over one dot, and nothing when the line is finer than a dot.
+  float band(float x, float from, float to) {
+    float soft = max(fwidth(x), 1e-5);
+    return smoothstep(from - soft, from + soft, x) * (1.0 - smoothstep(to - soft, to + soft, x)) * min(1.0, (to - from) / soft);
+  }
+  vec3 dressed(vec3 color) {
+    vec3 p = wear.xyz;
+    float dot_ = length(fwidth(p));
+    if (dot_ > 0.05) return color;
+    float near = 1.0 - smoothstep(0.012, 0.05, dot_);
+    float limb = floor(mine.y + 0.01), kind = lot(31.0);
+    if (wear.w < 1.5) {
+      bool sleeve = limb > 2.5 && limb < 4.5;
+      vec3 trim = kind < 0.4 ? color * 0.45 : kind < 0.7 ? mix(color, vec3(0.62, 0.60, 0.55), 0.75) : color * 1.6 + 0.02;
+      // Every third one wears stripes, a yoke or sleeves of another colour.
+      float how = lot(32.0);
+      if (how < 0.16) color = mix(color, trim, near * band(fract(p.y * 9.0), 0.25, 0.62));
+      else if (how < 0.30) color = mix(color, trim, near * step(1.27, p.y));
+      else if (how < 0.42 && sleeve) color = mix(color, trim, near);
+      else if (how < 0.50) color = mix(color, trim, near * band(p.y, 1.2, 1.28));
+      // Folds at the waist and in the elbows.
+      float fold = sin(p.y * 46.0 + p.z * 17.0 + sin(p.x * 23.0 + mine.x * 40.0) * 2.2);
+      float bends_ = sleeve ? 1.0 - smoothstep(0.03, 0.17, abs(p.y - 1.11)) : 1.0 - smoothstep(0.05, 0.24, abs(p.y - 1.0));
+      color *= 1.0 + near * (0.05 + 0.13 * bends_) * fold;
+      if (sleeve) color = mix(color, trim, near * band(p.y, 0.8, 0.9));
+      else {
+        color = mix(color, trim, near * max(band(p.y, 0.78, 0.835), band(p.y, 1.432, 1.5)));
+        if (p.x > 0.0 && kind < 0.62) color = mix(color, trim, near * band(p.z, -0.006, 0.006));
+        // Where the arm leaves the shoulder, and under it, less light comes.
+        color *= 1.0 - 0.28 * near * smoothstep(0.125, 0.18, abs(p.z)) * (1.0 - smoothstep(1.36, 1.44, p.y));
+      }
+    } else if (wear.w < 2.5) {
+      color *= 1.0 + near * 0.12 * sin(p.y * 60.0 + p.x * 30.0) * (1.0 - smoothstep(0.02, 0.14, abs(p.y - 0.47)));
+      // Trousers are a little worn at the knees, and end over the shoes.
+      color *= 1.0 + near * (0.22 * exp(-90.0 * (p.y - 0.5) * (p.y - 0.5)) - 0.3 * band(p.y, 0.05, 0.085));
+    } else if (wear.w > 3.5 && wear.w < 4.5) {
+      // Strands that fall from the crown.
+      float strand = sin(atan(p.z, p.x + 0.01) * 34.0 + sin(p.y * 40.0 + mine.x * 30.0) * 0.8);
+      color *= 1.0 + near * (0.28 * strand + 0.35 * smoothstep(1.7, 1.77, p.y));
+    } else if (wear.w < 3.5 && limb > 4.5 && p.x > 0.05) {
+      float z = abs(p.z);
+      float eye = band(z, 0.021, 0.036) * band(p.y, 1.652, 1.668);
+      float brow = band(z, 0.016, 0.042) * band(p.y, 1.682, 1.689);
+      float mouth = band(z, -1.0, 0.021) * band(p.y, 1.571, 1.578);
+      color = mix(color, vec3(0.012), near * max(eye, 0.75 * brow));
+      color = mix(color, color * vec3(0.62, 0.34, 0.32), near * mouth);
+      color *= 1.0 + near * 0.12 * band(z, -1.0, 0.011) * band(p.y, 1.605, 1.65);
+    }
+    return color;
+  }`;
+
 export const MOODS = { waiting: 0, flying: 1, cheering: 2, shocked: 3 } as const;
 
 /** Values that both materials read. One place changes them for everybody. */
@@ -390,19 +450,22 @@ const clothes = () =>
   alsoCompile(
     makeOutdoor(new MeshLambertMaterial(), {
       onGround: true,
-      vertexHead: `${HEAD}\n${LEAVE}\n${COLORS}\nvarying vec3 worn; varying float bright; vec3 gone;`,
+      vertexHead: `${HEAD}\n${LEAVE}\n${COLORS}\nvarying vec3 worn; varying float bright; varying vec4 wear; varying vec2 mine; vec3 gone;`,
       vertex: `{
         vec3 n = normal; float leaving;
         transformed = posed(position, n, leaving);
         vNormal = normalize(normalMatrix * mat3(instanceMatrix) * n);
         gone = wayHome(leaving);
+        wear = vec4(position, uv.y);
+        mine = vec2(who.x, uv.x);
         bright = uv.y > 5.5 && uv.y < 6.5 ? 1.0 : 0.0;
         worn = uv.y < 1.5 ? jacketOf(dice(11.0)) : uv.y < 2.5 ? trousersOf(dice(12.0)) : uv.y < 3.5 ? skinOf(dice(13.0))
           : uv.y < 4.5 ? hairOf(dice(14.0)) * (1.0 + 0.45 * sin(atan(position.z, position.x) * 15.0)) + 0.012 : uv.y < 5.5 ? vec3(0.03) : uv.y < 6.5 ? vec3(0.02) : jacketOf(dice(uv.y * 3.0)) * 0.8 + 0.03;
       }`,
-      head: 'varying vec3 worn; varying float bright; uniform float against;',
-      color:
-        'diffuseColor.rgb = mix(worn, vec3(dot(worn, vec3(0.3, 0.5, 0.2))), 0.18 + 0.12 * against) * mix(0.8, 0.5, against); openSky = mix(1.0, 1.2, against);',
+      head: `varying vec3 worn; varying float bright; uniform float against;\n${CLOTH}`,
+      color: `vec3 cloth = dressed(worn);
+        diffuseColor.rgb = mix(cloth, vec3(dot(cloth, vec3(0.3, 0.5, 0.2))), 0.18 + 0.12 * against) * mix(0.8, 0.5, against);
+        openSky = mix(1.0, 1.2, against);`,
       glow: `outgoingLight += bright * vec3(0.16, 0.24, 0.36);
         if (against > 0.0) {
           // The bright sky and the Sun draw a thin line of light around heads and shoulders.
