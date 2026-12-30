@@ -35,19 +35,19 @@ const GROUND = /* glsl */ `
   lean += vec2(1.0, 0.16) * 0.17 * cos(p1 + 0.5 * sin(p1)) * sandy * smoothstep(0.16, 0.04, dot_);
   lean += vec2(1.0, -0.22) * 0.10 * cos(p2 + 0.5 * sin(p2)) * sandy * smoothstep(0.9, 0.2, dot_);
   // Gravel and small pits.
-  // Each pattern is only looked up where the eye can see it. That is a third of the work of a picture.
-  vec2 right_ = dFdx(q), down_ = dFdy(q);
+  // Each pattern is only looked up at heights from which the eye can see it. The height is the same for
+  // the whole picture, so the chip can leave the work out and still chooses the sharpness by itself.
   float bare = 1.0 - 0.85 * sandy;
-  if (dot_ < 0.045) lean += (textureGrad(tileMap, q / 1.7, right_ / 1.7, down_ / 1.7).rg * 2.0 - 1.0) * 0.8 * bare * smoothstep(0.045, 0.01, dot_);
-  if (dot_ < 0.14) lean += (textureGrad(tileMap, q.yx / 7.9 + 0.4, right_.yx / 7.9, down_.yx / 7.9).gr * 2.0 - 1.0) * 0.5 * bare * smoothstep(0.14, 0.03, dot_);
-  if (dot_ < 0.4) lean += (textureGrad(tileMap, q / 41.0 + 0.2, right_ / 41.0, down_ / 41.0).rg * 2.0 - 1.0) * 0.16 * bare * smoothstep(0.4, 0.1, dot_);
-  // From high above: old craters that are too small for the mesh out there, in three sizes.
+  if (airHigh < 80.0) lean += (texture2D(tileMap, q / 1.7).rg * 2.0 - 1.0) * 0.8 * bare * smoothstep(0.045, 0.01, dot_);
+  if (airHigh < 250.0) lean += (texture2D(tileMap, q.yx / 7.9 + 0.4).gr * 2.0 - 1.0) * 0.5 * bare * smoothstep(0.14, 0.03, dot_);
+  if (airHigh < 700.0) lean += (texture2D(tileMap, q / 41.0 + 0.2).rg * 2.0 - 1.0) * 0.16 * bare * smoothstep(0.4, 0.1, dot_);
+  // From high above: old craters that are too small for the mesh out there, in two sizes.
   float hollow = 0.0;
-  if (dot_ > 0.5) {
+  if (airHigh > 100.0) {
     float s1 = smoothstep(0.5, 1.5, dot_) * smoothstep(9.0, 3.0, dot_), s2 = smoothstep(1.0, 4.0, dot_) * smoothstep(60.0, 20.0, dot_);
-    vec4 c1 = textureGrad(tileMap, q / 760.0 + 0.13, right_ / 760.0, down_ / 760.0);
-    vec4 c2 = textureGrad(tileMap, q.yx / 5300.0 + 0.57, right_.yx / 5300.0, down_.yx / 5300.0);
-    float open_ = 1.0 - 0.7 * sandHere;
+    vec4 c1 = texture2D(tileMap, q / 760.0 + 0.13);
+    vec4 c2 = texture2D(tileMap, q.yx / 5300.0 + 0.57);
+    float open_ = (1.0 - 0.7 * sandHere) * smoothstep(100.0, 450.0, airHigh);
     lean += ((c1.rg * 2.0 - 1.0) * 0.55 * s1 + (c2.gr * 2.0 - 1.0) * 0.5 * s2) * open_;
     hollow = ((c1.b - 0.46) * s1 + (c2.b - 0.46) * s2) * open_;
   }
@@ -60,15 +60,12 @@ const GROUND = /* glsl */ `
   vec3 soil = mix(dusty, dark, sandy * 0.72);
   soil *= 1.0 + 0.28 * (close_.b - 0.5) * smoothstep(0.10, 0.02, dot_);
   vec2 layer = vec2(q.x * 0.0006 + q.y * 0.0004, onMoon.y * 0.031);
-  vec2 layerX = dFdx(layer), layerY = dFdy(layer);
-  if (wall > 0.0) {
-    float layers = textureGrad(noiseMap, layer, layerX, layerY).r;
-    vec3 rocky = mix(vec3(0.20, 0.105, 0.066), vec3(0.47, 0.285, 0.180), smoothstep(0.3, 0.7, layers));
-    soil = mix(soil, rocky * (0.85 + 0.3 * near_.g), wall * (1.0 - 0.9 * sandHere));
-  }
+  float layers = texture2D(noiseMap, layer).r;
+  vec3 rocky = mix(vec3(0.20, 0.105, 0.066), vec3(0.47, 0.285, 0.180), smoothstep(0.3, 0.7, layers));
+  soil = mix(soil, rocky * (0.85 + 0.3 * near_.g), wall * (1.0 - 0.9 * sandHere));
   // Gravel lies on it in darker and paler grains.
-  if (dot_ < 0.02) {
-    float grains = textureGrad(noiseMap, q * 1.9, right_ * 1.9, down_ * 1.9).b;
+  if (airHigh < 40.0) {
+    float grains = texture2D(noiseMap, q * 1.9).b;
     soil *= 1.0 - 0.5 * bare * smoothstep(0.60, 0.72, grains) * smoothstep(0.02, 0.004, dot_);
   }
   soil *= 1.0 + 0.9 * hollow;
