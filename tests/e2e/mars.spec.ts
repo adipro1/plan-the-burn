@@ -12,7 +12,19 @@ test('the landing trial on Mars runs from the button to the end', async ({ page 
   await page.goto('/mars.html?seed=4');
   await expect(page.getByText(text.honest)).toBeVisible({ timeout: 90_000 });
   await page.getByRole('button', { name: text.start }).click();
-  for (const key of ['3', '2', '1', '1']) {
+  await page.getByRole('button', { name: text.skip }).click();
+  // The three photos of the places stand in their buttons, and nothing covers the names.
+  const places = page.getByRole('alertdialog').getByRole('button');
+  await expect(places).toHaveCount(3, { timeout: 20_000 });
+  for (const place of await places.all()) {
+    const button = await place.boundingBox();
+    const photo = await place.locator('canvas').boundingBox();
+    expect(photo?.width).toBeLessThan(button?.width ?? 0);
+    expect(photo?.height).toBeLessThan(button?.height ?? 0);
+  }
+  await page.keyboard.press('3');
+  await expect(page.getByRole('alertdialog')).toBeHidden({ timeout: 20_000 });
+  for (const key of ['2', '1', '1']) {
     await page.getByRole('button', { name: text.skip }).click();
     await expect(page.getByRole('alertdialog')).toBeVisible({ timeout: 20_000 });
     await page.keyboard.press(key);
