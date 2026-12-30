@@ -23,5 +23,7 @@ export default defineConfig({
   build: {
     rolldownOptions: { input: forItch ? ['index.html'] : ['index.html', 'old.html', 'mars.html'] },
   },
-  test: { include: ['tests/unit/**/*.test.ts'] },
+  // Some tests play whole chapters. The usual 5 seconds are too few for them on a busy computer, and
+  // the limit is only there to end a test that hangs.
+  test: { include: ['tests/unit/**/*.test.ts'], testTimeout: 30_000 },
 });
