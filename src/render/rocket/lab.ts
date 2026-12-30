@@ -36,10 +36,10 @@ import type { Livery } from './looks.ts';
  *   &explode=0..1 &turn= &tilt= &far= &at= (height it looks at) &detail=flight
  */
 const LIVERIES = {
-  white: { hull: 'white', accent: 0xffb71b, stripes: 'bands', name: 'Field to Orbit' },
-  night: { hull: 'night', accent: 0xffb71b, stripes: 'long', name: 'Field to Orbit' },
-  steel: { hull: 'steel', accent: 0xe2502f, stripes: 'bands', name: 'Field to Orbit' },
-  check: { hull: 'white', accent: 0x2f7fd0, stripes: 'check', name: 'Field to Orbit' },
+  white: { hull: 'white', accent: 0xffb71b, stripes: 'bands', name: 'Mission Horizon' },
+  night: { hull: 'night', accent: 0xffb71b, stripes: 'long', name: 'Mission Horizon' },
+  steel: { hull: 'steel', accent: 0xe2502f, stripes: 'bands', name: 'Mission Horizon' },
+  check: { hull: 'white', accent: 0x2f7fd0, stripes: 'check', name: 'Mission Horizon' },
 } as const satisfies Record<string, Livery>;
 
 const ROCKETS: Readonly<Record<string, RocketDesign>> = {

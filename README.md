@@ -1,4 +1,4 @@
-# Field to Orbit
+# Mission Horizon
 
 A browser game about building your own space agency: start with an empty field, design spacecraft, and direct their flights. The name is a proposal.
 
@@ -64,6 +64,12 @@ python land/buildings.py movers public/land
 
 # Upper stage and satellite, from the models of the older game's film
 python film/game_upper.py public/land/upper.glb public/land/satellite.glb
+
+# Last of all, make the files small: pictures as AVIF, then the ground and the models.
+# The game reads only these. Pack only what was made anew, because packing twice loses quality.
+python land/pictures.py public/land
+node scripts/pack-ground.mjs
+node scripts/pack-models.mjs public/land/hall.glb public/land/hall.model
 ```
 
 One part of `ground.py` can be made alone by adding its name: `near`, `far`, `mesh` or `plants`. For `textures.py` the names are `smoke` and `details`.

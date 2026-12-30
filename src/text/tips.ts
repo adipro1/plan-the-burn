@@ -5,7 +5,7 @@ export const tipText = {
   done: 'Got it',
   fresh: 'New',
   tips: {
-    lead: 'From now on you decide. What I would do next always stands here, and all the rest is in the menu below.',
+    lead: 'From now on you decide. Good ideas stand here, and all the rest is in the menu below.',
     time: 'Time stops by itself when somebody needs you. The arrows at the top right make it faster.',
     jobs: 'Clients pay a part now and the rest when it works. Late satellites earn less.',
     craft:

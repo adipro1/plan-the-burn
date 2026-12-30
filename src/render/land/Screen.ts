@@ -242,6 +242,12 @@ export class Screen {
     }
   }
 
+  /** For things that are only drawn to be ready later: the page keeps its size. */
+  hidden(width: number, height: number): this {
+    for (const picture of this.#pictures) picture.setSize(width, height);
+    return this;
+  }
+
   /** The size that is drawn, in pixels. */
   drawn(space: boolean): readonly [width: number, height: number] {
     const { width, height } = this.#pictures[space ? 1 : 0];

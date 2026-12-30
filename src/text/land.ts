@@ -1,5 +1,5 @@
-/** The name proposed in the design document. */
-export const NEW_NAME = 'Field to Orbit';
+/** The name of the game, everywhere. */
+export const NEW_NAME = 'Mission Horizon';
 
 /** Every text about the land and the launch. */
 export const landText = {

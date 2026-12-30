@@ -1,3 +1,4 @@
+import { stepAmong } from '../../game/company/options.ts';
 import { useState } from 'react';
 import {
   daysToApplicants,
@@ -14,7 +15,7 @@ import {
   TEAMS,
   TIRED,
 } from '../../game/company/people.ts';
-import { applicantsFor, GOOD_SIZE, nextStep } from '../../game/company/guide.ts';
+import { applicantsFor, GOOD_SIZE } from '../../game/company/guide.ts';
 import { workload } from '../../game/company/workshop.ts';
 import { levelOf, officeRoom, upgrade, winsOf } from '../../game/company/land.ts';
 import type { Company, TeamName } from '../../game/company/state.ts';
@@ -106,7 +107,7 @@ function Crowded() {
 
 /** The team that the next step is about. */
 function askedTeam(company: Company): TeamName | null {
-  const { kind } = nextStep(company);
+  const { kind } = stepAmong(company, 'hire-builders', 'hire-scientists');
   if (kind === 'hire-scientists') return 'research';
   if (kind !== 'hire-builders') return null;
   return people(company, 'engineering') === 0 ? 'engineering' : 'assembly';

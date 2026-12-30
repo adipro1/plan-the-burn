@@ -1,3 +1,4 @@
+import { type Grid } from './grid.ts';
 import {
   Box3,
   BufferAttribute,
@@ -76,16 +77,11 @@ function groundLight(): DataTexture {
 /** The ground is cut into so many by so many pieces. Those out of sight are not drawn. */
 const PIECES = 4;
 
-/** Reads the grid that `land/ground.py` made: places, then slopes. */
-function readGrid(buffer: ArrayBuffer): BufferGeometry[] {
-  const n = new Uint32Array(buffer, 0, 1)[0] ?? 0;
-  const count = n * n;
+/** The ground in pieces. */
+function piecesOf({ n, places, slopes }: Grid): BufferGeometry[] {
   const geometry = new BufferGeometry();
-  geometry.setAttribute('position', new BufferAttribute(new Float32Array(buffer, 4, count * 3), 3));
-  geometry.setAttribute(
-    'normal',
-    new BufferAttribute(new Int8Array(buffer, 4 + count * 12, count * 4), 4, true),
-  );
+  geometry.setAttribute('position', new BufferAttribute(places, 3));
+  geometry.setAttribute('normal', new BufferAttribute(slopes, 4, true));
   const lists = Array.from({ length: PIECES * PIECES }, (): number[] => []);
   const heights = geometry.getAttribute('position');
   for (let j = 0; j < n - 1; j++) {
@@ -115,9 +111,7 @@ function readGrid(buffer: ArrayBuffer): BufferGeometry[] {
 }
 
 /** Tells the height of the ground at a place, m, from the same grid. */
-export function groundHeights(buffer: ArrayBuffer): (x: number, z: number) => number {
-  const n = new Uint32Array(buffer, 0, 1)[0] ?? 0;
-  const at = new Float32Array(buffer, 4, n * n * 3);
+export function groundHeights({ n, places: at }: Grid): (x: number, z: number) => number {
   const xs = Array.from({ length: n }, (_, i) => at[i * 3] ?? 0);
   const zs = Array.from({ length: n }, (_, j) => at[j * n * 3 + 2] ?? 0);
   const find = (list: readonly number[], value: number) => {
@@ -407,7 +401,7 @@ const SEA_FRAGMENT = /* glsl */ `
 export interface GroundPictures {
   readonly near: Texture;
   readonly island: Texture;
-  readonly grid: ArrayBuffer;
+  readonly grid: Grid;
 }
 
 /** The sea out to the horizon as seen from 20 km up. It bends down as the Earth does. */
@@ -460,7 +454,7 @@ export function createGround(pictures: GroundPictures) {
     },
   });
   const land = new Group();
-  for (const shape of readGrid(pictures.grid)) {
+  for (const shape of piecesOf(pictures.grid)) {
     const piece = new Mesh(shape, paint);
     piece.receiveShadow = true;
     land.add(piece);

@@ -48,3 +48,6 @@
     inset 0 1px rgb(255 255 255 / 0.09),
     0 10px 30px rgb(5 14 30 / 0.35);
 }
+.tip[data-floats] p {
+  padding-left: 18px;
+}

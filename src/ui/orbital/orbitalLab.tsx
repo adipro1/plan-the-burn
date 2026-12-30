@@ -44,7 +44,7 @@ if (wish.has('see')) {
       hull: 'white',
       accent: 0xffb71b,
       stripes: 'bands',
-      name: 'Field to Orbit',
+      name: 'Mission Horizon',
     });
     made.rehearse(gl, screen);
     return made;

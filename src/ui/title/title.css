@@ -35,7 +35,7 @@
   opacity: calc((1 - var(--sewn)) * 0.5);
 }
 .gp-name {
-  font-size: 40px;
+  font-size: 38px;
   font-weight: 850;
   font-stretch: 122%;
   letter-spacing: 0.01em;

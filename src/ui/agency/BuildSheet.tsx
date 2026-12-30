@@ -1,3 +1,4 @@
+import { stepAmong } from '../../game/company/options.ts';
 import { useEffect, useState } from 'react';
 import { BUILDINGS } from '../../data/company/buildings.ts';
 import {
@@ -7,7 +8,7 @@ import {
   placeBuilding,
   type PlotOffer,
 } from '../../game/company/land.ts';
-import { areasOf, nextStep } from '../../game/company/guide.ts';
+import { areasOf } from '../../game/company/guide.ts';
 import { chapterOf } from '../../game/company/rocket/hangar.ts';
 import type { Building, BuildingKind } from '../../game/company/state.ts';
 import { doIt, open, useAgency } from '../../state/agencyStore.ts';
@@ -67,7 +68,7 @@ function Overview({ visit }: { visit: (plot: number) => void }) {
   const company = useCompany();
   const free = freePlots(company);
   const [offer] = landForSale(company);
-  const step = nextStep(company);
+  const step = stepAmong(company, 'build', 'land', 'enlarge');
   const suggested = step.kind === 'build';
   // The one that helps most right now comes first.
   const best = step.kind === 'enlarge' ? step.id : null;
@@ -141,7 +142,7 @@ function Overview({ visit }: { visit: (plot: number) => void }) {
 /** The buildings that can be built. A second one of a kind is seldom what anybody needs. */
 function Choice({ place }: { place: (kind: BuildingKind) => void }) {
   const company = useCompany();
-  const step = nextStep(company);
+  const step = stepAmong(company, 'build', 'land', 'enlarge');
   const suggested = step.kind === 'build' || step.kind === 'land' ? step.building : null;
   const has = (kind: BuildingKind) => company.buildings.some((one) => one.kind === kind);
   const fresh = KINDS.filter((kind) => !has(kind) || kind === suggested).toSorted(

@@ -20,6 +20,8 @@ export default defineConfig({
     },
   ],
   // The older game stays playable on a page of its own, but only on the test link.
-  build: { rolldownOptions: { input: forItch ? ['index.html'] : ['index.html', 'old.html', 'mars.html'] } },
+  build: {
+    rolldownOptions: { input: forItch ? ['index.html'] : ['index.html', 'old.html', 'mars.html'] },
+  },
   test: { include: ['tests/unit/**/*.test.ts'] },
 });

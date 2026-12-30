@@ -197,6 +197,15 @@ export function waitNow(company: Company): Wait | null {
   return { ...what, days: Math.max(0, next.until - company.day) };
 }
 
+/** Work that somebody does right now. The one that ends first, or null if nobody does any. */
+export function workNow(company: Company): Wait | null {
+  const next = planned(company).find(({ kind }) => WORK.includes(kind));
+  if (!next) return null;
+  const { after: _after, stops: _stops, ...what } = next;
+  return { ...what, days: Math.max(0, next.until - company.day) };
+}
+const WORK: readonly WaitKind[] = [...WORTH_IT, 'making', 'testing', 'rocket'];
+
 /** Days of the present wait, or null if there is none. */
 export const waitLeft = (company: Company): number | null => waitNow(company)?.days ?? null;
 

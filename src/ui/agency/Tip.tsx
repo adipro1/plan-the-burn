@@ -38,9 +38,12 @@ export function Tip({ about, floats = false }: { about: Key; floats?: boolean })
   if (text === null) return null;
   return (
     <aside className="tip" data-floats={floats ? '' : undefined}>
-      <span className="tip-face">
-        <Face portrait="toni" mood="happy" />
-      </span>
+      {/* In such a room Toni stands below already, and there is only one of him. */}
+      {!floats && (
+        <span className="tip-face">
+          <Face portrait="toni" mood="happy" />
+        </span>
+      )}
       <p>{text}</p>
       <button type="button" onClick={close}>
         {tipText.done}
