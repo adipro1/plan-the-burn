@@ -229,7 +229,7 @@ const SAYS = {
   stays: 'Two can go down. Who stays up here?',
   first: 'It stands. Who opens the door?',
   words: 'One more rung. What does the first one say?',
-  errand: 'They have two hours left. What for?',
+  errand: 'There is time for one more thing. Which one?',
 } as const;
 const SIGNS = {
   go: 'From here they can still be home for dinner.',
