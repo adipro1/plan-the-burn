@@ -15,6 +15,7 @@ import {
   sceneOf,
   softTop,
   takeOf,
+  trim,
 } from '../../src/ui/audio/mix.ts';
 import { SOUNDS } from '../../src/ui/audio/sounds.ts';
 
@@ -107,12 +108,25 @@ describe('the engines', () => {
   });
 });
 
+/** Loudness as recorded (LUFS, 0.4 s) plus the trim is what a player hears at the default. */
+const heard = (name: string, recorded: number) => recorded + 20 * Math.log10(trim(name));
+
 describe('levels and voices', () => {
   it('plays as mixed at the default and nothing when muted', () => {
     expect(master(0.6, false)).toBeCloseTo(1);
     expect(busGain(0.7)).toBeCloseTo(1);
     expect(master(1, true)).toBe(0);
     expect(master(0.3, false)).toBeLessThan(0.4);
+  });
+
+  it('keeps the alarm, the hiss and the bangs down', () => {
+    expect(heard('alarm', -23)).toBeLessThan(-30);
+    expect(heard('tick', -35)).toBeLessThan(-36);
+    expect(heard('cheer', -19)).toBeLessThan(-22);
+    // The bang stays the loudest of all, a little above the engines.
+    expect(heard('blast', -10.2)).toBeLessThan(-12);
+    expect(heard('blast', -10.2)).toBeGreaterThan(heard('ignite', -13.8));
+    expect(trim('surf')).toBe(1);
   });
 
   it('makes room for a voice and much more for a bang', () => {

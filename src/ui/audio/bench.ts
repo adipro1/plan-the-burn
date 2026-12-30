@@ -31,7 +31,7 @@ export function createRattle(): { set(test: TestKind, level: number): void; stop
       }
       const [first, second] = loops;
       if (first) {
-        const top = { firing: 0.55, vacuum: 1.3, shaking: 1.6 }[test];
+        const top = { firing: 0.55, vacuum: 1.3, shaking: 1.25 }[test];
         follow(first.gain, top * power ** 1.3, 0.07);
         follow(first.rate, (test === 'shaking' ? 0.7 : 0.85) + 0.45 * power, 0.09);
         if (test === 'vacuum') follow(first.tone, 500 + (level > 0 ? 6000 : 900) * power, 0.1);
@@ -40,8 +40,12 @@ export function createRattle(): { set(test: TestKind, level: number): void; stop
       if (second) {
         // Loose parts begin to jump only when the table is quick enough.
         const jump = Math.max(0, (power - 0.25) / 0.75);
-        follow(second.gain, test === 'shaking' ? 1.7 * jump ** 1.4 : 0.6 * power, 0.07);
-        if (test === 'shaking') follow(second.rate, 0.8 + 0.35 * power, 0.09);
+        follow(second.gain, test === 'shaking' ? 0.75 * jump ** 1.4 : 0.6 * power, 0.07);
+        if (test === 'shaking') {
+          follow(second.rate, 0.8 + 0.35 * power, 0.09);
+          // The highest tones are only hiss, and the lever is held for a long time.
+          follow(second.tone, 5200, 0.1);
+        }
       }
       const now = performance.now();
       if (test === 'vacuum' && power > 0.3 && now > nextPing) {

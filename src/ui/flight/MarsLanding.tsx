@@ -61,7 +61,7 @@ export function MarsLanding({
       onAsk: () => {
         setAsks(true);
         scene.cover(true);
-        if (ALARMS.has(scene.film?.ask ?? '')) shot('alarm', { gain: 0.35 });
+        if (ALARMS.has(scene.film?.ask ?? '')) shot('alarm', { gain: 0.8 });
       },
       onEnd: () => finish(),
     });
