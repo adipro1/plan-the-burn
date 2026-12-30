@@ -131,7 +131,14 @@ const SUN = new Color(1, 0.985, 0.955).multiplyScalar(LIGHT);
 const SPACE: ReadonlySet<MoonBeat> = new Set(['away', 'near', 'behind', 'orbit', 'low', 'round']);
 /** Views high over the ground, each with a place of its own below. */
 const HIGH: ReadonlySet<MoonBeat> = new Set(['brake', 'high', 'stopped', 'look', 'climb']);
+/** The first of them show the place that was chosen, also when the craft comes down far from it. */
+const EARLY: ReadonlySet<MoonBeat> = new Set(['brake', 'high', 'stopped']);
 const WALK: ReadonlySet<MoonBeat> = new Set(['ladder', 'two', 'flag', 'stand']);
+/** One of the places on one of the sites. */
+interface Wanted {
+  readonly site: MoonSite;
+  readonly spot: number;
+}
 const FRAME = 1 / 60;
 /** Where the flag stands. */
 const POLE = { x: 8.4, z: 2.7 } as const;
@@ -211,11 +218,13 @@ export class MoonScene implements Room {
   readonly #noise: Texture;
   #plan: MoonPlan | null = null;
   #film: MoonFilm | null = null;
-  /** The ground that is ready, and the one that is being made. */
+  /** The ground that is on the screen, and the one that is ready or being made behind it. */
   #place = '';
   #making = '';
-  /** So many of the three pictures with shadows belong to this ground already. */
-  #shades = 0;
+  /** The stone under a foot, which is known only at the end. */
+  #foot = 0;
+  /** Which of the three pictures with shadows still show the ground from before. */
+  #shades: number[] = [];
   #tracked = '';
   #seconds = 0;
   #clock = 0;
@@ -351,28 +360,30 @@ export class MoonScene implements Room {
   }
   /** The ground around a place where they walk to is made while they are still at the lander. */
   makeSecond(x: number, z: number): void {
-    const { site } = this.#film?.flight ?? {};
+    const film = this.#film;
+    const { site } = this.#under(film, false) ?? {};
     const key = `${site ?? ''} ${String(x)} ${String(z)}`;
-    if (!site || this.#second === key || this.#atSecond) return;
-    // The other copy is still needed until the first one is shown.
-    if (this.#place !== this.#making) return;
-    this.#second = key;
-    this.#ground.prepare(new MoonLand(site, this.#flats), { x, z }, 0);
+    if (!film || !site || this.#second === key || this.#atSecond) return;
+    // The ground around the lander has to be on the screen before the other copy is free.
+    this.#settle(film, false);
+    this.#second = this.#making = key;
+    if (this.#plan)
+      this.#ground.prepare(new MoonLand(site, this.#levels(this.#plan, site).flats), { x, z }, 0);
   }
   /** Shows that one, or the one around the lander. */
   goSecond(on: boolean): void {
     if (this.#atSecond === on || (on && this.#second === '')) return;
     this.#atSecond = on;
     this.#ground.show();
-    this.#shades = 0;
+    this.#shades = [0, 1, 2];
   }
-  #flats: ConstructorParameters<typeof MoonLand>[1] = [];
 
   /** Shows everything at once that can ever be seen, out of sight, so nothing stutters later. */
   rehearse(gl: WebGLRenderer, screen: Screen): void {
     this.#ground.prepare(new MoonLand('plain', []), { x: 0, z: 0 }, 0);
     this.#ground.show();
     this.#place = this.#making = '';
+    this.#foot = 0;
     this.#body.position.set(0, 0, 0);
     this.#flame.set({ power: 1, thin: 1, time: 0 });
     this.#dust.set(1, 5, 1e9);
@@ -429,23 +440,43 @@ export class MoonScene implements Room {
     this.#plan = plan;
     this.#film = film;
     this.#tracked = '';
-    const { site, spot, parts } = film.flight;
-    if (!site) return;
-    // The ground around the next place is made in small steps while the film goes on.
-    this.#prepare(film.flight, parts.length === 0 ? 0 : spot);
+    this.#ahead();
   }
 
-  #prepare(flight: MoonFlight, spot: number): void {
-    const { plan, site, far, end } = flight;
-    if (!site) return;
-    const real: MoonSite = far ? 'plain' : site;
-    // A stone under a foot is known only at the end.
-    const foot = end && end.story !== 'lies' ? (plan.spots[real][spot]?.stone ?? 0) : 0;
-    const key = `${real} ${String(spot)} ${String(foot)} ${String(plan.gaps[0])}`;
-    if (key === this.#making) return;
-    this.#making = key;
+  /** Which ground a view needs. */
+  #under(film: MoonFilm | null, early: boolean): Wanted | null {
+    const { site, spot = 0, far, parts } = film?.flight ?? {};
+    if (!site) return null;
+    return { site: far && !early ? 'plain' : site, spot: parts?.length === 0 ? 0 : spot };
+  }
+  #name({ site, spot }: Wanted): string {
+    return `${site} ${String(spot)} ${String(this.#plan?.gaps[0])}`;
+  }
+  /** Begins with the next ground while the film goes on, so that it is ready when it is needed. */
+  #ahead(): void {
+    const film = this.#film;
+    const [above, below] = [this.#under(film, true), this.#under(film, false)];
+    if (!film || !above || !below || this.#atSecond) return;
+    const { key } = beatAt(film, this.#seconds).beat;
+    const up = SPACE.has(key) || EARLY.has(key);
+    if (up && this.#place !== this.#name(above)) this.#prepare(above);
+    else if (this.#place !== this.#name(below)) this.#prepare(below);
+    // While the player thinks about this place, the next one is made.
+    else if (film.ask === 'spot') this.#prepare({ ...below, spot: below.spot + 1 });
+  }
+  #prepare(wanted: Wanted): void {
+    const plan = this.#plan;
+    const name = this.#name(wanted);
+    if (!plan || name === this.#making) return;
+    this.#making = name;
+    this.#second = '';
+    const { site, spot } = wanted;
+    const { flats, gaps } = this.#levels(plan, site);
+    this.#ground.prepare(new MoonLand(site, flats), { x: gaps[spot] ?? 0, z: 0 }, 0);
+  }
+  #levels(plan: MoonPlan, site: MoonSite) {
     const gaps = [0, plan.gaps[0] ?? 80, (plan.gaps[0] ?? 80) + (plan.gaps[1] ?? 80)];
-    const flats = plan.spots[real].map(({ slope }, i) => ({
+    const flats = plan.spots[site].map(({ slope }, i) => ({
       x: gaps[i] ?? 0,
       z: 0,
       slope,
@@ -453,26 +484,40 @@ export class MoonScene implements Room {
       long: plan.surprise === 'dust' ? 15 : 3,
       wide: plan.craft === 'crew' ? 2 : 1,
     }));
-    this.#flats = flats;
-    this.#second = '';
-    this.#ground.prepare(new MoonLand(real, flats), { x: gaps[spot] ?? 0, z: 0 }, foot);
+    return { flats, gaps };
   }
 
   /** The ground for this view has to stand, whatever it takes. */
-  #settle(): void {
-    if (this.#place === this.#making) return;
-    this.#ground.show();
-    this.#place = this.#making;
-    this.#shades = 0;
+  #settle(film: MoonFilm, early: boolean): void {
+    const wanted = this.#under(film, early);
+    // Around the place that they walk to nothing changes any more.
+    if (!wanted || this.#atSecond) return;
+    const name = this.#name(wanted);
+    if (this.#place !== name) {
+      this.#prepare(wanted);
+      this.#ground.show();
+      // The other copy holds the ground from before.
+      [this.#place, this.#making] = [name, this.#place];
+      this.#shades = [0, 1, 2];
+      // This copy may still have the stone of an earlier landing.
+      this.#foot = -1;
+      this.#ahead();
+    }
+    const { plan, end } = film.flight;
+    const stone = plan.spots[wanted.site][wanted.spot]?.stone ?? 0;
+    const foot = early || !end || end.story === 'lies' ? 0 : stone;
+    if (foot === this.#foot) return;
+    this.#foot = foot;
+    this.#ground.foot(foot);
+    if (!this.#shades.includes(0)) this.#shades.push(0);
   }
   /**
    * The shadows of a new ground, one of the three pictures of them after each cut. All of them at
    * once would be too much for one frame.
    */
   #shade(gl: WebGLRenderer): void {
-    if (this.#shades > 2) return;
-    this.#ground.shade(gl, this.#scene, [this.#shades]);
-    this.#shades += 1;
+    const shade = this.#shades.shift();
+    if (shade !== undefined) this.#ground.shade(gl, this.#scene, [shade]);
   }
 
   get film(): MoonFilm | null {
@@ -514,6 +559,7 @@ export class MoonScene implements Room {
     if (this.frozen) return;
     if (this.#seconds >= film.asks && !this.#asked) {
       this.#asked = true;
+      this.#ahead();
       this.#onAsk();
     } else if (this.#seconds >= film.lasts && !this.#ended && film.asks === Infinity) {
       this.#ended = true;
@@ -538,7 +584,7 @@ export class MoonScene implements Room {
     if (camera.view) camera.clearViewOffset();
     now.beat = key;
     now.seconds = this.#seconds;
-    if (!space) this.#settle();
+    if (!space) this.#settle(film, EARLY.has(key));
     this.#ground.group.visible = !space;
     this.#sunFor(space ? null : flight.site, key, share);
     stage.film = this.#clock;
