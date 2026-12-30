@@ -46,7 +46,7 @@
   left: 70%;
 }
 .home-skip .side-button {
-  background: rgb(5 12 24 / 0.55);
+  background: rgb(5 12 24 / 0.78);
 }
 .home-ask .trouble-sign[data-green='true'] {
   color: var(--go);

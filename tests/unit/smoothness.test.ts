@@ -112,6 +112,17 @@ describe('the choice of detail', () => {
     expect(governor.step).toBe(0);
   });
 
+  test('keeps the sharpness when something else than the graphics chip is slow', () => {
+    const [idle, busy] = [new Governor(), new Governor()];
+    const start = idle.step;
+    for (let i = 0; i < 300; i++) {
+      idle.add(SLOW, 0, TOP, 4);
+      busy.add(SLOW, 0, TOP, 14);
+    }
+    expect(idle.step).toBe(start);
+    expect(busy.step).toBe(0);
+  });
+
   test('goes up only after steady fast pictures', () => {
     const governor = new Governor();
     const start = governor.step;

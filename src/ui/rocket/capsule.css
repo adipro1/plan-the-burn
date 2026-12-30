@@ -451,7 +451,19 @@
 }
 .crew-warns li > button {
   display: block;
-  margin-top: 6px;
+  min-height: 40px;
+  margin-top: 10px;
+  padding: 0 16px;
+  color: var(--white);
+  background: #365580;
+  box-shadow: 0 3px 0 rgb(0 0 0 / 0.3);
+}
+.crew-warns li > button:hover {
+  background: #426899;
+}
+.crew-warns li > button:active {
+  translate: 0 3px;
+  box-shadow: none;
 }
 .crew-stopped {
   max-width: 560px;
