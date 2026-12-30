@@ -48,7 +48,7 @@ Engine units are km, kg and s. The land and the launch are drawn in metres. All 
 ## Saving to GitHub
 
 - Small commits in plain English, pushed straight away. Never commit secrets.
-- Work happens on `claude/project-thread-hg6a2z`. Every push there updates the test link, https://adipro1.github.io/plan-the-burn/, if lint, types, unit tests and build pass. Unfinished commits start with `WIP`.
+- The newest work is on `claude/project-thread-pt2vd0`. It holds everything of the branches before it, so merge it before you push from another one. Every push there updates the test link, https://adipro1.github.io/plan-the-burn/, if lint, types, unit tests and build pass. Unfinished commits start with `WIP`.
 - `main` always passes `npm run check`. On Adi's OK: merge into `main`, tag (`step-1`), push both.
 - Never force-push, delete branches or rewrite history without asking. Report and fix failed pushes first.
 - "Go back" means: list the saved versions in plain language, restore the chosen one, keep the current state.
