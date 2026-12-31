@@ -1,10 +1,17 @@
 import { type ComponentProps, lazy, useMemo } from 'react';
 import { MARS_JOB_OF } from '../../data/company/mars.ts';
-import { asksNow } from '../../game/company/moonway.ts';
 import { marsAsks } from '../../game/company/mars/agency.ts';
 import type { LandStage } from '../../render/land/LandStage.ts';
 import { liveryOf } from '../../render/rocket/livery.ts';
-import { alertOf, doIt, isRunning, open, runTime, useAgency } from '../../state/agencyStore.ts';
+import {
+  alertOf,
+  crewSpeaks,
+  doIt,
+  isRunning,
+  open,
+  runTime,
+  useAgency,
+} from '../../state/agencyStore.ts';
 import { useLand } from '../../state/landStore.ts';
 import { refusalText } from '../../text/agency.ts';
 import { useRest } from '../agency/carry.ts';
@@ -51,8 +58,7 @@ export default function MarsPlace({ stage }: { stage: LandStage }) {
       alertOf(s) !== null ||
       s.launchDay !== null ||
       !!s.company?.rescue ||
-      !!s.company?.crew?.moment ||
-      (s.company !== null && asksNow(s.company)),
+      (s.company !== null && crewSpeaks(s.company)),
   );
   const films = useMemo(() => filmsOn(stage), [stage]);
   const view = useMemo(() => marsView(company), [company]);

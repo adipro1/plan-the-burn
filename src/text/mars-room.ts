@@ -424,6 +424,7 @@ export const marsRoomText = {
         short: ['The short way', 'Straight over the stones'],
         round: ['The long way round', 'Through the sand, slow'],
         look: ['Past the odd thing', 'Something lies over there'],
+        sleep: ['Let the dust pass first', 'Then the long way round, with a clear view'],
       },
       sand: {
         slow: ['Slowly, back and forth', 'Always works'],
@@ -449,7 +450,7 @@ export const marsRoomText = {
     days,
     battery: 'Battery',
     wear: 'Wheels',
-    chance: (share: number) => `${inTen(share)} goes well`,
+    chance: (share: number) => (share < 0.03 ? 'This cannot go well' : `${inTen(share)} goes well`),
     sure: 'Always works',
     worst: (count: number) => `If not: ${days(count)}`,
     loads: (count: number) => `Charges for ${days(count)} first`,

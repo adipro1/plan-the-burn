@@ -196,6 +196,7 @@ function WaySign({ ask, name }: { ask: string; name: string }) {
         />
       </>
     ),
+    'way sleep': <path d="M36 8a18 18 0 1010 28A17 17 0 0136 8z" fill="#ffe2c9" />,
     'sand slow': (
       <path
         d="M10 32h36M18 22l-9 10 9 10M38 22l9 10-9 10"
