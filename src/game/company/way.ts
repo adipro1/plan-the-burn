@@ -13,7 +13,9 @@ import {
   wantsComeback,
   WEEK_ABOVE,
 } from './moonway.ts';
-import { isRunning, knows } from './research.ts';
+import { kindOfJob } from '../../data/company/mars.ts';
+import { MARS_IDEAS, marsAims } from './mars/way.ts';
+import { isRunning, knows, runningProjects } from './research.ts';
 import {
   canFlyFor,
   firstInSpace,
@@ -81,9 +83,17 @@ const FOR_MOON: readonly Works[] = [
   { kind: 'hall', level: 3, why: 'moon' },
   { kind: 'pad', level: 3, why: 'moon' },
 ];
-const MOONSHIPS: ReadonlySet<string> = new Set(['moon-lander-up', 'moon-crew']);
+const MOONSHIPS: ReadonlySet<string> = new Set(['moon-lander-up', 'moon-crew', 'mars-rover']);
 /** Jobs for the largest rocket. */
-const LARGE: ReadonlySet<string> = new Set(['station', COMEBACK_JOB, 'moon-robot']);
+const LARGE: ReadonlySet<string> = new Set([
+  'station',
+  COMEBACK_JOB,
+  'moon-robot',
+  'mars-orbiter',
+  'mars-lander',
+  'mars-small-rover',
+  'asteroid',
+]);
 /** Every rocket into orbit needs the larger hall, also when somebody has sold it since the first one. */
 const worksFor = (job: string): readonly Works[] =>
   job === FIRST_ROCKET_JOB
@@ -112,6 +122,10 @@ export type RocketWhy =
   | 'human'
   | 'lander'
   | 'moonwalk'
+  | 'orbiter'
+  | 'weather'
+  | 'asteroid'
+  | 'rover'
   | 'great';
 const WHY: Readonly<Record<string, RocketWhy>> = {
   [FIRST_ROCKET_JOB]: 'job',
@@ -126,9 +140,14 @@ const WHY: Readonly<Record<string, RocketWhy>> = {
   'first-human': 'human',
   'moon-lander-up': 'lander',
   'moon-crew': 'moonwalk',
+  'mars-orbiter': 'orbiter',
+  'mars-lander': 'weather',
+  'mars-small-rover': 'rover',
+  'mars-rover': 'rover',
+  asteroid: 'asteroid',
 };
 /** Several clients call, and the player says who comes first. */
-export type ChooseWhy = 'meet' | 'earn' | 'more' | 'practise';
+export type ChooseWhy = 'meet' | 'earn' | 'more' | 'practise' | 'scouts';
 
 export type FlightStep =
   | { readonly kind: 'rocket'; readonly why: RocketWhy; readonly job: string | null }
@@ -149,7 +168,8 @@ export const LEFT = 3;
 export const aimOf = (company: Company): readonly string[] =>
   chapterOf(company) < 2
     ? []
-    : (wayOf(company).find((keys) => !keys.some((key) => jobDone(company, key))) ?? []);
+    : (wayOf(company).find((keys) => !keys.some((key) => jobDone(company, key))) ??
+      marsAims(company));
 
 /** Whether a flight was the first of its kind that worked, so that the whole land celebrates. */
 export function greatFlight(company: Company, report: RocketReport): boolean {
@@ -158,6 +178,9 @@ export function greatFlight(company: Company, report: RocketReport): boolean {
   if (!success || (phase && phase.end === null)) return false;
   if (report.end === 'orbit' && hangarOf(company).orbits === 1) return true;
   if (job === WEEK_ABOVE && hangarOf(company).jobs[job] === 1) return true;
+  // The first one that leaves the Earth for good, and the rover.
+  if (job !== null && kindOfJob(job))
+    return company.mars?.swung === undefined || job.endsWith('rover');
   return (
     wayOf(company)
       .slice(1)
@@ -169,7 +192,9 @@ export function greatFlight(company: Company, report: RocketReport): boolean {
 
 /** Whether the last craft has docked. */
 export const chapterFlown = (company: Company): boolean =>
-  chapterOf(company) > 1 && aimOf(company).length === 0;
+  chapterOf(company) > 3
+    ? !!company.mars?.drive?.end
+    : chapterOf(company) > 1 && aimOf(company).length === 0;
 
 /** About what a rocket for a job costs with its launch, M. The workshop knows it exactly. */
 function roughPrice(job: string | null): number {
@@ -234,7 +259,11 @@ export function savingsForWorks(company: Company): {
 export function nextIdea(company: Company): string | null {
   if (chapterOf(company) < 2) return null;
   return (
-    [...WAY_IDEAS, ...(chapterOf(company) > 2 ? MOON_IDEAS : [])].find(
+    [
+      ...WAY_IDEAS,
+      ...(chapterOf(company) > 2 ? MOON_IDEAS : []),
+      ...(chapterOf(company) > 3 ? MARS_IDEAS : []),
+    ].find(
       (key) =>
         !knows(company, key) &&
         !isRunning(company, key) &&
@@ -262,6 +291,8 @@ export function earners(company: Company): string[] {
   return rocketJobs(company).filter(
     (key) =>
       !aim.includes(key) &&
+      // What waits for the planets has its own time.
+      (!kindOfJob(key) || key === 'asteroid') &&
       winOf(company, key) > WORTH &&
       canPay(company, key) &&
       mayBeSent(company, key),
@@ -331,6 +362,7 @@ function wantedFlight(company: Company): FlightStep | null {
   }
   const earn = () =>
     earners(company).length > 0 ? ({ kind: 'choose', why: 'earn' } as const) : null;
+  if (chapterOf(company) > 3 && people === '') return betweenWindows(company);
   // The robot for the Moon does not have to wait until somebody is well again.
   if (CREW_JOBS[people] && !crewIsFit(company, people)) {
     const [other] = MOON_JOBS.filter((job) => !CREW_JOBS[job] && !jobDone(company, job));
@@ -340,13 +372,33 @@ function wantedFlight(company: Company): FlightStep | null {
     return shouldPractise(company, people) ? { kind: 'choose', why: 'practise' } : earn();
   }
   const ready = worksDone(company) ? aimOf(company).filter((job) => canFlyFor(company, job)) : [];
-  if (ready.length > 1)
-    return ready.some((job) => canPay(company, job)) ? { kind: 'choose', why: 'meet' } : earn();
+  if (ready.length > 1) {
+    const why = ready.some(kindOfJob) ? 'scouts' : 'meet';
+    return ready.some((job) => canPay(company, job)) ? { kind: 'choose', why } : earn();
+  }
   const [job] = ready;
   // Whoever has the money for all that is ahead may wait for it, and is not sent to work.
   if (job === undefined) return company.money < priceOfAim(company) ? earn() : null;
   return canPay(company, job) ? { kind: 'rocket', why: WHY[job] ?? 'job', job } : earn();
 }
+
+/** M with which nobody has to look for work while the planets take their time. */
+const SAVED = 14;
+/** What the hall can do while everybody waits for the planets. Nothing, if a window is near. */
+function betweenWindows(company: Company): FlightStep | null {
+  if (marsAims(company, HALL_TIME).length > 0) return null;
+  // The lab comes first: what it finds out decides what can fly in the next window.
+  if (nextIdea(company) !== null && runningProjects(company).length === 0) return null;
+  const stone = 'asteroid';
+  if (canFlyFor(company, stone) && canPay(company, stone))
+    return { kind: 'rocket', why: 'asteroid', job: stone };
+  if (company.money < SAVED && earners(company).length > 0) return { kind: 'choose', why: 'earn' };
+  const great = GREAT.find((job) => !jobDone(company, job) && canFlyFor(company, job));
+  // Everything else is offered beside the waiting, so that whoever wants to can skip to the planets.
+  return great ? { kind: 'rocket', why: 'great', job: great } : null;
+}
+/** Days for which some other rocket takes the hall. */
+const HALL_TIME = 60;
 
 /** A rocket that could be built beside the waiting, for whoever wants to. */
 export const couldFly = (company: Company): boolean =>
@@ -357,7 +409,7 @@ export function chosenJobs(company: Company): readonly string[] {
   const step = flightStep(company);
   if (step?.kind === 'rocket') return step.job === null ? [] : [step.job];
   if (step?.kind !== 'choose') return [];
-  return step.why !== 'meet'
+  return step.why !== 'meet' && step.why !== 'scouts'
     ? earners(company)
     : aimOf(company).filter((job) => canFlyFor(company, job));
 }

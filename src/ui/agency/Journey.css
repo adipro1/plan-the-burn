@@ -38,9 +38,10 @@
   top: 0;
   left: 50%;
   display: grid;
-  gap: 7px;
-  min-width: 232px;
-  padding: 11px 18px 13px;
+  grid-template-columns: minmax(196px, 1fr) auto;
+  column-gap: 14px;
+  row-gap: 7px;
+  padding: 11px 14px 13px 18px;
   translate: -50% 0;
   color: var(--white);
   background: var(--night);
@@ -51,6 +52,138 @@
     padding 0.18s var(--land),
     background-color 0.12s;
 }
+/* The next chapter waits at the end of the stitches. */
+.journey-mark-prize {
+  grid-row: 1 / 3;
+  grid-column: 2;
+  align-self: center;
+  width: 46px;
+  height: 46px;
+  margin-block: -6px;
+  transition: rotate 0.25s var(--bounce);
+}
+.journey-mark:hover .journey-mark-prize {
+  rotate: -7deg;
+}
+/* A hand on the label shows what waits there. */
+.journey-peek {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 50%;
+  display: grid;
+  width: 330px;
+  overflow: hidden;
+  translate: -50% 0;
+  border-radius: 14px;
+  text-align: left;
+  background: var(--night);
+  box-shadow: 0 12px 34px rgb(5 14 30 / 0.45);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-10px);
+  transition:
+    opacity 0.16s,
+    transform 0.2s var(--land),
+    visibility 0.16s;
+  pointer-events: none;
+}
+.journey-mark:is(:hover, :focus-visible) .journey-peek {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition-delay: 0.12s;
+}
+.journey-peek .chapter-card {
+  width: 100%;
+  height: 186px;
+}
+.journey-peek > span {
+  display: grid;
+  padding: 10px 16px 13px;
+  line-height: 1.3;
+}
+.journey-peek small {
+  color: var(--sky);
+  font-size: 13px;
+  font-weight: 600;
+}
+.journey-peek b {
+  font-size: 20px;
+}
+.journey-peek > span > span {
+  color: var(--mist);
+  font-weight: 500;
+}
+/* How near it is, after a goal. */
+.journey-near {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.journey-near .journey-stitches {
+  width: 96px;
+}
+.journey-near .jp.jp {
+  width: 52px;
+  height: 52px;
+  filter: none;
+  animation: none;
+}
+.goal-reached .journey-near {
+  flex-direction: column;
+  gap: 7px;
+  margin-left: auto;
+}
+.goal-reached .journey-near .journey-stitches {
+  order: 1;
+  width: 76px;
+}
+.journey-moment .journey-near {
+  justify-content: center;
+  margin-top: 8px;
+}
+.journey-moment .journey-near .journey-stitches {
+  width: 170px;
+}
+
+/* All five in a row, before the first day. */
+.journey-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  background: linear-gradient(90deg, rgb(244 247 251 / 0.45) 5px, transparent 0) 0 50% / 12px 2px
+    repeat-x;
+}
+.journey-strip .jp:nth-child(1) {
+  width: 46px;
+  height: 46px;
+}
+.journey-strip .jp:nth-child(2) {
+  width: 54px;
+  height: 54px;
+}
+.journey-strip .jp:nth-child(3) {
+  width: 62px;
+  height: 62px;
+}
+.journey-strip .jp:nth-child(4) {
+  width: 72px;
+  height: 72px;
+}
+.journey-strip .jp:nth-child(5) {
+  width: 84px;
+  height: 84px;
+}
+.start-way {
+  margin-top: 18px;
+}
+.start-way p {
+  margin-top: 6px;
+  color: var(--mist);
+  font-size: 14px;
+}
+
 /* Its seam. */
 .journey-mark::before {
   content: '';
@@ -114,7 +247,7 @@
 /* In a narrow window the name has to go. */
 @media (max-width: 1120px) {
   .agency .journey-mark {
-    min-width: 130px;
+    grid-template-columns: minmax(118px, 1fr) auto;
   }
   .journey-mark-words b {
     display: none;
@@ -332,7 +465,7 @@
   left: var(--x);
 }
 .journey-map li > button {
-  --size: calc(var(--u) * 128);
+  --size: calc(var(--u) * 128 * var(--grows));
   position: absolute;
   top: calc(var(--size) / -2);
   left: 0;
@@ -345,7 +478,7 @@
   animation: pops 0.4s calc(var(--turn) * 0.09s + 0.1s) var(--bounce) backwards;
 }
 .journey-map li[data-now] > button {
-  --size: calc(var(--u) * 164);
+  --size: calc(var(--u) * 150 * var(--grows));
 }
 .journey-map li > button > .jp {
   width: var(--size);
@@ -360,7 +493,7 @@
   transition: opacity 0.2s;
 }
 .journey-map li:not([data-lit]) > button:not(:hover, :focus-visible) > .jp .jp-art {
-  opacity: 0.55;
+  opacity: 0.86;
 }
 .journey-map li[data-chosen] > button > .jp .jp-art {
   opacity: 1 !important;
@@ -401,14 +534,14 @@
   margin-top: 7px;
 }
 .journey-treats .jp {
-  width: calc(var(--u) * 50);
-  height: calc(var(--u) * 50);
+  width: calc(var(--u) * 58);
+  height: calc(var(--u) * 58);
 }
 
 /* A word for each of them, for whoever comes closer. */
 .journey-treats > span {
   position: relative;
-  width: calc(var(--u) * 50);
+  width: calc(var(--u) * 58);
   transition: width 0.22s var(--land);
 }
 .journey-treats .jp {
@@ -429,13 +562,15 @@
   opacity: 0;
   transition: opacity 0.15s;
 }
-.journey-map li > button:is(:hover, :focus-visible) .journey-treats > span,
-.journey-map li[data-chosen] .journey-treats > span {
+.journey-map li > button:is(:hover, :focus-visible) .journey-treats > span {
   width: 82px;
 }
-.journey-map li > button:is(:hover, :focus-visible) small,
-.journey-map li[data-chosen] small {
+.journey-map li > button:is(:hover, :focus-visible) small {
   opacity: 1;
+}
+/* The ticket shows those of the chosen chapter large. */
+.journey-map li[data-chosen] .journey-treats {
+  display: none;
 }
 
 /* In a low window the ticket needs their room, and shows them large anyway. */
@@ -471,6 +606,20 @@
   border: 1.5px dashed rgb(255 183 27 / 0.4);
   border-radius: 9px;
   pointer-events: none;
+}
+/* A chapter that is still to come shows itself with a large picture. */
+.journey-ticket[data-ahead] {
+  grid-template-columns: 344px minmax(230px, 1fr) 400px;
+  gap: 24px;
+  width: min(1090px, 100% - 48px);
+  min-height: 236px;
+  padding: 18px 18px 18px 14px;
+}
+.journey-ticket .chapter-card {
+  width: 344px;
+  height: 100%;
+  min-height: 208px;
+  border-radius: 10px;
 }
 .journey-words > p:first-child {
   display: flex;
@@ -555,6 +704,26 @@ button.journey-goal:hover .jp {
 }
 .journey-goal[data-next] > span {
   color: var(--white);
+}
+/* Toni offers the next chapter with its picture. */
+.next-chapter-card .chapter-card {
+  display: block;
+  width: calc(100% + 32px);
+  height: 188px;
+  margin: 14px -16px 0;
+}
+.next-chapter-card p {
+  display: grid;
+  margin-top: 12px;
+  line-height: 1.2;
+}
+.next-chapter-card small {
+  color: var(--mist);
+  font-size: 13px;
+  font-weight: 600;
+}
+.next-chapter-card b {
+  font-size: 22px;
 }
 /* After the end of a chapter: the thread goes on to the next one. */
 .chapter.chapter-next {

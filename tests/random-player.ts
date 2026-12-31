@@ -214,8 +214,9 @@ function whatTheGameSays(company: Company, dice: () => number): Change | null {
       return placeBuilding('pad', HEADLAND);
     case 'place':
       return buyPlace('field');
-    // Chapter 3 has a script of its own.
+    // Chapters 3 and 4 have scripts of their own.
     case 'astronauts':
+    case 'mars':
       return null;
     case 'rocket': {
       const small = step.why === 'first';

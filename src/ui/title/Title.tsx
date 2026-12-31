@@ -19,6 +19,10 @@ import { date } from '../format.ts';
 import { MainButton, SideButton } from '../MainButton.tsx';
 import { Talk } from '../agency/Talk.tsx';
 import { More } from '../agency/parts.tsx';
+import { JourneyStrip } from '../agency/JourneyNear.tsx';
+import { JourneyCloth } from '../agency/JourneyPictures.tsx';
+import { CHAPTERS } from '../../data/company/chapters.ts';
+import { journeyText } from '../../text/journey.ts';
 import { GamePatch } from './GamePatch.tsx';
 import { Saves } from './Saves.tsx';
 
@@ -206,6 +210,12 @@ function Start() {
           </label>
           <SideButton onClick={() => showTitle('home')}>{text.back}</SideButton>
           <MainButton submit>{start.begin}</MainButton>
+        </div>
+        {/* Where this can lead, for whoever looks up from the name. Nothing has to be read or pressed. */}
+        <JourneyCloth />
+        <div className="start-way">
+          <JourneyStrip names={CHAPTERS.map(({ key }) => key)} />
+          <p>{journeyText.whole}</p>
         </div>
         <More label={`${start.difficulty}: ${start.levels[level][0].toLowerCase()}`}>
           <fieldset className="grid grid-cols-3 gap-3">

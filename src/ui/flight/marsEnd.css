@@ -1,0 +1,145 @@
+/* The end of chapter 4: the stone at the old river, and then a wall with a new picture. */
+.chapter.mars-end,
+.chapter.mars-wall {
+  display: block;
+  padding: 0;
+  overflow: hidden;
+  background: #1a1016;
+}
+.mars-end-picture {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  animation: mars-near 24s ease-out both;
+  transform-origin: 34% 60%;
+}
+@keyframes mars-near {
+  to {
+    scale: 1.05;
+  }
+}
+.mars-end-words {
+  position: absolute;
+  top: 50%;
+  right: max(28px, 3.5vw / var(--big));
+  width: min(420px, 40vw);
+  padding: 26px 28px 28px;
+  translate: 0 -50%;
+  border-radius: 14px;
+  background: var(--night);
+  box-shadow: 0 12px 34px rgb(3 8 18 / 0.5);
+  animation: words-in 0.7s 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+.agency .chapter .mars-end-words h1 {
+  font-size: 40px;
+}
+
+/* The room keeps its shape, so that the print always hangs where its pin is. */
+.chapter.mars-wall {
+  background: #22324c;
+}
+.mars-wall-room {
+  --w: max(100vw / var(--big), 100dvh / var(--big) * 16 / 9);
+  --u: calc(var(--w) / 1600);
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: var(--w);
+  aspect-ratio: 16 / 9;
+  translate: -50% 0;
+}
+.mars-wall-room > svg {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+.mars-hand {
+  fill: #26324a;
+  font-size: 24px;
+  font-style: italic;
+  font-weight: 600;
+}
+.mars-string {
+  fill: none;
+  stroke: #d8432f;
+  stroke-width: 4;
+  stroke-dasharray: 1 1;
+  animation: mars-string 0.7s 1.7s ease-in-out backwards;
+}
+@keyframes mars-string {
+  from {
+    stroke-dasharray: 0 1;
+  }
+}
+.mars-print {
+  position: absolute;
+  top: calc(var(--u) * 58);
+  left: calc(var(--u) * 604);
+  width: calc(var(--u) * 560);
+  padding: calc(var(--u) * 20) calc(var(--u) * 20) 0;
+  rotate: 1.6deg;
+  background: #fbf8ef;
+  box-shadow: calc(var(--u) * 10) calc(var(--u) * 14) 0 rgb(11 21 38 / 0.35);
+  animation: mars-print 0.7s 0.45s cubic-bezier(0.25, 0.8, 0.3, 1) backwards;
+}
+@keyframes mars-print {
+  from {
+    opacity: 0;
+    rotate: 12deg;
+    transform: translate(30%, 60%) scale(1.25);
+  }
+}
+.mars-print > div {
+  overflow: hidden;
+  background: #03060d;
+  aspect-ratio: 520 / 500;
+}
+.mars-print canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  animation: mars-shows 0.6s ease-out;
+}
+@keyframes mars-shows {
+  from {
+    opacity: 0;
+  }
+}
+.mars-print figcaption {
+  padding: calc(var(--u) * 8) 0 calc(var(--u) * 12);
+  color: #26324a;
+  font-size: calc(var(--u) * 28);
+  font-style: italic;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+}
+.mars-pin {
+  position: absolute;
+  top: calc(var(--u) * -2);
+  left: calc(50% - var(--u) * 19);
+  width: calc(var(--u) * 40);
+  animation: mars-pin 0.16s 1.1s ease-in backwards;
+}
+@keyframes mars-pin {
+  from {
+    opacity: 0;
+    transform: translate(20%, -90%) scale(1.5);
+  }
+}
+/* The print is the picture here, so whoever speaks does it quietly. */
+.agency .chapter.mars-wall .guide h1 {
+  font-size: 27px;
+}
+.mars-wall .guide {
+  animation: pops 0.35s 1.9s var(--bounce) backwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mars-end *,
+  .mars-wall * {
+    animation: none !important;
+  }
+}

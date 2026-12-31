@@ -7,7 +7,7 @@ import { type Area, areasOf, MILESTONE } from './guide.ts';
 import { landForSale, winsOf } from './land.ts';
 import { missionOfReport } from './records.ts';
 import { knows } from './research.ts';
-import { flightStep, waitsFor } from './way.ts';
+import { aimOf, flightStep, waitsFor } from './way.ts';
 import type { Company, FlightReport, Notice } from './state.ts';
 
 /** The chapter that can be played now. After the last one that is built, it stays that one. */
@@ -66,6 +66,13 @@ export function placeOfGoal(company: Company, goal: ChapterGoal): Area {
     case 'moon-robot':
     case 'moon-landing':
       return placeOnWay(company);
+    case 'to-mars':
+    case 'mars-scout':
+    case 'rover-lands':
+      return aimOf(company).length > 0 || waitsFor(company) ? placeOnWay(company) : 'mars';
+    case 'red-yard':
+    case 'old-river':
+      return 'mars';
   }
 }
 

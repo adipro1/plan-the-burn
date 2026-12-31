@@ -1,4 +1,5 @@
 import type { TestKind } from '../../game/company/state.ts';
+import { MARS_JOBS } from './mars.ts';
 import { MOONWALK_JOBS } from './moonwalk.ts';
 import { STATION_JOBS } from './orbital.ts';
 import type { Chapter } from './technologies.ts';
@@ -826,6 +827,10 @@ export const ROCKET_JOBS: Readonly<Record<string, RocketJobInfo>> = {
   ...MOONWALK_JOBS,
   // What the own station asks for.
   ...STATION_JOBS,
+  // What leaves the Earth for good. The rules of chapter 4 say when, and what comes of it.
+  ...Object.fromEntries(
+    Object.entries(MARS_JOBS).map(([key, info]) => [key, job({ ...info, chapter: 4 })]),
+  ),
 };
 function job(
   info: Pick<RocketJobInfo, 'goal' | 'payload'> & Partial<RocketJobInfo>,

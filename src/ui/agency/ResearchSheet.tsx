@@ -13,6 +13,8 @@ import {
   technologiesOf,
 } from '../../game/company/research.ts';
 import { chapterOf } from '../../game/company/rocket/hangar.ts';
+import { MARS_IDEAS } from '../../game/company/mars/way.ts';
+import { MARS_JOB_OF, MARS_JOBS, SCOUTS } from '../../data/company/mars.ts';
 import { WAY_IDEAS, chapterFlown } from '../../game/company/way.ts';
 import type { Company } from '../../game/company/state.ts';
 import { doIt, open } from '../../state/agencyStore.ts';
@@ -38,15 +40,28 @@ const PHOTOS = findMission(MILESTONE).technologies;
 const FOR_ORBIT = WAY_IDEAS.slice(0, WAY_IDEAS.indexOf('rocket-engine') + 1);
 const FOR_STATION = WAY_IDEAS.slice(FOR_ORBIT.length);
 
+/** What the two scouts need. Everything else in chapter 4 is for the rover. */
+const FOR_SCOUTS: ReadonlySet<string> = new Set(
+  SCOUTS.flatMap((kind) => MARS_JOBS[MARS_JOB_OF[kind]]?.needs ?? []),
+);
+
 /** What an earlier thread has shown does not come again. */
 const fresh = (key: string) => !(WAY_IDEAS as readonly string[]).includes(key);
 
 /** The ideas on the thread, and the goal at its end. */
 function threadOf(company: Company): {
   readonly ideas: readonly string[];
-  readonly goal: 'own-orbit' | 'station' | 'rocket-lands' | 'moon-robot' | null;
+  readonly goal:
+    'own-orbit' | 'station' | 'rocket-lands' | 'moon-robot' | 'to-mars' | 'rover-lands' | null;
 } {
   if (chapterOf(company) < 2) return { ideas: PHOTOS, goal: null };
+  if (chapterOf(company) > 3) {
+    const beyond = MARS_IDEAS.filter((key) => fresh(key) && !MOON_IDEAS.includes(key));
+    const forScouts = beyond.filter((key) => FOR_SCOUTS.has(key));
+    return forScouts.every((key) => knows(company, key))
+      ? { ideas: beyond.filter((key) => !FOR_SCOUTS.has(key)), goal: 'rover-lands' }
+      : { ideas: forScouts, goal: 'to-mars' };
+  }
   if (chapterOf(company) > 2) {
     const legs = MOON_IDEAS.slice(0, MOON_IDEAS.indexOf('landing-legs') + 1).filter(fresh);
     const known = legs.every((key) => knows(company, key));

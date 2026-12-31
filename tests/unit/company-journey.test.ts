@@ -13,6 +13,8 @@ import {
 } from '../../src/game/company/journey.ts';
 import type { Company, Notice } from '../../src/game/company/state.ts';
 import { chapterName, journeyText } from '../../src/text/journey.ts';
+import { ChapterCard } from '../../src/ui/agency/JourneyCards.tsx';
+import { stateOf } from '../../src/ui/agency/JourneyMap.tsx';
 import { flyNext, nextFlight, play } from '../../src/game/company/company.ts';
 import { toTheLaunch } from '../first-launch.ts';
 import { firstFlight, signed, start } from './company-c-help.ts';
@@ -122,6 +124,30 @@ describe('the words of the journey', () => {
   it('say how close the next chapter is', () => {
     expect(journeyText.left(1, 'rocket')).toBe('One goal left until your own rocket');
     expect(journeyText.left(3, 'moon')).toBe('Three goals left until your first astronauts');
+  });
+
+  it('say how many chapters there are, and that the last one is being made', () => {
+    expect(journeyText.chapterOf(1)).toBe('Chapter 1 of 5');
+    const chapters = chaptersOf(begun());
+    expect(chapters.map((chapter) => stateOf(chapters, chapter))).toEqual([
+      journeyText.states.now,
+      ...Array.from({ length: 3 }, () => journeyText.states.later),
+      journeyText.states.building,
+    ]);
+  });
+
+  it('name every goal of Mars, and show the way to it', () => {
+    const mars = CHAPTERS.find(({ key }) => key === 'mars');
+    expect(mars?.goals).toEqual(['to-mars', 'mars-scout', 'red-yard', 'rover-lands', 'old-river']);
+    for (const goal of mars?.goals ?? []) {
+      expect(journeyText.goals[goal]).toBeTruthy();
+      expect(journeyText.progress[goal](0, 1)).toBeTruthy();
+    }
+  });
+
+  it('have a large picture for every chapter but the first', () => {
+    for (const { key, number } of CHAPTERS)
+      expect(ChapterCard({ chapter: key }) !== null, key).toBe(number > 1);
   });
 
   it('name every chapter, and promise three things for each that is still to come', () => {

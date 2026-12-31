@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { LAST_JOB } from '../../data/company/rockets.ts';
 import { chaptersOf } from '../../game/company/chapters.ts';
 import { chapterNow } from '../../game/company/journey.ts';
@@ -12,6 +12,7 @@ import { flightText } from '../../text/flight.ts';
 import { journeyText } from '../../text/journey.ts';
 import { MainButton, SideButton } from '../MainButton.tsx';
 import { useRest } from '../agency/carry.ts';
+import { ChapterCard } from '../agency/JourneyCards.tsx';
 import { JourneyMap } from '../agency/JourneyMap.tsx';
 import { Treats } from '../agency/JourneyScreen.tsx';
 import { Patch } from '../agency/Patch.tsx';
@@ -23,6 +24,11 @@ import { ownFlightText } from '../../text/own-flight.ts';
 import { million } from '../format.ts';
 import { dockingOf, stationPhoto } from './stationPhoto.ts';
 import { paintEarth } from './paintEarth.ts';
+
+/** The end of chapter 4 draws a whole moon, so it comes only when it is needed. */
+const MarsEnd = lazy(() => import('./MarsEnd.tsx'));
+/** The goal that ends chapter 4. */
+const AT_THE_RIVER = 'old-river';
 
 const SIZE = 900;
 
@@ -40,12 +46,18 @@ export function ChapterEnd({
   useRest(stage, 900);
   // The page of the station has come right after its film, and the map follows the fireworks.
   const [ahead, setAhead] = useState(mission === LAST_JOB && pageRead);
+  if (!ahead && mission === AT_THE_RIVER)
+    return (
+      <Suspense fallback={<dialog open className="chapter" />}>
+        <MarsEnd onClose={() => setAhead(true)} />
+      </Suspense>
+    );
   const Page = mission === LAST_JOB ? StationPage : Summary;
   return ahead ? <Ahead onClose={onClose} /> : <Page onClose={() => setAhead(true)} />;
 }
 
 /** The journey, with the thread already on its way to the next chapter. */
-function Ahead({ onClose }: { onClose: () => void }) {
+export function Ahead({ onClose }: { onClose: () => void }) {
   const company = useCompany();
   const chapters = chaptersOf(company);
   const { number } = chapterNow(company);
@@ -66,10 +78,11 @@ function Ahead({ onClose }: { onClose: () => void }) {
     >
       <JourneyMap chapters={chapters} now={number} chosen={next.number} />
       <h1 className="journey-title">{text.title}</h1>
-      <section className="journey-ticket">
+      <section className="journey-ticket" data-ahead>
+        <ChapterCard chapter={next.key} />
         <div className="journey-words">
           <p>
-            <span className="text-sky">{text.chapter(next.number)}</span>
+            <span className="text-sky">{text.chapterOf(next.number)}</span>
           </p>
           <h2 className="title">{text.names[next.key]}</h2>
           <p>{ready ? offer.text : text.tease.text}</p>

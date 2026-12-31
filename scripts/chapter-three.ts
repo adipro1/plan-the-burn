@@ -187,6 +187,7 @@ const WALK: Readonly<Record<string, (company: Company) => boolean>> = {
   '80-guest-on-pad': (now) => onPad(now, GUEST_JOB),
   '81-guest-trouble': (now) => now.orbital?.visit?.stage === 'trouble',
   '82-review': (now) => now.orbital?.visit?.stage === 'home',
+  '90-chapter-end': (now) => chaptersOf(now)[2]?.state === 'done' && !hangarOf(now).unread,
   '34-moon-done': (now) => jobDone(now, 'moon-robot') && !openPhase(now),
 };
 const saves = process.env['SAVES'];

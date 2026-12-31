@@ -20,6 +20,7 @@ import { doIt, open } from '../../state/agencyStore.ts';
 import { fireOwn, launchOwn, rollOutOwn, tryEscapeOwn } from '../../state/ownFlight.ts';
 import { chapterThreeText } from '../../text/chapter-three.ts';
 import { chapterTwoText as text } from '../../text/chapter-two.ts';
+import { marsWayText } from '../../text/mars-way.ts';
 import { DUMMY } from '../../text/home.ts';
 import { rocketText } from '../../text/rocket.ts';
 import { million, monthDay, pay } from '../format.ts';
@@ -86,7 +87,10 @@ export function rocketWords(
         return words ? { ...words, button } : null;
       }
       if (step.why !== 'first' && step.why !== 'again')
-        return { ...{ ...text.rocket, ...chapterThreeText.rocket }[step.why], button };
+        return {
+          ...{ ...text.rocket, ...chapterThreeText.rocket, ...marsWayText.rocket }[step.why],
+          button,
+        };
       const { first } = text.rocket;
       const working = company.buildings.some(({ kind, works }) => kind === 'pad' && works);
       return { text: first.text, about: working ? first.meanwhile : first.about, button };

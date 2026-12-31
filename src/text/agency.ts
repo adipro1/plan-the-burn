@@ -9,6 +9,7 @@ import { companyTextB as b } from './company-b.ts';
 import { companyTextC as c } from './company-c.ts';
 import { chapterTwoText as two } from './chapter-two.ts';
 import { chapterThreeText as three } from './chapter-three.ts';
+import { marsWayText as four } from './mars-way.ts';
 import { later as laterWords } from './later.ts';
 import { seatsText } from './seats.ts';
 
@@ -64,6 +65,7 @@ const refusals: Readonly<Record<string, string>> = {
   ...a.refusals,
   ...two.refusals,
   ...three.refusals,
+  ...four.refusals,
 };
 export const refusalText = (key: string) =>
   refusals[key] ?? laterWords.refusals[key] ?? 'This is not possible right now.';
@@ -160,6 +162,25 @@ export function noticeText({ kind, values }: Notice): {
         title: `Reached: ${goalText[String(values['goal'])]?.name ?? ''}`,
         text: goalText[String(values['goal'])]?.text ?? '',
       };
+    case 'mars-window':
+      return four.notices.window(dayText(Number(values['until'])));
+    case 'mars-call':
+    case 'mars-there':
+    case 'mars-stored':
+    case 'mars-fetched': {
+      const key = kind.slice('mars-'.length) as 'call' | 'there' | 'stored' | 'fetched';
+      return four.notices[key](String(values['name']));
+    }
+    case 'mars-yard':
+      return four.notices.yard;
+    case 'mars-letter':
+      return four.notices.letter;
+    case 'mars-names':
+      return four.notices.names;
+    case 'mars-picture':
+      return four.notices.picture;
+    case 'mars-dust':
+      return four.notices.dust(String(values['grams']));
     case 'landing-place': {
       const [title, text] = three.places.news[values['place'] === 'ship' ? 'ship' : 'field'];
       return { title, text };
@@ -199,6 +220,7 @@ const waits = {
   'own-rocket': two.waits.building(two.nameless),
   firing: two.waits.firing(two.nameless),
   rolling: two.waits.rolling(two.nameless),
+  window: four.waits.window,
 } as const;
 
 /** What everybody waits for, when it is known which thing that is. */
@@ -238,6 +260,7 @@ export const waitText = {
     deadline: (day: string) => `Deadline on ${day}`,
     money: (day: string) => `On ${day}`,
     mayor: (day: string) => `Here on ${day}`,
+    ...four.days,
   },
 } as const;
 
@@ -301,7 +324,9 @@ export function stepText(step: Step): { text: string; about?: string; button: st
     case 'research':
       return {
         text: 'Your scientists are free',
-        ...(step.idea && { about: two.ideas[step.idea] ?? three.ideas[step.idea] ?? '' }),
+        ...(step.idea && {
+          about: two.ideas[step.idea] ?? three.ideas[step.idea] ?? four.ideas[step.idea] ?? '',
+        }),
         button: 'Choose a project',
       };
     case 'design':
@@ -322,17 +347,19 @@ export function stepText(step: Step): { text: string; about?: string; button: st
     }
     case 'place':
       return three.steps.place;
+    case 'mars':
+      return four.steps[step.why];
     case 'rocket':
       return {
         text:
           step.why === 'great'
             ? two.choose.more.text
-            : { ...two.rocket, ...three.rocket }[step.why].text,
+            : { ...two.rocket, ...three.rocket, ...four.rocket }[step.why].text,
         button: two.rocket.button,
       };
     case 'choose':
       return {
-        ...two.choose[step.why],
+        ...(step.why === 'scouts' ? four.scouts : two.choose[step.why]),
         button: step.why === 'practise' ? two.choose.plan : two.choose.button,
       };
     case 'fire':
@@ -421,6 +448,7 @@ export const agencyText = {
     rocket: 'Rocket',
     astronauts: 'Astronauts',
     station: 'Station',
+    mars: 'Mars',
     people: 'Crew',
     research: 'Research',
     store: 'Parts',

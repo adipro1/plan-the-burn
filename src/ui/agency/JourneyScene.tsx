@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react';
+import { ShipOutline } from './JourneyCards.tsx';
 
 /** The picture is this large. Around it the sky and the Earth go on, for windows of any shape. */
 export const MAP = { wide: 1600, high: 900 } as const;
@@ -175,6 +176,8 @@ export function Scene() {
         strokeWidth="5"
         strokeOpacity=".5"
       />
+      {/* The ship of the last chapter. So far it is only an outline. */}
+      <ShipOutline at="translate(1476 176) rotate(-14) scale(.6)" />
 
       {/* The sun comes up behind the Earth. */}
       <g transform={onEarth(-12.4, 10)}>

@@ -34,6 +34,7 @@ import { viewOfAll } from './Placing.ts';
 import { Screen } from './Screen.ts';
 import type { PlotView, SaleView } from './Site.ts';
 import { World } from './World.ts';
+import { FENCE, YARD_AT } from './yard/place.ts';
 import { exposureAt, sunAt } from './light.ts';
 import { outdoor } from './outdoor.ts';
 import { Workshop } from '../workshop/Workshop.ts';
@@ -62,7 +63,12 @@ const EMPTY: LaterView = {
   flying: false,
   field: null,
   stones: 0,
+  yard: null,
 };
+/** From the south-east, over the hedge. */
+const YARD_VIEW = view([YARD_AT[0], LAND.level + 1, YARD_AT[1] + 1], 62, 0.34, 0.36, 38);
+/** `Place` gets this word together with the screen of chapter 4. */
+const YARD = 'yard' as Place;
 const OVERVIEW = view([-6, 20, -62], 300, 0.12, 0.27, 32);
 const HALL = view([43, 28.5, -30], 48, -0.24, 0.12, 40);
 const OFFICE = view([-51, 27, 22], 40, 0.62, 0.2, 40);
@@ -120,6 +126,11 @@ export interface Room {
   setHour(hour: number): void;
   turn(by: number): void;
   draw(gl: WebGLRenderer, screen: Screen, seconds: number, width: number, height: number): void;
+  /**
+   * Full of movement, so late pictures are seen at once: more than 3 of 30 already cost sharpness.
+   * Without it only the usual picture counts.
+   */
+  readonly strict?: boolean;
   /** Made for one time only. */
   dispose?(): void;
 }
@@ -269,7 +280,12 @@ export class LandStage {
     land: new Governor(),
     launch: new Governor(),
     workshop: Object.assign(new Governor(), { step: STEPS.length - 1 }),
+    strict: Object.assign(new Governor(3), { step: STEPS.length - 1 }),
   };
+  /** The one that decides about the room that is drawn now. */
+  get #ofRoom(): Governor {
+    return this.#detail[this.#room.strict ? 'strict' : 'workshop'];
+  }
   /** Where the fine shadows are, and how far they reach, m. */
   readonly #shadowAt = new Vector3();
   #shadowReach = 0;
@@ -647,10 +663,14 @@ export class LandStage {
   }
 
   #later: Later | null = null;
+  /** For the lab page of what it adds. */
+  get later(): Later | null {
+    return this.#later;
+  }
   #laterLoads = false;
   #laterView: LaterView | null = null;
   #laterRoom: ReturnType<typeof roomFor> | null = null;
-  /** What chapter 3 adds. It is fetched when there is something to show, and drawn once in the dark. */
+  /** What chapters 3 and 4 add. It is fetched when there is something to show, and drawn once in the dark. */
   showLater(seen: LaterView | null): void {
     this.#laterView = seen;
     if (this.#later) this.#dressLater();
@@ -660,7 +680,8 @@ export class LandStage {
         .then(async ({ Later, roomFor }) => {
           const later = new Later(this.#world);
           this.#roomFor = roomFor;
-          await this.#gl.compileAsync(later.group, this.#camera, this.#world.scene);
+          later.prepare = (thing) => this.#gl.compileAsync(thing, this.#camera, this.#world.scene);
+          await later.prepare(later.group);
           this.#later = later;
           this.#world.land.add(later.group);
           this.#dressLater();
@@ -682,6 +703,13 @@ export class LandStage {
       const [x, z] = TRAINING;
       this.#boxes.set('centre', box(x, this.#world.heightAt(x, z), z, 56, 12, 38));
     } else this.#boxes.delete('centre');
+    if (seen?.yard) {
+      const [x, z] = YARD_AT;
+      this.#boxes.set(
+        YARD,
+        box(x, this.#world.heightAt(x, z), z, FENCE.wide / 2, 6, FENCE.deep / 2),
+      );
+    } else this.#boxes.delete(YARD);
   }
   /** No tree stands on the pad, nor in the training centre. */
   #clearPlants(): void {
@@ -1018,6 +1046,7 @@ export class LandStage {
   #viewOf(place: Place): View {
     if (place === 'pad') return PAD_VIEW;
     if (place === 'centre') return CENTRE_VIEW;
+    if (place === YARD) return YARD_VIEW;
     const { kind, level } = this.#plotAt(place);
     const [x, z] = placeOf(place);
     const y = this.#heightOf(place);
@@ -1256,7 +1285,7 @@ export class LandStage {
 
   #drawWorkshop(ms: number, seconds: number): void {
     this.#meter.add(ms, 'workshop');
-    this.#detail.workshop.add(ms, 1, 4, this.#chip.ms);
+    this.#ofRoom.add(ms, 1, 4, this.#chip.ms);
     this.#resize();
     this.#room.setHour(useLand.getState().hour);
     this.#chip.begin();
@@ -1286,7 +1315,7 @@ export class LandStage {
     const land = STEPS[this.#detail.land.step] ?? STEPS[2];
     const launch = STEPS[this.#detail.launch.step] ?? STEPS[2];
     const flying = useLand.getState().mode !== 'land';
-    const room = STEPS[this.#detail.workshop.step] ?? STEPS[2];
+    const room = STEPS[this.#ofRoom.step] ?? STEPS[2];
     const now = this.#room.on ? room : flying ? launch : land;
     const ratio = window.devicePixelRatio;
     const sized = [width, height, ratio, now.screen, launch.space].join(' ');

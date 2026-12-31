@@ -815,63 +815,209 @@ const PICTURES: Readonly<Record<PictureName, Picture>> = {
       </>
     ),
   },
-  asteroid: {
-    cloth: '#33305c',
+  // The goals of chapter 4.
+  /** It comes past the Earth once more, and lets itself be thrown. */
+  'to-mars': {
+    cloth: '#1d2550',
     art: (
       <>
-        {stars([22, 26, 2], [80, 74], [30, 80, 1.2], [84, 40, 1.2])}
-        <path d="M34 44l14-10 18 4 14 14-3 18-14 12-20-2-14-13z" fill="#a08a78" />
-        <path d="M66 38l14 14-3 18-14 12-8-1c10-10 15-24 11-43z" fill="#6f5d52" />
-        <ellipse cx="48" cy="54" rx="7" ry="5" fill="#6f5d52" />
-        <ellipse cx="54" cy="71" rx="4.500" ry="3" fill="#6f5d52" />
-        <path d="M36 40l9 9" stroke={GOLD} strokeWidth="2.200" strokeDasharray="3 2" />
-        {craft('translate(29 31) rotate(38) scale(.8)', GOLD)}
+        {stars([18, 24, 1.5], [44, 14], [88, 62, 1.4], [70, 84, 1.2])}
+        <circle cx="80" cy="24" r="9" fill="#d9683a" />
+        <path d="M80 15a9 9 0 010 18 13 13 0 000-18z" fill="#7d2b1e" opacity=".6" />
+        <circle cx="36" cy="66" r="19" fill="#2f86c9" />
+        <path
+          d="M23 58c4-6 11-5 14-1s8 1 8 6-6 4-9 8-9 3-12 0-4-8-1-13zM42 73c4-2 8 0 8 3s-5 5-7 4-4-5-1-7z"
+          fill="#4fae6a"
+        />
+        <path d="M36 47a19 19 0 010 38 27 27 0 000-38z" fill={INK} opacity=".28" />
+        <path
+          d="M4 40C10 70 14 94 38 94 66 94 64 58 74 36"
+          fill="none"
+          stroke={GOLD}
+          strokeWidth="3"
+          strokeLinecap="round"
+        />
+        {craft('translate(66 55) rotate(-64) scale(.68)')}
+      </>
+    ),
+  },
+  /** One goes round it, one stands on it. */
+  'mars-scout': {
+    cloth: '#4a1d38',
+    art: (
+      <>
+        {stars([18, 26, 1.8], [50, 12, 1.3], [86, 40, 1.4])}
+        <circle cx="50" cy="118" r="62" fill="#d4643a" />
+        <path d="M50 56a62 62 0 0162 62H60c14-20 8-44-10-62z" fill="#8f3a24" opacity=".55" />
+        <ellipse cx="26" cy="80" rx="8" ry="3" fill="#a0452a" />
+        <ellipse cx="70" cy="88" rx="10" ry="3.600" fill="#8f3a24" />
+        <path
+          d="M8 62C16 40 34 28 54 26s32 6 38 18"
+          fill="none"
+          stroke={GOLD}
+          strokeWidth="2.200"
+          strokeDasharray="5 4"
+        />
+        {craft('translate(68 29) rotate(16) scale(.78)')}
+        <path d="M40 63l-7 12M50 63v13M60 63l7 12" stroke={PALE} strokeWidth="2.800" />
+        <path d="M38 53h24l3 11H35z" fill={PALE} />
+        <path d="M22 55l15-2v6l-15 2zM78 55l-15-2v6l15 2z" fill="#24508c" />
+        <path d="M50 53v-9" stroke={PALE} strokeWidth="2.200" />
+        <circle cx="50" cy="43" r="3" fill={GOLD} />
+      </>
+    ),
+  },
+  /** A piece of Mars, with a fence around it. */
+  'red-yard': {
+    cloth: '#7cc8ee',
+    art: (
+      <>
+        <circle cx="22" cy="24" r="9" fill="#ffe27a" />
+        <path d="M0 52c24-10 60-10 100 0v48H0z" fill="#4fae6a" />
+        <path d="M60 50V36l12-9 12 9v14z" fill="#e7dcc4" />
+        <path d="M57 38l15-12 15 12-3 4-12-9-12 9z" fill={RED} />
+        <path d="M69 42h7v8h-7z" fill="#24508c" />
+        <path d="M8 66c20-10 62-12 86-2 6 16-8 30-44 30S2 82 8 66z" fill="#d4643a" />
+        <path
+          d="M22 88c16-10 40-2 62-14M16 80c16-10 40-2 60-14"
+          fill="none"
+          stroke="#8f3a24"
+          strokeWidth="2.400"
+          strokeDasharray="4 2.500"
+        />
+        <path d="M80 80l5-5 6 3 1 6h-11zM16 72l4-4 5 3v4h-9z" fill="#8f3a24" />
+        <path d="M34 58h26l3 9H31z" fill={PALE} />
+        <path d="M30 54l32-1v5H30z" fill="#24508c" />
+        <path d="M56 53V41M51 38h11v6H51z" stroke={PALE} strokeWidth="2.200" fill={PALE} />
+        <circle cx="58.500" cy="41" r="1.700" fill={INK} />
+        {[35, 47, 59].map((x) => (
+          <circle key={x} cx={x} cy="70" r="5" fill={INK} stroke="#9aa5b5" strokeWidth="1.400" />
+        ))}
+      </>
+    ),
+  },
+  /** On ropes, the last metres. */
+  'rover-lands': {
+    cloth: '#e0935c',
+    art: (
+      <>
+        <circle cx="80" cy="22" r="7" fill="#fff3da" />
+        <path d="M4 70c18-9 28-1 46-5s30-3 46 3v32H4z" fill="#b8492a" />
+        <path d="M4 82c24-7 60-7 92 0v18H4z" fill="#d9683a" />
+        <path d="M36 24l-8 15 5 1zM64 24l8 15-5 1z" fill="#ffe27a" />
+        <path d="M32 16h36l5 9H27z" fill={PALE} />
+        <path d="M50 16h18l5 9H50z" fill="#000" opacity=".13" />
+        <path d="M27 24h9v4h-9zM64 24h9v4h-9z" fill="#5a6475" />
+        <path d="M40 25l-1 34M50 25v32M60 25l1 34" stroke={INK} strokeWidth="1.500" />
+        <path d="M34 59h31l3 9H31z" fill={PALE} />
+        <path d="M30 56h38v4H30z" fill="#24508c" />
+        {[35, 49.5, 64].map((x) => (
+          <circle
+            key={x}
+            cx={x}
+            cy="72"
+            r="5.600"
+            fill={INK}
+            stroke="#9aa5b5"
+            strokeWidth="1.500"
+          />
+        ))}
+        <path
+          d="M8 88c6-9 14-8 18-3 5-5 12-3 13 2M92 88c-6-9-14-8-18-3-5-5-12-3-13 2"
+          fill="#f0b184"
+        />
+      </>
+    ),
+  },
+  /** Water has drawn these lines, very long ago. */
+  'old-river': {
+    cloth: '#e8a56c',
+    art: (
+      <>
+        <circle cx="74" cy="20" r="7" fill="#fff3da" />
+        <path d="M0 40l16-9 14 6 18-10 16 9 14-6 22 10v20H0z" fill="#a0452a" />
+        <path d="M0 48c30-6 70-6 100 0v52H0z" fill="#c8562f" />
+        <path
+          d="M56 47c-14 6 14 10-4 17S22 74 34 84s2 12-4 18h46c4-12-10-14 0-24s16-14-2-20-4-8-6-11z"
+          fill="#8a3520"
+        />
+        <path
+          d="M60 49c-8 6 14 9 0 15s-26 9-15 19 3 12 0 17"
+          fill="none"
+          stroke="#e59a6c"
+          strokeWidth="2"
+        />
+        <path d="M52 74l12-9 16 3 6 12-6 11-20 1-10-8z" fill={PALE} />
+        <path d="M80 68l6 12-6 11-20 1 6-8 14-3z" fill="#000" opacity=".16" />
+        <g fill="none" strokeWidth="2.600">
+          <path d="M53 77c10-4 20-3 31 1" stroke="#b0633d" />
+          <path d="M52 83c10-3 22-3 32 1" stroke="#7fa9c9" />
+          <path d="M57 88c8-2 16-2 23 0" stroke="#b0633d" />
+        </g>
       </>
     ),
   },
   // Chapter 5.
-  flyby: {
-    cloth: '#0b1a33',
+  /** Nobody has seen it yet, so only its outline is there. */
+  ship: {
+    cloth: '#d99d62',
     art: (
       <>
-        {stars([18, 26, 2], [34, 14, 1.2], [14, 52, 1.2])}
-        <circle cx="64" cy="58" r="36" fill="#eec48e" />
         <path
-          d="M30 46c20 6 46 5 67-1l3 9c-24 6-48 6-72 1zM29 66c20 5 48 6 70 0l-3 9c-18 5-42 5-62 0zM38 33c14 4 34 4 50 0l5 5c-20 5-42 5-60 0z"
-          fill="#b8683c"
+          d="M0 14c34 8 66 8 100 0v12c-34 8-66 8-100 0zM0 62c34 8 66 8 100 0v16c-34 8-66 8-100 0z"
+          fill="#b1613b"
         />
-        <ellipse cx="74" cy="61" rx="10" ry="5.500" fill={RED} />
-        <ellipse cx="74" cy="61" rx="5" ry="2.500" fill="#ffb08a" />
+        <path d="M0 40c34 7 66 7 100 0v7c-34 7-66 7-100 0z" fill="#efc894" />
+        <g transform="rotate(-16 50 50)">
+          <path
+            d="M3 43h15v14H3zM19.500 43h15v14h-15zM65.500 43h15v14h-15zM82 43h15v14H82z"
+            fill={INK}
+          />
+          <path d="M34 48.500h32v3H34z" fill={INK} />
+          <path d="M42 36h16l3 26H39z" fill={INK} />
+          <path d="M34 26h32c-3 9-9 13-16 13s-13-4-16-13zM49 17h2v10h-2z" fill={INK} />
+          <path d="M45 62h10l3 8H42z" fill={INK} />
+        </g>
+      </>
+    ),
+  },
+  /** The own town at night, and somebody very fast above it. */
+  home: {
+    cloth: '#101c40',
+    art: (
+      <>
+        {stars([20, 18, 1.6], [84, 14, 1.3], [54, 24, 1.1], [14, 42, 1.2])}
+        <circle cx="50" cy="122" r="68" fill="#1b4c82" />
+        <circle cx="50" cy="122" r="63" fill="#12325f" />
+        <path d="M16 78c14-14 28-10 38-14s28 2 34 18c-20 8-52 10-72-4z" fill="#1e4a3f" />
+        <g fill="#ffd98a">
+          {[
+            [38, 74, 2.4],
+            [45, 71, 3],
+            [52, 74, 3.4],
+            [59, 71, 2.6],
+            [48, 79, 2.6],
+            [57, 79, 2],
+            [66, 76, 2],
+            [33, 79, 1.6],
+            [70, 82, 1.5],
+          ].map(([x, y, r]) => (
+            <circle key={`${String(x)} ${String(y)}`} cx={x} cy={y} r={r} />
+          ))}
+        </g>
+        <circle cx="52" cy="75" r="15" fill="#ffd98a" opacity=".22" />
         <path
-          d="M6 78C24 84 40 62 34 40S40 14 58 8"
+          d="M2 60C24 38 66 34 98 50"
           fill="none"
           stroke={GOLD}
           strokeWidth="2.600"
           strokeDasharray="6 4"
         />
-        {craft('translate(33 39) rotate(70) scale(.66)')}
-      </>
-    ),
-  },
-  ion: {
-    cloth: '#17224a',
-    art: (
-      <>
-        {stars([26, 22, 1.6], [70, 18], [82, 70, 1.4])}
-        <path d="M46 42L6 34v32l40-8z" fill="#2f86c9" opacity=".55" />
-        <path d="M46 45L4 42v16l42-3z" fill="#8fe0ff" />
-        <path d="M46 48l-34-.5v5l34-.5z" fill="#fff" />
-        <path d="M46 38h9v24h-9z" fill="#5a6475" />
-        <path d="M55 34h22c7 4 11 10 11 16s-4 12-11 16H55z" fill={PALE} />
-        <path d="M55 50h33c0 6-4 12-11 16H55z" fill="#000" opacity=".14" />
-        <path d="M60 34h5v32h-5z" fill={GOLD} />
-        <path
-          d="M62 10h16v22H62zM62 68h16v22H62z"
-          fill="#24508c"
-          stroke={PALE}
-          strokeWidth="1.800"
-        />
-        <path d="M62 21h16M62 79h16" stroke={PALE} strokeWidth="1.300" />
+        <g transform="translate(62 41) rotate(8)">
+          <path d="M-26-4h20V4h-20zM6-4h20V4H6z" fill="#24508c" stroke={PALE} strokeWidth="1.500" />
+          <path d="M-6-6H6V7H-6z" fill={GOLD} />
+          <path d="M-8-15H8c-2 6-5 9-8 9s-6-3-8-9z" fill={PALE} />
+        </g>
       </>
     ),
   },
@@ -894,14 +1040,10 @@ const PICTURES: Readonly<Record<PictureName, Picture>> = {
         />
         <path d="M50 24L32 90h36z" fill="#ffe27a" opacity=".34" />
         {craft('translate(50 20) scale(.62)', GOLD)}
-        <path
-          d="M58 80c4-6 14-7 18-1l6-4-1 6 2 5-7-3c-5 5-14 3-18-3z"
-          fill="#5cc0ff"
-          opacity=".85"
-        />
-        <circle cx="64" cy="79" r="1.300" fill={INK} />
-        <circle cx="34" cy="76" r="2" fill="#5cc0ff" />
-        <circle cx="38" cy="68" r="1.400" fill="#5cc0ff" />
+        {/* What is in it, nobody knows. So nothing is drawn but water. */}
+        <g fill="none" stroke="#5cc0ff" strokeWidth="2.200" strokeLinecap="round" opacity=".8">
+          <path d="M14 70q5-4 10 0t10 0M44 76q5-4 10 0t10 0M70 68q5-4 10 0t10 0M24 84q5-4 10 0t10 0M62 88q5-4 10 0t10 0" />
+        </g>
       </>
     ),
   },

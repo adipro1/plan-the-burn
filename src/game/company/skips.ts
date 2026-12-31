@@ -3,6 +3,8 @@ import { centreOf } from './astronauts/crew.ts';
 import type { Change } from './engine.ts';
 import { isWaiting } from './guide.ts';
 import { forecast } from './money.ts';
+import { launchClosed, marsAsks } from './mars/agency.ts';
+import { buildDay } from './mars/way.ts';
 import { isRunning, researchEnds } from './research.ts';
 import { hangarOf } from './rocket/hangar.ts';
 import type { BuiltRocket } from './rocket/hangar.ts';
@@ -47,7 +49,14 @@ export type WaitKind =
   | 'place'
   | 'deadline'
   | 'money'
-  | 'mayor';
+  | 'mayor'
+  /** A craft calls or arrives, the planets are ready, the yard, and a picture of the rover. */
+  | 'voyage'
+  | 'window'
+  /** The day on which somebody should begin to build for the next window. */
+  | 'planets'
+  | 'yard'
+  | 'picture';
 
 /** The next moment that needs the player, as far as anybody can plan it. */
 export interface Wait {
@@ -60,6 +69,8 @@ export interface Wait {
   readonly rocket?: number;
   /** For `works`: the number of the building. */
   readonly building?: number;
+  /** For `voyage`: the craft on its way. */
+  readonly voyage?: number;
   /** For `deadline`: the job that will be late. */
   readonly contract?: number;
   readonly until: number;
@@ -139,6 +150,7 @@ function planned(company: Company): Planned[] {
     ...Object.values(hangarOf(company).places ?? {}).filter((day) => day > company.day),
   );
   if (nextPlace < Infinity) list.push({ kind: 'place', until: nextPlace, after: nothing });
+  list.push(...plannedAtMars(company));
   // The first time that a job is late, the client asks what should happen now.
   for (const { type, about, day: until } of calendar)
     if (type === 'deadline') {
@@ -166,6 +178,35 @@ function planned(company: Company): Planned[] {
   return list.toSorted((a, b) => a.until - b.until);
 }
 
+/** What comes from the planets. Whatever calls or arrives needs the player. */
+function plannedAtMars(company: Company): Planned[] {
+  const { calendar, mars } = company;
+  if (!mars) return [];
+  const list = calendar.flatMap(({ type, about, day: until }): Planned[] => {
+    switch (type) {
+      case 'mars-swing':
+      case 'mars-trouble':
+      case 'mars-arrives':
+        return [{ kind: 'voyage', voyage: about, until, after: nothing, stops: true }];
+      case 'mars-window': {
+        const waits = launchClosed(company, hangarOf(company).rocket?.job ?? null) !== null;
+        const after = (copy: Company) => void (copy.day = until);
+        return [{ kind: 'window', until, after, ...((waits || mars.kept) && { stops: true }) }];
+      }
+      case 'mars-yard':
+        return [{ kind: 'yard', until, after: nothing, stops: true }];
+      case 'mars-picture':
+        return [{ kind: 'picture', until, after: nothing, stops: true }];
+      default:
+        return [];
+    }
+  });
+  const until = buildDay(company);
+  return until === null
+    ? list
+    : [...list, { kind: 'planets', until, after: (copy) => void (copy.day = until) }];
+}
+
 /** Something new, even if it leaves nothing to do. */
 const WORTH_IT: readonly WaitKind[] = [
   'works',
@@ -175,6 +216,11 @@ const WORTH_IT: readonly WaitKind[] = [
   'own-rocket',
   'firing',
   'rolling',
+  'voyage',
+  'window',
+  'planets',
+  'yard',
+  'picture',
 ];
 
 /**
@@ -235,7 +281,13 @@ export function stillComing(company: Company, wait: Wait): boolean {
     case 'deadline':
     case 'money':
     case 'mayor':
+    case 'window':
+    case 'planets':
+    case 'yard':
+    case 'picture':
       return company.day < wait.until;
+    case 'voyage':
+      return company.day < wait.until && !marsAsks(company);
   }
 }
 

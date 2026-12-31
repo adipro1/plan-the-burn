@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { BET_LOOKS } from '../crew/betPatches.tsx';
 import { CREW_LOOKS } from '../crew/crewPatches.tsx';
+import { MARS_LOOKS } from '../crew/marsPatches.tsx';
 import { JOB_LOOKS, NEW_BET_LOOKS } from '../crew/jobPatches.tsx';
 
 /** What a patch shows: its cloth, its edge, and the picture sewn on it, 100 units wide. */
@@ -205,6 +206,7 @@ const LOOKS = {
   ...NEW_BET_LOOKS,
   ...JOB_LOOKS,
   ...CREW_LOOKS,
+  ...MARS_LOOKS,
 } satisfies Readonly<Record<string, Look>>;
 
 const OWN: Readonly<Record<string, keyof typeof LOOKS>> = {

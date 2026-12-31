@@ -6,7 +6,11 @@ import type { Company } from '../../game/company/state.ts';
 import type { LandStage } from '../../render/land/LandStage.ts';
 import { firstName } from '../../text/astronauts.ts';
 import { memoryWords, moonwalkText } from '../../text/moonwalk.ts';
+import { canTurnPage } from '../../state/chapter.ts';
+import { journeyText } from '../../text/journey.ts';
+import { marsStoryText } from '../../text/mars-story.ts';
 import { MainButton } from '../MainButton.tsx';
+import { JourneyCloth, JourneyPatch } from '../agency/JourneyPictures.tsx';
 import { play } from '../agency/effects.ts';
 import { useCompany } from '../agency/parts.tsx';
 import { moonwalkPhoto, retakeMoonwalk } from './moonwalkPhoto.ts';
@@ -16,7 +20,8 @@ import './moonwalk.css';
 
 const text = moonwalkText.end;
 
-/** The end of chapter 3: the player's own picture, what it took, and a red light far away. */
+/** The end of chapter 3: the player's own picture, what it took, and a red light that
+ * is the next chapter. */
 export default function MoonEnd({
   onClose,
   report,
@@ -134,9 +139,13 @@ function There({
   );
 }
 
-/** Chapter 4 is not there yet, and this page says so. */
+/**
+ * The invitation to chapter 4. The evening on the land comes first, and then Toni asks everybody to
+ * come outside.
+ */
 function Mars({ onClose }: { onClose: () => void }) {
-  const { label, title, text: about, soon, stay } = text.next;
+  const { title, text: about, party, closed } = marsStoryText.invitation;
+  const open = canTurnPage(useCompany());
   return (
     <dialog open aria-label={title} className="chapter moon-end">
       <svg viewBox="-50 -50 100 100" aria-hidden="true" className="moon-mars">
@@ -168,11 +177,19 @@ function Mars({ onClose }: { onClose: () => void }) {
         <circle r="46" fill="url(#mars-dark)" />
       </svg>
       <section className="moon-next">
-        <p className="text-sky">{label}</p>
+        <JourneyCloth />
+        <p className="text-sky">{journeyText.chapterOf(4)}</p>
         <h1>{title}</h1>
         <p>{about}</p>
-        <p className="moon-next-soon">{soon}</p>
-        <MainButton onClick={onClose}>{stay}</MainButton>
+        <ul>
+          {journeyText.promises.mars.map(([picture, name]) => (
+            <li key={picture}>
+              <JourneyPatch name={picture} sewn={0} />
+              {name}
+            </li>
+          ))}
+        </ul>
+        <MainButton onClick={onClose}>{open ? party : closed}</MainButton>
       </section>
     </dialog>
   );

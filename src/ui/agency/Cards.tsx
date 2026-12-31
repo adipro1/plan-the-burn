@@ -61,10 +61,15 @@ export function AlertCard({ notice, stage }: { notice: Notice; stage: LandStage 
     'astronaut-centre': 'astronauts',
     'astronaut-hurt': 'astronauts',
     'astronaut-tired': 'astronauts',
+    'mars-window': 'mars',
+    'mars-yard': 'mars',
+    'mars-letter': 'mars',
+    'mars-names': 'mars',
+    'mars-fetched': 'rocket',
   } as const;
   const screen = notice.kind.startsWith('orbital-')
     ? ('station' as const)
-    : look[notice.kind as keyof typeof look];
+    : (look[notice.kind as keyof typeof look] ?? null);
   return (
     <Card title={title}>
       {text !== '' && <p className="mt-2">{text}</p>}

@@ -24,6 +24,7 @@ import {
   stepOf,
   unreadReport,
 } from '../game/company/rocket/agency.ts';
+import { marsAsks } from '../game/company/mars/agency.ts';
 import { asksNow } from '../game/company/moonway.ts';
 import { stopsUnwatched, type Stop } from '../game/company/unwatched.ts';
 import { awayText } from '../text/away.ts';
@@ -61,6 +62,8 @@ export type Screen =
   | 'astronauts'
   /** The own station above. */
   | 'station'
+  /** The room with the map of the planets. */
+  | 'mars'
   /** Who sits in the rocket on the pad. */
   | 'crew'
   /** The first pages of the next chapter. */
@@ -485,6 +488,10 @@ const QUIET = [
   'moment-end',
   // Whoever wants to say something is at the door already.
   'astronaut-secret',
+  // The Mars room opens by itself for these.
+  'mars-call',
+  'mars-there',
+  'mars-picture',
 ];
 const isAlert = ({ stop, kind, values }: Notice) =>
   stop &&
@@ -672,6 +679,7 @@ export function isRunning(state: AgencyState): boolean {
     !state.advert &&
     !state.company.crew?.moment &&
     !asksNow(state.company) &&
+    !marsAsks(state.company) &&
     // How a quarrel ended can be told after a skip.
     (!state.company.crew?.told || state.skipTo !== null) &&
     state.launchDay === null &&

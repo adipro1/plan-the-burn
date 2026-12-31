@@ -37,7 +37,9 @@ import { findDesign, massOf } from '../design.ts';
 import { addFame } from '../fame.ts';
 import { landOwn } from '../flight.ts';
 import { checkMoney, relieve } from '../money.ts';
+import { kindOfJob } from '../../../data/company/mars.ts';
 import { flightsStopped } from '../astronauts/crew.ts';
+import { buildClosed, launchClosed, leaveEarth, loadOf, marsWants } from '../mars/agency.ts';
 import { onGround, stationFlown, stationWants } from '../orbital/station.ts';
 import { careful, strength } from '../people.ts';
 import { checkGoals, famousRockets } from '../records.ts';
@@ -168,7 +170,9 @@ export function taskOf(company: Company, job: string | null): RocketTask {
   if (job === null || !info) return { goal: 'height', height: 0, payload: TEST_PAYLOAD, pay: 0 };
   const { goal, height } = info;
   const capsule = capsuleFor(company, job);
-  const payload = capsule ? withCapsule(job, capsule) : info.payload;
+  const payload = capsule
+    ? withCapsule(job, capsule)
+    : (loadOf(company, job)?.payload ?? info.payload);
   const pay = payOfJob(company, job, info);
   return { goal, height, payload, pay, ...(capsule && { capsule: true }) };
 }
@@ -222,8 +226,9 @@ export function rocketJobBoard(company: Company): RocketJobState[] {
     if ((info.chapter ?? 2) > chapterOf(company)) return [];
     const forStation = Object.hasOwn(STATION_JOBS, key);
     if (forStation && !stationWants(company, key)) return [];
+    if (kindOfJob(key) && !marsWants(company, key)) return [];
     // The station never has enough of it.
-    const again = !forStation && jobDone(company, key);
+    const again = !forStation && !kindOfJob(key) && jobDone(company, key);
     if (hangarOf(company).reports.length < info.flown) return [];
     if (!info.after.every((before) => jobDone(company, before))) return [];
     if (info.either.length > 0 && !info.either.some((one) => jobDone(company, one))) return [];
@@ -284,7 +289,7 @@ const checkOf = (company: Company): number => ROCKET_CHECK[levelOf(company, 'tes
 
 /** What the crew builds besides the rocket. The second time the drawings are there already. */
 function gearFor(company: Company, job: string | null): { price: number; days: number } {
-  const gear = job === null ? null : ROCKET_JOBS[job]?.gear;
+  const gear = job === null ? null : (loadOf(company, job) ?? ROCKET_JOBS[job]?.gear);
   if (job === null || !gear) return { price: 0, days: 0 };
   // Every piece of the telescope is another one, so it is only the same after the last of them.
   const same = hangarOf(company).paid?.[job] !== undefined || jobDone(company, job);
@@ -391,6 +396,8 @@ export function buildRocket(
     if (company.money + advance < total) return 'not-enough-money';
     const { goal, payload } = taskOf(company, job);
     const until = company.day + buildingDays(company, plan, job, use);
+    const early = buildClosed(company, job, until);
+    if (early) return early;
     const id = newId(company);
     const craft = craftOfJob(job);
     const checked = checkOf(company);
@@ -630,6 +637,8 @@ export const launchRocket = (): Change => (company) => {
   const people = rocket.crew ?? [];
   if (people.length !== seatsToFill(company)) return 'astronaut-seats';
   if (needsEscape(company)) return 'guest-needs-escape';
+  const closed = launchClosed(company, rocket.job);
+  if (closed) return closed;
   const { id, name, plan, goal, payload, job, capsule } = rocket;
   const body = bodyOf(plan, payload);
   const { lean } = flightOf(plan, payload, goal);
@@ -721,7 +730,8 @@ export const launchRocket = (): Change => (company) => {
   if (full) addFame(company, SEATS.full);
   if (job !== null && Object.hasOwn(STATION_JOBS, job)) stationFlown(company, job, people, success);
   // With a capsule or another craft to meet, the job is not over yet.
-  if (success && !report.phase) payJob(company, 1);
+  if (success && job !== null && kindOfJob(job)) leaveEarth(company, job, name);
+  else if (success && !report.phase) payJob(company, 1);
   if (craft) {
     // Its share of the rocket is what a seat would have been.
     const share = massOfCraft(company, craft) / Math.max(1, payload);

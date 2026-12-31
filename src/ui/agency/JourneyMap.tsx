@@ -10,6 +10,8 @@ import { MAP, Scene, STATIONS, Way } from './JourneyScene.tsx';
 /** The thread stops at the edge of the patch it leads to, and a little way beyond the last one. */
 const NEARLY = 0.72;
 const AHEAD = 0.42;
+/** Every chapter is larger than the one before, and so is its patch. */
+const GROWS = [1, 1.1, 1.2, 1.32, 1.5] as const;
 
 /** How much of each piece of the thread is sewn. */
 function sewnOf(chapters: readonly ChapterState[], now: number): number[] {
@@ -78,6 +80,7 @@ export function JourneyMap({
                   '--x': `${String((x / MAP.wide) * 100)}%`,
                   '--y': `${String((y / MAP.high) * 100)}%`,
                   '--turn': i,
+                  '--grows': GROWS[i],
                 } as CSSProperties
               }
               data-lit={lit || undefined}

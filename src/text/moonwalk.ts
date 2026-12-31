@@ -583,13 +583,6 @@ export const moonwalkText = {
     lost: (names: string) => `We think of ${names}.`,
     far: ['384 400 km', 'is the furthest that anybody of yours has been'] as const,
     button: 'Go on',
-    next: {
-      label: 'Chapter 4',
-      title: 'Mars',
-      text: 'It takes three days to the Moon. The next one takes seven months. Nobody has gone yet.',
-      soon: 'Still to come',
-      stay: 'Back to the land',
-    },
   },
   /** For the paper on the next morning. */
   paper: {

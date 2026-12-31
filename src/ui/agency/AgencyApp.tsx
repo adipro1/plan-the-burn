@@ -9,10 +9,12 @@ import { HEADLAND } from '../../data/company/buildings.ts';
 import { HOME } from '../../data/land.ts';
 import { areasOf, besideStep, lessonOf, nextStep, type Step } from '../../game/company/guide.ts';
 import { centreOf, quietUntil } from '../../game/company/astronauts/crew.ts';
+import { marsAsks, yardOf } from '../../game/company/mars/agency.ts';
 import { asksNow, stationHint } from '../../game/company/moonway.ts';
 import { chapterOf } from '../../game/company/rocket/hangar.ts';
 import { greatFlight } from '../../game/company/way.ts';
 import { chapterThreeText } from '../../text/chapter-three.ts';
+import { marsStoryText } from '../../text/mars-story.ts';
 import { chapterTwoText } from '../../text/chapter-two.ts';
 import { restOf } from '../../game/company/contracts.ts';
 import { fixedCosts, moneyLasts, rescueOptions } from '../../game/company/money.ts';
@@ -114,6 +116,10 @@ const ChapterOpening = lazy(() =>
 const LettersOpening = lazy(() =>
   import('./LettersOpening.tsx').then((all) => ({ default: all.LettersOpening })),
 );
+const MarsOpening = lazy(() =>
+  import('./MarsOpening.tsx').then((all) => ({ default: all.MarsOpening })),
+);
+const MarsRoom = lazy(() => import('../mars/Place.tsx'));
 const OwnStation = lazy(() => import('../orbital/Place.tsx'));
 const Astronauts = lazy(() => import('../astronauts/Screen.tsx'));
 const Loss = lazy(() => import('../astronauts/Loss.tsx'));
@@ -126,9 +132,12 @@ const CabinPicture = lazy(() =>
 const NOBODY: readonly string[] = [];
 
 /** These explain themselves, so having been there is enough. */
-const SILENT = ['astronauts', 'station', 'extras', 'wall'] as const;
+const SILENT = ['astronauts', 'station', 'mars', 'extras', 'wall'] as const;
 const isSilent = (screen: Screen): screen is (typeof SILENT)[number] =>
   (SILENT as readonly Screen[]).includes(screen);
+
+/** The yard of red sand. A click on it leads to the room of the people who practise there. */
+const YARD = 'yard' as Place;
 
 /** The steps of the first satellite that only need the land. */
 const EARLY = ['hall', 'works', 'job', 'team'] as const;
@@ -167,6 +176,8 @@ export function AgencyApp() {
     };
   }, []);
   const above = useAgency((s) => s.screen === 'station');
+  const mars = useAgency((s) => s.screen === 'mars');
+  useRiverEnd(company);
   const party = useParty();
   useLearned(screen !== null && isSilent(screen) ? screen : null);
   const page = useRef<HTMLElement>(null);
@@ -203,6 +214,7 @@ export function AgencyApp() {
       s.screen === 'astronauts' ||
       s.screen === 'crew' ||
       s.screen === 'station' ||
+      s.screen === 'mars' ||
       s.screen === 'chapter',
   );
   const placing = useAgency((s) => s.placing);
@@ -270,7 +282,12 @@ export function AgencyApp() {
               <OwnStation stage={stage} />
             </Suspense>
           )}
-          {mode === 'land' && !later && !tried && !above && (
+          {mars && (
+            <Suspense fallback={<div className="rk-opening" />}>
+              <MarsRoom stage={stage} />
+            </Suspense>
+          )}
+          {mode === 'land' && !later && !tried && !above && !mars && (
             <Land stage={stage} company={company} party={party} />
           )}
           <JourneyMoments />
@@ -345,6 +362,10 @@ function goTo(stage: LandStage, place: Place): void {
   }
   if (place === 'centre') {
     open('astronauts');
+    return;
+  }
+  if (place === YARD) {
+    open('mars');
     return;
   }
   const building = company.buildings.find((one) => one.plot === place);
@@ -427,6 +448,7 @@ function Tags({
       : []),
     ['pad', agencyText.pad],
     ...(company && centreOf(company) ? [['centre', chapterThreeText.centre] as const] : []),
+    ...(company && yardOf(company)?.step === 0 ? [[YARD, marsStoryText.yard] as const] : []),
   ];
   return (
     <div className="on-land pointer-events-none absolute inset-0 overflow-hidden">
@@ -490,6 +512,7 @@ function Land({
     return () => clearTimeout(timer);
   }, [wantsHall]);
   const asked = useAstronauts(company, busy);
+  useMarsCall(company, busy || party || !!alert || !!moment || !!told || !!company.rescue);
   const inWorkshop = alert ? null : workshopNow(state);
   if (company.astronauts && company.astronauts.open !== null && !busy)
     return (
@@ -514,6 +537,8 @@ function Land({
       <Suspense>
         {screen === 'rocket' ? (
           <RocketWorkshop />
+        ) : chapterOf(company) === 3 ? (
+          <MarsOpening stage={stage} />
         ) : chapterOf(company) === 2 ? (
           <LettersOpening stage={stage} />
         ) : (
@@ -596,6 +621,31 @@ function useAstronauts(company: Company, busy: boolean): boolean {
   return asked;
 }
 
+/**
+ * Something at Mars waits for an answer, and no day passes until it has one. The room opens by
+ * itself, but only when the player looks at the land and nothing else speaks to them.
+ */
+function useMarsCall(company: Company, busy: boolean): void {
+  const asked = marsAsks(company);
+  const free = useAgency((s) => s.screen === null && s.placing === null && s.title === null);
+  useEffect(() => {
+    if (asked && free && !busy) open('mars');
+  }, [asked, free, busy]);
+}
+
+/** With the picture of the stone the chapter is over. Its last pages come after the room. */
+function useRiverEnd(company: Company | null): void {
+  const over = useAgency(
+    (s) => s.screen === 'mars' && s.title === null && chapterEnds(s) && !!s.company?.mars,
+  );
+  const asked = company !== null && marsAsks(company);
+  // The room brings the land back itself when the last picture is put away.
+  const here = useLand((s) => s.mode === 'land');
+  useEffect(() => {
+    if (over && !asked && here) open(null);
+  }, [over, asked, here]);
+}
+
 const chapterEnds = (state: ReturnType<typeof useAgency.getState>): boolean =>
   alertOf(state)?.kind === 'milestone-reached';
 
@@ -673,6 +723,7 @@ function Screens({ screen, stage }: { screen: Screen; stage: LandStage }) {
     case 'astronauts':
     case 'crew':
     case 'station':
+    case 'mars':
     case 'chapter':
       return null;
   }
@@ -773,7 +824,7 @@ function Money({ value }: { value: number }) {
 const WITHIN = { store: 'build', wall: 'extras' } as const;
 type Within = keyof typeof WITHIN;
 
-/** Everything the player can do, as big buttons at the bottom. Nine at most. */
+/** Everything the player can do, as big buttons at the bottom. Ten at most. */
 function Dock({ company }: { company: Company }) {
   const screen = useAgency((s) => s.screen);
   const plot = useAgency((s) => s.plot);

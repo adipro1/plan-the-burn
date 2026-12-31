@@ -9,6 +9,7 @@ import { FIRST_MISSION, findMission } from '../../data/company/missions.ts';
 import { progress } from './contracts.ts';
 import { MILESTONE } from './guide.ts';
 import { levelOf } from './land.ts';
+import { roverOf } from './mars/agency.ts';
 import { knows } from './research.ts';
 import { ROCKET_JOBS, SPACE } from '../../data/company/rockets.ts';
 import { chapterOf, hangarOf } from './rocket/hangar.ts';
@@ -83,6 +84,17 @@ function goalState(company: Company, key: ChapterGoal): GoalState {
       return flown(company, key, key);
     case 'moon-landing':
       return flown(company, key, 'moon-crew');
+    case 'to-mars':
+      return step(key, company.mars?.swung === undefined ? 0 : 1, 1);
+    // Whoever dares the landing without any scout has something that works there, too.
+    case 'mars-scout':
+      return step(key, company.mars?.onMars.length ?? 0, 1);
+    case 'red-yard':
+      return step(key, company.mars?.drove !== undefined || company.mars?.drive?.end ? 1 : 0, 1);
+    case 'rover-lands':
+      return step(key, roverOf(company) ? 1 : 0, 1);
+    case 'old-river':
+      return step(key, company.mars?.drive?.end ? 1 : 0, 1);
   }
 }
 /** A goal that is one job. As long as that is not in the game, everybody only sees it. */
