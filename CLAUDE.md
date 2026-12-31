@@ -19,7 +19,7 @@ Now: chapters 1, 2 ([CHAPTER2](docs/CHAPTER2.md)) and 3 ([CHAPTER3](docs/CHAPTER
 - `npm run mars` prints how the trial landings on Mars end. The trial itself is `mars.html`, for the start of chapter 4, not part of the itch.io file
 - `npm run itch` makes `itch/mission-horizon-itch.zip`, the file for itch.io, without the older game
 - `npm run format` fixes formatting
-- Remaking the land files: see [README](README.md)
+- Remaking the land files and the test pages for single scenes: see [FOR-DEVELOPERS](docs/FOR-DEVELOPERS.md)
 
 ## Architecture rules
 
@@ -49,7 +49,9 @@ Engine units are km, kg and s. The land and the launch are drawn in metres. All 
 
 - Small commits in plain English, pushed straight away. Never commit secrets.
 - The newest work is on `claude/project-thread-pt2vd0`. It holds everything of the branches before it, so merge it before you push from another one. Every push there updates the test link, https://adipro1.github.io/plan-the-burn/, if lint, types, unit tests and build pass. Unfinished commits start with `WIP`.
-- `main` always passes `npm run check`. On Adi's OK: merge into `main`, tag (`step-1`), push both.
+- `main` always passes `npm run check`. A push to it updates the test link too. On Adi's OK: merge into `main` and add a line to [VERSIONS](docs/VERSIONS.md).
+- Keep the overview: one branch per piece of work. Once it is in `main`, ask Adi whether the branch may go.
+- The front page ([README](README.md)) and [docs/README](docs/README.md) are for Adi, so in plain language. Update them when a chapter's state, a folder or a page in `docs` changes. Technical things go into FOR-DEVELOPERS.
 - Never force-push, delete branches or rewrite history without asking. Report and fix failed pushes first.
 - "Go back" means: list the saved versions in plain language, restore the chosen one, keep the current state.
 
