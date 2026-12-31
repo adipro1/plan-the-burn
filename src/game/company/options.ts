@@ -4,6 +4,7 @@ import { MOST_CONTRACTS, openOffers, ordinaryContracts } from './contracts.ts';
 import {
   GOOD_SIZE,
   isUrgent,
+  isWaiting,
   labStep,
   lessonOf,
   nextStep,
@@ -12,9 +13,10 @@ import {
   type Step,
 } from './guide.ts';
 import { freePlots, landForSale, officeRoom } from './land.ts';
+import { marsNeeds } from './mars/way.ts';
 import { POOR } from './money.ts';
 import { headcount, people } from './people.ts';
-import { knows } from './research.ts';
+import { canStart, knows } from './research.ts';
 import type { BuildingKind, Company } from './state.ts';
 import { flightStep, LEFT, savingsForWorks } from './way.ts';
 
@@ -73,9 +75,22 @@ function newBuilding(company: Company): Step | null {
 }
 
 /**
+ * The idea without which nothing flies to Mars, if the lab could begin with it today or only lacks
+ * the people. It stands first and in gold until the first scout can be built.
+ */
+export function marsLead(company: Company): Step | null {
+  const need = marsNeeds(company);
+  if (!need || need.readyOn !== null) return null;
+  const { idea, scientists } = need;
+  if (scientists > 0)
+    return labStep(company)?.kind === 'hire-scientists' ? { kind: 'hire-scientists', idea } : null;
+  return canStart(company, idea) === null ? { kind: 'research', idea } : null;
+}
+
+/**
  * Two or three good things to do now, or none if only one makes sense: in the first lesson, when
  * something is finished or in a hurry, and when the money is short. What `nextStep` suggests is
- * always among them.
+ * always among them. What Mars needs from the lab comes before all of them.
  */
 export function optionsOf(company: Company): readonly Step[] {
   if (lessonOf(company) || company.money < POOR) return [];
@@ -91,10 +106,23 @@ export function optionsOf(company: Company): readonly Step[] {
     labStep(company),
     saves ? null : moreHands(company),
   ].filter((step) => step !== null && step.kind !== best.kind && canWait(company, step));
-  const all = [best, ...others.slice(0, MOST - 1)] as readonly Step[];
-  return all.length < 2
-    ? []
-    : all.toSorted((x, y) => ORDER.indexOf(x.kind) - ORDER.indexOf(y.kind));
+  const lead = marsLead(company);
+  const all = ([best, ...others] as readonly Step[])
+    .filter(({ kind }) => kind !== lead?.kind)
+    .slice(0, lead ? MOST - 1 : MOST)
+    .toSorted((x, y) => ORDER.indexOf(x.kind) - ORDER.indexOf(y.kind));
+  if (lead) return [lead, ...all];
+  return all.length < 2 ? [] : all;
+}
+
+/**
+ * Whether nothing goes on without the player. A letter that waits in the Mars room can be answered
+ * on any day.
+ */
+export function needsPlayer(company: Company): boolean {
+  if (isWaiting(company) || optionsOf(company).length > 0) return false;
+  const step = nextStep(company);
+  return step.kind !== 'mars' || (step.why !== 'letter' && step.why !== 'names');
 }
 
 /** What a screen is asked for: the best step if it happens there, or else the option that does. */

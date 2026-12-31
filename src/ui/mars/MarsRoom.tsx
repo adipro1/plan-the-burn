@@ -1,4 +1,11 @@
-import { type ComponentType, type ReactNode, Suspense, useState } from 'react';
+import {
+  type ComponentType,
+  type ReactNode,
+  Suspense,
+  useEffect,
+  useEffectEvent,
+  useState,
+} from 'react';
 import type { MarsKind } from '../../data/company/mars.ts';
 import type { Change } from '../../game/company/engine.ts';
 import {
@@ -17,10 +24,12 @@ import {
 import type { DriveState } from '../../game/company/mars/drive.ts';
 import type { Voyage } from '../../game/company/mars/state.ts';
 import { flyVoyage, type VoyageAsk } from '../../game/company/mars/voyage.ts';
+import { technologyText } from '../../text/agency.ts';
 import { marsRoomText as text } from '../../text/mars-room.ts';
 import { Face } from '../agency/Face.tsx';
 import { play } from '../agency/effects.ts';
 import { useEscape } from '../flight/useEscape.ts';
+import { million, monthDay } from '../format.ts';
 import { MainButton, SideButton } from '../MainButton.tsx';
 import { Answered, Arrive, Told } from './Arrive.tsx';
 import { Bench } from './Bench.tsx';
@@ -74,7 +83,10 @@ function saidOf({ plan, choices, name }: Voyage, ask: VoyageAsk, choice: string)
   if (after.lost) return { words: text.answered.lost(name), outcome: 'wrong' };
   if (ask === 'storm')
     return {
-      words: text.answered.storm(name, fuel, health),
+      words: [
+        text.answered.storm(name, fuel, health),
+        ...(after.earns > 0 ? [text.answered.pays(million(after.earns))] : []),
+      ].join(' '),
       outcome: health > 0.25 ? 'wrong' : 'right',
     };
   if (ask === 'course')
@@ -103,7 +115,10 @@ interface RoomProps {
   readonly onHome: (then: () => void) => void;
   readonly onClose: () => void;
   readonly onBuild: (kind: MarsKind) => void;
-  readonly open?: Panel;
+  /** To the lab, where the missing idea is found. */
+  readonly onLab: () => void;
+  /** What is open at once, because the guide on the land has sent the player here. */
+  readonly at?: Panel | 'drive';
 }
 
 /** The Mars room. The saved state says what is shown; only which card is open belongs to the screen. */
@@ -128,31 +143,39 @@ function Room({
   onHome,
   onClose,
   onBuild,
-  open: first = null,
+  onLab,
+  at = null,
 }: RoomProps) {
-  const [panel, setPanel] = useState<Panel>(first);
+  const [panel, setPanel] = useState<Panel>(at === 'drive' ? null : at);
   const [film, setFilm] = useState<Film | null>(null);
   const [said, setSaid] = useState<Said | null>(null);
   const [bottom, setBottom] = useState(0);
   /** The player stands beside the rover. */
-  const [there, setThere] = useState(view.drive?.now.unseen === true);
+  const [there, setThere] = useState(view.drive?.now.unseen === true || at === 'drive');
   const [seen, setSeen] = useState<number | null>(null);
   const { mars, day, call, landing, drive } = view;
   const paint = hex(accent);
   const back = () => setPanel(null);
+  const begin = useEffectEvent(() => {
+    if (at === 'drive' && !drive) act(startDrive());
+  });
+  useEffect(() => {
+    const timer = setTimeout(() => begin(), 0);
+    return () => clearTimeout(timer);
+  }, []);
   const take = (leg: number) => (drive ? photo(drive.state, leg) : Promise.resolve(null));
   const asked = call ?? landing ?? mars.told;
   const stays = asked !== null || drive?.now.unseen === true;
-  const leave = () =>
-    film
-      ? undefined
-      : panel
-        ? back()
-        : there
-          ? onHome(() => setThere(false))
-          : stays
-            ? undefined
-            : onClose();
+  /** Escape closes what lies on top. A question stays until it has its answer. */
+  const leave = () => {
+    if (film) return;
+    if (said) return setSaid(null);
+    if (call || landing) return;
+    if (mars.told) return void act(readNews());
+    if (panel) return back();
+    if (there) return onHome(() => setThere(false));
+    if (!stays) onClose();
+  };
   useEscape(leave);
 
   if (film) {
@@ -323,7 +346,16 @@ function Room({
         />
       );
     if (panel === 'send')
-      return <Send view={view} accent={paint} cover={setBottom} onBuild={onBuild} onClose={back} />;
+      return (
+        <Send
+          view={view}
+          accent={paint}
+          cover={setBottom}
+          onBuild={onBuild}
+          onLab={onLab}
+          onClose={back}
+        />
+      );
     if (panel === 'yard')
       return (
         <Yard
@@ -365,6 +397,7 @@ function Room({
         <Foot
           view={view}
           onOpen={setPanel}
+          onLab={onLab}
           onDrive={() => {
             if (!drive && !act(startDrive())) return;
             play('confirm');
@@ -424,19 +457,23 @@ function MapWithClock({
 function Foot({
   view,
   onOpen,
+  onLab,
   onDrive,
 }: {
   view: MarsView;
   onOpen: (panel: Panel) => void;
+  onLab: () => void;
   onDrive: () => void;
 }) {
   const { mars, day, window, yard, drive, jobs, step } = view;
   const { letter, names, voyages, rover, onMars, swung } = mars;
   const ground = onMars.findLast(({ kind }) => isRover(kind));
   const sends = jobs.some(({ state }) => state === 'open');
+  /** What the lab has to find out before anything can go. */
+  const need = sends ? undefined : jobs.find(({ kind, lacks }) => lacks && kind !== 'asteroid');
   const underway = voyages.filter(({ stage }) => stage !== 'over');
   /** What the golden button does: the same as the guide on the land would say. */
-  const main: Panel | 'drive' =
+  const main: Panel | 'drive' | 'lab' =
     step === 'letter'
       ? 'letter'
       : step === 'names'
@@ -451,8 +488,10 @@ function Foot({
                 ? 'drive'
                 : sends
                   ? 'send'
-                  : null;
-  const all: readonly (readonly [Exclude<Panel, null> | 'drive', string, boolean])[] = [
+                  : need && need.readyOn == null
+                    ? 'lab'
+                    : null;
+  const all: readonly (readonly [Exclude<Panel, null> | 'drive' | 'lab', string, boolean])[] = [
     ['letter', letter?.answer == null ? text.letter.button : text.letter.old, letter !== undefined],
     ['plate', text.names.button, names !== undefined],
     [
@@ -467,6 +506,7 @@ function Foot({
     ],
     ['yard', text.yard.button, (yard !== null || view.sells) && !ground],
     ['send', text.send.button, jobs.length > 0],
+    ['lab', text.send.lab, false],
     ['album', text.drive.album, !!drive?.now.end],
   ];
   // The golden one stands on the right, where the hand goes first.
@@ -486,6 +526,10 @@ function Foot({
       return way.kind === 'asteroid'
         ? toni.asteroid(way.name)
         : toni.way(way.name, way.arrives - day);
+    if (need?.lacks) {
+      const what = text.learn(need.lacks, technologyText(need.lacks).name);
+      return need.readyOn == null ? toni.learns(what) : toni.learning(what, monthDay(need.readyOn));
+    }
     if (swung === undefined && window.opens - day > 60) return toni.first;
     if (window.open) return toni.open(window.closes - day);
     return swung === undefined ? toni.window(window.best - day) : toni.closed(window.best - day);
@@ -502,7 +546,10 @@ function Foot({
         {buttons.toReversed().map(([key, name]) => {
           const Button = key === main ? MainButton : SideButton;
           return (
-            <Button key={key} onClick={() => (key === 'drive' ? onDrive() : onOpen(key))}>
+            <Button
+              key={key}
+              onClick={() => (key === 'drive' ? onDrive() : key === 'lab' ? onLab() : onOpen(key))}
+            >
               {name}
             </Button>
           );

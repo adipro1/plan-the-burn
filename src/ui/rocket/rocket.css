@@ -883,6 +883,20 @@
   stroke-width: 1.2;
   stroke-dasharray: 1 5;
 }
+/* Mars, and the way there that the Earth will give it. */
+.rk-mars path {
+  fill: none;
+  stroke: #ff8a5c;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-dasharray: 0.1 5;
+}
+.rk-mars circle {
+  fill: #d8482b;
+}
+.rk-mars:not([data-good]) {
+  opacity: 0.45;
+}
 .rk-climb-line {
   stroke: #fff;
   stroke-width: 3;

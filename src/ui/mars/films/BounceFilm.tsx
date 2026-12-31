@@ -3,12 +3,13 @@ import { type BouncePlan, flyBounce } from '../../../game/company/mars/bounce.ts
 import type { Voyage } from '../../../game/company/mars/state.ts';
 import type { MarsSite } from '../../../game/company/rocket/mars.ts';
 import { BounceScene } from '../../../render/mars/bounce/BounceScene.ts';
-import { prepareMarsPhotos } from '../../../render/mars/sitePhoto.ts';
 import { bounceText as words, filmText as text } from '../../../text/mars-films.ts';
 import { useCompany } from '../../agency/parts.tsx';
 import { Ask, type Speaker } from '../../flight/Ask.tsx';
 import { speaker } from '../../flight/film.ts';
+import { landUnseen } from './crew.ts';
 import { Figure, Opening, Words, put, useBeat, useEveryFrame, useReel } from './Frame.tsx';
+import { photosTaken } from './photos.ts';
 import { SitePhoto } from './SitePhoto.tsx';
 import { bounceSound, useFilmSound } from './sound.ts';
 import type { FilmStage } from './stage.ts';
@@ -35,12 +36,14 @@ export default function BounceFilm({
   const [landing] = useState(voyage.landing?.by === 'bounce' ? voyage.landing : null);
   const film = useFilm(
     stage,
-    (gl, noise, livery) => {
+    async (gl, noise, livery) => {
       if (!landing) throw new Error('Nothing here lands on bags.');
-      prepareMarsPhotos().catch(console.error);
-      return BounceScene.make(gl, noise, livery, landing.plan.rover);
+      const taken = landing.choices.length === 0 ? photosTaken() : null;
+      const made = await BounceScene.make(gl, noise, livery, landing.plan.rover);
+      await taken;
+      return made;
     },
-    onDone,
+    () => landUnseen(voyage, onAnswer, onDone),
     (made) => landing && made.start(landing.plan, landing.choices),
   );
   if (!film || !landing) return <Opening />;

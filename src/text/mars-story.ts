@@ -36,7 +36,7 @@ export const marsStoryText = {
   end: {
     title: 'Water was here',
     text: (rover: string) =>
-      `${rover} has found a stone that only water can make. It dried up three billion years ago.`,
+      `${rover} has found a stone that only water can make. The water dried up three billion years ago.`,
     caption: 'The stone at the old river',
     days: (days: string) => [days, 'days since the red dot'] as const,
     way: (metres: string) => [metres, 'driven on another world'] as const,

@@ -13,6 +13,7 @@ import { landForSale } from '../../game/company/land.ts';
 import { moneyLasts } from '../../game/company/money.ts';
 import { hangarOf } from '../../game/company/rocket/hangar.ts';
 import { knocking } from '../../game/company/rocket/seats.ts';
+import { tooManyLetters } from '../../game/company/skips.ts';
 import type { Company, Contract, Notice } from '../../game/company/state.ts';
 import { chapterFlown, LEFT, savingsForWorks } from '../../game/company/way.ts';
 import { stepText } from '../../text/agency.ts';
@@ -62,7 +63,8 @@ export const lateJobOf = (company: Company): Contract | undefined =>
       !company.crafts.some((one) => one.contract === id && one.stage === 'waiting'),
   );
 export const newsOf = (company: Company): Notice | undefined => {
-  const news = company.notices.findLast((one) => NEWS.includes(one.kind));
+  const letters = tooManyLetters(company);
+  const news = company.notices.findLast(({ kind, id }) => NEWS.includes(kind) || letters.has(id));
   return news && news.day > company.day - 10 ? news : undefined;
 };
 

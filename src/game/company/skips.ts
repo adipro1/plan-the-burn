@@ -3,10 +3,10 @@ import { centreOf } from './astronauts/crew.ts';
 import type { Change } from './engine.ts';
 import { isWaiting } from './guide.ts';
 import { forecast } from './money.ts';
-import { launchClosed, marsAsks } from './mars/agency.ts';
-import { buildDay } from './mars/way.ts';
+import { callOf, landingOf, launchClosed, marsAsks } from './mars/agency.ts';
+import { buildDay, marsNeeds } from './mars/way.ts';
 import { isRunning, researchEnds } from './research.ts';
-import { hangarOf } from './rocket/hangar.ts';
+import { chapterOf, hangarOf } from './rocket/hangar.ts';
 import type { BuiltRocket } from './rocket/hangar.ts';
 import type { Company, Notice } from './state.ts';
 import { TAX, taxDay, taxDue } from './tax.ts';
@@ -191,7 +191,9 @@ function plannedAtMars(company: Company): Planned[] {
       case 'mars-window': {
         const waits = launchClosed(company, hangarOf(company).rocket?.job ?? null) !== null;
         const after = (copy: Company) => void (copy.day = until);
-        return [{ kind: 'window', until, after, ...((waits || mars.kept) && { stops: true }) }];
+        return [
+          { kind: 'window', until, after, ...((waits || mars.kept?.length) && { stops: true }) },
+        ];
       }
       case 'mars-yard':
         return [{ kind: 'yard', until, after: nothing, stops: true }];
@@ -243,9 +245,15 @@ export function waitNow(company: Company): Wait | null {
   return { ...what, days: Math.max(0, next.until - company.day) };
 }
 
-/** Work that somebody does right now. The one that ends first, or null if nobody does any. */
+/**
+ * Work that somebody does right now. What Mars waits for, or else the one that ends first, or null
+ * if nobody does any.
+ */
 export function workNow(company: Company): Wait | null {
-  const next = planned(company).find(({ kind }) => WORK.includes(kind));
+  const list = planned(company).filter(({ kind }) => WORK.includes(kind));
+  const idea = marsNeeds(company)?.idea;
+  const next =
+    list.find(({ technology }) => technology !== undefined && technology === idea) ?? list[0];
   if (!next) return null;
   const { after: _after, stops: _stops, ...what } = next;
   return { ...what, days: Math.max(0, next.until - company.day) };
@@ -298,6 +306,39 @@ export const adWorth = (company: Company): boolean =>
 /** News that can be told after a skip. If it leaves something to do, the wait is over anyway. */
 const NEWS = ['building-ready', 'research-done', 'tax-letter', 'tax-paid', 'tax-gift'];
 export const canWait = ({ kind }: Notice): boolean => NEWS.includes(kind);
+
+/**
+ * Whether everybody looks at Mars: the rover is on its way to the next picture, or a craft calls.
+ * Until that has been seen, nobody at home comes with anything that could wait.
+ */
+export const looksAtMars = (company: Company): boolean => {
+  const drive = company.mars?.drive;
+  return (
+    (!!drive && !drive.end && (drive.until !== null || drive.unseen === true)) ||
+    callOf(company) !== null ||
+    landingOf(company) !== null
+  );
+};
+/** What is told even then: Mars itself, the end of a chapter, and whatever has a date. */
+const NOW = /^(mars-|milestone-|deadline-|tax-|flight-|money-)/;
+export const holds = (company: Company, { kind }: Notice): boolean =>
+  looksAtMars(company) && !NOW.test(kind);
+
+/** Letters that ask for nothing. In chapter 4 one a month is enough to read. */
+const LETTERS = ['mars-dust', 'mars-stored', 'moon-letter', 'landing-place', 'astronaut-hurt'];
+const MONTH = 30;
+/** The letters that come too soon after another one. They only stand on Toni's card. */
+export function tooManyLetters(company: Company): ReadonlySet<number> {
+  const over = new Set<number>();
+  if (chapterOf(company) < 4) return over;
+  let last = -Infinity;
+  for (const { id, kind, day, stop } of company.notices)
+    if (stop && LETTERS.includes(kind)) {
+      if (day < last + MONTH) over.add(id);
+      else last = day;
+    }
+  return over;
+}
 
 /**
  * News from a skip that nobody has to read after it. New ideas are always told. A building can be

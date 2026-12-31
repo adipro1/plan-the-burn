@@ -9,14 +9,20 @@ import { ROVER, ROVER_TOOLS, type RoverDesign, type RoverTool } from './rover.ts
  * and when the winter comes there is no time left for detours.
  */
 export interface DriveWay {
-  /** `short`, `round` or `look`, or an answer to trouble or to the stone. */
+  /**
+   * `short`, `round` or `look`, or an answer to trouble or to the stone. `sleep` at a way: the mast
+   * has seen a storm come, so it waits for its end and drives round then.
+   */
   readonly key: string;
   /** m, days it takes, and what it asks of battery and wheels, 0 to 1, as far as anybody knows. */
   readonly metres: number;
   readonly days: number;
   readonly battery: number;
   readonly wear: number;
-  /** How likely it goes as planned, 0 to 1, from what the sign says. */
+  /**
+   * How likely it goes as planned, 0 to 1, from what the sign says. On a way that also means that no
+   * storm comes. The weather mast knows that, and everybody else can only guess.
+   */
   readonly chance: number;
   /** Days if it does not go as planned. Only where it is known. */
   readonly worst?: number;
@@ -201,6 +207,8 @@ export const planDrive = (
 /** How often it is only a stone in the wheel, and how often the stone at the end is a soft one. */
 const STONE = 0.55;
 const SOFT = 0.6;
+/** How often there is a storm at all, on one of the three pieces after the first. */
+const STORMY = 0.8;
 /** Days that a storm lasts. */
 const sleeps = (thick: boolean) => (thick ? 5 : 3);
 /** How likely something is, if a sign that is right so often says so, or says the opposite. */
@@ -247,7 +255,7 @@ class Trip {
     };
     this.wheels = neat(0.6 + 0.4 * plan.health);
     this.at = STOPS[0] ?? this.at;
-    this.#storm = this.#die(0) < 0.8 ? 1 + Math.floor(this.#die(1) * 3) : -1;
+    this.#storm = this.#die(0) < STORMY ? 1 + Math.floor(this.#die(1) * 3) : -1;
     const order = ROVER_TOOLS.map((tool, i) => ({ tool, at: this.#die(2 + i) }))
       .toSorted((a, b) => a.at - b.at)
       .map(({ tool }) => tool);
@@ -343,6 +351,14 @@ class Trip {
       : rate * (key === 'round' ? 0.25 : 0.5);
   }
 
+  /** How likely a storm comes on this piece, as far as anybody on Earth can know. */
+  #storms(stop: number): number {
+    if (this.has('air')) return this.#storm === stop ? 1 : 0;
+    // The first piece is always calm, and there is never a second storm.
+    if (stop === 0 || (this.#storm > 0 && this.#storm < stop)) return 0;
+    const each = STORMY / 3;
+    return each / (1 - each * (stop - 1));
+  }
   /** From one stop to the next, with at most one trouble on the way. */
   #piece(stop: number): boolean {
     const { plan } = this;
@@ -367,6 +383,7 @@ class Trip {
     const { pace } = this.#parts.size;
     const hurries = this.days >= WINTER;
 
+    const calm = 1 - this.#storms(stop);
     const ways = (hurries ? ['short', 'round'] : ['short', 'round', 'look']).map(
       (key): DriveWay => {
         const battery = { short: 0.24, round: 0.32, look: 0.4 }[key] ?? 0;
@@ -384,13 +401,18 @@ class Trip {
             guess((one) => this.#wears(key, one)),
             100,
           ),
-          chance: neat(1 - guess((one) => this.#risk(key, one)), 100),
+          chance: neat(calm * (1 - guess((one) => this.#risk(key, one))), 100),
           ...(loads > 0 && { loads }),
           ...(key === 'look' && { looks: { find, tool, has, chance: sees } }),
         };
       },
     );
-    const key = this.#ask(stop, 'way', sign, 'round', ways);
+    // Whoever sees the storm come stands with its back to the wind in time.
+    const waits = this.has('air') && this.#storm === stop ? this.#waits(stop, ways[1]) : null;
+    // It is the way round, only later. Nobody would drive that one into the storm.
+    if (waits) ways.splice(0, Infinity, ...ways.filter((one) => one.key !== 'round'), waits.way);
+    const key = this.#ask(stop, 'way', sign, waits ? 'sleep' : 'round', ways);
+    if (waits && key === 'sleep') return this.#shelter(stop, waits);
     const way = ways.find((one) => one.key === key);
     if (!key || !way) return false;
 
@@ -419,6 +441,53 @@ class Trip {
     const rest = lineOf(stop, key, HALFWAY, 1);
     if (trouble === 'sand') return this.#sand(stop, rest, found);
     return trouble === 'storm' ? this.#dust(stop, rest, found) : this.#wheel(stop, rest, found);
+  }
+
+  /** The way round, after so many days of sleep before it. The mast knows how thick it is, mostly. */
+  #waits(
+    stop: number,
+    round: DriveWay | undefined,
+  ): {
+    way: DriveWay;
+    least: number;
+    asleep: number;
+  } {
+    const thick = this.#at(stop, 6) < 0.5;
+    const looksThick = thick === this.#at(stop, 7) < 0.97;
+    // It has not driven half of the way first, and looks for the best line while it stands.
+    const least = sleeps(looksThick) - 1;
+    const most = sleeps(true) - 1;
+    const { metres = 0, days = 1, battery = 0, wear = 0 } = round ?? {};
+    return {
+      way: {
+        key: 'sleep',
+        metres,
+        days: days + least,
+        battery,
+        wear,
+        chance: 1,
+        ...(most > least && { worst: days + most }),
+        ...(round?.loads !== undefined && { loads: round.loads }),
+      },
+      least,
+      asleep: sleeps(thick) - 1,
+    };
+  }
+  /** Sleeps where it stands until the storm is over, and drives round then. Nothing goes wrong. */
+  #shelter(
+    stop: number,
+    { way, least, asleep }: { way: DriveWay; least: number; asleep: number },
+  ): boolean {
+    const drives = way.days - least;
+    const days = drives + asleep;
+    // What little comes through the dust is what the heating takes.
+    this.#pass(drives, way.battery, way.wear);
+    this.days += asleep;
+    const found: DriveFind[] = this.#at(stop, 8) < 0.7 ? ['devil'] : [];
+    if (this.#at(stop, 4) < 0.6) found.push('ripples');
+    const line = lineOf(stop, 'round');
+    this.#note({ stop, ask: 'storm', key: 'sleep', line, metres: way.metres, days, found });
+    return true;
   }
 
   /** Slowly back and forth, which always works, or with full power. */

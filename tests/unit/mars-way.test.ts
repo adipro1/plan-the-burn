@@ -58,13 +58,14 @@ import {
   positionsOn,
   voyagePath,
 } from '../../src/game/company/mars/voyage.ts';
-import { MARS_IDEAS, marsAims, marsStep } from '../../src/game/company/mars/way.ts';
+import { MARS_IDEAS, marsAims, marsNeeds, marsStep } from '../../src/game/company/mars/way.ts';
 import {
   billOf,
   buildRocket,
   launchRocket,
   rocketJobs,
 } from '../../src/game/company/rocket/agency.ts';
+import { startResearch } from '../../src/game/company/research.ts';
 import { hangarOf } from '../../src/game/company/rocket/hangar.ts';
 import { flyMars } from '../../src/game/company/rocket/mars.ts';
 import { SAMPLES } from '../../src/game/company/rocket/samples.ts';
@@ -74,6 +75,7 @@ import type { Company } from '../../src/game/company/state.ts';
 import { speedOut, swingPast, wayToMars, marsOn } from '../../src/sim/mars/voyage.ts';
 import { createRandom } from '../../src/sim/rng.ts';
 import { marsWayText } from '../../src/text/mars-way.ts';
+import { marsView } from '../../src/ui/mars/view.ts';
 import { must, refusal } from './company-c-help.ts';
 
 const stored = (name: string): Company => {
@@ -86,6 +88,8 @@ const BEGUN = must(BEFORE, beginMars());
 const LANDS = stored('before-the-mars-landing');
 const DRIVES = stored('on-the-mars-drive');
 const LARGE = SAMPLES.find(({ key }) => key === 'large')?.plan as (typeof SAMPLES)[number]['plan'];
+const BIGGEST = SAMPLES.find(({ key }) => key === 'moon-rocket')
+  ?.plan as (typeof SAMPLES)[number]['plan'];
 const BIG: RoverDesign = {
   name: ' Biscuit ',
   size: 'large',
@@ -266,13 +270,73 @@ describe('the windows', () => {
     let now = must(knowing(BEGUN), buildRocket('Red Lark', LARGE, 'mars-orbiter', 'new'));
     now = until(now, windowOf(now).closes + 2);
     expect(hangarOf(now).rocket).toBeNull();
-    expect(now.mars?.kept?.name).toBe('Red Lark');
+    expect(now.mars?.kept?.map(({ name }) => name)).toEqual(['Red Lark']);
     expect(marsWants(now, 'mars-orbiter')).toBe(false);
     const { opens } = windowOf(now);
     expect(opens).toBeGreaterThan(now.day);
     now = until({ ...now, money: 200 }, opens + 1);
     expect(hangarOf(now).rocket).toMatchObject({ name: 'Red Lark', stage: 'ready' });
     expect(now.mars?.kept).toBeUndefined();
+  });
+
+  it('keep every rocket that was too late, and give them back one by one', () => {
+    let now = must(knowing(BEGUN), buildRocket('One', LARGE, 'mars-orbiter', 'new'));
+    const { rocket } = hangarOf(now);
+    if (!rocket || !now.mars) throw new Error('No rocket.');
+    const { closes } = windowOf(now);
+    // Another one is in the shed already, and the first one is finished on the last evening.
+    now = {
+      ...now,
+      day: closes - 1,
+      mars: { ...now.mars, kept: [{ ...rocket, name: 'Two', job: 'mars-lander' }] },
+      hangar: { ...hangarOf(now), rocket: { ...rocket, stage: 'pad', until: null } },
+      calendar: [{ id: 1, day: closes + 1, type: 'mars-closes', about: 0 }],
+    };
+    while (now.day < closes + 3) now = play(now, closes + 3);
+    expect(now.mars?.kept?.map(({ name }) => name)).toEqual(['Two', 'One']);
+    // Nothing comes out before the next window, whatever the calendar says.
+    now.calendar.push({ id: 2, day: now.day + 1, type: 'mars-fetch', about: 0 });
+    now = play(now, now.day + 3);
+    expect(hangarOf(now).rocket).toBeNull();
+    const { opens } = windowOf(now);
+    now = { ...now, day: opens - 1 };
+    while (now.day < opens + 1) now = play(now, opens + 1);
+    expect(hangarOf(now).rocket?.name).toBe('Two');
+    expect(now.mars?.kept?.map(({ name }) => name)).toEqual(['One']);
+    now = { ...now, hangar: { ...hangarOf(now), rocket: null } };
+    while (now.day < opens + 9) now = play(now, opens + 9);
+    expect(hangarOf(now).rocket?.name).toBe('One');
+    expect(now.mars?.kept).toBeUndefined();
+  });
+
+  it('say the same in the Mars room and in the workshop', () => {
+    const drawn = must(knowing(BEGUN), drawRover({ ...BIG, power: 'nuclear' }));
+    const { opens } = windowOf(drawn);
+    for (const left of [400, 330, 320, 310, 300, 250, 100]) {
+      const now = { ...drawn, day: opens - left };
+      const seen = marsView(now)?.jobs.find(({ kind }) => kind === 'rover')?.state;
+      const why = refusal(now, buildRocket('Lark', BIGGEST, 'mars-rover', 'new'));
+      expect(seen === 'early', String(left)).toBe(why === 'mars-too-early');
+    }
+  });
+
+  it('say which idea is missing for a scout, and when it is known', () => {
+    expect(marsNeeds(BEGUN)).toMatchObject({ idea: 'planet-flybys', readyOn: null });
+    const none = {
+      ...BEGUN,
+      teams: { ...BEGUN.teams, research: { ...BEGUN.teams.research, size: 0 } },
+    };
+    expect(marsNeeds(none)?.scientists).toBeGreaterThan(0);
+    const busy = must(BEGUN, startResearch('planet-flybys'));
+    const need = marsNeeds(busy);
+    expect(need?.readyOn).toBeGreaterThan(busy.day);
+    expect(marsView(busy)?.jobs.find(({ kind }) => kind === 'orbiter')).toMatchObject({
+      state: 'research',
+      lacks: 'planet-flybys',
+      readyOn: need?.readyOn,
+      scientists: 0,
+    });
+    expect(marsNeeds(knowing(BEGUN))).toBeNull();
   });
 
   it('are named by the guide in time, and can be skipped to', () => {
@@ -337,6 +401,42 @@ describe('a voyage', () => {
   it('brings one home whose crew was asked, and may lose one that left late and goes past high', () => {
     expect(lost(0, ['middle', 'sleep'])).toBeLessThan(6);
     expect(lost(40, ['high', 'sleep'])).toBeGreaterThan(20);
+  });
+
+  it('says what a sleep costs at most, and nobody is lost who can pay that', () => {
+    for (let seed = 1; seed <= 400; seed++)
+      for (const kind of ['orbiter', 'asteroid'] as const)
+        for (const late of [0, 20, 40]) {
+          const plan = planVoyage(createRandom(seed), kind, late, 'storm');
+          const said = kind === 'asteroid' ? [] : ['high'];
+          const before = flyVoyage(plan, said);
+          const sleep = before.next?.options.find(({ key }) => key === 'sleep');
+          if (!sleep) continue;
+          const after = flyVoyage(plan, [...said, 'sleep']);
+          expect(sleep.fuel).toBe(sleep.fuelHigh);
+          if (before.fuel < sleep.fuel) continue;
+          expect(after.lost).toBe(false);
+          expect(before.fuel - after.fuel).toBeLessThanOrEqual(sleep.fuel + 1e-9);
+          expect(before.fuel - after.fuel).toBeGreaterThanOrEqual((sleep.fuelLow ?? 1) - 1e-9);
+        }
+  });
+
+  it('is paid for staying awake in a storm, if it comes through it', () => {
+    let now = until(must(BEGUN, leaves('mars-orbiter')), best(BEGUN) + 1);
+    while (!callOf(now)) now = play(now, now.day + 5);
+    const { voyage, question } = callOf(now) ?? {};
+    if (!voyage || question?.ask !== 'storm') throw new Error('No storm.');
+    const awake = question.options.find(({ key }) => key === 'awake');
+    expect(awake?.pays).toBe(question.sign === 'strong' ? 3 : 1.5);
+    const paid = must(now, answerVoyage(voyage.id, 'awake'));
+    expect(paid.money - now.money).toBeCloseTo(awake?.pays ?? 0, 5);
+    expect(must(now, answerVoyage(voyage.id, 'sleep')).money).toBe(now.money);
+    // Somebody who is hurt already does not come through every one.
+    const gone = Array.from({ length: 3000 }, (_, i) =>
+      flyVoyage(planVoyage(createRandom(i + 1), 'orbiter', 0, 'storm'), ['low', 'awake']),
+    ).find((end) => end.lost);
+    expect(gone?.lost).toBe(true);
+    expect(gone?.earns).toBe(0);
   });
 
   it('that was lost can be flown again, and is cheaper then', () => {
@@ -536,6 +636,49 @@ describe('a save', () => {
     expect(odd?.mars?.voyages).toHaveLength(mars.voyages.length);
     expect(odd?.mars).toMatchObject({ driver: null, told: null, drive: null });
     expect(odd?.mars?.letter).toBeUndefined();
+  });
+
+  it('with one rocket in the shed, from before there could be more, keeps it', () => {
+    const now = must(knowing(BEGUN), buildRocket('Old', LARGE, 'mars-orbiter', 'new'));
+    const { rocket } = hangarOf(now);
+    const kept = (value: unknown) => through({ ...BEGUN, mars: { ...BEGUN.mars, kept: value } });
+    expect(kept(rocket)?.mars?.kept).toEqual([rocket]);
+    expect(kept([rocket, 4, { ...rocket, risks: 3 }])?.mars?.kept).toEqual([rocket]);
+    for (const odd of [
+      { plan: {} },
+      { ...rocket, faults: null },
+      { ...rocket, plan: { nose: 'x' } },
+    ])
+      expect(kept(odd)?.mars?.kept).toBeUndefined();
+  });
+
+  it('with news that nobody can read leaves them out', () => {
+    const { mars } = settled(LANDS, false);
+    const told = mars?.told;
+    expect(told?.kind).toBe('landing');
+    expect(through({ ...LANDS, mars })?.mars?.told).toEqual(told);
+    for (const end of [{}, null, { outcome: 'success' }, { outcome: 'success', story: 'soft' }])
+      expect(
+        through({ ...LANDS, mars: { ...mars, told: { ...told, end } } })?.mars?.told,
+      ).toBeNull();
+  });
+
+  it('with a broken drawing gives the rover on Mars a plain one with its own name', () => {
+    const { mars } = DRIVES;
+    const name = roverOf(DRIVES)?.name ?? '';
+    for (const rover of [
+      undefined,
+      3,
+      { ...mars?.rover, wheels: 'square' },
+      { ...mars?.rover, power: 'steam' },
+    ]) {
+      const now = through({ ...DRIVES, mars: { ...mars, rover, drive: null } });
+      expect(now?.mars?.rover).toMatchObject({ name, size: 'large', wheels: 'soft', power: 'sun' });
+      if (now) expect(driveNow(must(now, startDrive()))).not.toBeNull();
+    }
+    // Nothing is there that needs one.
+    const none = through({ ...BEGUN, mars: { ...BEGUN.mars, rover: { name: 'x' } } });
+    expect(none?.mars?.rover).toBeUndefined();
   });
 
   it('with a landing that nobody can read lets the craft arrive once more', () => {

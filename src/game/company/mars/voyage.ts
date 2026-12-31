@@ -1,5 +1,5 @@
 import type { Dice } from '../rocket/faults.ts';
-import { MARS_WINDOWS, type MarsKind } from '../../../data/company/mars.ts';
+import { MARS_WINDOWS, type MarsKind, STORM_PAYS } from '../../../data/company/mars.ts';
 import {
   ASTEROID_DAYS,
   type Point,
@@ -44,8 +44,13 @@ export interface VoyagePlan {
 
 export interface VoyageOption {
   readonly key: string;
-  /** Share of the tank that it costs for sure, 0 to 1. */
+  /** Share of the tank that it costs, 0 to 1. Where nobody knows it exactly, the worst case. */
   readonly fuel: number;
+  /** The least and the most of it. Missing if there is only one number. */
+  readonly fuelLow?: number;
+  readonly fuelHigh?: number;
+  /** M that the clients pay if the craft comes through it. */
+  readonly pays?: number;
   /** Radiation that the electronics would take, 0 to 1, for the storm. */
   readonly dose?: readonly [low: number, high: number];
   /** km above the Earth, and km/s that the swing gives for free. */
@@ -73,6 +78,8 @@ export interface VoyageState {
   /** Radiation so far, 0 to 1. */
   readonly dose: number;
   readonly lost: boolean;
+  /** M for what it has measured on the way so far. */
+  readonly earns: number;
   readonly next: VoyageQuestion | null;
 }
 
@@ -97,6 +104,8 @@ const DOSE = { awake: 0.6, sleep: 0.08 } as const;
 const LOOKS = { weak: [0.1, 0.45], strong: [0.5, 0.95] } as const;
 /** km/s that it costs to find the way again after a sleep, without and with the strongest storm. */
 const ASLEEP = [0.13, 0.16] as const;
+/** Share of the tank to get back onto the line after a sleep in a storm of that strength. */
+const asleepCosts = (strength: number): number => (ASLEEP[0] + ASLEEP[1] * strength) / TANK;
 /** Below this nobody hears from it again. */
 const GONE = 0.05;
 
@@ -177,8 +186,15 @@ function questionOf(plan: VoyagePlan, ask: VoyageAsk): VoyageQuestion {
       return {
         ask,
         options: [
-          { key: 'sleep', fuel: ASLEEP[0] / TANK, dose: [low * part, high * part] },
-          { key: 'awake', fuel: 0, dose: [low, high] },
+          {
+            key: 'sleep',
+            fuel: asleepCosts(LOOKS.strong[1]),
+            // The sign may be wrong, so it says nothing about the way back to the line.
+            fuelLow: asleepCosts(LOOKS.weak[0]),
+            fuelHigh: asleepCosts(LOOKS.strong[1]),
+            dose: [low * part, high * part],
+          },
+          { key: 'awake', fuel: 0, dose: [low, high], pays: STORM_PAYS[looks] },
         ],
         crew: looks === 'strong' ? 'sleep' : 'awake',
         sign: looks,
@@ -202,16 +218,19 @@ function questionOf(plan: VoyagePlan, ask: VoyageAsk): VoyageQuestion {
 
 /** How the craft is after the answers so far, and what it asks next. */
 export function flyVoyage(plan: VoyagePlan, choices: readonly string[]): VoyageState {
-  let [fuel, health, dose] = [1, 1, 0];
+  let [fuel, health, dose, earns] = [1, 1, 0, 0];
   const asks: VoyageAsk[] = plan.kind === 'asteroid' ? [plan.trouble] : ['swing', plan.trouble];
-  const lost = () => fuel < 0.001 || health < GONE;
+  // The last drop still counts: whoever can pay what was said gets there.
+  const lost = () => fuel < -1e-9 || health < GONE;
   for (const [i, ask] of asks.entries()) {
     const question = questionOf(plan, ask);
     const given = choices[i];
-    if (given === undefined) return { fuel, health, dose, lost: false, next: question };
+    if (given === undefined) return { fuel, health, dose, earns, lost: false, next: question };
     // A word that nobody has offered counts as what the crew would do.
     const said = question.options.find(({ key }) => key === given)?.key ?? question.crew;
-    fuel -= question.options.find(({ key }) => key === said)?.fuel ?? 0;
+    const option = question.options.find(({ key }) => key === said);
+    // Only a sleep costs less than was said. What it is follows from the storm.
+    if (ask !== 'storm') fuel -= option?.fuel ?? 0;
     if (ask === 'swing') {
       const height = passedAt(plan, said);
       fuel -=
@@ -221,16 +240,18 @@ export function flyVoyage(plan: VoyagePlan, choices: readonly string[]): VoyageS
       const { strength } = plan.storm;
       health -= strength * DOSE[said as 'awake' | 'sleep'];
       dose = strength * (said === 'awake' ? 1 : DOSE.sleep / DOSE.awake);
-      if (said === 'sleep') fuel -= (ASLEEP[1] * strength) / TANK;
+      if (said === 'sleep') fuel -= asleepCosts(strength);
     } else if (said === 'now') {
       // What was measured badly, and what has leaked since, has to be mended at the end.
       const { km, seen, drifts } = plan.miss;
       const left = 1 - seen + (drifts ? 0.7 : 0);
       fuel -= mends(km * left, LATE_FIX[isShort(plan.kind)]) / TANK;
     }
-    if (lost()) return { fuel: 0, health: Math.max(0, health), dose, lost: true, next: null };
+    if (lost())
+      return { fuel: 0, health: Math.max(0, health), dose, earns, lost: true, next: null };
+    earns += option?.pays ?? 0;
   }
-  return { fuel, health, dose, lost: false, next: null };
+  return { fuel: Math.max(0, fuel), health, dose, earns, lost: false, next: null };
 }
 
 /** Days since the first best day: the map counts from there. */

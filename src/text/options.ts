@@ -16,6 +16,12 @@ export const optionsText = {
     build: 'Put up a building',
     land: 'Buy more land',
   } as Readonly<Partial<Record<Step['kind'], string>>>,
+  /** The golden one in chapter 4, until something can fly to Mars. */
+  mars: {
+    name: 'Mars needs one idea from the lab',
+    hire: 'Mars needs more scientists',
+    would: 'I’d look at Mars first. The planets do not wait for anybody.',
+  },
   /** What Toni would do, and why. */
   would: {
     sign: 'I’d look for a job first. Clients pay a part right away.',

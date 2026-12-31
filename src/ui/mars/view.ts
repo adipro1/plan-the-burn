@@ -5,12 +5,10 @@ import {
   type MarsKind,
   SCOUTS,
 } from '../../data/company/mars.ts';
-import { ROCKET_JOBS } from '../../data/company/rockets.ts';
 import {
   callOf,
   driversOf,
   canDrawRover,
-  buildClosed,
   jobOfRover,
   landingOf,
   marsOf,
@@ -21,7 +19,7 @@ import {
   yardOf,
 } from '../../game/company/mars/agency.ts';
 import { driveOn, type DriveState } from '../../game/company/mars/drive.ts';
-import { type MarsWhy, marsStep } from '../../game/company/mars/way.ts';
+import { type MarsWhy, marsStep, needOf } from '../../game/company/mars/way.ts';
 import type { Drive, Mars, Voyage } from '../../game/company/mars/state.ts';
 import {
   asteroidAt,
@@ -29,7 +27,7 @@ import {
   homeAfter,
   type VoyageQuestion,
 } from '../../game/company/mars/voyage.ts';
-import { rocketJobBoard, taskOf } from '../../game/company/rocket/agency.ts';
+import { rocketJobBoard, taskOf, tooEarly } from '../../game/company/rocket/agency.ts';
 import { hangarOf } from '../../game/company/rocket/hangar.ts';
 import type { Company } from '../../game/company/state.ts';
 import { earthOn, marsOn, wayToMars } from '../../sim/mars/voyage.ts';
@@ -43,6 +41,12 @@ export interface MarsJobView {
   readonly state: JobState;
   /** Millions from the clients. */
   readonly pay: number;
+  /** For `research`: the key of the idea that is missing, for `technologyText`. */
+  readonly lacks?: string;
+  /** The day on which it is known, or null if nobody works on it. */
+  readonly readyOn?: number | null;
+  /** Scientists that are missing before anybody can begin with it. */
+  readonly scientists?: number;
 }
 
 /** Everything that the Mars room shows, worked out from the saved game. */
@@ -74,16 +78,21 @@ function jobOf(company: Company, mars: Mars, kind: MarsKind): MarsJobView | null
     if (flying) return 'way';
     if (there) return 'there';
     if (rocket?.job === job) return 'rocket';
-    if (mars.kept?.job === job) return 'shed';
+    if (mars.kept?.some((one) => one.job === job)) return 'shed';
     if (!marsWants(company, job)) return null;
     if (board?.state === 'locked') return 'research';
     if (!board) return 'closed';
     if (rocket) return 'hall';
-    return buildClosed(company, job, company.day + (ROCKET_JOBS[job]?.gear?.days ?? 0))
-      ? 'early'
-      : 'open';
+    return tooEarly(company, job) ? 'early' : 'open';
   })();
-  return state && { kind, state, pay };
+  if (!state) return null;
+  const need = state === 'research' ? needOf(company, job) : null;
+  return {
+    kind,
+    state,
+    pay,
+    ...(need && { lacks: need.idea, readyOn: need.readyOn, scientists: need.scientists }),
+  };
 }
 
 export function marsView(company: Company): MarsView | null {

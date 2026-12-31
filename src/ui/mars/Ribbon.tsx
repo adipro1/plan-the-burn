@@ -1,11 +1,14 @@
+import { useEffect, useRef, useState } from 'react';
 import { marsRoomText } from '../../text/mars-room.ts';
 import { MARS_WINDOWS } from '../../data/company/mars.ts';
 import type { MarsView } from './view.ts';
 
 const text = marsRoomText.ribbon;
-const [WIDE, HIGH, LINE] = [1000, 64, 40];
+const [HIGH, LINE] = [64, 40];
+/** Pixels that the name of a month needs. */
+const NAME = 32;
 /** Days that can be seen, from a little before today. */
-const [BEHIND, AHEAD] = [40, 860];
+const [BEHIND, AHEAD] = [30, 470];
 
 /** How good a day is for leaving, 0 to 1: a hill whose top is the best day. */
 const hill = (day: number, best: number): number => {
@@ -16,8 +19,8 @@ const hill = (day: number, best: number): number => {
 /** The first of a month, with its name, or the year in January. Day 0 is the first of March 2027. */
 const START = Date.UTC(2027, 2, 1);
 const DAY = 86_400_000;
-const month = new Intl.DateTimeFormat('en', { month: 'short', timeZone: 'UTC' });
-function months(from: number, to: number) {
+const nameOf = new Intl.DateTimeFormat('en', { month: 'short', timeZone: 'UTC' });
+function months(from: number, to: number, every: number) {
   const list: { day: number; name: string; year: boolean }[] = [];
   const first = new Date(START + from * DAY);
   for (let i = 1; i < 40; i++) {
@@ -30,8 +33,8 @@ function months(from: number, to: number) {
       day,
       name: year
         ? String(one.getUTCFullYear())
-        : one.getUTCMonth() % 3 === 0
-          ? month.format(at)
+        : one.getUTCMonth() % every === 0
+          ? nameOf.format(at)
           : '',
       year,
     });
@@ -47,9 +50,21 @@ export function Ribbon({ view }: { readonly view: MarsView }) {
     mars,
     yard,
   } = view;
+  // Drawn pixel by pixel, so the names are as large on a narrow screen as on a wide one.
+  const picture = useRef<SVGSVGElement>(null);
+  const [wide, setWide] = useState(500);
+  useEffect(() => {
+    const one = picture.current;
+    if (!one) return undefined;
+    const watch = new ResizeObserver(() => setWide(Math.max(1, one.clientWidth)));
+    watch.observe(one);
+    return () => watch.disconnect();
+  }, []);
   const [from, to] = [day - BEHIND, day + AHEAD];
-  const x = (at: number) => ((at - from) / (to - from)) * WIDE;
-  const hills = [best, next].filter((one) => x(one) < WIDE + 60 && one + MARS_WINDOWS.late > from);
+  const month = (wide * 30.4) / (to - from);
+  const every = month >= NAME ? 1 : month * 2 >= NAME ? 2 : 3;
+  const x = (at: number) => ((at - from) / (to - from)) * wide;
+  const hills = [best, next].filter((one) => x(one) < wide + 60 && one + MARS_WINDOWS.late > from);
   const now = x(day);
   const flags = [
     ...mars.voyages
@@ -65,7 +80,7 @@ export function Ribbon({ view }: { readonly view: MarsView }) {
   return (
     <figure className="mars-ribbon land-panel" aria-label={text.label}>
       <figcaption>{says}</figcaption>
-      <svg viewBox={`0 0 ${String(WIDE)} ${String(HIGH)}`} aria-hidden="true">
+      <svg ref={picture} viewBox={`0 0 ${String(wide)} ${String(HIGH)}`} aria-hidden="true">
         {hills.map((peak) => {
           const [a, b] = [peak - MARS_WINDOWS.early, peak + MARS_WINDOWS.late];
           const top = Array.from({ length: 41 }, (_, i) => {
@@ -90,8 +105,8 @@ export function Ribbon({ view }: { readonly view: MarsView }) {
             </g>
           );
         })}
-        <path d={`M0 ${LINE}H${WIDE}`} stroke="#4a6488" strokeWidth="2" />
-        {months(from, to).map(({ day: at, name, year }) => (
+        <path d={`M0 ${LINE}H${wide}`} stroke="#4a6488" strokeWidth="2" />
+        {months(from, to, every).map(({ day: at, name, year }) => (
           <g key={at}>
             <path
               d={`M${x(at).toFixed(1)} ${LINE}v${year ? 9 : name ? 6 : 4}`}
@@ -105,11 +120,21 @@ export function Ribbon({ view }: { readonly view: MarsView }) {
             )}
           </g>
         ))}
-        {flags.map(({ at, name }) => (
+        {flags.map(({ at, name }, i) => (
           <g key={name}>
             <title>{name}</title>
             <path d={`M${x(at).toFixed(1)} ${LINE}V14`} stroke="#f4f7fb" strokeWidth="2" />
             <path d={`M${x(at).toFixed(1)} 13l17 5.500-17 5.500z`} fill="#e0713f" />
+            {i === 0 && (
+              <text
+                x={x(at) + (x(at) > wide * 0.55 ? -8 : 22)}
+                y="17"
+                textAnchor={x(at) > wide * 0.55 ? 'end' : 'start'}
+                className="mars-flag"
+              >
+                {text.flag(name, at - day)}
+              </text>
+            )}
           </g>
         ))}
         <path d={`M0 ${LINE}H${now.toFixed(1)}`} stroke="#f4f7fb" strokeWidth="3.500" />

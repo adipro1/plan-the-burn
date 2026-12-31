@@ -2,12 +2,13 @@ import { useEffect, useState } from 'react';
 import type { Voyage } from '../../../game/company/mars/state.ts';
 import type { MarsChoice } from '../../../game/company/rocket/mars.ts';
 import { MarsScene } from '../../../render/mars/MarsScene.ts';
-import { prepareMarsPhotos } from '../../../render/mars/sitePhoto.ts';
 import { useCompany } from '../../agency/parts.tsx';
 import { loadGroup } from '../../audio/engine.ts';
 import { MarsLanding } from '../../flight/MarsLanding.tsx';
 import { speaker } from '../../flight/film.ts';
+import { landUnseen } from './crew.ts';
 import { Opening } from './Frame.tsx';
+import { photosTaken } from './photos.ts';
 import type { FilmStage } from './stage.ts';
 import { useFilm } from './useFilm.ts';
 
@@ -28,12 +29,16 @@ export default function LandingFilm({
   const [landing] = useState(voyage.landing?.by === 'crane' ? voyage.landing : null);
   useEffect(() => {
     for (const group of ['desk', 'mars', 'launch'] as const) void loadGroup(group);
-    prepareMarsPhotos().catch(console.error);
   }, []);
   const scene = useFilm(
     stage,
-    (gl, noise, livery) => MarsScene.make(gl, noise, livery),
-    onDone,
+    async (gl, noise, livery) => {
+      const taken = landing?.choices.length === 0 ? photosTaken() : null;
+      const made = await MarsScene.make(gl, noise, livery);
+      await taken;
+      return made;
+    },
+    () => landUnseen(voyage, onAnswer, onDone),
     (made) => landing && made.start(landing.plan, landing.choices),
   );
   if (!scene || !landing) return <Opening />;

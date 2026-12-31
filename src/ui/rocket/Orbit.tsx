@@ -31,6 +31,7 @@ export function Orbit({
   dream,
   waits,
   strangers,
+  mars,
 }: {
   plan: RocketPlan;
   task: RocketTask;
@@ -41,6 +42,8 @@ export function Orbit({
   waits: boolean;
   /** Somebody would pay for what is still free. */
   strangers: boolean;
+  /** From this orbit it goes on to Mars. */
+  mars: boolean;
 }) {
   const { flight, lean, carries } = look;
   const { payload, goal } = task;
@@ -110,9 +113,9 @@ export function Orbit({
           ))}
         </svg>
         {picture ? (
-          <Way picture={picture} good={wanted?.flight.delivered ?? false} />
+          <Way picture={picture} good={wanted?.flight.delivered ?? false} mars={mars} />
         ) : (
-          <Way picture={EMPTY} good={false} />
+          <Way picture={EMPTY} good={false} mars={mars} />
         )}
         <div className="rk-speed" data-state={good ? 'good' : 'bad'} hidden={waits}>
           <span>{words.speed}</span>
@@ -141,7 +144,15 @@ const EMPTY: ReturnType<typeof orbitLine> = {
   end: [0, -66],
 };
 
-function Way({ picture, good }: { picture: ReturnType<typeof orbitLine>; good: boolean }) {
+function Way({
+  picture,
+  good,
+  mars,
+}: {
+  picture: ReturnType<typeof orbitLine>;
+  good: boolean;
+  mars: boolean;
+}) {
   const { earth, climb, round, wanted, steps, end } = picture;
   const calm = useMemo(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches, []);
   return (
@@ -152,6 +163,12 @@ function Way({ picture, good }: { picture: ReturnType<typeof orbitLine>; good: b
         <SmallEarth />
       </g>
       <path d={wanted} className="rk-wanted" />
+      {mars && (
+        <g className="rk-mars" data-good={good || undefined}>
+          <path d="M-88-6C-88-48-80-76-62-93" />
+          <circle cx="-57" cy="-97" r="5" />
+        </g>
+      )}
       {round && (
         <path
           key={`round ${round}`}

@@ -1,6 +1,7 @@
 import { type ReactNode, type RefObject, useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { Reel } from '../../../render/mars/voyage/Reel.ts';
 import { filmText as text } from '../../../text/mars-films.ts';
+import { useEscape } from '../../flight/useEscape.ts';
 import { SideButton } from '../../MainButton.tsx';
 import '../../flight/meet.css';
 import '../../flight/moon.css';
@@ -83,6 +84,7 @@ export function Figure({
 
 /** One line at the lower edge, and the way out of the film. */
 export function Words({ caption, onSkip }: { caption: ReactNode; onSkip: () => void }) {
+  useEscape(onSkip);
   return (
     <>
       {caption !== '' && caption !== null && (
