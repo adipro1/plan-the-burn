@@ -27,6 +27,10 @@ They work only with `npm run dev`, by adding the name to the link, and are not p
 | `moonwalk-lab.html`    | People on the Moon              |
 | `orbital-lab.html`     | The own station                 |
 
+## The pictures on the front page
+
+They lie in `docs/pictures` and come from the running game: the screens from the saved games in `tests/saves`, the Moon, Mars and the station from the test pages (`window.lab.go`), and the launch from `film/shorts/stage.html`. The moving one is filmed at 2560 × 1440, 30 pictures a second, and packed as an AVIF of 1600 × 900, which stays much sharper than WebP or GIF.
+
 ## The test link
 
 `.github/workflows/test-link.yml` builds the game after a push to one of the branches named there, and publishes it if lint, types, unit tests and build pass. The last push wins.
