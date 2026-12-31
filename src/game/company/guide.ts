@@ -20,6 +20,8 @@ import { padHolds, canFillSeats } from './rocket/agency.ts';
 import { chapterOf, hangarOf, savesForPad } from './rocket/hangar.ts';
 import { TECHNOLOGIES } from '../../data/company/technologies.ts';
 import { isMourning } from './astronauts/crew.ts';
+import { launchClosed } from './mars/agency.ts';
+import { buildDay, type MarsStep, marsStep } from './mars/way.ts';
 import { type MoonStep, hasStation, moonStep } from './moonway.ts';
 import {
   couldFly,
@@ -50,7 +52,9 @@ export type Step =
         | 'rocket'
         | 'own-rocket'
         | 'firing'
-        | 'rolling';
+        | 'rolling'
+        // The rocket for Mars is finished before the planets are ready.
+        | 'window';
     }
   /** The headland waits for the launch pad, and there is enough money for it. */
   | { readonly kind: 'pad' }
@@ -67,6 +71,8 @@ export type Step =
   | WorksStep
   /** The people who will fly, and the place where a first stage can stand. */
   | MoonStep
+  /** The rover, its yard, its drive, and the letters about it. */
+  | MarsStep
   /** There is no room for the building, but a neighbour would sell now. */
   | { readonly kind: 'land'; readonly building: BuildingKind }
   /** A larger building would help now. It can wait, so time goes on. */
@@ -96,7 +102,7 @@ export function savingsForPad(
 export function finishedRocket(company: Company): Step | null {
   const { rocket } = hangarOf(company);
   const level = levelOf(company, 'pad');
-  if (!rocket || level === 0) return null;
+  if (!rocket || level === 0 || launchClosed(company, rocket.job)) return null;
   // It waits for the satellite that it was built for.
   const waits = company.crafts.some(({ id, stage }) => id === rocket.craft && stage !== 'ready');
   if (rocket.stage === 'ready' && (waits || !padHolds(company))) return null;
@@ -173,6 +179,7 @@ export function rocketStep(company: Company): Step | null {
   if (savings && savings.have >= savings.needed) return { kind: 'pad' };
   return (
     finishedRocket(company) ??
+    marsStep(company, KEEP) ??
     worksStep(company) ??
     moonStep(company, KEEP) ??
     flightStep(company) ??
@@ -238,6 +245,7 @@ export type Area =
   | 'rocket'
   | 'astronauts'
   | 'station'
+  | 'mars'
   | 'build'
   | 'people'
   | 'research'
@@ -257,6 +265,8 @@ export function areasOf(company: Company): Area[] {
   if (chapterOf(company) > 1 && !savesForPad(company)) areas.splice(2, 0, 'rocket');
   if (company.astronauts) areas.splice(areas.indexOf('rocket') + 1, 0, 'astronauts');
   if (hasStation(company)) areas.splice(areas.indexOf('astronauts') + 1, 0, 'station');
+  if (chapterOf(company) > 3 && areas.includes('rocket'))
+    areas.splice(areas.indexOf('build'), 0, 'mars');
   // First the second job, then the things that nobody needs.
   if (flights > 1) areas.push('extras', 'wall');
   return areas;
@@ -350,7 +360,10 @@ const mayRest = (company: Company): boolean =>
   company.money >= ENOUGH &&
   (runningProjects(company).length > 0 ||
     hangarOf(company).rocket?.until != null ||
-    company.buildings.some(({ works }) => works));
+    company.buildings.some(({ works }) => works) ||
+    // Everybody looks at the sky.
+    (company.mars?.voyages.length ?? 0) > 0 ||
+    buildDay(company) !== null);
 
 const jobsAtWork = (company: Company) =>
   company.contracts.filter(({ stage }) => stage === 'signed').length;
@@ -389,7 +402,8 @@ function duty(company: Company): Step {
   const unfinished = levelOf(company, 'hall') === 0;
   const own = unfinished
     ? null
-    : ((poor ? null : worksStep(company)) ??
+    : (marsStep(company, KEEP) ??
+      (poor ? null : worksStep(company)) ??
       moonStep(company, KEEP) ??
       flightStep(company) ??
       (poor || chapterOf(company) < 2 ? null : labStep(company)));
@@ -416,6 +430,7 @@ function duty(company: Company): Step {
     return { kind: 'sign' };
   if (made?.stage === 'building') return { kind: 'wait', why: 'own-rocket' };
   if (made?.stage === 'firing') return { kind: 'wait', why: 'firing' };
+  if (made && launchClosed(company, made.job)) return { kind: 'wait', why: 'window' };
   if (craftAt(company, 'parts')) return { kind: 'wait', why: 'parts' };
   if (craftAt(company, 'assembly')) return { kind: 'wait', why: 'assembly' };
   if (craftAt(company, 'testing')) return { kind: 'wait', why: 'test' };

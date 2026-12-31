@@ -5,6 +5,8 @@ import type { World } from './World.ts';
 import { jib } from './Works.ts';
 import { coastKit } from './own/comeback/Places.ts';
 import { TrainingCentre } from './training/TrainingCentre.ts';
+import type { Yard } from './yard/Yard.ts';
+import { type YardView, yardNeeds } from './yard/place.ts';
 
 /** What chapter 3 adds to the land. */
 export interface LaterView {
@@ -17,6 +19,8 @@ export interface LaterView {
   readonly field: 'site' | 'done' | null;
   /** How many stones stand on the headland. */
   readonly stones: number;
+  /** Chapter 4: the yard of red sand behind the hermit's hedge. */
+  readonly yard: YardView | null;
 }
 
 /** The first stone, alone on the grass by the sea, and the way to the next one, m. */
@@ -26,7 +30,7 @@ const REACH = 24;
 
 /** Whether a plant stands in the way of any of it. */
 export const roomFor =
-  ({ centre, field, stones }: LaterView) =>
+  ({ centre, field, stones, yard }: LaterView) =>
   (x: number, z: number, wide: number): boolean =>
     (centre !== null &&
       Math.abs(x - TRAINING[0]) < 32 + wide &&
@@ -35,7 +39,8 @@ export const roomFor =
     // The drive to the road.
     (centre !== null && x > 106 - wide && x < 122 && Math.abs(z - DRIVE) < 3.4 + wide) ||
     (field !== null && Math.hypot(x - COAST[0], z - COAST[1]) < REACH + wide) ||
-    (stones > 0 && Math.abs(x - STONES[0]) < 7 + wide && Math.abs(z - STONES[1]) < 4 + wide);
+    (stones > 0 && Math.abs(x - STONES[0]) < 7 + wide && Math.abs(z - STONES[1]) < 4 + wide) ||
+    (yard !== null && yardNeeds(x, z, wide));
 
 /** Where the drive of the centre leaves the road to the pad, m to the south. */
 const DRIVE = -74;
@@ -50,8 +55,13 @@ export class Later {
   readonly #stones = new Group();
   readonly #jib = jib().mesh('field crane');
   #shown = '';
+  readonly #heightAt: World['heightAt'];
+  #yard: Yard | null = null;
+  #yardLoads = false;
+  #yardView: YardView | null = null;
 
   constructor({ heightAt }: Pick<World, 'heightAt'>) {
+    this.#heightAt = heightAt;
     this.group.name = 'chapter 3';
     const [x, z] = TRAINING;
     // The ground falls a little, so it stands on a bed of gravel as high as its highest corner.
@@ -78,6 +88,7 @@ export class Later {
     const { centre, spinning, flying, field, stones } = view;
     this.#centre.spinning = spinning;
     this.#centre.flying = flying;
+    this.#showYard(view.yard);
     const wanted = JSON.stringify([centre, field, stones]);
     if (wanted === this.#shown) return;
     this.#shown = wanted;
@@ -94,7 +105,44 @@ export class Later {
     if (stones > 0) this.#stones.add(standing(stoneKit(stones).shape(), 'stones'));
   }
 
+  /** Only chapter 4 needs it, so it is fetched when there is something to see of it. */
+  #showYard(view: YardView | null): void {
+    this.#yardView = view;
+    const yard = this.#yard;
+    if (yard) {
+      if (yard.group.visible !== (view !== null)) this.changed = true;
+      yard.group.visible = view !== null;
+      if (view) yard.show(view);
+    } else if (view && !this.#yardLoads) {
+      this.#yardLoads = true;
+      import('./yard/Yard.ts')
+        .then(async (made) => {
+          const one = new made.Yard({ heightAt: this.#heightAt });
+          one.show(this.#yardView ?? view);
+          await this.prepare(one.group);
+          this.#yard = one;
+          this.group.add(one.group);
+          this.#showYard(this.#yardView);
+          this.changed = true;
+        })
+        .catch((error: unknown) => {
+          console.error(error);
+          this.#yardLoads = false;
+        });
+    }
+  }
+  /** Gets the graphics chip ready for something new before it is seen. The stage knows how. */
+  prepare: (thing: Group) => Promise<unknown> = () => Promise.resolve();
+
   move(seconds: number, time: number): void {
+    const yard = this.#yard;
+    if (yard?.group.visible) {
+      yard.move(seconds);
+      if (yard.changed) {
+        yard.changed = false;
+        this.changed = true;
+      }
+    }
     if (this.#place.visible) {
       this.#centre.move(seconds);
       if (this.#centre.changed) {

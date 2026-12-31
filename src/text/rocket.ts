@@ -1,3 +1,5 @@
+import { marsWayText } from './mars-way.ts';
+
 /** Everything that the rocket workshop says: parts, what is wrong with a rocket, and what helps. */
 
 const metres = (value: number) => `${String(value)} m`;
@@ -241,6 +243,12 @@ export const rocketText = {
     'far-watcher': { name: 'The far watcher', about: () => 'A very long way up' },
     station: { name: 'Your own station', about: () => 'The heaviest load of all' },
     docking: { name: 'The last ten metres', about: () => 'A small craft for the station' },
+    ...Object.fromEntries(
+      Object.entries(marsWayText.about).map(([key, about]) => [
+        key,
+        { name: marsWayText.jobs[key]?.name ?? key, about: () => about },
+      ]),
+    ),
   } as Readonly<Record<string, { name: string; about: (km: string) => string }>>,
   /** What stands under the nose, and where it goes. */
   cargo: {
@@ -266,6 +274,7 @@ export const rocketText = {
     'module-cupola': 'Window dome',
     'module-dock': 'Second port',
     'station-supplies': 'Food and air',
+    ...marsWayText.cargo,
   } as Readonly<Record<string, string>>,
   where: {
     low: '200 km up',

@@ -11,11 +11,11 @@ import {
 } from '../../game/company/rocket/mars.ts';
 import type { MarsScene } from '../../render/mars/MarsScene.ts';
 import type { MarsBeat } from '../../render/mars/schedule.ts';
-import { MARS_PHOTO, marsPhoto } from '../../render/mars/sitePhoto.ts';
 import { marsCall, marsCaption, marsCosts, marsText as text } from '../../text/mars.ts';
 import { SideButton } from '../MainButton.tsx';
 import { shot } from '../audio/engine.ts';
 import { createMarsSound } from '../audio/mars.ts';
+import { SitePhoto } from '../mars/films/SitePhoto.tsx';
 import { Ask, type Speaker } from './Ask.tsx';
 
 /** Time to decide, s. The place is chosen in the quiet before the arrival. */
@@ -112,7 +112,7 @@ export function MarsLanding({
               key: option.key,
               name,
               price,
-              above: call.ask === 'site' && <Photo site={option.key as MarsSite} />,
+              above: call.ask === 'site' && <SitePhoto site={option.key as MarsSite} />,
               below: <Costs option={option} />,
             };
           })}
@@ -215,18 +215,4 @@ function Costs({ option }: { option: MarsOption }) {
       ))}
     </span>
   );
-}
-
-function Photo({ site }: { site: MarsSite }) {
-  const canvas = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    let wanted = true;
-    marsPhoto(site)
-      .then((photo) => wanted && canvas.current?.getContext('2d')?.putImageData(photo, 0, 0))
-      .catch(console.error);
-    return () => {
-      wanted = false;
-    };
-  }, [site]);
-  return <canvas ref={canvas} className="moon-site" {...MARS_PHOTO} />;
 }

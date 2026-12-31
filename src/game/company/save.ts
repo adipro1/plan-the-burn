@@ -5,6 +5,7 @@ import { MOMENTS } from '../../data/company/moments.ts';
 import { PARTS } from '../../data/company/parts.ts';
 import { mendAstronauts } from './astronauts/save.ts';
 import { handlers } from './company.ts';
+import { mendMars } from './mars/save.ts';
 import { mendOrbital } from './orbital/save.ts';
 import { homeChoices } from './rocket/home.ts';
 import { comebackChoices } from './rocket/comeback.ts';
@@ -44,6 +45,7 @@ export function readSave(text: string | null): Save | null {
     if (!isCompany(company) || !isNumber(seen)) return null;
     // The crew's opinions are not worth losing a game for: whatever is odd is left out.
     if (company.crew !== undefined && !isCrew(company.crew)) delete company.crew;
+    mendMars(company);
     if (company.aunt !== undefined && !(isNumber(company.aunt) && company.aunt >= 0))
       delete company.aunt;
     if (company.tips !== undefined && !isWords(company.tips)) delete company.tips;

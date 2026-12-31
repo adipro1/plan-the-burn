@@ -1,0 +1,83 @@
+/* The first pages of chapter 4: an evening outside, and then a calendar on Toni's table. */
+.chapter.mars-opening {
+  background: #0b1533;
+}
+.mars-opening .guide h1 {
+  text-wrap: balance;
+}
+/* The evening sinks away and leaves the table behind it. */
+.mars-evening {
+  transition:
+    transform 0.8s cubic-bezier(0.5, 0, 0.2, 1),
+    visibility 0s 0.8s;
+}
+.mars-opening:not([data-page='0']) .mars-evening {
+  transform: translateY(980px);
+  visibility: hidden;
+}
+/* All stars twinkle but one, and that one is no star. */
+.mars-stars {
+  animation: mars-twinkles 5s var(--late) ease-in-out infinite;
+}
+@keyframes mars-twinkles {
+  50% {
+    opacity: 0.35;
+  }
+}
+.mars-calendar {
+  transform: translate(556px, 44px) rotate(-2deg);
+  animation: mars-calendar 0.6s cubic-bezier(0.2, 0.8, 0.25, 1) backwards;
+}
+@keyframes mars-calendar {
+  from {
+    transform: translate(600px, -700px) rotate(8deg);
+  }
+}
+.mars-ring {
+  fill: none;
+  stroke: #d8432f;
+  stroke-width: 8;
+  stroke-linecap: round;
+  stroke-dasharray: 1 1;
+  animation: mars-ring 0.55s 0.75s ease-in-out backwards;
+}
+@keyframes mars-ring {
+  from {
+    stroke-dasharray: 0 1;
+  }
+}
+.mars-note {
+  animation: mars-note 0.3s 1.4s var(--bounce) backwards;
+}
+@keyframes mars-note {
+  from {
+    opacity: 0;
+    transform: scale(1.4);
+  }
+}
+.opening .mars-month {
+  font-size: 62px;
+  font-weight: 900;
+  font-stretch: 115%;
+}
+.opening .mars-year {
+  font-size: 34px;
+  font-weight: 700;
+}
+.opening .mars-week {
+  font-size: 20px;
+  font-weight: 700;
+}
+.opening .mars-day {
+  font-size: 30px;
+  font-weight: 600;
+}
+.opening .mars-best {
+  font-size: 34px;
+  font-weight: 900;
+}
+.opening .mars-note text {
+  font-size: 34px;
+  font-style: italic;
+  font-weight: 700;
+}

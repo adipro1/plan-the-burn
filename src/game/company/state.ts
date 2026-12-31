@@ -3,6 +3,7 @@ import type { CapsuleState } from './rocket/capsule.ts';
 import type { MoonMemory } from './rocket/moonwalk.ts';
 import type { Ending } from '../../data/company/troubles.ts';
 import type { Chapter } from '../../data/company/technologies.ts';
+import type { Mars } from './mars/state.ts';
 import type { Orbital } from './orbital/state.ts';
 import type { Hangar } from './rocket/hangar.ts';
 
@@ -380,4 +381,6 @@ export interface Company {
   moonwalk?: MoonMemory;
   /** People from the city who lend money for the pad of the Moon rocket: the day of the last answer. */
   investors?: { readonly day: number; readonly owed: number };
+  /** Everything on its way to Mars, and everything there. Missing before chapter 4. */
+  mars?: Mars;
 }

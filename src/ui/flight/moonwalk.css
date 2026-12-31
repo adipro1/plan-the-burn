@@ -208,15 +208,27 @@
   translate: 0 -50%;
 }
 .moon-next h1 {
+  text-wrap: balance;
   margin-block: 4px 14px;
 }
 .moon-next p {
   font-size: 19px;
 }
-.moon-next .moon-next-soon {
-  margin-block: 18px 26px;
+.moon-next ul {
+  display: flex;
+  gap: 18px;
+  margin-block: 26px 30px;
+}
+.moon-next li {
+  flex: 1;
   color: var(--mist);
-  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.moon-next li .jp {
+  width: 96px;
+  height: 96px;
+  margin-bottom: 8px;
 }
 
 /* On the wall. */

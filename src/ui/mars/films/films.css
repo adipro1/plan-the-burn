@@ -1,0 +1,31 @@
+/* The films of the voyage to Mars. The bars and captions are those of the other flights. */
+.mars-film-bar .meet-numbers > div {
+  min-width: 104px;
+}
+
+/* The first picture of Mars comes in line by line, as it is sent. */
+.mars-first-photo {
+  animation: none;
+}
+.mars-first-photo > div {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.mars-first-photo i {
+  position: absolute;
+  inset: 0;
+  border-top: 3px solid var(--sky);
+  background: #07090d;
+  animation: mars-lines 3.4s 0.35s steps(54) both;
+}
+@keyframes mars-lines {
+  to {
+    transform: translateY(100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mars-first-photo i {
+    display: none;
+  }
+}

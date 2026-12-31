@@ -1,4 +1,4 @@
-import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { ChapterGoal } from '../../data/company/chapters.ts';
 import { chaptersOf } from '../../game/company/chapters.ts';
@@ -7,7 +7,7 @@ import {
   freshMarks,
   type Marks,
   marksOf,
-  nextGoal,
+  shareOf,
   type Unlock,
 } from '../../game/company/journey.ts';
 import { lessonOf } from '../../game/company/guide.ts';
@@ -20,9 +20,14 @@ import { canTurnPage } from '../../state/chapter.ts';
 import { offerOf } from '../../text/offers.ts';
 import { drop, useCarry } from './carry.ts';
 import { JourneyCloth, JourneyPatch, type PictureName } from './JourneyPictures.tsx';
+import { ChapterCard } from './JourneyCards.tsx';
 import { leftOf } from './JourneyMap.tsx';
+import { chapterAhead, Near, Stitches } from './JourneyNear.tsx';
 
-/** The label at the top edge: which chapter is played, and one stitch for every goal of it. */
+/**
+ * The label at the top edge: which chapter of how many is played, one stitch for every goal of it,
+ * and the patch of the next chapter, which waits at the end of them. A hand on it shows its picture.
+ */
 export function JourneyMark({ company }: { company: Company }) {
   // A stitch is sewn when its patch arrives.
   const coming = useCarry((s) => s.goal);
@@ -32,42 +37,47 @@ export function JourneyMark({ company }: { company: Company }) {
   const { number, key, steps, state } = chapter;
   const reached = steps.filter(({ done }) => done).length;
   const left = leftOf(chaptersOf(company), chapter);
+  const next = chapterAhead(company);
   return (
     <button
       type="button"
       className="journey-mark"
       onClick={() => open('journey')}
-      aria-label={`${text.open}. ${text.chapter(number)}: ${text.names[key]}. ${text.share(reached, steps.length)}`}
-      title={left ?? text.open}
+      aria-label={`${text.open}. ${text.chapterOf(number)}: ${text.names[key]}. ${text.share(reached, steps.length)}`}
     >
+      <JourneyCloth />
       <span className="journey-mark-words">
         {canTurnPage(company) ? (
           <>
-            <span>{text.chapter(number + 1)}</span>
+            <span>{text.chapterOf(number + 1)}</span>
             <b className="title">{offerOf(number + 1).ready}</b>
           </>
         ) : state === 'done' ? (
           <b className="title">{text.complete(number)}</b>
         ) : (
           <>
-            <span>{text.chapter(number)}</span>
+            <span>{text.chapterOf(number)}</span>
             <b className="title">{text.names[key]}</b>
           </>
         )}
       </span>
-      <span className="journey-stitches" aria-hidden="true">
-        {steps.map((goal) => (
-          <span
-            key={goal.key}
-            data-next={goal === nextGoal(chapter) || undefined}
-            style={
-              {
-                '--sewn': (goal.key === coming ? goal.have - 1 : goal.have) / goal.needed,
-              } as CSSProperties
-            }
-          />
-        ))}
-      </span>
+      <Stitches chapter={chapter} coming={coming} />
+      {next && (
+        <>
+          <JourneyPatch name={next.key} sewn={shareOf(chapter)} className="journey-mark-prize" />
+          {/* When it is ready, Toni shows the picture himself. */}
+          {!canTurnPage(company) && (
+            <span className="journey-peek" aria-hidden="true">
+              <ChapterCard chapter={next.key} />
+              <span>
+                <small>{text.waiting}</small>
+                <b className="title">{text.names[next.key]}</b>
+                {left && <span>{left}</span>}
+              </span>
+            </span>
+          )}
+        </>
+      )}
     </button>
   );
 }
@@ -91,6 +101,7 @@ export function GoalReached({ company, goal }: { company: Company; goal: Chapter
         <b>{text.goal}</b>
         <span>{leftOf(chaptersOf(company), chapterNow(company))}</span>
       </p>
+      <Near company={company} />
     </div>
   );
 }
@@ -149,6 +160,8 @@ interface Moment {
   readonly picture: PictureName;
   readonly title: string;
   readonly line: string | null;
+  /** After a goal: the agency that is one stitch nearer to the next chapter. */
+  readonly near?: Company;
 }
 
 /** How long it is on the screen, ms. The patch flies into the label at the end. */
@@ -226,6 +239,7 @@ export function JourneyMoments() {
           picture: goal,
           title: text.goals[goal],
           line: leftOf(chaptersOf(now), chapterNow(now)),
+          near: now,
         };
       const unlock = unlocks.shift();
       return unlock ? { picture: unlock, title: text.unlocks[unlock], line: text.unlocked } : null;
@@ -275,6 +289,7 @@ export function JourneyMoments() {
           <p>
             <b className="title">{moment.title}</b>
             {moment.line && <span>{moment.line}</span>}
+            {moment.near && <Near company={moment.near} />}
           </p>
         </div>
       )}

@@ -4,6 +4,7 @@ import { contractHandlers, startContracts } from './contracts.ts';
 import { crewHandlers, passCrewWeek } from './crew.ts';
 import { advance } from './engine.ts';
 import type { Handlers } from './engine.ts';
+import { marsHandlers } from './mars/agency.ts';
 import { flightHandlers } from './flight.ts';
 import { landHandlers } from './land.ts';
 import { moneyHandlers, startMoney, startMonths } from './money.ts';
@@ -31,6 +32,7 @@ export const handlers: Handlers = {
   ...astronautHandlers,
   ...orbitalHandlers,
   ...touristHandlers,
+  ...marsHandlers,
   ...crewHandlers,
   ...taxHandlers,
   week(company, about) {

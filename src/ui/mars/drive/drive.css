@@ -1,0 +1,39 @@
+/* The picture at the end of a drive: a white frame, and beside it nothing but Mars. */
+.drive-photo {
+  position: absolute;
+  inset: 0;
+  border: 20px solid #f7f2e8;
+  border-bottom-width: 92px;
+  animation: drive-photo 0.7s ease-out;
+}
+.drive-photo figcaption {
+  position: absolute;
+  right: 120px;
+  bottom: -78px;
+  left: 120px;
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  color: #33261f;
+  text-align: center;
+}
+.drive-photo b {
+  font-size: 22px;
+  font-weight: 650;
+  text-wrap: balance;
+}
+.drive-photo span {
+  color: #6d5a4c;
+  font-size: 14px;
+}
+@keyframes drive-photo {
+  from {
+    border-color: #fff;
+    background: rgb(255 250 240 / 0.85);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .drive-photo {
+    animation: none;
+  }
+}

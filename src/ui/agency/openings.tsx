@@ -57,7 +57,7 @@ export function Start({
   button,
   onBegin,
 }: {
-  number: 2 | 3;
+  number: 2 | 3 | 4;
   line: string;
   button: string;
   onBegin: () => void;
@@ -73,7 +73,7 @@ export function Start({
       <JourneyCloth />
       <JourneyPatch name={chapter.key} className="opening-patch" />
       <div className="land-sheet opening-title">
-        <p className="font-semibold text-sky">{journeyText.chapter(chapter.number)}</p>
+        <p className="font-semibold text-sky">{journeyText.chapterOf(chapter.number)}</p>
         <h1>{journeyText.names[chapter.key]}</h1>
         <p className="mt-2 text-lg text-muted">{line}</p>
         <ol>

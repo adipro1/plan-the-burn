@@ -24,6 +24,7 @@ import {
   stepOf,
   unreadReport,
 } from '../game/company/rocket/agency.ts';
+import { marsAsks } from '../game/company/mars/agency.ts';
 import { asksNow } from '../game/company/moonway.ts';
 import { stopsUnwatched, type Stop } from '../game/company/unwatched.ts';
 import { awayText } from '../text/away.ts';
@@ -48,6 +49,7 @@ import {
   type Slot,
   SLOTS,
   takeOverOldGame,
+  TEST_SLOT,
   writeAbout,
   writeSlot,
   type Written,
@@ -61,6 +63,8 @@ export type Screen =
   | 'astronauts'
   /** The own station above. */
   | 'station'
+  /** The room with the map of the planets. */
+  | 'mars'
   /** Who sits in the rocket on the pad. */
   | 'crew'
   /** The first pages of the next chapter. */
@@ -98,7 +102,7 @@ const PLAYING = 'field-to-orbit/playing';
 const TAB = crypto.randomUUID?.() ?? String(Math.random());
 
 /** The pages of the title screen. While one is open, no game runs. */
-export type TitlePage = 'home' | 'new' | 'saves' | 'settings';
+export type TitlePage = 'home' | 'new' | 'saves' | 'settings' | 'dev';
 
 /** The launch of an own rocket: the film first, and then what came of it. */
 export interface OwnLaunch {
@@ -230,7 +234,10 @@ export const useAgency = create<AgencyState>()(() => ({
 const session = {
   read: () => {
     try {
-      return SLOTS.find((slot) => String(slot) === sessionStorage.getItem(PLAYING)) ?? null;
+      return (
+        [...SLOTS, TEST_SLOT].find((slot) => String(slot) === sessionStorage.getItem(PLAYING)) ??
+        null
+      );
     } catch {
       return null;
     }
@@ -485,6 +492,10 @@ const QUIET = [
   'moment-end',
   // Whoever wants to say something is at the door already.
   'astronaut-secret',
+  // The Mars room opens by itself for these.
+  'mars-call',
+  'mars-there',
+  'mars-picture',
 ];
 const isAlert = ({ stop, kind, values }: Notice) =>
   stop &&
@@ -667,11 +678,13 @@ export function isRunning(state: AgencyState): boolean {
     state.saving !== 'moved' &&
     (lessonOf(state.company) ? isWaiting(state.company) : state.running) &&
     !state.company.rescue &&
-    state.screen === null &&
+    // The room of Mars is a place to be in, so the days go on there.
+    (state.screen === null || state.screen === 'mars') &&
     state.placing === null &&
     !state.advert &&
     !state.company.crew?.moment &&
     !asksNow(state.company) &&
+    !marsAsks(state.company) &&
     // How a quarrel ended can be told after a skip.
     (!state.company.crew?.told || state.skipTo !== null) &&
     state.launchDay === null &&

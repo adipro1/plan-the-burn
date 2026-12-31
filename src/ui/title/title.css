@@ -325,6 +325,19 @@
   color: #ff8d80;
 }
 
+/* The menu for testing: one line for a chapter, with its places to start. */
+.dev-chapters li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 22px;
+  padding: 10px;
+  border-top: 1px solid var(--night-3);
+}
+.dev-chapters h2 {
+  width: 100%;
+  font-size: 18px;
+}
+
 /* Something is wrong with saving. It stands on the land until it is right again. */
 .unsaved {
   display: block;

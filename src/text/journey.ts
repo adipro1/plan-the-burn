@@ -1,5 +1,6 @@
 import { chapterThreeText as three } from './chapter-three.ts';
-import type { ChapterGoal, ChapterInfo } from '../data/company/chapters.ts';
+import { type ChapterGoal, type ChapterInfo, CHAPTERS } from '../data/company/chapters.ts';
+import { marsStoryText as story } from './mars-story.ts';
 import type { Area } from '../game/company/guide.ts';
 import type { Unlock } from '../game/company/journey.ts';
 
@@ -28,14 +29,14 @@ const promises = {
     ['landing', 'A landing on the Moon', 'The Moon'],
   ],
   mars: [
-    ['rover', 'A rover of your own', 'Rover'],
-    ['shield', 'A dive through thin air', 'Heat shield'],
-    ['asteroid', 'A visit to an asteroid', 'Asteroid'],
+    ['rover', 'A rover that you design', 'Your rover'],
+    ['shield', 'Seven minutes through thin air', 'The landing'],
+    ['old-river', 'A drive along an old river', 'Old river'],
   ],
   europa: [
-    ['flyby', 'Jupiter from close up', 'Jupiter'],
-    ['ion', 'Engines that burn for years', 'Ion engine'],
-    ['ocean', 'An ocean under the ice', 'Hidden ocean'],
+    ['ship', 'The biggest ship of all', 'The ship'],
+    ['home', 'A swing over your own town', 'Your town'],
+    ['ocean', 'The ocean under the ice', 'The ocean'],
   ],
 } as const satisfies Readonly<Record<Key, readonly (readonly [string, string, string])[]>>;
 
@@ -53,10 +54,14 @@ export type Treat = (typeof promises)[Key][number][0];
 
 export const journeyText = {
   title: 'From the field to Europa',
+  /** Under the five patches, before a new game. */
+  whole: 'Five chapters, from a field to an ocean under the ice.',
   open: 'Your journey',
   close: 'Close',
   field: 'Your field',
   chapter: (n: number) => `Chapter ${String(n)}`,
+  /** Whoever reads it knows that there is more to come. */
+  chapterOf: (n: number) => `Chapter ${String(n)} of ${String(CHAPTERS.length)}`,
   complete: (n: number) => `Chapter ${String(n)} complete`,
   names,
   promises,
@@ -64,13 +69,13 @@ export const journeyText = {
     orbit: 'Put eyes into orbit and photograph the whole Earth.',
     rocket: 'No more rented seats. This one has your name on the side.',
     moon: 'Your station has a window. Somebody should look out of it.',
-    mars: 'Months of travel, and nobody there to catch you.',
-    europa: 'The furthest you can get from a field.',
+    mars: 'Something that you built, alone on another world.',
+    europa: 'A white, cracked moon. And maybe an ocean under it.',
   } satisfies Readonly<Record<Key, string>>,
   states: {
     done: 'Complete',
     now: 'You are here',
-    building: 'We are still making this chapter',
+    building: 'Being made now',
     later: 'Still to come',
   },
   ahead: 'What comes next',
@@ -84,6 +89,7 @@ export const journeyText = {
     'own-orbit': 'Your rocket in orbit',
     station: 'A small station',
     ...three.goals,
+    ...story.goals,
   } satisfies Readonly<Record<ChapterGoal, string>>,
   /** Leads to the screen on which a goal is reached. */
   go: {
@@ -92,6 +98,7 @@ export const journeyText = {
     rocket: 'To the rocket',
     astronauts: 'To the astronauts',
     station: 'To the station',
+    mars: 'To the Mars room',
     build: 'To the buildings',
     people: 'To the crew',
     research: 'To the research',
@@ -116,6 +123,11 @@ export const journeyText = {
     'rocket-lands': () => 'Not yet',
     'moon-robot': () => 'Not yet',
     'moon-landing': () => 'Not yet',
+    'to-mars': () => 'Not yet',
+    'mars-scout': () => 'Not yet',
+    'red-yard': () => 'Not yet',
+    'rover-lands': () => 'Not yet',
+    'old-river': () => 'Not yet',
   } satisfies Readonly<Record<ChapterGoal, (have: number, needed: number) => string>>,
   reached: 'Done',
   /** For a goal that nobody can reach yet. */
@@ -130,6 +142,8 @@ export const journeyText = {
   goal: 'Goal reached',
   /** After a goal: what comes next. */
   next: (goal: string) => `Next: ${goal}`,
+  /** On the picture of the next chapter. */
+  waiting: 'Next chapter',
   unlocked: 'New for you',
   unlocks: {
     larger: 'Larger buildings',
@@ -137,7 +151,7 @@ export const journeyText = {
     extras: 'Extras',
   } satisfies Readonly<Record<Unlock, string>>,
   tease: {
-    text: 'We are still making this chapter. Until it opens, your agency goes on.',
+    text: 'We are making this chapter now. Your agency goes on until it is ready.',
     button: 'Back to your land',
   },
 } as const;

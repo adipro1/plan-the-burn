@@ -17,6 +17,10 @@ describe('the patches', () => {
     for (const job of Object.keys(ROCKET_JOBS)) expect(patchOf(job)).toBe(job);
   });
 
+  it('give the end of the Mars chapter one, too', () => {
+    expect(patchOf('old-river')).toBe('old-river');
+  });
+
   it('come with the last piece of a job that takes several flights', () => {
     const report = { id: 9, highest: 0, job: 'the-eye', success: true } as RocketReport;
     expect(freshPatches(after(1), report)).toEqual([]);

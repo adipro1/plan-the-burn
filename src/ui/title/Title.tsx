@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { LandStage } from '../../render/land/LandStage.ts';
 import {
   freeSlot,
@@ -11,6 +11,7 @@ import {
 } from '../../state/agencyStore.ts';
 import type { Difficulty } from '../../game/company/state.ts';
 import { readSlot, SLOTS } from '../../state/slots.ts';
+import { isDev } from '../../state/devSwitch.ts';
 import { useLand } from '../../state/landStore.ts';
 import { agencyText } from '../../text/agency.ts';
 import { landText } from '../../text/land.ts';
@@ -19,6 +20,11 @@ import { date } from '../format.ts';
 import { MainButton, SideButton } from '../MainButton.tsx';
 import { Talk } from '../agency/Talk.tsx';
 import { More } from '../agency/parts.tsx';
+import { JourneyStrip } from '../agency/JourneyNear.tsx';
+import { JourneyCloth } from '../agency/JourneyPictures.tsx';
+import { CHAPTERS } from '../../data/company/chapters.ts';
+import { journeyText } from '../../text/journey.ts';
+import { devText } from '../../text/dev.ts';
 import { GamePatch } from './GamePatch.tsx';
 import { Saves } from './Saves.tsx';
 
@@ -38,6 +44,12 @@ export function Sewing({ waits, failed }: { waits: boolean; failed: boolean }) {
     </div>
   );
 }
+
+/** Only for whoever tests the game, and never in the file for itch.io. */
+const DEV = import.meta.env['VITE_ITCH'] !== '1';
+const DevMenu = DEV
+  ? lazy(() => import('./DevMenu.tsx').then((all) => ({ default: all.DevMenu })))
+  : null;
 
 /** Early in the morning, with long shadows. Whoever starts to play gets their own hour back. */
 const TITLE_HOUR = 7.2;
@@ -85,6 +97,7 @@ export function Title({ stage }: { stage: LandStage }) {
   // Behind the new game the field is empty, but the way back must still be there.
   const [known, setKnown] = useState(company);
   if (company && company !== known) setKnown(company);
+  const [dev] = useState(() => DEV && isDev());
   const latest = latestSlotNow();
   const broken = SLOTS.some((slot) => readSlot(shelf, slot).kind === 'broken');
   useEffect(() => {
@@ -106,7 +119,7 @@ export function Title({ stage }: { stage: LandStage }) {
     window.addEventListener('keydown', press);
     return () => window.removeEventListener('keydown', press);
   }, []);
-  const toggle = (page: 'saves' | 'settings') => showTitle(title === page ? 'home' : page);
+  const toggle = (page: 'saves' | 'settings' | 'dev') => showTitle(title === page ? 'home' : page);
   return (
     <>
       <section className="pennant" aria-label={text.menu} data-page={title}>
@@ -150,10 +163,25 @@ export function Title({ stage }: { stage: LandStage }) {
           >
             {text.settings}
           </button>
+          {dev && (
+            <button
+              type="button"
+              className="pennant-word"
+              aria-current={title === 'dev' || undefined}
+              onClick={() => toggle('dev')}
+            >
+              {devText.open}
+            </button>
+          )}
         </nav>
       </section>
       {title === 'saves' && <Saves />}
       {title === 'new' && <Start />}
+      {title === 'dev' && DevMenu && (
+        <Suspense>
+          <DevMenu />
+        </Suspense>
+      )}
     </>
   );
 }
@@ -206,6 +234,12 @@ function Start() {
           </label>
           <SideButton onClick={() => showTitle('home')}>{text.back}</SideButton>
           <MainButton submit>{start.begin}</MainButton>
+        </div>
+        {/* Where this can lead, for whoever looks up from the name. Nothing has to be read or pressed. */}
+        <JourneyCloth />
+        <div className="start-way">
+          <JourneyStrip names={CHAPTERS.map(({ key }) => key)} />
+          <p>{journeyText.whole}</p>
         </div>
         <More label={`${start.difficulty}: ${start.levels[level][0].toLowerCase()}`}>
           <fieldset className="grid grid-cols-3 gap-3">

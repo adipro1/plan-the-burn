@@ -12,7 +12,9 @@ import { readSave, type Save, SAVE_VERSION } from '../game/company/save.ts';
  * Before there were slots, the only game lay in `field-to-orbit`.
  */
 export const SLOTS = [1, 2, 3, 4] as const;
-export type Slot = (typeof SLOTS)[number];
+/** The place of the test menu. It is in no list, so a test never touches the games of a player. */
+export const TEST_SLOT = 9 as const;
+export type Slot = (typeof SLOTS)[number] | typeof TEST_SLOT;
 
 /** Days in the game after which the earlier state is replaced by a newer one. */
 export const EARLIER_AFTER = 90;

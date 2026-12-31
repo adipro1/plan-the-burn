@@ -10,7 +10,7 @@ export type Branch =
 export type Chapter = 1 | 2 | 3 | 4 | 5;
 
 /** The last chapter that every player can begin. Its later parts may still be missing. */
-export const LAST_CHAPTER: Chapter = 3;
+export const LAST_CHAPTER: Chapter = 4;
 
 /**
  * Technologies of an open chapter whose parts and missions are not in the game yet. Nobody can
@@ -22,6 +22,8 @@ export const NOT_BUILT: ReadonlySet<string> = new Set([
   'lunar-night-heaters',
   'moonquake-sensor',
   'self-repairing-software',
+  'high-efficiency-panels',
+  'hibernation',
 ]);
 
 export interface Technology {
@@ -49,7 +51,7 @@ interface Step {
   readonly monthly: number;
   readonly scientists: number;
   readonly unlocks: readonly string[];
-  /** Needed from other branches. The previous step of the same branch is always needed. */
+  /** Needed from other branches. The last step before it that is built is always needed. */
   readonly also?: readonly string[];
   readonly helpedBy?: readonly string[];
 }
@@ -70,7 +72,7 @@ const BRANCHES: Readonly<Record<Branch, readonly Step[]>> = {
     step('light-frame', 280, 0.03, 2, ['small-satellite-light'], { helpedBy: ['space-junk'] }),
     step('rocket-stages', 260, 0.18, 4, ['rocket-stage']),
     step('landing-legs', 700, 0.3, 6, ['landing-legs']),
-    step('folding-rover-bay', 1400, 0.7, 13, ['rover-bay']),
+    step('folding-rover-bay', 1100, 0.5, 9, ['rover-bay']),
     step('light-tanks', 1800, 1.2, 18, ['light-tank']),
   ],
   navigation: [
@@ -82,7 +84,7 @@ const BRANCHES: Readonly<Record<Branch, readonly Step[]>> = {
       helpedBy: ['space-junk'],
     }),
     step('landing-radar', 900, 0.35, 7, ['landing-radar']),
-    step('planet-flybys', 1500, 0.65, 14, ['flyby-routes']),
+    step('planet-flybys', 800, 0.35, 8, ['flyby-routes']),
     step('self-steering-probes', 2000, 1.1, 20, ['self-steering'], {
       also: ['self-repairing-software'],
     }),
@@ -103,7 +105,7 @@ const BRANCHES: Readonly<Record<Branch, readonly Step[]>> = {
       helpedBy: ['ship-tracking'],
     }),
     step('large-dish', 800, 0.3, 7, ['large-dish']),
-    step('deep-space-link', 1400, 0.7, 13, ['deep-space-radio']),
+    step('deep-space-link', 800, 0.35, 8, ['deep-space-radio']),
     step('laser-link', 1900, 1.2, 18, ['laser-radio']),
   ],
   power: [
@@ -130,7 +132,7 @@ const BRANCHES: Readonly<Record<Branch, readonly Step[]>> = {
       helpedBy: ['weather-camera', 'earth-photos'],
     }),
     step('moonquake-sensor', 900, 0.35, 8, ['moonquake-sensor']),
-    step('rover-laboratory', 1600, 0.85, 14, ['rover-laboratory'], {
+    step('rover-laboratory', 1200, 0.6, 10, ['rover-laboratory'], {
       also: ['folding-rover-bay'],
     }),
     step('ice-radar', 2100, 1.3, 20, ['ice-radar']),
@@ -141,7 +143,7 @@ const BRANCHES: Readonly<Record<Branch, readonly Step[]>> = {
     step('lunar-night-heaters', 850, 0.3, 8, ['night-heater'], {
       also: ['lunar-night-batteries'],
     }),
-    step('heat-shield', 1700, 0.9, 15, ['heat-shield']),
+    step('heat-shield', 900, 0.4, 9, ['heat-shield']),
     step('fast-arrival-shield', 2000, 1.3, 20, ['fast-arrival-shield']),
   ],
   'deep-space': [
@@ -158,7 +160,8 @@ const BRANCHES: Readonly<Record<Branch, readonly Step[]>> = {
 export const TECHNOLOGIES: Readonly<Record<string, Technology>> = Object.fromEntries(
   Object.entries(BRANCHES).flatMap(([branch, steps], row) =>
     steps.map((one, column): [string, Technology] => {
-      const previous = steps[column - 1];
+      // Nobody has to know something that nobody can find out.
+      const previous = steps.slice(0, column).findLast(({ key }) => !NOT_BUILT.has(key));
       return [
         one.key,
         {

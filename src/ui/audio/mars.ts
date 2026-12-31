@@ -67,3 +67,26 @@ export function createMarsSound() {
     },
   };
 }
+
+/** The loops and single sounds of a film that says itself how loud each one is. */
+export function createFilmSound() {
+  const loops = new Map<string, Loop>();
+  return {
+    level(name: string, gain: number, quick = 0.35): void {
+      let one = loops.get(name);
+      if (!one) {
+        // What is not heard yet is not started either.
+        if (gain < 0.004) return;
+        const made = loop(name);
+        if (!made) return;
+        loops.set(name, (one = made));
+      }
+      follow(one.gain, gain, quick);
+    },
+    quiet(seconds: number): void {
+      for (const one of loops.values()) one.stop(seconds);
+      loops.clear();
+    },
+  };
+}
+export type FilmSound = ReturnType<typeof createFilmSound>;

@@ -14,6 +14,7 @@ import { chapterTwoText } from '../../text/chapter-two.ts';
 import { MainButton, SideButton } from '../MainButton.tsx';
 import { Sign } from '../workshop/pieces.tsx';
 import { useRest } from './carry.ts';
+import { ChapterCard } from './JourneyCards.tsx';
 import { JourneyMap, leftOf, stateOf } from './JourneyMap.tsx';
 import { JourneyPatch } from './JourneyPictures.tsx';
 import { actionOf, SCREENS, useCompany, wordsOf } from './parts.tsx';
@@ -66,10 +67,16 @@ export function JourneyScreen({ stage }: { stage: LandStage }) {
         <Sign name="close" />
       </button>
       {chapter && (
-        <section key={chapter.key} className="journey-ticket" aria-live="polite">
+        <section
+          key={chapter.key}
+          className="journey-ticket"
+          data-ahead={chapter.steps.length === 0 || undefined}
+          aria-live="polite"
+        >
+          {chapter.steps.length === 0 && <ChapterCard chapter={chapter.key} />}
           <div className="journey-words">
             <p>
-              <span className="text-sky">{text.chapter(chapter.number)}</span>
+              <span className="text-sky">{text.chapterOf(chapter.number)}</span>
               <span>{stateOf(chapters, chapter)}</span>
             </p>
             <h2 className="title">{text.names[chapter.key]}</h2>

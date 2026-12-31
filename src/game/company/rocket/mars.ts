@@ -70,6 +70,13 @@ export interface MarsPlan {
   readonly spots: Readonly<Record<MarsSite, readonly MarsSpot[]>>;
   /** m from each spot to the next. */
   readonly gaps: readonly number[];
+  /** The wind that the forecast says, m/s. Missing in the trial, where everybody knows it. */
+  readonly forecast?: Readonly<Record<MarsSite, number>>;
+}
+/** Which scouts are at work: the one that photographs the places, and the one that feels the air. */
+export interface MarsKnown {
+  readonly orbiter: boolean;
+  readonly air: boolean;
 }
 
 export type MarsAsk = 'site' | 'open' | 'lines' | 'shield' | 'radar' | 'spot' | 'swing';
@@ -161,8 +168,22 @@ export interface MarsFlight {
   readonly torn: boolean;
 }
 
-/** A sign is right so often. */
+/** A sign is right so often: in the trial, with the scout that knows about it, and without. */
 const HONEST = 0.85;
+const TOLD = 0.88;
+/** The air itself is nearly always read right by the scout that stands in it. */
+const FELT = 0.96;
+const GUESSED = 0.62;
+/**
+ * What a wrong answer does: share of the cloth that twisted lines leave, m of the ground that a
+ * stuck shield hides, and how much more the fooled eye is wrong. In the trial fuel could make good
+ * most of it, so the answers hardly counted. Here it depends on luck, which is part of the plan.
+ */
+const harmOf = ({ forecast, radar }: MarsPlan) => {
+  if (!forecast) return { cloth: 0.5, blind: 58, fooled: 1 };
+  const luck = (radar.by - 30) / 32;
+  return { cloth: 0.17 - 0.14 * luck, blind: 128 + 50 * luck, fooled: 3.6 };
+};
 export const HOVERS = 60;
 /** The ropes begin here, m. */
 const ROPES = 20;
@@ -180,11 +201,19 @@ const pick = <T>(list: readonly T[], value: number) =>
   list[Math.min(list.length - 1, Math.floor(value * list.length))] as T;
 const round = (value: number, steps: number) => Math.round(value * steps) / steps;
 
-/** Everything that is hidden, in one go. Always the same number of dice. */
-export function planMars(dice: Dice): MarsPlan {
+/**
+ * Everything that is hidden, in one go. Always the same number of dice, and the same dice always
+ * hide the same: scouts only change what can be seen of it. Without `known` it is the trial.
+ */
+export function planMars(dice: Dice, known?: MarsKnown): MarsPlan {
+  const trust = (scout: keyof MarsKnown) => (!known ? HONEST : known[scout] ? TOLD : GUESSED);
+  const [ground, sky] = [trust('orbiter'), trust('air')];
+  // What the camera sees of a place is wrong by so much.
+  const blur = !known ? 1 : known.orbiter ? 0.4 : 1.8;
+  const vague = !known || known.orbiter ? 0 : 0.4;
   const surprise = pick(['lines', 'shield', 'radar', 'swing'] as const, dice());
   const air = 0.78 + 0.4 * dice();
-  const feels = dice() < HONEST ? air : 1.96 - air;
+  const feels = dice() < (known?.air ? FELT : sky) ? air : 1.96 - air;
   const strong = 520 + 330 * dice();
   const wind = (site: MarsSite, value: number) => {
     const [low, high] = MARS_SITES[site].wind;
@@ -192,9 +221,9 @@ export function planMars(dice: Dice): MarsPlan {
   };
   const [a, b, c] = [dice(), dice(), dice()];
   const [turning, frees] = [dice() < 0.5, dice()];
-  const [one, off] = [dice() < 0.5, dice()];
-  const [dusty, by, honest] = [dice() < 0.5, dice(), dice() < HONEST];
-  const [much, speed, seen] = [dice() < 0.5, dice(), dice() < HONEST];
+  const [one, bolts] = [dice() < 0.5, dice()];
+  const [dusty, by, honest] = [dice() < 0.5, dice(), dice() < ground];
+  const [much, speed, seen] = [dice() < 0.5, dice(), dice() < sky];
   const spots = (site: MarsSite): MarsSpot[] =>
     [0, 1, 2].map(() => {
       const [tilt, size, under, dark] = [dice(), dice(), dice(), dice()];
@@ -204,17 +233,26 @@ export function planMars(dice: Dice): MarsPlan {
       return {
         slope: round(steep, 10),
         stone: under < 0.55 ? round(stone, 100) : 0,
-        seen: { slope: Math.max(0, Math.round(steep + 2 * dark - 1)), stone: round(stone, 20) },
+        seen: {
+          slope: Math.max(0, Math.round(steep + blur * (2 * dark - 1))),
+          stone: round(stone * (1 + vague * (2 * dark - 1)), 20),
+        },
       };
     });
+  // The order of the dice must stay, or the landings that Adi has tried would change.
+  const places = { plain: spots('plain'), dunes: spots('dunes'), river: spots('river') };
+  const gaps = [Math.round(26 + 20 * dice()), Math.round(26 + 20 * dice())];
+  const winds = { plain: wind('plain', a), dunes: wind('dunes', b), river: wind('river', c) };
+  const off = [dice(), dice(), dice()].map((value) => (2 * value - 1) * (known?.air ? 0.3 : 2.2));
+  const said = (site: MarsSite, i: number) => Math.max(0.1, round(winds[site] + (off[i] ?? 0), 10));
   return {
     surprise,
     air: round(air, 1000),
     feels: feels < 0.91 ? 'thin' : feels > 1.05 ? 'thick' : 'right',
     strong: Math.round(strong),
-    wind: { plain: wind('plain', a), dunes: wind('dunes', b), river: wind('river', c) },
-    lines: { looks: turning ? 'turning' : 'stuck', frees: frees < (turning ? HONEST : 0.2) },
-    shield: { looks: one ? 'one' : 'many', frees: off < (one ? HONEST : 0.25) },
+    wind: winds,
+    lines: { looks: turning ? 'turning' : 'stuck', frees: frees < (turning ? sky : 0.2) },
+    shield: { looks: one ? 'one' : 'many', frees: bolts < (one ? ground : 0.25) },
     radar: {
       fooled: dusty === honest ? 'camera' : 'radar',
       by: Math.round(30 + 32 * by),
@@ -224,14 +262,21 @@ export function planMars(dice: Dice): MarsPlan {
       looks: much === seen ? 'much' : 'little',
       speed: round(much ? 1.7 + 1.1 * speed : 0.2 + 0.5 * speed, 100),
     },
-    spots: { plain: spots('plain'), dunes: spots('dunes'), river: spots('river') },
-    gaps: [Math.round(26 + 20 * dice()), Math.round(26 + 20 * dice())],
+    spots: places,
+    gaps,
+    ...(known && {
+      forecast: { plain: said('plain', 0), dunes: said('dunes', 1), river: said('river', 2) },
+    }),
   };
 }
 
 /** The same flight as far as anybody can know. It says what an answer costs. */
 const hoped = (plan: MarsPlan, opened: boolean): MarsPlan => ({
   ...plan,
+  // Before the parachute is open nobody knows what will go wrong, so nothing on the screen may tell.
+  ...(!opened && plan.forecast && { surprise: 'swing' as const }),
+  // On the parachute the wind can be felt.
+  wind: opened ? plan.wind : (plan.forecast ?? plan.wind),
   air: opened ? plan.air : { thin: 0.84, right: 0.98, thick: 1.12 }[plan.feels],
   strong: 1e9,
   lines: { ...plan.lines, frees: true },
@@ -257,6 +302,9 @@ class Run {
   next: MarsQuestion | null = null;
   end: MarsEnd | null = null;
   #begun = 0;
+  /** When cloth or shield changed on the parachute. */
+  readonly #marks: { readonly t: number; readonly whole: number; readonly shielded: boolean }[] =
+    [];
   /** A look ahead asks nothing. */
   readonly #peeks: boolean;
 
@@ -285,7 +333,7 @@ class Run {
       options: keys.map((key) => this.#look(ask, key)),
       spot: ask === 'spot' ? (this.plan.spots[this.site][this.spot]?.seen ?? null) : null,
       last: ask === 'spot' && this.spot === 1,
-      wind: this.plan.wind[this.site],
+      wind: (ask === 'open' ? (this.plan.forecast ?? this.plan.wind) : this.plan.wind)[this.site],
     };
     return null;
   }
@@ -306,6 +354,7 @@ class Run {
   play(): this {
     const { plan, flight, times } = this;
     const { surprise } = plan;
+    const harm = harmOf(plan);
     const site = this.ask('site', ['plain', 'dunes', 'river'], 'plain') as MarsSite | null;
     if (!site) return this;
     this.site = site;
@@ -324,6 +373,7 @@ class Run {
     if (surprise === 'lines') flight.whole = 0.5;
     flight.open(plan.strong / beats);
     this.torn = flight.pull > plan.strong / beats;
+    this.#mark();
     flight.hang(5);
     this.part('open');
     if (this.#hits('hang')) return this;
@@ -333,7 +383,8 @@ class Run {
       flight.hang(said === 'spin' ? 4 : 7);
       // The small engines turn the whole craft, and what they burn is missing later.
       if (said === 'spin') flight.propellant -= 55;
-      if (said === 'spin' || plan.lines.frees) flight.whole = 1;
+      flight.whole = said === 'spin' || plan.lines.frees ? 1 : harm.cloth;
+      this.#mark();
       flight.hang(3);
       this.part('twist');
       if (this.#hits('hang')) return this;
@@ -356,7 +407,7 @@ class Run {
     this.blown = this.#drift();
     if (blind) {
       // The engines burn it off at last, but until then nobody has measured the ground.
-      flight.wrong = 58;
+      flight.wrong = harm.blind;
       this.#bare();
     }
     if (surprise === 'radar') {
@@ -364,7 +415,7 @@ class Run {
       if (!said) return this;
       // The radar follows the falling shield and stops too high. The camera thinks that it is higher.
       if (said === plan.radar.fooled)
-        flight.wrong = said === 'radar' ? -1.4 * plan.radar.by : plan.radar.by;
+        flight.wrong = harm.fooled * (said === 'radar' ? -1.4 : 1) * plan.radar.by;
     }
     times.crane = flight.t;
     flight.release();
@@ -417,9 +468,14 @@ class Run {
     return this;
   }
 
+  #mark(): void {
+    const { t, whole, shielded } = this.flight;
+    this.#marks.push({ t, whole, shielded });
+  }
   #bare(): void {
     this.flight.shielded = false;
     this.times.bare = this.flight.t;
+    this.#mark();
   }
   /** m that the wind has carried it since the parachute opened. */
   #drift(): number {
@@ -431,6 +487,16 @@ class Run {
     Object.assign(calm, { t: open.t, x: open.x, h: open.h, vx: open.vx, vh: open.vh });
     calm.air = this.plan.air;
     calm.opened = open.t;
+    if (this.plan.forecast) {
+      // Twisted lines and a stuck shield take as long as they did, or their delay would count as wind.
+      for (const { t, whole, shielded } of this.#marks) {
+        calm.hang(t - calm.t);
+        Object.assign(calm, { whole, shielded });
+      }
+      calm.hang(this.flight.t - calm.t);
+      return this.flight.x - calm.x;
+    }
+    // The trial measures it more roughly, and stays as Adi has tried it.
     calm.whole = this.flight.whole;
     calm.shielded = this.flight.shielded;
     calm.hang(this.flight.t - open.t);

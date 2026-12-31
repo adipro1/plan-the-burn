@@ -3,6 +3,8 @@ import type { Company } from '../../game/company/state.ts';
 import { buildingText, clientName, technologyText, waitText as text } from '../../text/agency.ts';
 import { chapterThreeText } from '../../text/chapter-three.ts';
 import { chapterTwoText } from '../../text/chapter-two.ts';
+import { marsWayText } from '../../text/mars-way.ts';
+import { hangarOf } from '../../game/company/rocket/hangar.ts';
 import { placeName } from './names.ts';
 import { rocketName } from './rocketSteps.ts';
 
@@ -24,7 +26,7 @@ export function satelliteFor(company: Company, id: number | undefined): string {
 
 /** What everybody waits for: the sentence, the name of its bar and the date belong to one thing. */
 export function waitWords(
-  { kind, craft, technology, building, rocket }: Wait,
+  { kind, craft, technology, building, rocket, voyage }: Wait,
   company: Company,
 ): {
   readonly name: string;
@@ -58,6 +60,16 @@ export function waitWords(
       case 'centre':
       case 'place':
         return chapterThreeText.waits[kind];
+      case 'voyage': {
+        const one = company.mars?.voyages.find(({ id }) => id === voyage);
+        return marsWayText.waits.voyage(one?.name ?? '');
+      }
+      case 'window':
+        return marsWayText.waits[hangarOf(company).rocket ? 'window' : 'opens'];
+      case 'planets':
+      case 'yard':
+      case 'picture':
+        return marsWayText.waits[kind];
       case 'deadline':
       case 'money':
       case 'mayor':
@@ -66,7 +78,7 @@ export function waitWords(
   };
   const about = kind === 'money' ? text.moneyAbout : undefined;
   return {
-    name: `wait ${kind} ${String(craft ?? technology ?? building ?? rocket ?? '')}`,
+    name: `wait ${kind} ${String(craft ?? technology ?? building ?? rocket ?? voyage ?? '')}`,
     text: words(),
     ...(about !== undefined && { about }),
     day: text.days[kind],
