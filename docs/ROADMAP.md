@@ -4,18 +4,18 @@ One step at a time. Each step ends with something Adi tries, and the next one st
 
 **Now:** steps 2 to 5 are built and on the test link: chapter 1, chapter 2 (own rockets, up to a small station) and chapter 3 (people in space, up to the Moon). Adi asked on 2026-12-24 for chapters 2 and 3 without a pause between them. Chapter 1: "it was really fun", and smooth on Adi's laptop. Chapters 2 and 3 still wait for Adi's verdict and for a measurement there; the sound of all of them waits for somebody's ears.
 
-Of step 6 only the landing exists, as a trial on its own page (`mars.html`). Adi chose on 2026-12-30 that it asks live questions on the way down. The rest of chapter 4 starts only after Adi has tried it. See [CHAPTER4](CHAPTER4.md).
+Adi agreed on 2026-12-31 to the plan for chapter 5 and to the rest of step 6. Chapter 4 can be played from the first scout to the stone at the old river. It waits for Adi's verdict and for a measurement on the laptop. See [CHAPTER4](CHAPTER4.md). Step 7 is planned in [CHAPTER5](CHAPTER5.md) and begins with one dive past Europa as a trial, only with Adi's OK.
 
-| Step                 | What gets built                                                                                             | We go on when                                                | Size       |
-| -------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | ---------- |
-| **1 Look test**      | Your land with two buildings, and one live launch                                                           | It's smooth on Adi's laptop and Adi likes the look           | Small      |
-| 2 Rough game         | Contract, design, parts, assembly, test, launch and pay, with plain graphics                                | You want to play a second round without being asked          | Medium     |
-| 3 First version      | Chapter 1 complete with final look, sound and saving                                                        | Three people who don't know it play for an hour without help | Large      |
-| 4 Your own rocket    | Chapter 2: workshop, launch pad and test stand, capsule, seats for sale, station with docking as the finale | Your first own launch feels like a triumph                   | Large      |
-| 5 The Moon           | Chapter 3: astronauts, reusable rockets, landing and investors                                              | People hold their breath during the landing                  | Large      |
-| 6 Mars               | Chapter 4, with launch windows, routes and rover                                                            | Choosing a route is interesting, not confusing               | Very large |
-| 7 Jupiter and beyond | Chapter 5 and the three finales                                                                             | Someone finishes the whole game                              | Very large |
-| 8 Release            | Balance over the full game, polish, name check                                                              | Adi decides to publish                                       | Medium     |
+| Step              | What gets built                                                                                             | We go on when                                                | Size       |
+| ----------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | ---------- |
+| **1 Look test**   | Your land with two buildings, and one live launch                                                           | It's smooth on Adi's laptop and Adi likes the look           | Small      |
+| 2 Rough game      | Contract, design, parts, assembly, test, launch and pay, with plain graphics                                | You want to play a second round without being asked          | Medium     |
+| 3 First version   | Chapter 1 complete with final look, sound and saving                                                        | Three people who don't know it play for an hour without help | Large      |
+| 4 Your own rocket | Chapter 2: workshop, launch pad and test stand, capsule, seats for sale, station with docking as the finale | Your first own launch feels like a triumph                   | Large      |
+| 5 The Moon        | Chapter 3: astronauts, reusable rockets, landing and investors                                              | People hold their breath during the landing                  | Large      |
+| 6 Mars            | Chapter 4: scouts, planet swings, landing, rover                                                            | Choosing a route is interesting, not confusing               | Very large |
+| 7 Europa          | Chapter 5: the big ship, the long way past the planets, the dives                                           | Someone finishes the whole game                              | Very large |
+| 8 Release         | Balance over the full game, polish, name check                                                              | Adi decides to publish                                       | Medium     |
 
 ## Step 1: Look test
 
@@ -51,7 +51,7 @@ Left for step 3: burns set by hand, finished models for the new buildings, the r
 | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Realistic 3D is too heavy for the laptop | The look test comes first. If it fails, we use a stylised look                                                                                                      |
 | Managing feels like work                 | The rough game is judged on fun before any polish                                                                                                                   |
-| The whole game is too big                | Every step is a complete game by itself. If needed, these go first: rivals, the workshop, the third finale                                                          |
+| The whole game is too big                | Every step is a complete game by itself. If needed, these go first: rivals, the workshop                                                                            |
 | Losing a mission is frustrating          | Clear causes, partial successes, insurance and the relaxed setting                                                                                                  |
 | It resembles other games                 | Mars Horizon also has an agency, a base and rocket building, but turn-based missions. Ours stands out through real routes and designs that decide how a flight goes |
 

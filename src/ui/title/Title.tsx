@@ -163,7 +163,7 @@ export function Title({ stage }: { stage: LandStage }) {
           >
             {text.settings}
           </button>
-          {dev && (
+          {DEV && dev && (
             <button
               type="button"
               className="pennant-word"
