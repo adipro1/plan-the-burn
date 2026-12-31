@@ -9,7 +9,7 @@ the lamps inside, blue the lamps outside. Lengths are metres; x east, y north, z
 import random
 import sys
 
-sys.path[:0] = ['/home/user/plan-the-burn/film', sys.path[0] + '/../film']
+sys.path[:0] = [sys.path[0] + '/../film']
 from lib import *
 from props import *
 from mathutils import Euler
