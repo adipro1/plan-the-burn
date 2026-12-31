@@ -36,7 +36,7 @@ export const marsWayText = {
   steps: {
     draw: {
       text: 'Draw your rover',
-      about: 'Four wheels or six, big or small. It has to live with your choice for years.',
+      about: 'Six wheels, big or small. It has to live with your choice for years.',
       button: 'To the drawing board',
     },
     yard: {

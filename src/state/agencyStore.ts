@@ -49,6 +49,7 @@ import {
   type Slot,
   SLOTS,
   takeOverOldGame,
+  TEST_SLOT,
   writeAbout,
   writeSlot,
   type Written,
@@ -101,7 +102,7 @@ const PLAYING = 'field-to-orbit/playing';
 const TAB = crypto.randomUUID?.() ?? String(Math.random());
 
 /** The pages of the title screen. While one is open, no game runs. */
-export type TitlePage = 'home' | 'new' | 'saves' | 'settings';
+export type TitlePage = 'home' | 'new' | 'saves' | 'settings' | 'dev';
 
 /** The launch of an own rocket: the film first, and then what came of it. */
 export interface OwnLaunch {
@@ -233,7 +234,10 @@ export const useAgency = create<AgencyState>()(() => ({
 const session = {
   read: () => {
     try {
-      return SLOTS.find((slot) => String(slot) === sessionStorage.getItem(PLAYING)) ?? null;
+      return (
+        [...SLOTS, TEST_SLOT].find((slot) => String(slot) === sessionStorage.getItem(PLAYING)) ??
+        null
+      );
     } catch {
       return null;
     }
@@ -674,7 +678,8 @@ export function isRunning(state: AgencyState): boolean {
     state.saving !== 'moved' &&
     (lessonOf(state.company) ? isWaiting(state.company) : state.running) &&
     !state.company.rescue &&
-    state.screen === null &&
+    // The room of Mars is a place to be in, so the days go on there.
+    (state.screen === null || state.screen === 'mars') &&
     state.placing === null &&
     !state.advert &&
     !state.company.crew?.moment &&

@@ -68,7 +68,7 @@ const EMPTY: LaterView = {
 /** From the south-east, over the hedge. */
 const YARD_VIEW = view([YARD_AT[0], LAND.level + 1, YARD_AT[1] + 1], 62, 0.34, 0.36, 38);
 /** `Place` gets this word together with the screen of chapter 4. */
-const YARD = 'yard' as Place;
+const YARD = 'yard';
 const OVERVIEW = view([-6, 20, -62], 300, 0.12, 0.27, 32);
 const HALL = view([43, 28.5, -30], 48, -0.24, 0.12, 40);
 const OFFICE = view([-51, 27, 22], 40, 0.62, 0.2, 40);

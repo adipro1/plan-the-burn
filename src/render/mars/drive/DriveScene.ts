@@ -81,6 +81,7 @@ interface Shown {
 
 /** A rover alone in a red valley: one order as a film, or the rover as it stands and waits. */
 export class DriveScene implements Room {
+  readonly strict = true;
   /** The one on the screen, so that the album can ask it for pictures. */
   static live: DriveScene | null = null;
   on = false;

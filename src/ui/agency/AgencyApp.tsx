@@ -137,7 +137,7 @@ const isSilent = (screen: Screen): screen is (typeof SILENT)[number] =>
   (SILENT as readonly Screen[]).includes(screen);
 
 /** The yard of red sand. A click on it leads to the room of the people who practise there. */
-const YARD = 'yard' as Place;
+const YARD = 'yard';
 
 /** The steps of the first satellite that only need the land. */
 const EARLY = ['hall', 'works', 'job', 'team'] as const;

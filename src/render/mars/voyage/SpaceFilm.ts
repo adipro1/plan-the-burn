@@ -44,6 +44,7 @@ export async function spaceKit(
 
 /** A craft between the planets, seen from near by: what the swing and the arrival share. */
 export abstract class SpaceFilm<Key extends string> implements Room {
+  readonly strict = true;
   on = false;
   readonly reel = new Reel<Key, Shot<Key>>();
   protected readonly scene = new Scene();

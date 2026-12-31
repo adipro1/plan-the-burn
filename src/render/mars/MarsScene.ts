@@ -103,6 +103,7 @@ const bake = (): Promise<Baked> =>
 
 /** A landing on Mars as one film that waits for the player. */
 export class MarsScene implements Room {
+  readonly strict = true;
   on = false;
   readonly now: MarsNow = {
     beat: 'near',
