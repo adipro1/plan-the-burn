@@ -10,6 +10,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { kindOfJob } from '../../data/company/mars.ts';
 import { ABOVE_STATIONS, ROCKET_GOALS, SPACE } from '../../data/company/rockets.ts';
 import {
   billOf,
@@ -199,6 +200,9 @@ function Table({
   const use = wish !== 'new' && stagesFor(now, plan).length > 0 ? wish : 'new';
   const chance = useChance(now, plan, job, look, use);
   const orbit = ROCKET_GOALS[task.goal].kind === 'orbit';
+  const target = kindOfJob(job);
+  // The asteroid is close enough to be reached without a swing.
+  const toMars = target !== null && target !== 'asteroid';
   const more = useMemo(
     () => additions(now, plan, task).some(({ key }) => key !== 'fins'),
     [now, plan, task],
@@ -420,9 +424,11 @@ function Table({
       ? text.says.tooMuch
       : risky
         ? text.says.poor
-        : free >= 20
-          ? text.says.orbit
-          : text.says.orbitFull;
+        : toMars
+          ? text.says.mars
+          : free >= 20
+            ? text.says.orbit
+            : text.says.orbitFull;
     if (risky) mood = 'worried';
   } else if (height > 0) says = text.says.job;
   else {
@@ -542,6 +548,7 @@ function Table({
           look={look}
           dream={flight !== null && blocked !== null}
           waits={papers}
+          mars={toMars}
           strangers={
             !task.capsule &&
             now.hangar !== undefined &&

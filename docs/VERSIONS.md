@@ -8,6 +8,7 @@ To go back, tell Claude which one, for example "go back to the version of Decemb
 
 | Date       | What was new                                                                 | Open it                                                                                           |
 | ---------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| 2026-12-31 | Chapter 4: Mars, from the first scout to the stone at the old river          | [bfc7f88](https://github.com/adipro1/plan-the-burn/tree/bfc7f8876cf1729e202bd08f4d1f6a98592a61fb) |
 | 2026-12-30 | The whole game polished: calmer sounds, better people, no freeze on the Moon | [e5484a4](https://github.com/adipro1/plan-the-burn/tree/e5484a44749597acaa9d72901a01f7b7c9d42e6b) |
 | 2026-12-30 | The trial landing on Mars, smoother and with new sounds                      | [65fdaf4](https://github.com/adipro1/plan-the-burn/tree/65fdaf42fe45677b36a2da04f009c4afc93d0f13) |
 | 2026-12-28 | The game starts in half the time                                             | [d17213f](https://github.com/adipro1/plan-the-burn/tree/d17213f36a48c986efe797aa18c0b4a0df70e2de) |

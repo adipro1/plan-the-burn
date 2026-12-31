@@ -90,7 +90,7 @@ export class BounceScene extends SpaceFilm<BounceBeat> {
     super(kit, rover ? 'small-rover' : 'lander');
     const { yard } = kit;
     this.#parcel = buildParcel(yard, rover);
-    this.#bags = new Bags(yard, this.#parcel.ball);
+    this.#bags = new Bags(yard, this.#parcel);
     this.#shell = buildShell(yard, 1.12 * this.#parcel.large);
     this.#ropes = yard.make((s) => {
       for (const x of [-0.3, 0, 0.3]) s.bar('dull', [x * 0.3, 0, 0], [x, ROPE, x * 0.6], 0.012, 8);
@@ -100,7 +100,7 @@ export class BounceScene extends SpaceFilm<BounceBeat> {
     this.#dust = new HitDust(kit.noise);
     this.#mirror = groundMirror(gl);
     this.#space = kit.mirror;
-    this.#tumble.add(this.#parcel.object, this.#bags.mesh);
+    this.#tumble.add(this.#parcel.object, this.#bags.mesh, this.#bags.cloth);
     this.#squash.add(this.#tumble);
     this.scene.add(
       this.#ground.group,
@@ -187,7 +187,8 @@ export class BounceScene extends SpaceFilm<BounceBeat> {
     if (!this.#shades.includes(0)) this.#shades.push(0);
   }
   #stone = 0;
-
+  /** Whether the empty bags already lie on this ground. */
+  #laid = false;
   protected paint(gl: WebGLRenderer, screen: Screen): void {
     const shot = this.#shot();
     const film = this.#film;
@@ -355,6 +356,11 @@ export class BounceScene extends SpaceFilm<BounceBeat> {
     const wobble = Math.exp(-since * 2.6) * strong;
     const puffs = key === 'puffs' ? 0.35 * Math.exp(-((film - 0.25) % NEXT) * 8) : 0;
     const slack = key === 'shrinks' ? 0.3 * (1 - flat) : torn && down && !lies ? 0.5 : 0;
+    if (flat > 0.4 && !this.#laid) {
+      const under = ball.y - R;
+      this.#bags.settle((u, v) => this.#ground.heightAt(ball.x + u, ball.z + v) - under);
+    }
+    this.#laid = flat > 0.4;
     this.#bags.set(full, flat, Math.max(wobble, puffs, slack), clock, lies || key === 'gone');
 
     // Squashed by the ground, then long, then a ball again.
@@ -379,7 +385,7 @@ export class BounceScene extends SpaceFilm<BounceBeat> {
     );
     const { large, object } = this.#parcel;
     const falls = lies ? flat : key === 'gone' ? 0.62 : 0;
-    object.position.y = mix(-MIDDLE * large, -R + 0.03, falls);
+    object.position.y = mix(-MIDDLE * large, -R + 0.03 + 0.07 * large, falls);
     const tilt = lies ? (((end?.tilt ?? 0) * Math.PI) / 180) * smooth(0.3, 1, flat) : 0;
     // One that is lost lies on its side.
     object.quaternion.setFromAxisAngle(LEANS, key === 'gone' ? 1.95 : tilt);
@@ -583,11 +589,16 @@ export class BounceScene extends SpaceFilm<BounceBeat> {
       this.reel.seconds = shot.start + shot.lasts * 0.4;
       this.paint(gl, screen);
       this.#ground.shade(gl, this.scene);
+      // Right after those shadows the renderer counts no lights, so the next picture is another one.
+      this.#shades = [];
+      this.paint(gl, screen);
+      this.paint(gl, screen);
     }
     all.forEach((count, shape) => (shape.drawRange.count = count));
     gl.setRenderTarget(null);
     this.#place = this.#making = '';
     this.#waited = this.#before = this.#stone = 0;
+    this.#laid = false;
     this.#plan = this.#film = null;
     this.reel.seconds = this.reel.clock = 0;
   }

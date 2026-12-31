@@ -310,7 +310,8 @@ function Page() {
       act={change}
       why={null}
       waits={wish.has('waits')}
-      open={(wish.get('open') as Panel) ?? null}
+      at={(wish.get('open') as Panel) ?? null}
+      onLab={() => console.info('lab')}
       onHome={(then) => then()}
       onClose={() => console.info('close')}
       onBuild={(what) => console.info('build', what)}

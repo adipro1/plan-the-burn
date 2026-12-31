@@ -151,7 +151,7 @@ export const journeyText = {
     extras: 'Extras',
   } satisfies Readonly<Record<Unlock, string>>,
   tease: {
-    text: 'We are making this chapter now. Your agency goes on until it is ready.',
+    text: 'This chapter is still to come. Your agency goes on until it is ready.',
     button: 'Back to your land',
   },
 } as const;

@@ -63,7 +63,7 @@ const FRAGMENT = /* glsl */ `
       float ends = 1.0 - share;
       float gas = exp(-2.3 * r * r) * ends * ends * pow(radius / wide, 1.25) * (1.0 + 0.95 * thread * smoothstep(0.0, 0.2, share));
       // Knots of light where the gas bounces inside the jet, close to the nozzle.
-      float knots = 0.62 + 0.38 * cos(down / radius * 2.6);
+      float knots = 0.62 + KNOTS * cos(down / radius * 2.6);
       float core = exp(-3.6 * dot(p.xz, p.xz) / (radius * radius)) * exp(-down / (radius * 4.2)) * knots;
       vec3 color = mix(vec3(1.0, 0.47, 0.17), vec3(1.0, 0.66, 0.40), clamp(gas * 1.6, 0.0, 1.0));
       light += (color * gas * 1.15 + vec3(1.0, 0.88, 0.74) * core * 3.4) * thick_ * 0.55;
@@ -86,7 +86,8 @@ export class Jet {
     floorAt: { value: -1e9 },
   };
 
-  constructor(noise: Texture, radius: number, seed: number) {
+  /** `empty` is for space: without air around it nothing makes the gas bounce, so it has no knots. */
+  constructor(noise: Texture, radius: number, seed: number, empty = false) {
     this.#radius = radius;
     const geometry = new CylinderGeometry(1, 1, 1, 20, 1);
     geometry.translate(0, -0.5, 0);
@@ -100,7 +101,10 @@ export class Jet {
           noiseMap: { value: noise },
         },
         vertexShader: VERTEX.replaceAll('OPENS', OPENS),
-        fragmentShader: FRAGMENT.replaceAll('OPENS', OPENS),
+        fragmentShader: FRAGMENT.replaceAll('OPENS', OPENS).replace(
+          'KNOTS',
+          empty ? '0.0' : '0.38',
+        ),
         transparent: true,
         depthWrite: false,
         blending: CustomBlending,

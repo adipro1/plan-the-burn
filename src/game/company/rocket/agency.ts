@@ -297,6 +297,16 @@ function gearFor(company: Company, job: string | null): { price: number; days: n
   return { price: tenth(gear.price * share), days: Math.round(gear.days * share) };
 }
 
+/** Days for what the crew builds beside the rocket, today. No rocket for the job is ready before. */
+export const gearDays = (company: Company, job: string | null): number =>
+  gearFor(company, job).days;
+/** Why a rocket for this job should not be begun today, if it takes so many days. */
+export const tooEarly = (
+  company: Company,
+  job: string | null,
+  days = gearDays(company, job),
+): string | null => buildClosed(company, job, company.day + days);
+
 /** What the building of a rocket for a job costs, M. */
 export interface RocketBill {
   readonly rocket: number;
@@ -395,8 +405,9 @@ export function buildRocket(
     const { total, advance } = billOf(company, plan, job, use);
     if (company.money + advance < total) return 'not-enough-money';
     const { goal, payload } = taskOf(company, job);
-    const until = company.day + buildingDays(company, plan, job, use);
-    const early = buildClosed(company, job, until);
+    const days = buildingDays(company, plan, job, use);
+    const until = company.day + days;
+    const early = tooEarly(company, job, days);
     if (early) return early;
     const id = newId(company);
     const craft = craftOfJob(job);

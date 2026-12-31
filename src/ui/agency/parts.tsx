@@ -6,8 +6,9 @@ import { type Area, areasOf } from '../../game/company/guide.ts';
 import type { Step } from '../../game/company/guide.ts';
 import { savesForPad } from '../../game/company/rocket/hangar.ts';
 import { landForSale } from '../../game/company/land.ts';
+import type { MarsWhy } from '../../game/company/mars/way.ts';
 import type { Company } from '../../game/company/state.ts';
-import { doIt, open, runTime, useAgency } from '../../state/agencyStore.ts';
+import { doIt, type MarsCard, open, runTime, useAgency } from '../../state/agencyStore.ts';
 import { agencyText as text, refusalText, stepText, waitText } from '../../text/agency.ts';
 import { answerInvestors } from '../../game/company/moonway.ts';
 import { chapterThreeText } from '../../text/chapter-three.ts';
@@ -65,6 +66,16 @@ export function wordsOf(step: Step, company: Company): ReturnType<typeof stepTex
     : stepText(step);
 }
 
+const MARS_CARDS: Readonly<Record<MarsWhy, MarsCard>> = {
+  draw: 'bench',
+  yard: 'yard',
+  driver: 'yard',
+  drive: 'drive',
+  order: 'drive',
+  letter: 'letter',
+  names: 'plate',
+};
+
 /** What the screen of a step is about. */
 export const screenOf = (step: Step, company: Company) => ({
   ...(step.kind === 'enlarge' && {
@@ -73,6 +84,7 @@ export const screenOf = (step: Step, company: Company) => ({
   ...(step.kind === 'land' && { plot: landForSale(company)[0]?.plot ?? null }),
   ...(step.kind === 'design' && { designing: step.contract }),
   ...(step.kind === 'finish' && { bench: step.craft }),
+  ...(step.kind === 'mars' && { marsAt: MARS_CARDS[step.why] }),
 });
 
 /** What the golden button does and says for a step, or null if there is only waiting to do. */

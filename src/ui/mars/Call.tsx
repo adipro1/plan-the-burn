@@ -10,6 +10,7 @@ import {
 import { speedOut } from '../../sim/mars/voyage.ts';
 import { marsRoomText } from '../../text/mars-room.ts';
 import { Face } from '../agency/Face.tsx';
+import { million } from '../format.ts';
 import { MarsBall, Orbiter } from './draw/Craft.tsx';
 import { Sheet, useNumbers } from './pieces.tsx';
 
@@ -79,7 +80,7 @@ export function Call({
 
 function Choice({
   ask,
-  option: { key, fuel, gives, height, dose },
+  option: { key, fuel, fuelLow, fuelHigh, pays, gives, height, dose },
   onOver,
   onAnswer,
 }: {
@@ -106,7 +107,12 @@ function Choice({
       <span className="mars-facts">
         {height !== undefined && <span>{text.height(height)}</span>}
         {gives !== undefined && <span data-good>{text.gives(gives)}</span>}
-        <span data-low={fuel > 0.3 || undefined}>{text.fuel(fuel)}</span>
+        {pays !== undefined && <span data-good>{text.pays(million(pays))}</span>}
+        <span data-good={fuel < 0.005 || undefined} data-low={fuel > 0.3 || undefined}>
+          {fuelLow !== undefined && fuelHigh !== undefined
+            ? text.fuelBetween(fuelLow, fuelHigh)
+            : text.fuel(fuel)}
+        </span>
       </span>
       <span className="trouble-price">{price}</span>
       {dose && (

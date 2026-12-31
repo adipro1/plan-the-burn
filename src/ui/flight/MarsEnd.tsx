@@ -53,7 +53,11 @@ async function lastPhoto(drive: NonNullable<Company['mars']>['drive']): Promise<
   if (!drive) return null;
   const { knownPhoto } = await import('../../render/mars/drive/DriveScene.ts');
   const state = driveOn(drive.plan, drive.choices);
-  return (await knownPhoto(state, state.legs.length - 1)) ?? null;
+  const leg = state.legs.length - 1;
+  const known = await knownPhoto(state, leg);
+  if (known) return known;
+  // Whoever has loaded the page again since then gets it taken once more.
+  return (await import('../mars/drive/photo.ts')).drivePhoto(state, leg);
 }
 
 /** The moon on a sheet of its own, which the wall takes over when it is there. */

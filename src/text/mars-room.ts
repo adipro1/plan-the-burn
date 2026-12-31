@@ -21,7 +21,7 @@ const kinds: Readonly<Record<MarsKind, { name: string; about: string; good: stri
     good: 'Better photos of the landing places, and faster mail later.',
   },
   lander: {
-    name: 'Small lander',
+    name: 'Weather station',
     about: 'Bounces down on airbags and feels the weather.',
     good: 'You know the air and the wind before the rover comes.',
   },
@@ -32,7 +32,7 @@ const kinds: Readonly<Record<MarsKind, { name: string; about: string; good: stri
   },
   'small-rover': {
     name: 'Rover, small',
-    about: 'Comes down on airbags, like the small lander.',
+    about: 'Comes down on airbags, like the weather station.',
     good: 'Light and cheap. Room for one tool.',
   },
   rover: {
@@ -75,7 +75,7 @@ const asks: Readonly<
     },
     choices: {
       sleep: ['Put it to sleep', 'Nobody steers for a week. It drifts'],
-      awake: ['Stay awake', 'It stays on course and takes the storm'],
+      awake: ['Stay awake', 'It measures the storm for the Sun watchers'],
     },
   },
   course: {
@@ -90,6 +90,16 @@ const asks: Readonly<
       wait: ['Measure again first', 'Then we know it well. Turning late costs more'],
     },
   },
+};
+
+/** What an idea is good for, after "the lab is learning". */
+const learn: Readonly<Record<string, string>> = {
+  'planet-flybys': 'how to swing past a planet',
+  'deep-space-link': 'how to hear a whisper from far away',
+  'heat-shield': 'how to get through the air of Mars',
+  'folding-rover-bay': 'how to fold a rover into its box',
+  'rover-laboratory': 'how to put a laboratory on wheels',
+  'weather-radar': 'how to see through clouds',
 };
 
 const finds: Readonly<Record<DriveFind, Words>> = {
@@ -198,6 +208,8 @@ export const marsRoomText = {
   },
   ribbon: {
     label: 'The calendar of the planets',
+    /** The next flag, by its name. */
+    flag: (name: string, count: number) => `${name} ${inDays(count)}`,
     today: 'Today',
     best: 'Best day',
     window: 'Time to go',
@@ -208,6 +220,7 @@ export const marsRoomText = {
   },
 
   kinds,
+  learn: (idea: string, name: string): string => learn[idea] ?? name.toLowerCase(),
   send: {
     button: 'Send something',
     title: 'What goes ahead?',
@@ -215,6 +228,11 @@ export const marsRoomText = {
     laterTitle: 'What flies next?',
     laterAbout: 'Mars comes close only every 26 months. In between there is other work.',
     build: 'Build its rocket',
+    lab: 'To the lab',
+    learns: (idea: string) => `The lab must learn first: ${idea}`,
+    learning: (idea: string, day: string) => `The lab is learning ${idea}. Ready on ${day}`,
+    scientists: (count: number) =>
+      count === 1 ? 'It needs one more scientist' : `It needs ${String(count)} more scientists`,
     pay: (all: string) => `Clients pay ${all}`,
     recommended: 'Toni would begin here',
     state: {
@@ -249,7 +267,11 @@ export const marsRoomText = {
     ...asks,
     who: 'Mission control',
     choice: (ask: VoyageAsk, key: string): Words => asks[ask].choices[key] ?? [key, ''],
-    fuel: (share: number) => (share < 0.005 ? 'No fuel' : `${percent(share)} of its fuel`),
+    fuel: (share: number) =>
+      share < 0.005 ? 'Costs no fuel' : `Costs ${percent(share)} of its fuel`,
+    fuelBetween: (low: number, high: number) =>
+      `Costs ${String(Math.round(low * 100))} to ${percent(high)} of its fuel`,
+    pays: (amount: string) => `Pays ${amount} if it comes through`,
     height: (km: number) => `${thin(km)} km high`,
     gives: (speed: number) => `+${speed.toFixed(2)} km/s for free`,
     dose: (low: number, high: number) => `${tens(low)} to ${tens(high)}`,
@@ -274,6 +296,7 @@ export const marsRoomText = {
       health < 0.03
         ? `The storm is over and ${name} is as good as new.${fuel > 0.02 ? ` Steering back cost ${percent(fuel)} of its fuel.` : ''}`
         : `${name} is awake, with ${percent(health)} less in good order. It says some odd things, but it says them.`,
+    pays: (amount: string) => `The Sun watchers pay ${amount} for its numbers.`,
     course: (name: string, fuel: number) =>
       fuel < 0.05
         ? `${name} flies right at the ring. A small push was enough.`
@@ -401,6 +424,7 @@ export const marsRoomText = {
         short: ['The short way', 'Straight over the stones'],
         round: ['The long way round', 'Through the sand, slow'],
         look: ['Past the odd thing', 'Something lies over there'],
+        sleep: ['Let the dust pass first', 'Then the long way round, with a clear view'],
       },
       sand: {
         slow: ['Slowly, back and forth', 'Always works'],
@@ -426,12 +450,12 @@ export const marsRoomText = {
     days,
     battery: 'Battery',
     wear: 'Wheels',
-    chance: (share: number) => `${inTen(share)} goes well`,
+    chance: (share: number) => (share < 0.03 ? 'This cannot go well' : `${inTen(share)} goes well`),
     sure: 'Always works',
     worst: (count: number) => `If not: ${days(count)}`,
     loads: (count: number) => `Charges for ${days(count)} first`,
     sees: (tool: string, has: boolean) =>
-      has ? `The ${tool} will see it` : `Without a ${tool}, 3 in 10`,
+      has ? `The ${tool} will see it` : `Without a ${tool}, 3 in 10 that we see it`,
     waiting: 'Waiting for the picture',
     waitingAbout: (minutes: number) =>
       `The order takes ${String(minutes)} minutes to Mars. Tomorrow we will know.`,
@@ -509,6 +533,9 @@ export const marsRoomText = {
     letter: 'Somebody wrote to us. With crayons. I have read it four times.',
     names: 'There is an empty metal plate here. It needs a first name.',
     first: 'That red dot is Mars. Let us send somebody ahead to have a look.',
+    /** What the lab has to find out before anything can leave. */
+    learns: (what: string) => `First our lab has to learn ${what}.`,
+    learning: (what: string, day: string) => `The lab is learning ${what}. Ready on ${day}.`,
     window: (count: number) =>
       `The planets line up ${inDays(count)}. A rocket built now is in time.`,
     open: (count: number) =>

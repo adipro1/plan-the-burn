@@ -7,6 +7,7 @@ import { useCompany } from '../../agency/parts.tsx';
 import { shot } from '../../audio/engine.ts';
 import { Ask, type Speaker } from '../../flight/Ask.tsx';
 import { speaker } from '../../flight/film.ts';
+import { landUnseen } from '../films/crew.ts';
 import { Figure, Opening, Words, put, useBeat, useEveryFrame, useReel } from '../films/Frame.tsx';
 import { type Heard, useFilmSound } from '../films/sound.ts';
 import type { FilmStage } from '../films/stage.ts';
@@ -51,7 +52,7 @@ export default function TouchFilm({
       if (!landing) throw new Error('Nothing here touches an asteroid.');
       return TouchScene.make(gl, noise, livery);
     },
-    onDone,
+    () => landUnseen(voyage, onAnswer, onDone),
     (made) => landing && made.start(landing.plan, landing.choices),
   );
   if (!film || !landing) return <Opening />;

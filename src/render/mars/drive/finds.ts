@@ -61,8 +61,8 @@ function plate({
     const square = 1 / (Math.abs(u) ** 3.2 + Math.abs(v) ** 3.2) ** (1 / 3.2);
     const jag =
       0.15 * hills(u * 1.6 + seed, v * 1.6, seed) +
-      0.075 * hills(u * 4.6, v * 4.6 + seed, seed + 1) +
-      0.034 * hills(u * 13, v * 13, seed + 2);
+      0.06 * hills(u * 4.6, v * 4.6 + seed, seed + 1) +
+      0.016 * hills(u * 13, v * 13, seed + 2);
     const r = square * (0.9 + rough * jag);
     return [u * r * long, v * r * wide] as const;
   });

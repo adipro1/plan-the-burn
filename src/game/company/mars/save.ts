@@ -1,14 +1,15 @@
-import { MARS_JOB_OF, type MarsKind } from '../../../data/company/mars.ts';
+import { kindOfJob, MARS_JOB_OF, type MarsKind } from '../../../data/company/mars.ts';
 import { ASTRONAUTS } from '../../../data/company/astronauts.ts';
 import { schedule } from '../engine.ts';
 import { chapterOf } from '../rocket/hangar.ts';
+import { isBuiltRocket } from '../rocket/check.ts';
 import { flyMars, MARS_SITES } from '../rocket/mars.ts';
 import type { Company } from '../state.ts';
-import { firstMars, planWindows } from './agency.ts';
+import { bringsRover, firstMars, planWindows, roverOf } from './agency.ts';
 import { flyTouch } from './asteroid.ts';
 import { flyBounce } from './bounce.ts';
 import { driveOn } from './drive.ts';
-import { checkRover } from './rover.ts';
+import { checkRover, ROVER, type RoverDesign } from './rover.ts';
 import type { Mars, Voyage } from './state.ts';
 import { callAfter, flyVoyage } from './voyage.ts';
 
@@ -104,9 +105,15 @@ export function mendMars(company: Company): void {
   if (mars.swung !== undefined && !isNumber(mars.swung)) delete mars.swung;
   if (mars.drove !== undefined && !isNumber(mars.drove)) delete mars.drove;
   if (mars.question !== undefined && !isNumber(mars.question)) delete mars.question;
-  if (mars.kept !== undefined && !(isRecord(mars.kept) && isRecord(mars.kept.plan)))
-    delete mars.kept;
-  if (mars.rover !== undefined && !works(() => checkRover(mars.rover as never))) delete mars.rover;
+  if (mars.kept !== undefined) {
+    // An older save knows only one rocket in the shed.
+    const kept = [mars.kept].flat().filter(isKept);
+    if (kept.length > 0) mars.kept = kept;
+    else delete mars.kept;
+  }
+  if (mars.rover !== undefined && !isRover(mars.rover)) delete mars.rover;
+  const plain = mars.rover ? undefined : roverOnItsWay(company);
+  if (plain) mars.rover = plain;
   const { driver, letter, names } = mars;
   const known = (person: unknown) => isText(person) && Object.hasOwn(ASTRONAUTS, person);
   if (!isRecord(driver) || !known(driver.person) || !isNumber(driver.practice)) mars.driver = null;
@@ -126,6 +133,59 @@ export function mendMars(company: Company): void {
   mendCalendar(company, mars);
 }
 
+const isKept = (value: unknown): boolean =>
+  isBuiltRocket(value) &&
+  isRecord(value) &&
+  isText(value['name']) &&
+  isKind(kindOfJob(value['job'] as string));
+
+const isRover = (value: unknown): value is RoverDesign => {
+  if (!isRecord(value) || !isText(value['name']) || !isTexts(value['tools'])) return false;
+  const { size, wheels, power, tools } = value;
+  const has = (key: 'size' | 'wheels' | 'power' | 'tools', one: unknown) =>
+    isText(one) && Object.hasOwn(ROVER[key], one);
+  return (
+    has('size', size) &&
+    has('wheels', wheels) &&
+    has('power', power) &&
+    (tools as string[]).every((one) => has('tools', one)) &&
+    checkRover(value as unknown as RoverDesign).length === 0
+  );
+};
+/** Something has been built already, so it needs a drawing, too: the plainest one with its name. */
+function roverOnItsWay(company: Company): RoverDesign | undefined {
+  const { mars, hangar } = company;
+  const job = [hangar?.rocket, ...(mars?.kept ?? [])].find((one) => bringsRover(one?.job))?.job;
+  const built = [roverOf(company), ...(mars?.voyages ?? [])].find(
+    (one) => one && bringsRover(MARS_JOB_OF[one.kind]),
+  );
+  const kind = built?.kind ?? kindOfJob(job ?? null);
+  if (!kind) return undefined;
+  const size = kind === 'rover' ? 'large' : 'small';
+  return { name: built?.name ?? 'Rover', size, wheels: 'soft', power: 'sun', tools: ['camera'] };
+}
+
+/** Numbers that the page about an arrival shows. Without them there is nothing to read. */
+const ENDS = {
+  landing: ['worth', 'fall', 'side', 'tilt', 'stone', 'left', 'miss', 'push', 'heat'],
+  bounce: ['fall', 'bounces', 'tilt'],
+  touch: ['grams', 'depth'],
+} as const;
+const STORIES = {
+  landing: ['soft', 'bent', 'stuck', 'far', 'crashed', 'empty', 'torn'],
+  bounce: ['soft', 'tilted', 'torn', 'hard', 'stuck'],
+  touch: ['full', 'little', 'empty', 'sank'],
+} as const;
+const isEnd = (kind: unknown, end: unknown): boolean => {
+  if (kind !== 'landing' && kind !== 'bounce' && kind !== 'touch') return false;
+  return (
+    isRecord(end) &&
+    ['success', 'partial', 'lost'].includes(String(end['outcome'])) &&
+    (STORIES[kind] as readonly string[]).includes(String(end['story'])) &&
+    ENDS[kind].every((key) => isNumber(end[key])) &&
+    (kind === 'touch' || isSite(end['site']))
+  );
+};
 const isNews = (value: unknown): boolean =>
   isRecord(value) &&
   isText(value['name']) &&
@@ -134,11 +194,14 @@ const isNews = (value: unknown): boolean =>
     ? isNumber(value['health'])
     : value['kind'] === 'lost-way'
       ? isKind(value['of'])
-      : ['landing', 'bounce', 'touch'].includes(String(value['kind'])) && isRecord(value['end']));
+      : isEnd(value['kind'], value['end']) &&
+        isKind(value['of']) &&
+        (value['kind'] !== 'touch' || isNumber(value['pay'])));
 
 const isDrive = (value: unknown): boolean =>
   isRecord(value) &&
   isRecord(value['plan']) &&
+  isRover(value['plan']['design']) &&
   isTexts(value['choices']) &&
   (value['until'] === null || isNumber(value['until'])) &&
   works(() => {

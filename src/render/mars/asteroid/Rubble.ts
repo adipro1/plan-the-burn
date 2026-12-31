@@ -14,6 +14,7 @@ import {
 } from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createRandom } from '../../../sim/rng.ts';
+import { soften } from '../stones.ts';
 import { DEEP, type Place, type Stone, stones, surfaceAt } from './shape.ts';
 
 /** Rings around the place of the touch. They grow with the distance, so one mesh is the whole ball. */
@@ -113,7 +114,7 @@ function bodyShape(place: Place): BufferGeometry {
 }
 
 /** A broken stone with flat sides. */
-export function stoneShape(detail: number, seed: number): BufferGeometry {
+export function stoneShape(detail: number, seed: number, worn = 0.35): BufferGeometry {
   const random = createRandom(seed);
   const shape = mergeVertices(
     new IcosahedronGeometry(1, detail).deleteAttribute('uv').deleteAttribute('normal'),
@@ -124,7 +125,13 @@ export function stoneShape(detail: number, seed: number): BufferGeometry {
   }));
   const place = shape.getAttribute('position');
   for (let i = 0; i < place.count; i++) {
-    AT.fromBufferAttribute(place, i).multiplyScalar(0.9 + 0.2 * random());
+    AT.fromBufferAttribute(place, i);
+    // One with many sides is lumpy, and only a little rough on top of it.
+    const { x, y, z } = AT;
+    const lumps =
+      0.1 * Math.sin(x * 3.7 + seed) * Math.sin(y * 3.1 + 2 * z) +
+      0.045 * Math.sin(x * 8.3 - z * 6.1) * Math.sin(y * 9.7 + seed);
+    AT.multiplyScalar(detail > 1 ? 1 + lumps + 0.05 * random() : 0.9 + 0.2 * random());
     for (const { way, at } of cuts) {
       const over = AT.dot(way) - at;
       if (over > 0) AT.addScaledVector(way, -over * 0.9);
@@ -134,8 +141,19 @@ export function stoneShape(detail: number, seed: number): BufferGeometry {
   const flat = shape.toNonIndexed();
   shape.dispose();
   flat.computeVertexNormals();
-  return flat;
+  return soften(flat, worn);
 }
+
+/** From this size on, m, a stone near the camera shows that it has only a few sides. */
+const HAND = 0.09;
+/** A stone of the middle size gets the good shape from here on, m. */
+const LARGE = 0.55;
+/** m from the touch, along the ground. Behind the first one nothing can be seen from low down. */
+const HORIZON = 135;
+const BESIDE = 70;
+const farOf = ({ at: [x, y, z] }: Stone): number =>
+  DEEP * Math.acos((y + DEEP) / Math.hypot(x, y + DEEP, z));
+const sorted = (list: readonly Stone[]): Stone[] => list.toSorted((a, b) => farOf(a) - farOf(b));
 
 function scatter(
   shape: BufferGeometry,
@@ -166,14 +184,30 @@ class Ground {
     const body = new Mesh(bodyShape(place), material);
     body.castShadow = body.receiveShadow = true;
     body.frustumCulled = false;
-    const [rough, fine] = shapes;
+    const [rough, fine, worn, good] = shapes;
     this.group.add(body);
-    if (!rough || !fine) return;
+    if (!rough || !fine || !worn || !good) return;
     const more = place === 'ridge';
     const near = (list: readonly Stone[], shape: BufferGeometry) =>
       this.group.add(scatter(shape, material, list));
-    near(stones(3600, [0.0024, 0.075], [0.016, more ? 0.3 : 0.14], place, 3, 1.9), rough);
-    near(stones(more ? 460 : 400, [0.01, 0.24], [0.17, 2.6], place, 4, 1.25), fine);
+    const gravel = stones(3600, [0.0024, 0.075], [0.016, more ? 0.3 : 0.14], place, 3, 1.9);
+    near(
+      gravel.filter(({ r }) => r < HAND),
+      rough,
+    );
+    near(
+      gravel.filter(({ r }) => r >= HAND),
+      worn,
+    );
+    const middle = stones(more ? 460 : 400, [0.01, 0.24], [0.17, 2.6], place, 4, 1.25);
+    near(
+      middle.filter(({ r }) => r < LARGE),
+      fine,
+    );
+    near(
+      middle.filter(({ r }) => r >= LARGE),
+      good,
+    );
   }
 }
 
@@ -183,22 +217,43 @@ export class Rubble {
   readonly #material: MeshLambertMaterial;
   readonly #grounds: Readonly<Record<Place, Ground>>;
   readonly #far: readonly InstancedMesh[];
+  /** How many of them lie in front of the horizon. They come first in the list. */
+  readonly #seen: readonly number[];
   readonly #shapes: readonly BufferGeometry[];
 
   constructor(tile: Texture) {
     this.#material = rubbleMaterial(tile);
-    this.#shapes = [stoneShape(0, 5), stoneShape(1, 9), stoneShape(1, 23)];
-    const [rough, fine, other] = this.#shapes as [BufferGeometry, BufferGeometry, BufferGeometry];
+    this.#shapes = [
+      stoneShape(0, 5),
+      stoneShape(1, 9),
+      stoneShape(3, 23, 0.6),
+      stoneShape(4, 9, 0.6),
+    ];
+    const [rough, fine, other, good] = this.#shapes as [
+      BufferGeometry,
+      BufferGeometry,
+      BufferGeometry,
+      BufferGeometry,
+    ];
     this.#grounds = {
       pond: new Ground('pond', this.#material, this.#shapes),
       ridge: new Ground('ridge', this.#material, this.#shapes),
     };
     // The large ones are round enough to be looked at, the thousands of small ones are not.
-    this.#far = [
-      scatter(rough, this.#material, stones(5600, [0.08, Math.PI], [1.2, 5], 'pond', 11)),
-      scatter(fine, this.#material, stones(800, [0.1, Math.PI], [3.6, 13], 'pond', 12)),
-      scatter(other, this.#material, stones(90, [0.2, Math.PI], [9, 30], 'pond', 13)),
-    ];
+    const small = sorted(stones(5600, [0.08, Math.PI], [1.2, 5], 'pond', 11));
+    const middle = sorted(stones(800, [0.1, Math.PI], [3.6, 13], 'pond', 12));
+    const large = sorted(stones(90, [0.2, Math.PI], [9, 30], 'pond', 13));
+    const close = small.findIndex((one) => farOf(one) > 48);
+    const beside = middle.findIndex((one) => farOf(one) > BESIDE);
+    const lists = [
+      [good, small.slice(0, close)],
+      [rough, small.slice(close)],
+      [good, middle.slice(0, beside)],
+      [fine, middle.slice(beside)],
+      [other, large],
+    ] as const;
+    this.#far = lists.map(([shape, list]) => scatter(shape, this.#material, list));
+    this.#seen = lists.map(([, list]) => list.filter((one) => farOf(one) < HORIZON).length);
     this.group.add(this.#grounds.pond.group, this.#grounds.ridge.group, ...this.#far);
     this.show('pond', 'far');
   }
@@ -209,8 +264,13 @@ export class Rubble {
       const { group } = this.#grounds[key];
       group.visible = key === place;
       for (const mesh of group.children) mesh.castShadow = shadows !== 'none';
+      // From high up nobody can see the gravel.
+      for (const gravel of group.children.slice(1, 3)) gravel.visible = shadows !== 'far';
     }
-    for (const mesh of this.#far) mesh.castShadow = shadows === 'far';
+    this.#far.forEach((mesh, i) => {
+      mesh.castShadow = shadows === 'far';
+      mesh.count = shadows === 'near' ? (this.#seen[i] ?? 0) : mesh.instanceMatrix.count;
+    });
   }
 
   dispose(): void {

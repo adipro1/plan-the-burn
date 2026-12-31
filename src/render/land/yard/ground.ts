@@ -1,4 +1,5 @@
 import { BufferAttribute, BufferGeometry, Color, IcosahedronGeometry } from 'three';
+import { soften } from '../../mars/stones.ts';
 import { SAND } from './place.ts';
 
 /** The red sand: how high it lies, and the way that the twin drives over it. Middle of the yard: 0. */
@@ -189,17 +190,20 @@ function shapeOf(
   return shape;
 }
 
-const RED = new Color(0x93492e);
-const PALE = new Color(0xab6e4c);
-const DEEP = new Color(0x713726);
+const RED = new Color(0x824a33);
+const PALE = new Color(0xa17557);
+const DEEP = new Color(0x64392a);
 const MIX = new Color();
 /** Large patches of paler and darker sand. */
 const sandColor = (x: number, _: number, z: number): Color => {
   const a = 0.5 + 0.5 * Math.sin(x * 0.31 + 2 * Math.sin(z * 0.23));
   const b = 0.5 + 0.5 * Math.sin(z * 0.62 - x * 0.17 + 1.1 * Math.sin(x * 0.4));
+  // Small spots, as the wind and many boots leave them.
+  const c =
+    Math.sin(x * 5.3 + 2.1 * Math.sin(z * 3.1)) * Math.sin(z * 4.7 + 1.7 * Math.sin(x * 2.3));
   return MIX.copy(RED)
-    .lerp(PALE, 0.55 * a * b)
-    .lerp(DEEP, 0.35 * (1 - a) * (1 - b));
+    .lerp(PALE, 0.5 * a * b + 0.2 * Math.max(0, c))
+    .lerp(DEEP, 0.4 * (1 - a) * (1 - b) + 0.26 * Math.max(0, -c));
 };
 
 const CELL = 0.5;
@@ -222,7 +226,7 @@ export function sandShape(to = 1): BufferGeometry {
   return shapeOf(places, index, sandColor);
 }
 
-const TRACK = new Color(0x743a27);
+const TRACK = new Color(0x532f22);
 /** A heap that has just been tipped, before somebody spreads it. */
 export function heapShape(x: number, z: number, high: number): BufferGeometry {
   const [rings, around] = [6, 22];
@@ -241,8 +245,8 @@ export function heapShape(x: number, z: number, high: number): BufferGeometry {
   return shapeOf(places, index, sandColor);
 }
 
-const STONE = new Color(0x553127);
-const DUSTY = new Color(0x864a35);
+const STONE = new Color(0x44302a);
+const DUSTY = new Color(0x70452f);
 /** All stones on the sand in one shape. Each lies half in it, and has flat sides. */
 export function boulderShape(): BufferGeometry {
   const places: number[] = [];
@@ -274,17 +278,26 @@ export function boulderShape(): BufferGeometry {
     add(x + r * 1.5 * Math.cos(turn), z + r * 1.4 * Math.sin(turn), r * 0.36, turn + 1, i + 20);
     add(x - r * 1.2 * Math.sin(turn), z + r * 1.6 * Math.cos(turn), r * 0.22, turn + 2, i + 40);
   });
-  return shapeOf(
+  const stones = shapeOf(
     places,
     places.filter((_, i) => i % 3 === 0).map((_, i) => i),
     (x, y, z) =>
       MIX.copy(STONE).lerp(DUSTY, Math.min(1, Math.max(0, 1.1 - (y - sandAt(x, z)) * 1.1))),
   );
+  return soften(stones, 0.5);
 }
 
-/** What the wheels have left behind on every round: two darker stripes. */
+/** From one edge of a track to the other: how far out, how dark, and how high over the sand, m. */
+const ACROSS = [
+  [-0.68, 0, 0.022],
+  [-0.4, 1, 0.045],
+  [0.4, 1, 0.045],
+  [0.68, 0, 0.022],
+] as const;
+/** What the wheels have left behind on every round: two darker stripes that end softly. */
 export function tracksShape(apart: number, wide: number): BufferGeometry {
   const places: number[] = [];
+  const dark: number[] = [];
   const index: number[] = [];
   for (const side of [-1, 1]) {
     const start = places.length / 3;
@@ -292,15 +305,21 @@ export function tracksShape(apart: number, wide: number): BufferGeometry {
       const [a, b] = [MARKS[(i + STEPS - 1) % STEPS], MARKS[(i + 1) % STEPS]];
       const [dx, dz] = [(b?.x ?? 0) - (a?.x ?? 0), (b?.z ?? 0) - (a?.z ?? 0)];
       const long = Math.hypot(dx, dz) || 1;
-      for (const edge of [-0.5, 0.5]) {
+      for (const [edge, deep, high] of ACROSS) {
         const out = side * apart + edge * wide;
         const [px, pz] = [x - (dz / long) * out, z + (dx / long) * out];
-        places.push(px, sandAt(px, pz) + 0.055, pz);
+        places.push(px, sandAt(px, pz) + high, pz);
+        // Every second print is deeper, so that a tread is seen from near by.
+        dark.push(deep * (i % 2 === 0 ? 0.8 : 0.6));
       }
       if (i === MARKS.length - 1) return;
-      const k = start + i * 2;
-      index.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
+      for (let e = 0; e < ACROSS.length - 1; e++) {
+        const k = start + i * ACROSS.length + e;
+        const n = k + ACROSS.length;
+        index.push(k, k + 1, n, k + 1, n + 1, n);
+      }
     });
   }
-  return shapeOf(places, index, () => TRACK);
+  let corner = 0;
+  return shapeOf(places, index, (x, y, z) => sandColor(x, y, z).lerp(TRACK, dark[corner++] ?? 0));
 }

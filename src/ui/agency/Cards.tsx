@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { Notice } from '../../game/company/state.ts';
 import type { LandStage } from '../../render/land/LandStage.ts';
-import { closeAlert, isWaiting, open, useAgency } from '../../state/agencyStore.ts';
+import { closeAlert, goOn as runOn, type MarsCard, open } from '../../state/agencyStore.ts';
 import { agencyText, noticeText } from '../../text/agency.ts';
 import { flightText } from '../../text/flight.ts';
 import { playText } from '../../text/play.ts';
@@ -31,9 +31,7 @@ export function AlertCard({ notice, stage }: { notice: Notice; stage: LandStage 
   const { title, text } = noticeText(notice);
   const goOn = () => {
     closeAlert(notice);
-    const { company, held } = useAgency.getState();
-    // Time goes on only if there is nothing else for the player to do.
-    useAgency.setState({ running: !held && company !== null && isWaiting(company) });
+    runOn();
   };
   if (notice.kind === 'milestone-reached')
     return <ChapterEnd stage={stage} mission={String(notice.values['mission'])} onClose={goOn} />;
@@ -67,6 +65,12 @@ export function AlertCard({ notice, stage }: { notice: Notice; stage: LandStage 
     'mars-names': 'mars',
     'mars-fetched': 'rocket',
   } as const;
+  const cards: Readonly<Record<string, MarsCard>> = {
+    'mars-window': 'send',
+    'mars-yard': 'yard',
+    'mars-letter': 'letter',
+    'mars-names': 'plate',
+  };
   const screen = notice.kind.startsWith('orbital-')
     ? ('station' as const)
     : (look[notice.kind as keyof typeof look] ?? null);
@@ -78,7 +82,7 @@ export function AlertCard({ notice, stage }: { notice: Notice; stage: LandStage 
           <MainButton
             onClick={() => {
               closeAlert(notice);
-              open(screen);
+              open(screen, { marsAt: cards[notice.kind] ?? null });
             }}
           >
             {notice.kind === 'tax-letter' ? playText.tax.look : agencyText.look}

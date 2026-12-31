@@ -1,6 +1,6 @@
 # Saved games for trying things out
 
-Each file is one saved game: in the game, open Saved games, then From a file.
+Each file is one saved game. The easy way: put `?dev` at the end of the address of the game, and the title gets a menu, Test a chapter. Or open Saved games, then From a file.
 
 | File                           | Where it stands                                           |
 | ------------------------------ | --------------------------------------------------------- |

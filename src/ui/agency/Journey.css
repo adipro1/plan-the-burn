@@ -70,7 +70,8 @@
   position: absolute;
   top: calc(100% + 10px);
   left: 50%;
-  display: grid;
+  /* Not there at all until then, or its words would count as words of the label. */
+  display: none;
   width: 330px;
   overflow: hidden;
   translate: -50% 0;
@@ -78,20 +79,17 @@
   text-align: left;
   background: var(--night);
   box-shadow: 0 12px 34px rgb(5 14 30 / 0.45);
-  opacity: 0;
-  visibility: hidden;
-  transform: translateY(-10px);
   transition:
-    opacity 0.16s,
-    transform 0.2s var(--land),
-    visibility 0.16s;
+    opacity 0.16s 0.12s,
+    transform 0.2s 0.12s var(--land);
   pointer-events: none;
 }
 .journey-mark:is(:hover, :focus-visible) .journey-peek {
-  opacity: 1;
-  visibility: visible;
-  transform: none;
-  transition-delay: 0.12s;
+  display: grid;
+  @starting-style {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
 }
 .journey-peek .chapter-card {
   width: 100%;

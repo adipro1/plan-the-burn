@@ -4,7 +4,7 @@
 
 1. Install [Node.js](https://nodejs.org) 22.18 or newer.
 2. In the project folder, run `npm install` once.
-3. Run `npm run dev` and open the link it prints. Add `old.html` to the link for the older game, `mars.html` for the landing on Mars.
+3. Run `npm run dev` and open the link it prints. Add `old.html` to the link for the older game, `mars.html` for the landing on Mars. With `?dev` at the end, the title gets a menu that starts any chapter.
 
 `npm run check` runs every check. The browser test needs `npx playwright install chromium` once. All other commands are in [CLAUDE.md](../CLAUDE.md).
 

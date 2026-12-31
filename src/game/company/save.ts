@@ -15,7 +15,7 @@ import { meetChoices } from './rocket/meet.ts';
 import { moonChoices } from './rocket/moon.ts';
 import { endMoonwalk, isMoonMemory, moonwalkChoices } from './rocket/moonwalk.ts';
 import type { ComingBack, RocketReport } from './rocket/hangar.ts';
-import { ENGINES, NOSES, WIDTHS } from '../../data/company/rockets.ts';
+import { isBuiltRocket, isPlan } from './rocket/check.ts';
 import type { Company, ResearchProject } from './state.ts';
 import { TECHNOLOGIES } from '../../data/company/technologies.ts';
 
@@ -186,23 +186,6 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const isNumber = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value);
 
-const isPlan = (value: unknown): boolean =>
-  isRecord(value) &&
-  typeof value['nose'] === 'string' &&
-  value['nose'] in NOSES &&
-  Array.isArray(value['stages']) &&
-  value['stages'].length > 0 &&
-  value['stages'].every(
-    (one: unknown) =>
-      isRecord(one) &&
-      String(one['engine']) in ENGINES &&
-      String(one['width']) in WIDTHS &&
-      isNumber(one['count']) &&
-      isNumber(one['tank']),
-  );
-
-const isListOrNothing = (value: unknown) => value === undefined || Array.isArray(value);
-
 function isHangar(value: unknown): boolean {
   if (!isRecord(value)) return false;
   const { draft, rocket, reports, engines, flown, highest, orbits, jobs, unread } = value;
@@ -210,14 +193,7 @@ function isHangar(value: unknown): boolean {
   const holds = (one: unknown) => isRecord(one) && isPlan(one['plan']);
   return (
     (draft === null || holds(draft)) &&
-    (rocket === null ||
-      (holds(rocket) &&
-        isRecord(rocket) &&
-        Array.isArray(rocket['faults']) &&
-        Array.isArray(rocket['risks']) &&
-        [rocket['firings'], rocket['offers'], rocket['late'], rocket['seats']].every(
-          isListOrNothing,
-        ))) &&
+    (rocket === null || isBuiltRocket(rocket)) &&
     Array.isArray(reports) &&
     reports.every(holds) &&
     [engines, flown, jobs, paid ?? {}, rode ?? {}].every(isRecord) &&

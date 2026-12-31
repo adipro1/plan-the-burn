@@ -19,7 +19,7 @@ import { chapterTwoText } from '../../text/chapter-two.ts';
 import { restOf } from '../../game/company/contracts.ts';
 import { fixedCosts, moneyLasts, rescueOptions } from '../../game/company/money.ts';
 import { landForSale, ownPlots, placeBuilding } from '../../game/company/land.ts';
-import { waitNow, workNow } from '../../game/company/skips.ts';
+import { looksAtMars, waitNow, workNow } from '../../game/company/skips.ts';
 import type { BuildingKind, Company } from '../../game/company/state.ts';
 import { useOffer } from '../../state/chapter.ts';
 import { LandStage } from '../../render/land/LandStage.ts';
@@ -365,7 +365,7 @@ function goTo(stage: LandStage, place: Place): void {
     return;
   }
   if (place === YARD) {
-    open('mars');
+    open('mars', { marsAt: 'yard' });
     return;
   }
   const building = company.buildings.find((one) => one.plot === place);
@@ -489,7 +489,7 @@ function Land({
   const great = useCarry((s) => s.great);
   const alert = party ? null : alertOf(state);
   const lateJob = useLateJob(alert);
-  const { moment, told: ending } = (party ? null : company.crew) ?? {};
+  const { moment, told: ending } = (party || looksAtMars(company) ? null : company.crew) ?? {};
   const told = state.skipTo === null ? ending : null;
   const flown = state.own?.step === 'result' || state.firing !== null;
   const busy =
@@ -613,8 +613,9 @@ function useAstronauts(company: Company, busy: boolean): boolean {
     if (begun) import('../orbital/words.ts').then(() => setReady(true)).catch(console.error);
   }, [begun]);
   // After a loss nobody goes to the training rooms: the stone has a page of its own.
-  const asked = asksNow(company) && company.astronauts?.open === null;
-  const elsewhere = useAgency((s) => s.screen !== 'astronauts');
+  // While the rover drives or a craft calls, whoever is at the door waits, too.
+  const asked = asksNow(company) && company.astronauts?.open === null && !looksAtMars(company);
+  const elsewhere = useAgency((s) => s.screen !== 'astronauts' && s.screen !== 'mars');
   useEffect(() => {
     if (asked && elsewhere && !busy) open('astronauts');
   }, [asked, elsewhere, busy]);
@@ -933,11 +934,7 @@ function Next({ company, stage }: { company: Company; stage: LandStage }) {
     chooses,
   });
   return (
-    <section
-      className="land-sheet absolute top-[84px] left-4 w-[348px] p-4"
-      aria-live="polite"
-      aria-label={line}
-    >
+    <section className="land-sheet next-card" aria-live="polite" aria-label={line}>
       <div className="flex items-center gap-3">
         <span className="size-14 shrink-0 overflow-hidden rounded-full bg-line">
           <Face portrait="toni" mood={quiet ? 'worried' : (speech?.mood ?? 'calm')} />
@@ -1223,6 +1220,8 @@ function useKeys(stage: LandStage | null): void {
       else if (event.key === 'Escape' && useLand.getState().mode === 'launch') stage.skipOwn();
       else if (useLand.getState().mode !== 'land' || useAgency.getState().title) return;
       else if (event.key === 'Escape') {
+        // The Mars room knows itself what can be left. A film on its way there cannot.
+        if (useAgency.getState().screen === 'mars') return;
         open(null);
         stage.visit(null);
       } else if (event.key === ' ' && !(event.target instanceof HTMLButtonElement)) {

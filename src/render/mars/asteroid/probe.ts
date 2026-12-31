@@ -212,7 +212,7 @@ export function buildProbe(yard: Yard, noise: Texture): Probe {
   head.add(grains);
   const jets = [-1, 1].flatMap((x) =>
     [-1, 1].map((z) => {
-      const jet = new Jet(noise, 0.07, x * 0.4 + z * 0.17);
+      const jet = new Jet(noise, 0.07, x * 0.4 + z * 0.17, true);
       jet.mesh.position.set(x * 0.68, DECK - 0.15, z * 0.66);
       // They blow past the arm to the outside.
       jet.mesh.rotation.set(-z * 0.4, 0, x * 0.4);

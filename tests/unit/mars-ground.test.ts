@@ -323,8 +323,7 @@ describe('the drive along the old river', () => {
       said.forEach((key, i) => {
         const { next } = driveOn(state.plan, said.slice(0, i));
         const leg = state.legs[i];
-        // A storm comes on any way, and the signs say so nowhere but on the weather mast.
-        if (!next || leg?.trouble === 'storm') return;
+        if (!next) return;
         const sum = sums.get(`${next.ask} ${key}`) ?? [0, 0, 0];
         sum[0] += next.ways.find((way) => way.key === key)?.chance ?? 0;
         sum[1] += leg?.well ? 1 : 0;
@@ -334,6 +333,62 @@ describe('the drive along the old river', () => {
     }
     for (const [key, [says, went, times]] of sums)
       if (times > 150) expect(Math.abs(says - went) / times, key).toBeLessThan(0.09);
+  });
+
+  it('says on every single stop how likely it is, storm and all, with a mast and without one', () => {
+    for (const tools of [
+      ['drill', 'camera'],
+      ['drill', 'air'],
+    ] as const) {
+      const sums = new Map<string, [said: number, went: number, times: number]>();
+      for (let seed = 1; seed <= 6000; seed++) {
+        const plan = planOf(seed, { design: rover({ tools: [...tools] }) });
+        const { state, said } = drive(plan, seed);
+        said.forEach((key, i) => {
+          const { next } = driveOn(plan, said.slice(0, i));
+          if (next?.ask !== 'way') return;
+          const known = next.dust === null ? 'no mast' : next.dust ? 'dust' : 'no dust';
+          const name = `${key} at ${String(next.stop)}, ${known}`;
+          const sum = sums.get(name) ?? [0, 0, 0];
+          sum[0] += next.ways.find((way) => way.key === key)?.chance ?? 0;
+          sum[1] += state.legs[i]?.well ? 1 : 0;
+          sum[2] += 1;
+          sums.set(name, sum);
+        });
+      }
+      for (const [key, [says, went, times]] of sums)
+        if (times > 300) expect(Math.abs(says - went) / times, key).toBeLessThan(0.05);
+    }
+  });
+
+  it('has a good answer when the mast smells dust', () => {
+    let met = 0;
+    let saved = 0;
+    for (let seed = 1; seed <= 400; seed++) {
+      const plan = planOf(seed, { design: rover({ tools: ['drill', 'air'] }) });
+      const said: string[] = [];
+      let { next } = driveOn(plan, said);
+      while (next && next.dust !== true) {
+        said.push(next.crew);
+        ({ next } = driveOn(plan, said));
+      }
+      if (!next) continue;
+      met += 1;
+      const sleep = next.ways.find(({ key }) => key === 'sleep');
+      expect(sleep).toMatchObject({ chance: 1 });
+      expect(next.crew).toBe('sleep');
+      for (const way of next.ways) if (way !== sleep) expect(way.chance).toBe(0);
+      const waited = driveOn(plan, [...said, 'sleep']);
+      const leg = waited.legs.at(-1);
+      expect(leg).toMatchObject({ well: true, trouble: null, ask: 'storm', key: 'sleep' });
+      // Seldom the mast says thick and it is thin, and then it is over sooner.
+      expect(leg?.days).toBeLessThanOrEqual(sleep?.worst ?? sleep?.days ?? 0);
+      // Against somebody who drives into it and sleeps half way.
+      const into = driveOn(plan, [...said, 'short', 'sleep']);
+      saved += into.days - waited.days;
+    }
+    expect(met).toBeGreaterThan(200);
+    expect(saved / met).toBeGreaterThanOrEqual(0);
   });
 
   it('rewards a whole craft, an orbiter, a practised driver and the right tool', () => {

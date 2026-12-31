@@ -1,4 +1,5 @@
 import {
+  type BufferAttribute,
   Euler,
   Group,
   InstancedMesh,
@@ -9,6 +10,7 @@ import {
   Vector3,
 } from 'three';
 import type { Yard } from '../../moon/craft.ts';
+import { CLOTH_RINGS, crumple } from './cloth.ts';
 import type { Corner, Shape } from '../../rocket/Shape.ts';
 import { smooth } from '../voyage/Reel.ts';
 
@@ -294,6 +296,8 @@ export function buildParcel(yard: Yard, rover: boolean): Parcel {
         one.rotation.x = -CLOSED * (1 - s) - nods;
       });
       inside.object.visible = share > 0.02;
+      // The closed petals leave no room for a whole rover. It is folded until they are out of its way.
+      if (rover) inside.object.scale.setScalar(1.15 * (0.5 + 0.5 * smooth(0.12, 0.5, share)));
     },
     rise: (share, time) => inside.rise(share, time),
   };
@@ -320,10 +324,23 @@ const MATRIX = new Matrix4();
 /** Bags like bunches of grapes, one bunch on each side. */
 export class Bags {
   readonly mesh: InstancedMesh;
+  /** What lies around it when the air is out: one crumpled cloth. */
+  readonly cloth: Group;
   readonly #ball: number;
+  readonly #place: BufferAttribute;
+  /** The cloth before it was laid on any ground. */
+  #flat: Float32Array | null = null;
 
-  constructor(yard: Yard, ball: number) {
+  constructor(yard: Yard, { ball, large }: Pick<Parcel, 'ball' | 'large'>) {
     this.#ball = ball;
+    this.cloth = yard.make((s) => {
+      s.lathe('lining', CLOTH_RINGS, { sides: 150, bevel: 0, soft: true });
+    }, 0.5);
+    const [sheet] = this.cloth.children;
+    if (!(sheet instanceof Mesh)) throw new Error('A cloth without a shape.');
+    crumple((sheet as Mesh).geometry, large);
+    this.#place = (sheet as Mesh).geometry.getAttribute('position') as BufferAttribute;
+    this.cloth.visible = false;
     const lobe = yard.make((s) => {
       s.lathe(
         'lining',
@@ -351,7 +368,19 @@ export class Bags {
     this.mesh.castShadow = this.mesh.receiveShadow = true;
     this.mesh.frustumCulled = false;
   }
-
+  /** Lays the cloth on the ground as it is there. `heightAt` counts from the middle of the cloth. */
+  settle(heightAt: (x: number, z: number) => number): void {
+    this.#flat ??= Float32Array.from(this.#place.array);
+    for (let i = 0; i < this.#place.count; i++) {
+      const [x = 0, y = 0, z = 0] = [
+        this.#flat[i * 3],
+        this.#flat[i * 3 + 1],
+        this.#flat[i * 3 + 2],
+      ];
+      this.#place.setY(i, y + heightAt(x, z) + 0.02);
+    }
+    this.#place.needsUpdate = true;
+  }
   /**
    * `full` is how much air each of the four sides holds, 0 to 1, `flat` how far the empty cloth has
    * sunk to the ground, and `shakes` how much it wobbles.
@@ -382,18 +411,29 @@ export class Bags {
         const lies = R * (k === 0 ? 0.36 + 0.1 * (i % 3) : 0.5 + 0.13 * (n % 4));
         FLAT_PLACE.set(Math.sin(turn) * lies, -R + 0.05 + 0.014 * (n % 5), Math.cos(turn) * lies);
         PLACE.lerp(FLAT_PLACE, flat);
+        // At the end they sink into the cloth.
+        PLACE.y -= 0.26 * R * smooth(0.55, 0.86, flat);
         const limp = 1 - air;
         SIZE.set(
           r * (1 + flat * 0.6 + 0.1 * limp * Math.sin(n * 3.1)),
-          r + (0.055 * R - r) * flat,
+          r + (0.2 * R - r) * flat,
           r * (1 + flat * 0.45 + 0.14 * limp * Math.sin(n * 2.3)),
         );
+        // The last air leaves them, and only the cloth is left.
+        SIZE.multiplyScalar(1 - smooth(0.7, 1, flat));
         TURN.setFromEuler(LEAN.set(n * 1.3 * (1 - flat), n * 2.1, n * 0.7 * (1 - flat)));
         low = Math.min(low, PLACE.y - SIZE.y);
         this.mesh.setMatrixAt(n, MATRIX.compose(PLACE, TURN, SIZE));
       }
     });
     this.mesh.instanceMatrix.needsUpdate = true;
+    this.mesh.visible = flat < 0.995;
+    this.cloth.visible = flat > 0.45;
+    // It comes out from below them while they sink, and settles.
+    const lies = smooth(0.45, 1, flat);
+    const swells = 1 + 0.9 * (1 - lies) + 0.25 * shakes * Math.sin(time * 9);
+    this.cloth.scale.set(0.62 + 0.38 * lies, swells, 0.62 + 0.38 * lies);
+    this.cloth.position.y = -R;
     // Half empty, it still rests on the ground.
     this.mesh.position.y = rests ? Math.min(0, -R * 1.04 - low) : 0;
   }

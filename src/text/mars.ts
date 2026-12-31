@@ -1,4 +1,11 @@
-import type { MarsAsk, MarsEnd, MarsOption, MarsQuestion } from '../game/company/rocket/mars.ts';
+import {
+  HIGHEST,
+  type MarsAsk,
+  type MarsEnd,
+  type MarsOption,
+  type MarsQuestion,
+  STEEPEST,
+} from '../game/company/rocket/mars.ts';
 
 /** A landing on Mars: what mission control says, and what the player can answer. */
 
@@ -47,8 +54,28 @@ const CHOICES: Readonly<Record<MarsAsk, Readonly<Record<string, Words>>>> = {
   },
 };
 
-const metres = (value: number) =>
-  value < 0.1 ? 'no stones' : `stones up to ${value.toFixed(1)} m`;
+/** What the landing camera sees of a place, in words. It is fine only if the wheels can take it. */
+function groundOf({ slope, stone }: { readonly slope: number; readonly stone: number }): string {
+  const ground =
+    slope > STEEPEST
+      ? 'Too steep. The wheels would slide.'
+      : slope > 10
+        ? 'Steep, but the wheels would just hold.'
+        : slope > 4
+          ? 'A gentle slope.'
+          : 'Flat ground.';
+  const stones =
+    stone > HIGHEST
+      ? 'There is a stone that is too big for the wheels.'
+      : stone < 0.1
+        ? 'No stones.'
+        : stone < 0.3
+          ? 'Only small stones.'
+          : slope > STEEPEST
+            ? 'The biggest stone is knee-high.'
+            : 'The biggest stone is knee-high, and that is fine.';
+  return `${ground} ${stones}`;
+}
 
 /** The one thing that can be known about it. */
 function signOf({ ask, sign, spot }: MarsQuestion): string {
@@ -72,9 +99,7 @@ function signOf({ ask, sign, spot }: MarsQuestion): string {
         ? 'The shield is still falling right below us.'
         : 'The camera sees a lot of dust.';
     case 'spot':
-      return spot
-        ? `${String(spot.slope)}° steep, ${metres(spot.stone)}. Up to 15° and 0.4 m is fine.`
-        : '';
+      return spot ? groundOf(spot) : '';
     case 'swing':
       return sign === 'much' ? 'It swings far.' : 'It swings only a little.';
   }

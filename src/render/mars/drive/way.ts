@@ -82,7 +82,7 @@ export class Way {
       this.#points[i * 3 + 1] = list[i * 2 + 1] ?? 0;
     }
     // Six wheels turn in wide bends. Corners of the orders are drawn round over some metres.
-    for (const wide of [22, 14]) {
+    for (const wide of [34, 22]) {
       const from = this.#points.slice();
       for (let i = 0; i < this.#count; i++) {
         const reach = Math.min(wide, i, this.#count - 1 - i);

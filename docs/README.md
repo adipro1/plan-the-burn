@@ -13,11 +13,12 @@ Start with the roadmap. The rest is there for when you want to know more.
 
 ## The chapters
 
-| Page                     | What it is about                |
-| ------------------------ | ------------------------------- |
-| [Chapter 2](CHAPTER2.md) | Your own rocket                 |
-| [Chapter 3](CHAPTER3.md) | People in space, up to the Moon |
-| [Chapter 4](CHAPTER4.md) | Mars, being built now           |
+| Page                     | What it is about                        |
+| ------------------------ | --------------------------------------- |
+| [Chapter 2](CHAPTER2.md) | Your own rocket                         |
+| [Chapter 3](CHAPTER3.md) | People in space, up to the Moon         |
+| [Chapter 4](CHAPTER4.md) | Mars: scouts, the landing and the rover |
+| [Chapter 5](CHAPTER5.md) | Europa, planned and not built           |
 
 Chapter 1 has no page of its own. It is described in the [spec](SPEC.md).
 

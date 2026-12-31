@@ -165,7 +165,7 @@ Designs can be saved, copied and reused. One that has flown successfully is more
 - A project needs scientists, money each month and time: 2 to 4 months in chapter 1, up to 24 in chapter 5.
 - Mission data helps. A Moon orbiter's measurements shorten the landing radar project, for example.
 - One to three projects run at once, depending on the lab.
-- About 25 of the 40 lead to a finale. The rest support a style of play, such as cheap launches or strong science.
+- About 25 of the 40 lead to Europa. The rest support a style of play, such as cheap launches or strong science.
 
 ## 9. Missions and progression
 
@@ -176,20 +176,18 @@ Five chapters each end with one milestone. Within a chapter you choose freely am
 | 1 Earth orbit         | Three working satellites that photograph Earth                                     | University radio, weather camera, ship tracking, removing space junk                                  | Land, builder, staff, tests                    | About 3 h, 2 years         |
 | 2 Your own rocket     | Your own space station: its modules find each other in orbit and dock              | First launch of your own rocket, a capsule that comes home, seats sold to others, station modules     | Rocket workshop, launch pad, test stand, rivals | About 4 h, 3 years         |
 | 3 The Moon            | Your astronauts on the Moon                                                        | First astronaut in orbit, crew for the station, Moon orbiter, landing without a crew                  | Astronauts, reusable rockets, investors        | About 5 h, 4 years         |
-| 4 Mars and neighbours | A rover on Mars                                                                    | Venus flyby, Mars orbiter, asteroid visit, Mars weather station                                       | Launch windows, heat shield                    | About 6 h, 6 years         |
-| 5 Jupiter and beyond  | A finale you choose                                                                | Jupiter orbiter, asteroid-belt probe, comet visit, Saturn flyby                                       | Years-long journeys, radiation                 | About 7 h, 9 years or more |
+| 4 Mars                | Your rover finds a stone that needed water                                         | Orbiter, small lander, asteroid visit, a rover you draw, a drive along an old river                   | Launch windows, planet swings, choices by radio | About 6 h, 4 years         |
+| 5 Europa              | A sign of the ocean under the ice                                                  | The biggest ship, a swing over your own town, deep dives past Europa                                  | Years-long journeys, radiation                 | About 7 h, 9 years or more |
 
 **Chapter 2** ends the time of rented rockets. In the workshop you design your own, from stages, engines and tanks. You try the engines on the test stand and fly from your own launch pad. On top goes more than satellites: a capsule that comes home by parachute, places that you sell to others, and the parts of a station run by robots. Nobody is on board yet.
 
 **Chapter 3** begins with your first astronauts. Everything about people in space belongs here and to later chapters. Rockets that land again make the many flights to the Moon affordable.
 
-**The three finales.** After one you can keep playing freely and try the other two.
+**Chapter 4** happens in a room of its own, with a map on which the planets really move. The way to Mars opens every 26 months. Scouts go first, and what they find makes the landing easier. Then a rover that you draw lands with your answers, and drives along an old river, order by order. See [CHAPTER4](CHAPTER4.md).
 
-- Europa: dozens of close flybys to look for an ocean under the ice, in Jupiter's strong radiation.
-- Titan: a landing on Saturn's moon, through its thick atmosphere.
-- The edge: a probe past Neptune and out of the solar system.
+**Chapter 5** is Europa, and it is the end of the journey that the game promises. See [CHAPTER5](CHAPTER5.md). Titan and the edge of the solar system are ideas for later chapters. Players are not told about them, because nothing is decided.
 
-**The roadmap screen** shows the whole journey from your field to the finale in one picture. A gold thread is sewn from chapter to chapter as goals are reached. The chapter you play shows its goals and how many are left until the next one, and its one gold button leads to the same next step that Toni suggests. Every later chapter already shows the three best things it brings. A small label at the top of the land always names the chapter and opens this map.
+**The roadmap screen** shows the whole journey from your field to the finale in one picture. A gold thread is sewn from chapter to chapter as goals are reached. The chapter you play shows its goals and how many are left until the next one, and its one gold button leads to the same next step that Toni suggests. Every later chapter already shows the three best things it brings. A small label at the top of the land always says which of the five chapters this is, and opens this map. Whoever starts a new game sees all five patches first, and the end of every chapter shows a picture of the next one.
 
 **A success is told twice at most:** in the newspaper and on the result, or on one card. If it was a goal, its patch lies on that card and flies into the label. Whatever has become possible is announced once, one thing after the other.
 
@@ -299,7 +297,7 @@ One choice at the start for now. The relaxed setting for decisions is not built 
 | Decisions  | Strict (recommended): what happens, happens. Relaxed: you can go back to just before a launch.                           |
 | Difficulty | Easy: 12 M to start, long deadlines, more reliable parts. Normal: 8 M. Hard: 7 M, short deadlines, less reliable parts. |
 
-The physics never changes. Normal is balanced first. Replays differ through the finale, the leaders on offer, the contracts and which research you skip.
+The physics never changes. Normal is balanced first. Replays differ through the leaders on offer, the contracts and which research you skip.
 
 ## 15. Technical plan
 

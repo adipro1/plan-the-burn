@@ -3,7 +3,7 @@ import { MOMENTS } from '../../data/company/moments.ts';
 import type { Choice } from '../../data/company/moments.ts';
 import { canChoose, chanceOf, choose, closeMoment } from '../../game/company/crew.ts';
 import type { Moment, MomentEnd } from '../../game/company/state.ts';
-import { doIt } from '../../state/agencyStore.ts';
+import { doIt, goOn } from '../../state/agencyStore.ts';
 import { moments, momentText as text } from '../../text/crew.ts';
 import { play } from '../agency/effects.ts';
 import { Face, type Mood } from '../agency/Face.tsx';
@@ -49,6 +49,7 @@ function Side({ moment, side, choice }: { moment: Moment; side: 0 | 1; choice: C
   const [button, argument, answers] = words;
   const decide = () => {
     if (!doIt(choose(side))) return;
+    goOn();
     // A certain end needs no card. Whoever was right just says a word.
     const [answer] = answers;
     if (choice.ends.length === 1 && answer) say({ person, words: answer, mood: 'happy' });
@@ -121,7 +122,7 @@ export function MomentTold({ told }: { told: MomentEnd }) {
           <Effects effect={end} />
         </p>
         <div className="mt-4">
-          <MainButton onClick={() => doIt(closeMoment)}>{text.goOn}</MainButton>
+          <MainButton onClick={() => doIt(closeMoment) && goOn()}>{text.goOn}</MainButton>
         </div>
       </div>
     </dialog>

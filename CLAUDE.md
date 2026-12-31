@@ -4,7 +4,7 @@ The name is Mission Horizon everywhere (Adi, 2026-12-31). Three things keep an o
 
 A browser game about building a private space agency, from an empty field to Europa. Docs: [SPEC](docs/SPEC.md), [PLAY](docs/PLAY.md) (how it should feel and look), [SOUND](docs/SOUND.md), [ROADMAP](docs/ROADMAP.md), [DECISIONS](docs/DECISIONS.md).
 
-Now: chapters 1, 2 ([CHAPTER2](docs/CHAPTER2.md)) and 3 ([CHAPTER3](docs/CHAPTER3.md)) are playable from the empty field to people on the Moon. Adi agreed on 2026-12-24 to build 2 and 3 without a pause; both wait for Adi's verdict and for a measurement on the laptop. `index.html` is the new game, `old.html` the older one. Chapter 4 ([CHAPTER4](docs/CHAPTER4.md)) has begun with a landing trial on a page of its own; nothing else of it starts before Adi has tried it.
+Now: chapters 1, 2 ([CHAPTER2](docs/CHAPTER2.md)), 3 ([CHAPTER3](docs/CHAPTER3.md)) and 4 ([CHAPTER4](docs/CHAPTER4.md)) are playable from the empty field to a stone at an old river on Mars. 2, 3 and 4 wait for Adi's verdict and for a measurement on the laptop. `index.html` is the new game, `old.html` the older one. Chapter 5 ([CHAPTER5](docs/CHAPTER5.md)) is planned; nothing of it starts before Adi has tried chapter 4.
 
 ## Commands
 
@@ -18,7 +18,9 @@ Now: chapters 1, 2 ([CHAPTER2](docs/CHAPTER2.md)) and 3 ([CHAPTER3](docs/CHAPTER
 - `npm run chapter-one` plays chapter 1 of the new game automatically and prints the balance
 - `npm run chapter-two` goes on from there: launch pad, own rockets, orbit, and the station at the end of chapter 2
 - `npm run chapter-three` goes on through chapter 3: letters, training centre, rockets that land, the robot and the people on the Moon, the own station and its guests. Chapter 3 is open to everybody
-- `npm run mars` prints how the trial landings on Mars end. The trial itself is `mars.html`, for the start of chapter 4, not part of the itch.io file
+- `npm run chapter-four` goes on through chapter 4: scouts, the rover, the landing and the drive
+- `npm run mars` prints how the trial landings on Mars end. The trial itself is `mars.html`, not part of the itch.io file
+- `?dev` at the end of the game's address adds a menu to the title that starts any chapter from `tests/saves`. It never touches saved games
 - `npm run itch` makes `itch/mission-horizon-itch.zip`, the file for itch.io, without the older game
 - `npm run format` fixes formatting
 - Remaking the land files and the test pages for single scenes: see [FOR-DEVELOPERS](docs/FOR-DEVELOPERS.md)
@@ -50,8 +52,8 @@ Engine units are km, kg and s. The land and the launch are drawn in metres. All 
 ## Saving to GitHub
 
 - Small commits in plain English, pushed straight away. Never commit secrets.
-- The newest work is on `claude/project-thread-pt2vd0`. It holds everything of the branches before it, so merge it before you push from another one. Every push there updates the test link, https://adipro1.github.io/plan-the-burn/, if lint, types, unit tests and build pass. Unfinished commits start with `WIP`.
-- `main` always passes `npm run check`. A push to it updates the test link too. On Adi's OK: merge into `main` and add a line to [VERSIONS](docs/VERSIONS.md).
+- `main` holds the finished work, and a push to it updates the test link, https://adipro1.github.io/plan-the-burn/, if lint, types, unit tests and build pass. Work happens on a branch and comes to `main` through a pull request that Adi merges. Bring `main` into the branch first. Unfinished commits start with `WIP`.
+- `main` always passes `npm run check`. With every pull request add a line to [VERSIONS](docs/VERSIONS.md).
 - Keep the overview: one branch per piece of work. Once it is in `main`, ask Adi whether the branch may go.
 - The front page ([README](README.md)) and [docs/README](docs/README.md) are for Adi, so in plain language. Update them when a chapter's state, a folder or a page in `docs` changes. Technical things go into FOR-DEVELOPERS.
 - Never force-push, delete branches or rewrite history without asking. Report and fix failed pushes first.

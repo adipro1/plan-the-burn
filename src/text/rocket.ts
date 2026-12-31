@@ -369,6 +369,8 @@ export const rocketText = {
   says: {
     orbit: 'It stays up there, with room to spare.',
     orbitFull: 'It stays up there, with nothing to spare.',
+    /** For whatever swings past the Earth to Mars. The rocket only has to bring it up. */
+    mars: 'It gets up there. The Earth throws it the rest of the way.',
     /** It would get there, but with this many parts something breaks more often than not. */
     tooMuch: 'More push than you need. Fewer parts, better odds.',
     poor: 'It could get there, but the odds are poor. The stand would help.',

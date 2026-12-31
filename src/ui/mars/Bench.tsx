@@ -38,8 +38,8 @@ export function Bench({
   readonly onDraw: (design: RoverDesign) => void;
   readonly onClose: () => void;
 }) {
-  const [draft, setDraft] = useState<RoverDesign>(design ?? FIRST);
-  const [idea, setIdea] = useState(0);
+  const [draft, setDraft] = useState<RoverDesign>(design ?? { ...FIRST, name: text.ideas[0] });
+  const [idea, setIdea] = useState(1);
   const page = usePage<HTMLDialogElement>();
   const field = useId();
   const change = (part: Partial<RoverDesign>) => {

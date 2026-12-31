@@ -95,6 +95,12 @@ export const PAID_AT_START = 0.2;
 /** Share of the pay for something that arrived, but not in one piece. */
 export const PAID_FOR_HALF = 0.75;
 
+/**
+ * M for a craft that stays awake in a storm and measures it, by what the Sun watchers say about it.
+ * They only pay if somebody is left to send the numbers home.
+ */
+export const STORM_PAYS = { weak: 1.5, strong: 3 } as const;
+
 /** The yard of red sand behind the hermit's house, where the twin of the rover practises. */
 export const YARD = { cost: 8, days: 60, steps: 3 } as const;
 /** What a week in the yard teaches, 0 to 1, and how much more somebody with good hands learns. */

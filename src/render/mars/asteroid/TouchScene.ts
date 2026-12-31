@@ -21,6 +21,7 @@ import { Yard } from '../../moon/craft.ts';
 import type { Livery } from '../../rocket/looks.ts';
 import { Sky } from '../Sky.ts';
 import { ground } from '../air.ts';
+import { CELLS } from '../voyage/craft.ts';
 import { Reel, mix, smooth } from '../voyage/Reel.ts';
 import { marsPictures } from '../voyage/pictures.ts';
 import { CAPSULE, JOINT, type Probe, buildProbe } from './probe.ts';
@@ -121,7 +122,7 @@ export class TouchScene implements Room {
   /** Makes everything. The ball alone takes a tenth of a second, so it is done behind the dark. */
   static async make(gl: WebGLRenderer, noise: Texture, livery: Livery): Promise<TouchScene> {
     const { tile, map, kit } = await marsPictures();
-    const scene = new TouchScene(new Yard(kit.surface, livery), tile, map, noise);
+    const scene = new TouchScene(new Yard(kit.surface, livery, CELLS), tile, map, noise);
     scene.#scene.environment = spaceMirror(gl, noise);
     return scene;
   }
@@ -361,7 +362,7 @@ export class TouchScene implements Room {
         const { x, y, z } = craft;
         look(
           [x + mix(-3.6, -4.2, s), y + mix(4.7, 4.5, s), z + mix(6.6, 7.4, s)],
-          [x + 0.5, y + mix(6.3, 6.7, s), z],
+          [x + 0.5, y + mix(5.1, 5.6, s), z],
         );
         camera.fov = 44;
         break;
@@ -406,10 +407,12 @@ export class TouchScene implements Room {
     const dice = [0.9, 0.5, 0.9, 0.5, 0.5, 0.5, 0.9, 0.5, 0.5, 0.5];
     for (const place of ['pond', 'ridge']) {
       this.start({ dice, skill: 1 }, [place, 'firm', 'short']);
-      for (const { start, lasts } of this.reel.shots) {
-        this.reel.seconds = start + lasts * 0.8;
-        this.#paint(gl, screen, 16 / 9);
-      }
+      // Twice in every view: the small engines only burn at the end of some.
+      for (const { start, lasts } of this.reel.shots)
+        for (const share of [0.8, 0.95]) {
+          this.reel.seconds = start + lasts * share;
+          this.#paint(gl, screen, 16 / 9);
+        }
     }
     [this.#plan, this.#flight, this.#said] = [plan, flight, said];
     this.reel.set(shots, asks);

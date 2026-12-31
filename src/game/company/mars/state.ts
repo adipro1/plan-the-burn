@@ -70,8 +70,8 @@ export interface Mars {
   voyages: Voyage[];
   /** The day on which the first craft swung past the Earth to Mars. */
   swung?: number;
-  /** A finished rocket that missed its window. It waits in a shed for the next one. */
-  kept?: BuiltRocket;
+  /** Finished rockets that missed their window. They wait in a shed for the next one. */
+  kept?: BuiltRocket[];
   onMars: OnMars[];
   /** The rover on the drawing board. Missing until somebody has drawn one. */
   rover?: RoverDesign;

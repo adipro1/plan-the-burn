@@ -2,7 +2,7 @@
 
 **You get an empty field by the sea. Turn it into a space agency.**
 
-Build satellites by hand, launch them, blow some up, and find out why. Then design your own rockets, send people to the Moon, and look towards Mars.
+Build satellites by hand, launch them, blow some up, and find out why. Then design your own rockets, send people to the Moon, and drive a rover on Mars.
 
 <a href="https://adipro1.github.io/plan-the-burn/"><img src="docs/pictures/launch-moon-mars.avif" alt="A rocket lifts off, another one explodes, two astronauts walk on the Moon, and a rover sinks to the ground of Mars on ropes" width="100%"></a>
 
@@ -53,7 +53,7 @@ With the flag of your own agency in the ground, and the Earth in the sky.
 </tr>
 </table>
 
-**Next stop: Mars.** The rover comes down on ropes from a flying crane, and you make the calls. The chapter is still being built, but you can [try the landing now](https://adipro1.github.io/plan-the-burn/mars.html).
+**New: Mars.** The rover comes down on ropes from a flying crane, and you make the calls. Then you drive along an old river, order by order, until a stone tells you what flowed there. You can also [try only the landing](https://adipro1.github.io/plan-the-burn/mars.html).
 
 [![A rover hangs on ropes below a flying crane, above the red sand of Mars](docs/pictures/mars.jpg)](https://adipro1.github.io/plan-the-burn/mars.html)
 
@@ -64,7 +64,7 @@ Every picture here is from the game itself.
 | Page                                                                 | What it is                                                        |
 | -------------------------------------------------------------------- | ----------------------------------------------------------------- |
 | [**The game**](https://adipro1.github.io/plan-the-burn/)             | The newest test version. It needs a computer, not a phone         |
-| [Landing on Mars](https://adipro1.github.io/plan-the-burn/mars.html) | A trial for chapter 4, on a page of its own                       |
+| [Landing on Mars](https://adipro1.github.io/plan-the-burn/mars.html) | Only the landing of chapter 4, to try it alone                    |
 | [The older game](https://adipro1.github.io/plan-the-burn/old.html)   | "Plan the Burn", the first idea. Kept, but no longer worked on    |
 | [itch.io](https://plan-the-burn.itch.io/mission-horizon)             | The page for players. It changes only when Adi uploads a new file |
 
@@ -72,13 +72,13 @@ The game saves by itself in your browser. "Save as a file" in the game keeps a c
 
 ## How far it is
 
-| Chapter           | What happens                                      | State                               |
-| ----------------- | ------------------------------------------------- | ----------------------------------- |
-| 1 The empty field | First buildings, and satellites you build by hand | Can be played                       |
-| 2 Your own rocket | Own rockets, orbit, and a small station           | Can be played                       |
-| 3 People in space | Astronauts, rockets that land, people on the Moon | Can be played                       |
-| 4 Mars            | Scouts, the landing, and a rover                  | Being built. Trial landing is ready |
-| 5 Europa          | The moon of Jupiter with an ocean under its ice   | Planned                             |
+| Chapter           | What happens                                      | State              |
+| ----------------- | ------------------------------------------------- | ------------------ |
+| 1 The empty field | First buildings, and satellites you build by hand | Can be played      |
+| 2 Your own rocket | Own rockets, orbit, and a small station           | Can be played      |
+| 3 People in space | Astronauts, rockets that land, people on the Moon | Can be played      |
+| 4 Mars            | Scouts, the landing, and a rover                  | Can be played, new |
+| 5 Europa          | The moon of Jupiter with an ocean under its ice   | Planned            |
 
 More in the [roadmap](docs/ROADMAP.md).
 

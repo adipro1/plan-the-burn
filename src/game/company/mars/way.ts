@@ -1,14 +1,15 @@
 import { type MarsKind, MARS_JOB_OF, SCOUTS, YARD } from '../../../data/company/mars.ts';
 import { ROCKET_JOBS } from '../../../data/company/rockets.ts';
 import { NOT_BUILT, TECHNOLOGIES } from '../../../data/company/technologies.ts';
-import { daysLeft, knows } from '../research.ts';
+import { people } from '../people.ts';
+import { daysLeft, isRunning, knows, researchEnds, scientistsBusy } from '../research.ts';
+import { gearDays } from '../rocket/agency.ts';
 import { chapterOf, hangarOf } from '../rocket/hangar.ts';
 import type { Company } from '../state.ts';
 import {
   canDrawRover,
   driversOf,
   jobOfRover,
-  loadOf,
   marsWants,
   reachesWindow,
   roverOf,
@@ -45,8 +46,7 @@ const knowsFor = (company: Company, job: string, ahead: number): boolean =>
     (one) => knows(company, one) || (ahead > 0 && (daysLeft(company, one) ?? Infinity) <= ahead),
   );
 /** About how long it takes until it stands on the pad. The rocket itself is made beside its load. */
-const daysFor = (company: Company, job: string): number =>
-  Math.max(30, loadOf(company, job)?.days ?? ROCKET_JOBS[job]?.gear?.days ?? 0);
+const daysFor = (company: Company, job: string): number => Math.max(30, gearDays(company, job));
 
 /** Everything that somebody waits for and that is known well enough to be built. */
 function wanted(company: Company, ahead = 0): string[] {
@@ -88,6 +88,42 @@ export function buildDay(company: Company): number | null {
     return first > day ? first : first + next - best;
   });
   return days.length > 0 ? Math.min(...days) : null;
+}
+
+/** What the lab still has to find out for something that flies to Mars. */
+export interface MarsNeed {
+  /** The key of the idea: the one that somebody works on, or else the next one. */
+  readonly idea: string;
+  /** The day on which it is known, or null if nobody works on it. */
+  readonly readyOn: number | null;
+  /** Scientists that are missing before the work can begin. 0 if there are enough. */
+  readonly scientists: number;
+}
+/** What is still in the way of one job, or null if everything for it is known. */
+export function needOf(company: Company, job: string): MarsNeed | null {
+  const missing = missingFor(company, job);
+  const idea = missing.find((one) => isRunning(company, one)) ?? missing[0];
+  if (idea === undefined) return null;
+  const readyOn = researchEnds(company).find(({ technology }) => technology === idea)?.day ?? null;
+  if (isRunning(company, idea)) return { idea, readyOn, scientists: 0 };
+  const free = people(company, 'research') - scientistsBusy(company);
+  const wants = TECHNOLOGIES[idea]?.scientists ?? 0;
+  return { idea, readyOn, scientists: Math.max(0, wants - free) };
+}
+const missingFor = (company: Company, job: string): string[] =>
+  [...new Set((ROCKET_JOBS[job]?.needs ?? []).flatMap(withNeeds))].filter(
+    (one) => !knows(company, one),
+  );
+/** The same for the scout that can be known first, or null as soon as one of them can be built. */
+export function marsNeeds(company: Company): MarsNeed | null {
+  const jobs = SCOUTS.map((kind) => MARS_JOB_OF[kind]).filter((job) => marsWants(company, job));
+  const left = (job: string) =>
+    missingFor(company, job).reduce((sum, one) => {
+      const done = company.research.find(({ technology }) => technology === one)?.done ?? 0;
+      return sum + (TECHNOLOGIES[one]?.work ?? 0) - done;
+    }, 0);
+  const [first] = jobs.toSorted((a, b) => left(a) - left(b));
+  return first === undefined ? null : needOf(company, first);
 }
 
 export type MarsWhy = 'draw' | 'yard' | 'driver' | 'drive' | 'order' | 'letter' | 'names';

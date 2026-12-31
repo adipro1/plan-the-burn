@@ -11,13 +11,16 @@ import {
   adWorth,
   canWait,
   giveSkips,
+  holds,
+  looksAtMars,
   notWorthTelling,
   stillComing,
   takeSkip,
+  tooManyLetters,
   type Wait,
   waitNow,
 } from '../game/company/skips.ts';
-import { isIdle, isWaiting, lessonOf } from '../game/company/guide.ts';
+import { areasOf, isIdle, isWaiting, lessonOf } from '../game/company/guide.ts';
 import {
   type FlightStep,
   launchRocket,
@@ -26,6 +29,7 @@ import {
 } from '../game/company/rocket/agency.ts';
 import { marsAsks } from '../game/company/mars/agency.ts';
 import { asksNow } from '../game/company/moonway.ts';
+import { chapterOf } from '../game/company/rocket/hangar.ts';
 import { stopsUnwatched, type Stop } from '../game/company/unwatched.ts';
 import { awayText } from '../text/away.ts';
 import type { BuiltRocket, RocketReport } from '../game/company/rocket/hangar.ts';
@@ -36,7 +40,7 @@ import type {
   FlightReport,
   Notice,
 } from '../game/company/state.ts';
-import { optionsOf } from '../game/company/options.ts';
+import { needsPlayer, optionsOf } from '../game/company/options.ts';
 import { useLand } from './landStore.ts';
 import {
   canKeep,
@@ -78,6 +82,8 @@ export type Screen =
   | 'extras'
   | 'wall'
   | 'rocket';
+/** What the Mars room is opened for. Without it, only the map is there. */
+export type MarsCard = 'send' | 'bench' | 'yard' | 'letter' | 'plate' | 'album' | 'drive';
 export type Speed = 2 | 5;
 /** Days a second while the player skips a wait. */
 const SKIP_SPEED = 45;
@@ -151,6 +157,8 @@ interface AgencyState {
   running: boolean;
   /** The player has stopped the clock. Then only the player starts it again. */
   held: boolean;
+  /** Whether time ran on the day on which something interrupted it. */
+  ran: boolean;
   /** Time rushes to the end of the wait, at the latest until this day. */
   skipTo: number | null;
   /** What the running skip is for. The button and the card can go on naming it. */
@@ -166,6 +174,8 @@ interface AgencyState {
   /** The clock has stopped, because nobody had anything to do. */
   idle: boolean;
   screen: Screen | null;
+  /** The card in the Mars room that somebody was sent to. */
+  marsAt: MarsCard | null;
   /** The plot that the build screen is about. */
   plot: number | null;
   /** The building that waits for a click on a plot. */
@@ -210,6 +220,7 @@ export const useAgency = create<AgencyState>()(() => ({
   speed: 2,
   running: false,
   held: false,
+  ran: false,
   skipTo: null,
   skipFor: null,
   skipKept: false,
@@ -218,6 +229,7 @@ export const useAgency = create<AgencyState>()(() => ({
   away: null,
   idle: false,
   screen: null,
+  marsAt: null,
   plot: null,
   placing: null,
   designing: null,
@@ -446,7 +458,10 @@ export function doIt(change: Change): boolean {
     return false;
   }
   useAgency.setState({
-    company: result.company,
+    company:
+      chapterOf(result.company) === chapterOf(company)
+        ? result.company
+        : knownBefore(result.company, areasOf(company)),
     why: null,
     idle: false,
     skipKept: false,
@@ -456,6 +471,12 @@ export function doIt(change: Change): boolean {
   patience = PATIENCE;
   save();
   return true;
+}
+
+/** In a new chapter only that is marked as new which it brings. */
+function knownBefore(company: Company, areas: readonly Tip[]): Company {
+  const done = act(company, allOf(...areas.map(learn)));
+  return done.ok ? done.company : company;
 }
 
 /** Notes that something has been explained. It is no action of the player, so nothing else changes. */
@@ -506,11 +527,13 @@ const isAlert = ({ stop, kind, values }: Notice) =>
 /**
  * Time runs while there is only waiting to do, and stops when something needs the player. Only
  * the change counts, so whoever starts the clock by hand keeps it running, and whoever stops it
- * finds it stopped after building or signing something.
+ * finds it stopped after building or signing something. While the rover drives, the picture comes
+ * first, and whatever is finished at home waits for it.
  */
 useAgency.subscribe(({ company, held }, { company: before }) => {
   if (!company || !before || company === before) return;
   const waiting = isWaiting(company);
+  if (!waiting && looksAtMars(company)) return;
   if (waiting !== isWaiting(before)) useAgency.setState({ running: waiting && !held });
   // Time may run while there is a choice. When only one thing is left to do, it needs the player.
   else if (!waiting && optionsOf(company).length === 0 && optionsOf(before).length > 0)
@@ -531,6 +554,17 @@ export const runTime = (running: boolean, more: Partial<AgencyState> = {}): void
     ...more,
   });
 };
+
+/**
+ * A letter, some news or a small question is closed. Time goes on as it did before, unless the
+ * player has stopped it, or the same day has brought something that only the player can do.
+ */
+export function goOn(): void {
+  const { company, held, running, ran } = useAgency.getState();
+  if (!company) return;
+  const goes = running || isWaiting(company) || (ran && !needsPlayer(company));
+  useAgency.setState({ running: goes && !held });
+}
 
 let skippedFrom = 0;
 /** Whether the open advertisement has already brought its skips. */
@@ -600,9 +634,10 @@ function endSkip(interrupted: boolean): void {
  */
 function seenBeyond(company: Company, seen: number, passed: readonly number[]): number {
   let last = seen;
+  const over = tooManyLetters(company);
   for (const notice of company.notices) {
     if (notice.id <= last) continue;
-    if (passed.includes(notice.id)) last = notice.id;
+    if (passed.includes(notice.id) || over.has(notice.id)) last = notice.id;
     else if (isAlert(notice)) break;
   }
   return last;
@@ -631,21 +666,40 @@ function changeQuietly(change: Change): void {
   save();
 }
 
+/** What the player has not closed yet, also if it has to wait. */
+const unread = ({ company, seen, passed }: AgencyState): readonly Notice[] => {
+  const news =
+    company?.notices.filter(
+      (notice) => notice.id > seen && isAlert(notice) && !passed.includes(notice.id),
+    ) ?? [];
+  if (!company || news.length === 0) return news;
+  const over = tooManyLetters(company);
+  return news.filter(({ id }) => !over.has(id));
+};
+
 /** The next thing that stopped the clock and that the player has not closed yet. */
-export const alertOf = ({ company, seen, skipTo, launchDay, passed }: AgencyState): Notice | null =>
-  company?.notices.find(
-    (notice) =>
-      notice.id > seen &&
-      isAlert(notice) &&
-      !passed.includes(notice.id) &&
-      // During a skip and before a launch only what needs an answer counts. The rest is told later.
-      ((skipTo === null && launchDay === null) || !canWait(notice)),
-  ) ?? null;
+export const alertOf = (state: AgencyState): Notice | null => {
+  const { company, skipTo, launchDay } = state;
+  if (!company) return null;
+  return (
+    unread(state).find(
+      (notice) =>
+        !holds(company, notice) &&
+        // During a skip and before a launch only what needs an answer counts. The rest is told later.
+        ((skipTo === null && launchDay === null) || !canWait(notice)),
+    ) ?? null
+  );
+};
 
 export function closeAlert(notice: Notice): void {
-  const { company, passed } = useAgency.getState();
-  const seen = company ? seenBeyond(company, notice.id, passed) : notice.id;
-  useAgency.setState({ seen, skipKept: false });
+  const state = useAgency.getState();
+  const { company } = state;
+  // Something older may still wait for the picture of the rover. It is told after that.
+  const waits =
+    company !== null && unread(state).some((one) => one.id < notice.id && holds(company, one));
+  const passed = waits ? [...state.passed, notice.id] : state.passed;
+  const seen = company ? seenBeyond(company, waits ? state.seen : notice.id, passed) : notice.id;
+  useAgency.setState({ seen, passed, skipKept: false });
   save();
 }
 
@@ -659,6 +713,7 @@ export function open(screen: Screen | null, more: Partial<AgencyState> = {}): vo
   if (busy && (screen !== null || more.placing)) return;
   useAgency.setState({
     screen,
+    marsAt: null,
     why: null,
     designing: null,
     bench: null,
@@ -668,6 +723,15 @@ export function open(screen: Screen | null, more: Partial<AgencyState> = {}): vo
     ...more,
   });
 }
+
+/** Whether somebody of the crew has something to say or to ask. It waits while everybody looks at Mars. */
+export const crewSpeaks = (company: Company, skips = false): boolean =>
+  // Nothing is put before a loss.
+  (!looksAtMars(company) || (company.astronauts?.open ?? null) !== null) &&
+  (!!company.crew?.moment ||
+    asksNow(company) ||
+    // How a quarrel ended can be told after a skip.
+    (!!company.crew?.told && !skips));
 
 /** Whether time passes now. It waits while the player plans or has something to decide. */
 export function isRunning(state: AgencyState): boolean {
@@ -682,11 +746,8 @@ export function isRunning(state: AgencyState): boolean {
     (state.screen === null || state.screen === 'mars') &&
     state.placing === null &&
     !state.advert &&
-    !state.company.crew?.moment &&
-    !asksNow(state.company) &&
+    !crewSpeaks(state.company, state.skipTo !== null) &&
     !marsAsks(state.company) &&
-    // How a quarrel ended can be told after a skip.
-    (!state.company.crew?.told || state.skipTo !== null) &&
     state.launchDay === null &&
     state.after === null &&
     state.result === null &&
@@ -705,7 +766,7 @@ let patience = PATIENCE;
 
 /** Stops the clock after some days in which nobody had anything to do. */
 function watchIdleness(company: Company): void {
-  idleDays = isIdle(company) ? idleDays + 1 : 0;
+  idleDays = isIdle(company) && !looksAtMars(company) ? idleDays + 1 : 0;
   if (idleDays < patience) return;
   idleDays = 0;
   patience *= 2;
@@ -714,7 +775,7 @@ function watchIdleness(company: Company): void {
 
 /** One day passes. */
 export function passDay(): void {
-  const { company } = useAgency.getState();
+  const { company, running } = useAgency.getState();
   if (!company) return;
   const flight = nextFlight(company);
   // The evening before a launch the clock stops, and the player chooses how to see it.
@@ -723,7 +784,7 @@ export function passDay(): void {
     return;
   }
   const next = play(company, company.day + 1);
-  useAgency.setState({ company: next });
+  useAgency.setState({ company: next, ran: running });
   watchIdleness(next);
   saveSoon();
 }

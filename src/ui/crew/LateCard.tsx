@@ -8,7 +8,7 @@ import {
 } from '../../game/company/contracts.ts';
 import { findMission } from '../../data/company/missions.ts';
 import type { Contract, Notice } from '../../game/company/state.ts';
-import { closeAlert, doIt } from '../../state/agencyStore.ts';
+import { closeAlert, doIt, goOn } from '../../state/agencyStore.ts';
 import { clientName } from '../../text/agency.ts';
 import { lateText as text } from '../../text/crew.ts';
 import { shortText } from '../../text/money.ts';
@@ -34,7 +34,11 @@ export function useLateJob(notice: Notice | null): Contract | null {
 export function LateCard({ job, notice }: { job: Contract; notice: Notice }) {
   const company = useCompany();
   const rest = (job.pay - job.paid) * (1 - LATER.less);
-  const answer = (done: boolean) => done && closeAlert(notice);
+  const close = () => {
+    closeAlert(notice);
+    goOn();
+  };
+  const answer = (done: boolean) => done && close();
   return (
     <dialog
       open
@@ -59,7 +63,7 @@ export function LateCard({ job, notice }: { job: Contract; notice: Notice }) {
             </div>
           ) : (
             <div>
-              <SideButton onClick={() => closeAlert(notice)}>{shortText.late}</SideButton>
+              <SideButton onClick={close}>{shortText.late}</SideButton>
               <p className="mt-3 text-sm text-muted">
                 {findMission(job.mission).type === 'rescue'
                   ? shortText.lateSoon

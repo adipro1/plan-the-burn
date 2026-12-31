@@ -24,18 +24,19 @@ const CLOUD = /* glsl */ `
   varying vec2 at;
   varying float cover;
   varying float seed;
+  varying float lift;
   varying vec3 there;
   ${DRIVE_AIR}
   void main() {
     float r = length(at);
-    if (r > 1.0) discard;
+    if (r > 1.0 || lift < 0.0) discard;
     vec2 q = at * 0.17 + seed;
     float a = texture2D(noiseMap, q + time * 0.015).r, b = texture2D(noiseMap, q * 2.6 - time * 0.03).g;
     float body = smoothstep(1.0, 0.2, r + (a - 0.5) * 1.1 + (b - 0.5) * 0.5) * smoothstep(1.0, 0.65, r);
     vec3 side = (viewMatrix * vec4(sun, 0.0)).xyz;
     float lit = 0.72 + 0.30 * dot(at, side.xy) + 0.4 * (b - 0.5);
     vec3 color = mix(vec3(0.66, 0.385, 0.215), vec3(0.50, 0.38, 0.32), airDusk) * airPower * 0.15 * lit * smoothstep(-0.12, 0.3, sun.y) * mix(1.0, 0.95, airStorm);
-    gl_FragColor = vec4(color, body * min(0.8, cover));
+    gl_FragColor = vec4(color, body * min(0.8, cover) * smoothstep(0.0, 1.0, lift));
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }`;
@@ -74,8 +75,10 @@ export class WheelDust {
           varying vec2 at;
           varying float cover;
           varying float seed;
+          varying float lift;
           varying vec3 there;
           void main() {
+            lift = 1.0;
             float age = time - born.w;
             float lasts = 1.5 + 1.1 * min(1.0, strong);
             float share = clamp(age / lasts, 0.0, 1.0);
@@ -132,7 +135,8 @@ export class WheelDust {
 }
 const AT = new Vector3();
 
-const VEILS = 34;
+// Each one is large and see-through, and that is what a small graphics chip is slowest at.
+const VEILS = 24;
 /** Veils of dust that run over the ground: hardly any on a calm day, and all of them in a storm. */
 export class Veils {
   readonly mesh: Mesh<InstancedBufferGeometry, ShaderMaterial>;
@@ -157,6 +161,7 @@ export class Veils {
           varying vec2 at;
           varying float cover;
           varying float seed;
+          varying float lift;
           varying vec3 there;
           void main() {
             // On a calm day only the low thin ones.
@@ -167,7 +172,7 @@ export class Veils {
             vec3 p = middle + vec3((x - 0.5) * long_, 0.0, (dice.z - 0.5) * 34.0 + 3.0 * sin(time * 0.6 + dice.x * 20.0));
             float size = mix(mix(1.0, 2.2, dice.y), mix(2.4, 6.5, dice.y), blows * (1.0 - low));
             p.y += low > 0.5 ? 0.12 : size * 0.4 + 2.5 * dice.w * blows;
-            cover = (low > 0.5 ? mix(0.10, 0.42, blows) : 0.5 * blows) * smoothstep(0.0, 0.2, x) * smoothstep(1.0, 0.8, x);
+            cover = (low > 0.5 ? mix(0.10, 0.46, blows) : 0.6 * blows) * smoothstep(0.0, 0.2, x) * smoothstep(1.0, 0.8, x);
             // They come in gusts.
             cover *= mix(smoothstep(0.1, 0.9, 0.5 + 0.5 * sin(time * 0.55 + dice.z * 5.0)), 1.0, blows);
             seed = dice.x * 7.0 + dice.z;
@@ -175,7 +180,10 @@ export class Veils {
             there = p;
             vec4 seen = viewMatrix * vec4(p, 1.0);
             cover *= smoothstep(1.5, 6.0, -seen.z);
-            seen.xy += position.xy * size * (low > 0.5 ? vec2(2.8, 0.22) : vec2(1.8, 0.8));
+            float high = low > 0.5 ? 0.22 : 0.8;
+            seen.xy += position.xy * size * vec2(low > 0.5 ? 2.8 : 1.8, high);
+            // Where it reaches the ground it has to fade, or the ground would cut it off in a line.
+            lift = (p.y - middle.y + viewMatrix[1][1] * position.y * size * high) / (size * high * 0.8);
             gl_Position = cover > 0.004 ? projectionMatrix * seen : vec4(2.0, 2.0, 2.0, 1.0);
           }`,
         fragmentShader: CLOUD,

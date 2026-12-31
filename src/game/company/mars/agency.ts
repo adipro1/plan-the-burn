@@ -122,7 +122,8 @@ export function marsWants(company: Company, job: string): boolean {
   const { mars } = company;
   const kind = kindOfJob(job);
   if (!mars || !kind || chapterOf(company) < 4) return false;
-  if (mars.kept?.job === job || mars.voyages.some((one) => one.kind === kind)) return false;
+  if (mars.kept?.some((one) => one.job === job) || mars.voyages.some((one) => one.kind === kind))
+    return false;
   if (isRover(kind)) {
     const away = mars.voyages.some((one) => isRover(one.kind)) || roverOf(company) !== null;
     return !away && mars.rover !== undefined && kind === kindOfRover(mars.rover);
@@ -253,13 +254,18 @@ export const answerVoyage =
     if (!next?.options.some(({ key }) => key === choice)) return 'no-such-answer';
     voyage.choices.push(choice);
     voyage.call = null;
-    const { fuel, health, lost } = flyVoyage(voyage.plan, voyage.choices);
+    const { fuel, health, lost, earns } = flyVoyage(voyage.plan, voyage.choices);
     Object.assign(voyage, { fuel, health });
     if (lost) {
       const { name, kind: of } = voyage;
       dropDays(company, id);
       finish(company, voyage, 'lost', { kind: 'lost-way', name, day: company.day, of });
       return null;
+    }
+    // What it has measured in the storm is worth something as soon as it is home by radio.
+    if (next.ask === 'storm' && earns > 0) {
+      book(company, 'contract', earns);
+      relieve(company);
     }
     if (next.ask === 'swing') {
       voyage.stage = 'way';
@@ -395,7 +401,8 @@ export const readNews = (): Change => (company) => {
   return null;
 };
 
-const bringsRover = (job: string | null | undefined): boolean => {
+/** Whether a rocket for this job has a rover on top. */
+export const bringsRover = (job: string | null | undefined): boolean => {
   const kind = kindOfJob(job ?? null);
   return kind !== null && isRover(kind);
 };
@@ -406,7 +413,7 @@ export const canDrawRover = (company: Company): boolean => {
   return (
     !!mars &&
     !bringsRover(rocket?.job) &&
-    !bringsRover(mars.kept?.job) &&
+    !mars.kept?.some(({ job }) => bringsRover(job)) &&
     !mars.voyages.some(({ kind }) => isRover(kind)) &&
     roverOf(company) === null
   );
@@ -552,16 +559,19 @@ export const marsAsks = (company: Company): boolean =>
     callOf(company) !== null ||
     landingOf(company) !== null);
 
-/** A finished rocket that waited for the next window comes out of its shed as soon as the hall is free. */
+/**
+ * Finished rockets that waited for the next window come out of their shed one after the other, as
+ * soon as the hall is free. Outside of a window they would only stand in the way.
+ */
 function fetchKept(company: Company): void {
   const { mars, hangar } = company;
-  if (!mars?.kept || !hangar) return;
-  if (hangar.rocket) {
-    if (windowOf(company).open) schedule(company, company.day + 5, 'mars-fetch');
-    return;
-  }
-  hangar.rocket = { ...mars.kept, stage: 'ready', until: null };
-  delete mars.kept;
+  const [first, ...rest] = mars?.kept ?? [];
+  if (!mars || !first || !hangar || !windowOf(company).open) return;
+  if (hangar.rocket || rest.length > 0) schedule(company, company.day + 5, 'mars-fetch');
+  if (hangar.rocket) return;
+  hangar.rocket = { ...first, stage: 'ready', until: null };
+  if (rest.length > 0) mars.kept = rest;
+  else delete mars.kept;
   tell(company, 'mars-fetched', { name: hangar.rocket.name }, true);
 }
 
@@ -582,7 +592,7 @@ export const marsHandlers: Handlers = {
         schedule(company, company.day + 5, 'mars-closes');
         return;
       }
-      mars.kept = rocket;
+      mars.kept = [...(mars.kept ?? []), rocket];
       hangar.rocket = null;
       tell(company, 'mars-stored', { name: rocket.name }, true);
     }
