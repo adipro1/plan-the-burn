@@ -201,6 +201,15 @@ export const ownFlightText = {
     first: 'The first rocket of yours up there',
     delivered: (mass: string) => `${mass} set free, right where it should be.`,
     craft: 'Your satellite flies on its own now.',
+    /** It does not stay near the Earth: first a wide loop, then the swing past home. */
+    leaves: {
+      mars: 'On its way to Mars',
+      asteroid: 'On its way to the asteroid',
+      loop: (day: string) =>
+        `A small stage has pushed it onto a wide loop. It comes past the Earth once more around ${day} and gets its swing there.`,
+      straight: (day: string) =>
+        `A small stage pushes it away from the Earth. It gets there around ${day}.`,
+    },
     seats: (count: number, full: boolean) =>
       full
         ? `All ${String(count)} guests are set free. Not one seat was empty.`

@@ -3,6 +3,8 @@ import { type CSSProperties, Suspense, lazy, useEffect, useMemo } from 'react';
 import { LAST_JOB, ROCKET_JOBS, SPACE } from '../../data/company/rockets.ts';
 import { GUEST_JOB, LIVE_JOB, SUPPLY_JOB } from '../../data/company/orbital.ts';
 import { flightOfReport } from '../../game/company/rocket/agency.ts';
+import { kindOfJob } from '../../data/company/mars.ts';
+import type { Voyage } from '../../game/company/mars/state.ts';
 import { FIRST_HUMAN } from '../../game/company/moonway.ts';
 import { learnedInFlight } from '../../game/company/rocket/faults.ts';
 import { LOST, hangarOf, type RocketReport } from '../../game/company/rocket/hangar.ts';
@@ -27,7 +29,7 @@ import { TOUCH } from '../../game/company/rocket/meet.ts';
 import { endText, endTitle, meetText } from '../../text/meet.ts';
 import { ownFlightText as text } from '../../text/own-flight.ts';
 import { play } from '../agency/effects.ts';
-import { climbed, climbedOf, duration, kg, million } from '../format.ts';
+import { climbed, climbedOf, date, duration, kg, million } from '../format.ts';
 import { Portrait } from '../astronauts/looks.tsx';
 import { DummyFace } from './DummyFace.tsx';
 import { forgetCrew } from './crewScene.ts';
@@ -273,13 +275,22 @@ function CameBack({ end: { story, cause, outcome } }: { end: ComebackEnd }) {
 }
 
 /** What has been set free up there, and what came of the part after it. */
-function Delivered({ report }: { report: Told }) {
+function Delivered({ report, voyage }: { report: Told; voyage: Voyage | null }) {
   const { craft, seats = [], phase, payload, full = false, success } = report;
   if (phase) {
     const line = storyOf(phase)?.[1];
     return line ? <p className="own-free">{line}</p> : null;
   }
   if (!success) return null;
+  if (voyage) {
+    const { loop, straight } = text.up.leaves;
+    const { kind, swings, arrives } = voyage;
+    return (
+      <p className="own-free">
+        {kind === 'asteroid' ? straight(date(arrives)) : loop(date(swings))}
+      </p>
+    );
+  }
   return (
     <>
       {craft !== undefined && <p className="own-free">{text.up.craft}</p>}
@@ -378,8 +389,12 @@ export function OwnResult({
   const hero = ever ? (pioneer?.person ?? null) : null;
   // Whatever was for the own station is there now, and can be looked at.
   const above = report.success ? stationUp(report.job) : null;
-  const title =
-    ever && pioneer
+  // It leaves the Earth for good, so its orbit is only the first step.
+  const kind = report.success ? kindOfJob(report.job) : null;
+  const voyage = (kind && company?.mars?.voyages.findLast((one) => one.kind === kind)) ?? null;
+  const title = voyage
+    ? text.up.leaves[voyage.kind === 'asteroid' ? 'asteroid' : 'mars']
+    : ever && pioneer
       ? crewText.firstEver(firstName(pioneer.person))
       : first
         ? text.title.first
@@ -472,7 +487,7 @@ export function OwnResult({
           </div>
         )}
         {held && <p className="own-held">{held}</p>}
-        {orbit && !crew && !above && <Delivered report={report} />}
+        {orbit && !crew && !above && <Delivered report={report} voyage={voyage} />}
         {report.back?.end && <CameBack end={report.back.end} />}
         {hero && pay > 0 && (
           <p className="mt-3 text-sm text-muted">{crewText.paid(million(pay))}</p>

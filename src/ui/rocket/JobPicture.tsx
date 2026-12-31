@@ -150,12 +150,161 @@ const sandbag = (at: string) => (
   </g>
 );
 
+/** Mars with a cap of ice. `big` is its radius. */
+const mars = (x: number, y: number, big: number) => (
+  <g transform={`translate(${String(x)} ${String(y)}) scale(${String(big / 40)})`}>
+    <circle r="44" fill="#f0b08a" opacity=".22" />
+    <circle r="40" fill="#cf6a3c" />
+    <path d="M-30-13c13-8 30-3 42-9s15 1 13 8-22 6-31 12-20-1-24-11z" fill="#a84a2a" />
+    <path d="M-21 17c11-6 22 1 33-3s18 2 13 9-20 9-30 7-17-6-16-13z" fill="#a84a2a" />
+    <path d="M-15-37c10-4 21-4 30 0-6 6-23 7-30 0z" fill="#fbf1e6" />
+  </g>
+);
+/** The ground of Mars, for whatever stands on it. */
+const redGround = (
+  <>
+    <path d="M0 58l30-12 34 4 26-14 34 6 30 14 44-16 40 6 32-10 30 12v52H0z" fill="#a5492c" />
+    <path d="M0 76c60-12 120-2 180-8s90-6 120 0v32H0z" fill="#c96a3f" />
+    <path
+      d="M22 90c30-5 60-2 82-4M190 84c26-4 50 0 84-3"
+      stroke="#a5492c"
+      strokeWidth="2.500"
+      strokeLinecap="round"
+      fill="none"
+    />
+  </>
+);
+const wheels = (y: number, r: number, ...at: readonly number[]) =>
+  at.map((x) => (
+    <g key={x}>
+      <circle cx={x} cy={y} r={r} fill="#20242f" />
+      <circle cx={x} cy={y} r={r * 0.4} fill={GREY} />
+    </g>
+  ));
+
 interface Look {
   readonly sky: string;
   readonly art: ReactNode;
 }
 
 const LOOKS: Readonly<Record<string, Look>> = {
+  'mars-orbiter': {
+    sky: '#1a1430',
+    art: (
+      <>
+        {SKY}
+        {mars(150, 74, 40)}
+        <ellipse
+          cx="150"
+          cy="64"
+          rx="74"
+          ry="20"
+          transform="rotate(-12 150 64)"
+          fill="none"
+          stroke={GOLD}
+          strokeWidth="1.600"
+          strokeDasharray="4 4"
+        />
+        {satellite('translate(166 26) rotate(-12) scale(.9)')}
+      </>
+    ),
+  },
+  'mars-lander': {
+    sky: '#dc9468',
+    art: (
+      <>
+        {redGround}
+        <path d="M132 74l9-12M168 74l-9-12" stroke={PALE} strokeWidth="3" strokeLinecap="round" />
+        <path d="M126 75h12M162 75h12" stroke={PALE} strokeWidth="3.500" strokeLinecap="round" />
+        <path d="M138 48h24l5 14h-34z" fill={PALE} />
+        <path d="M150 48h12l5 14h-17z" fill="#000" opacity=".13" />
+        {wing(108, 47, 26, 9)}
+        {wing(166, 47, 26, 9)}
+        <path d="M150 48V30" stroke={PALE} strokeWidth="2.500" />
+        <path d="M143 25h14v8h-14z" fill={PALE} />
+        <circle cx="147" cy="29" r="2.200" fill={INK} />
+        <circle cx="153" cy="29" r="2.200" fill={INK} />
+      </>
+    ),
+  },
+  asteroid: {
+    sky: '#111b33',
+    art: (
+      <>
+        {SKY}
+        <path d="M84 74l20-20 26-4 22-10 26 9 24 3 20 20 8 32H76z" fill="#6f6a72" />
+        <path d="M152 40l26 9 24 3 20 20 8 32h-60c10-20-4-42-18-64z" fill="#000" opacity=".22" />
+        <ellipse cx="112" cy="72" rx="9" ry="4.500" fill="#4c4852" />
+        <ellipse cx="190" cy="70" rx="7" ry="3.500" fill="#3b3842" />
+        <ellipse cx="136" cy="88" rx="11" ry="5" fill="#4c4852" />
+        {satellite('translate(152 20) scale(.8)')}
+        <path d="M152 28v14" stroke={PALE} strokeWidth="2" />
+        <circle cx="152" cy="43" r="3.500" fill={GOLD} />
+        <path
+          d="M143 38l-5-5M161 38l5-5M140 44l-7-1M164 44l7-1"
+          stroke={GREY}
+          strokeWidth="2"
+          strokeLinecap="round"
+        />
+      </>
+    ),
+  },
+  'mars-small-rover': {
+    sky: '#dc9468',
+    art: (
+      <>
+        {redGround}
+        <path
+          d="M150 0v18M150 18l-13 16M150 18l13 16"
+          stroke={INK}
+          strokeWidth="1.400"
+          opacity=".7"
+          fill="none"
+        />
+        <g fill="#eee6d6">
+          <circle cx="137" cy="46" r="13" />
+          <circle cx="163" cy="46" r="13" />
+          <circle cx="137" cy="66" r="13" />
+          <circle cx="163" cy="66" r="13" />
+          <circle cx="150" cy="56" r="15" />
+        </g>
+        <g fill="none" stroke="#b9a98f" strokeWidth="1.600">
+          <path d="M127 42c6 6 14 6 20 0M153 42c6 6 14 6 20 0M127 70c6-6 14-6 20 0M153 70c6-6 14-6 20 0M140 52c6 6 14 6 20 0" />
+        </g>
+        <path
+          d="M112 84q8 5 16 0M172 84q8 5 16 0"
+          stroke="#a5492c"
+          strokeWidth="2.500"
+          strokeLinecap="round"
+          fill="none"
+        />
+      </>
+    ),
+  },
+  'mars-rover': {
+    sky: '#dc9468',
+    art: (
+      <>
+        {redGround}
+        <path d="M122 72l12-12h32l14 12M150 60v12" stroke="#20242f" strokeWidth="3" fill="none" />
+        <path d="M124 44h52l6 16h-64z" fill={PALE} />
+        <path d="M152 44h24l6 16h-28z" fill="#000" opacity=".13" />
+        <path d="M112 38l16 4v9l-18-3z" fill={GREY} />
+        <path d="M166 44V22" stroke={PALE} strokeWidth="3" />
+        <path d="M157 14h20v10h-20z" fill={PALE} />
+        <circle cx="172" cy="19" r="2.600" fill={INK} />
+        <circle cx="164" cy="19" r="2" fill={INK} />
+        <path
+          d="M180 54l12-8 6 12"
+          stroke={GREY}
+          strokeWidth="2.500"
+          strokeLinejoin="round"
+          fill="none"
+        />
+        {wheels(74, 8, 122, 150, 179)}
+      </>
+    ),
+  },
   'dummy-first': {
     sky: '#1e4a63',
     art: (
