@@ -4,7 +4,7 @@
 
 Build satellites by hand, launch them, blow some up, and find out why. Then design your own rockets, send people to the Moon, and look towards Mars.
 
-<a href="https://adipro1.github.io/plan-the-burn/"><img src="docs/pictures/launch-moon-mars.webp" alt="A rocket lifts off, another one explodes, two astronauts walk on the Moon, and a rover sinks to the ground of Mars on ropes" width="100%"></a>
+<a href="https://adipro1.github.io/plan-the-burn/"><img src="docs/pictures/launch-moon-mars.avif" alt="A rocket lifts off, another one explodes, two astronauts walk on the Moon, and a rover sinks to the ground of Mars on ropes" width="100%"></a>
 
 ### [▶ Play it now in your browser](https://adipro1.github.io/plan-the-burn/)
 
