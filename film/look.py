@@ -1,4 +1,4 @@
-import sys;sys.path[:0]=['/tmp/film/py','/home/user/plan-the-burn/film']
+import os,sys;sys.path[:0]=['/tmp/film/py',os.path.dirname(os.path.abspath(__file__))]
 from lib import *; import rocket,time
 what=sys.argv[1]
 s=reset(1100,700,48); sky(16,200,0.35)

@@ -1,0 +1,81 @@
+# For developers
+
+## Run it on your own computer
+
+1. Install [Node.js](https://nodejs.org) 22.18 or newer.
+2. In the project folder, run `npm install` once.
+3. Run `npm run dev` and open the link it prints. Add `old.html` to the link for the older game, `mars.html` for the landing on Mars.
+
+`npm run check` runs every check. The browser test needs `npx playwright install chromium` once. All other commands are in [CLAUDE.md](../CLAUDE.md).
+
+"Details" in the game's settings shows how smoothly it runs, and "Copy the numbers" copies the numbers.
+
+## Test pages for single scenes
+
+They work only with `npm run dev`, by adding the name to the link, and are not part of the built game.
+
+| Page                   | Scene                           |
+| ---------------------- | ------------------------------- |
+| `rocket-lab.html`      | Own rockets                     |
+| `home-lab.html`        | The capsule's way home          |
+| `meet-lab.html`        | Two craft meet in orbit         |
+| `comeback-lab.html`    | First stages that come back     |
+| `crew-lab.html`        | The screens of the astronauts   |
+| `training-lab.html`    | The training centre             |
+| `crew-flight-lab.html` | Flights with people             |
+| `moon-lab.html`        | The robot's landing on the Moon |
+| `moonwalk-lab.html`    | People on the Moon              |
+| `orbital-lab.html`     | The own station                 |
+
+## The test link
+
+`.github/workflows/test-link.yml` builds the game after a push to one of the branches named there, and publishes it if lint, types, unit tests and build pass. The last push wins.
+
+## Remake the land files
+
+Only needed after changing a script in `land/`. The finished files are in `public/land`. The scripts use Blender as a Python package, which needs Python 3.13.
+
+```sh
+python3.13 -m venv ~/land-tools
+. ~/land-tools/bin/activate
+pip install bpy==5.3.1 numpy pillow scipy
+mkdir -p /tmp/land-previews
+
+# The ground, the island and where the plants stand. Previews go to the first folder.
+python land/ground.py /tmp/land-previews public/land
+
+# The workshop room. The first file is a picture of the launch pad, seen through its window
+python land/workshop.py launch-pad.jpg public/land
+
+# The tall hall for own rockets, about ten minutes
+python land/rocket_hall.py public/land 2400 64
+
+# The close-up pictures of grass, meadow, gravel and asphalt
+python land/ground_tiles.py /tmp/land-previews public/land
+
+# Trees and hedges: grow and photograph them, join the pictures, then plant them
+python land/trees.py grow /tmp/land-previews
+python land/trees.py sheet /tmp/land-previews public/land
+python land/trees.py place /tmp/land-previews/plants.bin public/land/trees.bin
+
+# Smoke, fine structure and clouds
+python land/textures.py public/land
+python land/clouds.py public/land
+
+# Buildings, pad and rocket. The number is the width of the picture.
+for name in hall office yard deck booster; do python land/buildings.py $name public/land 2048; done
+python land/buildings.py fairing public/land 1024
+python land/buildings.py tower public/land
+python land/buildings.py movers public/land
+
+# Upper stage and satellite, from the models of the older game's film
+python film/game_upper.py public/land/upper.glb public/land/satellite.glb
+
+# Last of all, make the files small: pictures as AVIF, then the ground and the models.
+# The game reads only these. Pack only what was made anew, because packing twice loses quality.
+python land/pictures.py public/land
+node scripts/pack-ground.mjs
+node scripts/pack-models.mjs public/land/hall.glb public/land/hall.model
+```
+
+One part of `ground.py` can be made alone by adding its name: `near`, `far`, `mesh` or `plants`. For `textures.py` the names are `smoke` and `details`.
