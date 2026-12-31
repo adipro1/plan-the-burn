@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex" />
-    <title>Home lab</title>
+    <title>Rocket lab</title>
     <style>
       html,
       body {
@@ -13,14 +13,13 @@
         overflow: hidden;
         background: #0f1c30;
       }
+      canvas {
+        display: block;
+      }
     </style>
   </head>
   <body>
-    <main class="agency relative overflow-hidden select-none">
-      <canvas class="block size-full"></canvas>
-      <div id="root" class="contents"></div>
-    </main>
-    <!-- For developers only: `npm run dev`, then /home-lab.html. Not part of the built game. -->
-    <script type="module" src="/src/ui/flight/homeLab.tsx"></script>
+    <!-- For developers only: `npm run dev`, then /labs/rocket.html. Not part of the built game. -->
+    <script type="module" src="/src/render/rocket/lab.ts"></script>
   </body>
 </html>

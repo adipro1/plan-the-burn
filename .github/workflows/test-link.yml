@@ -1,10 +1,10 @@
-# Builds the game after every save on these branches and puts it on the test link (GitHub Pages).
+# Builds the game after every save on the main branch and puts it on the test link (GitHub Pages).
 # A version that fails its checks never replaces the one that is online.
 name: Test link
 
 on:
   push:
-    branches: [main, 'claude/project-thread-pt2vd0']
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -24,7 +24,7 @@ jobs:
     timeout-minutes: 15
     environment:
       name: github-pages
-      url: https://adipro1.github.io/plan-the-burn/
+      url: https://adipro1.github.io/mission-horizon/
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

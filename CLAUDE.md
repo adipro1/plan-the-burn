@@ -1,6 +1,6 @@
 # Mission Horizon (the older game is "Plan the Burn")
 
-The name is Mission Horizon everywhere (Adi, 2026-12-31). Three things keep an old name on purpose: the older game itself, the keys in the browser's storage (`field-to-orbit`, `plan-the-burn`), because players would lose their saved games, and the address of the repository until chapter 4 is finished. Renaming the repository also changes the test link, so the links in the docs, `test-link.yml` and `src/data/credits.ts` change with it.
+The name is Mission Horizon everywhere (Adi, 2026-12-31). Two things keep an old name on purpose: the older game itself, and the keys in the browser's storage (`field-to-orbit`, `plan-the-burn`), because players would lose their saved games. The repository was called `plan-the-burn` until 2026-12-31; its old GitHub address forwards, the old test link does not.
 
 A browser game about building a private space agency, from an empty field to Europa. Docs: [SPEC](docs/SPEC.md), [PLAY](docs/PLAY.md) (how it should feel and look), [SOUND](docs/SOUND.md), [ROADMAP](docs/ROADMAP.md), [DECISIONS](docs/DECISIONS.md).
 
@@ -52,7 +52,7 @@ Engine units are km, kg and s. The land and the launch are drawn in metres. All 
 ## Saving to GitHub
 
 - Small commits in plain English, pushed straight away. Never commit secrets.
-- `main` holds the finished work, and a push to it updates the test link, https://adipro1.github.io/plan-the-burn/, if lint, types, unit tests and build pass. Work happens on a branch and comes to `main` through a pull request that Adi merges. Bring `main` into the branch first. Unfinished commits start with `WIP`.
+- `main` holds the finished work, and a push to it updates the test link, https://adipro1.github.io/mission-horizon/, if lint, types, unit tests and build pass. Work happens on a branch and comes to `main` through a pull request that Adi merges. Bring `main` into the branch first. Unfinished commits start with `WIP`.
 - `main` always passes `npm run check`. With every pull request add a line to [VERSIONS](docs/VERSIONS.md).
 - Keep the overview: one branch per piece of work. Once it is in `main`, ask Adi whether the branch may go.
 - The front page ([README](README.md)) and [docs/README](docs/README.md) are for Adi, so in plain language. Update them when a chapter's state, a folder or a page in `docs` changes. Technical things go into FOR-DEVELOPERS.

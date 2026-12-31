@@ -4,9 +4,9 @@
 
 Build satellites by hand, launch them, blow some up, and find out why. Then design your own rockets, send people to the Moon, and drive a rover on Mars.
 
-<a href="https://adipro1.github.io/plan-the-burn/"><img src="docs/pictures/launch-moon-mars.avif" alt="A rocket lifts off, another one explodes, two astronauts walk on the Moon, and a rover sinks to the ground of Mars on ropes" width="100%"></a>
+<a href="https://adipro1.github.io/mission-horizon/"><img src="docs/pictures/launch-moon-mars.avif" alt="A rocket lifts off, another one explodes, two astronauts walk on the Moon, and a rover sinks to the ground of Mars on ropes" width="100%"></a>
 
-### [▶ Play it now in your browser](https://adipro1.github.io/plan-the-burn/)
+### [▶ Play it now in your browser](https://adipro1.github.io/mission-horizon/)
 
 No download and no account. You need a computer, not a phone. Turn the sound on.
 
@@ -53,20 +53,20 @@ With the flag of your own agency in the ground, and the Earth in the sky.
 </tr>
 </table>
 
-**New: Mars.** The rover comes down on ropes from a flying crane, and you make the calls. Then you drive along an old river, order by order, until a stone tells you what flowed there. You can also [try only the landing](https://adipro1.github.io/plan-the-burn/mars.html).
+**New: Mars.** The rover comes down on ropes from a flying crane, and you make the calls. Then you drive along an old river, order by order, until a stone tells you what flowed there. You can also [try only the landing](https://adipro1.github.io/mission-horizon/mars.html).
 
-[![A rover hangs on ropes below a flying crane, above the red sand of Mars](docs/pictures/mars.jpg)](https://adipro1.github.io/plan-the-burn/mars.html)
+[![A rover hangs on ropes below a flying crane, above the red sand of Mars](docs/pictures/mars.jpg)](https://adipro1.github.io/mission-horizon/mars.html)
 
 Every picture here is from the game itself.
 
 ## Where to play
 
-| Page                                                                 | What it is                                                        |
-| -------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| [**The game**](https://adipro1.github.io/plan-the-burn/)             | The newest test version. It needs a computer, not a phone         |
-| [Landing on Mars](https://adipro1.github.io/plan-the-burn/mars.html) | Only the landing of chapter 4, to try it alone                    |
-| [The older game](https://adipro1.github.io/plan-the-burn/old.html)   | "Plan the Burn", the first idea. Kept, but no longer worked on    |
-| [itch.io](https://plan-the-burn.itch.io/mission-horizon)             | The page for players. It changes only when Adi uploads a new file |
+| Page                                                                   | What it is                                                        |
+| ---------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| [**The game**](https://adipro1.github.io/mission-horizon/)             | The newest test version. It needs a computer, not a phone         |
+| [Landing on Mars](https://adipro1.github.io/mission-horizon/mars.html) | Only the landing of chapter 4, to try it alone                    |
+| [The older game](https://adipro1.github.io/mission-horizon/old.html)   | "Plan the Burn", the first idea. Kept, but no longer worked on    |
+| [itch.io](https://plan-the-burn.itch.io/mission-horizon)               | The page for players. It changes only when Adi uploads a new file |
 
 The game saves by itself in your browser. "Save as a file" in the game keeps a copy.
 
@@ -95,12 +95,12 @@ You never need to open most of this. To read about the game, open [docs](docs/RE
 | [land](land)           | Tools that make the land, the buildings and the rocket                                    |
 | [film](film)           | Tools for the older game's launch film, and for the [short videos](film/shorts/README.md) |
 | [scripts](scripts)     | Small helpers, such as the one that makes the file for itch.io                            |
+| [labs](labs)           | Small test pages for one scene each. Players never see them                               |
 | [.github](.github)     | The robot that puts each new version on the test link                                     |
 
 The single files below the folders are settings and start pages. They have to stay where they are:
 
 - `index.html`, `mars.html` and `old.html` are the three pages under "Where to play".
-- Names that end in `-lab.html` are small test pages for one scene each. Players never see them.
 - `CLAUDE.md` holds the rules that Claude follows in this project.
 - All others are settings for the tools.
 

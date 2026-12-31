@@ -30,7 +30,7 @@ const fireball = launch({
   fault: null,
 });
 const home = (more) => ({
-  address: `home-lab.html?way=middle&held=never&looks=across&sea=rough&shield=1&strength=1&${more}`,
+  address: `labs/home.html?way=middle&held=never&looks=across&sea=rough&shield=1&strength=1&${more}`,
   size: { width: 1920, height: 1920 },
   set: (t) => window.lab.film.show(t),
 });
