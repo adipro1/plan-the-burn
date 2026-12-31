@@ -1,10 +1,65 @@
 # Mission Horizon
 
-A browser game about building your own space agency, from an empty field to other worlds.
+**You get an empty field by the sea. Turn it into a space agency.**
 
-[![The title of the game: an empty field by the sea, with a launch pad on the island behind it](docs/pictures/title.jpg)](https://adipro1.github.io/plan-the-burn/)
+Build satellites by hand, launch them, blow some up, and find out why. Then design your own rockets, send people to the Moon, and look towards Mars.
 
-## Play
+<a href="https://adipro1.github.io/plan-the-burn/"><img src="docs/pictures/launch-moon-mars.webp" alt="A rocket lifts off, another one explodes, two astronauts walk on the Moon, and a rover sinks to the ground of Mars on ropes" width="100%"></a>
+
+### [▶ Play it now in your browser](https://adipro1.github.io/plan-the-burn/)
+
+No download and no account. You need a computer, not a phone. Turn the sound on.
+
+## From an empty field to this
+
+![The agency in chapter 3: halls, a research lab, a tower, and a Moon rocket waiting by the sea](docs/pictures/land.jpg)
+
+<table>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/pictures/workshop.jpg" alt="A satellite in the workshop, with its parts below">
+<br><b>Build it by hand</b><br>
+Pick every part yourself. Then shake it until the weak one falls off, before space does it for you.
+</td>
+<td width="50%" valign="top">
+<img src="docs/pictures/question.jpg" alt="Three answers to a question during a launch, with nine seconds left">
+<br><b>Nine seconds to decide</b><br>
+A whole wedding of balloons, right above your rocket. Steer around them, or straight through?
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/pictures/rocket.jpg" alt="An own rocket in the tall hall, with its stages named">
+<br><b>Design your own rockets</b><br>
+Stages, engines, boosters. Teach the first stage to come home and land.
+</td>
+<td width="50%" valign="top">
+<img src="docs/pictures/station.jpg" alt="A space station with a pink greenhouse above the Earth">
+<br><b>Run a space station</b><br>
+Bring up new rooms, a greenhouse and paying guests. Then go outside and fix the leak.
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/pictures/window.jpg" alt="Two astronauts look at the Moon through a round window">
+<br><b>Choose who flies</b><br>
+They write you letters and have their own fears. You are the one who has to bring them home.
+</td>
+<td width="50%" valign="top">
+<img src="docs/pictures/moon.jpg" alt="An astronaut beside the flag of the agency on the Moon">
+<br><b>Stand on the Moon</b><br>
+With the flag of your own agency in the ground, and the Earth in the sky.
+</td>
+</tr>
+</table>
+
+**Next stop: Mars.** The rover comes down on ropes from a flying crane, and you make the calls. The chapter is still being built, but you can [try the landing now](https://adipro1.github.io/plan-the-burn/mars.html).
+
+[![A rover hangs on ropes below a flying crane, above the red sand of Mars](docs/pictures/mars.jpg)](https://adipro1.github.io/plan-the-burn/mars.html)
+
+Every picture here is from the game itself.
+
+## Where to play
 
 | Page                                                                 | What it is                                                        |
 | -------------------------------------------------------------------- | ----------------------------------------------------------------- |
@@ -44,7 +99,7 @@ You never need to open most of this. To read about the game, open [docs](docs/RE
 
 The single files below the folders are settings and start pages. They have to stay where they are:
 
-- `index.html`, `mars.html` and `old.html` are the three pages from the table at the top.
+- `index.html`, `mars.html` and `old.html` are the three pages under "Where to play".
 - Names that end in `-lab.html` are small test pages for one scene each. Players never see them.
 - `CLAUDE.md` holds the rules that Claude follows in this project.
 - All others are settings for the tools.
