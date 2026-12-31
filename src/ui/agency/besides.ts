@@ -1,3 +1,4 @@
+import { optionsOf } from '../../game/company/options.ts';
 import {
   type Area,
   besideStep,
@@ -83,7 +84,12 @@ const saves = (savings: { have: number; needed: number } | null) =>
 export function sidesOf(
   company: Company,
   step: Step,
-  now: { readonly idle?: boolean; readonly skips?: boolean; readonly waits?: boolean } = {},
+  now: {
+    readonly idle?: boolean;
+    readonly skips?: boolean;
+    readonly waits?: boolean;
+    readonly chooses?: boolean;
+  } = {},
 ): Side[] {
   // In the first days after a loss there is nothing beside it.
   if (step.kind === 'wait' && step.why === 'quiet') return [];
@@ -102,7 +108,8 @@ export function sidesOf(
     ['pad', saves(savingsForPad(company))],
     ['works', saves(works) && !!works && !!chapterTwoText.works[works.why][works.building.kind]],
     ['centre', saves(savingsForCentre(company, LEFT))],
-    ['beside', besideStep(company, step) !== null],
+    // It is one of the options already.
+    ['beside', !now.chooses && besideStep(company, step) !== null],
     ['station', stationHint(company) !== null],
     ['wait', now.waits ?? false],
     ['done', chapterFlown(company) && lastRocket > company.day - 40],
@@ -118,6 +125,7 @@ export function sidesOf(
 /** The parts of the agency in which something waits for the player. */
 export function callsOf(company: Company): ReadonlySet<Area> {
   const step = nextStep(company);
+  const chooses = optionsOf(company).length > 0;
   const besides = besideStep(company, step);
   const areas: Partial<Record<Side, Area | undefined>> = {
     knocking: 'rocket',
@@ -127,8 +135,10 @@ export function callsOf(company: Company): ReadonlySet<Area> {
     beside: besides ? SCREENS[besides.kind] : undefined,
   };
   return new Set(
-    [SCREENS[step.kind], ...sidesOf(company, step).map((side) => areas[side])].filter(
-      (area) => area !== undefined,
-    ),
+    // Where the player chooses, no mark tells what Toni would do.
+    [
+      chooses ? undefined : SCREENS[step.kind],
+      ...sidesOf(company, step, { chooses }).map((side) => areas[side]),
+    ].filter((area) => area !== undefined),
   );
 }

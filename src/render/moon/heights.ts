@@ -18,8 +18,8 @@ export interface Flat {
 }
 
 /** Four numbers between 0 and 1 for a cell, always the same. */
-const dice = new Float64Array(4);
-function throwDice(i: number, j: number, k: number): void {
+export const dice = new Float64Array(4);
+export function throwDice(i: number, j: number, k: number): void {
   let a = Math.imul(i, 0x27d4eb2f) ^ Math.imul(j, 0x165667b1) ^ Math.imul(k + 1, 0x9e3779b1);
   for (let n = 0; n < 4; n++) {
     a = Math.imul(a ^ (a >>> 15), 0x2c1b3c6d);
@@ -29,13 +29,13 @@ function throwDice(i: number, j: number, k: number): void {
   }
 }
 
-const smooth = (from: number, to: number, x: number): number => {
+export const smooth = (from: number, to: number, x: number): number => {
   const s = Math.min(1, Math.max(0, (x - from) / (to - from)));
   return s * s * (3 - 2 * s);
 };
 
 /** Soft hills, about -1 to 1. */
-function hills(x: number, z: number, seed: number): number {
+export function hills(x: number, z: number, seed: number): number {
   const [i, j] = [Math.floor(x), Math.floor(z)];
   const [u, v] = [x - i, z - j];
   const [a, b] = [u * u * u * (u * (u * 6 - 15) + 10), v * v * v * (v * (v * 6 - 15) + 10)];

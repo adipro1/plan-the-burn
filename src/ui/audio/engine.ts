@@ -1,5 +1,5 @@
 import { useLand } from '../../state/landStore.ts';
-import { type Bus, busGain, ducked, master, mayPlay, softTop, takeOf } from './mix.ts';
+import { type Bus, busGain, ducked, master, mayPlay, softTop, takeOf, trim } from './mix.ts';
 import { useMix } from './settings.ts';
 import { SOUNDS } from './sounds.ts';
 
@@ -236,7 +236,7 @@ export function shot(name: string, { gain = 1, after = 0, pan = 0, take }: How =
   const level = now.createGain();
   node.buffer = file.buffer;
   node.playbackRate.value = live ? 0.97 + 0.06 * Math.random() : 1;
-  level.gain.value = gain * (live ? 0.88 + 0.2 * Math.random() : 1);
+  level.gain.value = gain * trim(name) * (live ? 0.88 + 0.2 * Math.random() : 1);
   let end: AudioNode = node.connect(level);
   if (pan !== 0) {
     const side = now.createStereoPanner();

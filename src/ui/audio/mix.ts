@@ -178,8 +178,8 @@ export function engines(
   else if (t < boosterCutoff) near = power(t) * (0.06 + 0.5 * Math.sqrt(Math.max(0, air)));
   const space = t >= 33 ? air : 1;
   return {
-    roar: near * 0.9,
-    crackle: near * 1.8 * space + far * 0.18,
+    roar: near * 0.85,
+    crackle: near * 1.35 * space + far * 0.18,
     flame: near * 0.42,
     deep: near * 0.5 + far * 0.5,
     far: far * 0.95,
@@ -191,6 +191,30 @@ export function engines(
 export function ducked(cause: 'voice' | 'bang' | 'sting' | null): number {
   return cause === 'bang' ? 0.12 : cause === 'sting' ? 0.3 : cause === 'voice' ? 0.86 : 1;
 }
+
+/**
+ * How loud single sounds are played against their recording. They are set by measurement: whatever
+ * hisses, beeps or bursts stays well below the music's own peaks, so that nothing makes a player
+ * reach for the volume. A sound that is not named here plays as recorded.
+ */
+const TRIM: Readonly<Record<string, number>> = {
+  alarm: 0.42,
+  weak: 0.7,
+  tick: 0.8,
+  wrong: 0.85,
+  pay: 0.7,
+  coin: 0.8,
+  spend: 0.85,
+  paper: 0.8,
+  stamp: 0.8,
+  crack: 0.7,
+  'snap-metal': 0.85,
+  valves: 0.7,
+  ignite: 0.72,
+  blast: 0.78,
+  cheer: 0.7,
+};
+export const trim = (name: string): number => TRIM[name] ?? 1;
 
 /** So many one-shot sounds at once, and so many of one kind. */
 export const MOST_VOICES = 24;

@@ -131,7 +131,7 @@ export function satelliteStep(company: Company): SatelliteStep | null {
 }
 
 /** Whether the client of that satellite wants it so soon that no rocket may come first. */
-function isUrgent(company: Company, step: SatelliteStep): boolean {
+export function isUrgent(company: Company, step: SatelliteStep): boolean {
   const id =
     step.kind === 'design'
       ? step.contract
@@ -320,7 +320,7 @@ export function scientistsFor(company: Company): number {
 }
 
 /** What the lab needs from the player now, or null. */
-function labStep(company: Company): Step | null {
+export function labStep(company: Company): Step | null {
   const needed = scientistsFor(company);
   if (levelOf(company, 'lab') === 0 || needed === 0) return null;
   const idea = nextIdea(company);

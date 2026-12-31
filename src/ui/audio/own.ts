@@ -93,7 +93,7 @@ export function createOwnSound() {
       if (power > 0.01) {
         const wanted = {
           roar: 0.75 * near,
-          crackle: 1.5 * near * air,
+          crackle: 1.2 * near * air,
           flame: 0.5 * near,
           deep: 0.35 * near,
         };

@@ -17,6 +17,7 @@ export type Slot = (typeof SLOTS)[number];
 /** Days in the game after which the earlier state is replaced by a newer one. */
 export const EARLIER_AFTER = 90;
 
+// The game was called so before it became Mission Horizon. Another key would lose every saved game.
 const KEY = 'field-to-orbit';
 /** More than this is certainly not a game of ours. */
 const LONGEST_FILE = 3_000_000;

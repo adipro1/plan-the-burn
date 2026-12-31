@@ -98,6 +98,7 @@ if (canvas && root) {
     return film;
   };
   await stage.load();
+  await stage.whole();
   useLand.setState({ loaded: true, dark: false });
   createRoot(root).render(
     <StrictMode>

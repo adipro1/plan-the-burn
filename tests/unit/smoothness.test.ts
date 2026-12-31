@@ -88,6 +88,19 @@ describe('the choice of detail', () => {
     expect(governor.step).toBe(start + 1);
   });
 
+  test('goes down when every third picture is late, where that is asked for', () => {
+    const [usual, strict] = [new Governor(), new Governor(3)];
+    const start = strict.step;
+    for (let i = 0; i < 60; i++)
+      for (const one of [usual, strict]) one.add(i % 3 === 0 ? 33.4 : FAST, 0, TOP);
+    expect(usual.step).toBe(start);
+    expect(strict.step).toBe(start - 1);
+    // A single hitch now and then costs nothing.
+    const calm = new Governor(3);
+    for (let i = 0; i < 120; i++) calm.add(i % 20 === 0 ? 50 : FAST, 0, TOP);
+    expect(calm.step).toBeGreaterThanOrEqual(start);
+  });
+
   test('goes down on slow pictures, one step at a time, to the lowest step', () => {
     const governor = new Governor();
     const start = governor.step;
@@ -97,6 +110,17 @@ describe('the choice of detail', () => {
     expect(governor.step).toBe(start - 1);
     run(governor, SLOW, 3000);
     expect(governor.step).toBe(0);
+  });
+
+  test('keeps the sharpness when something else than the graphics chip is slow', () => {
+    const [idle, busy] = [new Governor(), new Governor()];
+    const start = idle.step;
+    for (let i = 0; i < 300; i++) {
+      idle.add(SLOW, 0, TOP, 4);
+      busy.add(SLOW, 0, TOP, 14);
+    }
+    expect(idle.step).toBe(start);
+    expect(busy.step).toBe(0);
   });
 
   test('goes up only after steady fast pictures', () => {

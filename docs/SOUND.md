@@ -65,14 +65,20 @@ At the default volume, measured in the running game. Loudness is momentary (0.4 
 | A part locks in                       | -24 to -20                                       |
 | Stings                                | -22 to -17                                       |
 | Workshop bench at full lever          | -24 to -20                                       |
-| Launch, close                         | -17 to -14, skewness above 0.3, kurtosis above 2 |
+| Alarm, once                           | below -30, a sign and not a siren                |
+| Launch, close                         | -18 to -15, skewness above 0.3, kurtosis above 2 |
 | Pushes over the roar, median fall     | 0.4 ms or more, in every 4 s                     |
 | The tune of a piece                   | 1 to 3 dB above the loudest player around it     |
 | A click and its sound                 | the body of the sound within 60 ms               |
 | Launch, from the land                 | -22 to -17                                       |
-| Explosion                             | -12 to -9, the loudest of all                    |
+| Explosion                             | -14 to -11, the loudest of all                   |
 | Result pages                          | -40 to -32, never silent                         |
 | Everything                            | true peak below 0 dB, mono loss below 1.5 dB     |
+
+On 30 December 2026 every recording was measured on its own (loudest 0.4 s, share between 2.5 and 6 kHz). What
+beeped, hissed or burst too loudly was turned down in `trim` in `mix.ts`: the alarm by 7.5 dB, the bang by 2,
+the ignition and the cheers by 3, coins and paper by 2 to 3. The loose parts on the shaking table lost 7 dB and
+their hiss above 5 kHz. The crackle of the engines lost 2 dB. Nobody has judged this by ear yet.
 
 ## Making the files again
 
@@ -85,6 +91,20 @@ python3 scripts/audio/balance.py         # is the tune louder than the players a
 python3 scripts/audio/measure.py --loop --sheet out.png file.wav
 ffmpeg -i day.wav -ar 32000 -c:a libmp3lame -abr 1 -b:a 56k public/audio/music/day.mp3
 ```
+
+## Mars
+
+`scripts/audio/mars.py` makes `mars.mp3` from the finished files of the game and two recordings that the
+rover Perseverance made on Mars. A microphone on board hears everything through metal and thin air, so it is
+low and soft. At the end the engines go, and only the real wind of Mars is left.
+
+| Used for            | Recording                                                                                                                                 | By                                           |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| wind                | [SuperCam, sol 4, 22 February 2021](https://science.nasa.gov/resource/perseverance-rovers-supercam-records-wind-on-mars)                  | NASA/JPL-Caltech/LANL/CNES/CNRS/ISAE-Supaero |
+| ropes and touchdown | [Driving on sol 16, highlights](https://science.nasa.gov/resource/sounds-of-perseverance-mars-rover-driving-sol-16-90-second-highlights/) | NASA/JPL-Caltech                             |
+
+JPL lets its pictures and videos be used for any purpose with this credit. Its page does not name sound, so
+somebody should ask JPL before the Mars chapter is sold.
 
 ## Where everything comes from
 

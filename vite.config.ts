@@ -20,6 +20,10 @@ export default defineConfig({
     },
   ],
   // The older game stays playable on a page of its own, but only on the test link.
-  build: { rolldownOptions: { input: forItch ? ['index.html'] : ['index.html', 'old.html'] } },
-  test: { include: ['tests/unit/**/*.test.ts'] },
+  build: {
+    rolldownOptions: { input: forItch ? ['index.html'] : ['index.html', 'old.html', 'mars.html'] },
+  },
+  // Some tests play whole chapters. The usual 5 seconds are too few for them on a busy computer, and
+  // the limit is only there to end a test that hangs.
+  test: { include: ['tests/unit/**/*.test.ts'], testTimeout: 30_000 },
 });

@@ -1,69 +1,58 @@
-# Field to Orbit
+# Mission Horizon
 
-A browser game about building your own space agency: start with an empty field, design spacecraft, and direct their flights. The name is a proposal.
+A browser game about building your own space agency, from an empty field to other worlds.
 
-It is at its second step, the **rough game**: the first chapter can be played from an empty field to three satellites that photograph the Earth. You take a job or a crazy bet, build the satellite by hand, shake it until the weak part falls off, launch it, and have seconds to decide when something goes wrong. New buildings still look plain.
+[![The title of the game: an empty field by the sea, with a launch pad on the island behind it](docs/pictures/title.jpg)](https://adipro1.github.io/plan-the-burn/)
 
-[Spec](docs/SPEC.md) · [How it should feel](docs/PLAY.md) · [Sound](docs/SOUND.md) · [Roadmap](docs/ROADMAP.md) · [Decisions](docs/DECISIONS.md)
+## Play
 
-## Try it
+| Page                                                                 | What it is                                                        |
+| -------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| [**The game**](https://adipro1.github.io/plan-the-burn/)             | The newest test version. It needs a computer, not a phone         |
+| [Landing on Mars](https://adipro1.github.io/plan-the-burn/mars.html) | A trial for chapter 4, on a page of its own                       |
+| [The older game](https://adipro1.github.io/plan-the-burn/old.html)   | "Plan the Burn", the first idea. Kept, but no longer worked on    |
+| [itch.io](https://plan-the-burn.itch.io/mission-horizon)             | The page for players. It changes only when Adi uploads a new file |
 
-Open https://adipro1.github.io/plan-the-burn/ on a computer. The first load is about 25 MB.
+The game saves by itself in your browser. "Save as a file" in the game keeps a copy.
 
-- Drag to look around, scroll to go closer, click a building to visit it.
-- Follow Toni: the first satellite takes a few minutes. Turn the sound on.
-- There are four places for saved games. The game saves by itself in the browser, and "Save as a file" keeps a copy.
-- "Details" in the settings shows how smoothly it runs, and "Copy the numbers" copies the numbers.
+## How far it is
 
-The older game, Plan the Burn, is at https://adipro1.github.io/plan-the-burn/old.html.
+| Chapter           | What happens                                      | State                               |
+| ----------------- | ------------------------------------------------- | ----------------------------------- |
+| 1 The empty field | First buildings, and satellites you build by hand | Can be played                       |
+| 2 Your own rocket | Own rockets, orbit, and a small station           | Can be played                       |
+| 3 People in space | Astronauts, rockets that land, people on the Moon | Can be played                       |
+| 4 Mars            | Scouts, the landing, and a rover                  | Being built. Trial landing is ready |
+| 5 Europa          | The moon of Jupiter with an ocean under its ice   | Planned                             |
 
-## Run it on your own computer
+More in the [roadmap](docs/ROADMAP.md).
 
-1. Install [Node.js](https://nodejs.org) 22.18 or newer.
-2. In this folder, run `npm install` once.
-3. Run `npm run dev` and open the link it prints. Add `old.html` to the link for the older game.
+## What is where
 
-`npm run check` runs every check. The browser test needs `npx playwright install chromium` once.
+You never need to open most of this. To read about the game, open [docs](docs/README.md).
 
-## Remake the land files
+| Folder                 | What is in it                                                                             |
+| ---------------------- | ----------------------------------------------------------------------------------------- |
+| [docs](docs/README.md) | **Everything to read:** the plan, the chapters, the decisions, the saved versions         |
+| [src](src)             | The game itself: its rules, pictures, buttons and words                                   |
+| [public](public)       | Finished pictures, 3D models and sounds that the game loads                               |
+| [tests](tests)         | Automatic checks, and [saved games](tests/saves/README.md) to jump to any chapter         |
+| [land](land)           | Tools that make the land, the buildings and the rocket                                    |
+| [film](film)           | Tools for the older game's launch film, and for the [short videos](film/shorts/README.md) |
+| [scripts](scripts)     | Small helpers, such as the one that makes the file for itch.io                            |
+| [.github](.github)     | The robot that puts each new version on the test link                                     |
 
-Only needed after changing a script in `land/`. The finished files are in `public/land`. The scripts use Blender as a Python package, which needs Python 3.13.
+The single files below the folders are settings and start pages. They have to stay where they are:
 
-```sh
-python3.13 -m venv ~/land-tools
-. ~/land-tools/bin/activate
-pip install bpy==5.3.1 numpy pillow scipy
-mkdir -p /tmp/land-previews
+- `index.html`, `mars.html` and `old.html` are the three pages from the table at the top.
+- Names that end in `-lab.html` are small test pages for one scene each. Players never see them.
+- `CLAUDE.md` holds the rules that Claude follows in this project.
+- All others are settings for the tools.
 
-# The ground, the island and where the plants stand. Previews go to the first folder.
-python land/ground.py /tmp/land-previews public/land
+## Three GitHub words
 
-# The workshop room. The first file is a picture of the launch pad, seen through its window
-python land/workshop.py launch-pad.jpg public/land
+- **Commit:** one saved step, with a sentence that says what changed.
+- **Branch:** a copy to work on, so that nothing half-finished disturbs the game. `main` is the good version, the one you see here. Names that start with `claude/` are work in progress.
+- **Pull request:** the question "may this work go into `main`?"
 
-# The tall hall for own rockets, about ten minutes
-python land/rocket_hall.py public/land 2400 64
-
-# The close-up pictures of grass, meadow, gravel and asphalt
-python land/ground_tiles.py /tmp/land-previews public/land
-
-# Trees and hedges: grow and photograph them, join the pictures, then plant them
-python land/trees.py grow /tmp/land-previews
-python land/trees.py sheet /tmp/land-previews public/land
-python land/trees.py place /tmp/land-previews/plants.bin public/land/trees.bin
-
-# Smoke, fine structure and clouds
-python land/textures.py public/land
-python land/clouds.py public/land
-
-# Buildings, pad and rocket. The number is the width of the picture.
-for name in hall office yard deck booster; do python land/buildings.py $name public/land 2048; done
-python land/buildings.py fairing public/land 1024
-python land/buildings.py tower public/land
-python land/buildings.py movers public/land
-
-# Upper stage and satellite, from the models of the older game's film
-python film/game_upper.py public/land/upper.glb public/land/satellite.glb
-```
-
-One part of `ground.py` can be made alone by adding its name: `near`, `far`, `mesh` or `plants`. For `textures.py` the names are `smoke` and `details`.
+To run the game on your own computer or to change it, see [For developers](docs/FOR-DEVELOPERS.md).

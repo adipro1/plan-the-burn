@@ -8,12 +8,10 @@ import {
   type Object3D,
   type Texture,
 } from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { LAND } from '../../data/land.ts';
-import { loadData, loadModel, loadPicture } from './load.ts';
+import { loadModel, loadPicture } from './load.ts';
 import { makeOutdoor, outdoor } from './outdoor.ts';
 import { alsoCompile, contactMaterial, MIRROR, vehicleMaterial } from './Paint.ts';
-import { unzip } from './unzip.ts';
 
 /** The colours and the light of a building come from two pictures that Blender made. */
 export function bakedMaterial(color: Texture, light: Texture, rough = 0.72): MeshStandardMaterial {
@@ -206,17 +204,9 @@ export const lampOutside = () =>
       );
   });
 
-/** Buildings with many small parts come zipped, which makes them four times smaller. */
-const ZIPPED = new Set(['hall', 'office', 'yard', 'deck']);
-
-async function loadZipped(name: string): Promise<Object3D> {
-  const open = await unzip(await loadData(`${name}.model`));
-  return (await new GLTFLoader().parseAsync(open, '')).scene;
-}
-
 export async function loadBuilding(name: string): Promise<Object3D> {
   const [model, color, light] = await Promise.all([
-    ZIPPED.has(name) ? loadZipped(name) : loadModel(name),
+    loadModel(name),
     loadPicture(name, { color: true }),
     loadPicture(`${name}-light`),
   ]);

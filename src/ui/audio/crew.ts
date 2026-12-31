@@ -54,7 +54,7 @@ export function createCrewSound() {
         roar: (beat === 'burn' ? 0.45 : 1) * now.engine,
         flame: 0.7 * fire * (inside ? 1 : 0.7),
         deep: silent ? 0.1 : Math.min(0.8, 0.5 * now.engine + 0.7 * fire),
-        surf: NEAR_SEA.has(beat) ? 0.45 : 0,
+        surf: NEAR_SEA.has(beat) ? 0.32 : 0,
       };
       for (const name of LOOPS) {
         const one = loops[name] ?? loop(name);

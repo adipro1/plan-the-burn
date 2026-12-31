@@ -1,0 +1,45 @@
+/* The page for trying a landing on Mars. */
+.mars-trial {
+  position: fixed;
+  inset: 0;
+}
+.mars-opening {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  font-size: 32px;
+  text-align: center;
+}
+.mars-card {
+  position: absolute;
+  bottom: 7vh;
+  left: 50%;
+  display: grid;
+  gap: 12px;
+  width: min(560px, calc(100vw - 32px));
+  padding: 26px 30px;
+  font-size: 17px;
+  line-height: 1.45;
+  transform: translateX(-50%);
+}
+.mars-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  margin-top: 6px;
+}
+.mars-smooth {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 4px;
+  color: var(--mist);
+  font-size: 14px;
+}
+.mars-smooth button {
+  color: var(--sky);
+  text-decoration: underline;
+}

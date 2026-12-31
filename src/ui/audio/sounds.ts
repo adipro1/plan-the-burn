@@ -291,4 +291,15 @@ export const SOUNDS = {
     hold: { loop: true, takes: [[37.82983, 32.0]] },
     trouble: { loop: true, takes: [[70.06983, 16.0]] },
   },
+  // Written by scripts/audio/mars.py.
+  mars: {
+    'mars-wind': { loop: true, takes: [[0.27, 16.0]] },
+    'mars-fire': { loop: true, takes: [[16.51, 14.0]] },
+    'mars-engine': { loop: true, takes: [[30.75, 13.0]] },
+    'mars-creak': { loop: true, takes: [[43.99, 12.0]] },
+    'mars-chute': { loop: false, takes: [[56.11, 3.69302]] },
+    'mars-lets-go': { loop: false, takes: [[59.86302, 2.46088]] },
+    'mars-stands': { loop: false, takes: [[62.3839, 2.34492]] },
+    'mars-lost': { loop: false, takes: [[64.78881, 6.0]] },
+  },
 } as const;

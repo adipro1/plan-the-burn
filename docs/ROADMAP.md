@@ -4,6 +4,8 @@ One step at a time. Each step ends with something Adi tries, and the next one st
 
 **Now:** steps 2 to 5 are built and on the test link: chapter 1, chapter 2 (own rockets, up to a small station) and chapter 3 (people in space, up to the Moon). Adi asked on 2026-12-24 for chapters 2 and 3 without a pause between them. Chapter 1: "it was really fun", and smooth on Adi's laptop. Chapters 2 and 3 still wait for Adi's verdict and for a measurement there; the sound of all of them waits for somebody's ears.
 
+Of step 6 only the landing exists, as a trial on its own page (`mars.html`). Adi chose on 2026-12-30 that it asks live questions on the way down. The rest of chapter 4 starts only after Adi has tried it. See [CHAPTER4](CHAPTER4.md).
+
 | Step                 | What gets built                                                                                             | We go on when                                                | Size       |
 | -------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | ---------- |
 | **1 Look test**      | Your land with two buildings, and one live launch                                                           | It's smooth on Adi's laptop and Adi likes the look           | Small      |

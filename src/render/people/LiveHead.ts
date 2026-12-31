@@ -62,6 +62,8 @@ const EYES = 0.056;
 /** The face is round, so each eye lies in it a little turned to its side. How deep, m, and how far, rad. */
 const DEEP = 0.1335;
 const ASIDE = 0.4;
+/** Half the size of the white ball of an eye, m. */
+const BALL = [0.036, 0.0403, 0.0137] as const;
 
 /** How large the helmet is around a head, m, and how wide it opens, rad from the front. */
 const SHELL = 0.224;
@@ -222,7 +224,7 @@ export class LiveHead {
 
   /** What the face does at this moment. */
   update(time: number): void {
-    const { up, lean, lid, mouth } = FACES[this.feels];
+    const { up: raised, lean, lid, mouth } = FACES[this.feels];
     const t = time + this.#own * 1.7;
     // The eyes jump from one place to the next, as eyes do, and rest there.
     const beat = Math.floor(t * 0.62);
@@ -235,16 +237,22 @@ export class LiveHead {
     // The dark part slides over the ball and turns with it, so that it never stands out of the eye.
     this.#eyes.forEach((eye, i) => {
       // Both look at the same place, though each sits on its own side.
-      const own = across - (i === 0 ? -1 : 1) * 0.3;
-      eye.position.set(own * 0.0125, high * 0.0125, -0.0032 * (own * own + high * high));
-      eye.rotation.set(-high * 0.2, own * 0.2, 0);
+      const side = across - (i === 0 ? -1 : 1) * 0.3;
+      // Farther than this it would leave the white of the eye.
+      const far = Math.max(1, Math.hypot(side, high));
+      const [own, up] = [side / far, high / far];
+      const [px, py] = [own * 0.0145, up * 0.0145];
+      // As deep as the ball is there, so that it neither sinks into the white nor stands off it.
+      const sinks = BALL[2] * (1 - Math.sqrt(1 - (px / BALL[0]) ** 2 - (py / BALL[1]) ** 2));
+      eye.position.set(px - own * 0.0021, py - up * 0.0021, 0.0002 * (own * own + up * up) - sinks);
+      eye.rotation.set(-up * 0.2, own * 0.2, 0);
     });
     const rest = (t * 0.27) % 1;
     const blink = Math.max(0, 1 - Math.abs(rest - 0.02) / 0.02);
     const closed = Math.max(lid + Math.max(0, -y) * 0.14, blink);
     for (const one of this.#lids) one.scale.set(1, Math.max(0.01, closed), 1);
     for (const [i, one] of this.#brows.entries()) {
-      one.position.y = 0.246 + up + 0.004 * Math.max(0, y);
+      one.position.y = 0.246 + raised + 0.004 * Math.max(0, y);
       one.rotation.z = (i === 0 ? 1 : -1) * lean;
     }
     for (const [name, mesh] of this.#mouths) mesh.visible = name === mouth;

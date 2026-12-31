@@ -26,6 +26,18 @@ export const regolith = {
   swept: { value: 0 },
 };
 
+export type Regolith = typeof regolith;
+/** The same values for another world, so that two of them never mix. */
+export const createRegolith = (): Regolith => ({
+  tile: { value: null },
+  sun: { value: new Vector3(0, 1, 0) },
+  shades: [{ value: null }, { value: null }, { value: null }],
+  toShade: { value: [new Matrix4(), new Matrix4(), new Matrix4()] },
+  dots: { value: new Vector3(1, 1, 1) },
+  moved: { value: new Vector3() },
+  swept: { value: 0 },
+});
+
 /** Out to here each picture of the shadows is used, m. */
 export const REACH = [120, 2300, 42000] as const;
 export const ALBEDO = 0.2;
@@ -39,7 +51,8 @@ export const DUST_LIGHT = /* glsl */ `
     return toSun > 0.0 ? seen * back : 0.0;
   }`;
 
-const PARTS = /* glsl */ `
+/** Shadows of the ground, and how dust takes the light. For every kind of ground. */
+export const PARTS = /* glsl */ `
   uniform sampler2D tileMap;
   uniform vec3 sunWay;
   uniform highp sampler2DShadow shade0;
@@ -119,36 +132,41 @@ const ROCK_NORMAL = /* glsl */ `
   normal = normalize((viewMatrix * vec4(normalize(up - push), 0.0)).xyz);
   groundShade = shadeAt(onMoon, up);`;
 
+/** Gives a shader the shadows of the ground, and tells it where on the ground each dot lies. */
+export function layGround(shader: WebGLProgramParametersWithUniforms, marks: Regolith): void {
+  Object.assign(shader.uniforms, {
+    tileMap: marks.tile,
+    sunWay: marks.sun,
+    shade0: marks.shades[0],
+    shade1: marks.shades[1],
+    shade2: marks.shades[2],
+    toShade: marks.toShade,
+    shadeDots: marks.dots,
+    groundMoved: marks.moved,
+    swept: marks.swept,
+  });
+  shader.vertexShader = shader.vertexShader
+    .replace('void main() {', 'varying vec3 onMoon;\nvarying vec3 upHere;\nvoid main() {')
+    .replace(
+      '#include <project_vertex>',
+      /* glsl */ `#include <project_vertex>
+        vec4 there = vec4(transformed, 1.0);
+        vec3 leans = objectNormal;
+        #ifdef USE_INSTANCING
+          there = instanceMatrix * there;
+          mat3 turned = mat3(instanceMatrix);
+          leans = turned * (leans / vec3(dot(turned[0], turned[0]), dot(turned[1], turned[1]), dot(turned[2], turned[2])));
+        #endif
+        onMoon = (modelMatrix * there).xyz;
+        upHere = normalize(leans);`,
+    );
+}
+
 /** The material of the ground, or of the stones on it. */
 export function moonSurface(rock: boolean): MeshLambertMaterial {
   const material = new MeshLambertMaterial({ color: 0xffffff });
   material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms) => {
-    Object.assign(shader.uniforms, {
-      tileMap: regolith.tile,
-      sunWay: regolith.sun,
-      shade0: regolith.shades[0],
-      shade1: regolith.shades[1],
-      shade2: regolith.shades[2],
-      toShade: regolith.toShade,
-      shadeDots: regolith.dots,
-      groundMoved: regolith.moved,
-      swept: regolith.swept,
-    });
-    shader.vertexShader = shader.vertexShader
-      .replace('void main() {', 'varying vec3 onMoon;\nvarying vec3 upHere;\nvoid main() {')
-      .replace(
-        '#include <project_vertex>',
-        /* glsl */ `#include <project_vertex>
-          vec4 there = vec4(transformed, 1.0);
-          vec3 leans = objectNormal;
-          #ifdef USE_INSTANCING
-            there = instanceMatrix * there;
-            mat3 turned = mat3(instanceMatrix);
-            leans = turned * (leans / vec3(dot(turned[0], turned[0]), dot(turned[1], turned[1]), dot(turned[2], turned[2])));
-          #endif
-          onMoon = (modelMatrix * there).xyz;
-          upHere = normalize(leans);`,
-      );
+    layGround(shader, regolith);
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <lights_lambert_pars_fragment>',

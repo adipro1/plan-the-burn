@@ -102,7 +102,7 @@ export class LandPhotos {
   /** The agency's own launch pad on the headland, with a rocket on it that needs this level. */
   async pad(size: readonly [number, number], level: 1 | 2 | 3 = 1): Promise<string> {
     const launch = new LaunchView(this.world);
-    await launch.load(this.gl);
+    await launch.load(this.gl, () => Promise.resolve());
     const { pad, needsRoom } = await loadOwn(this.world, launch);
     this.world.showPlots([]);
     this.world.makeRoom(needsRoom);

@@ -179,8 +179,12 @@ export class LandStage {
   #room: Room = this.workshop;
   #nextRoom: Room = this.workshop;
   /** A room of a later chapter loads its things here while the land goes on. */
-  readonly furnish = <T>(load: (gl: WebGLRenderer, screen: Screen) => Promise<T>): Promise<T> =>
-    load(this.#gl, this.#screen);
+  readonly furnish = async <T>(
+    load: (gl: WebGLRenderer, screen: Screen) => Promise<T>,
+  ): Promise<T> => {
+    await this.whole();
+    return load(this.#gl, this.#screen);
+  };
   /** Draws something a few times while a page covers everything. The picture behind it comes back. */
   glimpse(draw: (gl: WebGLRenderer, screen: Screen, width: number, height: number) => void): void {
     if (this.#ended || this.#width === 0) return;
@@ -324,47 +328,27 @@ export class LandStage {
     LandStage.now = this;
   }
 
-  /** Loads everything and draws each view once out of sight, so nothing stutters later. */
+  /**
+   * Loads the land and draws what can stand on it once out of sight, so nothing stutters later.
+   * Rockets and the workshop follow while the title is there: see `whole`.
+   */
   async load(): Promise<void> {
     const gl = this.#gl;
     // The detail that this laptop could draw last time, so it need not be found again.
     const { steps } = useLand.getState();
     if (steps) [this.#detail.land.step, this.#detail.launch.step] = steps;
     await this.#world.load(gl);
-    step(0.45);
+    step(0.75);
+    await breathe();
+    if (this.#ended) return;
     this.#world.setHour(CALM_MORNING.hour);
     this.#world.update(gl, 0, this.#camera.position);
-    await this.#launch.load(gl);
-    step(0.68);
-    await this.workshop.load(gl, this.#screen);
-    step(0.7);
-    // Everything that success can bring is drawn once with the views of the launch.
+    // Everything that success can bring is drawn once.
     const { life } = this.#world;
     this.#world.showLife(EVERYTHING);
     life?.setMood('waiting');
     life?.setParty('win');
-    const { shots } = this.#launch;
     this.#screen.resize(gl, 256, 144, 1, 1);
-    this.#launch.planet.width = 128;
-    this.#launch.planet.height = 72;
-    for (const [i, shot] of shots.entries()) {
-      if (this.#ended) return;
-      this.#screen.begin(gl, shot.place === 'space');
-      this.#launch.draw(gl, shot.from + 0.6, 0, 16 / 9);
-      this.#screen.end(gl);
-      step(0.7 + (0.28 * (i + 1)) / shots.length);
-      // The page gets time to draw its bar.
-      await new Promise((resolve) => setTimeout(resolve, 0));
-    }
-    for (const space of [false, true]) {
-      this.#screen.begin(gl, space);
-      this.#launch.warm(gl, space ? 'burst' : 'fireball');
-      this.#screen.end(gl);
-    }
-    // The pictures that satellites send home, by day with something in front, and by night.
-    this.#screen.begin(gl, true);
-    this.#launch.photograph(gl, WARM_PHOTO, 16 / 9);
-    this.#screen.end(gl);
     // Every kind of building is drawn once before the first look, so none stutters when it is built.
     const kinds = ['lab', 'hall', 'office', 'tests'] as const;
     this.#world.showPlots(
@@ -390,6 +374,9 @@ export class LandStage {
     this.#screen.begin(gl, false);
     this.#world.shadowsNow();
     this.#drawLand(0);
+    step(0.9);
+    await breathe();
+    if (this.#ended) return;
     this.#world.placing?.show(null, []);
     hallCraft.warming = false;
     hallCraft.show(null);
@@ -410,7 +397,73 @@ export class LandStage {
     this.#last = performance.now();
     this.#clearAt = this.#last + 1000;
     this.#frame = requestAnimationFrame(this.#tick);
+    void this.whole().catch((error: unknown) => {
+      if (this.#ended) return;
+      console.error(error);
+      useLand.setState({ failed: true });
+    });
   }
+
+  #whole: Promise<void> | null = null;
+  /** Until the launch and the workshop are there and have been drawn once. */
+  whole(): Promise<void> {
+    this.#whole ??= this.#loadRest();
+    return this.#whole;
+  }
+
+  async #loadRest(): Promise<void> {
+    const gl = this.#gl;
+    const small = new Screen().hidden(256, 144);
+    const launch = this.#launch;
+    // One piece in a picture, and then a few pictures of peace.
+    let pieces = 0;
+    const pause = async () => {
+      this.#worked = true;
+      step(Math.min(0.98, ++pieces / PIECES));
+      // Whoever waits for it gets it as fast as it can be done.
+      await breathe(useLand.getState().waits ? 0 : BETWEEN);
+    };
+    step(0);
+    await launch.load(gl, pause);
+    const draw = async (space: boolean, what: () => void) => {
+      await pause();
+      if (this.#ended) return;
+      const { toneMappingExposure } = gl;
+      const { width, height } = launch.planet;
+      [launch.planet.width, launch.planet.height] = [128, 72];
+      // It stays off the page, so nothing of it is ever seen.
+      small.begin(gl, space);
+      what();
+      gl.setRenderTarget(null);
+      [launch.planet.width, launch.planet.height] = [width, height];
+      gl.toneMappingExposure = toneMappingExposure;
+      // The land draws its own shadows again.
+      this.#world.shadowsNow();
+    };
+    // The chip puts its programs together beside the pictures, where the browser can do that.
+    for (const space of [true, false]) {
+      await pause();
+      if (this.#ended) return;
+      small.begin(gl, space);
+      const programs = launch.compile(gl, space);
+      gl.setRenderTarget(null);
+      await programs;
+    }
+    for (const shot of launch.shots)
+      await draw(shot.place === 'space', () => launch.draw(gl, shot.from + 0.6, 0, 16 / 9));
+    for (const space of [false, true])
+      await draw(space, () => launch.warm(gl, space ? 'burst' : 'fireball'));
+    // The pictures that satellites send home, by day with something in front, and by night.
+    await draw(true, () => launch.photograph(gl, WARM_PHOTO, 16 / 9));
+    await pause();
+    await this.workshop.load(gl, small, pause);
+    this.#world.shadowsNow();
+    this.#worked = true;
+    small.dispose();
+    if (!this.#ended) useLand.setState({ whole: true });
+  }
+  /** Something was prepared in the last picture, which says nothing about the view itself. */
+  #worked = false;
 
   /** The speed of a satellite's round trip needs the flight, so the page asks for it here. */
   get launch(): LaunchView {
@@ -559,6 +612,7 @@ export class LandStage {
   #loadOwn(): Promise<Own | null> {
     this.#ownLoads ??= import('./own/Own.ts')
       .then(async ({ loadOwn }) => {
+        await this.whole();
         this.#own = await loadOwn(this.#world, this.#launch);
         this.#dressPad();
         return this.#own;
@@ -1122,7 +1176,12 @@ export class LandStage {
     this.#another = false;
     // After a pause the flight goes on where it was, instead of jumping.
     const seconds = Math.min(Math.max(ms, 0) / 1000, 0.1);
-    const { mode, dark, look } = useLand.getState();
+    const { mode, dark, look, waits } = useLand.getState();
+    // Behind the curtain nobody sees the land, and the rest arrives sooner.
+    if (waits) {
+      this.#clearAt = now + 1000;
+      return;
+    }
     const land = mode === 'land';
     const own = this.#playing ? this.#own : null;
     // Whoever has asked for a photo or a copy of the land still gets it.
@@ -1165,13 +1224,15 @@ export class LandStage {
       this.#clearAt = 0;
       this.#meter.clear();
     }
-    if (!this.resting)
+    const worked = this.#worked;
+    this.#worked = false;
+    if (!this.resting && !worked)
       this.#meter.add(
         ms,
         land ? this.#landView() : own ? `own ${ownNow.beat}` : `launch ${String(this.#shot + 1)}`,
       );
     const [least, most] = look === 'smooth' ? [0, 2] : look === 'beautiful' ? [3, 4] : [0, 4];
-    this.#detail[land ? 'land' : 'launch'].add(ms, least, most, this.#chip.ms);
+    if (!worked) this.#detail[land ? 'land' : 'launch'].add(ms, least, most, this.#chip.ms);
     // During the launch the detail changes only where the view changes, so nobody sees it happen.
     const shot = own
       ? this.#onStand
@@ -1182,7 +1243,8 @@ export class LandStage {
         : this.#launch.shots.indexOf(this.#launch.shot(flightNow.t).shot);
     if (land || shot !== this.#shot) this.#resize();
     this.#shot = shot;
-    if (this.#orders.length > 0 && !this.#room.on && !own) this.#takePhoto();
+    if (this.#orders.length > 0 && !this.#room.on && !own && useLand.getState().whole)
+      this.#takePhoto();
     this.#chip.begin();
     if (own) this.#drawOwn(own, seconds);
     else if (land) this.#drawLand(seconds);
@@ -1593,6 +1655,12 @@ const slowText = (meter: FrameMeter) =>
       ({ view: name, late, longest }) =>
         `${name}: ${String(late)} late, longest ${String(Math.round(longest))} ms`,
     );
+/** So long nothing is prepared after each piece, ms. The title stays smooth meanwhile. */
+const BETWEEN = 120;
+/** About so many pieces follow the land. */
+const PIECES = 60;
+/** Gives the page time to draw. */
+const breathe = (ms = 0) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 const step = (progress: number) => useLand.setState({ progress });
 const clamp = (x: number, low: number, high: number) => Math.min(high, Math.max(low, x));
 /** How wide one dot of the picture is one metre away from the camera, m. */

@@ -15,20 +15,15 @@ import type { MoonBeat } from '../../render/moon/schedule.ts';
 import { PHOTO, prepareSites, sitePhoto } from '../../render/moon/sitePhoto.ts';
 import { moonCall, moonCaption, moonText as text } from '../../text/moon.ts';
 import { SideButton } from '../MainButton.tsx';
-import { Face } from '../agency/Face.tsx';
 import { play } from '../agency/effects.ts';
 import { useCompany } from '../agency/parts.tsx';
 import { duck, shot } from '../audio/engine.ts';
+import { Ask, type Speaker } from './Ask.tsx';
 import { speaker } from './film.ts';
 import { letGoOfMoon, moonScene } from './nextScene.ts';
 import './meet.css';
 import './moon.css';
 
-interface Speaker {
-  readonly portrait: string;
-  readonly name: string;
-  readonly short: string;
-}
 /** What this screen has to know about a flight. */
 interface MoonReport {
   readonly phase?:
@@ -281,7 +276,6 @@ export function Numbers({ scene }: { scene: MoonScene }) {
 /** Time to decide, s. The first two calls come in a quiet orbit. */
 const TIME = 15;
 const CALM = 30;
-const SETTLES = 0.4;
 
 function Question({
   call,
@@ -295,90 +289,27 @@ function Question({
   const { ask, options, crew } = call;
   const words = moonCall(call);
   const calm = ask === 'site' || ask === 'brake';
-  const time = calm ? CALM : TIME;
-  const ring = useRef<SVGCircleElement>(null);
-  const seconds = useRef<HTMLSpanElement>(null);
-  const choose = (at: number) => {
-    const option = options[at];
-    if (option) onAnswer(option.key);
-  };
-  const send = useEffectEvent(onAnswer);
-  const typed = useEffectEvent(choose);
-  useEffect(() => {
-    let left = time;
-    let last = performance.now();
-    let whole = time;
-    let settles = SETTLES;
-    let frame = 0;
-    const tick = (at: number) => {
-      // Nobody loses time while the page is in the background.
-      const passed = document.hidden ? 0 : Math.min(0.5, (at - last) / 1000);
-      if (settles > 0) settles -= passed;
-      else left -= passed;
-      last = at;
-      const share = Math.max(0, left / time);
-      if (ring.current) {
-        ring.current.style.strokeDashoffset = String(1 - share);
-        ring.current.dataset['late'] = String(left < 3);
-      }
-      const shown = Math.max(0, Math.ceil(left));
-      if (seconds.current) seconds.current.textContent = String(shown);
-      if (shown < whole) {
-        whole = shown;
-        if (shown < 6) play('tick');
-      }
-      if (left <= 0) return send(crew);
-      frame = requestAnimationFrame(tick);
-      return undefined;
-    };
-    frame = requestAnimationFrame(tick);
-    const press = (event: KeyboardEvent) => typed(Number(event.key) - 1);
-    window.addEventListener('keydown', press);
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener('keydown', press);
-    };
-  }, [crew, time]);
-
   return (
-    <section className="trouble land-sheet meet-call" role="alertdialog" aria-label={words.says}>
-      <header className="trouble-head">
-        <span className="trouble-face">
-          <Face portrait={who.portrait} mood={calm || ask === 'spot' ? 'calm' : 'worried'} />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold text-sky">{who.name}</p>
-          <h1 className="text-2xl">{words.says}</h1>
-          {words.sign && <p className="moon-sign">{words.sign}</p>}
-        </div>
-        <div className="trouble-clock" role="timer" aria-label={text.timer}>
-          <svg viewBox="0 0 64 64" aria-hidden="true">
-            <circle cx="32" cy="32" r="27" />
-            <circle ref={ring} cx="32" cy="32" r="27" pathLength={1} />
-          </svg>
-          <span ref={seconds}>{time}</span>
-        </div>
-      </header>
-      <div className="trouble-choices" data-many={options.length}>
-        {options.map((option, i) => {
-          const [name, price] = words.choice(option.key);
-          return (
-            <button
-              key={option.key}
-              type="button"
-              className="trouble-choice"
-              onClick={() => choose(i)}
-              data-silent
-            >
-              {ask === 'site' && <SitePhoto site={option.key as MoonSite} />}
-              <span className="title text-lg">{name}</span>
-              <span className="trouble-price">{price}</span>
-              <Left option={option} />
-            </button>
-          );
-        })}
-      </div>
-    </section>
+    <Ask
+      says={words.says}
+      sign={words.sign}
+      crew={crew}
+      time={calm ? CALM : TIME}
+      mood={calm || ask === 'spot' ? 'calm' : 'worried'}
+      who={who}
+      timer={text.timer}
+      onAnswer={onAnswer}
+      answers={options.map((option) => {
+        const [name, price] = words.choice(option.key);
+        return {
+          key: option.key,
+          name,
+          price,
+          above: ask === 'site' && <SitePhoto site={option.key as MoonSite} />,
+          below: <Left option={option} />,
+        };
+      })}
+    />
   );
 }
 

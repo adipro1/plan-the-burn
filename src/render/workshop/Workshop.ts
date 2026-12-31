@@ -164,11 +164,12 @@ export class Workshop {
   #need = 4.5;
   readonly #ray = new Raycaster();
 
-  async load(gl: WebGLRenderer, screen: Screen): Promise<void> {
+  async load(gl: WebGLRenderer, screen: Screen, pause: () => Promise<void>): Promise<void> {
     const kit = await loadSatellite();
     this.#kit = kit;
     this.#room.folds = kit.folds;
     await this.#room.load(gl);
+    await pause();
     this.#craft.position.y = FOOT;
     this.#craft.add(this.#inside);
     this.#room.scene.add(this.#craft, this.#bits.points);
@@ -176,7 +177,7 @@ export class Workshop {
     this.#makeFlame();
     // The first picture needs a shadow picture, even an empty one.
     this.#room.key.shadow.needsUpdate = gl.shadowMap.needsUpdate = true;
-    this.#photograph(gl);
+    await this.#photograph(gl, pause);
     this.#room.key.shadow.needsUpdate = gl.shadowMap.needsUpdate = true;
     // Everything is drawn once out of sight, so that nothing stutters when a part appears.
     const all = Object.keys(PARTS);
@@ -189,7 +190,7 @@ export class Workshop {
     this.#frame(0.02);
     screen.begin(gl, false);
     gl.render(this.#room.scene, this.camera);
-    screen.end(gl);
+    gl.setRenderTarget(null);
     this.#inside.remove(...extra);
     this.hint(null, null);
     this.clear();
@@ -894,7 +895,7 @@ export class Workshop {
   }
 
   /** Takes a picture of every part for its card, with the light of the room. */
-  #photograph(gl: WebGLRenderer): void {
+  async #photograph(gl: WebGLRenderer, pause: () => Promise<void>): Promise<void> {
     const kit = this.#kit;
     if (!kit) return;
     const [wide, high] = [240, 180];
@@ -908,11 +909,7 @@ export class Workshop {
     const { scene } = this.#room;
     const hidden = scene.children.filter((one) => (one as Mesh).isMesh || (one as Group).isGroup);
     for (const one of hidden) one.visible = false;
-    const [color, alpha] = [gl.getClearColor(new Color()), gl.getClearAlpha()];
-    gl.setClearColor(0x000000, 0);
     const pixels = new Uint8Array(wide * high * 4);
-    // Without this, a picture of the land sometimes stays where the shadows belong.
-    gl.resetState();
     const page = document.createElement('canvas');
     page.width = wide;
     page.height = high;
@@ -930,6 +927,12 @@ export class Workshop {
       const way = new Vector3(side, 0.55, model.wings.length > 0 ? -0.35 : 0.62).normalize();
       camera.position.copy(middle).addScaledVector(way, (size / Math.sin(0.21)) * 0.93);
       camera.lookAt(middle);
+      // Without this, a picture of the land sometimes stays where the shadows belong.
+      gl.resetState();
+      const [color, alpha] = [gl.getClearColor(new Color()), gl.getClearAlpha()];
+      const { toneMappingExposure: exposure } = gl;
+      gl.toneMappingExposure = 1;
+      gl.setClearColor(0x000000, 0);
       gl.setRenderTarget(target);
       gl.clear();
       // The land only draws shadows when it asks for them, and without any the light looks wrong.
@@ -937,6 +940,9 @@ export class Workshop {
       gl.shadowMap.needsUpdate = true;
       gl.render(scene, camera);
       gl.readRenderTargetPixels(target, 0, 0, wide, high, pixels);
+      gl.setRenderTarget(null);
+      gl.setClearColor(color, alpha);
+      gl.toneMappingExposure = exposure;
       object.removeFromParent();
       if (!pen) continue;
       const picture = pen.createImageData(wide, high);
@@ -947,9 +953,8 @@ export class Workshop {
         );
       pen.putImageData(picture, 0, 0);
       this.pictures.set(key, page.toDataURL('image/webp', 0.9));
+      await pause();
     }
-    gl.setRenderTarget(null);
-    gl.setClearColor(color, alpha);
     target.dispose();
     for (const one of hidden) one.visible = true;
   }

@@ -22,13 +22,17 @@ import { More } from '../agency/parts.tsx';
 import { GamePatch } from './GamePatch.tsx';
 import { Saves } from './Saves.tsx';
 
-/** The first thing that anybody sees: the patch of the game is sewn while the land is built. */
-export function Sewing({ failed }: { failed: boolean }) {
+/**
+ * The first thing that anybody sees: the patch of the game is sewn while the land is built. It
+ * comes back when somebody goes on faster than the rest of the game arrives.
+ */
+export function Sewing({ waits, failed }: { waits: boolean; failed: boolean }) {
   const { loaded, progress } = useLand();
+  const done = loaded && !waits;
   return (
-    <div className="sewing" data-done={loaded || undefined} aria-hidden={loaded}>
+    <div className="sewing" data-done={done || undefined} aria-hidden={done}>
       <div>
-        <GamePatch sewn={loaded ? 1 : Math.max(0.03, progress)} />
+        <GamePatch sewn={done ? 1 : Math.max(0.03, progress)} />
         <output>{failed ? landText.failed : text.loading}</output>
       </div>
     </div>

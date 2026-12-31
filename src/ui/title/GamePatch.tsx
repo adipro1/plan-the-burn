@@ -3,7 +3,7 @@ import { NEW_NAME } from '../../text/land.ts';
 const GOLD = '#ffb71b';
 const PALE = '#f4f7fb';
 /** The way up: off the field, over the horizon, and out over the edge of the patch. */
-const WAY = 'M112 306C118 190 206 104 366 170';
+const WAY = 'M112 306C118 186 212 108 366 196';
 /** The field runs in rows towards the horizon. */
 const at = (x: number, y: number) => `${String(x)} ${String(y)}`;
 const ROWS = Array.from({ length: 9 }, (_, i) => {
@@ -139,7 +139,7 @@ export function GamePatch({ sewn = 1 }: { sewn?: number }) {
         />
       </g>
       {/* It has left the patch already. */}
-      <g className="gp-craft" transform="translate(372 172) rotate(16) scale(1.650)">
+      <g className="gp-craft" transform="translate(372 200) rotate(24) scale(1.650)">
         <path
           d="M-24-6.500h15V6.500h-15zM9-6.500h15V6.500H9z"
           fill="#24508c"

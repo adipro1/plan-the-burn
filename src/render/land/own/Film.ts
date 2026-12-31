@@ -1281,14 +1281,14 @@ export class Film {
   ): void {
     const { space } = moment.beat;
     const sun = this.#sunHere;
-    // Over the dark side of the Earth there is nothing left to mirror.
-    const day = space ? 0.18 + 0.82 * smooth(-0.32, 0.12, sun.y) : 1;
+    // Over the dark side of the Earth little is left to mirror. The Moon and the lamps keep a craft visible.
+    const day = space ? 0.32 + 0.68 * smooth(-0.32, 0.12, sun.y) : 1;
     this.#front.environmentIntensity = day;
     if (space) {
       this.#sun.color
         .setRGB(...sunlightAt(height / 1000, sun.y))
         .multiplyScalar(SUN_POWER * Math.PI);
-      this.#sky.color.setRGB(0.05, 0.07, 0.1).multiplyScalar(0.4 + 0.6 * day);
+      this.#sky.color.setRGB(0.05, 0.07, 0.1).multiplyScalar(0.9 + 0.1 * day);
       this.#sky.groundColor
         .setRGB(0.55, 0.8, 1.15)
         .multiplyScalar(2.4 * Math.max(sun.y, 0.08) * day);
