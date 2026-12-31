@@ -47,7 +47,8 @@ if (photo)
     'paper',
   );
 
-const film = 'home-lab.html?held=never&looks=across&sea=rough&shield=1&strength=1&way=middle&line=';
+const film =
+  'labs/home.html?held=never&looks=across&sea=rough&shield=1&strength=1&way=middle&line=';
 for (const [line, beats] of [
   ['wait', ['window', 'blue']],
   ['cut', ['cheer']],

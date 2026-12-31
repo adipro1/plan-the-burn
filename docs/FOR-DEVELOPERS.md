@@ -14,18 +14,22 @@
 
 They work only with `npm run dev`, by adding the name to the link, and are not part of the built game.
 
-| Page                   | Scene                           |
-| ---------------------- | ------------------------------- |
-| `rocket-lab.html`      | Own rockets                     |
-| `home-lab.html`        | The capsule's way home          |
-| `meet-lab.html`        | Two craft meet in orbit         |
-| `comeback-lab.html`    | First stages that come back     |
-| `crew-lab.html`        | The screens of the astronauts   |
-| `training-lab.html`    | The training centre             |
-| `crew-flight-lab.html` | Flights with people             |
-| `moon-lab.html`        | The robot's landing on the Moon |
-| `moonwalk-lab.html`    | People on the Moon              |
-| `orbital-lab.html`     | The own station                 |
+| Page                    | Scene                                    |
+| ----------------------- | ---------------------------------------- |
+| `labs/rocket.html`      | Own rockets                              |
+| `labs/home.html`        | The capsule's way home                   |
+| `labs/meet.html`        | Two craft meet in orbit                  |
+| `labs/comeback.html`    | First stages that come back              |
+| `labs/crew.html`        | The screens of the astronauts            |
+| `labs/training.html`    | The training centre                      |
+| `labs/crew-flight.html` | Flights with people                      |
+| `labs/moon.html`        | The robot's landing on the Moon          |
+| `labs/moonwalk.html`    | People on the Moon                       |
+| `labs/orbital.html`     | The own station                          |
+| `labs/mars-films.html`  | The films on the way to Mars             |
+| `labs/mars-room.html`   | The room where the Mars craft are built  |
+| `labs/mars-drive.html`  | A drive of the rover                     |
+| `labs/mars-touch.html`  | The yard for the rover, and the asteroid |
 
 ## The pictures on the front page
 
@@ -33,7 +37,7 @@ They lie in `docs/pictures` and come from the running game: the screens from the
 
 ## The test link
 
-`.github/workflows/test-link.yml` builds the game after a push to one of the branches named there, and publishes it if lint, types, unit tests and build pass. The last push wins.
+`.github/workflows/test-link.yml` builds the game after a push to `main`, and publishes it if lint, types, unit tests and build pass.
 
 ## Remake the land files
 

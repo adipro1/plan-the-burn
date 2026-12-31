@@ -117,7 +117,7 @@ export const CREDITS: readonly Credit[] = [
     what: 'All other sounds',
     who: 'Kenney, and many recordists on Freesound and OpenGameArt who gave their work to everybody (CC0). The full list is in docs/SOUND.md.',
     links: [
-      { label: 'List', url: 'https://github.com/adipro1/plan-the-burn/blob/main/docs/SOUND.md' },
+      { label: 'List', url: 'https://github.com/adipro1/mission-horizon/blob/main/docs/SOUND.md' },
       { label: 'Kenney', url: 'https://kenney.nl' },
     ],
   },
