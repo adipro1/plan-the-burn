@@ -1,5 +1,7 @@
 # Mission Horizon (the older game is "Plan the Burn")
 
+The name is Mission Horizon everywhere (Adi, 2026-12-31). Three things keep an old name on purpose: the older game itself, the keys in the browser's storage (`field-to-orbit`, `plan-the-burn`), because players would lose their saved games, and the address of the repository until chapter 4 is finished. Renaming the repository also changes the test link, so the links in the docs, `test-link.yml` and `src/data/credits.ts` change with it.
+
 A browser game about building a private space agency, from an empty field to Europa. Docs: [SPEC](docs/SPEC.md), [PLAY](docs/PLAY.md) (how it should feel and look), [SOUND](docs/SOUND.md), [ROADMAP](docs/ROADMAP.md), [DECISIONS](docs/DECISIONS.md).
 
 Now: chapters 1, 2 ([CHAPTER2](docs/CHAPTER2.md)) and 3 ([CHAPTER3](docs/CHAPTER3.md)) are playable from the empty field to people on the Moon. Adi agreed on 2026-12-24 to build 2 and 3 without a pause; both wait for Adi's verdict and for a measurement on the laptop. `index.html` is the new game, `old.html` the older one. Chapter 4 ([CHAPTER4](docs/CHAPTER4.md)) has begun with a landing trial on a page of its own; nothing else of it starts before Adi has tried it.
