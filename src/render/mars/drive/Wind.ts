@@ -135,7 +135,8 @@ export class WheelDust {
 }
 const AT = new Vector3();
 
-const VEILS = 34;
+// Each one is large and see-through, and that is what a small graphics chip is slowest at.
+const VEILS = 24;
 /** Veils of dust that run over the ground: hardly any on a calm day, and all of them in a storm. */
 export class Veils {
   readonly mesh: Mesh<InstancedBufferGeometry, ShaderMaterial>;
@@ -171,7 +172,7 @@ export class Veils {
             vec3 p = middle + vec3((x - 0.5) * long_, 0.0, (dice.z - 0.5) * 34.0 + 3.0 * sin(time * 0.6 + dice.x * 20.0));
             float size = mix(mix(1.0, 2.2, dice.y), mix(2.4, 6.5, dice.y), blows * (1.0 - low));
             p.y += low > 0.5 ? 0.12 : size * 0.4 + 2.5 * dice.w * blows;
-            cover = (low > 0.5 ? mix(0.10, 0.42, blows) : 0.5 * blows) * smoothstep(0.0, 0.2, x) * smoothstep(1.0, 0.8, x);
+            cover = (low > 0.5 ? mix(0.10, 0.46, blows) : 0.6 * blows) * smoothstep(0.0, 0.2, x) * smoothstep(1.0, 0.8, x);
             // They come in gusts.
             cover *= mix(smoothstep(0.1, 0.9, 0.5 + 0.5 * sin(time * 0.55 + dice.z * 5.0)), 1.0, blows);
             seed = dice.x * 7.0 + dice.z;

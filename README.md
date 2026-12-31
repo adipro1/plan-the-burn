@@ -2,7 +2,7 @@
 
 **You get an empty field by the sea. Turn it into a space agency.**
 
-Build satellites by hand, launch them, blow some up, and find out why. Then design your own rockets, send people to the Moon, and look towards Mars.
+Build satellites by hand, launch them, blow some up, and find out why. Then design your own rockets, send people to the Moon, and drive a rover on Mars.
 
 <a href="https://adipro1.github.io/plan-the-burn/"><img src="docs/pictures/launch-moon-mars.avif" alt="A rocket lifts off, another one explodes, two astronauts walk on the Moon, and a rover sinks to the ground of Mars on ropes" width="100%"></a>
 
@@ -53,7 +53,7 @@ With the flag of your own agency in the ground, and the Earth in the sky.
 </tr>
 </table>
 
-**Next stop: Mars.** The rover comes down on ropes from a flying crane, and you make the calls. The chapter is still being built, but you can [try the landing now](https://adipro1.github.io/plan-the-burn/mars.html).
+**New: Mars.** The rover comes down on ropes from a flying crane, and you make the calls. Then you drive along an old river, order by order, until a stone tells you what flowed there. You can also [try only the landing](https://adipro1.github.io/plan-the-burn/mars.html).
 
 [![A rover hangs on ropes below a flying crane, above the red sand of Mars](docs/pictures/mars.jpg)](https://adipro1.github.io/plan-the-burn/mars.html)
 
