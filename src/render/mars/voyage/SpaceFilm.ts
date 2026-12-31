@@ -20,7 +20,7 @@ import type { Livery } from '../../rocket/looks.ts';
 import { Sky } from '../Sky.ts';
 import { air, ground } from '../air.ts';
 import { Reel, type Shot } from './Reel.ts';
-import { type Voyager, buildVoyager } from './craft.ts';
+import { CELLS, type Voyager, buildVoyager } from './craft.ts';
 import { type MarsPictures, marsPictures } from './pictures.ts';
 
 /** How bright the Sun is for the ball of Mars, as in the landing. */
@@ -38,7 +38,7 @@ export async function spaceKit(
   livery: Livery,
 ): Promise<SpaceKit> {
   const pictures = await marsPictures();
-  const yard = new Yard(pictures.kit.surface, livery);
+  const yard = new Yard(pictures.kit.surface, livery, CELLS);
   return { yard, pictures, noise, mirror: spaceMirror(gl, noise) };
 }
 
@@ -126,10 +126,12 @@ export abstract class SpaceFilm<Key extends string> implements Room {
     });
     const { seconds, clock } = this.reel;
     this.claim();
-    for (const { start, lasts } of this.reel.shots) {
-      this.reel.seconds = start + lasts * 0.4;
-      this.paint(gl, screen);
-    }
+    // Twice in every view: some engines only burn in a part of it.
+    for (const { start, lasts } of this.reel.shots)
+      for (const share of [0.4, 0.55]) {
+        this.reel.seconds = start + lasts * share;
+        this.paint(gl, screen);
+      }
     Object.assign(this.reel, { seconds, clock });
     all.forEach((count, shape) => (shape.drawRange.count = count));
     gl.setRenderTarget(null);

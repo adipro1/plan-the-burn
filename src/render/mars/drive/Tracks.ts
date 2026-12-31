@@ -114,8 +114,8 @@ export class Tracks {
           float slope = cos(m * mix(94.0, 74.0, hard) + (1.0 - hard) * 2.6 * abs(y)) * bed * seen;
           // Walls of the groove: one side is lit and one is dark.
           float walls = (smoothstep(wide - 0.16, wide, abs(y)) * smoothstep(wide + 0.12, wide, abs(y))) * sign(y);
-          float deep = mix(0.34, 0.85, drag);
-          float lit = -walls * light.y * deep + slope * light.x * 0.16 + bank * light.y * sign(y) * 0.30;
+          float deep = mix(0.34, 0.5, drag);
+          float lit = -walls * light.y * deep + slope * light.x * 0.16 + bank * light.y * sign(y) * 0.19;
           vec3 tone = vec3(1.0);
           // Under the pale dust the soil is darker, and pressed flat it is smoother.
           tone *= mix(vec3(1.0), vec3(0.70, 0.66, 0.64) + 0.12 * (crumb.g - 0.5), bed * (1.0 - drag));
@@ -123,13 +123,13 @@ export class Tracks {
           // A wheel that does not turn digs up what is pale and lies deeper.
           float pale = smoothstep(0.36, 0.62, crumb.b * 0.5 + texture2D(noiseMap, here.xz * 0.11).g * 0.5);
           float scratch = texture2D(noiseMap, vec2(y * 0.7, m * 0.03)).r;
-          tone *= mix(vec3(1.0), mix(vec3(0.62, 0.58, 0.57), vec3(1.42, 1.50, 1.58), pale) * (0.74 + 0.5 * scratch), bed * drag);
+          tone *= mix(vec3(1.0), mix(vec3(0.62, 0.58, 0.57), vec3(1.08, 1.13, 1.18), pale) * (0.74 + 0.5 * scratch), bed * drag);
           tone += lit;
           float hole = dug.y * smoothstep(0.62, 0.12, abs(m - dug.x)) * smoothstep(1.0, 0.55, abs(y));
           tone *= 1.0 - 0.62 * hole;
           // It ends under the wheel, and gets lost in the haze.
           float far_ = distance(here, cameraPosition);
-          float shown = smoothstep(1.0, 0.93, abs(y)) * (1.0 - dustTo(far_, 0.0)) * (1.0 - 0.85 * airStorm);
+          float shown = smoothstep(1.0, 0.82, abs(y) + 0.10 * (crumb.a - 0.5)) * (1.0 - dustTo(far_, 0.0)) * (1.0 - 0.85 * airStorm);
           shown *= mix(1.0, 0.8, smoothstep(30.0, 160.0, far_));
           gl_FragColor = vec4(mix(vec3(0.5), 0.5 * clamp(tone, 0.12, 1.9), shown), 1.0);
         }`,

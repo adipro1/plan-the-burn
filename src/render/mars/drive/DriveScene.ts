@@ -6,6 +6,7 @@ import {
   FogExp2,
   type Group,
   HemisphereLight,
+  type Material,
   Matrix4,
   Mesh,
   PMREMGenerator,
@@ -150,7 +151,7 @@ export class DriveScene implements Room {
     this.#ground = new Ground(driveSurface(look), look.marks);
     this.#floor = new Floor(this.#ground);
     this.#tracks = new Tracks(look, state.plan.design.wheels === 'hard');
-    this.#heaps = new Heaps(this.#floor.material);
+    this.#heaps = new Heaps([this.#floor.material].flat()[0] as Material);
     this.#finds = new Finds(look);
     this.#dust = new WheelDust(look);
     this.#veils = new Veils(look);
@@ -220,7 +221,7 @@ export class DriveScene implements Room {
     this.#finds.get('pebbles');
     this.#settle(beat);
     this.#pose(beat, 0);
-    this.#devil.mesh.visible = this.#shield.visible = true;
+    this.#devil.mesh.visible = this.#shield.visible = this.#heaps.mesh.visible = true;
     for (const one of this.#finds.group.children) one.visible = true;
     const whole = briefly(this.#scene);
     // The ground cannot be drawn before it has its shadows.

@@ -1,6 +1,7 @@
-import { Group, Matrix4, type Texture, type Vector3 } from 'three';
+import { Color, Group, Matrix4, type Texture, type Vector3 } from 'three';
 import type { MarsKind } from '../../../data/company/mars.ts';
 import type { Yard } from '../../moon/craft.ts';
+import type { Look } from '../../rocket/looks.ts';
 import type { Corner, Shape } from '../../rocket/Shape.ts';
 import { Jet } from '../Jet.ts';
 
@@ -21,6 +22,19 @@ export interface Voyager {
   fire(power: number, time: number): void;
   dispose(): void;
 }
+
+/** Cells are dark glass that shows what is around them. The blue of the rockets is paint. */
+export const CELLS: { readonly blue: Look } = {
+  blue: {
+    color: new Color(0x203d72),
+    rough: 0.28,
+    metal: 0.35,
+    skin: 0,
+    fold: 0,
+    tubes: 0,
+    wear: 0.25,
+  },
+};
 
 const down = (outline: readonly Corner[]): Corner[] => outline.toReversed();
 /** A lathe that lies along the flight, so that its upper end looks ahead. */
@@ -98,7 +112,7 @@ function dishOf(yard: Yard, r: number): Group {
 
 /** The flame of an engine that looks back. */
 function engine(object: Group, noise: Texture, r: number, x: number) {
-  const jet = new Jet(noise, r, 0.31);
+  const jet = new Jet(noise, r, 0.31, true);
   jet.mesh.position.set(x, 0, 0);
   // It looks down by itself, and here down is behind.
   jet.mesh.rotation.z = -Math.PI / 2;
