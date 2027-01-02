@@ -36,6 +36,7 @@ import {
 } from './LifeProps.ts';
 import { detail } from './far.ts';
 import { upload } from './Upload.ts';
+import { jupiterDot, VIGIL, vigilPeople } from './Vigil.ts';
 import { LifeShow } from './LifeShow.ts';
 import { makeOutdoor, outdoor } from './outdoor.ts';
 import { createRandom } from '../../sim/rng.ts';
@@ -93,6 +94,9 @@ export const NOTHING: Life = {
   work: { hall: false, tests: false, lab: false, warehouse: false, parts: false },
 };
 
+/** What sort of evening it is. The night belongs to the end of the story. */
+export type Evening = 'win' | 'loss' | 'night';
+
 export class LifeView {
   readonly group = new Group();
   readonly #land: LifeLand;
@@ -122,7 +126,15 @@ export class LifeView {
   #since = 0;
   /** When the guests began to leave, or NaN while they stay or are gone. */
   #left = Number.NaN;
-  #party: 'win' | 'loss' | null = null;
+  #party: Evening | null = null;
+  readonly #jupiter = jupiterDot();
+  /** How tall Mina is on the last evening, and how much light the lamps around her still give. */
+  #mina = 0.66;
+  #lamplight = 1;
+  /** How bright they are as long as they burn: inside, outside, and behind the windows. */
+  #burning: readonly number[] = [1, 1, 1];
+  /** Somebody has switched them off. */
+  lampsOut = false;
   #partyAt = 0;
   #low = 0;
   readonly #weld = [0, 0, 0, 0];
@@ -146,6 +158,7 @@ export class LifeView {
     // It sways, so its shadow would jump from time to time.
     this.#blimp.castShadow = this.#dish.castShadow = false;
     for (const mesh of this.#show.meshes) this.group.add(mesh);
+    this.group.add(this.#jupiter);
     this.group.add(this.#crew.group, this.#guests.group, this.#board, this.#dish, this.#blimp);
   }
 
@@ -209,9 +222,16 @@ export class LifeView {
     ]);
     if (working !== this.#peopleFor) {
       this.#peopleFor = working;
-      const { people, weld } = crewPeople(life, this.#places, this.#party, this.#land.height);
+      const { people, weld } = crewPeople(
+        life,
+        this.#places,
+        this.#party,
+        this.#land.height,
+        this.#mina,
+      );
       this.#weld.splice(0, 4, ...weld);
-      this.#crew.show(this.#neighbour ? [this.#neighbour, ...people] : people);
+      const waits = this.#party === 'night' ? null : this.#neighbour;
+      this.#crew.show(waits ? [waits, ...people] : people);
     }
   }
 
@@ -361,11 +381,16 @@ export class LifeView {
     this.changed = true;
   }
 
-  setParty(party: 'win' | 'loss' | null, grand = false): void {
+  /** `mina` is how tall she is. It is only needed for the last evening. */
+  setParty(party: Evening | null, grand = false, mina = 0.66): void {
     if (party === this.#party) return;
+    this.#mina = mina;
+    this.#lamplight = 1;
+    this.lampsOut = false;
+    this.#jupiter.visible = party === 'night';
     this.#party = party;
     this.#partyAt = outdoor.time.value;
-    this.#show.setParty(party, grand);
+    this.#show.setParty(party === 'night' ? null : party, grand);
     this.#build();
   }
 
@@ -378,7 +403,7 @@ export class LifeView {
   #neighbour: Somebody | null = null;
   /** The neighbour walks away. Nobody else is first in the list of people. */
   walkNeighbour(x: number, y: number, z: number, turn: number, size: number): void {
-    if (this.#neighbour) this.#crew.moveFirst(x, y, z, turn, size);
+    if (this.#neighbour && this.#party !== 'night') this.#crew.moveFirst(x, y, z, turn, size);
   }
 
   /** Dust flies up where a building has just grown. */
@@ -427,7 +452,7 @@ export class LifeView {
       const now = this.#steam[i] ?? 0;
       this.#steam[i] = now + ((on ? 1 : 0) - now) * calm;
     });
-    const show = this.#party ? time - this.#partyAt : -1;
+    const show = this.#party && this.#party !== 'night' ? time - this.#partyAt : -1;
     this.#show.update(show, this.#weld, this.#steam, seconds);
     const low = this.#party === 'loss' || this.#mood === 'shocked' ? 1 : 0;
     this.#low += (low - this.#low) * calm;
@@ -442,6 +467,24 @@ export class LifeView {
       outdoor.fireColor.value
         .setRGB(1.05 * warm, 0.42 * warm, 0.1 * warm)
         .add(this.#lift.multiplyScalar(flash * 1.2));
+      this.#lit = true;
+    } else if (this.#party === 'night') {
+      // The lamps at the hall light everybody from the front, until somebody switches them off.
+      const { lampsInside, lampsOutside, windows, night } = outdoor;
+      const lamps = [lampsInside, lampsOutside, windows];
+      if (!this.lampsOut) this.#burning = lamps.map(({ value }) => value);
+      const wanted = this.lampsOut ? 0 : 1;
+      this.#lamplight += (wanted - this.#lamplight) * (1 - Math.exp(-seconds * 2.2));
+      if (this.lampsOut)
+        lamps.forEach((lamp, i) => {
+          // One room keeps a little light, so that the hall is still there.
+          lamp.value = (this.#burning[i] ?? 0) * (0.05 + 0.95 * this.#lamplight);
+        });
+      const { lamp, jupiter } = VIGIL;
+      outdoor.fireAt.value.set(...lamp);
+      outdoor.fireColor.value.setRGB(1, 0.62, 0.3).multiplyScalar(1.1 * this.#lamplight);
+      const { bright } = this.#jupiter.material.uniforms;
+      if (bright) bright.value = jupiter * night.value * (1.25 - 0.45 * this.#lamplight);
       this.#lit = true;
     } else if (this.#lit) {
       this.#lit = false;
@@ -462,10 +505,12 @@ export class LifeView {
 export function crewPeople(
   life: Life,
   places: readonly Workplace[],
-  party: 'win' | 'loss' | null,
+  party: Evening | null,
   height: LifeLand['height'],
+  mina = 0.66,
 ): { people: Somebody[]; weld: [x: number, y: number, z: number, on: number] } {
   let weld: [number, number, number, number] = [0, 0, 0, 0];
+  if (party === 'night') return { people: vigilPeople(life.crew, mina), weld };
   const list: Somebody[] = [];
   const add = (
     x: number,

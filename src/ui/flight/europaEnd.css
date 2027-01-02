@@ -1,0 +1,95 @@
+/* The last evening. The land is the picture, so the page over it is clear. */
+.chapter.europa-night {
+  display: block;
+  padding: 0;
+  background: linear-gradient(75deg, rgb(2 6 16 / 0.72), transparent 52%);
+  animation: none;
+}
+/* It gets dark, and when the picture comes back it is night. */
+.europa-night::before {
+  position: absolute;
+  inset: 0;
+  background: #02040a;
+  opacity: 0;
+  content: '';
+  animation: europa-falls 4.6s linear;
+}
+@keyframes europa-falls {
+  18%,
+  42% {
+    opacity: 1;
+  }
+}
+/* Nobody looks at money or at the clock now. */
+.agency:has(.europa-night, .whole-way) > :is(.hud, .journey-mark) {
+  display: none;
+}
+.europa-night[data-page='quiet'] .europa-says > * {
+  animation-delay: 3.6s;
+}
+.europa-night[data-page='quiet'] .europa-says > .europa-about {
+  animation-delay: 5s;
+}
+.europa-night[data-page='quiet'] .europa-says > .europa-go {
+  animation-delay: 7.6s;
+}
+.europa-says {
+  position: absolute;
+  top: max(56px, 9vh / var(--big));
+  left: max(56px, 7vw / var(--big));
+  width: min(620px, 44vw / var(--big));
+  color: var(--white);
+  text-shadow: 0 1px 14px rgb(2 6 16 / 0.8);
+}
+.agency .chapter .europa-says h1 {
+  font-size: clamp(36px, 3.6vw / var(--big), 60px);
+  line-height: 1.08;
+  text-wrap: balance;
+}
+.europa-says > * {
+  animation: europa-comes 1.5s 0.4s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+.europa-says > .europa-lead {
+  margin-bottom: 12px;
+  color: var(--sky);
+  font-size: 18px;
+  font-weight: 600;
+}
+.europa-says > .europa-about {
+  max-width: 30em;
+  margin-top: 16px;
+  font-size: 21px;
+  line-height: 1.45;
+  text-wrap: pretty;
+  animation-delay: 1.5s;
+}
+.europa-says > .europa-go {
+  margin-top: 26px;
+  text-shadow: none;
+  animation-delay: 2.6s;
+}
+@keyframes europa-comes {
+  from {
+    opacity: 0;
+    translate: 0 14px;
+  }
+}
+/* The last words have the sky for themselves. */
+.europa-night[data-page='last'] .europa-says {
+  top: 30%;
+  left: 50%;
+  width: max-content;
+  translate: -50% 0;
+}
+.agency .chapter[data-page='last'] .europa-says h1 {
+  font-size: clamp(52px, 5.5vw / var(--big), 92px);
+}
+.europa-night[data-page='last'] .europa-says > h1 {
+  animation-duration: 2.4s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .europa-night,
+  .europa-night * {
+    animation: none !important;
+  }
+}

@@ -1,0 +1,86 @@
+/* When it is over, and the pictures of it. */
+.eu-over {
+  position: absolute;
+  bottom: 54px;
+  left: 50%;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  text-align: center;
+  translate: -50% 0;
+  animation: eu-row 1.2s var(--land);
+}
+.eu-over h1 {
+  font-size: 34px;
+}
+.eu-over p {
+  color: var(--mist);
+  font-size: 18px;
+}
+.eu-over > div {
+  display: flex;
+  gap: 12px;
+  margin-top: 12px;
+}
+.eu-over .side-button {
+  min-height: 48px;
+}
+.eu-letter,
+.eu-album-page {
+  z-index: 3;
+  background: rgb(5 10 24 / 0.88);
+}
+.eu-album {
+  display: grid;
+  gap: 22px;
+  width: min(1280px, 100%);
+}
+.eu-album > header {
+  display: flex;
+  align-items: center;
+}
+.eu-album-pages {
+  display: grid;
+  grid-template-columns: minmax(300px, 5fr) 8fr;
+  gap: 34px;
+  align-items: start;
+}
+.eu-album-pages > ul:only-child {
+  grid-column: 1 / -1;
+}
+.eu-album ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
+  gap: 18px;
+}
+.eu-album .mars-photo {
+  width: 100%;
+}
+.eu-album li:nth-child(odd) .mars-photo {
+  rotate: -1.2deg;
+}
+.eu-album li:nth-child(3n + 2) .mars-photo {
+  rotate: 1.3deg;
+}
+.eu-album small {
+  display: block;
+  color: #2b7a55;
+  font-size: 14px;
+}
+.eu-album [data-lost] small {
+  color: #a2452f;
+}
+.eu-album [data-lost] .mars-photo-picture {
+  filter: grayscale(0.85);
+  opacity: 0.45;
+}
+.eu-last-photo {
+  position: relative;
+}
+.eu-last-photo figcaption {
+  font-size: 17px;
+}
+.eu-last-photo p {
+  padding: 0 2px 6px;
+  color: #5b6474;
+}

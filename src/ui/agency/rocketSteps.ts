@@ -20,6 +20,7 @@ import { doIt, open } from '../../state/agencyStore.ts';
 import { fireOwn, launchOwn, rollOutOwn, tryEscapeOwn } from '../../state/ownFlight.ts';
 import { chapterThreeText } from '../../text/chapter-three.ts';
 import { chapterTwoText as text } from '../../text/chapter-two.ts';
+import { europaLandText } from '../../text/europa-land.ts';
 import { marsWayText } from '../../text/mars-way.ts';
 import { DUMMY } from '../../text/home.ts';
 import { rocketText } from '../../text/rocket.ts';
@@ -88,7 +89,12 @@ export function rocketWords(
       }
       if (step.why !== 'first' && step.why !== 'again')
         return {
-          ...{ ...text.rocket, ...chapterThreeText.rocket, ...marsWayText.rocket }[step.why],
+          ...{
+            ...text.rocket,
+            ...chapterThreeText.rocket,
+            ...marsWayText.rocket,
+            ...europaLandText.rocket,
+          }[step.why],
           button,
         };
       const { first } = text.rocket;

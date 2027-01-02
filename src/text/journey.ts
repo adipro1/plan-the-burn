@@ -1,6 +1,7 @@
 import { chapterThreeText as three } from './chapter-three.ts';
 import { type ChapterGoal, type ChapterInfo, CHAPTERS } from '../data/company/chapters.ts';
 import { marsStoryText as story } from './mars-story.ts';
+import { europaStoryText } from './europa-story.ts';
 import type { Area } from '../game/company/guide.ts';
 import type { Unlock } from '../game/company/journey.ts';
 
@@ -60,9 +61,23 @@ export const journeyText = {
   close: 'Close',
   field: 'Your field',
   chapter: (n: number) => `Chapter ${String(n)}`,
+  /** On the map, with one word about where it stands. */
+  tape: (n: number, state: string | null) =>
+    state === null ? `Chapter ${String(n)}` : `Chapter ${String(n)}: ${state.toLowerCase()}`,
   /** Whoever reads it knows that there is more to come. */
   chapterOf: (n: number) => `Chapter ${String(n)} of ${String(CHAPTERS.length)}`,
-  complete: (n: number) => `Chapter ${String(n)} complete`,
+  /** At the end of a chapter, and on the label until the next one begins. */
+  complete: (n: number) => `Chapter ${String(n)} of ${String(CHAPTERS.length)} done`,
+  /** The last chapter has no next one, but it has an end. */
+  finale: 'The finale',
+  untilEnd: (goals: number) =>
+    `${COUNTS[goals] ?? String(goals)} ${goals === 1 ? 'goal' : 'goals'} left until the last answer`,
+  /** After the end of the story. */
+  free: {
+    label: 'All five chapters done',
+    name: 'Free play',
+    text: 'The story is told, and your agency goes on. Take any job, build what is missing, and launch for fun.',
+  },
   names,
   promises,
   lines: {
@@ -73,8 +88,9 @@ export const journeyText = {
     europa: 'A white, cracked moon. And maybe an ocean under it.',
   } satisfies Readonly<Record<Key, string>>,
   states: {
-    done: 'Complete',
+    done: 'Done',
     now: 'You are here',
+    next: 'Next',
     building: 'Being made now',
     later: 'Still to come',
   },
@@ -90,6 +106,7 @@ export const journeyText = {
     station: 'A small station',
     ...three.goals,
     ...story.goals,
+    ...europaStoryText.goals,
   } satisfies Readonly<Record<ChapterGoal, string>>,
   /** Leads to the screen on which a goal is reached. */
   go: {
@@ -99,6 +116,7 @@ export const journeyText = {
     astronauts: 'To the astronauts',
     station: 'To the station',
     mars: 'To the Mars room',
+    europa: 'To the ship',
     build: 'To the buildings',
     people: 'To the crew',
     research: 'To the research',
@@ -128,6 +146,12 @@ export const journeyText = {
     'red-yard': () => 'Not yet',
     'rover-lands': () => 'Not yet',
     'old-river': () => 'Not yet',
+    'ship-built': (have: number, needed: number) => `${String(have)} of ${String(needed)} halves`,
+    'past-home': () => 'Not yet',
+    'at-jupiter': () => 'Not yet',
+    'strong-signs': (have: number, needed: number) =>
+      have === 0 ? 'Not yet' : `${String(have)} of ${String(needed)} signs`,
+    ocean: () => 'Not yet',
   } satisfies Readonly<Record<ChapterGoal, (have: number, needed: number) => string>>,
   reached: 'Done',
   /** For a goal that nobody can reach yet. */

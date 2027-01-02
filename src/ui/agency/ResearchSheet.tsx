@@ -13,6 +13,7 @@ import {
   technologiesOf,
 } from '../../game/company/research.ts';
 import { chapterOf } from '../../game/company/rocket/hangar.ts';
+import { EUROPA_IDEAS } from '../../game/company/europa/way.ts';
 import { MARS_IDEAS } from '../../game/company/mars/way.ts';
 import { MARS_JOB_OF, MARS_JOBS, SCOUTS } from '../../data/company/mars.ts';
 import { WAY_IDEAS, chapterFlown } from '../../game/company/way.ts';
@@ -52,9 +53,23 @@ const fresh = (key: string) => !(WAY_IDEAS as readonly string[]).includes(key);
 function threadOf(company: Company): {
   readonly ideas: readonly string[];
   readonly goal:
-    'own-orbit' | 'station' | 'rocket-lands' | 'moon-robot' | 'to-mars' | 'rover-lands' | null;
+    | 'own-orbit'
+    | 'station'
+    | 'rocket-lands'
+    | 'moon-robot'
+    | 'to-mars'
+    | 'rover-lands'
+    | 'ship-built'
+    | null;
 } {
   if (chapterOf(company) < 2) return { ideas: PHOTOS, goal: null };
+  if (chapterOf(company) > 4)
+    return {
+      ideas: EUROPA_IDEAS.filter(
+        (key) => fresh(key) && ![...MOON_IDEAS, ...MARS_IDEAS].includes(key),
+      ),
+      goal: 'ship-built',
+    };
   if (chapterOf(company) > 3) {
     const beyond = MARS_IDEAS.filter((key) => fresh(key) && !MOON_IDEAS.includes(key));
     const forScouts = beyond.filter((key) => FOR_SCOUTS.has(key));

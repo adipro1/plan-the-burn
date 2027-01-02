@@ -10,6 +10,7 @@ import { companyTextC as c } from './company-c.ts';
 import { chapterTwoText as two } from './chapter-two.ts';
 import { chapterThreeText as three } from './chapter-three.ts';
 import { marsWayText as four } from './mars-way.ts';
+import { europaCall, europaLandText as five } from './europa-land.ts';
 import { later as laterWords } from './later.ts';
 import { seatsText } from './seats.ts';
 
@@ -66,6 +67,7 @@ const refusals: Readonly<Record<string, string>> = {
   ...two.refusals,
   ...three.refusals,
   ...four.refusals,
+  ...five.refusals,
 };
 export const refusalText = (key: string) =>
   refusals[key] ?? laterWords.refusals[key] ?? 'This is not possible right now.';
@@ -112,6 +114,7 @@ export function noticeText({ kind, values }: Notice): {
         text: `${missionText(String(values['mission'])).name}: you can still do it, but it pays less every month.`,
       };
     case 'milestone-reached':
+      if (values['mission'] === 'ocean') return { title: five.notices.over, text: '' };
       if (values['mission'] === 'docking') return { title: two.end.notice, text: two.end.title };
       return {
         title: 'Chapter 1 is complete',
@@ -181,6 +184,12 @@ export function noticeText({ kind, values }: Notice): {
       return four.notices.picture;
     case 'mars-dust':
       return four.notices.dust(String(values['grams']));
+    case 'europa-call':
+      return europaCall(String(values['ask']), String(values['name']));
+    case 'europa-letter':
+      return five.notices.letter[values['key'] === 'help' ? 'help' : 'lights'];
+    case 'europa-back':
+      return five.notices.back(String(values['name']));
     case 'landing-place': {
       const [title, text] = three.places.news[values['place'] === 'ship' ? 'ship' : 'field'];
       return { title, text };
@@ -261,6 +270,7 @@ export const waitText = {
     money: (day: string) => `On ${day}`,
     mayor: (day: string) => `Here on ${day}`,
     ...four.days,
+    europa: five.days,
   },
 } as const;
 
@@ -325,7 +335,12 @@ export function stepText(step: Step): { text: string; about?: string; button: st
       return {
         text: 'Your scientists are free',
         ...(step.idea && {
-          about: two.ideas[step.idea] ?? three.ideas[step.idea] ?? four.ideas[step.idea] ?? '',
+          about:
+            two.ideas[step.idea] ??
+            three.ideas[step.idea] ??
+            four.ideas[step.idea] ??
+            five.ideas[step.idea] ??
+            '',
         }),
         button: 'Choose a project',
       };
@@ -349,12 +364,14 @@ export function stepText(step: Step): { text: string; about?: string; button: st
       return three.steps.place;
     case 'mars':
       return four.steps[step.why];
+    case 'europa':
+      return five.steps[step.why];
     case 'rocket':
       return {
         text:
           step.why === 'great'
             ? two.choose.more.text
-            : { ...two.rocket, ...three.rocket, ...four.rocket }[step.why].text,
+            : { ...two.rocket, ...three.rocket, ...four.rocket, ...five.rocket }[step.why].text,
         button: two.rocket.button,
       };
     case 'choose':
@@ -449,6 +466,7 @@ export const agencyText = {
     astronauts: 'Astronauts',
     station: 'Station',
     mars: 'Mars',
+    europa: 'Europa',
     people: 'Crew',
     research: 'Research',
     store: 'Parts',

@@ -1,0 +1,299 @@
+/* The films at the ice. The bars and captions are those of the other flights. */
+.ice-strip {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  display: grid;
+  grid-template-columns: 340px auto;
+  gap: 8px 14px;
+  padding: 12px 14px;
+  transition: opacity 0.6s;
+}
+.ice-strip[data-gone='true'] {
+  opacity: 0;
+}
+.ice-strip canvas {
+  display: block;
+  width: 340px;
+  height: 119px;
+  border-radius: 8px;
+  background: #07101d;
+}
+.ice-tools {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+}
+.ice-tools li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--mist);
+  font-size: 13.5px;
+  line-height: 1.1;
+  opacity: 0.38;
+  transition: opacity 0.5s;
+}
+.ice-tools li[data-on='true'] {
+  color: var(--white);
+  opacity: 1;
+}
+.ice-tools svg {
+  width: 32px;
+  height: 32px;
+}
+.ice-tools .eu-metal {
+  fill: #c9d2de;
+}
+.ice-tools .eu-foil {
+  fill: #e5a52c;
+}
+.ice-tools .eu-glass {
+  fill: #27507d;
+}
+.ice-tools :is(.eu-line, .eu-rod) {
+  fill: none;
+  stroke: #c9d2de;
+  stroke-width: 3;
+}
+.ice-bar dd small {
+  color: var(--mist);
+  font-size: 14px;
+}
+.ice-risk b[data-high='true'] {
+  color: var(--alarm);
+}
+
+/* What an answer does, before it is given. */
+.ice-effects {
+  display: grid;
+  gap: 5px;
+  margin-top: 8px;
+  color: var(--white);
+  font-size: 14.5px;
+  line-height: 1.25;
+}
+.ice-effects > span {
+  display: grid;
+  grid-template-columns: 10px 1fr;
+  align-items: baseline;
+  gap: 8px;
+}
+.ice-effects i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--sky);
+}
+.ice-effects [data-how='well'] i {
+  background: var(--go);
+}
+.ice-effects [data-how='bad'] i {
+  background: var(--alarm);
+}
+.ice-effects small {
+  display: block;
+  color: var(--mist);
+  font-size: 12.5px;
+}
+.ice-crew {
+  color: var(--sky);
+  font-size: 13px;
+}
+
+/* The memory of the ship: twelve cells that fill, and may go dark. */
+.ice-memory {
+  position: absolute;
+  bottom: 84px;
+  left: 50%;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  width: 460px;
+  padding: 16px 20px 18px;
+  text-align: center;
+  translate: -50% 0;
+  animation: ice-rise 0.5s ease-out;
+}
+.ice-memory > span {
+  color: var(--mist);
+  font-size: 14px;
+}
+.ice-memory > b {
+  font-size: 32px;
+  font-weight: 800;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  transition: color 0.8s;
+}
+.ice-memory > p {
+  min-height: 1.4em;
+  color: var(--mist);
+  font-size: 16px;
+}
+.ice-cells {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(12, 26px);
+  gap: 7px;
+}
+.ice-cells i {
+  height: 34px;
+  border-radius: 6px;
+  background: var(--night-3);
+  transition: background-color 0.25s;
+}
+.ice-cells i[data-full='true'] {
+  background: var(--sky);
+}
+.ice-cells i[data-full='lost'] {
+  background: #0a1322;
+  transition-duration: 0.9s;
+}
+/* A find on its way from the instruments into its cell. */
+.ice-find {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border-radius: 4px;
+  background: var(--sky);
+  animation: ice-flies 0.62s cubic-bezier(0.45, 0, 0.7, 1) both;
+}
+.ice-memory[data-lost='true'] > b {
+  color: var(--mist);
+}
+@keyframes ice-rise {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+@keyframes ice-flies {
+  from {
+    opacity: 0;
+    transform: translate(38cqw, -62cqh) scale(0.6);
+  }
+  25% {
+    opacity: 1;
+  }
+}
+
+/* The last dive: words in the large picture of the radar. */
+.ice-deep {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  padding: 12px 20px 14px;
+  transition: opacity 1.4s;
+}
+.ice-deep[data-gone='true'] {
+  opacity: 0;
+}
+.ice-deep > span {
+  color: var(--mist);
+  font-size: 14px;
+}
+.ice-deep b {
+  display: block;
+  font-size: 44px;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.ice-deep b small {
+  margin-left: 6px;
+  color: var(--mist);
+  font-size: 18px;
+  font-weight: 500;
+}
+.ice-quiet {
+  position: absolute;
+  bottom: 64px;
+  left: 50%;
+  color: var(--white);
+  font-size: 24px;
+  text-align: center;
+  text-shadow: 0 1px 14px rgb(0 4 10 / 0.9);
+  translate: -50% 0;
+  animation: ice-breath 1.6s ease-out both;
+}
+@keyframes ice-breath {
+  from {
+    opacity: 0;
+  }
+}
+.ice-bottom {
+  position: absolute;
+  right: 28px;
+  color: var(--white);
+  font-size: 20px;
+  font-weight: 700;
+  text-shadow: 0 1px 10px rgb(0 4 10 / 0.9);
+  translate: 0 -190%;
+  animation: ice-breath 1.2s ease-out both;
+}
+
+/* The signal of the ship at the end. */
+.ice-pulse {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 64px;
+  padding: 0 20px 0 16px;
+}
+.ice-pulse canvas {
+  width: 260px;
+  height: 44px;
+}
+.ice-press {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: end center;
+  padding-bottom: 72px;
+  cursor: pointer;
+}
+.ice-press > button {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  background: none;
+  outline: none;
+  cursor: pointer;
+}
+.ice-press > p {
+  position: relative;
+  color: var(--white);
+  font-size: 24px;
+  text-align: center;
+  text-shadow: 0 1px 12px rgb(0 0 0 / 0.9);
+  pointer-events: none;
+}
+.ice-press small {
+  display: block;
+  margin-top: 4px;
+  color: var(--mist);
+  font-size: 16px;
+}
+
+@container (max-width: 1100px) {
+  .ice-strip {
+    grid-template-columns: 250px auto;
+  }
+  .ice-strip canvas {
+    width: 250px;
+    height: 88px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ice-memory,
+  .ice-find,
+  .ice-quiet,
+  .ice-bottom {
+    animation: none;
+  }
+}

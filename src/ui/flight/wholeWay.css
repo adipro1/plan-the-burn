@@ -1,0 +1,113 @@
+/* The last page of the story: five pictures on a wall, each a little larger than the one before. */
+.chapter.whole-way {
+  display: block;
+  padding: 0;
+  overflow: hidden;
+  background: #22324c;
+  animation: dims 1.2s ease-out;
+}
+.whole-way > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.whole-way li {
+  position: absolute;
+  padding: 0.7vw 0.7vw 0;
+  rotate: var(--turn);
+  background: #fbf8ef;
+  box-shadow: 8px 12px 0 rgb(11 21 38 / 0.34);
+  animation: whole-hangs 0.6s cubic-bezier(0.25, 0.8, 0.3, 1) backwards;
+}
+@keyframes whole-hangs {
+  from {
+    opacity: 0;
+    rotate: 9deg;
+    transform: translate(20%, 50%) scale(1.3);
+  }
+}
+.whole-way .chapter-card {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 480 / 320;
+}
+.whole-way li p {
+  display: grid;
+  place-items: center;
+  min-height: 3.1em;
+  padding: 4px 2px 6px;
+  color: #26324a;
+  font-size: clamp(14px, 1.15vw / var(--big), 21px);
+  font-style: italic;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  text-wrap: balance;
+}
+.whole-thread {
+  fill: none;
+  stroke: #d8432f;
+  stroke-width: 3.5;
+  stroke-dasharray: 1 1;
+  animation: whole-thread 0.6s ease-in-out backwards;
+}
+@keyframes whole-thread {
+  from {
+    stroke-dasharray: 0 1;
+  }
+}
+.whole-pin {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  margin: -2px 0 0 -10px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 32%, #ffe3a3 0 16%, var(--gold, #ffb71b) 20%);
+  box-shadow: 3px 5px 0 rgb(11 21 38 / 0.35);
+  animation: whole-pins 0.15s ease-in backwards;
+}
+@keyframes whole-pins {
+  from {
+    opacity: 0;
+    transform: translate(6px, -22px) scale(1.5);
+  }
+}
+.whole-words {
+  position: absolute;
+  bottom: max(28px, 6vh / var(--big));
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 34px;
+  width: max-content;
+  max-width: calc(100% - 64px);
+  translate: -50% 0;
+  animation: pops 0.6s 5.7s var(--bounce) backwards;
+}
+.agency .chapter .whole-words h1 {
+  font-size: clamp(60px, 6.4vw / var(--big), 112px);
+  line-height: 1;
+}
+.whole-words p {
+  margin-top: 8px;
+  font-size: 19px;
+}
+.whole-words > div:last-child {
+  width: 300px;
+  margin-left: 30px;
+}
+.whole-words small {
+  display: block;
+  margin-top: 14px;
+  color: var(--mist);
+  font-size: 15px;
+  line-height: 1.4;
+}
+@media (prefers-reduced-motion: reduce) {
+  .whole-way,
+  .whole-way * {
+    animation: none !important;
+  }
+}

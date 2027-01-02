@@ -29,7 +29,8 @@ import type { PhotoOrder } from './Postcard.ts';
 import { CALM_MORNING } from './weather.ts';
 import type { Growth, Life } from '../../game/company/life.ts';
 import type { BuildingKind } from '../../game/company/state.ts';
-import { EVERYTHING, LifeView, NOTHING, PARTY } from './Life.ts';
+import { EVERYTHING, type Evening, LifeView, NOTHING, PARTY } from './Life.ts';
+import { VIGIL_HOUR, VIGIL_SKY, VIGIL_VIEW } from './Vigil.ts';
 import { viewOfAll } from './Placing.ts';
 import { Screen } from './Screen.ts';
 import type { PlotView, SaleView } from './Site.ts';
@@ -76,9 +77,9 @@ const PAD_VIEW = view([PAD.at[0], 45, PAD.at[1]], 520, 0.12, 0.07, 22);
 /** Low over the lawn: the party in front, and the fireworks in the sky over the bay. */
 const PARTY_VIEW = view([-12, 40, -30], 190, 0.05, 0.075, 36);
 /** A party begins after sunset. A sad evening is paler. */
-const EVENING = { win: 19.75, loss: 18.95 } as const;
+const EVENING = { win: 19.75, loss: 18.95, night: VIGIL_HOUR } as const;
 /** How much darker the picture stays, so that fire and lights can shine. */
-const DIM = { win: 0.42, loss: 0.3 } as const;
+const DIM = { win: 0.42, loss: 0.3, night: 0.12 } as const;
 const LIMITS = { near: 70, far: 400, turn: 0.95, low: 0.09, high: 1.05, side: 80 };
 /** The lowest view that still shows more than grass: near by from the side, far out from above. */
 const lowest = (far: number) => {
@@ -971,7 +972,38 @@ export class LandStage {
   celebrate(kind: 'win' | 'loss', grand = false): void {
     this.#party = { kind, grand, from: Number.NaN };
   }
-  #party: { readonly kind: 'win' | 'loss'; readonly grand: boolean; from: number } | null = null;
+  #party: {
+    readonly kind: Evening;
+    readonly grand: boolean;
+    from: number;
+    readonly mina?: number;
+  } | null = null;
+
+  /**
+   * The last evening of the story. Everybody stands in front of the first hall and looks up, until
+   * null ends it. `mina` is how tall she has become.
+   */
+  vigil(mina: number | null): void {
+    if (mina !== null) this.#party = { kind: 'night', grand: false, from: Number.NaN, mina };
+    else if (this.#party?.kind === 'night') {
+      this.#party = null;
+      this.#morning = true;
+      this.#world.life?.setParty(null);
+      this.visit(null);
+    }
+  }
+  /** Somebody switches off the lamps, to see better. */
+  lampsOut(): void {
+    const { life } = this.#world;
+    if (life) life.lampsOut = true;
+  }
+  /** Everybody looks up, and so does the picture. */
+  lookUp(): void {
+    if (this.#party?.kind !== 'night') return;
+    this.#ramp = 0;
+    this.#aim.look.y += VIGIL_SKY.rise;
+    this.#aim.level = VIGIL_SKY.level;
+  }
   /** The next morning comes after the party, through a short night. */
   #morning = false;
 
@@ -990,8 +1022,17 @@ export class LandStage {
     const { life } = this.#world;
     if (Number.isNaN(party.from)) {
       party.from = this.#clock;
-      life?.setParty(party.kind, party.grand);
-      if (place === null) {
+      life?.setParty(party.kind, party.grand, party.mina);
+      if (party.kind === 'night') {
+        const { look, ...rest } = VIGIL_VIEW;
+        this.#aim.look.set(...look);
+        Object.assign(this.#aim, rest);
+        // The page is black for a moment, so nobody sees how the evening came.
+        this.#ramp = 1;
+        this.#hour = VIGIL_HOUR;
+        this.#now.look.copy(this.#aim.look);
+        Object.assign(this.#now, { ...this.#aim, look: this.#now.look });
+      } else if (place === null) {
         const { look, ...rest } = PARTY_VIEW;
         this.#aim.look.copy(look);
         Object.assign(this.#aim, rest);
@@ -1003,7 +1044,7 @@ export class LandStage {
         this.#now.look.copy(this.#aim.look);
         Object.assign(this.#now, { ...this.#aim, look: this.#now.look });
       }
-    } else if (this.#clock - party.from > PARTY) {
+    } else if (party.kind !== 'night' && this.#clock - party.from > PARTY) {
       this.#party = null;
       this.#morning = true;
       life?.setParty(null);
@@ -1361,7 +1402,9 @@ export class LandStage {
     const aim = this.#aim;
     if (this.#clock > this.#admired) this.visit(null);
     this.#ramp = Math.min(1, this.#ramp + seconds * 1.1);
-    const ease = 1 - Math.exp(-seconds * 3.2 * this.#ramp * this.#ramp);
+    // On the last evening nothing hurries.
+    const pace = this.#party?.kind === 'night' ? 0.7 : 3.2;
+    const ease = 1 - Math.exp(-seconds * pace * this.#ramp * this.#ramp);
     now.look.lerp(aim.look, ease);
     now.far += (aim.far - now.far) * ease;
     now.turn += (aim.turn - now.turn) * ease;

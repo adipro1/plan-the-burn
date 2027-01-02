@@ -36,6 +36,20 @@ export function stateOf(chapters: readonly ChapterState[], chapter: ChapterState
   return chapter === first ? text.states.building : text.states.later;
 }
 
+/** One word for the map: done, here, next, or the finale at the end. */
+function tagOf(
+  chapters: readonly ChapterState[],
+  chapter: ChapterState,
+  now: number,
+): string | null {
+  const { number, state } = chapter;
+  if (state === 'done') return text.states.done;
+  // A chapter whose turn has come, but that nobody has begun yet, is still the next one.
+  if (number === now && chapters[now - 1]?.steps.length) return text.states.now;
+  if (number === chapters.length) return text.finale;
+  return number === now + 1 ? text.states.next : null;
+}
+
 /** The whole way in one picture, with a patch for every chapter. */
 export function JourneyMap({
   chapters,
@@ -97,7 +111,7 @@ export function JourneyMap({
               >
                 <JourneyPatch name={key} sewn={steps.length > 0 ? shareOf(chapter) : 0} />
                 <span className="journey-tape">
-                  <small>{text.chapter(number)}</small>
+                  <small>{text.tape(number, tagOf(chapters, chapter, now))}</small>
                   <b className="title">{text.names[key]}</b>
                 </span>
                 {steps.length === 0 && (
@@ -125,5 +139,6 @@ export function leftOf(chapters: readonly ChapterState[], chapter: ChapterState)
     return text.more;
   const left = chapter.steps.filter(({ done }) => !done).length;
   const next = chapters[chapter.number];
-  return left > 0 && next ? text.left(left, next.key) : null;
+  if (left === 0) return null;
+  return next ? text.left(left, next.key) : text.untilEnd(left);
 }

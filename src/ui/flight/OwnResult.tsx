@@ -26,6 +26,7 @@ import { homeText } from '../../text/home.ts';
 import { moonEndText, moonTitle } from '../../text/moon.ts';
 import { comebackText } from '../../text/comeback.ts';
 import { TOUCH } from '../../game/company/rocket/meet.ts';
+import { europaLandText } from '../../text/europa-land.ts';
 import { endText, endTitle, meetText } from '../../text/meet.ts';
 import { ownFlightText as text } from '../../text/own-flight.ts';
 import { play } from '../agency/effects.ts';
@@ -389,6 +390,8 @@ export function OwnResult({
   const hero = ever ? (pioneer?.person ?? null) : null;
   // Whatever was for the own station is there now, and can be looked at.
   const above = report.success ? stationUp(report.job) : null;
+  /** One half of the ship to Europa. */
+  const half = report.success ? (europaLandText.up[report.job ?? ''] ?? null) : null;
   // It leaves the Earth for good, so its orbit is only the first step.
   const kind = report.success ? kindOfJob(report.job) : null;
   const voyage = (kind && company?.mars?.voyages.findLast((one) => one.kind === kind)) ?? null;
@@ -398,7 +401,7 @@ export function OwnResult({
       ? crewText.firstEver(firstName(pioneer.person))
       : first
         ? text.title.first
-        : (words?.[0] ?? above?.[0] ?? verdict.title);
+        : (words?.[0] ?? above?.[0] ?? half?.[0] ?? verdict.title);
   const goal = goalAhead(report, hangar?.highest ?? 0);
   // Only what the rules have really counted.
   const safer = [...new Set(report.plan.stages.map(({ engine }) => engine))].find((engine) =>
@@ -476,7 +479,7 @@ export function OwnResult({
           </p>
         )}
         {!hero && <FreshPatches report={report} />}
-        {above && <p className="own-free">{above[1]}</p>}
+        {(above ?? half) && <p className="own-free">{(above ?? half)?.[1]}</p>}
         {cause && (
           <div className="own-cause">
             <p>{text.problems[cause.problem]}</p>
@@ -487,7 +490,7 @@ export function OwnResult({
           </div>
         )}
         {held && <p className="own-held">{held}</p>}
-        {orbit && !crew && !above && <Delivered report={report} voyage={voyage} />}
+        {orbit && !crew && !above && !half && <Delivered report={report} voyage={voyage} />}
         {report.back?.end && <CameBack end={report.back.end} />}
         {hero && pay > 0 && (
           <p className="mt-3 text-sm text-muted">{crewText.paid(million(pay))}</p>

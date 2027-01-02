@@ -9,11 +9,14 @@ import { HEADLAND } from '../../data/company/buildings.ts';
 import { HOME } from '../../data/land.ts';
 import { areasOf, besideStep, lessonOf, nextStep, type Step } from '../../game/company/guide.ts';
 import { centreOf, quietUntil } from '../../game/company/astronauts/crew.ts';
+import { europaAsks } from '../../game/company/europa/agency.ts';
 import { marsAsks, yardOf } from '../../game/company/mars/agency.ts';
 import { asksNow, stationHint } from '../../game/company/moonway.ts';
 import { chapterOf } from '../../game/company/rocket/hangar.ts';
 import { greatFlight } from '../../game/company/way.ts';
 import { chapterThreeText } from '../../text/chapter-three.ts';
+import { europaLandText } from '../../text/europa-land.ts';
+import { marsWayText } from '../../text/mars-way.ts';
 import { marsStoryText } from '../../text/mars-story.ts';
 import { chapterTwoText } from '../../text/chapter-two.ts';
 import { restOf } from '../../game/company/contracts.ts';
@@ -119,6 +122,10 @@ const LettersOpening = lazy(() =>
 const MarsOpening = lazy(() =>
   import('./MarsOpening.tsx').then((all) => ({ default: all.MarsOpening })),
 );
+const EuropaOpening = lazy(() =>
+  import('./EuropaOpening.tsx').then((all) => ({ default: all.EuropaOpening })),
+);
+const EuropaRoom = lazy(() => import('../europa/Place.tsx'));
 const MarsRoom = lazy(() => import('../mars/Place.tsx'));
 const OwnStation = lazy(() => import('../orbital/Place.tsx'));
 const Astronauts = lazy(() => import('../astronauts/Screen.tsx'));
@@ -132,7 +139,7 @@ const CabinPicture = lazy(() =>
 const NOBODY: readonly string[] = [];
 
 /** These explain themselves, so having been there is enough. */
-const SILENT = ['astronauts', 'station', 'mars', 'extras', 'wall'] as const;
+const SILENT = ['astronauts', 'station', 'mars', 'europa', 'extras', 'wall'] as const;
 const isSilent = (screen: Screen): screen is (typeof SILENT)[number] =>
   (SILENT as readonly Screen[]).includes(screen);
 
@@ -177,7 +184,8 @@ export function AgencyApp() {
   }, []);
   const above = useAgency((s) => s.screen === 'station');
   const mars = useAgency((s) => s.screen === 'mars');
-  useRiverEnd(company);
+  const europa = useAgency((s) => s.screen === 'europa');
+  useLastPages(company);
   const party = useParty();
   useLearned(screen !== null && isSilent(screen) ? screen : null);
   const page = useRef<HTMLElement>(null);
@@ -215,6 +223,7 @@ export function AgencyApp() {
       s.screen === 'crew' ||
       s.screen === 'station' ||
       s.screen === 'mars' ||
+      s.screen === 'europa' ||
       s.screen === 'chapter',
   );
   const placing = useAgency((s) => s.placing);
@@ -287,7 +296,12 @@ export function AgencyApp() {
               <MarsRoom stage={stage} />
             </Suspense>
           )}
-          {mode === 'land' && !later && !tried && !above && !mars && (
+          {europa && (
+            <Suspense fallback={<div className="rk-opening" />}>
+              <EuropaRoom stage={stage} />
+            </Suspense>
+          )}
+          {mode === 'land' && !later && !tried && !above && !mars && !europa && (
             <Land stage={stage} company={company} party={party} />
           )}
           <JourneyMoments />
@@ -512,7 +526,7 @@ function Land({
     return () => clearTimeout(timer);
   }, [wantsHall]);
   const asked = useAstronauts(company, busy);
-  useMarsCall(company, busy || party || !!alert || !!moment || !!told || !!company.rescue);
+  useCalls(company, busy || party || !!alert || !!moment || !!told || !!company.rescue);
   const inWorkshop = alert ? null : workshopNow(state);
   if (company.astronauts && company.astronauts.open !== null && !busy)
     return (
@@ -537,6 +551,8 @@ function Land({
       <Suspense>
         {screen === 'rocket' ? (
           <RocketWorkshop />
+        ) : chapterOf(company) > 3 ? (
+          <EuropaOpening stage={stage} />
         ) : chapterOf(company) === 3 ? (
           <MarsOpening stage={stage} />
         ) : chapterOf(company) === 2 ? (
@@ -615,7 +631,9 @@ function useAstronauts(company: Company, busy: boolean): boolean {
   // After a loss nobody goes to the training rooms: the stone has a page of its own.
   // While the rover drives or a craft calls, whoever is at the door waits, too.
   const asked = asksNow(company) && company.astronauts?.open === null && !looksAtMars(company);
-  const elsewhere = useAgency((s) => s.screen !== 'astronauts' && s.screen !== 'mars');
+  const elsewhere = useAgency(
+    (s) => s.screen !== 'astronauts' && s.screen !== 'mars' && s.screen !== 'europa',
+  );
   useEffect(() => {
     if (asked && elsewhere && !busy) open('astronauts');
   }, [asked, elsewhere, busy]);
@@ -623,23 +641,32 @@ function useAstronauts(company: Company, busy: boolean): boolean {
 }
 
 /**
- * Something at Mars waits for an answer, and no day passes until it has one. The room opens by
- * itself, but only when the player looks at the land and nothing else speaks to them.
+ * Something at Mars or the ship to Europa waits for an answer, and no day passes until it has one.
+ * The room opens by itself, but only when the player looks at the land and nothing else speaks to
+ * them.
  */
-function useMarsCall(company: Company, busy: boolean): void {
-  const asked = marsAsks(company);
+function useCalls(company: Company, busy: boolean): void {
+  const ship = europaAsks(company);
+  const asked = ship || marsAsks(company);
   const free = useAgency((s) => s.screen === null && s.placing === null && s.title === null);
   useEffect(() => {
-    if (asked && free && !busy) open('mars');
-  }, [asked, free, busy]);
+    if (asked && free && !busy) open(ship ? 'europa' : 'mars');
+  }, [asked, ship, free, busy]);
 }
 
-/** With the picture of the stone the chapter is over. Its last pages come after the room. */
-function useRiverEnd(company: Company | null): void {
+/**
+ * With the picture of the stone, or with the last button, the chapter is over. Its last pages come
+ * after the room.
+ */
+function useLastPages(company: Company | null): void {
   const over = useAgency(
-    (s) => s.screen === 'mars' && s.title === null && chapterEnds(s) && !!s.company?.mars,
+    (s) =>
+      (s.screen === 'mars' || s.screen === 'europa') &&
+      s.title === null &&
+      chapterEnds(s) &&
+      !!s.company?.mars,
   );
-  const asked = company !== null && marsAsks(company);
+  const asked = company !== null && (marsAsks(company) || europaAsks(company));
   // The room brings the land back itself when the last picture is put away.
   const here = useLand((s) => s.mode === 'land');
   useEffect(() => {
@@ -725,6 +752,7 @@ function Screens({ screen, stage }: { screen: Screen; stage: LandStage }) {
     case 'crew':
     case 'station':
     case 'mars':
+    case 'europa':
     case 'chapter':
       return null;
   }
@@ -1059,16 +1087,19 @@ function SideLine({
     case 'station':
       return <StationLine company={company} />;
     case 'done':
-      return (
-        <p className="mt-3 text-muted">
-          {chapterOf(company) > 2 ? chapterThreeText.done : chapterTwoText.done}
-        </p>
-      );
+      return <p className="mt-3 text-muted">{doneText(company)}</p>;
     case 'news':
       return news && <p className="mt-3 text-muted">{noticeText(news).title}</p>;
     case 'sale':
       return <SaleNews />;
   }
+}
+
+/** What Toni says when a chapter is over, until the player turns the page. */
+function doneText(company: Company): string {
+  if (chapterOf(company) > 4) return europaLandText.done;
+  if (chapterOf(company) > 3) return marsWayText.done.over;
+  return chapterOf(company) > 2 ? chapterThreeText.done : chapterTwoText.done;
 }
 
 /** What the own station could need, once there are people who can fly. */
@@ -1220,8 +1251,9 @@ function useKeys(stage: LandStage | null): void {
       else if (event.key === 'Escape' && useLand.getState().mode === 'launch') stage.skipOwn();
       else if (useLand.getState().mode !== 'land' || useAgency.getState().title) return;
       else if (event.key === 'Escape') {
-        // The Mars room knows itself what can be left. A film on its way there cannot.
-        if (useAgency.getState().screen === 'mars') return;
+        // These rooms know themselves what can be left. A film on its way there cannot.
+        const { screen } = useAgency.getState();
+        if (screen === 'mars' || screen === 'europa') return;
         open(null);
         stage.visit(null);
       } else if (event.key === ' ' && !(event.target instanceof HTMLButtonElement)) {

@@ -1,7 +1,13 @@
 import type { ReactNode } from 'react';
 import type { Notice } from '../../game/company/state.ts';
 import type { LandStage } from '../../render/land/LandStage.ts';
-import { closeAlert, goOn as runOn, type MarsCard, open } from '../../state/agencyStore.ts';
+import {
+  closeAlert,
+  type EuropaCard,
+  goOn as runOn,
+  type MarsCard,
+  open,
+} from '../../state/agencyStore.ts';
 import { agencyText, noticeText } from '../../text/agency.ts';
 import { flightText } from '../../text/flight.ts';
 import { playText } from '../../text/play.ts';
@@ -64,6 +70,9 @@ export function AlertCard({ notice, stage }: { notice: Notice; stage: LandStage 
     'mars-letter': 'mars',
     'mars-names': 'mars',
     'mars-fetched': 'rocket',
+    'europa-call': 'europa',
+    'europa-back': 'europa',
+    'europa-letter': 'europa',
   } as const;
   const cards: Readonly<Record<string, MarsCard>> = {
     'mars-window': 'send',
@@ -71,6 +80,7 @@ export function AlertCard({ notice, stage }: { notice: Notice; stage: LandStage 
     'mars-letter': 'letter',
     'mars-names': 'plate',
   };
+  const ofShip: EuropaCard | null = notice.kind === 'europa-letter' ? 'letter' : null;
   const screen = notice.kind.startsWith('orbital-')
     ? ('station' as const)
     : (look[notice.kind as keyof typeof look] ?? null);
@@ -82,7 +92,7 @@ export function AlertCard({ notice, stage }: { notice: Notice; stage: LandStage 
           <MainButton
             onClick={() => {
               closeAlert(notice);
-              open(screen, { marsAt: cards[notice.kind] ?? null });
+              open(screen, { marsAt: cards[notice.kind] ?? null, europaAt: ofShip });
             }}
           >
             {notice.kind === 'tax-letter' ? playText.tax.look : agencyText.look}

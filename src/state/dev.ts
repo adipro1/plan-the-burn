@@ -20,6 +20,14 @@ export const SPOTS: Readonly<Partial<Record<ChapterInfo['key'], readonly Spot[]>
     'before-the-mars-landing',
     'on-the-mars-drive',
   ],
+  europa: [
+    'chapter-5-start',
+    'ready-to-leave',
+    'past-home',
+    'at-jupiter',
+    'last-dive',
+    'europa-ending',
+  ],
 };
 
 const FILES = import.meta.glob<string>('../../tests/saves/*.json', {

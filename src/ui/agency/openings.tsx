@@ -57,7 +57,7 @@ export function Start({
   button,
   onBegin,
 }: {
-  number: 2 | 3 | 4;
+  number: 2 | 3 | 4 | 5;
   line: string;
   button: string;
   onBegin: () => void;

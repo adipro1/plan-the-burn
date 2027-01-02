@@ -21,6 +21,8 @@ export const tipText = {
     bench: 'A test takes days and money. But down here we can still repair what it finds.',
     rocket:
       'Choose a job, then put the rocket together. At the bottom I tell you what is still missing.',
+    europa:
+      'Everything about the ship is in this room. It calls when it needs you, so nothing gets lost.',
     mars: 'Here you see where everything is. If something out there needs you, time stops by itself.',
   } as Readonly<Partial<Record<Tip, string>>>,
 } as const;

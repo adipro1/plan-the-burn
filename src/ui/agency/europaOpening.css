@@ -1,0 +1,156 @@
+/* The first pages of chapter 5: into the picture on the wall, and out on the other side. */
+.chapter.europa-opening {
+  background: #03060d;
+}
+.opening > .europa-space {
+  animation: europa-drifts 60s linear both;
+}
+@keyframes europa-drifts {
+  from {
+    scale: 1.12;
+  }
+}
+/* The whole lab comes nearer, until nothing but the moon is left. */
+.europa-lab {
+  position: absolute;
+  inset: 0;
+  transform-origin: 55.3% 36.5%;
+  transition:
+    transform 1.9s cubic-bezier(0.6, 0, 0.3, 1),
+    opacity 0.9s 0.55s ease-in,
+    visibility 0s 1.9s;
+}
+.europa-lab > svg {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+.europa-lab .mars-print {
+  padding-bottom: calc(var(--u) * 48);
+  animation: none;
+}
+.europa-opening:not([data-page='0']) .europa-lab {
+  opacity: 0;
+  transform: scale(2.6);
+  visibility: hidden;
+}
+/* It lies exactly over the print, in the room's own measure. */
+.europa-moon {
+  position: absolute;
+  top: calc(var(--u) * 68);
+  left: calc(var(--u) * 624);
+  width: calc(var(--u) * 520);
+  height: calc(var(--u) * 520);
+  rotate: 1.6deg;
+  opacity: 0;
+  transition:
+    transform 1.9s cubic-bezier(0.6, 0, 0.3, 1),
+    rotate 9s cubic-bezier(0.2, 0.3, 0.2, 1),
+    opacity 0.4s ease-out;
+}
+.europa-opening[data-page='1'] .europa-moon {
+  opacity: 1;
+  rotate: 7deg;
+  transform: translate(53%, 26%) scale(2.05);
+}
+.europa-opening[data-page='2'] .europa-moon {
+  opacity: 1;
+  rotate: 12deg;
+  transform: translate(104%, 66%) scale(0.36);
+}
+.europa-opening[data-page='3'] .europa-moon {
+  opacity: 0.55;
+  rotate: 12deg;
+  transform: translate(0, 24%) scale(3.1);
+}
+.europa-words {
+  position: absolute;
+  top: 50%;
+  left: max(48px, 7vw / var(--big));
+  width: min(470px, 33vw / var(--big));
+  translate: 0 -50%;
+}
+.europa-words > *,
+.europa-promise > * {
+  animation: europa-says 1s 1.3s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+.europa-words > p {
+  margin: 14px 0 28px;
+  font-size: 23px;
+  line-height: 1.4;
+  text-wrap: pretty;
+  animation-delay: 1.9s;
+}
+.europa-words > button {
+  animation-delay: 2.5s;
+}
+.agency .chapter .europa-words h1 {
+  font-size: clamp(84px, 9vw / var(--big), 150px);
+  line-height: 0.95;
+  letter-spacing: -0.02em;
+}
+@keyframes europa-says {
+  from {
+    opacity: 0;
+    translate: 0 18px;
+  }
+}
+.europa-promise {
+  position: absolute;
+  bottom: max(44px, 7vh / var(--big));
+  left: max(48px, 7vw / var(--big));
+}
+.agency .chapter .europa-promise h1 {
+  font-size: clamp(38px, 4vw / var(--big), 64px);
+  line-height: 1.16;
+}
+.europa-promise > div {
+  margin-top: 26px;
+  animation-delay: 5s;
+}
+/* The ship is only an idea so far: chalk in front of the stars, line by line. */
+.mars-wall-room > .europa-dream {
+  position: absolute;
+  inset: auto;
+  top: calc(var(--u) * 40);
+  left: calc(var(--u) * 420);
+  width: calc(var(--u) * 1080);
+  overflow: visible;
+  rotate: -7deg;
+  transition: opacity 0.5s;
+}
+.europa-opening[data-page='3'] .europa-dream {
+  opacity: 0;
+}
+.europa-dream :is(path, circle, ellipse) {
+  fill: rgb(6 14 30 / 0.82);
+  stroke: #dcecff;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 900;
+  animation: europa-draws 3.4s 0.3s cubic-bezier(0.4, 0, 0.3, 1) backwards;
+}
+.europa-dream :is(.eu-line, .eu-grid, .eu-rod, .eu-shade) {
+  fill: none;
+}
+.europa-dream :is(.eu-grid, .eu-shade) {
+  stroke-width: 1;
+  opacity: 0.6;
+}
+.europa-dream .eu-panel {
+  transform-box: view-box;
+}
+@keyframes europa-draws {
+  from {
+    fill: rgb(6 14 30 / 0);
+    stroke-dashoffset: 900;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .europa-opening,
+  .europa-opening * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

@@ -7,6 +7,7 @@ import type { LandStage } from '../../render/land/LandStage.ts';
 import { firstName } from '../../text/astronauts.ts';
 import { memoryWords, moonwalkText } from '../../text/moonwalk.ts';
 import { canTurnPage } from '../../state/chapter.ts';
+import { ChapterDone } from './ChapterDone.tsx';
 import { journeyText } from '../../text/journey.ts';
 import { marsStoryText } from '../../text/mars-story.ts';
 import { MainButton } from '../MainButton.tsx';
@@ -115,6 +116,7 @@ function There({
         <blockquote>
           {memoryWords(moonwalk)} <cite>{firstName(first)}</cite>
         </blockquote>
+        <ChapterDone number={3} />
         <h1>{text.title}</h1>
         <p className="mt-3 text-lg">
           {text.text(company.name, firstName(first), firstName(second), firstName(stayed))}

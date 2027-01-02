@@ -3,7 +3,7 @@ import { ROCKET_JOBS, SPACE } from '../data/company/rockets.ts';
 const whole = new Intl.NumberFormat('en', { maximumFractionDigits: 0, useGrouping: true });
 const THIN_SPACE = '\u202f';
 
-function number(value: number): string {
+export function number(value: number): string {
   // A real minus sign, and thin spaces between thousands.
   return whole
     .format(Math.round(value) || 0)

@@ -23,5 +23,11 @@ export const devText = {
     'at-the-asteroid': 'The asteroid',
     'before-the-mars-landing': 'The rover is about to land',
     'on-the-mars-drive': 'The drive along the old river',
+    'chapter-5-start': 'Start',
+    'ready-to-leave': 'The ship is ready to leave',
+    'past-home': 'On the way, past the Earth',
+    'at-jupiter': 'At Jupiter, before the first dive',
+    'last-dive': 'Before the last dive',
+    'europa-ending': 'The ending of the story',
   },
 } as const;

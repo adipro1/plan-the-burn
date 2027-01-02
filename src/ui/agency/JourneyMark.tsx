@@ -10,6 +10,7 @@ import {
   shareOf,
   type Unlock,
 } from '../../game/company/journey.ts';
+import { isOver } from './over.ts';
 import { lessonOf } from '../../game/company/guide.ts';
 import type { Company } from '../../game/company/state.ts';
 import { alertOf, open, useAgency } from '../../state/agencyStore.ts';
@@ -52,6 +53,11 @@ export function JourneyMark({ company }: { company: Company }) {
             <span>{text.chapterOf(number + 1)}</span>
             <b className="title">{offerOf(number + 1).ready}</b>
           </>
+        ) : isOver(company) ? (
+          <>
+            <span>{text.free.label}</span>
+            <b className="title">{text.free.name}</b>
+          </>
         ) : state === 'done' ? (
           <b className="title">{text.complete(number)}</b>
         ) : (
@@ -62,6 +68,9 @@ export function JourneyMark({ company }: { company: Company }) {
         )}
       </span>
       <Stitches chapter={chapter} coming={coming} />
+      {!next && (
+        <JourneyPatch name="ocean" sewn={shareOf(chapter)} className="journey-mark-prize" />
+      )}
       {next && (
         <>
           <JourneyPatch name={next.key} sewn={shareOf(chapter)} className="journey-mark-prize" />
