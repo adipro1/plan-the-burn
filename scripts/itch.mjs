@@ -9,7 +9,7 @@ import { join, relative } from 'node:path';
 
 const [OUT, ZIP] = ['itch/game', 'mission-horizon-itch.zip'];
 /** Only the older game asks for these. */
-const OLD = ['film/', 'craft.glb', 'parts.glb', 'hall.webp', 'stars.bin'];
+const OLD = ['film/', 'craft.glb', 'parts.glb', 'hall.webp'];
 const RULES = { files: 1000, all: 500e6, one: 200e6, path: 240 };
 
 rmSync('itch', { recursive: true, force: true });
