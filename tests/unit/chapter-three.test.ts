@@ -119,7 +119,7 @@ const again = (company: Company) => readSave(writeSave({ company, seen: 0 }))?.c
 
 describe('the way into chapter 3', () => {
   it('is open in the game that is online', () => {
-    expect(OPEN_CHAPTERS).toBe(4);
+    expect(OPEN_CHAPTERS).toBe(5);
   });
 
   it('begins after chapter 2, with nine letters on the table', () => {

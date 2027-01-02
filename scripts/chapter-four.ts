@@ -88,6 +88,7 @@ const WALK: Readonly<Record<string, (company: Company) => boolean>> = {
   '04-scout-on-loop': (now) => !!now.mars?.voyages.some(({ stage }) => stage === 'loop'),
   '05-swing': (now) => callOf(now)?.question.ask === 'swing',
   '06-storm': (now) => callOf(now)?.question.ask === 'storm',
+  '07-orbiter-brakes': (now) => landingOf(now)?.kind === 'orbiter',
   '07-lander-lands': (now) => landingOf(now)?.kind === 'lander',
   '08-letter': (now) => now.mars?.letter?.answer === null,
   '09-yard-in-work': (now) => !!now.mars?.yard && now.mars.yard > now.day,

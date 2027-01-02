@@ -1,0 +1,183 @@
+/* A choice between large cards. */
+.eu-row {
+  position: absolute;
+  right: 16px;
+  bottom: 18px;
+  left: 302px;
+  animation: eu-row 0.5s var(--land);
+}
+@keyframes eu-row {
+  from {
+    opacity: 0;
+    transform: translateY(70px);
+  }
+}
+.eu-row > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 20px;
+  margin-bottom: 12px;
+  text-shadow: 0 1px 8px #070d1b;
+}
+.eu-row > header h1 {
+  font-size: 25px;
+}
+.eu-row > header p {
+  color: #c6d6ec;
+}
+.eu-result {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: fit-content;
+  padding: 7px 16px;
+  border-radius: 9px;
+  background: var(--night);
+}
+.eu-row > .eu-result {
+  margin-bottom: 10px;
+}
+.eu-result [data-good] {
+  color: var(--go);
+  font-weight: 700;
+}
+.eu-result [data-low] {
+  color: #ff9385;
+  font-weight: 700;
+}
+.eu-result > span:last-child:not([data-good], [data-low]) {
+  color: var(--mist);
+}
+.eu-row > div {
+  display: grid;
+  grid-auto-columns: minmax(0, 420px);
+  grid-auto-flow: column;
+  gap: 14px;
+}
+.eu-row[data-many='3'] > div {
+  grid-auto-columns: 1fr;
+}
+.eu-big-card {
+  display: grid;
+  overflow: hidden;
+  border-radius: 14px;
+  text-align: left;
+  background: var(--night);
+  box-shadow: 0 5px 0 rgb(0 0 0 / 0.4);
+  transition:
+    translate 0.14s var(--land),
+    box-shadow 0.14s,
+    background-color 0.12s;
+}
+.eu-big-card > svg,
+.eu-radar-picture {
+  display: block;
+  width: 100%;
+  height: clamp(96px, 17vh / var(--big, 1), 158px);
+  object-fit: cover;
+}
+.eu-big-card > svg {
+  background: #0b1830;
+}
+.eu-big-card > span:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 11px 18px 15px;
+}
+.eu-big-card > span:last-child > span:not(.mars-facts) {
+  color: var(--mist);
+}
+.eu-big-card b {
+  font-size: 21px;
+}
+.eu-big-card .mars-facts {
+  justify-content: space-between;
+  margin-top: 4px;
+  font-size: 15px;
+}
+.eu-big-card:not([data-empty]):is(:hover, :focus-visible) {
+  background: var(--night-2);
+  box-shadow:
+    0 0 0 3px var(--foil),
+    0 5px 0 3px var(--foil-dark);
+  translate: 0 -5px;
+}
+.eu-big-card:active {
+  translate: 0 2px;
+}
+.eu-big-card[data-only] {
+  box-shadow:
+    0 0 0 3px var(--foil),
+    0 5px 0 3px var(--foil-dark);
+}
+.eu-big-card[data-empty] {
+  box-shadow: none;
+  opacity: 0.5;
+}
+.eu-big-card[data-empty] .eu-packets {
+  display: none;
+}
+.eu-packets rect {
+  offset-path: path('M78 96Q180 20 268 42');
+  offset-rotate: 0deg;
+  animation: eu-packets 2.5s linear infinite paused;
+}
+@keyframes eu-packets {
+  from {
+    opacity: 1;
+    offset-distance: 0%;
+  }
+  92% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    offset-distance: 100%;
+  }
+}
+.eu-big-card:not([data-empty]):is(:hover, :focus-visible, [data-only])
+  :is(.eu-packets rect, .eu-hears) {
+  animation-play-state: running;
+}
+.eu-hears {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: eu-hears 0.8s ease-in-out infinite alternate paused;
+}
+@keyframes eu-hears {
+  to {
+    transform: scale(1.35);
+  }
+}
+.eu-pluses path {
+  opacity: 0;
+  transform: translateY(8px);
+  transition:
+    opacity 0.3s,
+    transform 0.5s var(--bounce);
+}
+.eu-big-card:not([data-empty]):is(:hover, :focus-visible) .eu-pluses path {
+  opacity: 1;
+  transform: none;
+}
+.eu-pluses path:nth-child(2) {
+  transition-delay: 0.1s;
+}
+.eu-pluses path:nth-child(3) {
+  transition-delay: 0.2s;
+}
+.eu-aims {
+  transform: translateY(-9px);
+  transition: transform 0.6s var(--bounce);
+}
+.eu-big-card:not([data-empty]):is(:hover, :focus-visible) .eu-aims {
+  transform: translateY(4px);
+}
+.eu-radar-picture {
+  overflow: hidden;
+}
+.eu-radar-picture svg {
+  filter: blur(var(--blur, 0));
+}

@@ -195,7 +195,7 @@ describe('the way to Mars in the sky', () => {
 
 describe('chapter 4', () => {
   it('begins after people were on the Moon, once, and nothing is lost by it', () => {
-    expect(LAST_CHAPTER).toBe(4);
+    expect(LAST_CHAPTER).toBe(5);
     expect(canBeginMars(BEFORE)).toBe(true);
     expect(BEGUN).toMatchObject({ chapter: 4, money: BEFORE.money, day: BEFORE.day });
     expect(canBeginMars(BEGUN)).toBe(false);

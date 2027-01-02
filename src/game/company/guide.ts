@@ -20,6 +20,7 @@ import { padHolds, canFillSeats } from './rocket/agency.ts';
 import { chapterOf, hangarOf, savesForPad } from './rocket/hangar.ts';
 import { TECHNOLOGIES } from '../../data/company/technologies.ts';
 import { isMourning } from './astronauts/crew.ts';
+import { type EuropaStep, europaStep } from './europa/way.ts';
 import { launchClosed } from './mars/agency.ts';
 import { buildDay, type MarsStep, marsStep } from './mars/way.ts';
 import { type MoonStep, hasStation, moonStep } from './moonway.ts';
@@ -73,6 +74,8 @@ export type Step =
   | MoonStep
   /** The rover, its yard, its drive, and the letters about it. */
   | MarsStep
+  /** The drawing of the ship to Europa, and the letters about it. */
+  | EuropaStep
   /** There is no room for the building, but a neighbour would sell now. */
   | { readonly kind: 'land'; readonly building: BuildingKind }
   /** A larger building would help now. It can wait, so time goes on. */
@@ -173,16 +176,22 @@ export function besideStep(company: Company, step: Step): Step | null {
   return openOffers(company).length > 0 && openJobs(company).length === 0 ? { kind: 'sign' } : null;
 }
 
+/** In chapter 5 the ship comes first. Whatever is left to do for Mars waits behind it. */
+const marsFirst = (company: Company): MarsStep | null =>
+  chapterOf(company) > 4 ? null : marsStep(company, KEEP);
+
 /** What the player can do for the chapter of own rockets now, whatever else there is to do. */
 export function rocketStep(company: Company): Step | null {
   const savings = savingsForPad(company);
   if (savings && savings.have >= savings.needed) return { kind: 'pad' };
   return (
     finishedRocket(company) ??
-    marsStep(company, KEEP) ??
+    europaStep(company) ??
+    marsFirst(company) ??
     worksStep(company) ??
     moonStep(company, KEEP) ??
     flightStep(company) ??
+    marsStep(company, KEEP) ??
     (chapterOf(company) > 1 && company.money >= POOR ? labStep(company) : null)
   );
 }
@@ -246,6 +255,7 @@ export type Area =
   | 'astronauts'
   | 'station'
   | 'mars'
+  | 'europa'
   | 'build'
   | 'people'
   | 'research'
@@ -266,7 +276,8 @@ export function areasOf(company: Company): Area[] {
   if (company.astronauts) areas.splice(areas.indexOf('rocket') + 1, 0, 'astronauts');
   if (hasStation(company)) areas.splice(areas.indexOf('astronauts') + 1, 0, 'station');
   if (chapterOf(company) > 3 && areas.includes('rocket'))
-    areas.splice(areas.indexOf('build'), 0, 'mars');
+    // The last journey takes the place of the one before. Its room has a door to the older one.
+    areas.splice(areas.indexOf('build'), 0, company.europa ? 'europa' : 'mars');
   // First the second job, then the things that nobody needs.
   if (flights > 1) areas.push('extras', 'wall');
   return areas;
@@ -363,6 +374,7 @@ const mayRest = (company: Company): boolean =>
     company.buildings.some(({ works }) => works) ||
     // Everybody looks at the sky.
     (company.mars?.voyages.length ?? 0) > 0 ||
+    ['joins', 'ready', 'way', 'tour'].includes(company.europa?.stage ?? '') ||
     buildDay(company) !== null);
 
 const jobsAtWork = (company: Company) =>
@@ -402,10 +414,12 @@ function duty(company: Company): Step {
   const unfinished = levelOf(company, 'hall') === 0;
   const own = unfinished
     ? null
-    : (marsStep(company, KEEP) ??
+    : (europaStep(company) ??
+      marsFirst(company) ??
       (poor ? null : worksStep(company)) ??
       moonStep(company, KEEP) ??
       flightStep(company) ??
+      marsStep(company, KEEP) ??
       (poor || chapterOf(company) < 2 ? null : labStep(company)));
   if (own && !(satellite && isUrgent(company, satellite))) return own;
   if (satellite?.kind === 'finish') return satellite;

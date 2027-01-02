@@ -73,6 +73,13 @@ export function placeOfGoal(company: Company, goal: ChapterGoal): Area {
     case 'red-yard':
     case 'old-river':
       return 'mars';
+    case 'ship-built':
+      return aimOf(company).length > 0 ? placeOnWay(company) : 'europa';
+    case 'past-home':
+    case 'at-jupiter':
+    case 'strong-signs':
+    case 'ocean':
+      return 'europa';
   }
 }
 

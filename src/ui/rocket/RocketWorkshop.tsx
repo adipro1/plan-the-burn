@@ -10,6 +10,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { halfOfJob } from '../../data/company/europa.ts';
 import { kindOfJob } from '../../data/company/mars.ts';
 import { ABOVE_STATIONS, ROCKET_GOALS, SPACE } from '../../data/company/rockets.ts';
 import {
@@ -426,9 +427,11 @@ function Table({
         ? text.says.poor
         : toMars
           ? text.says.mars
-          : free >= 20
-            ? text.says.orbit
-            : text.says.orbitFull;
+          : halfOfJob(job)
+            ? text.says.europa
+            : free >= 20
+              ? text.says.orbit
+              : text.says.orbitFull;
     if (risky) mood = 'worried';
   } else if (height > 0) says = text.says.job;
   else {

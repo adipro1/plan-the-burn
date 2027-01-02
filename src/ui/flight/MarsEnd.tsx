@@ -10,6 +10,7 @@ import { Talk } from '../agency/Talk.tsx';
 import { useCompany } from '../agency/parts.tsx';
 import { nameOfPerson, portraitOf } from '../crew/person.ts';
 import { climbed } from '../format.ts';
+import { ChapterDone } from './ChapterDone.tsx';
 import { paintEuropa } from './paintEuropa.ts';
 import './marsEnd.css';
 
@@ -117,7 +118,8 @@ function Stone({
       )}
       <div className="mars-end-words">
         <Patch mission="old-river" size={92} />
-        <h1 className="mt-4">{text.title}</h1>
+        <ChapterDone number={4} />
+        <h1>{text.title}</h1>
         <p className="mt-3 text-lg">{text.text(rover)}</p>
         <ul className="chapter-numbers">
           {numbers.map(([value, what]) => (
@@ -307,7 +309,7 @@ const pin = (x: number, y: number, color = '#ffb71b') => (
   </g>
 );
 
-function WallView({ photo, letter }: { photo: string | null; letter: boolean }) {
+export function WallView({ photo, letter }: { photo: string | null; letter: boolean }) {
   return (
     <>
       <path d="M-800-450h3200v1800H-800z" fill="#22324c" />

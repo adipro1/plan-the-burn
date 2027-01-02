@@ -48,6 +48,7 @@
     "chapter-two": "node scripts/chapter-two.ts",
     "chapter-three": "node scripts/chapter-three.ts",
     "chapter-four": "node scripts/chapter-four.ts",
+    "chapter-five": "node scripts/chapter-five.ts",
     "mars": "node scripts/mars.ts"
   }
 }

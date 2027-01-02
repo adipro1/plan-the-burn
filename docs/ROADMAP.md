@@ -4,7 +4,9 @@ One step at a time. Each step ends with something Adi tries, and the next one st
 
 **Now:** steps 2 to 5 are built and on the test link: chapter 1, chapter 2 (own rockets, up to a small station) and chapter 3 (people in space, up to the Moon). Adi asked on 2026-12-24 for chapters 2 and 3 without a pause between them. Chapter 1: "it was really fun", and smooth on Adi's laptop. Chapters 2 and 3 still wait for Adi's verdict and for a measurement there; the sound of all of them waits for somebody's ears.
 
-Adi agreed on 2026-12-31 to the plan for chapter 5 and to the rest of step 6. Chapter 4 can be played from the first scout to the stone at the old river. It waits for Adi's verdict and for a measurement on the laptop. See [CHAPTER4](CHAPTER4.md). Step 7 is planned in [CHAPTER5](CHAPTER5.md) and begins with one dive past Europa as a trial, only with Adi's OK.
+Adi agreed on 2026-12-31 to the plan for chapter 5 and to the rest of step 6. Chapter 4 can be played from the first scout to the stone at the old river. It waits for Adi's verdict and for a measurement on the laptop. See [CHAPTER4](CHAPTER4.md).
+
+Adi asked on 2027-01-02 for the whole of step 7 at once, without a trial first. Chapter 5 can be played from the letter to the end of the story. It waits for Adi's verdict, for a measurement on the laptop and for somebody's ears. See [CHAPTER5](CHAPTER5.md).
 
 | Step              | What gets built                                                                                             | We go on when                                                | Size       |
 | ----------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | ---------- |

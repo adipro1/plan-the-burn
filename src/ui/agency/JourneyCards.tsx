@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { ship } from './europaPictures.tsx';
 import type { ChapterInfo } from '../../data/company/chapters.ts';
 
 const PALE = '#f3f0e6';
@@ -62,6 +63,62 @@ const crowd = (y: number, color: string, ...at: readonly (readonly [number, numb
 
 /** What waits in a chapter, as a view from a window. 480 by 300. */
 const CARDS: Readonly<Partial<Record<ChapterInfo['key'], ReactNode>>> = {
+  // Two people on an empty field, and the first thing that they have up there.
+  orbit: (
+    <>
+      <path d="M0 0h480v300H0z" fill="#4a90cf" />
+      <path d="M0 60c150-20 330-20 480 0v240H0z" fill="#79b4e2" />
+      <path d="M0 116c150-16 330-16 480 0v184H0z" fill="#b5dbf2" />
+      <g fill="#fff" opacity=".9">
+        <path d="M40 92h104c12 0 12-18-2-18-4-16-26-20-36-8-12-10-30-4-32 10-16-4-44 14-34 16zM338 122h92c10 0 10-15-2-15-3-14-22-17-31-7-10-9-26-4-28 8-14-3-38 12-31 14z" />
+      </g>
+      <path d="M0 148h480v30H0z" fill="#2f7fb0" />
+      <path d="M0 148h480v4H0z" fill="#8cc6e6" />
+      <path d="M0 176c120-16 330-18 480-4v128H0z" fill="#5fa84f" />
+      <path d="M0 206c140-18 340-16 480 2v92H0z" fill="#4a9145" />
+      <path d="M0 250c150-16 330-16 480 4v46H0z" fill="#387a3b" />
+      <path d="M222 300c8-44 30-76 74-118h10c-30 40-36 74-28 118z" fill="#d9b47c" />
+      {/* Four poles and a string: here the hall will stand. */}
+      <g stroke="#7a4f2c" strokeWidth="5" strokeLinecap="round">
+        <path d="M330 232v-30M436 238v-32M322 206v-22M414 208v-22" />
+      </g>
+      <path
+        d="M330 204l106 5M322 186l92 2M330 204l-8-18M436 209l-22-21"
+        stroke={PALE}
+        strokeWidth="2"
+        strokeDasharray="6 4"
+      />
+      <path d="M436 206v-34l26 9-26 9" fill={RED} stroke="#7a4f2c" strokeWidth="3" />
+      <path
+        d="M-10 74C110 4 330-8 500 62"
+        fill="none"
+        stroke={PALE}
+        strokeWidth="2.500"
+        strokeDasharray="3 9"
+        strokeLinecap="round"
+      />
+      <g transform="translate(286 24) rotate(8)">
+        <path d="M-44-9h28V9h-28zM16-9h28V9H16z" fill="#24508c" stroke={PALE} strokeWidth="1.800" />
+        <path d="M-35-9V9M-25-9V9M25-9V9M35-9V9" stroke={PALE} strokeWidth="1.200" />
+        <path d="M-13-13h26v26h-26z" fill={GOLD} />
+        <path d="M0-13h13v26H0z" fill="#d18e00" />
+      </g>
+      {/* Toni and you, from behind. */}
+      <g transform="translate(118 196)">
+        <path d="M-15 92V50h30v42H2V64h-4v28z" fill="#26324a" />
+        <path d="M-20 54V16c0-14 8-20 20-20s20 6 20 20v38z" fill="#2f86c9" />
+        <path d="M17 12l26-18 4 6-28 26z" fill="#2f86c9" />
+        <circle cy="-20" r="14" fill="#f0b48c" />
+        <path d="M-16-18c-2-20 8-24 16-24s18 4 16 24c-4 10-28 10-32 0z" fill="#e0532c" />
+      </g>
+      <g transform="translate(176 200)">
+        <path d="M-14 88V48h28v40H2V62h-4v26z" fill="#4a3a2c" />
+        <path d="M-19 52V16c0-13 8-19 19-19s19 6 19 19v36z" fill={GOLD} />
+        <circle cy="-18" r="13" fill="#b9784f" />
+        <path d="M-15-16c-2-18 7-22 15-22s17 4 15 22c-2 16-28 16-30 0z" fill="#33231a" />
+      </g>
+    </>
+  ),
   // Your own rocket leaves your own pad, early in the morning.
   rocket: (
     <>
@@ -261,20 +318,23 @@ const CARDS: Readonly<Partial<Record<ChapterInfo['key'], ReactNode>>> = {
           strokeWidth="2"
         />
       </g>
-      <ShipOutline at="translate(214 108) rotate(-13) scale(.86)" />
     </>
   ),
 };
 
-/** The picture of a later chapter, or nothing for the first one, which everybody plays at once. */
+/** The picture of a chapter. */
 export function ChapterCard({
   chapter,
+  built = false,
   className = '',
 }: {
   chapter: ChapterInfo['key'];
+  /** The whole story is told, and the ship of chapter 5 has really been there. */
+  built?: boolean;
   className?: string;
 }) {
-  const picture = CARDS[chapter];
+  // Everybody plays the first chapter at once, so only the last page of the story shows it.
+  const picture = chapter === 'orbit' && !built ? undefined : CARDS[chapter];
   return picture ? (
     <svg
       viewBox="0 0 480 300"
@@ -283,6 +343,12 @@ export function ChapterCard({
       aria-hidden="true"
     >
       {picture}
+      {chapter === 'europa' &&
+        (built ? (
+          ship('translate(214 112) rotate(-13) scale(3.9)')
+        ) : (
+          <ShipOutline at="translate(214 108) rotate(-13) scale(.86)" />
+        ))}
     </svg>
   ) : null;
 }

@@ -3,9 +3,11 @@ import { marsRoomText } from '../../../text/mars-room.ts';
 import { drawSky, drawTable, type Frame } from './drawMap.ts';
 import type { MapView } from './sky.ts';
 
-/** Share of the window by which the table makes room for the list of the craft. */
+/** Pixels at the left that the list of the craft covers. */
+const LIST = 286;
+/** Whether that list is there, 0 or 1. */
 const asideOf = ({ craft, atMars }: MapView): number =>
-  craft.length > 0 || atMars.orbiter || atMars.ground ? 0.05 : 0;
+  craft.length > 0 || atMars.orbiter || atMars.ground ? 1 : 0;
 /** How fast the picture follows the calendar and the panels, per second. */
 const FOLLOWS = 7;
 
@@ -70,7 +72,7 @@ export function SkyMap({
         high,
         top: 96 * (wide / Math.max(1, one.clientWidth || wide)),
         bottom: Math.round(low),
-        aside: Math.round(aside * wide),
+        aside: Math.round(aside * LIST * (wide / Math.max(1, one.clientWidth || wide))),
       };
       const key = JSON.stringify(table);
       if (key !== drawn) {

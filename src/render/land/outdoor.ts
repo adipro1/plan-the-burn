@@ -29,6 +29,10 @@ export const outdoor = {
   /** How bright the lamps are: inside, outside. */
   lampsInside: { value: 1 },
   lampsOutside: { value: 0 },
+  /** 1 on the last evening of the story: no Moon and no thin clouds, only stars. */
+  clear: { value: 0 },
+  /** 1 when somebody has switched off everything that shines by itself, on that evening. */
+  dark: { value: 0 },
   time: { value: 0 },
   /** The colour of the meadows in this month, as a factor. */
   season: { value: new Color(1, 1, 1) },

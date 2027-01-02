@@ -29,6 +29,9 @@ They work only with `npm run dev`, by adding the name to the link, and are not p
 | `labs/mars-films.html`  | The films on the way to Mars             |
 | `labs/mars-room.html`   | The room where the Mars craft are built  |
 | `labs/mars-drive.html`  | A drive of the rover                     |
+| `labs/europa-ice.html`  | The dives past Europa and the goodbye    |
+| `labs/europa-way.html`  | The films on the way to Jupiter          |
+| `labs/europa-room.html` | The room of the ship                     |
 | `labs/mars-touch.html`  | The yard for the rover, and the asteroid |
 
 ## The pictures on the front page

@@ -2,6 +2,7 @@ import { type ReactNode, useId } from 'react';
 import type { ChapterGoal, ChapterInfo } from '../../data/company/chapters.ts';
 import type { Unlock } from '../../game/company/journey.ts';
 import type { Treat } from '../../text/journey.ts';
+import { EUROPA_PICTURES } from './europaPictures.tsx';
 
 /** Jobs for the own rocket that are no goal. */
 type JobPicture = 'song' | 'poles' | 'rescue' | 'sweeping' | 'telescope' | 'far';
@@ -958,6 +959,7 @@ const PICTURES: Readonly<Record<PictureName, Picture>> = {
     ),
   },
   // Chapter 5.
+  ...EUROPA_PICTURES,
   /** Nobody has seen it yet, so only its outline is there. */
   ship: {
     cloth: '#d99d62',

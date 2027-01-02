@@ -46,6 +46,7 @@ export const SCREENS: Partial<Record<Step['kind'], Area>> = {
   astronauts: 'astronauts',
   place: 'build',
   mars: 'mars',
+  europa: 'europa',
 };
 
 /** The words for a step. Without a free desk the office comes before the people. */
@@ -85,6 +86,7 @@ export const screenOf = (step: Step, company: Company) => ({
   ...(step.kind === 'design' && { designing: step.contract }),
   ...(step.kind === 'finish' && { bench: step.craft }),
   ...(step.kind === 'mars' && { marsAt: MARS_CARDS[step.why] }),
+  ...(step.kind === 'europa' && { europaAt: step.why }),
 });
 
 /** What the golden button does and says for a step, or null if there is only waiting to do. */

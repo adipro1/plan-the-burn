@@ -757,6 +757,28 @@
   font-size: 46px;
   line-height: 1.05;
 }
+.chapter-done {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 16px 0 6px;
+  color: var(--sky);
+  font-weight: 600;
+}
+.chapter-done span {
+  display: flex;
+  gap: 5px;
+}
+.chapter-done i {
+  width: 11px;
+  height: 11px;
+  border: 2px solid rgb(255 255 255 / 0.4);
+  border-radius: 50%;
+}
+.chapter-done i[data-done] {
+  border-color: #ffb71b;
+  background: #ffb71b;
+}
 .chapter-numbers {
   display: flex;
   flex-wrap: wrap;

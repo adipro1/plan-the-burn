@@ -23,6 +23,10 @@ interface Carry {
   readonly great: boolean;
   /** It was the flight that brought people to the Moon, or around it. */
   readonly moon: boolean;
+  /** The last evening of the story can be seen. Until then the page stays black. */
+  readonly night: boolean;
+  /** The story has just ended, and nobody asks anything for a moment. */
+  readonly quiet: boolean;
 }
 
 export const useCarry = create<Carry>()(() => ({
@@ -32,7 +36,16 @@ export const useCarry = create<Carry>()(() => ({
   badge: false,
   great: false,
   moon: false,
+  night: false,
+  quiet: false,
 }));
+
+/** So long the land has for itself after the end of the story, ms. */
+const QUIET = 20_000;
+export function keepQuiet(): void {
+  useCarry.setState({ quiet: true });
+  setTimeout(() => useCarry.setState({ quiet: false }), QUIET);
+}
 
 /** A card is being closed: its patch sets off from where it lies. */
 export function sendOff(): void {

@@ -1,0 +1,480 @@
+/* The wall and the blueprint. */
+.eu-wall {
+  isolation: isolate;
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 26px 46px 30px;
+  background:
+    radial-gradient(70% 62% at 52% 30%, rgb(255 214 150 / 0.2), transparent 100%),
+    linear-gradient(#22324c 0 90%, #18243a 90% 90.4%, #2c2420 90.4%);
+}
+.eu-wall:has([data-builds]) {
+  padding: 88px 46px 104px;
+}
+.eu-sheet {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  max-width: 1480px;
+  color: #eaf4ff;
+  background:
+    linear-gradient(rgb(234 244 255 / 0.07) 1px, transparent 1px) 0 0 / 100% 22px,
+    linear-gradient(90deg, rgb(234 244 255 / 0.07) 1px, transparent 1px) 0 0 / 22px 100%,
+    linear-gradient(rgb(234 244 255 / 0.08) 1px, transparent 1px) 0 0 / 100% 110px,
+    linear-gradient(90deg, rgb(234 244 255 / 0.08) 1px, transparent 1px) 0 0 / 110px 100%,
+    linear-gradient(
+      90deg,
+      transparent 33%,
+      rgb(4 18 44 / 0.16) 33.2%,
+      transparent 35%,
+      transparent 66%,
+      rgb(4 18 44 / 0.16) 66.2%,
+      transparent 68%
+    ),
+    #1c4f86;
+  box-shadow:
+    inset 0 0 0 10px #1c4f86,
+    inset 0 0 0 11.5px rgb(234 244 255 / 0.55),
+    0 2px 2px rgb(3 8 18 / 0.5),
+    0 24px 46px rgb(3 8 18 / 0.5);
+}
+.eu-tape {
+  position: absolute;
+  z-index: 1;
+  width: 104px;
+  height: 27px;
+  background: rgb(238 226 190 / 0.78);
+  box-shadow: 0 1px 3px rgb(3 8 18 / 0.3);
+}
+.eu-tape:nth-of-type(1) {
+  top: -11px;
+  right: -34px;
+  rotate: 38deg;
+}
+.eu-tape:nth-of-type(2) {
+  right: -34px;
+  bottom: -9px;
+  rotate: -36deg;
+}
+.eu-photo {
+  position: absolute;
+  top: 34px;
+  left: 62px;
+  width: clamp(120px, 20vh / var(--big, 1), 190px);
+  padding: 9px 9px 8px;
+  color: #2a3446;
+  background: #f7f5ee;
+  border-radius: 2px;
+  box-shadow: 0 9px 20px rgb(3 8 18 / 0.45);
+  rotate: -4deg;
+  transform-origin: 0 0;
+}
+.eu-photo:not([data-ready]) {
+  visibility: hidden;
+}
+.eu-wall:has([data-builds]) .eu-photo {
+  top: 96px;
+}
+.eu-photo canvas {
+  display: block;
+  width: 100%;
+  background: #04070f;
+}
+.eu-photo figcaption {
+  padding-top: 6px;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.2;
+}
+.eu-photo > i {
+  position: absolute;
+  top: -7px;
+  left: 50%;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #e0584a;
+  box-shadow:
+    inset -2px -3px 0 rgb(0 0 0 / 0.2),
+    0 5px 5px rgb(3 8 18 / 0.4);
+}
+/* The picture comes first. Then the paper is unrolled beside it. */
+.eu-wall[data-opens] .eu-photo {
+  animation: eu-photo-first 2.5s cubic-bezier(0.6, 0, 0.2, 1) backwards;
+}
+@keyframes eu-photo-first {
+  0%,
+  46% {
+    transform: translate(calc(50vw / var(--big, 1) - 300px), 7vh) rotate(4deg) scale(2.7);
+  }
+}
+.eu-wall[data-opens] .eu-sheet {
+  animation: eu-unrolls 1.1s 1.35s cubic-bezier(0.3, 0.7, 0.2, 1) backwards;
+}
+@keyframes eu-unrolls {
+  from {
+    clip-path: inset(-40px 100% -40px -40px);
+  }
+  to {
+    clip-path: inset(-40px);
+  }
+}
+.eu-drawing {
+  position: absolute;
+  inset: 11px;
+  display: grid;
+  grid-template-rows: 1fr auto;
+}
+.eu-drawing > header {
+  position: absolute;
+  top: 16px;
+  right: 18px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.eu-drawing > header h1 {
+  font-size: 26px;
+}
+.eu-plan {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: visible;
+}
+.eu-measures path {
+  fill: none;
+  stroke: #cfe4fb;
+  stroke-width: 1;
+  opacity: 0.42;
+}
+.eu-plan text {
+  fill: #cfe4fb;
+  font-size: 15px;
+  font-weight: 600;
+}
+.eu-echo path {
+  fill: none;
+  stroke: #ffd57a;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  opacity: 0;
+  animation: eu-echo 3s ease-out infinite;
+}
+.eu-echo path:nth-child(2) {
+  animation-delay: 0.22s;
+}
+.eu-echo path:nth-child(3) {
+  animation-delay: 0.44s;
+}
+@keyframes eu-echo {
+  15% {
+    opacity: 0.9;
+  }
+  55%,
+  100% {
+    opacity: 0;
+  }
+}
+.eu-slot circle {
+  fill: rgb(255 213 122 / 0.1);
+  stroke: #ffd57a;
+  stroke-width: 2;
+  stroke-dasharray: 5 6;
+  animation: eu-waits 1.6s ease-in-out infinite alternate;
+}
+@keyframes eu-waits {
+  to {
+    fill: rgb(255 213 122 / 0.28);
+  }
+}
+.eu-slot path {
+  fill: none;
+  stroke: #ffd57a;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.eu-slot text {
+  fill: #ffd57a;
+}
+.eu-slot[data-full] :is(circle, path) {
+  display: none;
+}
+
+/* What can be chosen, on the lower edge of the sheet. */
+.eu-desk {
+  display: grid;
+  grid-template-columns: minmax(300px, 1fr) minmax(430px, 1.5fr) 290px;
+  border-top: 1.5px solid rgb(234 244 255 / 0.55);
+}
+.eu-desk > * {
+  min-width: 0;
+  padding: 12px 20px 16px;
+}
+.eu-desk > * + * {
+  border-left: 1.5px solid rgb(234 244 255 / 0.55);
+}
+.eu-desk legend,
+.eu-block label {
+  float: left;
+  width: 100%;
+  margin-bottom: 7px;
+  font-weight: 650;
+}
+.eu-desk legend + * {
+  clear: both;
+}
+.eu-armour-choice input {
+  display: block;
+  width: 100%;
+  height: 30px;
+  appearance: none;
+  /* It gets thicker to the right, like the armour. */
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 14' preserveAspectRatio='none'%3E%3Cpath d='M0 6h100M0 6l100-6v14L0 8z' fill='%23b9dafb'/%3E%3C/svg%3E")
+    center / 100% 14px no-repeat;
+  cursor: grab;
+}
+.eu-armour-choice input::-webkit-slider-runnable-track {
+  height: 30px;
+  background: none;
+}
+.eu-armour-choice input::-moz-range-track {
+  height: 30px;
+  background: none;
+}
+.eu-armour-choice input::-webkit-slider-thumb {
+  width: 30px;
+  height: 30px;
+  appearance: none;
+  border: 3px solid #eaf4ff;
+  border-radius: 50%;
+  background: var(--foil);
+  box-shadow: 0 3px 6px rgb(3 8 18 / 0.45);
+}
+.eu-armour-choice input::-moz-range-thumb {
+  width: 25px;
+  height: 25px;
+  border: 3px solid #eaf4ff;
+  border-radius: 50%;
+  background: var(--foil);
+  box-shadow: 0 3px 6px rgb(3 8 18 / 0.45);
+}
+.eu-armours {
+  display: flex;
+  justify-content: space-between;
+  margin: 1px 0 9px;
+  color: #b9d3ef;
+  font-size: 14px;
+  font-weight: 600;
+}
+.eu-armours [data-on] {
+  color: #ffd57a;
+}
+.eu-armour-choice > p {
+  margin-top: 7px;
+  color: #cfe4fb;
+  font-size: 14px;
+}
+.eu-pips {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0 8px;
+  font-size: 14px;
+  line-height: 1.3;
+}
+.eu-pips + .eu-pips {
+  margin-top: 6px;
+}
+.eu-pips > i {
+  display: flex;
+  grid-column: 1 / -1;
+  gap: 3px;
+  margin-top: 3px;
+}
+.eu-pips > i > i {
+  flex: 1;
+  height: 9px;
+  border-radius: 3px;
+  background: rgb(5 20 46 / 0.42);
+  transition: background-color 0.25s;
+}
+.eu-pips[data-tone='lasts'] [data-on] {
+  background: #5ce3a5;
+}
+.eu-pips[data-tone='fuel'] [data-on] {
+  background: #8fd0ff;
+}
+.eu-tools > div {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+.eu-tools button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 8px 6px 9px;
+  border-radius: 10px;
+  text-align: center;
+  line-height: 1.25;
+  background: rgb(5 20 46 / 0.34);
+  transition:
+    translate 0.12s var(--land),
+    background-color 0.12s;
+}
+.eu-tools button:hover {
+  background: rgb(5 20 46 / 0.55);
+  translate: 0 -3px;
+}
+.eu-tools button[aria-pressed='true'] {
+  background: rgb(5 20 46 / 0.6);
+  box-shadow: inset 0 0 0 2.5px var(--foil);
+}
+.eu-tools small {
+  color: #cfe4fb;
+  font-size: 13px;
+}
+.eu-tool-picture {
+  height: clamp(44px, 8vh / var(--big, 1), 72px);
+  transition: scale 0.16s var(--bounce);
+}
+.eu-tools button:hover .eu-tool-picture {
+  scale: 1.12;
+}
+.eu-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.eu-block label {
+  margin-bottom: -4px;
+}
+.eu-name {
+  display: flex;
+  gap: 8px;
+}
+.eu-name input {
+  flex: 1;
+  min-width: 0;
+  height: 42px;
+  padding: 0 10px;
+  border: 0;
+  border-bottom: 2px solid #eaf4ff;
+  border-radius: 6px 6px 0 0;
+  color: #fff;
+  font-size: 20px;
+  font-stretch: 110%;
+  font-weight: 750;
+  background: rgb(5 20 46 / 0.34);
+}
+.eu-name input::placeholder {
+  color: #b9d3ef;
+  opacity: 1;
+}
+.eu-name .round-button {
+  flex: none;
+  border-radius: 8px;
+  background: rgb(5 20 46 / 0.34);
+  width: 42px;
+}
+.eu-block dl {
+  display: flex;
+  justify-content: space-between;
+}
+.eu-block dt {
+  color: #b9d3ef;
+  font-size: 13px;
+}
+.eu-block dd {
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.2;
+  animation: mars-pops 0.3s var(--bounce);
+}
+.eu-block .action-tag {
+  margin-top: auto;
+}
+
+/* The same sheet while it is being built. */
+.eu-half-tag {
+  position: absolute;
+  width: 268px;
+  padding: 12px 16px 13px;
+  border-radius: 10px;
+  line-height: 1.3;
+  background: rgb(8 24 52 / 0.72);
+}
+.eu-half-tag[data-half='ship'] {
+  top: 18%;
+  right: 3%;
+}
+.eu-half-tag[data-half='tank'] {
+  bottom: 9%;
+  left: 15%;
+}
+.eu-half-tag > b {
+  display: block;
+  font-size: 19px;
+}
+.eu-half-tag > span {
+  color: #b9d3ef;
+  font-size: 14px;
+}
+.eu-half-tag p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 7px;
+  font-size: 15px;
+  font-weight: 650;
+}
+.eu-half-tag svg {
+  flex: none;
+  width: 24px;
+  padding: 3px;
+  border-radius: 50%;
+  fill: none;
+  stroke: #0b1a33;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  background: #b9d3ef;
+}
+.eu-half-tag[data-state='up'] svg {
+  background: var(--go);
+}
+.eu-half-tag:is([data-state='open'], [data-state='pad']) svg {
+  background: #ffd57a;
+}
+.eu-half-tag[data-state='rocket'] svg {
+  background: var(--sky);
+  animation: eu-clock-turns 6s linear infinite;
+}
+@keyframes eu-clock-turns {
+  to {
+    rotate: 360deg;
+  }
+}
+.eu-good-day {
+  position: absolute;
+  right: 3%;
+  bottom: 9%;
+  display: grid;
+  text-align: right;
+  line-height: 1.25;
+}
+.eu-good-day b {
+  font-size: 27px;
+  font-stretch: 112%;
+  font-weight: 750;
+}
+.eu-good-day span {
+  color: #cfe4fb;
+}
+.eu-plan-foot {
+  justify-content: flex-end;
+}

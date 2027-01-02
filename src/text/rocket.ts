@@ -1,3 +1,4 @@
+import { europaLandText } from './europa-land.ts';
 import { marsWayText } from './mars-way.ts';
 
 /** Everything that the rocket workshop says: parts, what is wrong with a rocket, and what helps. */
@@ -244,10 +245,12 @@ export const rocketText = {
     station: { name: 'Your own station', about: () => 'The heaviest load of all' },
     docking: { name: 'The last ten metres', about: () => 'A small craft for the station' },
     ...Object.fromEntries(
-      Object.entries(marsWayText.about).map(([key, about]) => [
-        key,
-        { name: marsWayText.jobs[key]?.name ?? key, about: () => about },
-      ]),
+      [marsWayText, europaLandText].flatMap(({ about, jobs }) =>
+        Object.entries(about).map(([key, line]) => [
+          key,
+          { name: jobs[key]?.name ?? key, about: () => line },
+        ]),
+      ),
     ),
   } as Readonly<Record<string, { name: string; about: (km: string) => string }>>,
   /** What stands under the nose, and where it goes. */
@@ -275,6 +278,7 @@ export const rocketText = {
     'module-dock': 'Second port',
     'station-supplies': 'Food and air',
     ...marsWayText.cargo,
+    ...europaLandText.cargo,
   } as Readonly<Record<string, string>>,
   where: {
     low: '200 km up',
@@ -371,6 +375,8 @@ export const rocketText = {
     orbitFull: 'It stays up there, with nothing to spare.',
     /** For whatever swings past the Earth to Mars. The rocket only has to bring it up. */
     mars: 'It gets up there. The Earth throws it the rest of the way.',
+    /** For the two halves of the ship to Europa. */
+    europa: europaLandText.says,
     /** It would get there, but with this many parts something breaks more often than not. */
     tooMuch: 'More push than you need. Fewer parts, better odds.',
     poor: 'It could get there, but the odds are poor. The stand would help.',

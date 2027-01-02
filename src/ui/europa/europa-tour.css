@@ -1,0 +1,575 @@
+/* At Jupiter: one moon, one ship, and one bar that counts. */
+.eu-tour {
+  position: absolute;
+  inset: 0;
+  /* The moon is as large as the window allows. */
+  --moon: min(63vh / var(--big, 1), 41vw / var(--big, 1));
+}
+.eu-sky,
+.eu-sky > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.eu-jupiter {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: calc(118vh / var(--big, 1));
+  height: calc(118vh / var(--big, 1));
+  margin: calc(-59vh / var(--big, 1)) 0 0 calc(-59vh / var(--big, 1));
+  /* Far out of focus behind the moon, so that nothing in front of it is hard to read. */
+  transform: translate(calc(30vw / var(--big, 1)), calc(-47vh / var(--big, 1)));
+  opacity: 0.66;
+  transition:
+    transform 0.55s cubic-bezier(0.5, 0, 0.2, 1),
+    opacity 0.55s;
+}
+.eu-sky[data-away] .eu-jupiter {
+  opacity: 1;
+  transform: translate(calc(-13vw / var(--big, 1)), 0) scale(0.13);
+}
+.eu-globe {
+  position: absolute;
+  top: calc(50% + 6px);
+  left: calc(50% - 20px);
+  width: var(--moon);
+  height: var(--moon);
+  margin: calc(var(--moon) / -2) 0 0 calc(var(--moon) / -2);
+  transition:
+    transform 0.55s cubic-bezier(0.5, 0, 0.2, 1),
+    opacity 0.3s;
+}
+.eu-tour[data-mode='row'] .eu-globe {
+  transform: translate(130px, calc(-15vh / var(--big, 1))) scale(0.74);
+}
+.eu-tour[data-mode='away'] .eu-globe {
+  opacity: 0;
+  transform: translate(calc(-20vw / var(--big, 1)), 0) scale(0.05);
+}
+.eu-globe > canvas {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  cursor: grab;
+  touch-action: none;
+  filter: drop-shadow(0 0 1px rgb(217 238 251 / 0.5));
+}
+.eu-globe > canvas:active {
+  cursor: grabbing;
+}
+.eu-pin {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  margin: -20px 0 0 -14px;
+  color: #fff;
+  font-weight: 700;
+  transition: opacity 0.2s;
+}
+.eu-pin i {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: rgb(10 20 42 / 0.5);
+  box-shadow: 0 0 0 2.5px rgb(10 20 42 / 0.75);
+  transition: scale 0.18s var(--bounce);
+}
+.eu-pin:hover i {
+  scale: 1.16;
+}
+.eu-pin span {
+  padding: 2px 10px;
+  border-radius: 7px;
+  font-size: 15px;
+  background: rgb(10 20 42 / 0.86);
+}
+.eu-pin[aria-pressed='true'] i {
+  border-color: var(--foil);
+  background: rgb(255 183 27 / 0.3);
+  animation: eu-pin 1.4s ease-in-out infinite alternate;
+}
+@keyframes eu-pin {
+  to {
+    box-shadow:
+      0 0 0 2.5px rgb(10 20 42 / 0.75),
+      0 0 0 10px rgb(255 183 27 / 0.28);
+  }
+}
+.eu-pin[aria-pressed='true'] span {
+  color: #241500;
+  background: var(--foil);
+}
+.eu-pin[data-left] {
+  flex-direction: row-reverse;
+  margin-left: 0;
+  transform: translateX(calc(-100% + 14px));
+}
+.eu-pin[data-behind] {
+  opacity: 0.55;
+}
+.eu-pin[data-behind] i {
+  scale: 0.5;
+}
+.eu-pin[data-look='seen'] {
+  pointer-events: none;
+}
+.eu-pin[data-look='seen'] i {
+  width: 11px;
+  height: 11px;
+  margin-left: 8px;
+  border: 0;
+  background: #fff;
+}
+.eu-pin[data-look='seen'] span,
+.eu-pin[data-look='seen'][data-behind] {
+  display: none;
+}
+
+/* The proof at home. */
+.eu-home {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 18px;
+  width: min(690px, calc(100vw / var(--big, 1) - 740px));
+  height: 74px;
+  padding: 0 24px 0 20px;
+  translate: calc(-50% + 76px) 0;
+}
+.eu-home h2 {
+  color: var(--mist);
+  font-size: 14px;
+  white-space: nowrap;
+}
+.eu-home header b {
+  display: block;
+  font-size: 30px;
+  line-height: 1;
+  animation: mars-pops 0.4s 0.9s var(--bounce) backwards;
+}
+.eu-proof {
+  position: relative;
+  height: 20px;
+  margin-top: 18px;
+  border-radius: 6px;
+  background: rgb(5 12 24 / 0.75);
+}
+.eu-proof > i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 6px;
+}
+.eu-proof-safe {
+  left: 0;
+  background: var(--go);
+  transition: width 0.9s 0.5s var(--land);
+}
+.eu-proof-aboard {
+  background: repeating-linear-gradient(115deg, #ffd57a 0 5px, #a3762a 5px 10px);
+  opacity: 0.9;
+  transition:
+    width 0.6s var(--land),
+    left 0.9s 0.5s var(--land);
+}
+.eu-home[data-sends] .eu-proof-aboard {
+  background: #86ecbd;
+  animation: eu-blinks 0.7s ease-in-out infinite alternate;
+}
+@keyframes eu-blinks {
+  to {
+    opacity: 0.5;
+  }
+}
+.eu-proof-may {
+  border: 2px dashed rgb(217 238 251 / 0.65);
+  transition:
+    width 0.25s var(--land),
+    left 0.25s var(--land);
+}
+.eu-proof > span {
+  position: absolute;
+  top: -21px;
+  bottom: -4px;
+  padding-right: 7px;
+  border-right: 2.5px solid #fff;
+  color: var(--mist);
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.2;
+  white-space: nowrap;
+  translate: -100% 0;
+}
+.eu-proof > span[data-on] {
+  border-color: var(--go);
+  color: var(--go);
+}
+
+/* The ship, and what it carries. */
+.eu-left {
+  position: absolute;
+  top: 88px;
+  left: 16px;
+  display: grid;
+  gap: 12px;
+  width: 270px;
+}
+.eu-ship-card {
+  display: grid;
+  gap: 9px;
+  padding: 10px 16px 14px;
+}
+.eu-ship-card > svg {
+  width: 100%;
+  max-height: 13vh;
+}
+.eu-health,
+.eu-left-dives {
+  display: grid;
+  grid-template-columns: 58px 1fr 42px;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+.eu-health > span,
+.eu-left-dives > span:first-child {
+  color: var(--mist);
+  line-height: 1.15;
+}
+.eu-health > b,
+.eu-left-dives > b {
+  text-align: right;
+  font-size: 16px;
+  white-space: nowrap;
+}
+.eu-health > i {
+  position: relative;
+  height: 12px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: rgb(5 12 24 / 0.75);
+}
+.eu-health > i > i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 6px;
+  background: var(--sky);
+  transition: width 0.7s var(--land);
+}
+.eu-health > i > i:not(:last-child) {
+  background: #9fe5c3;
+  animation: eu-blinks 0.7s ease-in-out infinite alternate;
+}
+.eu-health[data-low] > i > i:last-child {
+  background: var(--alarm);
+}
+.eu-left-dives > span:nth-child(2) {
+  display: flex;
+  gap: 3px;
+}
+.eu-left-dives i {
+  flex: 1;
+  height: 12px;
+  border-radius: 3px;
+  background: rgb(5 12 24 / 0.75);
+  transition: background-color 0.4s;
+}
+.eu-left-dives i[data-on] {
+  background: #8fd0ff;
+}
+.eu-memory {
+  padding: 13px 16px 15px;
+}
+.eu-memory header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.eu-memory h2 {
+  color: var(--mist);
+  font-size: 14px;
+}
+.eu-memory header b {
+  font-size: 19px;
+}
+.eu-memory[data-full] header b {
+  color: #ffd57a;
+  font-size: 30px;
+  line-height: 1;
+  animation: mars-pops 0.4s var(--bounce);
+}
+.eu-unsafe {
+  color: #ffd57a;
+  font-size: 14px;
+  font-weight: 650;
+}
+.eu-memory[data-sends] header b {
+  color: var(--go);
+}
+.eu-risk {
+  margin-top: 9px;
+}
+.eu-risk p {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--mist);
+  font-size: 14px;
+  line-height: 1.25;
+}
+.eu-risk b {
+  color: var(--white);
+  font-size: 21px;
+  line-height: 1;
+  white-space: nowrap;
+}
+.eu-risk[data-high] b {
+  color: #ff9385;
+}
+.eu-risk small {
+  display: block;
+  margin-top: 7px;
+  color: var(--mist);
+  font-size: 13px;
+}
+.eu-home header small {
+  margin-left: 6px;
+  color: var(--mist);
+  font-size: 13px;
+  font-weight: 500;
+}
+/* Twenty small chips. The red ones are the chance. */
+.eu-risk > div {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 4px;
+  margin-top: 8px;
+}
+.eu-risk i {
+  height: 13px;
+  border-radius: 3px;
+  background: #33527d;
+  transition: background-color 0.3s;
+}
+.eu-risk i[data-bad] {
+  background: var(--alarm);
+}
+
+/* The places that are on the way. */
+.eu-places {
+  position: absolute;
+  top: 88px;
+  right: 16px;
+  display: grid;
+  gap: 12px;
+  width: 322px;
+}
+.eu-places ul {
+  display: grid;
+  gap: 10px;
+}
+.eu-places button {
+  display: grid;
+  grid-template-columns: 124px 1fr;
+  width: 100%;
+  min-height: clamp(106px, 17vh / var(--big, 1), 146px);
+  overflow: hidden;
+  border-radius: 12px;
+  text-align: left;
+  background: var(--night);
+  box-shadow: 0 8px 22px rgb(2 6 16 / 0.4);
+  transition: translate 0.14s var(--land);
+  animation: eu-place 0.45s var(--land) backwards;
+}
+.eu-places li:nth-child(2) button {
+  animation-delay: 0.07s;
+}
+.eu-places li:nth-child(3) button {
+  animation-delay: 0.14s;
+}
+@keyframes eu-place {
+  from {
+    opacity: 0;
+    transform: translateX(50px);
+  }
+}
+.eu-places button:hover {
+  background: var(--night-2);
+  translate: -5px 0;
+}
+.eu-places button[aria-pressed='true'] {
+  background: #26314a;
+  box-shadow:
+    0 0 0 3px var(--foil),
+    0 8px 22px rgb(2 6 16 / 0.4);
+}
+.eu-terrain {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.eu-places button > span {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 9px 14px 10px;
+  line-height: 1.3;
+}
+.eu-places button b {
+  font-size: 18px;
+}
+.eu-places button > span > span:not(.eu-finds) {
+  color: var(--mist);
+  font-size: 14.5px;
+}
+.eu-finds {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 34px;
+  margin-top: 3px;
+  color: #ffd57a;
+  font-size: 18px;
+  font-weight: 750;
+  white-space: nowrap;
+}
+.eu-finds > span {
+  margin-left: 3px;
+}
+.eu-finds .eu-tool-picture {
+  width: 31px;
+  height: 31px;
+  padding: 2px;
+  border-radius: 7px;
+  background: var(--night-3);
+}
+.eu-places small {
+  color: #ff9385;
+  font-size: 13px;
+}
+.eu-places header {
+  padding: 13px 18px 15px;
+}
+.eu-places header h1 {
+  font-size: 20px;
+}
+.eu-places header p {
+  margin-top: 4px;
+  color: var(--mist);
+  font-size: 14.5px;
+}
+.eu-places header p[data-low] {
+  color: #ffd57a;
+  font-weight: 650;
+}
+.eu-places.eu-thin button {
+  grid-template-columns: 92px 1fr;
+  min-height: 84px;
+}
+.eu-thin small {
+  color: var(--mist);
+}
+.eu-places .eu-ice {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+/* Ice over water: a thin line, or a thick one. */
+.eu-ice i {
+  width: 20px;
+  height: 17px;
+  border-top: 12px solid #dcebf5;
+  border-radius: 3px;
+  background: #2b66a3;
+}
+.eu-ice[data-thin] i {
+  border-top-width: 4px;
+}
+.eu-places .eu-ice[data-thin] {
+  color: #8fe9bf !important;
+}
+.eu-why {
+  display: grid;
+  gap: 10px;
+}
+
+/* The finds on their way home. */
+.eu-find {
+  position: absolute;
+  z-index: 3;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border-radius: 3px;
+  background: #ffd57a;
+  box-shadow: 0 0 12px rgb(255 213 122 / 0.8);
+  pointer-events: none;
+}
+
+/* The round that takes the quiet week. */
+.eu-orbit {
+  position: absolute;
+  inset: 0;
+  animation: eu-row 0.4s 0.15s backwards;
+}
+.eu-orbit > svg {
+  position: absolute;
+  top: 50%;
+  left: calc(50% - 13vw / var(--big, 1));
+  width: calc(62vw / var(--big, 1));
+  overflow: visible;
+  translate: -30% -50%;
+}
+.eu-orbit-ship {
+  transition: transform 0.13s linear;
+}
+.eu-orbit > p {
+  position: absolute;
+  bottom: 11%;
+  left: 50%;
+  display: grid;
+  text-align: center;
+  translate: -50% 0;
+}
+.eu-orbit > p b {
+  font-size: 25px;
+}
+.eu-orbit > p span {
+  color: var(--mist);
+  font-size: 17px;
+}
+
+@media (max-height: 800px) {
+  .eu-left {
+    gap: 9px;
+  }
+  .eu-row > header h1 {
+    font-size: 22px;
+  }
+  .eu-big-card > span:last-child {
+    padding: 8px 14px 11px;
+  }
+  .eu-big-card b {
+    font-size: 19px;
+  }
+  .eu-big-card .mars-facts {
+    font-size: 14px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .eu-moves,
+  .eu-jupiter,
+  .eu-globe {
+    transition: none !important;
+  }
+}

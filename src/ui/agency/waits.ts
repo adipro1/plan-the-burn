@@ -3,6 +3,7 @@ import type { Company } from '../../game/company/state.ts';
 import { buildingText, clientName, technologyText, waitText as text } from '../../text/agency.ts';
 import { chapterThreeText } from '../../text/chapter-three.ts';
 import { chapterTwoText } from '../../text/chapter-two.ts';
+import { europaWait } from '../../text/europa-land.ts';
 import { marsWayText } from '../../text/mars-way.ts';
 import { hangarOf } from '../../game/company/rocket/hangar.ts';
 import { placeName } from './names.ts';
@@ -70,6 +71,8 @@ export function waitWords(
       case 'yard':
       case 'picture':
         return marsWayText.waits[kind];
+      case 'europa':
+        return europaWait(company);
       case 'deadline':
       case 'money':
       case 'mayor':

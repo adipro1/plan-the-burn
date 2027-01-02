@@ -3,6 +3,7 @@ import {
   kindOfJob,
   LATER,
   LEAVE_TIME,
+  BRAKES,
   LONGEST_NAME,
   LONGEST_STAND,
   MARS_JOB_OF,
@@ -313,7 +314,7 @@ export const answerLanding =
     if (kind === 'orbiter') {
       if (choice !== 'go') return 'no-such-answer';
       // Whoever has little left in the tank cannot stay as long.
-      const health = voyage.health * (0.6 + 0.4 * Math.min(1, voyage.fuel / 0.5));
+      const health = voyage.health * (0.6 + 0.4 * Math.min(1, voyage.fuel / BRAKES));
       settle(company, { kind, name, day, site: null, health });
       const outcome = health < 0.45 ? 'partial' : 'success';
       finish(company, voyage, outcome, { kind: 'orbit', name, day, health });
@@ -578,7 +579,9 @@ function fetchKept(company: Company): void {
 export const marsHandlers: Handlers = {
   'mars-window'(company) {
     if (!company.mars) return;
-    tell(company, 'mars-window', { until: windowOf(company).closes }, true);
+    // In chapter 5 only a rocket that still waits in its shed wants to know it.
+    if (chapterOf(company) < 5 || company.mars.kept?.length)
+      tell(company, 'mars-window', { until: windowOf(company).closes }, true);
     fetchKept(company);
   },
   'mars-fetch': fetchKept,

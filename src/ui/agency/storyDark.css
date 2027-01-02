@@ -1,0 +1,20 @@
+/* From the end of the film until the night is ready. First over its room, and then under the words. */
+.story-dark {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  background: #02040a;
+  pointer-events: none;
+  transition: opacity 2.6s ease-in-out;
+}
+.story-dark[data-over] {
+  z-index: 40;
+}
+.story-dark[data-night='true'] {
+  opacity: 0;
+}
+/* Nobody looks at money or at the clock now. */
+.agency:has(.story-dark, .europa-night, .whole-way)
+  > :is(.hud, .journey-mark, .dock, .journey-moment) {
+  display: none;
+}

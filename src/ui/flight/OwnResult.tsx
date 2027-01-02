@@ -3,7 +3,9 @@ import { type CSSProperties, Suspense, lazy, useEffect, useMemo } from 'react';
 import { LAST_JOB, ROCKET_JOBS, SPACE } from '../../data/company/rockets.ts';
 import { GUEST_JOB, LIVE_JOB, SUPPLY_JOB } from '../../data/company/orbital.ts';
 import { flightOfReport } from '../../game/company/rocket/agency.ts';
+import { HALVES, halfOfJob } from '../../data/company/europa.ts';
 import { kindOfJob } from '../../data/company/mars.ts';
+import type { Company } from '../../game/company/state.ts';
 import type { Voyage } from '../../game/company/mars/state.ts';
 import { FIRST_HUMAN } from '../../game/company/moonway.ts';
 import { learnedInFlight } from '../../game/company/rocket/faults.ts';
@@ -26,6 +28,7 @@ import { homeText } from '../../text/home.ts';
 import { moonEndText, moonTitle } from '../../text/moon.ts';
 import { comebackText } from '../../text/comeback.ts';
 import { TOUCH } from '../../game/company/rocket/meet.ts';
+import { europaLandText } from '../../text/europa-land.ts';
 import { endText, endTitle, meetText } from '../../text/meet.ts';
 import { ownFlightText as text } from '../../text/own-flight.ts';
 import { play } from '../agency/effects.ts';
@@ -53,6 +56,16 @@ type Told = RocketReport & {
   readonly refund?: number;
   readonly full?: true;
 };
+
+/** Either half of the ship to Europa may go first. With the second one they meet. */
+function halfUpText(job: string | null, company: Company | null): readonly [string, string] | null {
+  const words = europaLandText.up[job ?? ''];
+  if (!words) return null;
+  const both = HALVES.every(
+    (half) => half === halfOfJob(job) || company?.europa?.up[half] !== undefined,
+  );
+  return both ? [words[0], europaLandText.upBoth] : words;
+}
 
 /** What came of the part after the climb, in a few words and in one sentence. */
 function storyOf(phase: RocketReport['phase']): readonly [string, string] | null {
@@ -389,6 +402,8 @@ export function OwnResult({
   const hero = ever ? (pioneer?.person ?? null) : null;
   // Whatever was for the own station is there now, and can be looked at.
   const above = report.success ? stationUp(report.job) : null;
+  /** One half of the ship to Europa. */
+  const half = report.success ? halfUpText(report.job, company) : null;
   // It leaves the Earth for good, so its orbit is only the first step.
   const kind = report.success ? kindOfJob(report.job) : null;
   const voyage = (kind && company?.mars?.voyages.findLast((one) => one.kind === kind)) ?? null;
@@ -398,7 +413,7 @@ export function OwnResult({
       ? crewText.firstEver(firstName(pioneer.person))
       : first
         ? text.title.first
-        : (words?.[0] ?? above?.[0] ?? verdict.title);
+        : (words?.[0] ?? above?.[0] ?? half?.[0] ?? verdict.title);
   const goal = goalAhead(report, hangar?.highest ?? 0);
   // Only what the rules have really counted.
   const safer = [...new Set(report.plan.stages.map(({ engine }) => engine))].find((engine) =>
@@ -476,7 +491,7 @@ export function OwnResult({
           </p>
         )}
         {!hero && <FreshPatches report={report} />}
-        {above && <p className="own-free">{above[1]}</p>}
+        {(above ?? half) && <p className="own-free">{(above ?? half)?.[1]}</p>}
         {cause && (
           <div className="own-cause">
             <p>{text.problems[cause.problem]}</p>
@@ -487,7 +502,7 @@ export function OwnResult({
           </div>
         )}
         {held && <p className="own-held">{held}</p>}
-        {orbit && !crew && !above && <Delivered report={report} voyage={voyage} />}
+        {orbit && !crew && !above && !half && <Delivered report={report} voyage={voyage} />}
         {report.back?.end && <CameBack end={report.back.end} />}
         {hero && pay > 0 && (
           <p className="mt-3 text-sm text-muted">{crewText.paid(million(pay))}</p>

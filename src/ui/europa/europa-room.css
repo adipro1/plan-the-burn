@@ -1,0 +1,519 @@
+/*
+ * The room of the ship: a blueprint on the wall at night, and then the dark between the planets.
+ * Panels are the night-blue instruments of the agency. Ice white and the brown of the cracks belong
+ * to this chapter; gold stays what it is everywhere, the one thing to do next.
+ */
+.eu-room {
+  --ice: #d9eefb;
+  --crack: #c98563;
+  --beam: #ffd57a;
+  background: #070d1b;
+  overflow: clip;
+}
+.eu-room[data-film] {
+  background: none;
+}
+.eu-title,
+.eu-clock {
+  position: absolute;
+  top: 16px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  height: 56px;
+  white-space: nowrap;
+}
+.eu-title {
+  left: 16px;
+  gap: 16px;
+  padding: 0 8px 0 18px;
+}
+.eu-title p {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 700;
+}
+.eu-door {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 40px;
+  padding: 0 12px 0 8px;
+  border-radius: 8px;
+  color: var(--mist);
+  font-size: 14px;
+  font-weight: 600;
+  background: var(--night-2);
+}
+.eu-door svg {
+  height: 27px;
+  transition: scale 0.16s var(--bounce);
+}
+.eu-door:hover {
+  color: var(--white);
+  background: var(--night-3);
+}
+.eu-door:hover svg {
+  scale: 1.14;
+}
+.eu-clock {
+  right: 16px;
+  gap: 4px;
+  padding: 0 9px 0 18px;
+}
+.eu-clock p {
+  min-width: 108px;
+  margin-right: 8px;
+  font-weight: 650;
+}
+.eu-clock .round-button {
+  width: 38px;
+}
+.eu-clock [data-held] {
+  opacity: 0.6;
+}
+.eu-clock .side-button {
+  min-height: 40px;
+  margin-left: 6px;
+}
+
+/* The ship, in chalk and in its own colours. */
+[data-look='chalk'] {
+  --paper: #1c4f86;
+}
+[data-look='chalk']
+  :is(.eu-metal, .eu-foil, .eu-glass, .eu-white, .eu-dark, .eu-cells, .eu-stripe, .eu-chips) {
+  fill: var(--paper);
+  stroke: #eaf4ff;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+[data-look='chalk'] .eu-shade {
+  fill: #eaf4ff;
+  opacity: 0.09;
+}
+[data-look='chalk'] .eu-line {
+  stroke: #eaf4ff;
+  stroke-width: 1.8;
+}
+[data-look='chalk'] .eu-grid {
+  stroke: #eaf4ff;
+  stroke-width: 0.9;
+  opacity: 0.55;
+}
+[data-look='chalk'] .eu-rod {
+  stroke: #eaf4ff;
+  stroke-width: 2.6;
+}
+[data-look='chalk'] .eu-tool :is(.eu-metal, .eu-foil, .eu-glass, .eu-dark) {
+  fill: #2b66a3;
+  stroke: #ffd57a;
+  stroke-width: 2.4;
+}
+[data-look='chalk'] .eu-tool .eu-line {
+  stroke: #ffd57a;
+  stroke-width: 2.4;
+}
+.eu-armour {
+  fill: none;
+  stroke-linejoin: round;
+  transition: stroke-width 0.35s var(--bounce);
+}
+.eu-armour[data-armour='0'] {
+  stroke-width: 6;
+}
+.eu-armour[data-armour='1'] {
+  stroke-width: 15;
+}
+.eu-armour[data-armour='2'] {
+  stroke-width: 27;
+}
+[data-look='chalk'] .eu-armour {
+  stroke: #8fc1f5;
+}
+[data-look='real'] .eu-armour {
+  stroke: #8d97a8;
+}
+:is(
+  [data-look='real'],
+  [data-up~='ship'] [data-half='ship'],
+  [data-up~='tank'] [data-half='tank']
+) {
+  .eu-metal {
+    fill: #aeb7c4;
+    stroke: none;
+  }
+  .eu-foil {
+    fill: #d9a441;
+    stroke: none;
+  }
+  .eu-glass {
+    fill: #57a4de;
+    stroke: none;
+  }
+  .eu-white {
+    fill: #f1f3f6;
+    stroke: none;
+  }
+  .eu-shade {
+    fill: #1a2742;
+    opacity: 0.16;
+  }
+  .eu-dark {
+    fill: #3c4656;
+    stroke: none;
+  }
+  .eu-cells {
+    fill: #24509c;
+    stroke: #c9d2de;
+    stroke-width: 1.5;
+  }
+  .eu-grid {
+    stroke: #84a9ea;
+    stroke-width: 1.2;
+    opacity: 0.8;
+  }
+  .eu-line {
+    stroke: #6c7687;
+    stroke-width: 2.5;
+  }
+  .eu-rod {
+    stroke: #e8ebf0;
+    stroke-width: 3.5;
+  }
+  .eu-stripe {
+    fill: #e0713f;
+    stroke: none;
+  }
+  .eu-chips {
+    fill: #9a6a1e;
+    stroke: none;
+  }
+}
+[data-up~='ship'] [data-half='ship'] .eu-armour {
+  stroke: #8d97a8;
+}
+.eu-hurt {
+  stroke: #2a1410;
+  stroke-width: 6;
+}
+.eu-half {
+  transition: transform 0.7s var(--land);
+}
+.eu-panel {
+  transform-box: view-box;
+  transition: transform 0.8s var(--land);
+}
+.eu-tool {
+  animation: eu-mounts 0.5s var(--bounce);
+}
+@keyframes eu-mounts {
+  from {
+    opacity: 0;
+    transform: translate(60px, 210px) scale(2);
+  }
+}
+
+/* On its way. */
+.eu-status {
+  position: absolute;
+  top: 88px;
+  left: 16px;
+  display: grid;
+  gap: 10px;
+  width: 248px;
+  padding: 12px 16px 14px;
+}
+.eu-status > svg {
+  width: 100%;
+  max-height: 104px;
+}
+.eu-status > p {
+  color: var(--mist);
+  font-size: 13.5px;
+}
+.eu-status .eu-pips {
+  color: var(--mist);
+  font-size: 13px;
+}
+.eu-status .eu-pips b {
+  color: var(--white);
+}
+.eu-status .mars-bar {
+  grid-template-columns: auto 1fr;
+}
+.eu-year {
+  position: absolute;
+  bottom: 20px;
+  left: 24px;
+  animation: eu-year 0.9s var(--land);
+}
+.eu-year b {
+  font-size: 68px;
+  line-height: 1;
+}
+@keyframes eu-year {
+  from {
+    opacity: 0;
+    transform: translateY(26px) scale(0.86);
+  }
+}
+.eu-stay {
+  color: var(--mist);
+  font-size: 15px;
+}
+.eu-beside {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  display: grid;
+  justify-items: end;
+  gap: 10px;
+  animation: trouble 0.5s var(--land);
+}
+.eu-window {
+  width: 400px;
+  border-radius: 14px;
+  box-shadow: 0 12px 30px rgb(2 6 16 / 0.55);
+}
+.eu-leaves {
+  animation: eu-leaves 0.6s var(--bounce);
+  transform-origin: 0 -60px;
+}
+@keyframes eu-leaves {
+  from {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+}
+.eu-snow {
+  animation: eu-snow 2.4s linear infinite;
+}
+@keyframes eu-snow {
+  to {
+    transform: translate(-14px, 130px);
+  }
+}
+.eu-balloon {
+  animation: eu-balloon 9s linear infinite alternate;
+}
+@keyframes eu-balloon {
+  from {
+    transform: translate(-20px, 22px);
+  }
+  to {
+    transform: translate(50px, -16px);
+  }
+}
+.eu-fall {
+  animation: eu-fall 2.2s linear infinite;
+}
+@keyframes eu-fall {
+  to {
+    opacity: 0;
+    transform: translate(40px, 52px);
+  }
+}
+.eu-birds {
+  animation: eu-balloon 5s linear infinite alternate;
+}
+.eu-plant {
+  transition: transform 0.6s var(--bounce);
+}
+.eu-lamp {
+  animation: eu-lamp 1.2s steps(2) infinite;
+}
+@keyframes eu-lamp {
+  50% {
+    fill: #7a3a22;
+  }
+}
+.eu-cat {
+  transform-origin: 320px 128px;
+  animation: eu-breathes 2.6s ease-in-out infinite alternate;
+}
+.eu-cat + .eu-cat {
+  transform-origin: 262px 196px;
+}
+@keyframes eu-breathes {
+  to {
+    transform: scaleY(1.05);
+  }
+}
+.eu-envelope {
+  position: absolute;
+  top: 88px;
+  right: 16px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 18px 10px 12px;
+  border-radius: 12px;
+  font-weight: 650;
+  background: var(--night-2);
+  box-shadow: 0 4px 0 rgb(0 0 0 / 0.35);
+}
+/* At Jupiter the right side belongs to the places. */
+.eu-envelope[data-low] {
+  top: auto;
+  right: auto;
+  bottom: 104px;
+  left: 16px;
+}
+.eu-envelope:hover {
+  background: var(--night-3);
+}
+.eu-envelope svg {
+  width: 46px;
+  rotate: -5deg;
+}
+
+/* It calls. */
+.eu-call .mars-call-picture {
+  background: #0a1326;
+}
+.eu-call .mars-note {
+  fill: #b9cbe4;
+}
+.eu-call .mars-pass text {
+  stroke: #0a1326;
+  stroke-width: 4;
+  paint-order: stroke;
+}
+.eu-crew-says {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 7px;
+  color: #ffd57a;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.eu-crew-says .mars-face {
+  width: 24px;
+  height: 24px;
+}
+.eu-go {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 12px;
+  padding: 26px 34px;
+}
+.eu-go-button {
+  align-self: flex-start;
+  margin-top: 8px;
+}
+.eu-shakes {
+  animation: eu-shakes 0.16s linear infinite alternate;
+}
+@keyframes eu-shakes {
+  from {
+    transform: translate(-5px, 2px) rotate(-1deg);
+  }
+  to {
+    transform: translate(5px, -3px) rotate(1deg);
+  }
+}
+.eu-look-here {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: eu-clock-turns 14s linear infinite;
+}
+.eu-walker {
+  opacity: 0;
+  transform: translate(54px, 24px);
+  transition:
+    opacity 0.3s,
+    transform 0.9s var(--land);
+}
+.eu-walker[data-on] {
+  opacity: 1;
+  transform: none;
+}
+.eu-flame {
+  transform-box: fill-box;
+  transform-origin: top;
+  animation: eu-flame 0.12s linear infinite alternate;
+}
+@keyframes eu-flame {
+  to {
+    transform: scaleY(0.84);
+  }
+}
+.eu-leaves-home {
+  transition: transform 1.4s var(--land);
+}
+.eu-leaves-home .eu-flame {
+  opacity: 0;
+}
+.eu-leaves-home[data-on] {
+  transform: translate(46px, -44px);
+}
+.eu-leaves-home[data-on] .eu-flame {
+  opacity: 1;
+}
+.eu-moves,
+.eu-spread {
+  transition:
+    transform 0.6s var(--land),
+    d 0.5s var(--land),
+    fill 0.3s;
+}
+.eu-sees {
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+.eu-sees[data-on] {
+  opacity: 0.35;
+}
+.eu-rover-dot circle {
+  transform-origin: 0 0;
+  animation: eu-clock-turns 9s linear infinite;
+}
+.eu-frost {
+  transition: opacity 0.9s;
+}
+.eu-heater {
+  opacity: 0;
+  transition: opacity 0.6s;
+}
+.eu-heater[data-on] {
+  opacity: 1;
+}
+.eu-heat-box {
+  transition: fill 0.5s;
+}
+.eu-needle {
+  transition: transform 0.9s var(--bounce);
+}
+.eu-needle[data-on] {
+  transform: rotate(120deg);
+}
+
+@media (max-height: 800px) {
+  .eu-wall {
+    padding: 18px 26px 20px;
+  }
+  .eu-wall:has([data-builds]) {
+    padding: 82px 26px 92px;
+  }
+  .eu-photo {
+    top: 24px;
+    left: 40px;
+  }
+  .eu-wall:has([data-builds]) .eu-photo {
+    top: 90px;
+  }
+  .eu-desk > * {
+    padding: 9px 16px 12px;
+  }
+  .eu-tools small {
+    font-size: 12.5px;
+  }
+  .eu-window {
+    width: 330px;
+  }
+}

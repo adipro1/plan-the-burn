@@ -9,6 +9,9 @@ import { FIRST_MISSION, findMission } from '../../data/company/missions.ts';
 import { progress } from './contracts.ts';
 import { MILESTONE } from './guide.ts';
 import { levelOf } from './land.ts';
+import { ENOUGH, HALVES } from '../../data/company/europa.ts';
+import { tourOf } from './europa/agency.ts';
+import { WAY_ASKS } from './europa/voyage.ts';
 import { roverOf } from './mars/agency.ts';
 import { knows } from './research.ts';
 import { ROCKET_JOBS, SPACE } from '../../data/company/rockets.ts';
@@ -95,6 +98,27 @@ function goalState(company: Company, key: ChapterGoal): GoalState {
       return step(key, roverOf(company) ? 1 : 0, 1);
     case 'old-river':
       return step(key, company.mars?.drive?.end ? 1 : 0, 1);
+    case 'ship-built': {
+      const up = company.europa?.up ?? {};
+      return step(key, HALVES.filter((half) => up[half] !== undefined).length, HALVES.length);
+    }
+    case 'past-home':
+      return step(
+        key,
+        (company.europa?.choices.length ?? 0) > WAY_ASKS.indexOf('earth') ? 1 : 0,
+        1,
+      );
+    case 'at-jupiter':
+      return step(key, company.europa?.tour ? 1 : 0, 1);
+    // Whoever flies the last dive with less has found what there is to find.
+    case 'strong-signs':
+      return step(
+        key,
+        company.europa?.end ? ENOUGH : Math.floor(tourOf(company)?.home ?? 0),
+        ENOUGH,
+      );
+    case 'ocean':
+      return step(key, company.europa?.end ? 1 : 0, 1);
   }
 }
 /** A goal that is one job. As long as that is not in the game, everybody only sees it. */

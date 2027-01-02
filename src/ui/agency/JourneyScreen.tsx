@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
+import { CHAPTERS } from '../../data/company/chapters.ts';
 import { type ChapterState, chaptersOf, type GoalState } from '../../game/company/chapters.ts';
+import { isOver } from './over.ts';
 import { nextStep, rocketStep } from '../../game/company/guide.ts';
 import { chapterNow, nextGoal, placeOfGoal } from '../../game/company/journey.ts';
 import { chapterOf } from '../../game/company/rocket/hangar.ts';
@@ -44,6 +46,7 @@ export function JourneyScreen({ stage }: { stage: LandStage }) {
   const chapter = chapters.find(({ number }) => number === chosen);
   // The next goal stands out only if the golden button leads to it.
   const to = SCREENS[stepOfChapter(company).kind];
+  const ended = isOver(company);
   const left = chapter?.number === now ? leftOf(chapters, chapter) : null;
   return (
     <dialog
@@ -80,7 +83,7 @@ export function JourneyScreen({ stage }: { stage: LandStage }) {
               <span>{stateOf(chapters, chapter)}</span>
             </p>
             <h2 className="title">{text.names[chapter.key]}</h2>
-            <p>{text.lines[chapter.key]}</p>
+            <p>{ended && chapter.number === now ? text.free.text : text.lines[chapter.key]}</p>
             {left && <p className="journey-left">{left}</p>}
             {chapter.steps.length > 0 ? (
               <Go chapter={chapter} onAhead={() => setChosen(chapter.number + 1)} />
@@ -144,11 +147,19 @@ function Go({ chapter, onAhead }: { chapter: ChapterState; onAhead: () => void }
           <MainButton onClick={() => runTime(true, { screen: null })}>{agencyText.run}</MainButton>
         )
       ) : (
-        <SideButton onClick={onAhead}>{text.ahead}</SideButton>
+        <Onwards chapter={chapter} onAhead={onAhead} />
       )}
     </div>
   );
 }
+
+/** After a chapter comes the next one, and after the last one the free game. */
+const Onwards = ({ chapter, onAhead }: { chapter: ChapterState; onAhead: () => void }) =>
+  chapter.number < CHAPTERS.length ? (
+    <SideButton onClick={onAhead}>{text.ahead}</SideButton>
+  ) : (
+    <MainButton onClick={() => open(null)}>{text.tease.button}</MainButton>
+  );
 
 function Goal({ goal, next }: { goal: GoalState; next: boolean }) {
   const company = useCompany();

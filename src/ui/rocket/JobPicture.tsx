@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { EUROPA_JOB_LOOKS } from './europaJobs.tsx';
 import './jobPicture.css';
 
 /**
@@ -188,6 +189,7 @@ interface Look {
 }
 
 const LOOKS: Readonly<Record<string, Look>> = {
+  ...EUROPA_JOB_LOOKS,
   'mars-orbiter': {
     sky: '#1a1430',
     art: (

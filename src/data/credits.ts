@@ -40,6 +40,14 @@ export const CREDITS: readonly Credit[] = [
     ],
   },
   {
+    what: 'Europa and the way to it, in chapter 5',
+    who: 'Facts from NASA, names of places from the USGS and the International Astronomical Union. The pictures of Europa are worked out by the game. All planets move in one flat plane here. What the radar sees under the ice is invented, and so is the strange spot on its last picture: nobody knows yet what is down there.',
+    links: [
+      { label: 'Europa', url: 'https://science.nasa.gov/jupiter/jupiter-moons/europa/' },
+      { label: 'Names', url: 'https://planetarynames.wr.usgs.gov/Page/EUROPA/target' },
+    ],
+  },
+  {
     what: 'The map of Mars, in the landing trial',
     who: 'Solar System Scope, based on NASA data, under CC BY 4.0. Packed smaller for the game.',
     links: [

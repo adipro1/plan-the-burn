@@ -22,27 +22,40 @@ import { TOUCH } from '../../game/company/rocket/meet.ts';
 import { meetText } from '../../text/meet.ts';
 import { ownFlightText } from '../../text/own-flight.ts';
 import { million } from '../format.ts';
+import { ChapterDone } from './ChapterDone.tsx';
 import { dockingOf, stationPhoto } from './stationPhoto.ts';
 import { paintEarth } from './paintEarth.ts';
 
 /** The end of chapter 4 draws a whole moon, so it comes only when it is needed. */
 const MarsEnd = lazy(() => import('./MarsEnd.tsx'));
-/** The goal that ends chapter 4. */
+/** And the end of the story has the land itself for its picture. */
+const EuropaEnd = lazy(() => import('./EuropaEnd.tsx'));
+/** The goals that end chapters 4 and 5. */
 const AT_THE_RIVER = 'old-river';
+const LAST_DIVE = 'ocean';
 
 const SIZE = 900;
 
-/** The end of the chapter, and then a look at what comes next. */
-export function ChapterEnd({
-  stage,
-  mission,
-  onClose,
-}: {
+interface EndProps {
   stage: LandStage;
   /** The great job that has ended it. */
   mission: string;
   onClose: () => void;
-}) {
+}
+
+/** The end of a chapter. Only the last one has nothing after it but the free game. */
+export function ChapterEnd(props: EndProps) {
+  return props.mission === LAST_DIVE ? (
+    <Suspense>
+      <EuropaEnd stage={props.stage} onClose={props.onClose} />
+    </Suspense>
+  ) : (
+    <CoveredEnd {...props} />
+  );
+}
+
+/** The end of the chapter, and then a look at what comes next. */
+function CoveredEnd({ stage, mission, onClose }: EndProps) {
   useRest(stage, 900);
   // The page of the station has come right after its film, and the map follows the fireworks.
   const [ahead, setAhead] = useState(mission === LAST_JOB && pageRead);
@@ -135,7 +148,8 @@ function Summary({ onClose }: { onClose: () => void }) {
       </div>
       <div>
         <Patch mission="earth-photos" size={112} />
-        <h1 className="mt-5">{text.title}</h1>
+        <ChapterDone number={1} />
+        <h1>{text.title}</h1>
         <p className="mt-3 text-xl">{text.text(name)}</p>
         <ul className="chapter-numbers">
           {numbers.map(([value, what]) => (
@@ -190,7 +204,8 @@ export function StationPage({ onClose }: { onClose: () => void }) {
       )}
       <div className="chapter-words">
         <Patch mission={LAST_JOB} size={92} />
-        <h1 className="mt-4">{title}</h1>
+        <ChapterDone number={2} />
+        <h1>{title}</h1>
         <p className="mt-3 text-lg">{text.text(company.name)}</p>
         <ul className="chapter-numbers">
           {numbers.map(([value, what]) => (

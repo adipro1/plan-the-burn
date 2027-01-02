@@ -2,7 +2,7 @@
  * The handwriting of somebody who is seven: every letter is a few strokes, and none of them sits
  * exactly on the line. Letters are about 10 units high, tall ones 17, and the line is at y 0.
  */
-const LETTERS: Readonly<Record<string, readonly [width: number, path: string]>> = {
+export const LETTERS: Readonly<Record<string, readonly [width: number, path: string]>> = {
   a: [10, 'M8-8Q4-12 1.500-6T4 .5 8-6M8.500-10Q8-3 9.500 0'],
   b: [10, 'M1.500-17Q1-8 1.500 0M1.500-6Q5-11 8-6T2 0'],
   c: [9, 'M8-8.500Q4-12 1.500-6T8-1'],
