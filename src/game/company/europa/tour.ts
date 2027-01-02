@@ -279,7 +279,7 @@ export const LAST_WORTH = 32;
 
 /** Three places that the ship knows, with the thinnest ice of all that it has seen among them. */
 function lastPlaces({ ice }: TourPlan, dives: readonly Dive[]): Place[] {
-  const been = [...new Set(dives.map(({ place }) => place))].reverse();
+  const been = [...new Set(dives.map(({ place }) => place))].toReversed();
   const [thinnest] = been.toSorted((a, b) => ice[a] - ice[b]);
   const three = new Set([...(thinnest ? [thinnest] : []), ...been, ...PLACE_KEYS].slice(0, 3));
   for (const place of PLACE_KEYS) if (three.size < 3) three.add(place);

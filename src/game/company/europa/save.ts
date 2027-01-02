@@ -56,11 +56,8 @@ function isEuropa(value: unknown): value is Europa {
   if (!isRecord(tour) || !round || !isTexts(round.moves)) return false;
   return works(() => {
     const now = flyTour(round.plan, round.moves);
-    return isNumber(now.home) &&
-      isNumber(now.health) &&
-      (stage === 'tour' ? now.next : now.end && end)
-      ? true
-      : false;
+    const asks = stage === 'tour' ? now.next : now.end && end;
+    return isNumber(now.home) && isNumber(now.health) && Boolean(asks);
   });
 }
 

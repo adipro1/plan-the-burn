@@ -253,7 +253,12 @@ export function EuropaRoom(props: RoomProps) {
         </>
       )}
       {letter && !open && quiet && !panel && (
-        <button type="button" className="eu-envelope" onClick={() => setReads(letter)}>
+        <button
+          type="button"
+          className="eu-envelope"
+          data-low={stage === 'tour' || undefined}
+          onClick={() => setReads(letter)}
+        >
           <svg viewBox="0 0 60 42" aria-hidden="true">
             <path d="M2 2h56v38H2z" fill="#fbf8ee" />
             <path

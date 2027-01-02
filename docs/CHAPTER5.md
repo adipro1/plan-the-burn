@@ -1,43 +1,62 @@
 # Chapter 5: Europa
 
-Agreed by Adi on 2026-12-31. Nothing of it is built. It starts only after chapter 4 is finished, and first comes one dive as a trial on a page of its own.
+Agreed by Adi: the first plan on 2026-12-31, the refined one on 2027-01-02, with "build chapter 5 now". Two decisions of that day: everybody reaches the ending, but the proof can be weak. And the last radar picture shows one tiny thing that nobody can explain. Nobody says that it is alive, and the credits say that it is invented.
 
-**In one sentence:** you build the biggest ship of the game, send it to Jupiter, and dive past the ice moon Europa again and again until you have proof of an ocean under the ice.
+**In one sentence:** you build the biggest ship of the game, send it past Mars and your own land to Jupiter, and dive past the ice moon Europa again and again until the radar finds the ocean.
 
-## The big moment: one more dive?
+What must be felt: one ship, very far away, that is getting tired, and that you have known since it was a drawing. And the end of a long road that began on an empty field.
 
-Jupiter's radiation wears the ship down with every dive. After each one the player sees what was found and what begins to fail, and decides: go again, or stop while it still works? A dive is a film of under a minute, with two choices before it: where (a long crack, broken ice, a smooth plain) and how low. Sometimes one live question comes up on the way. There are about eight dives. The last one is the lowest, and the radar draws the ice line by line until the water appears.
+## The order
 
-## The parts
+| Part        | What the player does                                                                                                                        | Goal of the chapter |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
+| Opening     | The picture of the white moon from the end of Mars, and Mina's letter. She wrote as a child, and she is older now.                          |                     |
+| 1 The ship  | Draws it on the wall: a name, the armour, two of four tools. The radar is always on board.                                                  |                     |
+| 2 In space  | Two launches, the tank and the ship. They meet at the own station. One wing jams, and the player frees it.                                  | `ship-built`        |
+| 3 The start | Leaves on the good day, or a few days late for some fuel.                                                                                   |                     |
+| 4 The way   | 4.7 years in about eight minutes. Past the old rover on Mars, then past the own town at night, which switches on its lights. Then the cold. | `past-home`         |
+| 5 Arrival   | The engine wakes after years and brakes at Jupiter.                                                                                         | `at-jupiter`        |
+| 6 The dives | Chooses a place and a height, or a quiet week, or sends everything home.                                                                    | `strong-signs`      |
+| 7 Last dive | The lowest of all. The radar draws the ice line by line, until there is no more ice.                                                        | `ocean`             |
+| 8 Goodbye   | The ship flies into Ganymede, so that it can never dirty Europa's ocean. Mina says what its last words are.                                 |                     |
+| End         | The land at night, with everybody. Jupiter stands over the first hall. Then the whole way from the field to Europa, and the game goes on.   |                     |
 
-| Part             | What the player does                                                                                  | Why it matters later                             |
-| ---------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
-| 1 The question   | Chooses three of five instruments                                                                     | Each can prove the ocean in its own way          |
-| 2 The ship       | Huge solar wings or a nuclear battery, and how thick the armour is                                    | Armour survives more dives, but leaves less fuel |
-| 3 Built in space | Two launches meet at the own station, and astronauts unfold the wings                                 | Docking, station and crew come back              |
-| 4 The long way   | Swings past Mars, where the rover looks up, and past the Earth, where the town switches on its lights | Speed for free. A bad swing costs fuel           |
-| 5 Arrival        | The engine has to start after five years asleep                                                       | Fuel left over means more dives                  |
-| 6 The dives      | Dive, look, decide again                                                                              | Three proofs open the last dive                  |
-| 7 Goodbye        | Steers the ship into Ganymede, so that it can never dirty Europa's ocean                              | The end of the story                             |
+## The heart: one more dive?
 
-**The ending:** the signal stops. The land at night, with everybody, and Jupiter as a bright dot over the first hall. The wall shows the whole way, and the game goes on freely. The ocean is there. Whether something lives in it stays open.
+What the ship finds counts only once it has been sent home. Until then a failing computer can lose it. So between two dives there is one week and one of three things to do with it: **send** what it has found, let the ship **recover**, or **aim** for a lower dive. A low dive finds more and costs more health. The same place again finds less than a new one.
 
-## Kept simple
+With enough proof the last dive opens. Nobody has to take it at once: more dives make the answer more certain and the ship more tired.
 
-- About three to four hours. The long flight takes about eight minutes at the fast speed, with about four calls.
-- No sudden loss at the end: a bad arrival or dive costs fuel, an instrument or a dive. The ship is lost only after warnings.
-- Only robots fly to Jupiter. One road only.
-- A radio call takes 35 to 52 minutes each way. The flight waits for the answer, and the game says so.
-- No water fountains as a promise: the evidence for them has become weaker. The proof comes from radar and instruments.
+## Rules
 
-## What chapter 4 prepares
+Every number is in `src/data/company/europa.ts` and `src/game/company/europa/`.
 
-The last question of the Mars chapter, the child's letter (the same person starts in mission control years later), the radiation bar, one small swing past the Earth, the names on a metal plate, rover and orbiter in the save, and the outline of the ship on the chapter map.
+- **Nobody gets stuck.** The ship is never lost on the way, and it always has at least six dives. A bad answer costs fuel, health or finds, and the card says how much before the player picks.
+- **Three endings, one story.** The proof is a trace, strong or certain. All three see the ocean in the last picture, and say honestly how sure they are.
+- **The way is calculated** in `src/sim/europa/way.ts`: past Mars, past the Earth, then Jupiter. The film of the town at night is over the player's own land.
+- **One cheat.** The planets really stand right for this way only now and then. In the game Jupiter is put in the right place for every good day, which comes every 780 days.
+- **A call takes up to 50 minutes each way.** The dives wait for the answer, and the game says so.
+- **Sitting beside the ship.** During the way and between the dives the player can stay beside it while the days rush by. News from the land waits until they get up. Only the ship, money trouble, launches and a craft at Mars may disturb.
+- **Money.** The jobs pay for the two halves, and proof that comes home pays as well.
 
-## After it
+## How it plays, from automatic players
 
-Titan (6) and the edge of the solar system (7) can follow as chapters of their own. They are ideas and not agreed, so the game does not promise them.
+Measured with `npm run chapter-five` and 100 dice for each ship, 2027-01-02:
 
-## Building order
+| Player                                 | Proof certain | Proof strong | Proof a trace |
+| -------------------------------------- | ------------- | ------------ | ------------- |
+| Thinks about what to do with each week | 60 to 82 %    | 16 to 37 %   | 1 to 4 %      |
+| Always sends everything home at once   | 0 to 28 %     | 72 to 94 %   | 0 to 7 %      |
+| Presses anything                       | 5 to 20 %     | 32 to 57 %   | 25 to 60 %    |
 
-1. One dive as a trial. 2. All dives, the last dive and the goodbye. 3. The ship and building it in space. 4. The long way and the arrival, then prices and pay. Adi tries each part before the next one starts.
+About five to eight dives. Nobody got stuck. From the start of the chapter to the end: about nine years in the game.
+
+## What is invented
+
+The tiny thing in the last picture, the weeks between the dives (the real probe has 49 passes over four years), and the live questions during a dive. The ice, the places on Europa, the radiation, the radar and the end at Ganymede follow what is known about the real Europa Clipper and Juice probes.
+
+## Not done yet
+
+- Not measured on Adi's laptop. Everything was looked at without a real graphics chip.
+- Nobody has heard the sounds with their own ears.
+- Titan and the edge of the solar system can follow as chapters of their own. They are ideas and not agreed, so the game does not promise them.

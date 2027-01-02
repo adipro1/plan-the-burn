@@ -4,7 +4,7 @@ The name is Mission Horizon everywhere (Adi, 2026-12-31). Two things keep an old
 
 A browser game about building a private space agency, from an empty field to Europa. Docs: [SPEC](docs/SPEC.md), [PLAY](docs/PLAY.md) (how it should feel and look), [SOUND](docs/SOUND.md), [ROADMAP](docs/ROADMAP.md), [DECISIONS](docs/DECISIONS.md).
 
-Now: chapters 1, 2 ([CHAPTER2](docs/CHAPTER2.md)), 3 ([CHAPTER3](docs/CHAPTER3.md)) and 4 ([CHAPTER4](docs/CHAPTER4.md)) are playable from the empty field to a stone at an old river on Mars. 2, 3 and 4 wait for Adi's verdict and for a measurement on the laptop. `index.html` is the new game, `old.html` the older one. Chapter 5 ([CHAPTER5](docs/CHAPTER5.md)) is planned; nothing of it starts before Adi has tried chapter 4.
+Now: chapters 1, 2 ([CHAPTER2](docs/CHAPTER2.md)), 3 ([CHAPTER3](docs/CHAPTER3.md)), 4 ([CHAPTER4](docs/CHAPTER4.md)) and 5 ([CHAPTER5](docs/CHAPTER5.md)) are playable, from the empty field to the ocean under the ice of Europa. 2 to 5 wait for Adi's verdict and for a measurement on the laptop. `index.html` is the new game, `old.html` the older one. Nothing is agreed for after chapter 5.
 
 ## Commands
 
@@ -19,6 +19,7 @@ Now: chapters 1, 2 ([CHAPTER2](docs/CHAPTER2.md)), 3 ([CHAPTER3](docs/CHAPTER3.m
 - `npm run chapter-two` goes on from there: launch pad, own rockets, orbit, and the station at the end of chapter 2
 - `npm run chapter-three` goes on through chapter 3: letters, training centre, rockets that land, the robot and the people on the Moon, the own station and its guests. Chapter 3 is open to everybody
 - `npm run chapter-four` goes on through chapter 4: scouts, the rover, the landing and the drive
+- `npm run chapter-five` goes on through chapter 5: the ship, the way to Jupiter and the dives
 - `npm run mars` prints how the trial landings on Mars end. The trial itself is `mars.html`, not part of the itch.io file
 - `?dev` at the end of the game's address adds a menu to the title that starts any chapter from `tests/saves`. It never touches saved games
 - `npm run itch` makes `itch/mission-horizon-itch.zip`, the file for itch.io, without the older game

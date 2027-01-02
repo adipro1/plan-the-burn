@@ -355,6 +355,13 @@
   background: var(--night-2);
   box-shadow: 0 4px 0 rgb(0 0 0 / 0.35);
 }
+/* At Jupiter the right side belongs to the places. */
+.eu-envelope[data-low] {
+  top: auto;
+  right: auto;
+  bottom: 104px;
+  left: 16px;
+}
 .eu-envelope:hover {
   background: var(--night-3);
 }

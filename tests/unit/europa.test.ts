@@ -126,9 +126,23 @@ describe('the ship', () => {
   });
 });
 
+const tour = (seed: number, design = SHIP) =>
+  planTour(dice(seed * 131), design, { rounds: 9.4, health: 0.95 });
+/** Sends everything home until the scientists say that the last dive may come. */
+const until = (seed: number) => {
+  const plan = tour(seed);
+  const moves: string[] = [];
+  let now = flyTour(plan, moves);
+  while (now.next && !(now.next.ask === 'where' && now.next.enough)) {
+    const { ask } = now.next;
+    moves.push(ask === 'week' ? 'send' : (answersTo(now.next)[0] ?? ''));
+    now = flyTour(plan, moves);
+  }
+  return { plan, moves, now };
+};
+const begun = () => must(load('chapter-5-start'), beginEuropa());
+
 describe('the dives', () => {
-  const tour = (seed: number, design = SHIP) =>
-    planTour(dice(seed * 131), design, { rounds: 9.4, health: 0.95 });
   it('count only what was sent home', () => {
     const plan = tour(3);
     const first = flyTour(plan, []).next;
@@ -188,6 +202,26 @@ describe('the dives', () => {
     expect(came / said).toBeGreaterThan(0.85);
     expect(came / said).toBeLessThan(1.1);
   });
+  it('send what is aboard before the last dive, and offer three places that the ship knows', () => {
+    const enough = Array.from({ length: 50 }, (_, seed) => until(seed + 1)).find(
+      ({ now }) => now.next !== null,
+    );
+    if (!enough) throw new Error('Never enough.');
+    const { plan, moves, now } = enough;
+    const went = flyTour(plan, [...moves, 'last']);
+    expect(went.aboard).toBe(0);
+    expect(went.home).toBeGreaterThanOrEqual(now.home);
+    if (went.next?.ask !== 'thin') throw new Error(String(went.next?.ask));
+    expect(went.next.places).toHaveLength(3);
+    const ice = went.next.places.map(({ place }) => plan.ice[place]);
+    const seen = now.dives.map(({ place }) => plan.ice[place]);
+    expect(Math.min(...ice)).toBeLessThanOrEqual(Math.min(...seen));
+    // The eye for heat has measured it.
+    for (const { place, km, sure } of went.next.places) {
+      expect(km).toBe(plan.ice[place]);
+      expect(sure).toBe(true);
+    }
+  });
   it('never offer the same three places twice in a row, and grow riskier', () => {
     const plan = tour(8);
     for (let i = 1; i < plan.all.length; i++)
@@ -197,7 +231,6 @@ describe('the dives', () => {
 });
 
 describe('chapter 5 in the agency', () => {
-  const begun = () => must(load('chapter-5-start'), beginEuropa());
   it('begins after the old river and asks for the drawing first', () => {
     const now = begun();
     expect(chapterNow(now).number).toBe(5);

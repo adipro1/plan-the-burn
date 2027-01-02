@@ -6,6 +6,10 @@ const percent = (share: number) => `${String(Math.round(share * 100))} %`;
 /** Small amounts are not called nothing. */
 const points = (value: number) =>
   value > 0 && value < 0.95 ? 'less than 1' : String(Math.round(value));
+/** As everybody would say it, because "7 proof" is no English. */
+const proofs = (value: number) =>
+  `${points(value)} ${Math.round(value) === 1 && value >= 0.95 ? 'point' : 'points'} of proof`;
+const areGone = (value: number) => (Math.round(value) === 1 ? 'is' : 'are');
 type Words = readonly [name: string, about: string];
 type Said = 'brave' | 'safe';
 
@@ -125,7 +129,7 @@ export const diveText = {
       one.rounds ? 'one dive less' : '',
       one.melts
         ? old > 0
-          ? `but half of the older ones melt (${points(old / 2)} proof)`
+          ? `but half of the older ones melt (${proofs(old / 2)})`
           : 'and nothing older is there to melt'
         : '',
     ];
@@ -135,16 +139,16 @@ export const diveText = {
   ifBad: 'If not',
   always: 'For sure',
   memory: 'In the memory',
-  saved: (found: number) => `+${points(found)} proof`,
+  saved: (found: number) => `+${proofs(found)}`,
   savedAbout: 'Safe only when it is at home.',
   lost: 'All lost',
   /** The whole memory has failed, and perhaps the heat had taken something before. */
   lostAbout: (gone: number, after: boolean) =>
     after
-      ? `Then the whole memory failed too. Another ${points(gone)} proof is gone.`
-      : `The memory has failed. ${points(gone)} proof is gone.`,
+      ? `Then the whole memory failed too. Another ${proofs(gone)} ${areGone(gone)} gone.`
+      : `The memory has failed. ${proofs(gone)} ${areGone(gone)} gone.`,
   melted: (gone: number) =>
-    `Half of the older finds have melted: −${points(gone)} proof. The new ones are fine.`,
+    `Half of the older finds have melted: −${proofs(gone)}. The new ones are fine.`,
   /** Nothing older was there. */
   spared: 'Far too hot. But nothing older was there to melt.',
   sparedAfter: 'Far too hot. Lucky that the memory was empty.',
