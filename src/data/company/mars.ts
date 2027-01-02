@@ -115,5 +115,7 @@ export const LEAVE_TIME = 12;
 export const ROVER_PACE = 0.6;
 /** M that the universities add for each thing that was found on the drive. */
 export const PAY_PER_FIND = 1;
+/** Share of a full tank that an orbiter needs to brake well at Mars. */
+export const BRAKES = 0.5;
 /** Letters in the name that the player puts first. */
 export const LONGEST_NAME = 24;

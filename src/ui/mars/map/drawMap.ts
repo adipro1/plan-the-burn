@@ -11,7 +11,7 @@ export interface Frame {
   /** Pixels at the top and at the bottom that panels cover. */
   readonly top: number;
   readonly bottom: number;
-  /** Pixels to the right, away from the list of the craft. */
+  /** Pixels at the left that the list of the craft covers. */
   readonly aside: number;
 }
 interface Table {
@@ -22,11 +22,9 @@ interface Table {
 
 function tableIn({ wide, high, top, bottom, aside }: Frame): Table {
   const h = high - top - bottom;
-  return {
-    x: wide / 2 + aside,
-    y: top + h / 2,
-    unit: Math.max(60, Math.min((wide / 2 - aside) / REACH, h / 2 / (REACH * LEAN))),
-  };
+  const unit = Math.max(60, Math.min((wide - aside) / 2 / REACH, h / 2 / (REACH * LEAN)));
+  // In the middle, as long as no planet hides behind the list there.
+  return { x: Math.max(wide / 2, aside + unit * REACH), y: top + h / 2, unit };
 }
 const onto =
   ({ x, y, unit }: Table) =>
@@ -133,8 +131,16 @@ export function drawSky(
   const taken: Place[] = [];
   const dots: Place[] = [];
   if (best)
-    drawBest(ctx, best, put, day, words, big, sun, (at) =>
-      [earth, mars].some(([x, y]) => Math.hypot(x - at[0], y - at[1]) < 48 * big),
+    drawBest(
+      ctx,
+      best,
+      put,
+      day,
+      words,
+      big,
+      sun,
+      (at) => [earth, mars].some(([x, y]) => Math.hypot(x - at[0], y - at[1]) < 48 * big),
+      [frame.aside + 8, frame.wide - 8],
     );
   for (const one of craft) drawWay(ctx, one.way, put, day, one.calls);
   // Whatever is farther back is drawn first.
@@ -261,6 +267,8 @@ function drawBest(
   sun: Place,
   /** Whether a planet stands there now, whose name would lie under these words. */
   crowded: (at: Place) => boolean,
+  /** Pixels at the left and at the right between which the words have to stay. */
+  [left, right]: Place,
 ): void {
   const line = points(way, way.from, way.to, put);
   const [from, to] = [line[0] ?? sun, line.at(-1) ?? sun];
@@ -284,7 +292,9 @@ function drawBest(
     // Outside of the ring and away from the Sun, where the picture is empty.
     const [dx, dy] = [at[0] - sun[0], (at[1] - sun[1]) / LEAN];
     const far = r * big + 9 * big;
-    if (Math.abs(dy) > Math.abs(dx) * 1.3)
+    ctx.font = font(13.5 * big, 650);
+    const ends = at[0] + Math.sign(dx) * (far + ctx.measureText(text).width);
+    if (Math.abs(dy) > Math.abs(dx) * 1.3 || ends < left || ends > right)
       name(
         ctx,
         text,
@@ -383,6 +393,9 @@ function dot(ctx: CanvasRenderingContext2D, [x, y]: Place, r: number, colour: st
   ctx.fill();
 }
 
+const font = (size: number, weight: number) =>
+  `${String(weight)} ${size.toFixed(1)}px Archivo, system-ui, sans-serif`;
+
 function name(
   ctx: CanvasRenderingContext2D,
   text: string,
@@ -391,7 +404,7 @@ function name(
   size: number,
   weight: number,
 ): void {
-  ctx.font = `${String(weight)} ${size.toFixed(1)}px Archivo, system-ui, sans-serif`;
+  ctx.font = font(size, weight);
   ctx.lineJoin = 'round';
   ctx.lineWidth = 4;
   ctx.strokeStyle = 'rgba(18, 11, 11, 0.85)';

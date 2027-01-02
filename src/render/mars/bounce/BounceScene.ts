@@ -494,7 +494,7 @@ export class BounceScene extends SpaceFilm<BounceBeat> {
         stand(-around + 6 + 3 * R, 8.5 * R, 1.5);
         eye.x += 0.62 * Math.max(0, ball.x + around);
         const far = Math.hypot(eye.x - ball.x, eye.z - ball.z);
-        const top = Math.atan((ball.y + 1.8 * R - eye.y) / far);
+        const top = Math.atan((ball.y + 3.4 * R - eye.y) / far);
         const low = -0.16;
         const middle = (Math.max(top, 0.3) + low) / 2;
         look.set(ball.x, eye.y + Math.tan(middle) * far, ball.z);

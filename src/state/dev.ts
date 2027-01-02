@@ -12,13 +12,21 @@ export const SPOTS: Readonly<Partial<Record<ChapterInfo['key'], readonly Spot[]>
   orbit: ['field', 'busy', 'trouble'],
   rocket: ['chapter-2-start', 'capsule'],
   moon: ['chapter-3-start', 'before-the-moon-flight'],
-  mars: ['chapter-4-start', 'before-the-mars-landing', 'on-the-mars-drive'],
+  mars: [
+    'chapter-4-start',
+    'orbiter-at-mars',
+    'before-the-airbags',
+    'at-the-asteroid',
+    'before-the-mars-landing',
+    'on-the-mars-drive',
+  ],
 };
 
-const FILES = import.meta.glob<string>('../../tests/saves/*.json', {
-  query: '?raw',
-  import: 'default',
-});
+/** The file for itch.io has no test menu, so it needs no test games either. */
+const FILES: Record<string, () => Promise<string>> =
+  import.meta.env.VITE_ITCH === '1'
+    ? {}
+    : import.meta.glob<string>('../../tests/saves/*.json', { query: '?raw', import: 'default' });
 
 /** Puts a test game in the place that only this menu uses, and plays it. */
 export async function startAt(spot: Spot, name: string): Promise<boolean> {

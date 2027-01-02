@@ -46,7 +46,7 @@ export function Sewing({ waits, failed }: { waits: boolean; failed: boolean }) {
 }
 
 /** Only for whoever tests the game, and never in the file for itch.io. */
-const DEV = import.meta.env['VITE_ITCH'] !== '1';
+const DEV = import.meta.env.VITE_ITCH !== '1';
 const DevMenu = DEV
   ? lazy(() => import('./DevMenu.tsx').then((all) => ({ default: all.DevMenu })))
   : null;
