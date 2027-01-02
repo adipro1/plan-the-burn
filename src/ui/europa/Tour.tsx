@@ -1,7 +1,6 @@
 import { type ReactNode, useRef, useState } from 'react';
 import { ROUND_DAYS } from '../../data/company/europa.ts';
-import { type Place, PLACES, type TourState } from '../../game/company/europa/tour.ts';
-import { roundsOf } from '../../game/company/europa/voyage.ts';
+import { clearAt, type Place, PLACES, type TourState } from '../../game/company/europa/tour.ts';
 import type { ShipDesign } from '../../game/company/europa/ship.ts';
 import { radioMinutes } from '../../sim/europa/way.ts';
 import { europaRoomText } from '../../text/europa-room.ts';
@@ -14,7 +13,7 @@ import { Globe, type Spot } from './map/Globe.tsx';
 import { Orbit, Sky } from './map/Sky.tsx';
 import { Toni } from './pieces.tsx';
 import { Home, Memory, sendHome } from './Proof.tsx';
-import { type EuropaView, wayDay } from './view.ts';
+import { dotsOf, type EuropaView, wayDay } from './view.ts';
 import { Week } from './Week.tsx';
 
 const text = europaRoomText.tour;
@@ -80,9 +79,10 @@ export function Tour({
   };
   const move = (key: string) => {
     // The finds set off from where they lie now, so this comes before the numbers change.
-    if (key === 'send') sendHome(room.current, tour.aboard);
+    const sends = key === 'send' || (key === 'last' && tour.aboard >= 1);
+    if (sends) sendHome(room.current, tour.aboard);
     setHint(null);
-    if (onMove(key)) play(key === 'send' ? 'coin' : 'confirm');
+    if (onMove(key)) play(sends ? 'coin' : 'confirm');
   };
   const risk =
     !away && (next?.ask === 'where' || next?.ask === 'week') ? (hint?.risk ?? next.risk) : null;
@@ -103,7 +103,7 @@ export function Tour({
           <p className="eu-left-dives">
             <span>{text.left}</span>
             <span aria-label={String(Math.floor(tour.rounds + 1e-6))}>
-              {Array.from({ length: Math.ceil(roundsOf(design)) }, (_, i) => (
+              {Array.from({ length: dotsOf(design, view.way?.rounds ?? tour.rounds) }, (_, i) => (
                 <i key={i} data-on={i < Math.floor(tour.rounds + 1e-6) || undefined} />
               ))}
             </span>
@@ -150,7 +150,7 @@ export function Tour({
             <Toni mood={next.risk > 0.25 ? 'worried' : 'calm'}>
               {next.enough ? (
                 <span>
-                  <b>{text.more}</b> {text.moreAbout}
+                  <b>{text.more}</b> {text.moreAbout(clearAt(tour.health))}
                 </span>
               ) : next.low ? (
                 text.low
@@ -159,7 +159,16 @@ export function Tour({
               )}
             </Toni>
             <div>
-              {next.enough && <SideButton onClick={() => move('last')}>{text.last}</SideButton>}
+              {next.enough && (
+                <span
+                  onMouseEnter={() => setHint({ sends: tour.aboard >= 1 })}
+                  onMouseLeave={() => setHint(null)}
+                >
+                  <SideButton onClick={() => move('last')}>
+                    {tour.aboard >= 1 ? text.lastSends(tour.aboard) : text.last}
+                  </SideButton>
+                </span>
+              )}
               <MainButton large onClick={() => move(at)}>
                 {text.dive}
               </MainButton>
@@ -180,7 +189,9 @@ export function Tour({
       {!covered && !away && next?.ask === 'thin' && (
         <Thin question={next} tour={tour} at={at} onPick={pick} onGo={() => at && move(at)} />
       )}
-      {!covered && next?.ask === 'power' && <Power risk={next.risk} onPick={move} />}
+      {!covered && next?.ask === 'power' && (
+        <Power risk={next.risk} clear={clearAt(tour.health)} onPick={move} />
+      )}
       {!covered && next?.ask === 'words' && <Words onPick={move} />}
       {!covered && next?.ask === 'button' && <Hands age={view.age} onPick={move} />}
       {children}

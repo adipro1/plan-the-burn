@@ -184,9 +184,9 @@ export function linesOf(kind: Terrain): BufferGeometry {
         high: some(40, 110),
         dirt: 0.8,
       });
-    for (let i = 0; i < 13; i++) {
+    for (let i = 0; i < 15; i++) {
       const turn = some(-0.6, 0.6) + (dice() < 0.3 ? 1.5 : 0);
-      add(wander(dice, where(), turn, some(150, 250), 0.07), {
+      add(wander(dice, where(), turn, some(210, 330), 0.17), {
         style: 4,
         wide: some(10, 30),
         high: some(45, 95),

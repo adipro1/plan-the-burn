@@ -123,7 +123,9 @@ const FRAGMENT = /* glsl */ `
     float lit = max(0.0, (rise - dot(lean, sunFlat)) / sqrt(1.0 + dot(lean, lean))) * shadow;
     // Ice throws light back more evenly than chalk, so the ball is not dark towards its edge.
     lit = mix(lit, lit / (lit + facing + 0.05) * 1.25, 0.3);
-    return color * tone * (lit * power + fill * open * (0.35 + 0.65 * smoothstep(-0.25, 0.3, rise)));
+    // The sunny sides throw a little light into the long shadows beside them.
+    float back = (0.022 + 0.13 * clamp(rise, 0.0, 0.4)) * smoothstep(0.0, 0.08, rise) * (1.0 - shadow) * open * near;
+    return color * tone * ((lit + back) * power + fill * open * (0.35 + 0.65 * smoothstep(-0.25, 0.3, rise)));
   }
   void main() {
     vec3 ray = normalize(way);

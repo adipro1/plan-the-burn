@@ -1,6 +1,5 @@
 import { type ReactNode, useEffect, useRef } from 'react';
 import { CALLS } from '../../data/company/europa.ts';
-import { roundsOf } from '../../game/company/europa/voyage.ts';
 import { radioMinutes, WAY } from '../../sim/europa/way.ts';
 import { europaRoomText } from '../../text/europa-room.ts';
 import { play } from '../agency/effects.ts';
@@ -9,7 +8,7 @@ import { Bar } from '../mars/pieces.tsx';
 import { Ship } from './draw/Ship.tsx';
 import { WayMap } from './map/WayMap.tsx';
 import { Toni } from './pieces.tsx';
-import { type EuropaView, wayDay } from './view.ts';
+import { dotsOf, type EuropaView, wayDay } from './view.ts';
 import { Pips } from './Wall.tsx';
 import { Window } from './Window.tsx';
 
@@ -86,7 +85,7 @@ export function Way({
           <Pips
             name={text.fuel}
             count={Math.floor(way.rounds + 1e-6)}
-            of={Math.floor(roundsOf(design))}
+            of={dotsOf(design, way.rounds)}
             tone="fuel"
           />
           {left && <p>{text.minutes(minutes)}</p>}

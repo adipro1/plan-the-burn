@@ -13,12 +13,12 @@ export const europaLandText = {
   },
   rocket: {
     'ship-tank': {
-      text: 'First the tank',
-      about: 'Half of your ship is fuel. It goes up first and waits at your station.',
+      text: 'Now the tank',
+      about: 'Half of your ship is fuel. It waits at your station for the other half.',
     },
     'ship-tools': {
       text: 'Now the ship itself',
-      about: 'Eyes, ears and armour. Up there it finds its other half.',
+      about: 'Eyes, ears and armour. Up there it meets the tank.',
     },
   },
   /** What there is to do in the room of the ship. */
@@ -68,7 +68,7 @@ export const europaLandText = {
   >,
   /** On the drawing board of the rocket, when it is good enough. */
   says: 'It gets to your station. From there it is only three billion km more.',
-  /** On the page after the launch of a half. */
+  /** On the page after the launch of a half: its name, and what it does while it is alone up there. */
   up: {
     'europa-tank': [
       'The tank is up there',
@@ -76,9 +76,11 @@ export const europaLandText = {
     ],
     'europa-ship': [
       'The ship is up there',
-      'In three days the two halves meet. Then something huge hangs above your land.',
+      'It waits at your station, wide awake. Now it needs its tank, or it stays there.',
     ],
   } as Readonly<Record<string, readonly [string, string]>>,
+  /** After the second one, whichever that is. */
+  upBoth: 'In three days the two halves meet. Then something huge hangs above your land.',
   /** On Toni's card when the chapter is over. */
   done: 'From here on there is no plan. Only ideas, and a land full of people who have some.',
   notices: {

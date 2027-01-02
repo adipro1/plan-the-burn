@@ -176,6 +176,10 @@ export function besideStep(company: Company, step: Step): Step | null {
   return openOffers(company).length > 0 && openJobs(company).length === 0 ? { kind: 'sign' } : null;
 }
 
+/** In chapter 5 the ship comes first. Whatever is left to do for Mars waits behind it. */
+const marsFirst = (company: Company): MarsStep | null =>
+  chapterOf(company) > 4 ? null : marsStep(company, KEEP);
+
 /** What the player can do for the chapter of own rockets now, whatever else there is to do. */
 export function rocketStep(company: Company): Step | null {
   const savings = savingsForPad(company);
@@ -183,10 +187,11 @@ export function rocketStep(company: Company): Step | null {
   return (
     finishedRocket(company) ??
     europaStep(company) ??
-    marsStep(company, KEEP) ??
+    marsFirst(company) ??
     worksStep(company) ??
     moonStep(company, KEEP) ??
     flightStep(company) ??
+    marsStep(company, KEEP) ??
     (chapterOf(company) > 1 && company.money >= POOR ? labStep(company) : null)
   );
 }
@@ -410,10 +415,11 @@ function duty(company: Company): Step {
   const own = unfinished
     ? null
     : (europaStep(company) ??
-      marsStep(company, KEEP) ??
+      marsFirst(company) ??
       (poor ? null : worksStep(company)) ??
       moonStep(company, KEEP) ??
       flightStep(company) ??
+      marsStep(company, KEEP) ??
       (poor || chapterOf(company) < 2 ? null : labStep(company)));
   if (own && !(satellite && isUrgent(company, satellite))) return own;
   if (satellite?.kind === 'finish') return satellite;

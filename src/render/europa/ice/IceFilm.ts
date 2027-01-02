@@ -1,4 +1,4 @@
-import { Color, Quaternion, Vector3, type WebGLRenderer } from 'three';
+import { Color, Euler, Quaternion, Vector3, type WebGLRenderer } from 'three';
 import type { Screen } from '../../land/Screen.ts';
 import { lessMotion } from '../../motion.ts';
 import { planetMirror } from '../way/Deep.ts';
@@ -21,17 +21,32 @@ export interface View {
   readonly x: number;
   readonly y: number;
 }
-export const blend = (a: View, b: View, s: number): View => {
-  const on = (key: keyof View) => a[key] + (b[key] - a[key]) * s;
-  return {
-    yaw: on('yaw'),
-    horizon: on('horizon'),
-    fov: on('fov'),
-    far: on('far'),
-    x: on('x'),
-    y: on('y'),
-  };
-};
+type Open<T> = { -readonly [Key in keyof T]: T[Key] };
+/** What a picture shows. Kept and filled again, so that no picture leaves anything to clean up. */
+export interface Sight {
+  /** km from the middle of the moon. */
+  x: number;
+  y: number;
+  /** Turns the ship around its wings. */
+  lean: number;
+  /** Its wings and its dish look at the Sun, and at the Earth, which is always near it. */
+  home: boolean;
+  readonly view: Open<View>;
+  /** How much the ice below lights the ship, 0 to 1. */
+  below: number;
+  power: number;
+  shake: number;
+  ship: boolean;
+}
+/** Writes what lies between two views into `to`. */
+export function blend(to: Open<View>, a: View, b: View, s: number): void {
+  to.yaw = a.yaw + (b.yaw - a.yaw) * s;
+  to.horizon = a.horizon + (b.horizon - a.horizon) * s;
+  to.fov = a.fov + (b.fov - a.fov) * s;
+  to.far = a.far + (b.far - a.far) * s;
+  to.x = a.x + (b.x - a.x) * s;
+  to.y = a.y + (b.y - a.y) * s;
+}
 
 const AXIS = new Vector3(0, 0, 1);
 const EXPOSURE = 0.66;
@@ -41,6 +56,17 @@ const SUNLIGHT = 7.5;
 /** The ship over a moon of ice: what the dives and the end share. */
 export abstract class IceFilm<Key extends string> extends WayFilm<Key> {
   protected readonly ice: Ice;
+  protected readonly sight: Sight = {
+    x: 0,
+    y: 1,
+    lean: 0,
+    home: false,
+    view: { yaw: 0, horizon: 0, fov: 40, far: 50, x: 0, y: 0 },
+    below: 0,
+    power: 1,
+    shake: 0,
+    ship: true,
+  };
   readonly #look: IceLook;
   readonly #light = new Vector3();
   readonly #eye = new Vector3();
@@ -57,26 +83,10 @@ export abstract class IceFilm<Key extends string> extends WayFilm<Key> {
     );
   }
 
-  /**
-   * One picture: the ice as it is seen from `x` and `y` (km from its middle), and the ship in front.
-   * `lean` turns the ship around its wings.
-   */
-  protected show(
-    gl: WebGLRenderer,
-    screen: Screen,
-    now: {
-      readonly x: number;
-      readonly y: number;
-      readonly lean: number;
-      readonly view: View;
-      /** How much the ice below lights the ship, 0 to 1. */
-      readonly below: number;
-      readonly power: number;
-      readonly shake: number;
-      readonly ship: boolean;
-    },
-  ): void {
+  /** One picture of `sight`: the ice, and the ship in front. */
+  protected show(gl: WebGLRenderer, screen: Screen): void {
     const { camera, ship, reel } = this;
+    const now = this.sight;
     const { view, lean } = now;
     const far = Math.hypot(now.x, now.y);
     const tall = Math.tan((view.fov * Math.PI) / 360);
@@ -97,7 +107,9 @@ export abstract class IceFilm<Key extends string> extends WayFilm<Key> {
     const eye = this.#eye.copy(look).multiplyScalar(-view.far);
     eye.addScaledVector(up, -view.y * tall * view.far);
     eye.addScaledVector(RIGHT.crossVectors(look, up), -view.x * tall * camera.aspect * view.far);
-    for (const one of [eye, look, up]) one.applyAxisAngle(AXIS, down);
+    eye.applyAxisAngle(AXIS, down);
+    look.applyAxisAngle(AXIS, down);
+    up.applyAxisAngle(AXIS, down);
     aim(camera, eye, look.add(eye), up, view.fov);
     if (now.shake > 0 && !lessMotion.matches) {
       const { clock } = reel;
@@ -108,7 +120,8 @@ export abstract class IceFilm<Key extends string> extends WayFilm<Key> {
     }
     const { root } = ship;
     root.visible = now.ship;
-    root.quaternion.copy(this.#turn.setFromAxisAngle(AXIS, lean));
+    root.quaternion.copy(this.#turn.setFromAxisAngle(AXIS, now.home ? down : lean));
+    if (now.home) root.quaternion.multiply(HOME);
     ship.update(reel.clock);
     this.#light.copy(this.#look.sun);
     this.shine(this.#light, WHITE_SUN, SUNLIGHT, ORIGIN, ship.size + 2);
@@ -128,3 +141,5 @@ export abstract class IceFilm<Key extends string> extends WayFilm<Key> {
 }
 const ORIGIN = new Vector3();
 const RIGHT = new Vector3();
+/** From flying ahead to looking at the Sun, which stands on the right. */
+const HOME = new Quaternion().setFromEuler(new Euler(1.05, Math.PI / 2, 0));

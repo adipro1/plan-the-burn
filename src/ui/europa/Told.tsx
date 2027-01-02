@@ -1,6 +1,7 @@
-import { PAYS } from '../../data/company/europa.ts';
+import { LEAST_ROUNDS, PAYS } from '../../data/company/europa.ts';
 import type { WayAsk } from '../../game/company/europa/voyage.ts';
 import { firstName } from '../../text/astronauts.ts';
+import { wingWords } from '../../text/europa-way.ts';
 import { europaRoomText } from '../../text/europa-room.ts';
 import { Face } from '../agency/Face.tsx';
 import { million } from '../format.ts';
@@ -24,7 +25,7 @@ export function Told({
 }) {
   const { rover, way, europa } = view;
   const answer = way?.answers[told];
-  const walker = view.walker ? firstName(view.walker) : europaRoomText.who;
+  const walker = view.walker ? firstName(view.walker) : wingWords.somebody;
   const [title, about, pays] = ((): readonly [string, string, number?] => {
     const end = answer?.well ? 'well' : 'bad';
     switch (told) {
@@ -33,8 +34,8 @@ export function Told({
       case 'mars':
         if (answer?.key === 'near') return [text.near[0], text.near[1](rover.name), PAYS.rover];
         return rover.sees
-          ? [text.seen[0], text.seen[1](rover.name)]
-          : [text.line[0], text.line[1](rover.name), PAYS.rover];
+          ? [text.seen[0], text.seen[1](rover.name), PAYS.star]
+          : [text.line[0], text.line[1](rover.name)];
       case 'earth':
         return [...(answer?.key === 'steer' ? text.steer : text.trust[end]), PAYS.town];
       case 'cold':
@@ -48,6 +49,8 @@ export function Told({
   const brake = told === 'stutter' ? way?.answers.brake : undefined;
   const dives = (answer?.dives ?? 0) + (brake?.dives ?? 0);
   const hurt = (answer?.health ?? 0) + (brake?.health ?? 0);
+  // Otherwise it would look as if the answer had been free.
+  const byHand = dives > 0.25 && !!way && way.rounds < LEAST_ROUNDS + 0.001;
   return (
     <Sheet label={title} className="mars-answered" cover={cover}>
       <span className="mars-face">
@@ -66,6 +69,7 @@ export function Told({
           {hurt > 0.005 && <span data-low>{text.hurt(hurt)}</span>}
           {pays !== undefined && <span data-good>{text.pays(million(pays))}</span>}
         </p>
+        {byHand && <p className="mars-sign mt-1">{text.byHand(LEAST_ROUNDS)}</p>}
       </div>
       <MainButton onClick={onClose}>{europaRoomText.fine}</MainButton>
     </Sheet>

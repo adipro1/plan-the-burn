@@ -178,6 +178,6 @@
 .eu-radar-picture {
   overflow: hidden;
 }
-.eu-radar-picture:not([data-sharp]) svg {
-  filter: blur(2.5px);
+.eu-radar-picture svg {
+  filter: blur(var(--blur, 0));
 }

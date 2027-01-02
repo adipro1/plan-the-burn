@@ -27,7 +27,7 @@ export const EUROPA_JOBS: Readonly<Record<string, EuropaJob>> = {
     advance: 0.65,
     second: 0.5,
     gear: { price: 16, days: 110 },
-    needs: ['radiation-vault'],
+    needs: [],
   },
   // What it costs follows from the drawing. This is the plainest one.
   'europa-ship': {
@@ -36,7 +36,7 @@ export const EUROPA_JOBS: Readonly<Record<string, EuropaJob>> = {
     pay: 92,
     advance: 0.65,
     second: 0.5,
-    gear: { price: 30, days: 170 },
+    gear: { price: 30, days: 100 },
     needs: ['radiation-vault', 'ice-radar'],
   },
 };
@@ -46,9 +46,9 @@ export const AFTER_MARS = 7;
 /** The best day to leave: never sooner than so many days after the chapter began. */
 export const SOONEST = 330;
 /** Days after the best day on which a ship that is late can still leave. Each costs fuel. */
-export const LATEST = 24;
+export const LATEST = 60;
 /** Dives that one day of waiting costs. */
-export const LATE_COSTS = 0.06;
+export const LATE_COSTS = 0.035;
 /** From one good day to the next, the rhythm of Mars. */
 export const EVERY = 780;
 
@@ -68,12 +68,20 @@ export const TIRED = 0.1;
 
 /** M for every point of proof that comes home. */
 export const PAY_PER_PROOF = 0.35;
-/** M: a photo of the old rover from above, the town in its own light, and the last picture. */
-export const PAYS = { rover: 4, town: 2, last: { trace: 20, strong: 35, certain: 60 } } as const;
+/** M: a photo of the old rover from above, the one that it takes of the ship, the town in its own light, and the last picture. */
+export const PAYS = {
+  rover: 4,
+  star: 2,
+  town: 2,
+  last: { trace: 20, strong: 35, certain: 60 },
+} as const;
 /** M for the day on which it stays at Jupiter. */
 export const PAID_AT_JUPITER = 30;
-/** M a month for the people who listen to the ship, from its start to its end. */
-export const LISTENERS = 1.4;
+/**
+ * M a month for the people who listen to the ship, from its start to its end. Whoever only sits beside
+ * it all the way to Jupiter must not find an empty bank there.
+ */
+export const LISTENERS = 2.3;
 
 /** Days after the start of the way on which something happens. The planets say when. */
 export const CALLS = { mars: 118, lights: 735, earth: 770, cold: 1210, help: 1480, jupiter: 1715 };

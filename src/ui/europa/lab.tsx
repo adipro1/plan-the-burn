@@ -37,6 +37,7 @@ import { europaView } from './view.ts';
  * `stutter`, `there`, `where`, `week`, `away`, `trouble`, `thin`, `power`, `words`, `button`, `over`,
  * `lights` and `help`. `say` are the answers on the way, `dives` how many dives there have been, `do`
  * the weeks between them, `tools` and `armour` the drawing, `seed` the dice, `days` more days that pass,
+ * `late` are days after the good one on which it is still there, `nobody` leaves no astronaut for the wing,
  * `told` shows what came of the last answer, `knows` what the lab knows.
  */
 const wish = new URLSearchParams(location.search);
@@ -73,7 +74,9 @@ function made(): Company {
   one.hangar = structuredClone(hangarOf(one));
   one.hangar.jobs = { 'moon-crew': 1 };
   one.astronauts = {
-    crew: ['ines', 'callum', 'priya'].map((who) => newAstronaut(who, [])),
+    crew: (wish.has('nobody') ? [] : ['ines', 'callum', 'priya']).map((who) =>
+      newAstronaut(who, []),
+    ),
     open: null,
   } as never;
   for (const technology of list('knows', 'radiation-vault,ice-radar'))
@@ -226,6 +229,8 @@ const STATES: Readonly<Record<string, () => void>> = {
 if (see in STATES) STATES[see]?.();
 else {
   draw();
+  // The other half comes too late for the good day.
+  if (wish.has('late')) pass(Math.max(0, startDay(company) - company.day + number('late', 9) - 5));
   up();
   if (['go', ...WAY].includes(see)) until(see);
   else round(see);

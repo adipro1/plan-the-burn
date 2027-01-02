@@ -3,6 +3,9 @@ import type { LastHand, LastWords, PlaceKind, Trouble } from '../game/company/eu
 /** What is written over the films at the ice: the dives, the last one, and the end of the ship. */
 
 const percent = (share: number) => `${String(Math.round(share * 100))} %`;
+/** Small amounts are not called nothing. */
+const points = (value: number) =>
+  value > 0 && value < 0.95 ? 'less than 1' : String(Math.round(value));
 type Words = readonly [name: string, about: string];
 type Said = 'brave' | 'safe';
 
@@ -102,7 +105,10 @@ export const diveText = {
   leaves: 'And away again, out of the radiation.',
   troubles,
   /** What an answer does, told before it is given. `finds` is a share, `health` what it costs. */
-  effect: (one: { finds?: number; health?: number; rounds?: number; melts?: true }): string => {
+  effect: (
+    one: { finds?: number; health?: number; rounds?: number; melts?: true },
+    old: number,
+  ): string => {
     const all = [
       one.finds === undefined
         ? 'All finds of this dive'
@@ -111,7 +117,11 @@ export const diveText = {
           : `Only ${percent(one.finds)} of the finds`,
       one.health ? `−${percent(one.health)} health` : '',
       one.rounds ? 'one dive less' : '',
-      one.melts ? 'but half of the memory is lost' : '',
+      one.melts
+        ? old > 0
+          ? `but half of the older ones melt (${points(old / 2)} proof)`
+          : 'and nothing older is there to melt'
+        : '',
     ];
     return all.filter(Boolean).join(', ');
   },
@@ -119,13 +129,19 @@ export const diveText = {
   ifBad: 'If not',
   always: 'For sure',
   memory: 'In the memory',
-  saved: (points: number) => `+${String(Math.round(points))} proof`,
+  saved: (found: number) => `+${points(found)} proof`,
   savedAbout: 'Safe only when it is at home.',
-  lost: 'Lost',
-  lostAbout: (points: number) =>
-    `The memory has failed. ${String(Math.round(points))} proof is gone.`,
-  melted: (points: number) =>
-    `The heat got into the memory. ${String(Math.round(points))} proof is gone.`,
+  lost: 'All lost',
+  /** The whole memory has failed, and perhaps the heat had taken something before. */
+  lostAbout: (gone: number, after: boolean) =>
+    after
+      ? `Then the whole memory failed too. Another ${points(gone)} proof is gone.`
+      : `The memory has failed. ${points(gone)} proof is gone.`,
+  melted: (gone: number) =>
+    `Half of the older finds have melted: −${points(gone)} proof. The new ones are fine.`,
+  /** Nothing older was there. */
+  spared: 'Far too hot. But nothing older was there to melt.',
+  sparedAfter: 'Far too hot. Lucky that the memory was empty.',
 } as const;
 
 export const lastText = {
@@ -133,6 +149,8 @@ export const lastText = {
   lowest: 'Ten kilometres over the ice. Radar on.',
   /** The picture, from the top to the bottom. */
   surface: 'That is the surface.',
+  /** The electronics are old by now, and the picture shows it. */
+  tired: 'The surface. Its eyes are tired by now.',
   ice: 'Ice. Nothing but ice.',
   broke: 'The power is gone.',
   again: 'It is back. Only blurred.',

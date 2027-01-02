@@ -158,7 +158,10 @@ const LINES = /* glsl */ `
       float fine = abs(fract(sway / 0.62) * 2.0 - 1.0);
       rows *= 0.55 + 0.6 * noise(vec2(u / 5.0, floor(sway / 1.7)), vec2(1e5));
       h = k.y * (rows * 0.75 + 0.25 * fine + 0.3 * crest) - 60.0;
-      a = 1.0 - smoothstep(0.95, 1.0, c);
+      // No border is straight: the old ground reaches into the lanes, and their ends run out.
+      vec2 rim = vec2(u, side * 9.0 + l.w * 7.3);
+      float ragged = 0.3 * noise(rim * vec2(0.13, 1.0), vec2(1e5)) + 0.13 * noise(rim * vec2(0.6, 1.0) + 31.0, vec2(1e5)) + 0.07 * noise(p * 2.3, vec2(1e5));
+      a = (1.0 - smoothstep(0.8, 0.96, c + ragged * 0.75)) * smoothstep(4.0, 34.0, k.y + 16.0 * n(p.x * 0.7 + p.y));
       da = a;
       b += 0.3 * rows - 0.2;
       d += 0.35 * (1.0 - rows);

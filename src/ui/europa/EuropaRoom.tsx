@@ -77,11 +77,13 @@ export function EuropaRoom(props: RoomProps) {
   const [panel, setPanel] = useState<Panel>(at === 'letter' ? null : at);
   const [film, setFilm] = useState<Film | null>(null);
   const [met, setMet] = useState(false);
+  /** The film of the last dive has been shown since the game was loaded. */
+  const [dived, setDived] = useState(false);
   const [bottom, setBottom] = useState(0);
   /** A letter that waits for later, or whose answer is still being read. */
   const [later, setLater] = useState<LetterKey | null>(null);
   const [reads, setReads] = useState<LetterKey | null>(null);
-  const shown = useFilm(view, film, met);
+  const shown = useFilm(view, film, met, dived);
 
   const draws = !design || (panel === 'draw' && view.draws);
   // At Jupiter nobody puts a letter before the ship. Its envelope lies there.
@@ -123,6 +125,7 @@ export function EuropaRoom(props: RoomProps) {
             onEnd={(after) =>
               onHome(() => {
                 if (shown.key === 'meet') setMet(true);
+                if (shown.key === 'last') setDived(true);
                 after?.();
                 setFilm(null);
               })
@@ -292,11 +295,12 @@ export function EuropaRoom(props: RoomProps) {
  * The film that has to be shown now: the one that was begun, or one that somebody has left in the
  * middle, because its question still waits in the saved game.
  */
-function useFilm(view: EuropaView, film: Film | null, met: boolean): Film | null {
+function useFilm(view: EuropaView, film: Film | null, met: boolean, dived: boolean): Film | null {
   const { europa } = view;
   if (film) return film;
   if (europa.call === 'wing' && !met) return { key: 'meet' };
   if (europa.call === 'stutter') return { key: 'brake' };
+  if (view.tour?.next?.ask === 'words' && !dived) return { key: 'last' };
   const shot = openDive(europa);
   return shot && { key: 'dive', shot };
 }

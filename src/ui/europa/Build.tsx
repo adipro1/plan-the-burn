@@ -1,4 +1,4 @@
-import type { Half } from '../../data/company/europa.ts';
+import { type Half, LATE_COSTS } from '../../data/company/europa.ts';
 import type { ShipDesign } from '../../game/company/europa/ship.ts';
 import { technologyText } from '../../text/agency.ts';
 import { europaRoomText } from '../../text/europa-room.ts';
@@ -66,7 +66,11 @@ export function Build({
           <p className="eu-good-day">
             <span>{text.day}</span>
             <b>{date(start)}</b>
-            <span>{day > start ? text.late : europaRoomText.inDays(start - day)}</span>
+            <span>
+              {day > start
+                ? text.late(day - start, (day - start) * LATE_COSTS)
+                : europaRoomText.inDays(start - day)}
+            </span>
           </p>
         </div>
       </Board>

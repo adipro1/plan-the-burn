@@ -5,7 +5,7 @@ import { line, mix, smooth } from '../../mars/voyage/Reel.ts';
 import type { WayKit } from '../way/WayFilm.ts';
 import { IceFilm, type View, blend } from './IceFilm.ts';
 import { RadarPicture } from './RadarPicture.ts';
-import { EUROPA, HEIGHTS, flyby, jupiterOver, passAt, through } from './flyby.ts';
+import { EUROPA, HEIGHTS, flyby, jupiterOver, passAt, through, type Knot } from './flyby.ts';
 
 export type LastBeat =
   | 'falls'
@@ -32,7 +32,7 @@ export interface LastNow {
 }
 
 const SUN = new Vector3(-0.3, 0.2, 0.93).normalize();
-const [FALLS, LOWEST] = [6, 7.5];
+const [FALLS, LOWEST] = [5.5, 6.5];
 /** Pictures that the radar draws in a second, as a share of the height of the screen. */
 const SCROLL = 0.27;
 /** What a failure leaves over, as the rules of the last dive have it. */
@@ -59,7 +59,23 @@ export class LastScene extends IceFilm<LastBeat> {
   readonly #last: LastDive;
   readonly #pass = flyby(HEIGHTS.last);
   readonly #picture: RadarPicture;
-  #before = { clock: 0, t: 0 };
+  readonly #before = { clock: 0, t: 0 };
+  readonly #knots: readonly Knot[] = [
+    { at: FALLS, t: -70, fast: 23 },
+    { at: FALLS + LOWEST, t: -3, fast: 5.5 },
+  ];
+  /** The second at which each view begins. */
+  readonly #starts = new Map<LastBeat, number>();
+  readonly #drawn = {
+    aspect: 1,
+    scroll: 0,
+    start: 0,
+    front: 0,
+    sharp: 1,
+    cover: 0,
+    spot: 0,
+    spotAt: 0,
+  };
 
   constructor(kit: WayKit, last: LastDive) {
     const up = Math.max(-0.2, Math.min(0.2, jupiterOver(last.place) * 0.4));
@@ -79,41 +95,41 @@ export class LastScene extends IceFilm<LastBeat> {
       line<LastBeat>(
         ['falls', FALLS],
         ['lowest', LOWEST],
-        ['turns', 3],
-        ['surface', 4.5],
+        ['turns', 2.6],
+        ['surface', 3.5],
         ...(last.broke
           ? ([
-              ['ice', 5],
-              ['dark', 3.2],
-              ['again', 5],
+              ['ice', 4],
+              ['dark', 2.8],
+              ['again', 4.2],
             ] as const)
-          : ([['ice', 9]] as const)),
-        ['bottom', 5],
-        ['water', 5.5],
-        ['spot', 3.6],
-        ['on', 6.5],
-        ['end', 5],
+          : ([['ice', 7]] as const)),
+        ['bottom', 4.6],
+        ['water', 5],
+        ['spot', 3.4],
+        ['on', 5.6],
+        ['end', 4.6],
       ),
     );
+    for (const { key, start } of this.reel.shots) this.#starts.set(key, start);
   }
 
   #second(beat: LastBeat): number {
-    return this.reel.find(beat)?.start ?? Infinity;
+    return this.#starts.get(beat) ?? Infinity;
   }
   /** How deep it sees at this second. It gets slower the deeper it is, as echoes get weaker. */
   #front(seconds: number): number {
     const ice = this.#second('ice');
-    const [bottom, water, spot] = [
-      this.#second('bottom'),
-      this.#second('water'),
-      this.#second('spot'),
-    ];
+    const bottom = this.#second('bottom');
+    const water = this.#second('water');
+    const spot = this.#second('spot');
     if (seconds < ice) return 0.13 * smooth(this.#second('surface'), ice, seconds);
     if (seconds < bottom) {
       let s = (seconds - ice) / (bottom - ice);
       if (this.#last.broke) {
         // While it is dark, nothing goes on.
-        const [dark, again] = [this.#second('dark'), this.#second('again')];
+        const dark = this.#second('dark');
+        const again = this.#second('again');
         const whole = bottom - again + dark - ice;
         s = (Math.min(seconds, dark) - ice + Math.max(0, seconds - again)) / whole;
       }
@@ -131,13 +147,7 @@ export class LastScene extends IceFilm<LastBeat> {
     const t =
       seconds < FALLS
         ? -520 * Math.exp((Math.log(70 / 520) * seconds) / FALLS)
-        : through(
-            [
-              { at: FALLS, t: -70, fast: 23 },
-              { at: FALLS + LOWEST, t: -3, fast: 5.5 },
-            ],
-            seconds,
-          );
+        : through(this.#knots, seconds);
     const state = passAt(this.#pass, t);
     const high = Math.hypot(state.x, state.y) - EUROPA.radius;
     const turns = this.#second('turns');
@@ -150,7 +160,6 @@ export class LastScene extends IceFilm<LastBeat> {
     now.dark = beat === 'dark';
     screen.begin(gl, true);
     const over = -Math.atan2(state.x, state.y);
-    const common = { x: state.x, y: state.y, below: 1, ship: true } as const;
     if (covered < 1) {
       const passed = reel.clock - this.#before.clock;
       const fast = passed > 0 && passed < 0.2 ? Math.abs(t - this.#before.t) / passed : 0;
@@ -158,40 +167,38 @@ export class LastScene extends IceFilm<LastBeat> {
       this.#before.t = t;
       ice.set('runs', (fast * 4.5) / 110);
       ice.set('near', 1);
-      this.show(gl, screen, {
-        ...common,
-        lean: over,
-        view:
-          beat === 'falls'
-            ? blend(VIEWS.falls, VIEWS.near, smooth(0, 1, share))
-            : blend(VIEWS.over, VIEWS.overEnd, smooth(FALLS, turns + 2.4, seconds)),
-        power: 2.05,
-        shake: now.close,
-      });
+      const { sight } = this;
+      sight.x = state.x;
+      sight.y = state.y;
+      sight.lean = over;
+      sight.below = 1;
+      sight.power = 2.05;
+      sight.shake = now.close;
+      if (beat === 'falls') blend(sight.view, VIEWS.falls, VIEWS.near, smooth(0, 1, share));
+      else blend(sight.view, VIEWS.over, VIEWS.overEnd, smooth(FALLS, turns + 2.4, seconds));
+      this.show(gl, screen);
     }
     if (covered > 0) {
       const spot = this.#second('spot');
       const scroll = (seconds - turns) * SCROLL;
       const { aspect } = this.camera;
       const since = seconds - spot;
-      this.#picture.draw(gl, {
-        aspect,
-        scroll,
-        // The first echo comes in on the right.
-        start: aspect + 0.9 * SCROLL,
-        front: now.front,
-        sharp:
-          this.#last.broke && seconds < this.#second('again')
-            ? Math.min(1, this.#last.sharp / BROKEN)
-            : this.#last.sharp,
-        cover: covered,
-        // For a second it is there. Then the picture moves on.
-        spot:
-          smooth(0.7, 1.15, since) *
-          (1 - 0.9 * smooth(2.3, 3.5, since)) *
-          (1 - smooth(5, 8, since)),
-        spotAt: aspect * 0.64 + (spot + 1.4 - turns) * SCROLL,
-      });
+      const one = this.#drawn;
+      one.aspect = aspect;
+      one.scroll = scroll;
+      // The first echo comes in on the right.
+      one.start = aspect + 0.9 * SCROLL;
+      one.front = now.front;
+      one.sharp =
+        this.#last.broke && seconds < this.#second('again')
+          ? Math.min(1, this.#last.sharp / BROKEN)
+          : this.#last.sharp;
+      one.cover = covered;
+      // For a second it is there. Then the picture moves on.
+      one.spot =
+        smooth(0.7, 1.15, since) * (1 - 0.9 * smooth(2.3, 3.5, since)) * (1 - smooth(5, 8, since));
+      one.spotAt = aspect * 0.64 + (spot + 1.4 - turns) * SCROLL;
+      this.#picture.draw(gl, one);
       if (covered >= 1) this.#above(gl, now.dark);
     }
     if (now.dark) {

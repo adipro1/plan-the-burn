@@ -84,7 +84,7 @@ function Show({
     falls: text.falls,
     lowest: text.lowest,
     turns: '',
-    surface: text.surface,
+    surface: health < 0.35 ? text.tired : text.surface,
     ice: text.ice,
     dark: text.broke,
     again: text.again,

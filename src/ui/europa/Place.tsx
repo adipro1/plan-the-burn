@@ -1,5 +1,6 @@
 import { type ComponentProps, type ComponentType, lazy, useEffect, useMemo } from 'react';
 import { EUROPA_JOB_OF } from '../../data/company/europa.ts';
+import { marsAsks } from '../../game/company/mars/agency.ts';
 import type { LandStage } from '../../render/land/LandStage.ts';
 import {
   alertOf,
@@ -77,6 +78,8 @@ export function EuropaPlace({ stage }: { readonly stage: LandStage }) {
   /** Something else than the ship wants the player, whether the days are meant to run or not. */
   const needed = useAgency(
     (s) =>
+      // A craft at Mars calls. No day passes before it has its answer, also not at Jupiter.
+      (s.company !== null && marsAsks(s.company)) ||
       (alertOf(s) !== null && alertOf(s)?.kind !== 'europa-letter') ||
       s.launchDay !== null ||
       !!s.company?.rescue ||

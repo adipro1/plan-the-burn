@@ -78,10 +78,10 @@ export class DiveScene extends IceFilm<DiveBeat> {
     this.#fast = low ? 7 : 11;
     this.ship.turnWings(0.5);
     this.ship.dish.rotation.set(0.3, 0, -0.4);
-    this.#set(null, false);
+    this.#set(null, false, 6);
   }
 
-  #set(dive: Dive | null, asks: boolean): void {
+  #set(dive: Dive | null, asks: boolean, saves: number): void {
     const answers = asks || (dive !== null && dive.trouble !== null);
     const middle = FALLS + SKIMS;
     const extra = answers ? ANSWERS : 0;
@@ -92,7 +92,7 @@ export class DiveScene extends IceFilm<DiveBeat> {
         ...(answers ? [['answers', ANSWERS] as const] : []),
         ['lowest', 8.5],
         ['leaves', 6],
-        ['saves', dive !== null && dive.lost > 0 ? 7.5 : 6],
+        ['saves', saves],
       ),
       asks ? middle : Infinity,
     );
@@ -108,9 +108,9 @@ export class DiveScene extends IceFilm<DiveBeat> {
     ];
     this.#answers = answers;
   }
-  /** Waits for an answer in the middle, or goes on with what came of it. */
-  tell(dive: Dive | null, asks: boolean): void {
-    this.#set(dive, asks);
+  /** Waits for an answer in the middle, or goes on with what came of it. `saves`: seconds of the end. */
+  tell(dive: Dive | null, asks: boolean, saves = 6): void {
+    this.#set(dive, asks, saves);
   }
 
   /** Second of the flight that the film shows. */
@@ -127,23 +127,16 @@ export class DiveScene extends IceFilm<DiveBeat> {
     return t + crept * (1 - smooth(middle, middle + ANSWERS, seconds));
   }
 
-  #view(beat: DiveBeat, share: number): View {
+  #view(beat: DiveBeat, share: number): void {
     const s = smooth(0, 1, share);
+    const { view } = this.sight;
     const end: View = this.#low ? VIEWS.behindLow : VIEWS.behind;
-    switch (beat) {
-      case 'falls':
-        return blend(VIEWS.far, end, share ** 1.5 * (1.9 - 0.9 * share));
-      case 'skims':
-        return blend(end, VIEWS.beside, s);
-      case 'answers':
-        return blend(VIEWS.beside, VIEWS.besideEnd, s);
-      case 'lowest':
-        return blend(VIEWS.over, VIEWS.overEnd, s);
-      case 'leaves':
-        return blend(VIEWS.ahead, VIEWS.aheadEnd, s);
-      case 'saves':
-        return blend(VIEWS.close, VIEWS.closeEnd, s);
-    }
+    if (beat === 'falls') blend(view, VIEWS.far, end, share ** 1.5 * (1.9 - 0.9 * share));
+    else if (beat === 'skims') blend(view, end, VIEWS.beside, s);
+    else if (beat === 'answers') blend(view, VIEWS.beside, VIEWS.besideEnd, s);
+    else if (beat === 'lowest') blend(view, VIEWS.over, VIEWS.overEnd, s);
+    else if (beat === 'leaves') blend(view, VIEWS.ahead, VIEWS.aheadEnd, s);
+    else blend(view, VIEWS.close, VIEWS.closeEnd, s);
   }
 
   protected paint(gl: WebGLRenderer, screen: Screen): void {
@@ -167,17 +160,16 @@ export class DiveScene extends IceFilm<DiveBeat> {
     ice.set('near', 1 - smooth(900, 3200, high));
     const over = Math.atan2(state.x, state.y);
     screen.begin(gl, true);
-    this.show(gl, screen, {
-      x: state.x,
-      y: state.y,
-      // It looks where it flies, and beside the ground it keeps its tools down.
-      lean: -over * (1 - smooth(200, 760, Math.abs(t))),
-      view: this.#view(shot.key, share),
-      below: Math.min(1, (EUROPA.radius / far) ** 2 * 1.1) * (t > 300 ? 0.5 : 1),
-      power: mix(2.05, 1.1, smooth(300, 6200, high)),
-      shake: (this.#low ? 1 : 0.35) * now.close,
-      ship: true,
-    });
+    const { sight } = this;
+    sight.x = state.x;
+    sight.y = state.y;
+    // It looks where it flies, and beside the ground it keeps its tools down.
+    sight.lean = -over * (1 - smooth(200, 760, Math.abs(t)));
+    this.#view(shot.key, share);
+    sight.below = Math.min(1, (EUROPA.radius / far) ** 2 * 1.1) * (t > 300 ? 0.5 : 1);
+    sight.power = mix(2.05, 1.1, smooth(300, 6200, high));
+    sight.shake = (this.#low ? 1 : 0.35) * now.close;
+    this.show(gl, screen);
     screen.end(gl);
   }
 }

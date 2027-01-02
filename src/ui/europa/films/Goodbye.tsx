@@ -66,7 +66,13 @@ function Show({
   const beats = useRef(0);
   const [asks, setAsks] = useState(false);
   const beat = useBeat(film.reel);
-  useReel(film.reel, { onAsk: () => setAsks(true), onEnd: onDone });
+  const asked = useRef(false);
+  const ask = () => {
+    if (asked.current) return;
+    asked.current = true;
+    setAsks(true);
+  };
+  useReel(film.reel, { onAsk: ask, onEnd: onDone });
   const [heard] = useState(() => goodbyeSound(film));
   useFilmSound(() => film.now.beat, heard);
   useEffect(() => {
@@ -74,6 +80,8 @@ function Show({
   }, [asks]);
   useEveryFrame(() => {
     const { clock } = film.reel;
+    // The film says it only once, and on a slow computer perhaps before anybody listens.
+    if (film.reel.seconds >= film.reel.asks) ask();
     const { signal } = film.now;
     if (signal > 0) ends.current = Infinity;
     else if (ends.current === Infinity) ends.current = clock;

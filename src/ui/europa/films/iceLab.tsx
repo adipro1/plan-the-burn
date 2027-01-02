@@ -32,6 +32,7 @@ import type { WayStage } from './wayStage.ts';
  *   all      &name=  &armour=0..2  &tools=camera,dust
  *   dive     &place=conamara (or &kind=crack | broken | plain)  &low  &health=0.8  &lost
  *            &trouble=blind | off | hot | restart  &seems=bad | fine  &bad (the brave answer fails)
+ *            &old (finds of the dive before are still on board)
  *            &say=brave | safe (without it the film asks)
  *   last     &place=  &ice=6.4  &sharp=1  &broke  &health=
  *   goodbye  &words=thanks | sleep | hello  &hand=mina | me  &age=17
@@ -90,7 +91,7 @@ function tour() {
       ...plan.all.slice(2),
     ],
   };
-  const before = ['dyfed', low ? 'aim' : 'send', place];
+  const before = ['dyfed', low ? 'aim' : wish.has('old') ? 'rest' : 'send', place];
   return (moves: readonly string[]) => flyTour(wished, [...before, ...moves]);
 }
 
@@ -114,6 +115,7 @@ function OneDive() {
       risk={riskAt(health)}
       question={next?.ask === 'trouble' ? next : null}
       dive={next?.ask === 'trouble' ? null : (state.dives[1] ?? null)}
+      dives={state.dives}
       onAnswer={(key) => setMoves([key])}
       onDone={done}
     />

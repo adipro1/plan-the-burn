@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import {
   HANDS,
   type LastWords,
@@ -132,21 +132,24 @@ function Row({
 /** How much power the radar gets. The picture is as sharp as it will be. */
 export function Power({
   risk,
+  clear,
   onPick,
 }: {
   readonly risk: number;
+  /** 0 to 1: how sharp the tired ship can still see. */
+  readonly clear: number;
   readonly onPick: (key: string) => void;
 }) {
   return (
     <Row
       title={text.power}
-      about={text.powerAbout}
+      about={text.powerAbout(clear)}
       onPick={onPick}
       cards={[
         {
           key: 'all',
           words: text.powers.all,
-          art: <Radar sharp={1} />,
+          art: <Radar sharp={clear} />,
           more: (
             <span className="mars-facts">
               <span data-low>{text.breaks(risk)}</span>
@@ -156,7 +159,7 @@ export function Power({
         {
           key: 'some',
           words: text.powers.some,
-          art: <Radar sharp={0.3} />,
+          art: <Radar sharp={clear * 0.7} />,
           more: (
             <span className="mars-facts">
               <span data-good>{text.certain}</span>
@@ -168,7 +171,10 @@ export function Power({
   );
 }
 const Radar = ({ sharp }: { sharp: number }) => (
-  <span className="eu-radar-picture" data-sharp={sharp > 0.5 || undefined}>
+  <span
+    className="eu-radar-picture"
+    style={{ '--blur': `${((1 - sharp) * 6).toFixed(1)}px` } as CSSProperties}
+  >
     <Deep sharp={sharp} />
   </span>
 );

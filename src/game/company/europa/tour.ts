@@ -114,9 +114,9 @@ export function planTour(
 }
 
 /** Points of proof of a dive at the usual height and of a low one, without tools. */
-const FINDS = { high: [8, 12], low: [14.5, 21] } as const;
+export const FINDS = { high: [7.5, 11], low: [12.5, 18.5] } as const;
 /** What a tool adds, where it is good at something. */
-const HELPS = { camera: 0.4, heat: 0.4, compass: 0.2, dust: 0.35 } as const;
+const HELPS = { camera: 0.4, heat: 0.4, compass: 0.15, dust: 0.5 } as const;
 /** A place that has been seen still tells something. */
 const SEEN = 0.5;
 /** Share of the health that a dive costs, with middle armour, and what a rest gives back. */
@@ -270,8 +270,10 @@ const worthOf = (design: ShipDesign, place: Place, low: boolean, seen: boolean):
   (seen ? SEEN : 1);
 const gradeOf = (proof: number): Grade =>
   proof >= PROOF.certain ? 'certain' : proof >= PROOF.strong ? 'strong' : 'trace';
+/** Under half of its health the ship holds its eyes less still, and the last picture gets worse. */
+export const clearAt = (health: number): number => 0.4 + 0.6 * Math.min(1, health / 0.5);
 /** Points that the last dive can bring at most. */
-export const LAST_WORTH = 26;
+export const LAST_WORTH = 32;
 
 /** Everything that has happened after these moves, and what the ship asks next. */
 export function flyTour(plan: TourPlan, moves: readonly string[]): TourState {
@@ -317,6 +319,9 @@ export function flyTour(plan: TourPlan, moves: readonly string[]): TourState {
     const where = queue.shift();
     if (where === undefined) return state({ ask: 'where', offers, low, risk, enough });
     if (where === 'last' && enough) {
+      // Whatever is still on board goes home before the last dive.
+      home += aboard;
+      aboard = 0;
       why = 'enough';
       break;
     }
@@ -329,7 +334,9 @@ export function flyTour(plan: TourPlan, moves: readonly string[]): TourState {
     if (trouble) {
       now = { place, low, trouble };
       const said = queue.shift();
-      const crew = round.seems === 'bad' ? 'safe' : 'brave';
+      // Only what was on board before can melt, so with little there it is right to go on.
+      const melts = trouble !== 'hot' || (HONEST * aboard) / 2 > offer.finds[0] * 0.45;
+      const crew = round.seems === 'bad' && melts ? 'safe' : 'brave';
       if (said === undefined)
         return state({ ask: 'trouble', trouble, place, seems: round.seems, crew });
       answer = said === 'brave' || said === 'safe' ? said : crew;
@@ -419,7 +426,7 @@ export function flyTour(plan: TourPlan, moves: readonly string[]): TourState {
   const broke = all && fate < risk;
   const thin = plan.ice[place] < THIN;
   // Thin ice and all the power give the sharpest picture. Water can be seen in every one.
-  const sharp = (thin ? 1 : 0.55) * (broke ? 0.35 : all ? 1 : 0.7);
+  const sharp = (thin ? 1 : 0.55) * (broke ? 0.35 : all ? 1 : 0.7) * clearAt(health);
   const found = LAST_WORTH * sharp;
   last = { place, ice: plan.ice[place], sharp, power: all ? 'all' : 'some', broke, found };
   const words = queue.shift();

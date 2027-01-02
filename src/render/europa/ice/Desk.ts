@@ -5,6 +5,7 @@ import {
   CircleGeometry,
   Color,
   CylinderGeometry,
+  DoubleSide,
   DirectionalLight,
   ExtrudeGeometry,
   Group,
@@ -20,12 +21,14 @@ import {
   SRGBColorSpace,
   Scene,
   Shape,
+  SphereGeometry,
   SpotLight,
   TorusGeometry,
   type Texture,
   Vector2,
   type WebGLRenderer,
 } from 'three';
+import { handShape } from './hand.ts';
 import { mix, smooth } from '../../mars/voyage/Reel.ts';
 
 const round = (w: number, h: number, r: number): Shape => {
@@ -89,7 +92,7 @@ function plate(words: string): CanvasTexture {
 }
 
 /**
- * The last button in mission control, from near by. Of whoever presses it only the shadow is seen.
+ * The last button in mission control, from near by. Of whoever presses it only the hand is seen.
  * Lengths in cm, y is up, and the button is in the middle.
  */
 export class Desk {
@@ -242,32 +245,32 @@ export class Desk {
       light.position.set(x, y + 4, -120);
       scene.add(light);
     }
-    // A hand that throws a shadow and is not drawn itself. That of a child is smaller.
-    const ghost = keep(new MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
-    const size = small ? 0.8 : 1;
-    const bone = (
-      r: number,
-      long: number,
-      x: number,
-      y: number,
-      z: number,
-      turn: number,
-      tip = 0,
-    ) => {
-      const one = new Mesh(keep(new CapsuleGeometry(r, long, 6, 14)), ghost);
-      one.castShadow = true;
-      one.position.set(x, y, z);
-      one.rotation.set(Math.PI / 2 - tip, 0, turn);
-      this.#hand.add(one);
-    };
-    bone(0.95, 6.4, 0, 1.4, 3, 0, 0.3);
-    bone(0.9, 5.4, 2.1, 3.1, 4.4, 0.06, -0.1);
-    bone(0.86, 4.6, 4, 3.4, 5, 0.1, -0.1);
-    bone(0.74, 3.6, 5.7, 3.5, 6, 0.16, -0.1);
-    bone(1, 4, -3, 2.9, 7.6, 0.7);
-    bone(3.3, 4.6, 2.4, 3.6, 10.5, 0);
-    bone(2.7, 24, 2.8, 5, 26, -0.05, -0.1);
-    this.#hand.scale.setScalar(size);
+    // The hand, in the sleeve of the agency. That of a child is smaller.
+    const skinned = keep(
+      new MeshStandardMaterial({ color: 0xad7a62, roughness: 1, roughnessMap: skin }),
+    );
+    add(handShape(), skinned, this.#hand);
+    const nail = keep(new MeshStandardMaterial({ color: 0xc79a86, roughness: 0.3 }));
+    const thumb = add(new SphereGeometry(0.5, 20, 14), nail, this.#hand);
+    thumb.scale.set(0.9, 0.24, 1.15);
+    thumb.position.set(-1.72, 2.26, 8.1);
+    thumb.rotation.set(0.12, 0.2, 0.35);
+    const cloth = metal(0x1d4470, 0.95, 0);
+    const sleeve = [
+      [2.75, 0.2],
+      [3.15, 0],
+      [3.45, 0.25],
+      [3.5, 1.9],
+      [3.3, 2.2],
+      [3.7, 6],
+      [3.9, 9],
+      [4.5, 34],
+    ].map(([x = 0, y = 0]) => new Vector2(x, y));
+    const arm = add(new LatheGeometry(sleeve, 48), cloth, this.#hand);
+    cloth.side = DoubleSide;
+    arm.position.set(3.5, 4.6, 20.4);
+    arm.rotation.set(Math.PI / 2 - 0.1, 0, -0.07);
+    this.#hand.scale.setScalar(small ? 0.82 : 1);
     scene.add(this.#hand);
     const spot = this.#spot;
     spot.position.set(-15, 46, 30);
@@ -276,6 +279,7 @@ export class Desk {
     spot.shadow.mapSize.set(1024, 1024);
     spot.shadow.radius = 7;
     spot.shadow.bias = -0.0006;
+    spot.shadow.normalBias = 0.09;
     spot.shadow.camera.near = 20;
     spot.shadow.camera.far = 90;
     const rim = new DirectionalLight(0x5c9be0, 0.9);
@@ -296,12 +300,14 @@ export class Desk {
     const s = smooth(0, 1, share);
     camera.aspect = aspect;
     camera.position.set(mix(13, 9, s), mix(18, 16.5, s), mix(43, 37, s));
-    camera.lookAt(0, mix(3.4, 2.4, s), mix(-4, 0, s));
+    camera.lookAt(mix(1.5, 2, s), mix(0.6, 0.2, s), mix(1, 3.5, s));
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
     this.#button.position.y = -1.15 * down;
     const n = smooth(0, 1, near);
-    this.#hand.position.set(mix(15, 0.2, n), mix(15, 1.5, n) - 1.15 * down, mix(26, 1, n));
+    this.#hand.position.set(mix(9, 0.3, n), mix(5.5, 2.2, n) - 1.15 * down, mix(21, 0.6, n));
+    this.#hand.rotation.set(0, 0.5, 0);
+    this.#hand.visible = near > 0;
     // It breathes as long as it waits. Pressed, its light goes out.
     const light = (1 - 0.93 * smooth(0.5, 1, down)) * (0.82 + 0.18 * Math.sin(clock * 2));
     this.#lamp.emissiveIntensity = 0.42 * light;

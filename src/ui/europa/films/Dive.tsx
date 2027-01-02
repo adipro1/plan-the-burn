@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
-import { PLACES, TROUBLE_EFFECTS } from '../../../game/company/europa/tour.ts';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { tourOf } from '../../../game/company/europa/agency.ts';
+import { type Dive as Flown, PLACES, TROUBLE_EFFECTS } from '../../../game/company/europa/tour.ts';
 import { DiveScene, FALLS as DIVE_SKIMS } from '../../../render/europa/ice/DiveScene.ts';
 import { wayKit } from '../../../render/europa/way/WayFilm.ts';
 import { diveText as text } from '../../../text/europa-ice.ts';
@@ -18,14 +19,20 @@ import {
 } from '../../mars/films/Frame.tsx';
 import { useFilmSound } from '../../mars/films/sound.ts';
 import './ice.css';
-import { Memory, Strip, TroubleAsk } from './iceParts.tsx';
+import { Memory, Strip, TroubleAsk, aboardAfter, keptOf, savesFor, tooHot } from './iceParts.tsx';
 import { RadarStrip } from './iceRadar.ts';
 import type { DiveProps } from './types.ts';
 import { useWayFilm } from './wayParts.tsx';
 import type { WayStage } from './wayStage.ts';
 
+type Shown = DiveProps & {
+  stage: WayStage;
+  /** All dives so far, from the saved game if they are not given. The lab page has no game. */
+  dives?: readonly Flown[];
+};
+
 /** One dive past Europa: down to the ice, along it, and away again with what was found. */
-export function Dive(props: DiveProps & { stage: WayStage }) {
+export function Dive(props: Shown) {
   const { stage, design, place, low, question, dive, onAnswer, onDone } = props;
   const film = useWayFilm(
     stage,
@@ -61,8 +68,18 @@ function Show({
   dive,
   onAnswer,
   onDone,
-}: DiveProps & { film: DiveScene }) {
-  const who = speaker(useCompany());
+  dives,
+}: Shown & { film: DiveScene }) {
+  const company = useCompany();
+  const who = speaker(company);
+  const all = useMemo(() => dives ?? tourOf(company)?.dives ?? [], [dives, company]);
+  // What is on board now, and what came of it once this dive is among them.
+  const kept = useMemo(() => {
+    const before = all.slice(0, number - 1);
+    return dive
+      ? keptOf([...before, dive])
+      : { old: aboardAfter(before), melted: 0, failed: false };
+  }, [all, dive, number]);
   const { kind } = PLACES[place];
   const height = useRef<HTMLElement>(null);
   const speed = useRef<HTMLElement>(null);
@@ -72,14 +89,16 @@ function Show({
   /** The sign of the trouble, for as long as its answer is not seen yet. */
   const [trouble, setTrouble] = useState(question);
   if (question && question !== trouble) setTrouble(question);
+  const told = useRef(false);
   const beat = useBeat(film.reel);
-  useReel(film.reel, {
-    onAsk: () => {
-      setAsks(true);
-      troubleSound();
-    },
-    onEnd: onDone,
-  });
+  const asked = useRef(false);
+  const ask = () => {
+    if (asked.current) return;
+    asked.current = true;
+    setAsks(true);
+    troubleSound();
+  };
+  useReel(film.reel, { onAsk: ask, onEnd: onDone });
   const [heard] = useState(() => diveSound(film, risk));
   useFilmSound(() => film.now.beat, heard);
   useEffect(() => {
@@ -88,6 +107,8 @@ function Show({
   const quality = qualityOf({ dive });
   useEveryFrame(() => {
     const { now, reel } = film;
+    // The film says it only once, and on a slow computer perhaps before anybody listens.
+    if (reel.seconds >= reel.asks) ask();
     put(height.current, text.km(now.height));
     put(speed.current, text.kms(now.speed));
     const drawing = strip.current;
@@ -111,16 +132,19 @@ function Show({
     onAnswer(key);
   };
   useEffect(() => {
-    if (!dive) return;
-    film.tell(dive, false);
+    // The saved game may be written again meanwhile. The film hears of its dive only once.
+    if (!dive || told.current) return;
+    told.current = true;
+    film.tell(dive, false, savesFor(dive, kept));
     if (dive.trouble) answerSound(dive.well);
-  }, [film, dive]);
+  }, [film, dive, kept]);
 
   const words = europaRoomText.places[place];
   const caption = {
     falls: () => text.falls(number, words, low),
     skims: () => text.skims[kind],
     answers: () => {
+      if (dive && tooHot(dive) && kept.old === 0) return text.sparedAfter;
       const after = dive?.trouble ? text.troubles[dive.trouble].after : null;
       return after ? after[dive?.answer === 'safe' ? 'safe' : dive?.well ? 'well' : 'bad'] : '';
     },
@@ -156,11 +180,11 @@ function Show({
         gone={beat === 'falls' || beat === 'saves'}
       />
       {asks && question ? (
-        <TroubleAsk question={question} who={who} onAnswer={answer} />
+        <TroubleAsk question={question} who={who} old={kept.old} onAnswer={answer} />
       ) : (
         <Words caption={caption} onSkip={() => film.skip()} />
       )}
-      {beat === 'saves' && dive && <Memory dive={dive} />}
+      {beat === 'saves' && dive && <Memory dive={dive} kept={kept} />}
     </div>
   );
 }

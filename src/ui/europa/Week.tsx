@@ -1,6 +1,12 @@
 import type { ReactNode } from 'react';
 import type { ShipDesign } from '../../game/company/europa/ship.ts';
-import type { Dive, TourQuestion, TourState, Week as Way } from '../../game/company/europa/tour.ts';
+import {
+  type Dive,
+  FINDS,
+  type TourQuestion,
+  type TourState,
+  type Week as Way,
+} from '../../game/company/europa/tour.ts';
 import { europaRoomText } from '../../text/europa-room.ts';
 import { useNumbers } from '../mars/pieces.tsx';
 import { Ship } from './draw/Ship.tsx';
@@ -71,8 +77,8 @@ export function Week({
       },
       aim: {
         // The least it brings, without any tool that helps there.
-        hint: { risk, finds: [14.5, 21] },
-        good: text.aims,
+        hint: { risk, finds: FINDS.low },
+        good: text.aims((FINDS.low[0] + FINDS.low[1]) / (FINDS.high[0] + FINDS.high[1])),
         about: text.risk(risk),
         art: <Aims />,
       },

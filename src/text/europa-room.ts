@@ -32,6 +32,9 @@ const aDive = (dives: number): string =>
   Math.abs(dives) < 0.75
     ? 'half a dive'
     : `${halves(dives)} ${Math.round(Math.abs(dives) * 2) === 2 ? 'dive' : 'dives'}`;
+/** To the tenth, for what is too small to be rounded to halves. */
+const tenths = (dives: number): string =>
+  dives < 0.1 ? 'less than 0.1 dives' : `about ${dives.toFixed(1)} dives`;
 /** Less than this nobody notices at the end. */
 const NOTHING = 0.25;
 const costs = (least: number, most = least): string => {
@@ -94,7 +97,7 @@ const asks: Readonly<
   },
   cold: {
     says: (name) => `It is getting cold inside ${name}.`,
-    about: 'The Sun is only a bright star now. The fuel valve sleeps for two years.',
+    about: 'The Sun is only a bright star now. The fuel valve sleeps for more than a year.',
     signs: {
       mild: 'The valve is cool, but well. It may get through.',
       hard: 'There is frost on the valve already.',
@@ -217,7 +220,8 @@ export const europaRoomText = {
     up: 'Waits at the station',
     meets: 'They meet',
     day: 'The good day',
-    late: 'The good day was a few days ago. Still possible',
+    late: (count: number, dives: number) =>
+      `${days(count)} ago. Still possible, for ${tenths(dives)}`,
     lab: 'To the lab',
     make: (half: Half) => (half === 'tank' ? 'Build the tank’s rocket' : 'Build the ship’s rocket'),
     land: 'To the rocket',
@@ -267,8 +271,9 @@ export const europaRoomText = {
           ? `No harm, or ${percent(most)} health`
           : `Costs ${percent(most)} health`,
     photo: 'Brings a photo',
-    late: (count: number) =>
-      count <= 0 ? 'Today is the day.' : `${days(count)} late. That costs a little fuel.`,
+    star: 'Our rover films it',
+    late: (count: number, dives: number) =>
+      count <= 0 ? 'Today is the day.' : `${days(count)} late. That costs ${tenths(dives)}.`,
     drawing: {
       line: 'Our line',
       from: 'from Mars',
@@ -318,13 +323,15 @@ export const europaRoomText = {
           : `Cost about ${aDive(dives)}`,
     hurt: (share: number) => `−${percent(share)} health`,
     pays: (amount: string) => `The newspapers pay ${amount}`,
-    left: 'Fuel for',
+    /** The fuel never gets less than that, whatever the answer has cost. */
+    byHand: (dives: number) =>
+      `But ${String(dives)} dives stay. The team flies the last bit by hand, day and night.`,
   },
 
   tour: {
     label: 'Europa, and three places to dive to',
     dive: 'Dive',
-    low: 'This one goes low. The finds are nearly twice as good.',
+    low: 'This one goes low. The finds are much better.',
     number: (number: number) => `Dive ${String(number)}`,
     finds: 'May find',
     points: (least: number, most: number) =>
@@ -343,7 +350,12 @@ export const europaRoomText = {
     failsNext: 'Memory fails on the next',
     last: 'The last dive',
     more: 'One more?',
-    moreAbout: 'It is enough for a good ending. More dives make it surer.',
+    /** `clear`: how sharp the last picture would be now, from 0 to 1. */
+    moreAbout: (clear: number) =>
+      clear > 0.995
+        ? 'More proof makes it surer. But under half its health the last picture gets worse.'
+        : `More proof makes it surer. But the last picture is down to ${percent(clear)} sharp already.`,
+    lastSends: (points: number) => `Send +${String(Math.round(points))} home, then the last dive`,
     away: 'One round of Jupiter',
     dayOf: (day: number, all: number) => `Day ${String(day)} of ${String(all)}`,
     found: (points: number) => `+${String(Math.round(points))} proof found`,
@@ -363,7 +375,7 @@ export const europaRoomText = {
     } satisfies Record<Week, Words>,
     sends: (points: number) => `+${String(Math.round(points))} safe`,
     rests: (share: number) => `+${percent(share)} health`,
-    aims: 'Finds × 1.8',
+    aims: (times: number) => `Finds × ${times.toFixed(1)}`,
     nothing: 'The memory is empty',
     risk: (share: number) => `Memory fails next: ${percent(share)}`,
     minutes: (count: number) => `${String(count)} minutes to us`,
@@ -382,7 +394,10 @@ export const europaRoomText = {
     unsure: 'Only a guess',
     here: 'Here',
     power: 'How much power for the radar?',
-    powerAbout: 'The ship is tired. More power draws a sharper picture, if nothing breaks.',
+    powerAbout: (clear: number) =>
+      clear > 0.995
+        ? 'The ship holds still. More power draws a sharper picture, if nothing breaks.'
+        : `The ship is tired and trembles. At best the picture gets ${percent(clear)} sharp.`,
     powers: {
       all: ['Everything we have', 'The sharpest picture. Or a dark one'],
       some: ['Only some', 'A bit blurred, but it comes'],

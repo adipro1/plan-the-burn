@@ -129,6 +129,7 @@
 }
 .ice-memory > p {
   min-height: 1.4em;
+  text-wrap: balance;
   color: var(--mist);
   font-size: 16px;
 }
@@ -144,10 +145,31 @@
   background: var(--night-3);
   transition: background-color 0.25s;
 }
-.ice-cells i[data-full='true'] {
+.ice-cells i[data-is='new'] {
   background: var(--sky);
 }
-.ice-cells i[data-full='lost'] {
+.ice-cells i[data-is='old'] {
+  background: #3c6f9e;
+}
+/* Warm first, and then run down to a small rest. */
+.ice-cells i[data-is='melted'] {
+  background: linear-gradient(transparent 82%, #7a4a2c 82%);
+  animation: ice-melts 1.6s ease-in;
+}
+@keyframes ice-melts {
+  from {
+    background: #3c6f9e;
+  }
+  35% {
+    background: #e8792f;
+    clip-path: inset(0);
+  }
+  99% {
+    background: #a9542a;
+    clip-path: inset(82% 0 0);
+  }
+}
+.ice-cells i[data-is='lost'] {
   background: #0a1322;
   transition-duration: 0.9s;
 }
@@ -254,7 +276,7 @@
   inset: 0;
   display: grid;
   place-items: end center;
-  padding-bottom: 72px;
+  padding-bottom: 36px;
   cursor: pointer;
 }
 .ice-press > button {
@@ -291,6 +313,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .ice-memory,
+  .ice-cells i,
   .ice-find,
   .ice-quiet,
   .ice-bottom {

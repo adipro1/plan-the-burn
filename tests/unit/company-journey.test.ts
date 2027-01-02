@@ -126,13 +126,12 @@ describe('the words of the journey', () => {
     expect(journeyText.left(3, 'moon')).toBe('Three goals left until your first astronauts');
   });
 
-  it('say how many chapters there are, and that the last one is being made', () => {
+  it('say how many chapters there are, and that all others are still to come', () => {
     expect(journeyText.chapterOf(1)).toBe('Chapter 1 of 5');
     const chapters = chaptersOf(begun());
     expect(chapters.map((chapter) => stateOf(chapters, chapter))).toEqual([
       journeyText.states.now,
-      ...Array.from({ length: 3 }, () => journeyText.states.later),
-      journeyText.states.building,
+      ...Array.from({ length: 4 }, () => journeyText.states.later),
     ]);
   });
 

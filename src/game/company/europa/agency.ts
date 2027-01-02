@@ -26,7 +26,7 @@ import type { Company } from '../state.ts';
 import { checkShip, type ShipDesign, weighShip } from './ship.ts';
 import type { Europa, LetterKey } from './state.ts';
 import { answersTo, flyTour, planTour, type TourState } from './tour.ts';
-import { flyWay, NEAR_MARS, planShip, type WayAsk, type WayState } from './voyage.ts';
+import { flyWay, NEAR_MARS, planShip, WAY_ASKS, type WayAsk, type WayState } from './voyage.ts';
 
 /**
  * Joins the ship to Europa with the money, the calendar and the people of the agency. Its halves go
@@ -97,8 +97,9 @@ const LIGHTEST = 200;
 /** Whether the drawing can still be changed: no half is up or being built. */
 export const canDrawShip = (company: Company): boolean =>
   company.europa?.stage === 'build' &&
-  HALVES.every((half) => company.europa?.up[half] === undefined) &&
-  halfOfJob(hangarOf(company).rocket?.job ?? null) === null;
+  (!company.europa.design ||
+    (HALVES.every((half) => company.europa?.up[half] === undefined) &&
+      halfOfJob(hangarOf(company).rocket?.job ?? null) === null));
 export const drawShip =
   (design: ShipDesign): Change =>
   (company) => {
@@ -174,7 +175,8 @@ export const answerShip =
     europa.call = ask === 'brake' ? 'stutter' : null;
     if (ask === 'brake') return null;
     europa.told = ask;
-    if (ask === 'mars' && (key === 'near' || !roverSees(company))) pay(company, PAYS.rover);
+    if (ask === 'mars' && key === 'near') pay(company, PAYS.rover);
+    else if (ask === 'mars' && roverSees(company)) pay(company, PAYS.star);
     if (ask === 'earth') pay(company, PAYS.town);
     if (ask !== 'stutter') return null;
     const ship = wayOf(company);
@@ -199,7 +201,9 @@ export const readShip = (): Change => (company) => {
   europa.told = null;
   if (told === 'wing') {
     europa.stage = 'ready';
-    schedule(company, Math.max(company.day + 1, startDay(company)), 'europa-go');
+    // It can leave tomorrow at the earliest, and that may be too late for this good day.
+    const day = company.day + 1;
+    schedule(company, Math.max(day, startDay({ ...company, day })), 'europa-go');
   }
   return null;
 };
@@ -236,13 +240,18 @@ export const answerMina =
   (key: LetterKey, answer: 0 | 1): Change =>
   ({ europa }) => {
     const letter = europa?.letters[key];
-    if (letter?.answer !== null) return 'nothing-to-answer';
+    if (!europa || letter?.answer !== null || !inTime(europa, key)) return 'nothing-to-answer';
     letter.answer = answer;
     return null;
   };
+/** The lights are about the night over home, and the help about listening to the ship. */
+const inTime = ({ stage, choices }: Europa, key: LetterKey): boolean =>
+  key === 'lights' ? choices.length <= WAY_ASKS.indexOf('earth') : stage !== 'over';
 /** The letter that waits for an answer, or null. */
 export const letterOpen = ({ europa }: Company): LetterKey | null =>
-  (['lights', 'help'] as const).find((key) => europa?.letters[key]?.answer === null) ?? null;
+  (['lights', 'help'] as const).find(
+    (key) => europa?.letters[key]?.answer === null && inTime(europa, key),
+  ) ?? null;
 /** How old Mina is now. She was seven when she wrote for the first time. */
 export const ageOfMina = ({ mars, europa, day }: Company): number =>
   7 + Math.floor((day - (mars?.letter?.day ?? europa?.since ?? day)) / 365.25);

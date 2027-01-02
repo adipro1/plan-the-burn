@@ -37,19 +37,24 @@ export interface Knot {
   readonly t: number;
   readonly fast: number;
 }
+/** Asked in every picture, so it makes nothing new. */
 export function through(knots: readonly Knot[], at: number): number {
-  const next = knots.findIndex((one) => one.at > at);
-  const last = knots.at(-1);
-  if (next === -1) return last ? last.t + last.fast * (at - last.at) : 0;
-  const [a, b] = [knots[next - 1], knots[next]];
-  if (!a || !b) return b?.t ?? 0;
-  const long = b.at - a.at;
-  const s = (at - a.at) / long;
-  const [s2, s3] = [s * s, s * s * s];
-  return (
-    (2 * s3 - 3 * s2 + 1) * a.t +
-    (s3 - 2 * s2 + s) * long * a.fast +
-    (3 * s2 - 2 * s3) * b.t +
-    (s3 - s2) * long * b.fast
-  );
+  let a: Knot | undefined;
+  for (const b of knots) {
+    if (b.at > at) {
+      if (!a) return b.t;
+      const long = b.at - a.at;
+      const s = (at - a.at) / long;
+      const s2 = s * s;
+      const s3 = s2 * s;
+      return (
+        (2 * s3 - 3 * s2 + 1) * a.t +
+        (s3 - 2 * s2 + s) * long * a.fast +
+        (3 * s2 - 2 * s3) * b.t +
+        (s3 - s2) * long * b.fast
+      );
+    }
+    a = b;
+  }
+  return a ? a.t + a.fast * (at - a.at) : 0;
 }

@@ -65,9 +65,9 @@ const STEER = 0.045;
 export const BRAKE = { near: 5, far: 9 } as const;
 /** Share of the health that the radiation takes while it brakes, with middle armour. */
 const GLOW = { near: 0.2, far: 0.05 } as const;
-/** km/s to warm the valve for two years, and what a late or a broken start costs. */
+/** km/s to warm the valve until Jupiter, and what a late or a broken start costs. */
 const HEATER = 0.05;
-const LATE_START = { thawed: 0.03, self: 0.05, gasps: 0.26, again: 0.11 } as const;
+const LATE_START = { thawed: 0.13, self: 0.05, gasps: 0.26, again: 0.11 } as const;
 /** What shaking does to the wing if it does not come loose, as less health for everything. */
 const BENT = 0.12;
 
@@ -109,7 +109,7 @@ export interface WayAnswer {
 export const roundsOf = ({ armour }: ShipDesign): number =>
   dives(ARMOUR[armour].tank - brakeAt(BRAKE.far));
 
-function questionOf(plan: ShipPlan, ask: WayAsk): WayQuestion {
+function questionOf(plan: ShipPlan, ask: WayAsk, slept = false): WayQuestion {
   const { lets } = ARMOUR[plan.design.armour];
   const two = (crew: string, sign: string | null, ...options: WayOption[]): WayQuestion => ({
     ask,
@@ -168,8 +168,17 @@ function questionOf(plan: ShipPlan, ask: WayAsk): WayQuestion {
       return two(
         plan.sounds === 'even' ? 'hold' : 'again',
         plan.sounds,
-        { key: 'again', dives: dives(LATE_START.again) },
-        { key: 'hold', dives: dives(LATE_START.self), worst: dives(LATE_START.gasps) },
+        {
+          key: 'again',
+          dives: dives(LATE_START.again),
+          // Nobody knows yet whether the valve that slept is frozen.
+          ...(slept && { worst: dives(LATE_START.again + LATE_START.thawed) }),
+        },
+        {
+          key: 'hold',
+          dives: dives(LATE_START.self),
+          worst: dives(LATE_START.gasps + (slept ? LATE_START.thawed : 0)),
+        },
       );
   }
 }
@@ -188,7 +197,7 @@ export function flyWay(plan: ShipPlan, choices: readonly string[], late = 0): Wa
     next,
   });
   for (const [i, ask] of WAY_ASKS.entries()) {
-    const question = questionOf(plan, ask);
+    const question = questionOf(plan, ask, answers.cold?.key === 'sleep');
     const given = choices[i];
     if (given === undefined) return now(question);
     const option =
@@ -209,7 +218,7 @@ export function flyWay(plan: ShipPlan, choices: readonly string[], late = 0): Wa
     if (ask === 'brake') hurt = GLOW[key === 'near' ? 'near' : 'far'] * lets;
     if (ask === 'stutter') {
       const warm = answers.cold?.key === 'warm';
-      // A frozen valve costs time either way. A warm one helps the engine to help itself.
+      // A frozen valve costs time either way.
       const frozen = plan.ice && !warm ? dives(LATE_START.thawed) : 0;
       if (key === 'hold') {
         well = plan.recovers;

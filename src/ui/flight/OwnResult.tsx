@@ -3,7 +3,9 @@ import { type CSSProperties, Suspense, lazy, useEffect, useMemo } from 'react';
 import { LAST_JOB, ROCKET_JOBS, SPACE } from '../../data/company/rockets.ts';
 import { GUEST_JOB, LIVE_JOB, SUPPLY_JOB } from '../../data/company/orbital.ts';
 import { flightOfReport } from '../../game/company/rocket/agency.ts';
+import { HALVES, halfOfJob } from '../../data/company/europa.ts';
 import { kindOfJob } from '../../data/company/mars.ts';
+import type { Company } from '../../game/company/state.ts';
 import type { Voyage } from '../../game/company/mars/state.ts';
 import { FIRST_HUMAN } from '../../game/company/moonway.ts';
 import { learnedInFlight } from '../../game/company/rocket/faults.ts';
@@ -54,6 +56,16 @@ type Told = RocketReport & {
   readonly refund?: number;
   readonly full?: true;
 };
+
+/** Either half of the ship to Europa may go first. With the second one they meet. */
+function halfUpText(job: string | null, company: Company | null): readonly [string, string] | null {
+  const words = europaLandText.up[job ?? ''];
+  if (!words) return null;
+  const both = HALVES.every(
+    (half) => half === halfOfJob(job) || company?.europa?.up[half] !== undefined,
+  );
+  return both ? [words[0], europaLandText.upBoth] : words;
+}
 
 /** What came of the part after the climb, in a few words and in one sentence. */
 function storyOf(phase: RocketReport['phase']): readonly [string, string] | null {
@@ -391,7 +403,7 @@ export function OwnResult({
   // Whatever was for the own station is there now, and can be looked at.
   const above = report.success ? stationUp(report.job) : null;
   /** One half of the ship to Europa. */
-  const half = report.success ? (europaLandText.up[report.job ?? ''] ?? null) : null;
+  const half = report.success ? halfUpText(report.job, company) : null;
   // It leaves the Earth for good, so its orbit is only the first step.
   const kind = report.success ? kindOfJob(report.job) : null;
   const voyage = (kind && company?.mars?.voyages.findLast((one) => one.kind === kind)) ?? null;

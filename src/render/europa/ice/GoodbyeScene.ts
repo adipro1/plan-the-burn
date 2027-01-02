@@ -53,12 +53,14 @@ const DOWN = (() => {
 })();
 const PRESSES = 3;
 
+/** Seconds in which the player's hand comes to the button. */
+const REACHES = 0.28;
 /** The far picture stands still for a moment before the light, in seconds. */
 const ARRIVES = 1.1;
 
 const VIEWS = {
-  sent: { yaw: -62, horizon: -1.5, fov: 38, far: 46, x: 0.12, y: 0.14 },
-  sentEnd: { yaw: -76, horizon: -1.5, fov: 36, far: 40, x: 0.06, y: 0.16 },
+  sent: { yaw: -58, horizon: -1.5, fov: 36, far: 46, x: 0.14, y: 0.12 },
+  sentEnd: { yaw: -68, horizon: -1.5, fov: 34, far: 40, x: 0.08, y: 0.14 },
   grows: { yaw: 4, horizon: 0.72, fov: 34, far: 66, x: -0.42, y: -0.3 },
   growsEnd: { yaw: 8, horizon: 0.56, fov: 38, far: 74, x: -0.3, y: -0.14 },
   falls: { yaw: 6, horizon: 0.6, fov: 48, far: 52, x: -0.1, y: 0.02 },
@@ -137,12 +139,12 @@ export class GoodbyeScene extends IceFilm<GoodbyeBeat> {
     this.reel.set(this.reel.shots);
   }
 
-  #view(beat: GoodbyeBeat, share: number): View {
-    const s = smooth(0, 1, share);
-    if (beat === 'sent') return blend(VIEWS.sent, VIEWS.sentEnd, share * 0.55);
-    if (beat === 'hears') return blend(VIEWS.sent, VIEWS.sentEnd, 0.55 + share * 0.45);
-    if (beat === 'grows') return blend(VIEWS.grows, VIEWS.growsEnd, s);
-    return blend(VIEWS.falls, VIEWS.fallsEnd, share * share);
+  #view(beat: GoodbyeBeat, share: number): void {
+    const { view } = this.sight;
+    if (beat === 'sent') blend(view, VIEWS.sent, VIEWS.sentEnd, share * 0.55);
+    else if (beat === 'hears') blend(view, VIEWS.sent, VIEWS.sentEnd, 0.55 + share * 0.45);
+    else if (beat === 'grows') blend(view, VIEWS.grows, VIEWS.growsEnd, smooth(0, 1, share));
+    else blend(view, VIEWS.falls, VIEWS.fallsEnd, share * share);
   }
 
   protected paint(gl: WebGLRenderer, screen: Screen): void {
@@ -152,7 +154,9 @@ export class GoodbyeScene extends IceFilm<GoodbyeBeat> {
     const { seconds, clock } = reel;
     const flash = reel.find('flash')?.start ?? 0;
     now.beat = beat;
-    now.pressed = smooth(this.#pressedAt, this.#pressedAt + 0.16, seconds);
+    // The player's hand has to reach it first.
+    const down = this.#pressedAt + (this.#mine ? REACHES : 0);
+    now.pressed = smooth(down, down + 0.16, seconds);
     now.signal = seconds < flash + ARRIVES ? 1 : 0;
     this.#flash.visible = false;
     screen.begin(gl, true);
@@ -160,7 +164,7 @@ export class GoodbyeScene extends IceFilm<GoodbyeBeat> {
       const stays = seconds - (this.#pressedAt - PRESSES);
       // The player's own hand comes only when it is called. A child takes a breath first.
       const near = this.#mine
-        ? smooth(0, 0.1, seconds - this.#pressedAt)
+        ? smooth(0, REACHES, seconds - this.#pressedAt)
         : smooth(0.5, PRESSES - 0.2, stays);
       this.#desk.draw(gl, camera.aspect, share, near, now.pressed, clock);
       screen.end(gl);
@@ -171,28 +175,27 @@ export class GoodbyeScene extends IceFilm<GoodbyeBeat> {
       screen.end(gl);
       return;
     }
-    const t = {
-      sent: mix(-5200, -4700, share),
-      hears: mix(-4700, -4300, share),
-      grows: DOWN + mix(-2100, -520, share ** 0.85),
-      falls: DOWN - 150 * (1 - share) ** 1.35 - 3,
-    }[beat];
+    let t = mix(-5200, -4700, share);
+    if (beat === 'hears') t = mix(-4700, -4300, share);
+    else if (beat === 'grows') t = DOWN + mix(-2100, -520, share ** 0.85);
+    else if (beat === 'falls') t = DOWN - 150 * (1 - share) ** 1.35 - 3;
     const { x, y, vx, vy } = passAt(FALL, t);
     const high = Math.hypot(x, y) - GANYMEDE.radius;
     this.ice.set('near', 1 - smooth(500, 1900, high));
     this.ice.set('runs', beat === 'falls' ? 0.12 : 0);
     const over = -Math.atan2(x, y);
     const flies = Math.atan2(vy, vx);
-    this.show(gl, screen, {
-      x,
-      y,
-      lean: mix(flies, mix(over, flies, 0.5), 1 - smooth(100, 900, high)),
-      view: this.#view(beat, share),
-      below: smooth(6000, 200, high),
-      power: mix(2.5, 1.5, smooth(200, 3500, high)),
-      shake: 0,
-      ship: true,
-    });
+    const { sight } = this;
+    const home = beat === 'sent' || beat === 'hears';
+    sight.x = x;
+    sight.y = y;
+    sight.lean = mix(flies, mix(over, flies, 0.5), 1 - smooth(100, 900, high));
+    sight.home = home;
+    this.#view(beat, share);
+    sight.below = home ? 0.2 : smooth(6000, 200, high);
+    sight.power = mix(2.5, 1.5, smooth(200, 3500, high));
+    sight.ship = true;
+    this.show(gl, screen);
     screen.end(gl);
   }
 
@@ -202,16 +205,15 @@ export class GoodbyeScene extends IceFilm<GoodbyeBeat> {
     const away = 11500 + since * 40;
     this.ice.set('near', 0);
     this.ice.set('runs', 0);
-    this.show(gl, screen, {
-      x: -away * 0.86,
-      y: away * 0.51,
-      lean: 0,
-      view: VIEWS.away,
-      below: 0,
-      power: 1.35,
-      shake: 0,
-      ship: false,
-    });
+    const { sight } = this;
+    sight.x = -away * 0.86;
+    sight.y = away * 0.51;
+    sight.lean = 0;
+    sight.home = sight.ship = false;
+    blend(sight.view, VIEWS.away, VIEWS.away, 0);
+    sight.below = 0;
+    sight.power = 1.35;
+    this.show(gl, screen);
     const after = since - ARRIVES;
     const light = after < 0 ? 0 : Math.exp(-after * 1.3) * smooth(0, 0.07, after);
     if (light < 0.004) return;

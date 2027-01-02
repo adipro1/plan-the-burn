@@ -123,6 +123,10 @@ export function promises(design: ShipDesign): { readonly fuel: number; readonly 
   };
 }
 
+/** How many dots stand for its dives. Braking close to Jupiter can leave more than it began with. */
+export const dotsOf = (design: ShipDesign, rounds: number): number =>
+  Math.floor(Math.max(roundsOf(design), rounds) + 1e-6);
+
 /** kg, M and days of both halves together. */
 export function billOfShip(design: ShipDesign) {
   const { mass, cost, days } = weighShip(design);
@@ -132,7 +136,8 @@ export function billOfShip(design: ShipDesign) {
     // The lightest drawing is in the weight of the job already.
     mass: (a?.payload ?? 0) + (b?.payload ?? 0) + mass - 200,
     price: (a?.gear?.price ?? 0) + (b?.gear?.price ?? 0) + cost,
-    days: (a?.gear?.days ?? 0) + days,
+    // The hall builds one after the other.
+    days: (a?.gear?.days ?? 0) + (b?.gear?.days ?? 0) + days,
   };
 }
 

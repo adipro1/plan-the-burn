@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { PAYS } from '../../data/company/europa.ts';
+import { LATE_COSTS, PAYS } from '../../data/company/europa.ts';
 import type { WayOption, WayQuestion } from '../../game/company/europa/voyage.ts';
 import { type AskedWay, europaRoomText } from '../../text/europa-room.ts';
 import { firstName } from '../../text/astronauts.ts';
@@ -68,7 +68,18 @@ export function Ask({
                   data-silent
                 >
                   <span className="title text-lg">{name}</span>
-                  <Facts option={option} photo={ask === 'mars' && key === 'near'} />
+                  <Facts
+                    option={option}
+                    brings={
+                      ask !== 'mars'
+                        ? null
+                        : key === 'near'
+                          ? [text.photo, PAYS.rover]
+                          : view.rover.sees
+                            ? [text.star, PAYS.star]
+                            : null
+                    }
+                  />
                   <span className="trouble-price">
                     {ask === 'wing' && key === 'walk' && view.walker
                       ? `${firstName(view.walker)}. ${price}`
@@ -93,11 +104,18 @@ export function Ask({
   );
 }
 
-function Facts({ option: { dives, worst, health }, photo }: { option: WayOption; photo: boolean }) {
+function Facts({
+  option: { dives, worst, health },
+  brings,
+}: {
+  option: WayOption;
+  /** A photo, and the M that it brings. */
+  brings: readonly [words: string, pays: number] | null;
+}) {
   const most = worst ?? dives;
   return (
     <span className="mars-facts">
-      {photo && <span data-good>{`${text.photo}, +${million(PAYS.rover)}`}</span>}
+      {brings && <span data-good>{`${brings[0]}, +${million(brings[1])}`}</span>}
       <span data-good={most < 0.25 || undefined} data-low={most > 1.9 || undefined}>
         {europaRoomText.costs(dives, most)}
       </span>
@@ -122,6 +140,7 @@ export function Go({
 }) {
   const { design } = view.europa;
   const [over, setOver] = useState(false);
+  const late = view.day - view.start;
   const says = text.go.says(design?.name ?? '');
   return (
     <Sheet label={says} className="mars-call eu-call" role="alertdialog" cover={cover}>
@@ -131,7 +150,7 @@ export function Go({
       <div className="mars-call-words eu-go">
         <h1 className="text-2xl">{says}</h1>
         <p className="text-lg text-muted">{text.go.about}</p>
-        <p className="mars-sign">{text.late(view.day - view.start)}</p>
+        <p className="mars-sign">{text.late(late, late * LATE_COSTS)}</p>
         <div
           onMouseEnter={() => setOver(true)}
           onMouseLeave={() => setOver(false)}
