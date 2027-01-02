@@ -14,7 +14,7 @@ const Mortal = lazy(() => import('../astronauts/Mortal.tsx'));
 const LOOKS: readonly Look[] = ['auto', 'smooth', 'beautiful'];
 
 /** The version for itch.io comes without the older game. */
-const WITH_OLD = import.meta.env['VITE_ITCH'] !== '1';
+const WITH_OLD = import.meta.env.VITE_ITCH !== '1';
 
 export function SettingsSheet() {
   const { hour: chosen, skyHour, look } = useLand();
