@@ -27,6 +27,7 @@ import {
   stepOf,
   unreadReport,
 } from '../game/company/rocket/agency.ts';
+import { europaAsks } from '../game/company/europa/agency.ts';
 import { marsAsks } from '../game/company/mars/agency.ts';
 import { asksNow } from '../game/company/moonway.ts';
 import { chapterOf } from '../game/company/rocket/hangar.ts';
@@ -69,6 +70,8 @@ export type Screen =
   | 'station'
   /** The room with the map of the planets. */
   | 'mars'
+  /** The room of the ship to Europa. */
+  | 'europa'
   /** Who sits in the rocket on the pad. */
   | 'crew'
   /** The first pages of the next chapter. */
@@ -85,6 +88,10 @@ export type Screen =
 /** What the Mars room is opened for. Without it, only the map is there. */
 export type MarsCard = 'send' | 'bench' | 'yard' | 'letter' | 'plate' | 'album' | 'drive';
 export type Speed = 2 | 5;
+/** What the room of the ship is opened for. Without it, it shows what is next by itself. */
+export type EuropaCard = 'draw' | 'letter' | 'album';
+/** Days a second while the player sits beside the sleeping ship, and in its quiet week. */
+const DOZE = { way: 45, tour: 9 } as const;
 /** Days a second while the player skips a wait. */
 const SKIP_SPEED = 45;
 /**
@@ -176,6 +183,10 @@ interface AgencyState {
   screen: Screen | null;
   /** The card in the Mars room that somebody was sent to. */
   marsAt: MarsCard | null;
+  /** The same for the room of the ship. */
+  europaAt: EuropaCard | null;
+  /** The player stays beside the sleeping ship, and the years rush by until it calls. Costs nothing. */
+  doze: boolean;
   /** The plot that the build screen is about. */
   plot: number | null;
   /** The building that waits for a click on a plot. */
@@ -230,6 +241,8 @@ export const useAgency = create<AgencyState>()(() => ({
   idle: false,
   screen: null,
   marsAt: null,
+  europaAt: null,
+  doze: false,
   plot: null,
   placing: null,
   designing: null,
@@ -517,6 +530,9 @@ const QUIET = [
   'mars-call',
   'mars-there',
   'mars-picture',
+  // So does the room of the ship.
+  'europa-call',
+  'europa-back',
 ];
 const isAlert = ({ stop, kind, values }: Notice) =>
   stop &&
@@ -714,6 +730,8 @@ export function open(screen: Screen | null, more: Partial<AgencyState> = {}): vo
   useAgency.setState({
     screen,
     marsAt: null,
+    europaAt: null,
+    doze: false,
     why: null,
     designing: null,
     bench: null,
@@ -740,14 +758,15 @@ export function isRunning(state: AgencyState): boolean {
     state.title === null &&
     state.saving !== 'elsewhere' &&
     state.saving !== 'moved' &&
-    (lessonOf(state.company) ? isWaiting(state.company) : state.running) &&
+    (lessonOf(state.company) ? isWaiting(state.company) : state.running || dozes(state) !== null) &&
     !state.company.rescue &&
-    // The room of Mars is a place to be in, so the days go on there.
-    (state.screen === null || state.screen === 'mars') &&
+    // The rooms of Mars and of the ship are places to be in, so the days go on there.
+    (state.screen === null || state.screen === 'mars' || state.screen === 'europa') &&
     state.placing === null &&
     !state.advert &&
     !crewSpeaks(state.company, state.skipTo !== null) &&
     !marsAsks(state.company) &&
+    !europaAsks(state.company) &&
     state.launchDay === null &&
     state.after === null &&
     state.result === null &&
@@ -761,11 +780,22 @@ export function isRunning(state: AgencyState): boolean {
   );
 }
 
+/** What the days rush by for in the room of the ship, or null. Its quiet week passes by itself. */
+function dozes({ company, screen, doze }: AgencyState): keyof typeof DOZE | null {
+  const { europa } = company ?? {};
+  if (screen !== 'europa' || !europa) return null;
+  if (europa.stage === 'tour') return 'tour';
+  return doze && ['joins', 'ready', 'way'].includes(europa.stage) ? 'way' : null;
+}
+/** The player sits down beside the ship until it calls, or gets up again. */
+export const sleepBeside = (doze: boolean): void => useAgency.setState({ doze });
+
 let idleDays = 0;
 let patience = PATIENCE;
 
 /** Stops the clock after some days in which nobody had anything to do. */
 function watchIdleness(company: Company): void {
+  if (dozes(useAgency.getState())) return;
   idleDays = isIdle(company) && !looksAtMars(company) ? idleDays + 1 : 0;
   if (idleDays < patience) return;
   idleDays = 0;
@@ -874,7 +904,10 @@ export function runClock(): () => void {
       return;
     }
     const lesson = state.company !== null && lessonOf(state.company) !== null;
-    part += seconds * (lesson ? LESSON_SPEED : skipping ? SKIP_SPEED : state.speed);
+    const dozing = dozes(state);
+    part +=
+      seconds *
+      (lesson ? LESSON_SPEED : skipping ? SKIP_SPEED : dozing ? DOZE[dozing] : state.speed);
     while (part >= 1 && isRunning(useAgency.getState()) && watched()) {
       part -= 1;
       passDay();

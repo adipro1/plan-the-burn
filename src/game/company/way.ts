@@ -13,7 +13,9 @@ import {
   wantsComeback,
   WEEK_ABOVE,
 } from './moonway.ts';
+import { halfOfJob } from '../../data/company/europa.ts';
 import { kindOfJob } from '../../data/company/mars.ts';
+import { EUROPA_IDEAS, europaAims } from './europa/way.ts';
 import { MARS_IDEAS, marsAims } from './mars/way.ts';
 import { isRunning, knows, runningProjects } from './research.ts';
 import {
@@ -83,7 +85,13 @@ const FOR_MOON: readonly Works[] = [
   { kind: 'hall', level: 3, why: 'moon' },
   { kind: 'pad', level: 3, why: 'moon' },
 ];
-const MOONSHIPS: ReadonlySet<string> = new Set(['moon-lander-up', 'moon-crew', 'mars-rover']);
+const MOONSHIPS: ReadonlySet<string> = new Set([
+  'moon-lander-up',
+  'moon-crew',
+  'mars-rover',
+  'europa-tank',
+  'europa-ship',
+]);
 /** Jobs for the largest rocket. */
 const LARGE: ReadonlySet<string> = new Set([
   'station',
@@ -126,6 +134,8 @@ export type RocketWhy =
   | 'weather'
   | 'asteroid'
   | 'rover'
+  | 'ship-tank'
+  | 'ship-tools'
   | 'great';
 const WHY: Readonly<Record<string, RocketWhy>> = {
   [FIRST_ROCKET_JOB]: 'job',
@@ -145,6 +155,8 @@ const WHY: Readonly<Record<string, RocketWhy>> = {
   'mars-small-rover': 'rover',
   'mars-rover': 'rover',
   asteroid: 'asteroid',
+  'europa-tank': 'ship-tank',
+  'europa-ship': 'ship-tools',
 };
 /** Several clients call, and the player says who comes first. */
 export type ChooseWhy = 'meet' | 'earn' | 'more' | 'practise' | 'scouts';
@@ -169,7 +181,7 @@ export const aimOf = (company: Company): readonly string[] =>
   chapterOf(company) < 2
     ? []
     : (wayOf(company).find((keys) => !keys.some((key) => jobDone(company, key))) ??
-      marsAims(company));
+      (chapterOf(company) > 4 ? europaAims(company) : marsAims(company)));
 
 /** Whether a flight was the first of its kind that worked, so that the whole land celebrates. */
 export function greatFlight(company: Company, report: RocketReport): boolean {
@@ -178,6 +190,8 @@ export function greatFlight(company: Company, report: RocketReport): boolean {
   if (!success || (phase && phase.end === null)) return false;
   if (report.end === 'orbit' && hangarOf(company).orbits === 1) return true;
   if (job === WEEK_ABOVE && hangarOf(company).jobs[job] === 1) return true;
+  // Both halves of the ship.
+  if (halfOfJob(job)) return true;
   // The first one that leaves the Earth for good, and the rover.
   if (job !== null && kindOfJob(job))
     return company.mars?.swung === undefined || job.endsWith('rover');
@@ -192,9 +206,11 @@ export function greatFlight(company: Company, report: RocketReport): boolean {
 
 /** Whether the last craft has docked. */
 export const chapterFlown = (company: Company): boolean =>
-  chapterOf(company) > 3
-    ? !!company.mars?.drive?.end
-    : chapterOf(company) > 1 && aimOf(company).length === 0;
+  chapterOf(company) > 4
+    ? !!company.europa?.end
+    : chapterOf(company) > 3
+      ? !!company.mars?.drive?.end
+      : chapterOf(company) > 1 && aimOf(company).length === 0;
 
 /** About what a rocket for a job costs with its launch, M. The workshop knows it exactly. */
 function roughPrice(job: string | null): number {
@@ -262,7 +278,9 @@ export function nextIdea(company: Company): string | null {
     [
       ...WAY_IDEAS,
       ...(chapterOf(company) > 2 ? MOON_IDEAS : []),
-      ...(chapterOf(company) > 3 ? MARS_IDEAS : []),
+      // What is missing for the ship comes before whatever was left out on the way to Mars.
+      ...(chapterOf(company) > 4 ? EUROPA_IDEAS : []),
+      ...(chapterOf(company) === 4 ? MARS_IDEAS : []),
     ].find(
       (key) =>
         !knows(company, key) &&
@@ -386,7 +404,7 @@ function wantedFlight(company: Company): FlightStep | null {
 const SAVED = 14;
 /** What the hall can do while everybody waits for the planets. Nothing, if a window is near. */
 function betweenWindows(company: Company): FlightStep | null {
-  if (marsAims(company, HALL_TIME).length > 0) return null;
+  if (chapterOf(company) === 4 && marsAims(company, HALL_TIME).length > 0) return null;
   // The lab comes first: what it finds out decides what can fly in the next window.
   if (nextIdea(company) !== null && runningProjects(company).length === 0) return null;
   const stone = 'asteroid';

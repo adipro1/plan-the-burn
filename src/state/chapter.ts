@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { canBeginEuropa } from '../game/company/europa/agency.ts';
 import { canBeginMars } from '../game/company/mars/agency.ts';
 import { canBeginMoon } from '../game/company/moonway.ts';
 import { canBeginRockets } from '../game/company/rocket/agency.ts';
@@ -10,7 +11,8 @@ import { OPEN_CHAPTERS } from './open.ts';
 export const canTurnPage = (company: Company): boolean =>
   (OPEN_CHAPTERS >= 2 && canBeginRockets(company)) ||
   (OPEN_CHAPTERS >= 3 && canBeginMoon(company)) ||
-  (OPEN_CHAPTERS >= 4 && canBeginMars(company));
+  (OPEN_CHAPTERS >= 4 && canBeginMars(company)) ||
+  (OPEN_CHAPTERS >= 5 && canBeginEuropa(company));
 
 /** The game in which the player has said "not yet". It is asked again after loading the page. */
 const usePatience = create<{ game: number | null }>()(() => ({ game: null }));

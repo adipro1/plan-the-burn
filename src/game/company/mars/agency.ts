@@ -579,7 +579,9 @@ function fetchKept(company: Company): void {
 export const marsHandlers: Handlers = {
   'mars-window'(company) {
     if (!company.mars) return;
-    tell(company, 'mars-window', { until: windowOf(company).closes }, true);
+    // In chapter 5 only a rocket that still waits in its shed wants to know it.
+    if (chapterOf(company) < 5 || company.mars.kept?.length)
+      tell(company, 'mars-window', { until: windowOf(company).closes }, true);
     fetchKept(company);
   },
   'mars-fetch': fetchKept,

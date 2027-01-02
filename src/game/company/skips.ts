@@ -3,6 +3,7 @@ import { centreOf } from './astronauts/crew.ts';
 import type { Change } from './engine.ts';
 import { isWaiting } from './guide.ts';
 import { forecast } from './money.ts';
+import { europaAsks } from './europa/agency.ts';
 import { callOf, landingOf, launchClosed, marsAsks } from './mars/agency.ts';
 import { buildDay, marsNeeds } from './mars/way.ts';
 import { isRunning, researchEnds } from './research.ts';
@@ -56,7 +57,9 @@ export type WaitKind =
   /** The day on which somebody should begin to build for the next window. */
   | 'planets'
   | 'yard'
-  | 'picture';
+  | 'picture'
+  /** The ship to Europa calls, or its halves meet. */
+  | 'europa';
 
 /** The next moment that needs the player, as far as anybody can plan it. */
 export interface Wait {
@@ -195,6 +198,14 @@ function plannedAtMars(company: Company): Planned[] {
           { kind: 'window', until, after, ...((waits || mars.kept?.length) && { stops: true }) },
         ];
       }
+      case 'europa-joins':
+      case 'europa-go':
+      case 'europa-mars':
+      case 'europa-earth':
+      case 'europa-cold':
+      case 'europa-jupiter':
+      case 'europa-back':
+        return [{ kind: 'europa', until, after: nothing, stops: true }];
       case 'mars-yard':
         return [{ kind: 'yard', until, after: nothing, stops: true }];
       case 'mars-picture':
@@ -223,6 +234,7 @@ const WORTH_IT: readonly WaitKind[] = [
   'planets',
   'yard',
   'picture',
+  'europa',
 ];
 
 /**
@@ -294,6 +306,8 @@ export function stillComing(company: Company, wait: Wait): boolean {
     case 'yard':
     case 'picture':
       return company.day < wait.until;
+    case 'europa':
+      return company.day < wait.until && !europaAsks(company);
     case 'voyage':
       return company.day < wait.until && !marsAsks(company);
   }
@@ -315,12 +329,14 @@ export const looksAtMars = (company: Company): boolean => {
   const drive = company.mars?.drive;
   return (
     (!!drive && !drive.end && (drive.until !== null || drive.unseen === true)) ||
+    europaAsks(company) ||
+    company.europa?.stage === 'tour' ||
     callOf(company) !== null ||
     landingOf(company) !== null
   );
 };
 /** What is told even then: Mars itself, the end of a chapter, and whatever has a date. */
-const NOW = /^(mars-|milestone-|deadline-|tax-|flight-|money-)/;
+const NOW = /^(mars-|europa-|milestone-|deadline-|tax-|flight-|money-)/;
 export const holds = (company: Company, { kind }: Notice): boolean =>
   looksAtMars(company) && !NOW.test(kind);
 

@@ -19,7 +19,12 @@ export type ChapterGoal =
   | 'mars-scout'
   | 'red-yard'
   | 'rover-lands'
-  | 'old-river';
+  | 'old-river'
+  | 'ship-built'
+  | 'past-home'
+  | 'at-jupiter'
+  | 'strong-signs'
+  | 'ocean';
 
 /** Goals whose way is not built yet. Everybody sees them, and nobody is sent there. */
 export const STILL_TO_COME: readonly ChapterGoal[] = [];
@@ -46,5 +51,9 @@ export const CHAPTERS: readonly ChapterInfo[] = [
     key: 'mars',
     goals: ['to-mars', 'mars-scout', 'red-yard', 'rover-lands', 'old-river'],
   },
-  { number: 5, key: 'europa', goals: [] },
+  {
+    number: 5,
+    key: 'europa',
+    goals: ['ship-built', 'past-home', 'at-jupiter', 'strong-signs', 'ocean'],
+  },
 ];

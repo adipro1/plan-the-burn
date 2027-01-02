@@ -116,6 +116,7 @@ const missingFor = (company: Company, job: string): string[] =>
   );
 /** The same for the scout that can be known first, or null as soon as one of them can be built. */
 export function marsNeeds(company: Company): MarsNeed | null {
+  if (chapterOf(company) > 4) return null;
   const jobs = SCOUTS.map((kind) => MARS_JOB_OF[kind]).filter((job) => marsWants(company, job));
   const left = (job: string) =>
     missingFor(company, job).reduce((sum, one) => {
