@@ -138,7 +138,7 @@ export class RadarStrip {
       page.stroke();
       page.setLineDash([]);
       page.lineWidth = 3.5;
-      page.strokeStyle = bad ? '#ff6251' : '#5cc0ff';
+      page.strokeStyle = '#ffb71b';
       page.beginPath();
       for (let x = 0; x <= reach; x += 4) page.lineTo(14 + x, 26 + gap(x / (WIDE - 40)));
       page.stroke();
@@ -172,7 +172,7 @@ export class RadarStrip {
       page.beginPath();
       page.roundRect(40, 62, WIDE - 80, 12, 6);
       page.fill();
-      page.fillStyle = bad ? '#ff6251' : '#5cc0ff';
+      page.fillStyle = '#ffb71b';
       page.beginPath();
       page.roundRect(40, 62, Math.max(12, (WIDE - 80) * full), 12, 6);
       page.fill();

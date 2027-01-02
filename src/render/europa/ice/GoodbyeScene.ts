@@ -17,7 +17,7 @@ import { IceFilm, type View, blend } from './IceFilm.ts';
 import { GANYMEDE, type Pass, passAt } from './flyby.ts';
 
 export type GoodbyeBeat =
-  'sent' | 'hears' | 'grows' | 'button' | 'falls' | 'flash' | 'stops' | 'silence';
+  'sent' | 'hears' | 'grows' | 'mina' | 'button' | 'falls' | 'flash' | 'stops' | 'silence';
 export interface GoodbyeNow {
   beat: GoodbyeBeat;
   /** 0 to 1: how far down the button is. */
@@ -89,9 +89,11 @@ export class GoodbyeScene extends IceFilm<GoodbyeBeat> {
     this.#mine = hand === 'me';
     this.#desk = this.own(new Desk(this.scene.environment!, words, !this.#mine));
     const shots = line<GoodbyeBeat>(
-      ['sent', 6],
-      ['hears', 4.5],
-      ['grows', 7.5],
+      ['sent', 5.5],
+      ['hears', 4],
+      ['grows', 7],
+      // First her face, which the page draws over the dark.
+      ...(this.#mine ? [] : [['mina', 3.2] as const]),
       ['button', 6],
       ['falls', 5.5],
       ['flash', 3.6],
@@ -160,6 +162,12 @@ export class GoodbyeScene extends IceFilm<GoodbyeBeat> {
     now.signal = seconds < flash + ARRIVES ? 1 : 0;
     this.#flash.visible = false;
     screen.begin(gl, true);
+    if (beat === 'mina') {
+      gl.setClearAlpha(1);
+      gl.clear();
+      screen.end(gl);
+      return;
+    }
     if (beat === 'button') {
       const stays = seconds - (this.#pressedAt - PRESSES);
       // The player's own hand comes only when it is called. A child takes a breath first.

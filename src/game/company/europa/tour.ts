@@ -57,7 +57,7 @@ export interface TourPlan {
 /** More than any ship can have. */
 const MOST = 16;
 const HONEST = 0.85;
-const TROUBLE = 0.55;
+const TROUBLE = 0.5;
 const KINDS: readonly PlaceKind[] = ['crack', 'broken', 'plain'];
 const TROUBLES: readonly Trouble[] = ['blind', 'off', 'hot', 'restart'];
 /** km. Under it the ice counts as thin. */
@@ -187,6 +187,8 @@ export interface ThinPlace {
   readonly looks: 'thin' | 'thick';
   /** The eye for heat has measured it, so there is no doubt. */
   readonly sure: boolean;
+  /** km of ice, if the eye for heat has measured it. */
+  readonly km?: number;
 }
 /** Why the last dive comes: the player wants it, the fuel is gone, or the ship cannot do more. */
 export type LastWhy = 'enough' | 'fuel' | 'tired';
@@ -274,6 +276,15 @@ const gradeOf = (proof: number): Grade =>
 export const clearAt = (health: number): number => 0.4 + 0.6 * Math.min(1, health / 0.5);
 /** Points that the last dive can bring at most. */
 export const LAST_WORTH = 32;
+
+/** Three places that the ship knows, with the thinnest ice of all that it has seen among them. */
+function lastPlaces({ ice }: TourPlan, dives: readonly Dive[]): Place[] {
+  const been = [...new Set(dives.map(({ place }) => place))].reverse();
+  const [thinnest] = been.toSorted((a, b) => ice[a] - ice[b]);
+  const three = new Set([...(thinnest ? [thinnest] : []), ...been, ...PLACE_KEYS].slice(0, 3));
+  for (const place of PLACE_KEYS) if (three.size < 3) three.add(place);
+  return PLACE_KEYS.filter((place) => three.has(place));
+}
 
 /** Everything that has happened after these moves, and what the ship asks next. */
 export function flyTour(plan: TourPlan, moves: readonly string[]): TourState {
@@ -408,12 +419,12 @@ export function flyTour(plan: TourPlan, moves: readonly string[]): TourState {
     if (ends) why = health <= TIRED ? 'tired' : 'fuel';
   }
 
-  const been = PLACE_KEYS.filter((place) => dives.some((one) => one.place === place));
   const hot = design.tools.includes('heat');
-  const places = (been.length > 0 ? been : PLACE_KEYS.slice(0, 3)).map((place): ThinPlace => ({
+  const places = lastPlaces(plan, dives).map((place): ThinPlace => ({
     place,
     looks: (hot ? plan.ice[place] < THIN : plan.looks[place]) ? 'thin' : 'thick',
     sure: hot,
+    ...(hot && { km: plan.ice[place] }),
   }));
   const chosen = queue.shift();
   if (chosen === undefined) return state({ ask: 'thin', places, why: why ?? 'enough' });

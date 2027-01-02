@@ -18,10 +18,17 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { LAND, LIFE_SPOTS, MEADOW, PLOTS } from '../../data/land.ts';
 import { GROWTH, type Growth, type Life } from '../../game/company/life.ts';
 import type { FlightMood } from '../../state/landStore.ts';
-import { cloth, flagsLow, lampOutside } from './Buildings.ts';
+import { cloth, dimLamps, flagsLow, lampOutside } from './Buildings.ts';
 import { type Ahead, type Steps, finish } from './Ahead.ts';
 import { letGo, meshOf, standing } from './Kit.ts';
-import { LifePeople, MOODS, type Somebody, lightPeople, setCrowd } from './LifePeople.ts';
+import {
+  LifePeople,
+  MOODS,
+  type Somebody,
+  lightPeople,
+  setCrowd,
+  turnHeads,
+} from './LifePeople.ts';
 import {
   BLIMP_HEIGHT,
   CAR_BAYS,
@@ -135,6 +142,8 @@ export class LifeView {
   #burning: readonly number[] = [1, 1, 1];
   /** Somebody has switched them off. */
   lampsOut = false;
+  /** The four moons of Jupiter can be seen, as in binoculars. */
+  moons = false;
   #partyAt = 0;
   #low = 0;
   readonly #weld = [0, 0, 0, 0];
@@ -265,7 +274,7 @@ export class LifeView {
     const has = (name: Growth) => life.grown.includes(name);
     this.#board.visible = has('wall');
     this.#dish.visible = has('dish');
-    this.#blimp.visible = has('blimp');
+    this.#blimp.visible = has('blimp') && this.#party !== 'night';
     this.changed = true;
   }
 
@@ -386,8 +395,10 @@ export class LifeView {
     if (party === this.#party) return;
     this.#mina = mina;
     this.#lamplight = 1;
-    this.lampsOut = false;
+    this.lampsOut = this.moons = false;
     this.#jupiter.visible = party === 'night';
+    // It would hang right in front of the stars.
+    if (this.#life) this.#blimp.visible = party !== 'night' && this.#life.grown.includes('blimp');
     this.#party = party;
     this.#partyAt = outdoor.time.value;
     this.#show.setParty(party === 'night' ? null : party, grand);
@@ -478,16 +489,25 @@ export class LifeView {
       if (this.lampsOut)
         lamps.forEach((lamp, i) => {
           // One room keeps a little light, so that the hall is still there.
-          lamp.value = (this.#burning[i] ?? 0) * (0.05 + 0.95 * this.#lamplight);
+          lamp.value = (this.#burning[i] ?? 0) * (0.03 + 0.97 * this.#lamplight);
         });
+      dimLamps(0.02 + 0.98 * this.#lamplight);
+      outdoor.dark.value = 1 - this.#lamplight;
+      turnHeads(1 - this.#lamplight);
+      outdoor.clear.value = 1;
       const { lamp, jupiter } = VIGIL;
       outdoor.fireAt.value.set(...lamp);
       outdoor.fireColor.value.setRGB(1, 0.62, 0.3).multiplyScalar(1.1 * this.#lamplight);
-      const { bright } = this.#jupiter.material.uniforms;
+      const { bright, moons } = this.#jupiter.material.uniforms;
       if (bright) bright.value = jupiter * night.value * (1.25 - 0.45 * this.#lamplight);
+      if (moons)
+        moons.value += ((this.moons ? 1 : 0) - moons.value) * (1 - Math.exp(-seconds * 0.9));
       this.#lit = true;
     } else if (this.#lit) {
       this.#lit = false;
+      dimLamps(1);
+      turnHeads(0);
+      outdoor.clear.value = outdoor.dark.value = 0;
       outdoor.fireColor.value.setRGB(0, 0, 0);
     }
   }

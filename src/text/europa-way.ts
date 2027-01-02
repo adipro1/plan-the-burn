@@ -76,13 +76,17 @@ export const homeWords = {
   captions: {
     comes: () => 'Two years later, it comes past home.',
     night: () => 'Down there it is night.',
-    coast: (agency: string) => `And there, on the coast: ${agency}.`,
+    coast: (agency: string, lights: 0 | 1 | null) =>
+      lights === 0
+        ? `And there, on the coast: ${agency}. All dark.`
+        : `And there, on the coast: ${agency}.`,
+    mina: () => 'One window. That is Mina.',
     lights: (lights: 0 | 1 | null) =>
       lights === 0
-        ? 'Mina has asked everybody. Lights on!'
+        ? 'And now everybody.'
         : lights === 1
           ? 'Mina has asked everybody. Off…'
-          : 'A night like any other. Somebody is always up.',
+          : 'Everybody sleeps. Almost everybody.',
     back: () => '…and on again. A whole town winks.',
     saw: (name: string, lights: 0 | 1 | null) =>
       lights === null ? `${name} looks down, and flies on.` : `${name} has seen it.`,

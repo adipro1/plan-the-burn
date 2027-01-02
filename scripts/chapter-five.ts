@@ -81,7 +81,7 @@ function keepSave(company: Company): void {
     const notices = company.notices.slice(-20);
     writeFileSync(
       `${saves}/${name}.json`,
-      writeSave({ company: { ...company, notices }, seen: company.nextId }),
+      writeSave({ company: { ...company, notices }, seen: company.nextId - 1 }),
     );
   }
 }

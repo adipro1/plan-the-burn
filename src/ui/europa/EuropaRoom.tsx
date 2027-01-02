@@ -286,7 +286,13 @@ export function EuropaRoom(props: RoomProps) {
           onClose={closeLetter}
         />
       )}
-      {overlay && !open && tour && <Album tour={tour} onClose={() => setPanel(null)} />}
+      {overlay && !open && tour && (
+        <Album
+          tour={tour}
+          rover={view.way?.answers.mars?.key === 'near' ? view.rover.name : null}
+          onClose={() => setPanel(null)}
+        />
+      )}
     </div>
   );
 }

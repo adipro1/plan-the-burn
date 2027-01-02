@@ -107,6 +107,7 @@ import { workshopNow } from '../workshop/place.ts';
 import { enlarged } from '../land/scale.ts';
 import { WorkshopScreen } from '../workshop/WorkshopScreen.tsx';
 import { actionOf, FollowButton, useCompany, WorkBar, wordsOf } from './parts.tsx';
+import './storyDark.css';
 import { Sewing, Title } from '../title/Title.tsx';
 import { fetchGame, isOwnWindow, listenToOwnWindow } from '../../state/ownWindow.ts';
 import { Elsewhere, Moved, Unsaved, useLandPicture } from '../title/Unsaved.tsx';
@@ -186,6 +187,8 @@ export function AgencyApp() {
   const mars = useAgency((s) => s.screen === 'mars');
   const europa = useAgency((s) => s.screen === 'europa');
   useLastPages(company);
+  const dusk = useDusk(company);
+  const night = useCarry((s) => s.night);
   const party = useParty();
   useLearned(screen !== null && isSilent(screen) ? screen : null);
   const page = useRef<HTMLElement>(null);
@@ -303,6 +306,13 @@ export function AgencyApp() {
           )}
           {mode === 'land' && !later && !tried && !above && !mars && !europa && (
             <Land stage={stage} company={company} party={party} />
+          )}
+          {dusk && (
+            <div
+              className="story-dark"
+              data-over={screen !== null || undefined}
+              data-night={night}
+            />
           )}
           <JourneyMoments />
           {mode === 'ready' && !dark && <Ready stage={stage} />}
@@ -501,9 +511,12 @@ function Land({
   const state = useAgency();
   const { screen, launchDay, result, after } = state;
   const great = useCarry((s) => s.great);
+  // Whoever lets time run wants to go on, and then the crew may speak.
+  const quiet = useCarry((s) => s.quiet) && !state.running;
   const alert = party ? null : alertOf(state);
   const lateJob = useLateJob(alert);
-  const { moment, told: ending } = (party || looksAtMars(company) ? null : company.crew) ?? {};
+  const { moment, told: ending } =
+    (party || quiet || looksAtMars(company) ? null : company.crew) ?? {};
   const told = state.skipTo === null ? ending : null;
   const flown = state.own?.step === 'result' || state.firing !== null;
   const busy =
@@ -673,6 +686,19 @@ function useLastPages(company: Company | null): void {
     if (over && !asked && here) open(null);
   }, [over, asked, here]);
 }
+
+/**
+ * The ship is gone, and its last page has not been closed yet. From the end of the film on nothing of
+ * the day may be seen, until it is night.
+ */
+const useDusk = (company: Company | null): boolean => {
+  const ends = useAgency((s) => {
+    const alert = alertOf(s);
+    return alert?.kind === 'milestone-reached' && alert.values['mission'] === 'ocean';
+  });
+  const here = useLand((s) => s.mode === 'land');
+  return ends && here && company !== null && !europaAsks(company);
+};
 
 const chapterEnds = (state: ReturnType<typeof useAgency.getState>): boolean =>
   alertOf(state)?.kind === 'milestone-reached';

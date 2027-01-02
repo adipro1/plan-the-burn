@@ -49,6 +49,8 @@ const FRAGMENT = /* glsl */ `
   uniform vec3 pole;
   /** Half its width in the sky, as a sine, and its light. */
   uniform vec2 large;
+  /** The small moon Io: where it is, and half its width as a sine. 0 if it is not seen. */
+  uniform vec4 io;
   uniform mat3 turn;
   uniform samplerCube moonMap;
   uniform sampler2D leanMap;
@@ -136,6 +138,19 @@ const FRAGMENT = /* glsl */ `
       color = big.rgb;
       cover = big.a;
     }
+    if (io.w > 0.0) {
+      vec3 off = (ray - io.xyz * dot(ray, io.xyz)) / io.w;
+      float r = length(off);
+      float soft = length(fwidth(ray)) * 0.8 / io.w;
+      float there = dot(ray, io.xyz) > 0.0 ? smoothstep(1.0 + soft, 1.0 - soft, r) : 0.0;
+      if (there > 0.0) {
+        vec3 n = off - io.xyz * sqrt(max(0.0, 1.0 - r * r));
+        float spots = sin(n.x * 9.0 + 3.0 * sin(n.y * 7.0)) * sin(n.y * 11.0 + 2.0 * sin(n.z * 8.0));
+        vec3 yellow = mix(vec3(0.80, 0.66, 0.28), vec3(0.46, 0.25, 0.09), smoothstep(0.35, 0.8, spots) + 0.5 * smoothstep(0.6, 1.0, abs(n.y)));
+        color = mix(color, yellow * max(0.0, dot(n, sun)) * 1.9, there);
+        cover = max(cover, there);
+      }
+    }
     vec3 toMoon = -up * (radius + high);
     float ahead_ = dot(toMoon, ray);
     float gap = radius - length(toMoon - ray * ahead_);
@@ -163,6 +178,8 @@ export interface IceLook {
   readonly jupiter: Vector3;
   /** Half of its width in the sky, radians. */
   readonly wide: number;
+  /** Towards the small moon Io, if it is seen. */
+  readonly io?: Vector3;
 }
 
 const put = <T>(value: T) => ({ value });
@@ -214,6 +231,8 @@ export class Ice {
         jupiter: put(look.jupiter),
         pole: put(new Vector3(0.1, 0.86, -0.5).normalize()),
         large: put(this.#large),
+        // 1821 km, and about 290,000 km away when it stands between us and Jupiter.
+        io: put(look.io ? new Vector4(look.io.x, look.io.y, look.io.z, 0.0063) : new Vector4()),
         turn: put(new Matrix3()),
         moonMap: put(moon.map),
         leanMap: put(near.lean),

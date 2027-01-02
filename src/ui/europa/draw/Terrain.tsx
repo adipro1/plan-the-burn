@@ -186,3 +186,46 @@ export const Deep = memo(function Deep({
     </svg>
   );
 });
+
+/** The old rover on Mars, as the ship has seen it: a small dot, its long tracks and its shadow. */
+export const RoverFromAbove = memo(function RoverFromAbove() {
+  const track = 'M-10 176Q60 150 92 112T170 92Q190 90 204 84';
+  return (
+    <svg
+      viewBox="0 0 320 200"
+      preserveAspectRatio="xMidYMid slice"
+      className="eu-terrain"
+      aria-hidden="true"
+    >
+      <path d="M0 0h320v200H0z" fill="#b9673f" />
+      <path d="M0 40Q90 10 170 34T320 12V0H0z" fill="#a4552f" />
+      <path d="M0 200v-26q110-14 190 8t130-20v38z" fill="#a95a33" />
+      {Array.from({ length: 11 }, (_, i) => {
+        const r = 4 + seeded(i + 40) ** 2 * 20;
+        const [x, y] = [n(seeded(i + 7) * 320), n(seeded(i + 21) * 200)];
+        return (
+          <g key={i}>
+            <circle cx={x} cy={y} r={n(r)} fill="#8c4526" />
+            <circle
+              cx={x}
+              cy={y}
+              r={n(r * 0.8)}
+              fill="#c67a50"
+              transform="translate(1.500 1.500)"
+            />
+          </g>
+        );
+      })}
+      <g {...line} stroke="#7d3d22" strokeWidth="1.800">
+        <path d={track} />
+        <path d={track} transform="translate(2 8)" />
+      </g>
+      <path d="M200 84l34 12-4 10-30-12z" fill="#5e2c18" opacity=".7" />
+      <g transform="translate(208 86) rotate(-18)">
+        <path d="M-10-10h20v20h-20z" fill="#f2f4f6" />
+        <path d="M-7-7h6V7h-6zM1-7h6V7H1z" fill="#3f6fb5" />
+        <path d="M-10-13h5v3h-5zM5-13h5v3H5zM-10 10h5v3h-5zM5 10h5v3H5z" fill="#2c2624" />
+      </g>
+    </svg>
+  );
+});

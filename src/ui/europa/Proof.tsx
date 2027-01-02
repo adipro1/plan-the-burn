@@ -25,6 +25,7 @@ export function Home({ tour, hint }: { readonly tour: TourState; readonly hint: 
         <h2>{text.home}</h2>
         <b className="title" key={proof}>
           {proof}
+          <small>{text.of(PROOF.certain)}</small>
         </b>
       </header>
       <div className="eu-proof">
@@ -94,6 +95,7 @@ export function Memory({
               <i key={i} data-bad={i < red || undefined} />
             ))}
           </div>
+          <small>{text.failsWhat}</small>
         </div>
       )}
     </section>

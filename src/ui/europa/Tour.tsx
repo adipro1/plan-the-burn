@@ -119,44 +119,52 @@ export function Tour({
       </div>
       {!covered && !away && next?.ask === 'where' && at && (
         <>
-          <ul className="eu-places">
-            {next.offers.map(({ place, finds, seen, tools }) => (
-              <li key={place}>
-                <button
-                  type="button"
-                  aria-pressed={place === at}
-                  data-silent
-                  onClick={() => pick(place)}
-                >
-                  <Terrain place={place} />
-                  <span>
-                    <b className="title">{europaRoomText.places[place]}</b>
-                    <span>{europaRoomText.kinds[PLACES[place].kind][0]}</span>
-                    <span className="eu-finds">
-                      {text.points(...finds)}
-                      {tools.map((tool) => (
-                        <span key={tool} title={text.helps(europaRoomText.tools[tool][0])}>
-                          <ToolPicture tool={tool} />
-                        </span>
-                      ))}
+          <div className="eu-places">
+            <header className="land-panel">
+              <h1>{tour.dives.length === 0 ? text.where : text.more}</h1>
+              {tour.dives.length > 0 && (
+                <p data-low={tour.aboard >= 0.5 || undefined}>
+                  {tour.aboard >= 0.5 ? text.atStake(tour.aboard) : text.nothing}
+                </p>
+              )}
+            </header>
+            <ul>
+              {next.offers.map(({ place, finds, seen, tools }) => (
+                <li key={place}>
+                  <button
+                    type="button"
+                    aria-pressed={place === at}
+                    data-silent
+                    onClick={() => pick(place)}
+                  >
+                    <Terrain place={place} />
+                    <span>
+                      <b className="title">{europaRoomText.places[place]}</b>
+                      <span>{europaRoomText.kinds[PLACES[place].kind][0]}</span>
+                      <span className="eu-finds">
+                        {text.points(...finds)}
+                        {tools.map((tool) => (
+                          <span key={tool} title={text.helps(europaRoomText.tools[tool][0])}>
+                            <ToolPicture tool={tool} />
+                          </span>
+                        ))}
+                      </span>
+                      {seen && <small>{text.seen}</small>}
                     </span>
-                    {seen && <small>{text.seen}</small>}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
           <footer className="mars-foot">
             <Toni mood={next.risk > 0.25 ? 'worried' : 'calm'}>
-              {next.enough ? (
-                <span>
-                  <b>{text.more}</b> {text.moreAbout(clearAt(tour.health))}
-                </span>
-              ) : next.low ? (
-                text.low
-              ) : (
-                europaRoomText.kinds[PLACES[at].kind][1]
-              )}
+              {next.enough
+                ? text.moreAbout(clearAt(tour.health))
+                : tour.dives.length === 0
+                  ? text.first
+                  : next.low
+                    ? text.low
+                    : europaRoomText.kinds[PLACES[at].kind][1]}
             </Toni>
             <div>
               {next.enough && (

@@ -5,32 +5,67 @@ import { spaceMirror } from '../../land/own/meet/effects.ts';
 import { EarthBall } from '../../mars/voyage/EarthBall.ts';
 import { line, mix, smooth } from '../../mars/voyage/Reel.ts';
 import { type Pass, passAt } from '../../mars/voyage/pass.ts';
-import { Town, switched } from './Town.ts';
+import { Town, type TownLights, hallIsOn, switched } from './Town.ts';
+import { type HallModel, loadHall } from './TownBase.ts';
 import { WHITE_SUN, WayFilm, type WayKit, aim } from './WayFilm.ts';
-import { GROUPS } from './townPlan.ts';
 
 /** Past home at night, over the own town. */
-export type HomeBeat = 'comes' | 'night' | 'coast' | 'lights' | 'back' | 'saw' | 'on';
+export type HomeBeat = 'comes' | 'night' | 'coast' | 'mina' | 'lights' | 'back' | 'saw' | 'on';
 export interface HomeNow {
   beat: HomeBeat;
   /** km over the ground, and km/s against the Earth. */
   height: number;
   speed: number;
-  /** How many times a quarter of the town has been switched, and which way the last time. */
+  /** The window of Mina, how many parts of the town have been switched, which way, and the hall. */
+  mina: boolean;
   groups: number;
   on: boolean;
+  hall: boolean;
 }
 /** What the player has asked for: all lights on, off and on again, or nothing. */
 export type Lights = 0 | 1 | null;
-/** Share of the lamps that burn: on a usual night, and when everybody helps. */
-const USUAL = 0.34;
+/** Share of the lights that burn: late on a usual night, in the evening, and when everybody helps. */
+const USUAL = 0.2;
+const EVENING = 0.62;
 const ALL = 1;
+/** Seconds: when the window of Mina goes on, how long the light runs, when a wink shuts and opens. */
+const MINA_ON = 0.9;
+const RUNS = 5;
+const SHUTS = 1.2;
+const OPENS = 0.5;
+/** So many seconds before the end of the town the view begins to go down to the base. */
+const GOES_DOWN = 7.6;
+/** From where the town is seen, m. */
+const WAY = {
+  from: { eye: new Vector3(-205, 262, 800), look: new Vector3(-10, 30, 0) },
+  over: { eye: new Vector3(-20, 232, 742), look: new Vector3(44, 38, 0) },
+  base: { eye: new Vector3(268, 104, 596), look: new Vector3(292, 30, 150) },
+} as const;
+/** What `groups` has counted when a wink has shut. */
+const ALL_OFF = switched(99, 1);
+const DARK = { mina: false, groups: 0, on: false, hall: false };
+/** What burns in a view, so many seconds after it began. */
+function lightsOf(lights: Lights, beat: HomeBeat, since: number): TownLights {
+  if (lights === null) return { wave: -1, spread: 1, before: USUAL, after: USUAL, mina: 1 };
+  if (lights === 1) {
+    if (beat === 'coast') return { wave: -1, spread: 1, before: EVENING, after: 0, mina: 1 };
+    if (beat === 'lights') {
+      const mina = since < SHUTS + 0.25 ? 1 : 0;
+      return { wave: since - SHUTS, spread: 0.3, before: EVENING, after: 0, mina };
+    }
+    const wave = beat === 'back' ? since - OPENS : 99;
+    return { wave, spread: 0.55, before: 0, after: ALL, mina: wave > 0 ? 1 : 0 };
+  }
+  const wave = beat === 'lights' ? since - 0.3 : beat === 'saw' ? 99 : -1;
+  const mina = beat === 'coast' ? 0 : beat === 'mina' ? smooth(MINA_ON, MINA_ON + 0.12, since) : 1;
+  return { wave, spread: RUNS, before: 0, after: ALL, mina };
+}
 /** From behind the edge of the Earth. Down there it is night, and the ship still has the Sun. */
 const SUN = new Vector3(-0.8, -0.42, -0.43).normalize();
 const AXIS = new Vector3(0, 0, 1);
 /** What lies under the lowest point of the way: the coast of Europe. */
 const BELOW = { latitude: 44, longitude: 6 };
-const IN_TOWN: ReadonlySet<HomeBeat> = new Set(['coast', 'lights', 'back', 'saw']);
+const IN_TOWN: ReadonlySet<HomeBeat> = new Set(['coast', 'mina', 'lights', 'back', 'saw']);
 
 export function homePass(): Pass & { readonly height: number } {
   const { comes, height } = passOf('earth');
@@ -40,7 +75,7 @@ export function homePass(): Pass & { readonly height: number } {
 }
 
 export class HomeScene extends WayFilm<HomeBeat> {
-  readonly now: HomeNow = { beat: 'comes', height: 0, speed: 0, groups: 0, on: true };
+  readonly now: HomeNow = { beat: 'comes', height: 0, speed: 0, ...DARK };
   readonly pass = homePass();
   readonly #earth: EarthBall;
   readonly #town: Town;
@@ -51,7 +86,12 @@ export class HomeScene extends WayFilm<HomeBeat> {
   readonly #look = new Vector3();
   readonly #up = new Vector3();
 
-  private constructor(kit: WayKit, earth: EarthBall, { lights, well, buildings, bent }: HomeWish) {
+  private constructor(
+    kit: WayKit,
+    earth: EarthBall,
+    hall: HallModel | null,
+    { lights, well, buildings, bent }: HomeWish,
+  ) {
     super(kit);
     this.#earth = this.own(earth);
     this.#lights = lights;
@@ -72,19 +112,22 @@ export class HomeScene extends WayFilm<HomeBeat> {
     earth.turn
       .setFromUnitVectors(place, new Vector3(0, 1, 0))
       .premultiply(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), 0.5));
-    this.#town = this.own(new Town(kit.gl, kit.noise, buildings));
+    this.#town = this.own(new Town(kit.gl, kit.noise, buildings, hall));
     const shots: [HomeBeat, number][] = [
       ['comes', 5.4],
       ['night', 5.8],
-      ['coast', 4.6],
-      ['lights', lights === null ? 4.4 : 5],
+      ['coast', 4.4],
     ];
-    if (lights === 1) shots.push(['back', 4.6]);
-    shots.push(['saw', 3.8], ['on', 5.4]);
+    // One window, a breath, and then all the others. Or a wink: shut, a long breath, and open.
+    if (lights === 0) shots.push(['mina', 3.8], ['lights', 9]);
+    if (lights === 1) shots.push(['lights', 4.6], ['back', 4.4]);
+    if (lights === null) shots.push(['lights', 4.4]);
+    shots.push(['saw', 4.2], ['on', 5.4]);
     this.reel.set(line(...shots));
   }
   static async make(kit: WayKit, wish: HomeWish): Promise<HomeScene> {
-    return new HomeScene(kit, await EarthBall.load(kit.noise), wish);
+    const [earth, hall] = await Promise.all([EarthBall.load(kit.noise), loadHall()]);
+    return new HomeScene(kit, earth, hall, wish);
   }
 
   #time(beat: HomeBeat, share: number): number {
@@ -95,51 +138,48 @@ export class HomeScene extends WayFilm<HomeBeat> {
   }
 
   protected paint(gl: WebGLRenderer, screen: Screen): void {
-    const { shot, share } = this.reel.now();
+    const { shot, share, since } = this.reel.now();
     const beat = shot.key;
     const { now } = this;
     now.beat = beat;
     const state = passAt(this.pass, this.#time(beat, share));
     now.height = Math.hypot(state.x, state.y) - this.pass.radius;
     now.speed = Math.hypot(state.vx, state.vy);
-    if (IN_TOWN.has(beat)) this.#drawTown(gl, screen, beat, share);
+    if (IN_TOWN.has(beat)) this.#drawTown(gl, screen, beat, since);
     else this.#drawShip(gl, screen, beat, share, state);
   }
 
-  /** As the camera of the ship sees it: the whole town in one picture. */
-  #drawTown(gl: WebGLRenderer, screen: Screen, beat: HomeBeat, share: number): void {
+  /** As the camera of the ship sees it: first the whole town, and in the end the base. */
+  #drawTown(gl: WebGLRenderer, screen: Screen, beat: HomeBeat, since: number): void {
     const { now } = this;
-    const full = GROUPS + 0.4;
-    const runs = mix(-0.3, full, Math.min(1, Math.max(0, (share - 0.1) / 0.74)));
-    let [wave, before, after] = [-1, USUAL, ALL];
-    if (this.#lights === null) after = USUAL;
-    if (this.#lights === 1) [before, after] = [0.72, 0];
-    if (beat === 'lights') wave = runs;
-    if (beat === 'back') [wave, before, after] = [runs, 0, ALL];
-    if (beat === 'saw') [wave, before, after] = [full, 0, this.#lights === null ? USUAL : ALL];
-    const count = switched(wave);
-    now.on = this.#lights !== 1 || beat === 'back' || beat === 'saw';
-    if (this.#lights === null) now.groups = 0;
-    else if (beat === 'saw') now.groups = this.#lights === 1 ? 2 * GROUPS : GROUPS;
-    else now.groups = beat === 'back' ? GROUPS + count : count;
-    this.#town.set(wave, before, after, this.reel.clock);
-    // One long, slow way towards it, over all its views.
-    const first = this.reel.shots.find(({ key }) => key === 'coast');
-    const last = this.reel.shots.find(({ key }) => key === 'saw');
-    const from = first?.start ?? 0;
-    const until = last ? last.start + last.lasts : 1;
-    const t = (this.reel.seconds - from) / (until - from);
-    const s = mix(t, smooth(0, 1, t), 0.6);
+    const { clock, seconds } = this.reel;
+    const lights = lightsOf(this.#lights, beat, since);
+    now.mina = this.#lights === 0 && lights.mina > 0;
+    now.on = lights.after > 0;
+    const count = this.#lights === null ? 0 : switched(lights.wave, lights.spread);
+    now.groups =
+      beat === 'back' || (beat === 'saw' && this.#lights === 1) ? ALL_OFF + count : count;
+    now.hall = lights.after > USUAL && hallIsOn(lights.wave, lights.spread);
+    this.#town.set(lights, clock);
     const view = this.#view;
     view.aspect = this.camera.aspect;
-    this.#eye.set(mix(-190, 62, s), mix(480, 345, s), mix(880, 735, s));
-    this.#look.set(mix(20, 66, s), 0, mix(10, 48, s));
-    aim(view, this.#eye, this.#look, this.#up.set(0, 1, 0), mix(48, 44, s));
-    const opens = beat === 'coast' ? smooth(0, 0.2, share) : 1;
-    const closes = beat === 'saw' ? 1 - smooth(0.9, 1, share) : 1;
+    const start = this.reel.find('coast')?.start ?? 0;
+    const last = this.reel.find('saw');
+    const until = last ? last.start + last.lasts : 1;
+    // A long, slow way over the water. When all is lit it goes down to the base.
+    const t = (seconds - start) / (until - start);
+    const goes = this.#lights === null ? 0 : smooth(until - GOES_DOWN, until + 0.8, seconds);
+    this.#eye.lerpVectors(WAY.from.eye, WAY.over.eye, t).lerp(WAY.base.eye, goes);
+    this.#look.lerpVectors(WAY.from.look, WAY.over.look, t).lerp(WAY.base.look, goes);
+    aim(view, this.#eye, this.#look, this.#up.set(0, 1, 0), mix(44, 42, goes));
+    const opens = beat === 'coast' ? smooth(0, 1.1, since) : 1;
+    const closes = smooth(until, until - 0.5, seconds);
     gl.toneMappingExposure = 1.15 * opens * closes;
     screen.begin(gl, true);
-    this.#town.draw(gl, view, screen.drawn(true)[1]);
+    const high = screen.drawn(true)[1];
+    this.deep.sun.set(0, -1, 0);
+    this.deep.draw(gl, view, high, 0.6);
+    this.#town.draw(gl, view, high);
     screen.end(gl);
   }
 
@@ -152,6 +192,7 @@ export class HomeScene extends WayFilm<HomeBeat> {
   ): void {
     const { camera, ship } = this;
     const { clock } = this.reel;
+    if (beat !== 'on') Object.assign(this.now, DARK);
     const far = Math.hypot(state.x, state.y);
     const flies = Math.atan2(state.vy, state.vx);
     const s = smooth(0, 1, share);
@@ -190,13 +231,13 @@ export class HomeScene extends WayFilm<HomeBeat> {
     this.shine(SUN, LIGHT, 13 * lit, ship.root.position, 18);
     const near = Math.min(1, (this.pass.radius / far) ** 2 * 1.3);
     this.light.position.set(state.x, state.y, 0).normalize();
-    this.light.color.setRGB(0.16, 0.19, 0.27).multiplyScalar(beat === 'on' ? 2.4 : 1);
+    this.light.color.setRGB(0.16, 0.19, 0.27).multiplyScalar(beat === 'on' ? 5 : 1);
     // The night side sends back little: the glow of the towns and of the air.
     this.light.groundColor.setRGB(0.34, 0.33, 0.38).multiplyScalar(0.15 + 0.75 * near);
-    this.scene.environmentIntensity = 0.34;
+    this.scene.environmentIntensity = beat === 'on' ? 0.85 : 0.34;
     const dots = screen.drawn(true);
     gl.toneMappingExposure =
-      (beat === 'on' ? 1.05 : 0.78) * (beat === 'on' ? smooth(0, 0.1, share) : 1);
+      (beat === 'on' ? 1.3 : 0.78) * (beat === 'on' ? smooth(0, 0.1, share) : 1);
     screen.begin(gl, true);
     this.deep.draw(gl, camera, dots[1], 0.35);
     EYE.set(state.x / 1000, state.y / 1000, 0).addScaledVector(camera.position, 1e-6);
@@ -214,8 +255,11 @@ interface HomeWish {
   /** One panel of the second wing is bent. */
   readonly bent: boolean;
 }
-/** Whether the numbers of the ship are shown in this view. */
-export const overHome = (beat: HomeBeat): boolean => !IN_TOWN.has(beat);
+/**
+ * Whether the numbers of the ship are shown in this view. They belong to the right line, so a ship
+ * that is off it shows none.
+ */
+export const overHome = (beat: HomeBeat, well: boolean): boolean => well && !IN_TOWN.has(beat);
 const LOW_SUN = new Color(1, 0.62, 0.36);
 const LIGHT = new Color();
 const PLACE = new Vector3();

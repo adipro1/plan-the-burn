@@ -1,14 +1,19 @@
 import { useEffect, useRef } from 'react';
+import { WAY } from '../../../sim/europa/way.ts';
 import { europaRoomText } from '../../../text/europa-room.ts';
 import { calm } from '../pieces.tsx';
-import { drawTable, drawWay, tableIn, type WayPicture } from './drawWay.ts';
+import { type Box, drawTable, drawWay, tableIn, type WayPicture } from './drawWay.ts';
 
 /** How fast the picture follows the calendar and the panels, per second. */
 const FOLLOWS = 7;
+/** How fast it comes closer or goes back, per second. */
+const ZOOMS = 1.6;
+/** Until the ship has been past the Earth again, everything happens near the Sun. */
+const nearOn = (day: number) => (day < WAY.earth + 12 ? 1 : 0);
 /** Seconds of one beat of whatever blinks. */
 const BEAT = 2.4;
 
-export interface WayMapProps extends Omit<WayPicture, 'beat'> {
+export interface WayMapProps extends Omit<WayPicture, 'beat' | 'covered'> {
   /** Pixels of the window that are covered from below. */
   readonly bottom: number;
 }
@@ -17,9 +22,12 @@ export interface WayMapProps extends Omit<WayPicture, 'beat'> {
 export function WayMap(props: WayMapProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const wanted = useRef(props);
+  const covered = useRef<Box | null>(null);
   const wake = useRef<() => void>(() => undefined);
   useEffect(() => {
     wanted.current = props;
+    const panel = document.querySelector('.eu-status')?.getBoundingClientRect();
+    covered.current = panel ? [panel.left, 0, panel.right, panel.bottom] : null;
     wake.current();
   });
   useEffect(() => {
@@ -31,6 +39,7 @@ export function WayMap(props: WayMapProps) {
     const still = calm();
     let shown = wanted.current.day;
     let low = wanted.current.bottom;
+    let near = nearOn(shown);
     let frame = 0;
     let last = 0;
     let drawn = '';
@@ -52,8 +61,13 @@ export function WayMap(props: WayMapProps) {
       // Another game, or a skip: nobody wants to see the planets race back.
       shown = Math.abs(see.day - shown) > 90 ? see.day : shown + (see.day - shown) * share;
       low += (see.bottom - low) * share;
+      const goal = nearOn(shown);
+      near =
+        still || Math.abs(goal - near) < 0.002
+          ? goal
+          : near + (goal - near) * (1 - Math.exp(-ZOOMS * seconds));
       const scale = innerWidth / Math.max(1, one.clientWidth || innerWidth);
-      const table = tableIn(innerWidth, innerHeight, 104 * scale, Math.round(low * scale));
+      const table = tableIn(innerWidth, innerHeight, 104 * scale, Math.round(low * scale), near);
       const key = `${String(table.y)} ${String(table.unit)}`;
       if (key !== drawn) {
         paint.setTransform(dense, 0, 0, dense, 0, 0);
@@ -63,8 +77,14 @@ export function WayMap(props: WayMapProps) {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.drawImage(back, 0, 0);
       ctx.setTransform(dense, 0, 0, dense, 0, 0);
-      drawWay(ctx, table, { ...see, day: shown, beat: still ? 0.4 : (now / 1000 / BEAT) % 1 });
-      const moves = Math.abs(see.day - shown) > 0.01 || Math.abs(see.bottom - low) > 0.5;
+      drawWay(ctx, table, {
+        ...see,
+        day: shown,
+        covered: covered.current,
+        beat: still ? 0.4 : (now / 1000 / BEAT) % 1,
+      });
+      const moves =
+        Math.abs(see.day - shown) > 0.01 || Math.abs(see.bottom - low) > 0.5 || near !== goal;
       quiet = moves ? 0 : quiet + seconds;
       // The last beat of the radio is still heard after the clock has stopped.
       const goes = moves || (!still && (see.calls || quiet < BEAT));

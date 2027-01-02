@@ -8,6 +8,7 @@ import {
   Scene,
   ShaderMaterial,
   type Texture,
+  Vector2,
   type WebGLRenderer,
   ZeroFactor,
 } from 'three';
@@ -30,7 +31,8 @@ const FRAGMENT = /* glsl */ `
   uniform float sharp;
   uniform float cover;
   uniform float spot;
-  uniform float spotAt;
+  uniform vec2 spotAt;
+  uniform float hush;
   varying vec2 at;
   vec4 noise(vec2 p, float soft) { return textureLod(noiseMap, p, soft); }
   float bump(float x, float wide) { x /= wide; return exp(-x * x); }
@@ -86,21 +88,25 @@ const FRAGMENT = /* glsl */ `
     float inWater = smoothstep(0.0, 0.02, deep - floor_);
     light += inWater * 0.018 * grain;
 
-    // One small bow where there should be nothing.
-    float sx = at.x * aspect + scroll - spotAt;
-    float arc = sqrt(0.0009 + sx * sx * 3.2) - 0.03;
-    float small = bump(d - 1.37 - arc, mix(0.016, 0.0062, sharp)) * exp(-pow(abs(sx) / 0.034, 2.0));
-    light += small * spot * 2.6;
-
     // Every echo is a bit stronger or weaker than the one before, and blurred ones are noisy.
     light *= mix(0.62, 0.9, sharp) + mix(0.5, 0.2, sharp) * one;
     light += blur * 0.13 * (grain - 0.35) * step(0.0, deep) * (1.0 - 0.75 * inWater);
     float seen = smoothstep(front + 0.012, front - 0.05, deep);
-    light *= seen * there;
+    light *= seen * there * (1.0 - 0.8 * hush);
     // The line at which it listens now.
     float edge = bump(deep - front, 0.0035) * step(0.02, front) * step(front, 1.69);
     float newest = exp(-(1.0 - at.x) * aspect * 26.0) * seen * smoothstep(-0.01, 0.0, deep) * (1.0 - 0.6 * inWater);
+    newest *= 1.0 - 0.8 * hush;
     light = clamp(light, 0.0, 1.35);
+    // All of the ice answers in layers and bows that move on with it. This one stands upright, as
+    // thin as a needle, and does not move on. It is not drawn in the columns of the picture.
+    vec2 off = vec2((at.x - spotAt.x) * aspect, y - spotAt.y);
+    off.x += off.y * 0.13;
+    float thin = mix(0.0052, 0.0017, sharp), tall = mix(0.021, 0.017, sharp);
+    float taper = max(0.0, 1.0 - off.y * off.y / (tall * tall));
+    float needle = bump(off.x, thin * (0.35 + 0.65 * taper)) * smoothstep(0.0, 0.35, taper);
+    float around = exp(-length(off * vec2(1.0, 0.62)) * 62.0);
+    light += spot * mix(0.3, 1.0, sharp) * (needle * 1.5 + around * 0.2);
 
     vec3 night = mix(vec3(0.0006, 0.0014, 0.0038), vec3(0.0003, 0.0014, 0.0042), inWater);
     vec3 color = night + vec3(0.045, 0.14, 0.31) * light + vec3(0.62, 0.72, 0.72) * pow(light, 2.1);
@@ -129,7 +135,8 @@ export class RadarPicture {
           sharp: put(1),
           cover: put(0),
           spot: put(0),
-          spotAt: put(0),
+          spotAt: put(new Vector2(0.6, 0.86)),
+          hush: put(0),
         },
         vertexShader:
           'varying vec2 at; void main() { at = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
@@ -149,7 +156,7 @@ export class RadarPicture {
     this.#scene.add(this.#page);
   }
 
-  draw(gl: WebGLRenderer, now: Readonly<Record<string, number>>): void {
+  draw(gl: WebGLRenderer, now: Readonly<Record<string, number | Vector2>>): void {
     const { uniforms } = this.#page.material;
     for (const name in now) {
       const uniform = uniforms[name];

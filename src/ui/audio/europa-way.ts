@@ -70,15 +70,21 @@ export const marsPassSound =
     if (beat === 'away') shot('note', { gain: 0.45, after: 0.4 });
   };
 
-export const homeSound = ({ now }: Of<{ groups: number; on: boolean }>): Heard => {
-  let heard = now.groups;
+export const homeSound = ({
+  now,
+}: Of<{ groups: number; on: boolean; mina: boolean; hall: boolean }>): Heard => {
+  let { groups, mina, hall } = now;
   return (_, beat) => {
-    // Every quarter of the town that switches is one soft switch.
-    if (now.groups !== heard)
-      shot('tap', { gain: now.on ? 0.55 : 0.35, pan: ((now.groups % 3) - 1) * 0.4 });
-    heard = now.groups;
+    if (now.mina && !mina && now.groups === 0) shot('tap', { gain: 0.7, pan: -0.2 });
+    // One soft switch for every part of the town, and a large one for the hall.
+    if (now.groups > groups)
+      shot('tap', { gain: now.on ? 0.5 : 0.6, pan: ((now.groups % 3) - 1) * 0.4 });
+    if (now.hall && !hall) {
+      shot('lever', { gain: 0.5 });
+      shot('note', { gain: 0.5, after: 0.5 });
+    }
+    ({ groups, mina, hall } = now);
     if (beat === 'comes') shot('radio', { gain: 0.25, after: 0.5 });
-    if (beat === 'saw') shot('note', { gain: 0.5, after: 0.3 });
     if (beat === 'on') shot('signal', { gain: 0.35, after: 0.5 });
   };
 };

@@ -10,7 +10,12 @@ import {
   tourOf,
   wayOf,
 } from '../../game/company/europa/agency.ts';
-import { roundsOf, type WayQuestion, type WayState } from '../../game/company/europa/voyage.ts';
+import {
+  flyWay,
+  roundsOf,
+  type WayQuestion,
+  type WayState,
+} from '../../game/company/europa/voyage.ts';
 import { type ShipDesign, weighShip } from '../../game/company/europa/ship.ts';
 import type { Europa, LetterKey } from '../../game/company/europa/state.ts';
 import {
@@ -86,7 +91,12 @@ function halfView(company: Company, half: Half): HalfView {
 export function europaView(company: Company): EuropaView | null {
   const { europa, day } = company;
   if (!europa) return null;
-  const way = wayOf(company);
+  // A ship that is still here after the good day has lost that fuel already.
+  const late = Math.max(0, day - startDay(company));
+  const way =
+    europa.stage === 'ready' && europa.plan
+      ? flyWay(europa.plan, europa.choices, late)
+      : wayOf(company);
   const { call } = europa;
   return {
     europa,

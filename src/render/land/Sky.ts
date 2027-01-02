@@ -83,6 +83,7 @@ const DOME_FRAGMENT = /* glsl */ `
   uniform vec3 sunColor;
   uniform float night;
   uniform float starlight;
+  uniform float clear_;
   varying vec3 direction;
   void main() {
     vec3 ray = normalize(direction);
@@ -96,7 +97,7 @@ const DOME_FRAGMENT = /* glsl */ `
       float a = texture2D(detailMap, vec2(p.x * 0.10 + p.y * 0.05, p.y * 0.42 - p.x * 0.12) + bend * 0.02 + drift).r;
       float b = texture2D(detailMap, vec2(p.x * 0.31 + p.y * 0.1, p.y * 1.25 - p.x * 0.3) + bend * 0.02 + drift * 2.0).g;
       float where_ = smoothstep(0.42, 0.68, texture2D(detailMap, p * 0.035 + 0.3).r);
-      float thin = smoothstep(0.36, 0.92, a * 0.86 + b * 0.14) * where_ * smoothstep(0.015, 0.16, ray.y) * veil;
+      float thin = smoothstep(0.36, 0.92, a * 0.86 + b * 0.14) * where_ * smoothstep(0.015, 0.16, ray.y) * veil * (1.0 - clear_);
       color += (sunColor * (0.018 + 0.10 * pow(near, 8.0)) + color * 0.22) * thin;
     }
     if (night > 0.0 && ray.y > -0.01) {
@@ -108,12 +109,12 @@ const DOME_FRAGMENT = /* glsl */ `
       float size = max(length(fwidth(ray)) * 56.0, 0.03);
       float star = smoothstep(size, 0.0, length(fract(grid) - 0.25 - 0.5 * dice.xy));
       float bright = pow(dice.z, 9.0) * 1.1 + 0.09 * step(0.45, dice.z);
-      color += mix(vec3(1.0, 0.86, 0.72), vec3(0.75, 0.86, 1.0), dice.x) * star * bright * night * smoothstep(0.0, 0.22, ray.y) * starlight;
+      color += mix(vec3(1.0, 0.86, 0.72), vec3(0.75, 0.86, 1.0), dice.x) * star * bright * (1.0 + 0.7 * clear_) * night * smoothstep(0.0, 0.22, ray.y) * starlight;
       // The Moon, with its dark seas and a soft ring of light.
       float m = acos(clamp(dot(ray, sunDirection), -1.0, 1.0));
       vec3 off = ray - sunDirection;
       float seas = texture2D(detailMap, off.xy * 14.0 + 0.2).r;
-      color += night * vec3(0.92, 0.95, 1.0) * (smoothstep(0.0135, 0.0125, m) * (1.15 + 0.9 * smoothstep(0.35, 0.65, seas)) + 0.028 / (1.0 + m * m * 900.0) + 0.012 * exp(-m * 5.0));
+      color += (1.0 - clear_) * night * vec3(0.92, 0.95, 1.0) * (smoothstep(0.0135, 0.0125, m) * (1.15 + 0.9 * smoothstep(0.35, 0.65, seas)) + 0.028 / (1.0 + m * m * 900.0) + 0.012 * exp(-m * 5.0));
     }
     // The Sun and the glare around it.
     float r = night > 0.5 ? 3.0 : acos(min(near, 1.0));
@@ -169,6 +170,7 @@ export class Sky {
           veil: { value: 1 },
           night: outdoor.night,
           starlight: { value: 1 },
+          clear_: outdoor.clear,
           sunColor: { value: this.sunColor },
         },
         vertexShader: /* glsl */ `

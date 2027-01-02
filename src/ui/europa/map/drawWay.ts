@@ -26,10 +26,22 @@ export interface Table {
   readonly wide: number;
   readonly high: number;
 }
-export function tableIn(wide: number, high: number, top: number, bottom: number): Table {
+/** The two rounds near home: how far they reach, and how far their middle lies beside the Sun. */
+const INNER = { reach: 2.05, beside: 0.8 } as const;
+/** `near` goes from 0, the whole table, to 1, only the planets inside. */
+export function tableIn(
+  wide: number,
+  high: number,
+  top: number,
+  bottom: number,
+  near: number,
+): Table {
   const room = high - top - bottom;
-  const unit = Math.max(40, Math.min(wide / 2 / (REACH + 0.25), room / 2 / (REACH * LEAN + 0.2)));
-  return { x: wide / 2, y: top + room / 2, unit, wide, high };
+  const fit = (reach: number) =>
+    Math.max(40, Math.min(wide / 2 / (reach + 0.25), room / 2 / (reach * LEAN + 0.2)));
+  // Steps of the same factor, so that it looks even from begin to end.
+  const unit = fit(REACH) * (fit(INNER.reach) / fit(REACH)) ** near;
+  return { x: wide / 2 + INNER.beside * unit * near, y: top + room / 2, unit, wide, high };
 }
 const putX = (table: Table, at: Point) => table.x + at[0] * table.unit;
 const putY = (table: Table, at: Point) => table.y - at[1] * table.unit * LEAN;
@@ -121,6 +133,8 @@ export interface WayPicture {
   readonly name: string;
   /** Goes round from 0 to 1, for whatever blinks. */
   readonly beat: number;
+  /** A panel lies there, and no name can be read under it. */
+  readonly covered: Box | null;
   /** A radio call is on its way home. */
   readonly radio: boolean;
 }
@@ -131,6 +145,7 @@ export function drawWay(ctx: CanvasRenderingContext2D, table: Table, see: WayPic
   const big = Math.min(1.5, Math.max(0.8, table.unit / 120));
   const [earth, mars, jupiter] = [earthOn(day), marsOn(day), jupiterOn(day)];
   const ship = shipOn(day);
+  const labels: Label[] = [];
   trail(ctx, table, earthOn, day, 60, '#5cc0ff');
   trail(ctx, table, marsOn, day, 110, '#e88054');
   trail(ctx, table, jupiterOn, day, 700, '#e2b280');
@@ -176,30 +191,18 @@ export function drawWay(ctx: CanvasRenderingContext2D, table: Table, see: WayPic
     ring(ctx, table, at, r + 4 * big, FOIL, 2);
     ctx.globalAlpha = 1;
     ring(ctx, table, at, r, FOIL, 2);
-    const [x, y] = [putX(table, at), putY(table, at)];
-    // Below its ring, or beside it where a planet has its name.
-    const close = [earth, mars, jupiter].some(
-      (one) => Math.hypot(putX(table, one) - x, putY(table, one) - y) < 46 * big,
-    );
-    if (close) word(ctx, stop.words, x + r + 11 * big, y + 5 * big, '#ffd57a', 14 * big, 'left');
-    else word(ctx, stop.words, x, y + r + 20 * big, '#ffd57a', 14 * big);
+    labels.push({
+      words: stop.words,
+      at: [putX(table, at), putY(table, at)],
+      r: r + 5 * big,
+      colour: '#ffd57a',
+      size: 14 * big,
+    });
   }
 
   ball(ctx, table, earth, 10 * big, 'earth');
   ball(ctx, table, mars, 7.5 * big, 'mars');
-  ball(ctx, table, jupiter, 21 * big, 'jupiter');
-  const [a, b, c] = see.names;
-  const under = (at: Point, name: string, r: number, colour: string) => {
-    const [x, y] = [putX(table, at), putY(table, at)];
-    // The ship and its ring need the place below, so the name stands beside them.
-    const met = Math.hypot(putX(table, ship) - x, putY(table, ship) - y) < 30 * big;
-    if (met) word(ctx, name, x - (r + 2) * big, y + 5 * big, colour, 13 * big, 'right');
-    else word(ctx, name, x, y + r * big, colour, 13 * big);
-  };
-  under(earth, a, 26, '#bfe4ff');
-  under(mars, b, 23, '#ffc4a3');
-  under(jupiter, c, 39, '#f3d3ac');
-
+  if (!isOut(table, jupiter)) ball(ctx, table, jupiter, 21 * big, 'jupiter');
   if (see.radio && left) {
     const [x, y] = [putX(table, ship), putY(table, ship)];
     const [ex, ey] = [putX(table, earth), putY(table, earth)];
@@ -234,7 +237,110 @@ export function drawWay(ctx: CanvasRenderingContext2D, table: Table, see: WayPic
     ctx.stroke();
   }
   craft(ctx, x, y, turn, 1.15 * big, see.calls ? FOIL : '#ffffff');
-  word(ctx, see.name, x, y - 21 * big, see.calls ? '#ffd57a' : '#ffffff', 15 * big);
+  const [a, b, c] = see.names;
+  const on = (at: Point): readonly [number, number] => [putX(table, at), putY(table, at)];
+  const sun = Math.max(11, table.unit * 0.11);
+  const taken: Box[] = [
+    ...(see.covered ? [see.covered] : []),
+    [table.x - sun, table.y - sun, table.x + sun, table.y + sun],
+    [x - 14 * big, y - 14 * big, x + 14 * big, y + 14 * big],
+  ];
+  // The ship comes first, then what happens next, and the planets take what is left.
+  place(
+    ctx,
+    [
+      {
+        words: see.name,
+        at: [x, y],
+        r: 16 * big,
+        colour: see.calls ? '#ffd57a' : '#ffffff',
+        size: 15 * big,
+        above: true,
+      },
+      ...labels,
+      { words: a, at: on(earth), r: 12 * big, colour: '#bfe4ff', size: 13 * big },
+      { words: b, at: on(mars), r: 10 * big, colour: '#ffc4a3', size: 13 * big },
+      { words: c, at: on(jupiter), r: 24 * big, colour: '#f3d3ac', size: 13 * big },
+    ],
+    taken,
+  );
+  if (isOut(table, jupiter)) farAway(ctx, table, on(jupiter), c, big, taken);
+}
+
+interface Label {
+  readonly words: string;
+  readonly at: readonly [x: number, y: number];
+  /** Of whatever it belongs to. */
+  readonly r: number;
+  readonly colour: string;
+  readonly size: number;
+  /** It stands above it if it can. */
+  readonly above?: boolean;
+}
+export type Box = readonly [left: number, top: number, right: number, bottom: number];
+
+/** Every name beside its own thing, where nothing else is. A name without a place stays away. */
+function place(ctx: CanvasRenderingContext2D, labels: readonly Label[], taken: Box[]): void {
+  for (const { words, at, r, colour, size, above } of labels) {
+    ctx.font = fontOf(size);
+    const wide = ctx.measureText(words).width;
+    const [x, y] = at;
+    const under: Box = [x - wide / 2, y + r + 2, x + wide / 2, y + r + 2 + size];
+    const over: Box = [x - wide / 2, y - r - 2 - size, x + wide / 2, y - r - 2];
+    const beside = (left: number): Box => [left, y - size / 2, left + wide, y + size / 2];
+    // Far enough for a ship that flies past it.
+    const aside = r + size * 0.7;
+    const sides = [beside(x + aside), beside(x - aside - wide)];
+    const box = (above ? [over, under, ...sides] : [under, over, ...sides]).find((one) =>
+      taken.every(
+        (other) =>
+          one[0] > other[2] + 3 ||
+          one[2] < other[0] - 3 ||
+          one[1] > other[3] + 1 ||
+          one[3] < other[1] - 1,
+      ),
+    );
+    if (!box) continue;
+    taken.push(box);
+    word(ctx, words, box[0], box[3] - size * 0.15, colour, size, 'left');
+  }
+}
+
+/** It would be cut off at the edge, or lie behind the bar on top. */
+const isOut = (table: Table, at: Point): boolean => {
+  const [x, y] = [putX(table, at), putY(table, at)];
+  return x < -30 || x > table.wide + 30 || y < 60 || y > table.high;
+};
+/** As long as Jupiter lies outside of the picture, a small arrow says where it is. */
+function farAway(
+  ctx: CanvasRenderingContext2D,
+  table: Table,
+  [x, y]: readonly [number, number],
+  words: string,
+  big: number,
+  taken: Box[],
+): void {
+  const [cx, cy] = [table.x - INNER.beside * table.unit, table.y];
+  const [dx, dy] = [(x - cx) / table.unit, (y - cy) / table.unit / LEAN];
+  const far = Math.hypot(dx, dy);
+  const shows = Math.max(0, Math.min(1, (table.unit / 120 - 0.9) * 2));
+  const [px, py] = [
+    cx + (dx / far) * INNER.reach * 1.1 * table.unit,
+    cy + (dy / far) * INNER.reach * 1.1 * table.unit * LEAN,
+  ];
+  ctx.globalAlpha = shows;
+  ctx.save();
+  ctx.translate(px, py);
+  ctx.rotate(Math.atan2(y - py, x - px));
+  ctx.beginPath();
+  ctx.moveTo(8 * big, 0);
+  ctx.lineTo(-4 * big, 6 * big);
+  ctx.lineTo(-4 * big, -6 * big);
+  ctx.fillStyle = '#f3d3ac';
+  ctx.fill();
+  ctx.restore();
+  place(ctx, [{ words, at: [px, py], r: 11 * big, colour: '#f3d3ac', size: 13 * big }], taken);
+  ctx.globalAlpha = 1;
 }
 
 /** The way behind a planet, brightest where it is now. */
@@ -368,6 +474,7 @@ function ball(
   ctx.restore();
 }
 
+const fontOf = (size: number) => `680 ${size.toFixed(1)}px Archivo, system-ui, sans-serif`;
 function word(
   ctx: CanvasRenderingContext2D,
   words: string,
@@ -377,7 +484,7 @@ function word(
   size: number,
   align: CanvasTextAlign = 'center',
 ): void {
-  ctx.font = `680 ${size.toFixed(1)}px Archivo, system-ui, sans-serif`;
+  ctx.font = fontOf(size);
   ctx.textAlign = align;
   ctx.lineWidth = 4;
   ctx.strokeStyle = 'rgba(7, 13, 27, 0.85)';

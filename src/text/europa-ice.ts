@@ -21,6 +21,8 @@ const troubles: Readonly<
     Trouble,
     {
       readonly says: string;
+      /** Where to look. What is seen there says more than anybody on board. */
+      readonly watch: string;
       readonly signs: Readonly<Record<'bad' | 'fine', string>>;
       readonly choices: Readonly<Record<Said, Words>>;
       readonly after: Readonly<Record<'well' | 'bad' | 'safe', string>>;
@@ -29,6 +31,7 @@ const troubles: Readonly<
 > = {
   blind: {
     says: 'White dots! A chip goes blind.',
+    watch: 'Watch the dots. More, or fewer?',
     signs: { bad: 'More and more dots.', fine: 'The dots are getting fewer.' },
     choices: {
       brave: ['Keep looking', 'Perhaps its sight comes back'],
@@ -42,6 +45,7 @@ const troubles: Readonly<
   },
   off: {
     says: 'We are off our line.',
+    watch: 'Watch the gap. Does it grow?',
     signs: { bad: 'The gap is growing.', fine: 'The gap stays the same.' },
     choices: {
       brave: ['Fly on', 'Nobody has planned this way. It may be a good one'],
@@ -55,6 +59,7 @@ const troubles: Readonly<
   },
   hot: {
     says: 'The memory is getting hot.',
+    watch: 'Watch it glow. Does it spread?',
     signs: { bad: 'And hotter, every second.', fine: 'It has stopped climbing.' },
     choices: {
       brave: ['Keep saving', 'It may hold'],
@@ -68,6 +73,7 @@ const troubles: Readonly<
   },
   restart: {
     says: 'The computer has started again.',
+    watch: 'Watch the bar. Does it get through?',
     signs: { bad: 'And again. It stumbles.', fine: 'Only once. It sounds awake.' },
     choices: {
       brave: ['Let it wake up', 'It has to be quick, the ice does not wait'],
@@ -92,7 +98,7 @@ export const diveText = {
   radar: 'Radar',
   risk: 'Memory fails',
   percent,
-  crew: 'The crew would do this',
+  nobody: 'If nobody says anything, the crew decides.',
   timer: 'Time to decide',
   falls: (number: number, place: string, low: boolean) =>
     low ? `${place}. And this time, low.` : `Dive ${String(number)}. ${place}.`,

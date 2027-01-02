@@ -25,7 +25,7 @@ export const diveSound = (
     sound.level('mars-creak', now.close * (0.12 + 0.5 * risk), 0.6);
     // The radar: a small soft knock, again and again, quicker near the ice.
     next -= Math.min(0.1, since);
-    if (next < 0 && now.beat !== 'falls' && now.beat !== 'saves') {
+    if (next < 0 && now.beat !== 'falls' && now.beat !== 'answers' && now.beat !== 'saves') {
       shot('tap', { gain: 0.16 + 0.1 * now.close, pan: 0.45 });
       next = 1.25 - 0.75 * now.close;
     }
@@ -48,6 +48,15 @@ export const lostSound = (): void => {
 export const troubleSound = (): void => {
   shot('weak', { gain: 0.35 });
   shot('ooh', { gain: 0.14, after: 0.5 });
+};
+/** The sign of a trouble can be heard as well: it ticks quicker and quicker, or it calms down. */
+export const signSound = (): ((bad: boolean, waits: number) => void) => {
+  let next = 0.6;
+  return (bad, waits) => {
+    if (waits < next) return;
+    next = waits + (bad ? Math.max(0.24, 1 - 0.1 * waits) : Math.min(2.2, 0.4 + 0.19 * waits));
+    shot('tick', { gain: 0.34, pan: 0.5 });
+  };
 };
 export const answerSound = (well: boolean): void => {
   shot(well ? 'note' : 'crack', { gain: well ? 0.45 : 0.3, after: 0.4 });
@@ -82,7 +91,7 @@ export function deepTone(): { level(gain: number, open: number): void; stop(): v
   );
   return {
     level(gain, open) {
-      follow(sum.gain, gain, 1.4);
+      follow(sum.gain, gain, gain > 0 ? 1.4 : 0.35);
       follow(filter.frequency, 120 + 900 * open, 1.6);
     },
     stop() {
@@ -108,8 +117,7 @@ export const lastSound = ({ now }: Of<{ close: number; beat: string; dark: boole
     }
     if (dark && !now.dark) shot('tap', { gain: 0.5 });
     dark = now.dark;
-    // One single high note for what nobody can explain, and then nothing.
-    if (beat === 'spot') shot('ping', { gain: 0.16, after: 0.9 });
+    // Nothing at all is heard while something is there that nobody can explain.
     if (beat === 'end') shot('note', { gain: 0.32, after: 0.8 });
   };
 };

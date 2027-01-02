@@ -30,7 +30,7 @@ import { CALM_MORNING } from './weather.ts';
 import type { Growth, Life } from '../../game/company/life.ts';
 import type { BuildingKind } from '../../game/company/state.ts';
 import { EVERYTHING, type Evening, LifeView, NOTHING, PARTY } from './Life.ts';
-import { VIGIL_HOUR, VIGIL_SKY, VIGIL_VIEW } from './Vigil.ts';
+import { VIGIL_HOUR, type VigilLook, vigilView } from './Vigil.ts';
 import { viewOfAll } from './Placing.ts';
 import { Screen } from './Screen.ts';
 import type { PlotView, SaleView } from './Site.ts';
@@ -990,6 +990,9 @@ export class LandStage {
       this.#morning = true;
       this.#world.life?.setParty(null);
       this.visit(null);
+      // The last pictures still hide the land. From the grass up to here it would fly through roofs.
+      this.#now.look.copy(this.#aim.look);
+      Object.assign(this.#now, { ...this.#aim, look: this.#now.look });
     }
   }
   /** Somebody switches off the lamps, to see better. */
@@ -997,12 +1000,15 @@ export class LandStage {
     const { life } = this.#world;
     if (life) life.lampsOut = true;
   }
-  /** Everybody looks up, and so does the picture. */
-  lookUp(): void {
+  /** The picture looks higher: over Mina's head, and at last only at the sky. */
+  lookUp(where: VigilLook): void {
     if (this.#party?.kind !== 'night') return;
+    const { look, rest } = vigilView(where);
     this.#ramp = 0;
-    this.#aim.look.y += VIGIL_SKY.rise;
-    this.#aim.level = VIGIL_SKY.level;
+    this.#aim.look.set(...look);
+    Object.assign(this.#aim, rest);
+    const { life } = this.#world;
+    if (life) life.moons = where === 'sky';
   }
   /** The next morning comes after the party, through a short night. */
   #morning = false;
@@ -1024,7 +1030,7 @@ export class LandStage {
       party.from = this.#clock;
       life?.setParty(party.kind, party.grand, party.mina);
       if (party.kind === 'night') {
-        const { look, ...rest } = VIGIL_VIEW;
+        const { look, rest } = vigilView('land');
         this.#aim.look.set(...look);
         Object.assign(this.#aim, rest);
         // The page is black for a moment, so nobody sees how the evening came.
@@ -1403,7 +1409,7 @@ export class LandStage {
     if (this.#clock > this.#admired) this.visit(null);
     this.#ramp = Math.min(1, this.#ramp + seconds * 1.1);
     // On the last evening nothing hurries.
-    const pace = this.#party?.kind === 'night' ? 0.7 : 3.2;
+    const pace = this.#party?.kind === 'night' ? 1 : 3.2;
     const ease = 1 - Math.exp(-seconds * pace * this.#ramp * this.#ramp);
     now.look.lerp(aim.look, ease);
     now.far += (aim.far - now.far) * ease;

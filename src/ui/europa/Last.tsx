@@ -34,13 +34,13 @@ export function Thin({
   const dive = tour.dives.at(-1);
   return (
     <>
-      <div className="eu-places eu-thin" data-many={places.length > 4 || undefined}>
+      <div className="eu-places eu-thin">
         <header className="land-panel">
           <h1>{text.title}</h1>
           <p>{text.about}</p>
         </header>
         <ul>
-          {places.map(({ place, looks, sure }) => (
+          {places.map(({ place, looks, sure, km }) => (
             <li key={place}>
               <button
                 type="button"
@@ -53,7 +53,7 @@ export function Thin({
                   <b className="title">{europaRoomText.places[place]}</b>
                   <span className="eu-ice" data-thin={looks === 'thin' || undefined}>
                     <i aria-hidden="true" />
-                    {text[looks]}
+                    {km === undefined ? text[looks] : text.km(km)}
                   </span>
                   <small>{sure ? text.sure : text.unsure}</small>
                 </span>

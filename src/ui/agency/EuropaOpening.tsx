@@ -33,14 +33,31 @@ export function EuropaOpening({ stage }: { stage: LandStage }) {
   const box = useRef<HTMLDialogElement>(null);
   const moon = useRef<HTMLCanvasElement>(null);
   const print = useRef<HTMLCanvasElement>(null);
+  /** Nobody speaks of a picture that is not there yet. */
+  const [shown, setShown] = useState(false);
   useEffect(() => {
     let gone = false;
     const [large, small] = [moon.current, print.current];
     if (!large || !small) return undefined;
-    paintEuropa(large, () => gone)
+    // A small one is there at once. The large one takes its place as soon as it is done.
+    const first = document.createElement('canvas');
+    first.width = first.height = 300;
+    const hang = (picture: HTMLCanvasElement) => {
+      const paper = small.getContext('2d');
+      paper?.clearRect(0, 0, small.width, small.height);
+      paper?.drawImage(picture, 0, 0, small.width, small.height);
+      setShown(true);
+    };
+    paintEuropa(first, () => gone)
+      .then(() => {
+        if (gone) return undefined;
+        hang(first);
+        large.getContext('2d')?.drawImage(first, 0, 0, large.width, large.height);
+        return paintEuropa(large, () => gone);
+      })
       .then(() => {
         if (gone) return;
-        small.getContext('2d')?.drawImage(large, 0, 0, small.width, small.height);
+        hang(large);
         box.current?.setAttribute('data-moon', '');
       })
       .catch(console.error);
@@ -66,6 +83,7 @@ export function EuropaOpening({ stage }: { stage: LandStage }) {
       aria-label={text.label}
       className="chapter opening europa-opening"
       data-page={page}
+      data-shown={shown || undefined}
       onKeyDown={(event) => {
         if (event.key !== 'Escape') return;
         event.stopPropagation();
@@ -103,7 +121,7 @@ export function EuropaOpening({ stage }: { stage: LandStage }) {
           {text.skip}
         </button>
       )}
-      {page === 0 && (
+      {page === 0 && shown && (
         <section className="guide land-sheet pops" aria-live="polite">
           <Talk
             title={text.wall[0]}

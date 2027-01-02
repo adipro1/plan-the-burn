@@ -56,7 +56,7 @@ export function planShip(dice: Dice, design: ShipDesign): ShipPlan {
 }
 
 /** km over Mars for the photo of the rover. */
-export const NEAR_MARS = 2400;
+export const NEAR_MARS = 2900;
 /** km off the line that are left when the team steers early, for whatever grows. */
 const MENDED = 12;
 /** km/s to steer back early. */

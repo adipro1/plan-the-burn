@@ -37,7 +37,7 @@ export const europaStoryText = {
     ],
     dot: (ship: string) => [
       'That bright dot is Jupiter.',
-      `Its light needs the better part of an hour to get here. ${ship} has become a part of it.`,
+      `Its light needs the better part of an hour to get here. ${ship} lies on one of its moons now.`,
     ],
     hand: {
       mina: 'Mina has pressed the last button. It was lighter than she had thought.',

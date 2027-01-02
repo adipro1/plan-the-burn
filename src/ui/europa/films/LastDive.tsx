@@ -43,8 +43,8 @@ const TONE: Readonly<Partial<Record<string, readonly [gain: number, open: number
   again: [0.5, 0.15],
   bottom: [0.9, 0.55],
   water: [0.55, 0.08],
-  // Silence, for the only second that matters.
-  spot: [0.04, 0],
+  // Silence, for the only seconds that matter.
+  spot: [0, 0],
   on: [0.5, 0.35],
   end: [0.35, 0.2],
 };

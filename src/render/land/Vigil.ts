@@ -9,49 +9,74 @@ import type { Somebody } from './LifePeople.ts';
  */
 const [HALL_X, HALL_Z] = PLOTS[HOME.hall] ?? [44, -30];
 const NORTH = Math.PI / 2;
-/** The first row stands here, m south of the middle of the hall. */
-const ROW = 23;
-/** Behind everybody, and as tall as one of them. Mina and Toni stand right in front of it. */
-export const VIGIL_VIEW = {
-  look: [HALL_X + 0.4, LAND.level + 9.4, HALL_Z + 11],
-  far: 31,
-  turn: 0.07,
-  level: -0.242,
-  fov: 43,
-} as const;
-/** The look goes up to the dot, and only heads are left below. */
-export const VIGIL_SKY = { rise: 7.5, level: -0.44 } as const;
+const FLOOR = LAND.level + 0.05;
+/** Where the eye stands: behind everybody, as tall as one of them, and beside the hall. */
+const EYE = [HALL_X + 28, LAND.level + 2, HALL_Z + 50] as const;
+/**
+ * How far to the east of north it looks, rad: the hall on the left, the sky on the right. At last it
+ * turns away from the hall.
+ */
+const HEADING = -0.2;
+const TURN = { land: HEADING, face: HEADING, sky: 0.1 };
+/** Where the dot stands: to the east of north, and how high, rad. */
+const DOT = { turn: -0.25, high: 0.54 };
+/** The first page, the moment with Mina, and at last nothing but sky. */
+const VIGIL_UP = { land: 0.27, face: 0.4, sky: 0.8 };
+export type VigilLook = keyof typeof VIGIL_UP;
+const NEAR = 14;
+
+/** The view from the eye, which stays where it is and only looks higher. */
+export function vigilView(look: VigilLook) {
+  const up = VIGIL_UP[look];
+  const turn = TURN[look];
+  const flat = NEAR * Math.cos(up);
+  return {
+    look: [
+      EYE[0] + Math.sin(turn) * flat,
+      EYE[1] + NEAR * Math.sin(up),
+      EYE[2] - Math.cos(turn) * flat,
+    ] as const,
+    rest: { far: NEAR, turn: -turn, level: -up, fov: 43 },
+  };
+}
 /** The lamp over the door of the hall, and how bright the dot is. */
 export const VIGIL = {
-  lamp: [HALL_X, LAND.level + 5, HALL_Z + 15],
+  lamp: [HALL_X + 6, LAND.level + 6, HALL_Z + 16],
   jupiter: 1,
 } as const;
 /** Long after sunset. */
 export const VIGIL_HOUR = 22.4;
 
+/** A place on the ground so many metres ahead of the eye, and so many to the right. */
+const inFront = (away: number, aside: number): [x: number, y: number, z: number] => [
+  EYE[0] + Math.sin(HEADING) * away + Math.cos(HEADING) * aside,
+  FLOOR,
+  EYE[2] - Math.cos(HEADING) * away + Math.sin(HEADING) * aside,
+];
+
 /** `size` is how tall Mina has become, 1 for a grown-up. */
 export function vigilPeople(crew: number, size: number): Somebody[] {
   const random = createRandom(23);
-  const floor = LAND.level + 0.05;
+  // Everybody stands so that the dot is right in front of them.
+  const north = NORTH - DOT.turn;
   const list: Somebody[] = [
-    { at: [HALL_X + 3.1, floor, HALL_Z + ROW + 10.1], turn: NORTH - 0.12, act: 'point', size },
-    { at: [HALL_X + 4.1, floor, HALL_Z + ROW + 10.4], turn: NORTH + 0.12, act: 'gaze' },
+    { at: inFront(6.6, -0.8), turn: north - 0.1, act: 'point', size, known: 'mina' },
+    { at: inFront(6.3, 0.25), turn: north + 0.1, act: 'gaze', known: 'toni' },
   ];
   const free = (x: number, z: number) =>
     list.every(({ at }) => Math.hypot(at[0] - x, at[2] - z) > 0.72);
   const count = Math.min(54, 32 + crew);
   for (let tries = 0; list.length < count && tries < 900; tries++) {
-    // Loose groups on both sides. The middle stays open, so that the door can be seen.
-    const side = tries % 2 ? 1 : -1;
-    const out = 1.1 + random() ** 1.2 * 12.5;
-    const x = side * out + 1;
-    const z = ROW - 1.5 + out * 0.2 + (random() - 0.5) * 5.5;
-    if (!free(HALL_X + x, HALL_Z + z)) continue;
+    // Loose groups between the eye and the hall, and nobody right behind Mina.
+    const away = 12.5 + random() ** 0.8 * 9;
+    const aside = -15 + random() * 29;
+    const [x, , z] = inFront(away, aside);
+    if (Math.abs(aside + 0.03 * away) < 1.3 || !free(x, z)) continue;
     const child = random() < 0.1;
     list.push({
-      at: [HALL_X + x, floor, HALL_Z + z],
-      turn: NORTH + side * 0.05 + (random() - 0.5) * 0.3,
-      act: random() < 0.06 ? 'point' : 'gaze',
+      at: [x, FLOOR, z],
+      turn: north + (random() - 0.5) * 0.3,
+      act: random() < 0.05 ? 'point' : 'gaze',
       ...(child && { size: 0.66 + random() * 0.14 }),
     });
   }
@@ -63,17 +88,22 @@ export function jupiterDot(): Mesh<PlaneGeometry, ShaderMaterial> {
   const mesh = new Mesh(
     new PlaneGeometry(2, 2),
     new ShaderMaterial({
-      uniforms: { bright: { value: 0 } },
+      uniforms: { bright: { value: 0 }, moons: { value: 0 } },
       vertexShader: /* glsl */ `
+        uniform float moons;
         varying vec2 at;
         void main() {
           at = position.xy;
           vec4 seen = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0);
-          seen.xy += position.xy * 95.0;
+          seen.xy += position.xy * 95.0 * (1.0 + 1.5 * moons);
           gl_Position = projectionMatrix * seen;
         }`,
       fragmentShader: /* glsl */ `
         uniform float bright;
+        uniform float moons;
+        float moon(vec2 at, float x) {
+          return smoothstep(0.017, 0.006, length(at - x * vec2(0.94, -0.34)));
+        }
         varying vec2 at;
         void main() {
           float r = length(at);
@@ -82,7 +112,8 @@ export function jupiterDot(): Mesh<PlaneGeometry, ShaderMaterial> {
           float core = smoothstep(0.052, 0.030, r);
           float halo = 0.0042 / (r * r + 0.007) * fade;
           float rays = 0.016 * fade * (exp(-abs(at.x) * 90.0) + exp(-abs(at.y) * 90.0));
-          gl_FragColor = vec4(bright * (vec3(1.0, 0.95, 0.84) * core * 1.5 + vec3(1.0, 0.84, 0.62) * (halo * 0.62 + rays * 8.0)), 1.0);
+          float four = moon(at, -0.52) * 0.8 + moon(at, -0.20) + moon(at, 0.30) + moon(at, 0.71) * 0.7;
+          gl_FragColor = vec4(bright * (moons * four * vec3(0.9, 0.93, 1.0) + vec3(1.0, 0.95, 0.84) * core * 1.5 + vec3(1.0, 0.84, 0.62) * (halo * 0.62 + rays * 8.0)), 1.0);
           #include <colorspace_fragment>
         }`,
       transparent: true,
@@ -92,8 +123,12 @@ export function jupiterDot(): Mesh<PlaneGeometry, ShaderMaterial> {
     }),
   );
   mesh.name = 'jupiter';
-  // To the right of the roof, and high enough to clear it.
-  mesh.position.set(HALL_X + 290, LAND.level + 775, HALL_Z - 1350);
+  const flat = 1600 * Math.cos(DOT.high);
+  mesh.position.set(
+    EYE[0] + Math.sin(DOT.turn) * flat,
+    EYE[1] + 1600 * Math.sin(DOT.high),
+    EYE[2] - Math.cos(DOT.turn) * flat,
+  );
   mesh.frustumCulled = false;
   mesh.visible = false;
   return mesh;

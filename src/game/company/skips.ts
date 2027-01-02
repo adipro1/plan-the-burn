@@ -343,10 +343,17 @@ export const holds = (company: Company, { kind }: Notice): boolean =>
 /** Letters that ask for nothing. In chapter 4 one a month is enough to read. */
 const LETTERS = ['mars-dust', 'mars-stored', 'moon-letter', 'landing-place', 'astronaut-hurt'];
 const MONTH = 30;
+/** What nobody has to hear of when it is two months old. */
+const OLD_NEWS =
+  /^(tax|deadline|orbital|astronaut|moment|building|research|landing|moon)-|^moment$/;
 /** The letters that come too soon after another one. They only stand on Toni's card. */
 export function tooManyLetters(company: Company): ReadonlySet<number> {
   const over = new Set<number>();
   if (chapterOf(company) < 4) return over;
+  // Nobody reads the mail of years after a long sleep beside the ship.
+  if (['way', 'tour', 'over'].includes(company.europa?.stage ?? ''))
+    for (const { id, kind, day } of company.notices)
+      if (day < company.day - 2 * MONTH && OLD_NEWS.test(kind)) over.add(id);
   let last = -Infinity;
   for (const { id, kind, day, stop } of company.notices)
     if (stop && LETTERS.includes(kind)) {

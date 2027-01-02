@@ -3,16 +3,19 @@ import { europaRoomText } from '../../text/europa-room.ts';
 import { MainButton } from '../MainButton.tsx';
 import { usePage } from '../mars/pieces.tsx';
 import { fatesOf } from './view.ts';
-import { Deep, Terrain } from './draw/Terrain.tsx';
+import { Deep, RoverFromAbove, Terrain } from './draw/Terrain.tsx';
 
 const text = europaRoomText.end;
 
 /** Every dive as a picture on a card, and the last one of the radar, which is larger. */
 export function Album({
   tour,
+  rover,
   onClose,
 }: {
   readonly tour: TourState;
+  /** Its name, if the ship has gone close enough for a photo of it. */
+  readonly rover: string | null;
   readonly onClose: () => void;
 }) {
   const page = usePage<HTMLDialogElement>();
@@ -42,6 +45,19 @@ export function Album({
             </figure>
           )}
           <ul>
+            {rover !== null && (
+              <li>
+                <figure className="mars-photo">
+                  <span className="mars-photo-picture">
+                    <RoverFromAbove />
+                  </span>
+                  <figcaption>
+                    {text.rover(rover)}
+                    <small>{text.still}</small>
+                  </figcaption>
+                </figure>
+              </li>
+            )}
             {dives.map(({ place, low, found }, i) => (
               <li key={`${place} ${String(i)}`}>
                 <figure className="mars-photo" data-lost={!fates[i]?.safe || undefined}>

@@ -44,16 +44,39 @@ export function Board({
   );
 }
 
+const PHOTO = 520;
+/** Painted once, and then it hangs there. */
+let photo: HTMLCanvasElement | null = null;
+
 function Photo() {
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     let gone = false;
-    if (canvas.current) paintEuropa(canvas.current, () => gone).catch(console.error);
+    const show = (one: HTMLCanvasElement) => {
+      const { current } = canvas;
+      if (gone || !current) return;
+      current.getContext('2d')?.drawImage(one, 0, 0, PHOTO, PHOTO);
+      current.parentElement?.setAttribute('data-ready', '');
+    };
+    const paint = async () => {
+      if (!photo) {
+        // A small one is there at once. The large one takes its place when it is done.
+        for (const size of [120, PHOTO]) {
+          const one = document.createElement('canvas');
+          one.width = one.height = size;
+          await paintEuropa(one, () => gone);
+          if (gone) return;
+          show(one);
+          if (size === PHOTO) photo = one;
+        }
+      } else show(photo);
+    };
+    paint().catch(console.error);
     return () => void (gone = true);
   }, []);
   return (
     <figure className="eu-photo">
-      <canvas ref={canvas} width={520} height={520} />
+      <canvas ref={canvas} width={PHOTO} height={PHOTO} />
       <figcaption>{text.photo}</figcaption>
       <i />
     </figure>

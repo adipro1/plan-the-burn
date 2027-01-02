@@ -2,42 +2,26 @@
 .chapter.europa-night {
   display: block;
   padding: 0;
-  background: linear-gradient(75deg, rgb(2 6 16 / 0.72), transparent 52%);
+  background: linear-gradient(275deg, rgb(2 6 16 / 0.45), transparent 50%);
   animation: none;
 }
-/* It gets dark, and when the picture comes back it is night. */
-.europa-night::before {
-  position: absolute;
-  inset: 0;
-  background: #02040a;
-  opacity: 0;
-  content: '';
-  animation: europa-falls 4.6s linear;
-}
-@keyframes europa-falls {
-  18%,
-  42% {
-    opacity: 1;
-  }
-}
-/* Nobody looks at money or at the clock now. */
-.agency:has(.europa-night, .whole-way) > :is(.hud, .journey-mark) {
+.europa-night:not([data-night]) .europa-says {
   display: none;
 }
 .europa-night[data-page='quiet'] .europa-says > * {
-  animation-delay: 3.6s;
+  animation-delay: 2s;
 }
 .europa-night[data-page='quiet'] .europa-says > .europa-about {
-  animation-delay: 5s;
+  animation-delay: 3.4s;
 }
 .europa-night[data-page='quiet'] .europa-says > .europa-go {
-  animation-delay: 7.6s;
+  animation-delay: 6.4s;
 }
 .europa-says {
   position: absolute;
   top: max(56px, 9vh / var(--big));
-  left: max(56px, 7vw / var(--big));
-  width: min(620px, 44vw / var(--big));
+  left: 52%;
+  width: 43%;
   color: var(--white);
   text-shadow: 0 1px 14px rgb(2 6 16 / 0.8);
 }
@@ -51,9 +35,9 @@
 }
 .europa-says > .europa-lead {
   margin-bottom: 12px;
-  color: var(--sky);
-  font-size: 18px;
-  font-weight: 600;
+  font-size: 21px;
+  line-height: 1.4;
+  text-wrap: pretty;
 }
 .europa-says > .europa-about {
   max-width: 30em;
@@ -72,6 +56,20 @@
   from {
     opacity: 0;
     translate: 0 14px;
+  }
+}
+/* Her moment: she comes into the picture from below, as if somebody had walked up to her. */
+.europa-mina {
+  position: absolute;
+  bottom: 0;
+  left: 5%;
+  height: 84%;
+  animation: europa-near 2.2s 0.2s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+@keyframes europa-near {
+  from {
+    opacity: 0;
+    transform: translate(-6%, 12%) scale(0.92);
   }
 }
 /* The last words have the sky for themselves. */

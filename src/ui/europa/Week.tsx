@@ -25,16 +25,20 @@ export function Result({ dives }: { readonly dives: readonly Dive[] }) {
   return (
     <p className="eu-result" data-bad={fate.failed || undefined}>
       <b>{europaRoomText.places[place]}</b>
+      {/* One outcome only. Whatever went well before the memory failed helps nobody any more. */}
       {fate.failed ? (
         <span data-low>{tour.lost(lost)}</span>
+      ) : fate.melted > 0.5 ? (
+        <span data-low>{tour.half(found, fate.melted)}</span>
       ) : (
-        <span data-good>{tour.found(found)}</span>
-      )}
-      {fate.melted > 0.5 && !fate.failed && <span data-low>{tour.half(fate.melted)}</span>}
-      {trouble && (
-        <span>
-          {tour.troubles[trouble]} {answer === 'brave' ? (well ? tour.well : tour.bad) : ''}
-        </span>
+        <>
+          <span data-good>{tour.found(found)}</span>
+          {trouble && (
+            <span>
+              {tour.troubles[trouble]} {answer === 'brave' ? (well ? tour.well : tour.bad) : ''}
+            </span>
+          )}
+        </>
       )}
     </p>
   );
@@ -61,28 +65,30 @@ export function Week({
   const { aboard, health, rounds } = state;
   // With nothing behind it there is no choice, only one thing left to do.
   const ends = ways.length === 1;
-  const cards: Readonly<Record<Way, { hint: Hint; good: string; about: string; art: ReactNode }>> =
-    {
-      send: {
-        hint: { sends: true },
-        good: text.sends(aboard),
-        about: text.minutes(minutes),
-        art: <Sends />,
-      },
-      rest: {
-        hint: { health: health + rest, risk: rested },
-        good: text.rests(rest),
-        about: text.risk(rested),
-        art: <Rests design={design} health={health} />,
-      },
-      aim: {
-        // The least it brings, without any tool that helps there.
-        hint: { risk, finds: FINDS.low },
-        good: text.aims((FINDS.low[0] + FINDS.low[1]) / (FINDS.high[0] + FINDS.high[1])),
-        about: text.risk(risk),
-        art: <Aims />,
-      },
-    };
+  const cards: Readonly<
+    Record<Way, { hint: Hint; good: string; about: string | null; art: ReactNode }>
+  > = {
+    send: {
+      hint: { sends: true },
+      good: text.sends(aboard),
+      // After it comes the last dive, and that one sends its picture at once.
+      about: ends ? null : text.risk(risk),
+      art: <Sends />,
+    },
+    rest: {
+      hint: { health: health + rest, risk: rested },
+      good: text.rests(rest),
+      about: text.risk(rested),
+      art: <Rests design={design} health={health} />,
+    },
+    aim: {
+      // The least it brings, without any tool that helps there.
+      hint: { risk, finds: FINDS.low },
+      good: text.aims((FINDS.low[0] + FINDS.low[1]) / (FINDS.high[0] + FINDS.high[1])),
+      about: text.risk(risk),
+      art: <Aims />,
+    },
+  };
   return (
     <section className="eu-row" data-many={ends ? 1 : 3} aria-label={text.title}>
       <Result dives={state.dives} />
@@ -119,14 +125,10 @@ export function Week({
               {art}
               <span>
                 <b className="title">{text.ways[way][0]}</b>
-                <span>{text.ways[way][1]}</span>
+                <span>{way === 'send' ? text.sent(minutes) : text.ways[way][1]}</span>
                 <span className="mars-facts">
                   <span data-good>{good}</span>
-                  <span
-                    data-low={
-                      way !== 'send' && (way === 'rest' ? rested : risk) > 0.2 ? true : undefined
-                    }
-                  >
+                  <span data-low={(way === 'rest' ? rested : risk) > 0.2 ? true : undefined}>
                     {about}
                   </span>
                 </span>

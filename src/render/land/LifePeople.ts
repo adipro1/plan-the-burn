@@ -41,6 +41,8 @@ export interface Somebody {
   readonly turn: number;
   /** Guests choose what they do by the mood of the day. */
   readonly act: Act | 'guest';
+  /** Two whom everybody knows look the same wherever they are seen. */
+  readonly known?: 'mina' | 'toni';
   /** Children are smaller. */
   readonly size?: number;
 }
@@ -225,6 +227,7 @@ function person(fine: boolean): BufferGeometry {
 const HEAD = /* glsl */ `
   attribute vec4 who; // a number of their own, what they do, how tall, and which way they leave
   uniform float lifeTime;
+  uniform float gaze; // 1 when everybody looks up at the same dot
   uniform vec4 crowd; // mood now, mood before, seconds since it changed, how far everybody has left
   struct Pose { vec2 hip; vec2 knee; vec2 arm; vec2 elbow; vec2 side; float lean; float nod; float up; };
   float dice(float n) { return fract(sin(who.x * 91.7 + n * 37.3) * 4375.5); }
@@ -273,7 +276,8 @@ const HEAD = /* glsl */ `
       p.arm = vec2(0.22, 0.24); p.elbow = vec2(0.55); p.side = vec2(-0.2); p.lean = 0.06; p.nod = -0.55;
     } else if (act > 13.5) {
       // Looking up at the sky, some with folded arms, and nobody quite still.
-      p.nod = 0.44 + 0.05 * sin(t * 0.21); p.lean = -0.045;
+      float up = smoothstep(0.0, 0.5, gaze - 0.5 * dice(6.0));
+      p.nod = 0.46 * up + 0.05 * sin(t * 0.21); p.lean = -0.045 * up;
       if (dice(3.0) > 0.62) { p.arm = vec2(0.35); p.elbow = vec2(1.75, 1.9); p.side = vec2(-0.12); }
       else if (dice(3.0) < 0.2) { p.arm = vec2(-0.12); p.elbow = vec2(0.75); p.side = vec2(0.14); }
     } else if (act > 12.5) {
@@ -326,13 +330,14 @@ const HEAD = /* glsl */ `
         pose = blend(pose, walk, min(1.0, leaving * 12.0));
       }
     } else pose = poseOf(act);
-    bool hat = dice(16.0) > 0.80;
-    bool gone_ = uv.y > 7.5 ? dice(18.0) < 0.84 : uv.y > 6.5 ? !hat : uv.y > 5.5 && !(pose.arm.y > 1.95 && pose.arm.y < 2.2);
+    bool known = who.w > 2.5;
+    bool hat = !known && dice(16.0) > 0.80;
+    bool gone_ = uv.y > 7.5 ? known || dice(18.0) < 0.84 : uv.y > 6.5 ? !hat : uv.y > 5.5 && !(pose.arm.y > 1.95 && pose.arm.y < 2.2);
     if (gone_) return vec3(0.0, 0.9, 0.0);
     // Long hair falls to the shoulders. Under a hat there is less of it.
     if (uv.y > 3.5 && uv.y < 4.5) {
       if (p.y < 1.66) {
-        if (dice(15.0) > 0.55) {
+        if (known ? who.w < 3.5 : dice(15.0) > 0.55) {
           p.z *= 1.0 + (1.66 - p.y) * 5.5;
           p.y -= 0.01 + (1.66 - p.y) * 1.25;
         }
@@ -345,6 +350,8 @@ const HEAD = /* glsl */ `
       if (who.z < 0.8) p = (p - vec3(0.0, 1.48, 0.0)) * 1.22 + vec3(0.0, 1.48, 0.0);
       else p = (p - vec3(0.0, 1.48, 0.0)) * 0.95 + vec3(0.0, 1.48, 0.0);
       float look = 0.35 * sin(lifeTime * 0.23 + who.x * 71.0) * sin(lifeTime * 0.61 + who.x * 19.0);
+      // Until then they look at each other.
+      if (act > 13.5) look = mix((dice(8.0) - 0.5) * 2.0, look * 0.3, smoothstep(0.0, 0.5, gaze - 0.5 * dice(6.0)));
       float c = cos(look), s = sin(look);
       p.xz = mat2(c, s, -s, c) * p.xz; n.xz = mat2(c, s, -s, c) * n.xz;
     }
@@ -447,6 +454,7 @@ export const MOODS = { waiting: 0, flying: 1, cheering: 2, shocked: 3 } as const
 const shared = {
   lifeTime: outdoor.time,
   crowd: { value: [0, 0, 100, 0] as [number, number, number, number] },
+  gaze: { value: 0 },
   /** 1 when the camera looks against the light and people are only dark shapes. */
   against: { value: 0 },
   shade: { value: 0.4 },
@@ -463,9 +471,12 @@ const clothes = () =>
         vNormal = normalize(normalMatrix * mat3(instanceMatrix) * n);
         gone = wayHome(leaving);
         wear = vec4(position, uv.y);
-        mine = vec2(who.x, uv.x);
+        mine = vec2(who.w > 2.5 ? 0.57 : who.x, uv.x);
         bright = uv.y > 5.5 && uv.y < 6.5 ? 1.0 : 0.0;
-        worn = uv.y < 1.5 ? jacketOf(dice(11.0)) : uv.y < 2.5 ? trousersOf(dice(12.0)) : uv.y < 3.5 ? skinOf(dice(13.0))
+        bool mina = who.w > 2.5 && who.w < 3.5, toni = who.w > 3.5;
+        worn = mina && uv.y < 1.5 ? vec3(0.80, 0.42, 0.03) : toni && uv.y < 1.5 ? vec3(0.06, 0.22, 0.50)
+          : mina && uv.y > 3.5 && uv.y < 4.5 ? vec3(0.06, 0.027, 0.012) : toni && uv.y > 3.5 && uv.y < 4.5 ? vec3(0.62, 0.10, 0.025)
+          : uv.y < 1.5 ? jacketOf(dice(11.0)) : uv.y < 2.5 ? trousersOf(dice(12.0)) : uv.y < 3.5 ? skinOf(dice(13.0))
           : uv.y < 4.5 ? hairOf(dice(14.0)) * (1.0 + 0.45 * sin(atan(position.z, position.x) * 15.0)) + 0.012 : uv.y < 5.5 ? vec3(0.03) : uv.y < 6.5 ? vec3(0.02) : jacketOf(dice(uv.y * 3.0)) * 0.8 + 0.03;
       }`,
       head: `varying vec3 worn; varying float bright; uniform float against;\n${CLOTH}`,
@@ -582,7 +593,9 @@ export class LifePeople {
       const act = one.act === 'guest' ? 99 : ACTS[one.act];
       const put = (mesh: InstancedMesh, k: number) => {
         mesh.setMatrixAt(k, MATRIX);
-        mesh.geometry.getAttribute('who').setXYZW(k, own, act, tall, ((i * 0.77) % 2) - 1);
+        mesh.geometry
+          .getAttribute('who')
+          .setXYZW(k, own, act, tall, one.known ? KNOWN[one.known] : ((i * 0.77) % 2) - 1);
       };
       put(shadows, i);
       if (i < this.#near) put(fine, i);
@@ -630,12 +643,16 @@ export function setCrowd(now: number, before: number, since: number, left: numbe
   value[2] = since;
   value[3] = left;
 }
+/** How far everybody has turned to the same dot, 0 to 1. */
+export const turnHeads = (share: number): void => void (shared.gaze.value = share);
 /** Shadows of people grow long and pale in the evening. */
 export function lightPeople(against: number): void {
   shared.against.value = against;
   shared.shade.value = outdoor.shade.value;
 }
 
+/** Nobody of them goes home with the guests, so that number can say who they are. */
+const KNOWN = { mina: 3, toni: 4 } as const;
 const UP = new Vector3(0, 1, 0);
 const ONE = new Vector3(1, 1, 1);
 const AT = new Vector3();

@@ -70,7 +70,7 @@ export function Way({
         names={[text.earth, text.mars, text.jupiter]}
         name={design?.name ?? ''}
         radio={left}
-        bottom={Math.max(sleeps ? 40 : 104, bottom)}
+        bottom={Math.max(sleeps ? (at < WAY.earth ? 200 : 40) : 104, bottom)}
       />
       {design && way && (
         <aside className="eu-status land-panel" data-thin={sleeps || undefined}>

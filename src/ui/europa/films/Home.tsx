@@ -56,7 +56,7 @@ function Show({
     <div className="meet">
       <section
         className="land-panel meet-bar mars-film-bar"
-        style={overHome(beat) ? undefined : { visibility: 'hidden' }}
+        style={overHome(beat, well) ? undefined : { visibility: 'hidden' }}
       >
         <dl className="meet-numbers">
           <Figure name={filmText.speed} value={speed} unit={filmText.kmsUnit} />
@@ -67,7 +67,7 @@ function Show({
         film={film}
         words={(one) =>
           one === 'coast'
-            ? captions.coast(agency)
+            ? captions.coast(agency, lights)
             : one === 'lights'
               ? captions.lights(lights)
               : one === 'saw'

@@ -20,6 +20,9 @@ type Words = readonly [name: string, about: string];
 const days = (count: number) => (count === 1 ? '1 day' : `${String(count)} days`);
 const inDays = (count: number) =>
   count <= 0 ? 'today' : count === 1 ? 'tomorrow' : `in ${days(count)}`;
+/** As everybody would say it, because "7 proof" is no English. */
+const proofs = (points: number) =>
+  Math.round(points) === 1 ? '1 point of proof' : `${String(Math.round(points))} points of proof`;
 const percent = (share: number) => `${String(Math.round(share * 100))} %`;
 
 /** To the nearest half, because nobody can fly a third of a dive. */
@@ -79,7 +82,7 @@ const asks: Readonly<
     about: 'Mars bends its way for free. And somebody we know stands down there.',
     signs: {},
     choices: {
-      near: ['Go closer', 'A photo of our old rover. Steering back costs fuel'],
+      near: ['Go closer', 'A photo of our old rover, for the album. Steering back costs fuel'],
       line: ['Stay on the line', 'Nothing lost. Wave from afar'],
     },
   },
@@ -331,6 +334,11 @@ export const europaRoomText = {
   tour: {
     label: 'Europa, and three places to dive to',
     dive: 'Dive',
+    where: 'Where do we dive?',
+    more: 'One more?',
+    first: 'Collect proof. Send it home before the memory fails.',
+    atStake: (points: number) => `+${String(Math.round(points))} in its memory, not safe yet`,
+    nothing: 'Its memory is empty. Nothing to lose but the new finds.',
     low: 'This one goes low. The finds are much better.',
     number: (number: number) => `Dive ${String(number)}`,
     finds: 'May find',
@@ -345,22 +353,25 @@ export const europaRoomText = {
     empty: 'Empty',
     home: 'Proof at home',
     safe: 'Safe',
-    marks: { strong: 'Strong signs', certain: 'Certain' },
+    of: (points: number) => `of ${String(points)}`,
+    marks: { strong: 'Strong signs of an ocean', certain: 'Certain' },
     fails: 'Memory fails on this dive',
     failsNext: 'Memory fails on the next',
+    failsWhat: 'If it does, all in it is gone.',
     last: 'The last dive',
-    more: 'One more?',
     /** `clear`: how sharp the last picture would be now, from 0 to 1. */
     moreAbout: (clear: number) =>
       clear > 0.995
-        ? 'More proof makes it surer. But under half its health the last picture gets worse.'
-        : `More proof makes it surer. But the last picture is down to ${percent(clear)} sharp already.`,
+        ? 'Enough for a good ending. More makes it surer, but under half its health the last picture gets worse.'
+        : `Enough for a good ending. More makes it surer, but the last picture is down to ${percent(clear)} sharp already.`,
     lastSends: (points: number) => `Send +${String(Math.round(points))} home, then the last dive`,
     away: 'One round of Jupiter',
     dayOf: (day: number, all: number) => `Day ${String(day)} of ${String(all)}`,
-    found: (points: number) => `+${String(Math.round(points))} proof found`,
-    lost: (points: number) => `The memory failed. ${String(Math.round(points))} proof is gone`,
-    half: (points: number) => `${String(Math.round(points))} proof melted away`,
+    found: (points: number) => `+${proofs(points)}`,
+    lost: (points: number) =>
+      `The memory failed. ${proofs(points)} ${Math.round(points) === 1 ? 'is' : 'are'} gone`,
+    half: (found: number, melted: number) =>
+      `The memory got hot. +${proofs(found)}, but ${String(Math.round(melted))} older ones melted`,
     troubles,
     well: 'It went well.',
     bad: 'It went wrong.',
@@ -378,7 +389,7 @@ export const europaRoomText = {
     aims: (times: number) => `Finds × ${times.toFixed(1)}`,
     nothing: 'The memory is empty',
     risk: (share: number) => `Memory fails next: ${percent(share)}`,
-    minutes: (count: number) => `${String(count)} minutes to us`,
+    sent: (count: number) => `Safe at home after ${String(count)} minutes`,
   },
   last: {
     title: 'The last dive. Where is the ice thinnest?',
@@ -390,6 +401,7 @@ export const europaRoomText = {
     about: 'Lowest of all. The radar will draw the ice down to the bottom.',
     thin: 'Looks thin',
     thick: 'Looks thick',
+    km: (km: number) => `${String(km)} km of ice`,
     sure: 'Measured by the heat eye',
     unsure: 'Only a guess',
     here: 'Here',
@@ -427,6 +439,8 @@ export const europaRoomText = {
     dive: (number: number, place: string) => `Dive ${String(number)}, ${place}`,
     low: 'low',
     lost: 'never came home',
+    rover: (name: string) => `${name}, from above`,
+    still: 'still there',
     proof: (points: number) => `+${String(Math.round(points))}`,
     last: (km: number) => `The last one. ${String(km)} km of ice, and then water`,
     what: 'Nobody can say what this is.',

@@ -701,8 +701,7 @@ export const alertOf = (state: AgencyState): Notice | null => {
     unread(state).find(
       (notice) =>
         !holds(company, notice) &&
-        // Small news waits until the player gets up from beside the ship.
-        !(dozes(state) && SMALL.test(notice.kind)) &&
+        (dozes(state) === null || LOUD.test(notice.kind)) &&
         // During a skip and before a launch only what needs an answer counts. The rest is told later.
         ((skipTo === null && launchDay === null) || !canWait(notice)),
     ) ?? null
@@ -782,9 +781,8 @@ export function isRunning(state: AgencyState): boolean {
   );
 }
 
-/** News and letters that ask for nothing today. */
-const SMALL =
-  /^(building-ready|research-done|moment|moon-letter|landing-place|astronaut-(centre|tired)|orbital-(letters|review)|tax-gift)$/;
+/** All that may disturb somebody who sits beside the ship. Everything else waits until they get up. */
+const LOUD = /^(europa|mars|money|flight|milestone)-/;
 /** What the days rush by for in the room of the ship, or null. Its quiet week passes by itself. */
 function dozes({ company, screen, doze }: AgencyState): keyof typeof DOZE | null {
   const { europa } = company ?? {};

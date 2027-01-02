@@ -1,4 +1,4 @@
-import { Vector3, type WebGLRenderer } from 'three';
+import { Vector2, Vector3, type WebGLRenderer } from 'three';
 import { type LastDive, PLACES } from '../../../game/company/europa/tour.ts';
 import type { Screen } from '../../land/Screen.ts';
 import { line, mix, smooth } from '../../mars/voyage/Reel.ts';
@@ -35,6 +35,12 @@ const SUN = new Vector3(-0.3, 0.2, 0.93).normalize();
 const [FALLS, LOWEST] = [5.5, 6.5];
 /** Pictures that the radar draws in a second, as a share of the height of the screen. */
 const SCROLL = 0.27;
+/**
+ * Seconds of the view that the film is about: it is there, it is gone again, and then two seconds
+ * in which nothing happens and nothing is heard.
+ */
+const SPOT = 5.8;
+const [COMES, GOES, GONE] = [0.5, 3, 3.7];
 /** What a failure leaves over, as the rules of the last dive have it. */
 const BROKEN = 0.35;
 
@@ -74,7 +80,8 @@ export class LastScene extends IceFilm<LastBeat> {
     sharp: 1,
     cover: 0,
     spot: 0,
-    spotAt: 0,
+    spotAt: new Vector2(0.6, 0.86),
+    hush: 0,
   };
 
   constructor(kit: WayKit, last: LastDive) {
@@ -103,10 +110,10 @@ export class LastScene extends IceFilm<LastBeat> {
               ['dark', 2.8],
               ['again', 4.2],
             ] as const)
-          : ([['ice', 7]] as const)),
-        ['bottom', 4.6],
+          : ([['ice', 6.4]] as const)),
+        ['bottom', 4.2],
         ['water', 5],
-        ['spot', 3.4],
+        ['spot', SPOT],
         ['on', 5.6],
         ['end', 4.6],
       ),
@@ -194,12 +201,12 @@ export class LastScene extends IceFilm<LastBeat> {
           ? Math.min(1, this.#last.sharp / BROKEN)
           : this.#last.sharp;
       one.cover = covered;
-      // For a second it is there. Then the picture moves on.
-      one.spot =
-        smooth(0.7, 1.15, since) * (1 - 0.9 * smooth(2.3, 3.5, since)) * (1 - smooth(5, 8, since));
-      one.spotAt = aspect * 0.64 + (spot + 1.4 - turns) * SCROLL;
+      // First the ice grows quiet. What is there then drifts slowly against the stream.
+      one.hush = smooth(-1.8, 0.1, since) * (1 - smooth(SPOT + 0.4, SPOT + 3.2, since));
+      one.spot = smooth(COMES, COMES + 0.5, since) * (1 - smooth(GOES, GONE, since));
+      one.spotAt.set(0.57 + 0.009 * since, 0.865 - 0.002 * since);
       this.#picture.draw(gl, one);
-      if (covered >= 1) this.#above(gl, now.dark);
+      if (covered >= 1) this.#above(gl, now.dark, one.hush);
     }
     if (now.dark) {
       // The lamps of a control room, and nothing on the screen.
@@ -210,7 +217,7 @@ export class LastScene extends IceFilm<LastBeat> {
   }
 
   /** The ship itself, small over the picture, where its echo is the newest. */
-  #above(gl: WebGLRenderer, dark: boolean): void {
+  #above(gl: WebGLRenderer, dark: boolean, hush: number): void {
     if (dark) return;
     const { camera, ship, reel } = this;
     const x = BESIDE.x * (camera.aspect / 1.7778);
@@ -222,6 +229,7 @@ export class LastScene extends IceFilm<LastBeat> {
     camera.updateMatrixWorld();
     ship.root.quaternion.identity();
     ship.root.position.y = 0.6 * Math.sin(reel.clock * 0.5);
+    gl.toneMappingExposure = 0.66 * (1 - 0.8 * hush);
     gl.clearDepth();
     gl.shadowMap.needsUpdate = true;
     gl.render(this.scene, camera);

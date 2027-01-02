@@ -71,6 +71,9 @@
   rotate: -4deg;
   transform-origin: 0 0;
 }
+.eu-photo:not([data-ready]) {
+  visibility: hidden;
+}
 .eu-wall:has([data-builds]) .eu-photo {
   top: 96px;
 }

@@ -31,16 +31,19 @@ export function Strip({
   low,
   screen,
   gone,
+  sign,
 }: {
   design: ShipDesign;
   place: Place;
   low: boolean;
   screen: Ref<HTMLCanvasElement>;
   gone: boolean;
+  /** What a trouble looks like in the picture, in words for those who cannot see it. */
+  sign: string | null;
 }) {
   return (
-    <section className="land-panel ice-strip" data-gone={gone}>
-      <canvas ref={screen} aria-label={text.radar} />
+    <section className="land-panel ice-strip" data-gone={gone} data-asks={sign !== null}>
+      <canvas ref={screen} aria-label={sign ?? text.radar} />
       <ul className="ice-tools">
         {(['radar', ...design.tools] as const).map((tool) => (
           <li key={tool} data-on={tool === 'radar' || works(tool, place, low)}>
@@ -67,51 +70,56 @@ const TIME = 25;
 
 /** Something happens on the way down. Both answers say what they do before they are given. */
 export function TroubleAsk({
-  question: { trouble, seems, crew },
+  question: { trouble, crew },
   who,
   old,
+  first,
   onAnswer,
 }: {
   question: Extract<TourQuestion, { ask: 'trouble' }>;
   who: Speaker;
   /** Points that are on board from before. */
   old: number;
+  /** Nobody has asked anything like it before. */
+  first: boolean;
   onAnswer: (key: 'brave' | 'safe') => void;
 }) {
   const words = text.troubles[trouble];
   const effects = TROUBLE_EFFECTS[trouble];
   return (
-    <Ask
-      says={words.says}
-      sign={words.signs[seems]}
-      crew={crew}
-      time={TIME}
-      mood="worried"
-      who={who}
-      timer={text.timer}
-      ticks={3}
-      onAnswer={(key) => onAnswer(key === 'brave' ? 'brave' : 'safe')}
-      answers={(['brave', 'safe'] as const).map((key) => ({
-        key,
-        name: words.choices[key][0],
-        price: words.choices[key][1],
-        below: (
-          <>
-            <span className="ice-effects">
-              {key === 'safe' ? (
-                line('safe', text.always, text.effect(effects.safe, old))
-              ) : (
-                <>
-                  {line('well', text.ifWell, text.effect(effects.fine, old))}
-                  {line('bad', text.ifBad, text.effect(effects.bad, old))}
-                </>
-              )}
-            </span>
-            {key === crew && <span className="ice-crew">{text.crew}</span>}
-          </>
-        ),
-      }))}
-    />
+    <div className="ice-ask" data-first={first}>
+      {first && <p className="ice-crew">{text.nobody}</p>}
+      <Ask
+        says={words.says}
+        sign={words.watch}
+        crew={crew}
+        time={TIME}
+        mood="worried"
+        who={who}
+        timer={text.timer}
+        ticks={3}
+        onAnswer={(key) => onAnswer(key === 'brave' ? 'brave' : 'safe')}
+        answers={(['brave', 'safe'] as const).map((key) => ({
+          key,
+          name: words.choices[key][0],
+          price: words.choices[key][1],
+          below: (
+            <>
+              <span className="ice-effects">
+                {key === 'safe' ? (
+                  line('safe', text.always, text.effect(effects.safe, old))
+                ) : (
+                  <>
+                    {line('well', text.ifWell, text.effect(effects.fine, old))}
+                    {line('bad', text.ifBad, text.effect(effects.bad, old))}
+                  </>
+                )}
+              </span>
+            </>
+          ),
+        }))}
+      />
+    </div>
   );
 }
 

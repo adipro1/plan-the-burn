@@ -33,6 +33,7 @@ import type { WayStage } from './wayStage.ts';
  *   dive     &place=conamara (or &kind=crack | broken | plain)  &low  &health=0.8  &lost
  *            &trouble=blind | off | hot | restart  &seems=bad | fine  &bad (the brave answer fails)
  *            &old (finds of the dive before are still on board)
+ *            &number=2 (the same place looks different on another dive)
  *            &say=brave | safe (without it the film asks)
  *   last     &place=  &ice=6.4  &sharp=1  &broke  &health=
  *   goodbye  &words=thanks | sleep | hello  &hand=mina | me  &age=17
@@ -104,18 +105,22 @@ function OneDive() {
   const [moves, setMoves] = useState<readonly string[]>(say ? [say] : []);
   const state = fly(moves);
   const { next } = state;
+  // Whatever was before has sent everything home.
+  const earlier = Array.from({ length: Math.max(0, number('number', 2) - 2) }, () => state.dives[0])
+    .filter((one) => one !== undefined)
+    .map((one) => ({ ...one, week: 'send' as const }));
   return (
     <Dive
       stage={stage}
       design={design}
-      number={2}
+      number={number('number', 2)}
       place={place}
       low={wish.has('low')}
       health={health}
       risk={riskAt(health)}
       question={next?.ask === 'trouble' ? next : null}
       dive={next?.ask === 'trouble' ? null : (state.dives[1] ?? null)}
-      dives={state.dives}
+      dives={[...earlier, ...state.dives]}
       onAnswer={(key) => setMoves([key])}
       onDone={done}
     />

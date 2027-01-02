@@ -336,6 +336,18 @@
 .eu-risk[data-high] b {
   color: #ff9385;
 }
+.eu-risk small {
+  display: block;
+  margin-top: 7px;
+  color: var(--mist);
+  font-size: 13px;
+}
+.eu-home header small {
+  margin-left: 6px;
+  color: var(--mist);
+  font-size: 13px;
+  font-weight: 500;
+}
 /* Twenty small chips. The red ones are the chance. */
 .eu-risk > div {
   display: grid;
@@ -445,16 +457,20 @@
   color: #ff9385;
   font-size: 13px;
 }
-.eu-thin header {
+.eu-places header {
   padding: 13px 18px 15px;
 }
-.eu-thin header h1 {
+.eu-places header h1 {
   font-size: 20px;
 }
-.eu-thin header p {
+.eu-places header p {
   margin-top: 4px;
   color: var(--mist);
   font-size: 14.5px;
+}
+.eu-places header p[data-low] {
+  color: #ffd57a;
+  font-weight: 650;
 }
 .eu-places.eu-thin button {
   grid-template-columns: 92px 1fr;
@@ -462,22 +478,6 @@
 }
 .eu-thin small {
   color: var(--mist);
-}
-.eu-thin[data-many] {
-  width: 430px;
-}
-.eu-thin[data-many] ul {
-  grid-template-columns: 1fr 1fr;
-}
-.eu-places.eu-thin[data-many] button {
-  grid-template-columns: 62px 1fr;
-  min-height: 78px;
-}
-.eu-thin[data-many] button > span {
-  padding: 7px 10px;
-}
-.eu-thin[data-many] button b {
-  font-size: 16px;
 }
 .eu-places .eu-ice {
   display: flex;

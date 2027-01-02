@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { tourOf } from '../../../game/company/europa/agency.ts';
 import { type Dive as Flown, PLACES, TROUBLE_EFFECTS } from '../../../game/company/europa/tour.ts';
-import { DiveScene, FALLS as DIVE_SKIMS } from '../../../render/europa/ice/DiveScene.ts';
+import { DiveScene } from '../../../render/europa/ice/DiveScene.ts';
 import { wayKit } from '../../../render/europa/way/WayFilm.ts';
 import { diveText as text } from '../../../text/europa-ice.ts';
 import { europaRoomText } from '../../../text/europa-room.ts';
-import { answerSound, diveSound, troubleSound } from '../../audio/europa-ice.ts';
+import { answerSound, diveSound, signSound, troubleSound } from '../../audio/europa-ice.ts';
 import { useCompany } from '../../agency/parts.tsx';
 import { speaker } from '../../flight/film.ts';
 import {
@@ -33,11 +33,11 @@ type Shown = DiveProps & {
 
 /** One dive past Europa: down to the ice, along it, and away again with what was found. */
 export function Dive(props: Shown) {
-  const { stage, design, place, low, question, dive, onAnswer, onDone } = props;
+  const { stage, design, number, place, low, question, dive, onAnswer, onDone } = props;
   const film = useWayFilm(
     stage,
     async (gl, space, livery) => {
-      const made = new DiveScene(await wayKit(gl, space, livery, design), place, low);
+      const made = new DiveScene(await wayKit(gl, space, livery, design), place, low, number);
       made.tell(dive, question !== null);
       return made;
     },
@@ -105,18 +105,20 @@ function Show({
     if (screen.current) strip.current = new RadarStrip(screen.current, kind);
   }, [kind]);
   const quality = qualityOf({ dive });
+  const [hear] = useState(signSound);
   useEveryFrame(() => {
     const { now, reel } = film;
     // The film says it only once, and on a slow computer perhaps before anybody listens.
     if (reel.seconds >= reel.asks) ask();
     put(height.current, text.km(now.height));
     put(speed.current, text.kms(now.speed));
+    if (asks && trouble) hear(trouble.seems === 'bad', now.waits);
     const drawing = strip.current;
     if (!drawing || now.beat === 'falls') return;
     const waiting = asks && now.beat !== 'lowest';
     const after = now.beat === 'lowest' || now.beat === 'leaves';
     drawing.run(
-      (reel.seconds - DIVE_SKIMS) * 34 + now.waits * 9,
+      (reel.seconds - film.draws) * 34 + now.waits * 9,
       after ? quality : 1,
       // Radiation leaves white dots, more of them the weaker the electronics are.
       (0.0002 + 0.005 * (1 - health) ** 2) * (0.3 + now.close),
@@ -148,8 +150,9 @@ function Show({
       const after = dive?.trouble ? text.troubles[dive.trouble].after : null;
       return after ? after[dive?.answer === 'safe' ? 'safe' : dive?.well ? 'well' : 'bad'] : '';
     },
-    lowest: () => text.lowest[low ? 'low' : 'high'],
-    leaves: () => text.leaves,
+    // Who has flown often knows these words.
+    lowest: () => (number > 2 && !low ? '' : text.lowest[low ? 'low' : 'high']),
+    leaves: () => (number > 2 ? '' : text.leaves),
     saves: () => '',
   }[beat]();
   return (
@@ -178,9 +181,16 @@ function Show({
         low={low}
         screen={screen}
         gone={beat === 'falls' || beat === 'saves'}
+        sign={asks && question ? text.troubles[question.trouble].signs[question.seems] : null}
       />
       {asks && question ? (
-        <TroubleAsk question={question} who={who} old={kept.old} onAnswer={answer} />
+        <TroubleAsk
+          question={question}
+          who={who}
+          old={kept.old}
+          first={!all.slice(0, number - 1).some((one) => one.trouble)}
+          onAnswer={answer}
+        />
       ) : (
         <Words caption={caption} onSkip={() => film.skip()} />
       )}

@@ -54,15 +54,16 @@ function wallMaterial(color: Texture, light: Texture): MeshStandardMaterial {
 /** Small things: each corner carries its colour, its shine and its light, so they stay crisp. */
 export function partsMaterial(): MeshStandardMaterial {
   const material = makeOutdoor(new MeshStandardMaterial({ vertexColors: true, metalness: 1 }), {
+    uniforms: { dark: outdoor.dark },
     vertexHead: 'attribute vec3 color_1; varying vec3 partLight; varying vec2 surface;',
     // The file holds the roots of the values, which keeps dark colours apart.
     vertex: 'vColor.rgb *= vColor.rgb; partLight = color_1; surface = uv;',
-    head: `varying vec3 partLight; varying vec2 surface;${GRAIN}${MIRROR}`,
+    head: `uniform float dark; varying vec3 partLight; varying vec2 surface;${GRAIN}${MIRROR}`,
     color: `openSky = partLight.r * partLight.r;
       lampLight = partLight.gb * partLight.gb * 12.0;
       diffuseColor.rgb *= grainAt(onLand, cameraPosition);`,
     // Screens shine by themselves.
-    glow: `if (surface.x > 1.5) outgoingLight += diffuseColor.rgb * 1.6;
+    glow: `if (surface.x > 1.5) outgoingLight += diffuseColor.rgb * 1.6 * (1.0 - 0.98 * dark);
       else outgoingLight = polished(outgoingLight, reflectedLight.indirectSpecular, normal,
         mix(vec3(0.05 + 0.33 * step(surface.x, 0.08)), diffuseColor.rgb, clamp(surface.y, 0.0, 1.0)), surface.x, partLight.r);`,
   });
@@ -190,17 +191,22 @@ const wire = () =>
   );
 
 /** Lamps glow as strongly as their light: by day inside, in the evening outside too. */
-const lampFace = new MeshBasicMaterial({ color: new Color(6, 5.4, 4.6) });
+const LAMP = new Color(6, 5.4, 4.6);
+const lampFace = new MeshBasicMaterial({ color: LAMP });
+/** On the last evening somebody switches them off. 1 is as bright as always. */
+export const dimLamps = (share: number): void =>
+  void lampFace.color.copy(LAMP).multiplyScalar(share);
 
 /** Street lamps and signs glow only when it gets dark. */
 export const lampOutside = () =>
   alsoCompile(new MeshBasicMaterial({ color: 0xffffff }), 'lamp outside', (shader) => {
     shader.uniforms['lampsOutside'] = outdoor.lampsOutside;
+    shader.uniforms['night'] = outdoor.night;
     shader.fragmentShader = shader.fragmentShader
-      .replace('void main() {', 'uniform float lampsOutside;\nvoid main() {')
+      .replace('void main() {', 'uniform float lampsOutside;\nuniform float night;\nvoid main() {')
       .replace(
         '#include <opaque_fragment>',
-        'outgoingLight = mix(vec3(0.42, 0.43, 0.42), vec3(7.0, 5.7, 4.0), lampsOutside);\n#include <opaque_fragment>',
+        'outgoingLight = mix(vec3(0.42, 0.43, 0.42) * (1.0 - 0.96 * night), vec3(7.0, 5.7, 4.0), lampsOutside);\n#include <opaque_fragment>',
       );
   });
 

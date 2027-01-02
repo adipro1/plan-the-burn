@@ -78,6 +78,24 @@ export default function WholeWay({ stage, onClose }: { stage: LandStage; onClose
         <ellipse cx="800" cy="300" rx="900" ry="460" fill="#ffe9bd" opacity=".06" />
         <ellipse cx="800" cy="280" rx="600" ry="330" fill="#ffe9bd" opacity=".07" />
       </svg>
+      {/* The thread goes from pin to pin behind the pictures, so that it covers nothing. */}
+      <svg viewBox="0 0 1600 900" preserveAspectRatio="none" aria-hidden="true">
+        {PLACES.slice(1).map(([x, y, wide], i) => {
+          const [x0, y0, wide0] = PLACES[i] ?? PLACES[0];
+          const from = [(x0 + wide0 / 2) * 16, y0 * 9 + 8];
+          const to = [(x + wide / 2) * 16, y * 9 + 8];
+          const sag = Math.max(from[1] ?? 0, to[1] ?? 0) + 14;
+          return (
+            <path
+              key={x}
+              d={`M${from.join(' ')}Q${String(((from[0] ?? 0) + (to[0] ?? 0)) / 2)} ${String(sag)} ${to.join(' ')}`}
+              pathLength="1"
+              className="whole-thread"
+              style={{ animationDelay: `${String(FIRST + (i + 1) * EACH - 250)}ms` }}
+            />
+          );
+        })}
+      </svg>
       <ol>
         {CHAPTERS.map(({ key }, i) => {
           const [x, y, wide, turn] = PLACES[i] ?? PLACES[0];
@@ -100,24 +118,6 @@ export default function WholeWay({ stage, onClose }: { stage: LandStage; onClose
           );
         })}
       </ol>
-      {/* The thread goes from pin to pin, and comes with each picture. */}
-      <svg viewBox="0 0 1600 900" preserveAspectRatio="none" aria-hidden="true">
-        {PLACES.slice(1).map(([x, y, wide], i) => {
-          const [x0, y0, wide0] = PLACES[i] ?? PLACES[0];
-          const from = [(x0 + wide0 / 2) * 16, y0 * 9 + 8];
-          const to = [(x + wide / 2) * 16, y * 9 + 8];
-          const sag = Math.max(from[1] ?? 0, to[1] ?? 0) + 14;
-          return (
-            <path
-              key={x}
-              d={`M${from.join(' ')}Q${String(((from[0] ?? 0) + (to[0] ?? 0)) / 2)} ${String(sag)} ${to.join(' ')}`}
-              pathLength="1"
-              className="whole-thread"
-              style={{ animationDelay: `${String(FIRST + (i + 1) * EACH - 250)}ms` }}
-            />
-          );
-        })}
-      </svg>
       {PLACES.map(([x, y, wide], i) => (
         <span
           key={x}

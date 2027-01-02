@@ -6,6 +6,7 @@ import { goodbyeSound, pulseSound } from '../../audio/europa-ice.ts';
 import { Opening, Words, put, useBeat, useEveryFrame, useReel } from '../../mars/films/Frame.tsx';
 import { useFilmSound } from '../../mars/films/sound.ts';
 import './ice.css';
+import { IceMina } from './iceMina.tsx';
 import type { GoodbyeProps } from './types.ts';
 import { useWayFilm } from './wayParts.tsx';
 import type { WayStage } from './wayStage.ts';
@@ -96,7 +97,8 @@ function Show({
     sent: text.sent[words],
     hears: text.hears(design.name),
     grows: text.why,
-    button: hand === 'mina' ? text.hand.mina(age) : asks ? '' : text.hand.me,
+    mina: text.hand.mina(age),
+    button: hand === 'mina' || asks ? '' : text.hand.me,
     falls: text.falls,
     flash: text.flash,
     stops: text.stops,
@@ -105,6 +107,7 @@ function Show({
   const quiet = beat === 'stops' || beat === 'silence' || beat === 'sent';
   return (
     <div className="meet ice-film">
+      {beat === 'mina' && <IceMina />}
       <section className="land-panel ice-pulse">
         <canvas ref={pulse} width={WIDE} height={HIGH} aria-hidden="true" />
         <b ref={label} className="text-sm" />
