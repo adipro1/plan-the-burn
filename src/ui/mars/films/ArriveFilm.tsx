@@ -1,4 +1,5 @@
-import { useRef } from 'react';
+import { type RefObject, useRef } from 'react';
+import { BRAKES } from '../../../data/company/mars.ts';
 import type { Voyage } from '../../../game/company/mars/state.ts';
 import { ArriveScene } from '../../../render/mars/voyage/ArriveScene.ts';
 import { capturePass } from '../../../render/mars/voyage/pass.ts';
@@ -38,6 +39,7 @@ function Arrive({
   const bar = useRef<HTMLElement>(null);
   const height = useRef<HTMLElement>(null);
   const speed = useRef<HTMLElement>(null);
+  const tank = useRef<HTMLElement>(null);
   const beat = useBeat(film.reel);
   useReel(film.reel, { onEnd: onDone });
   useFilmSound(() => film.now.beat, arriveSound(film));
@@ -45,6 +47,8 @@ function Arrive({
     const { now } = film;
     put(height.current, now.hidden ? words.nothing : text.km(now.height));
     put(speed.current, now.hidden ? words.nothing : text.kms(now.speed));
+    // It brakes with what is left in the tank, and the rules count half a tank for it.
+    if (!now.hidden) fill(tank.current, fuel - Math.min(fuel, BRAKES) * now.burnt);
     if (bar.current) bar.current.dataset['joined'] = String(now.beat === 'picture');
   });
   return (
@@ -55,7 +59,7 @@ function Arrive({
           <Figure name={text.height} value={height} unit={text.kmUnit} />
         </dl>
         <div className="meet-gauges">
-          <Gauge name={words.fuel} full={fuel} />
+          <Gauge name={words.fuel} bar={tank} />
           <Gauge name={words.health} full={health} />
         </div>
       </section>
@@ -72,14 +76,24 @@ function Arrive({
   );
 }
 
-function Gauge({ name, full }: { name: string; full: number }) {
+function fill(one: HTMLElement | null, full: number): void {
+  one?.style.setProperty('--full', Math.max(0.03, full).toFixed(3));
+}
+
+/** With `bar` somebody else fills it, in every picture. */
+function Gauge({
+  name,
+  full = 1,
+  bar,
+}: {
+  name: string;
+  full?: number;
+  bar?: RefObject<HTMLElement | null>;
+}) {
   return (
     <>
       <span>{name}</span>
-      <i
-        ref={(one) => one?.style.setProperty('--full', Math.max(0.03, full).toFixed(3))}
-        data-low={full < 0.25}
-      />
+      <i ref={bar ?? ((one) => fill(one, full))} data-low={full < 0.25} />
     </>
   );
 }

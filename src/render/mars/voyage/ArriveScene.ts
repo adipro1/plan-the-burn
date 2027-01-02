@@ -26,6 +26,8 @@ export interface ArriveNow {
   /** km over the ground, and km/s. */
   height: number;
   speed: number;
+  /** Share of the braking that is done, 0 to 1. */
+  burnt: number;
   /** How strongly the engine burns, 0 to 1. */
   engine: number;
   /** The planet stands between it and us. */
@@ -51,7 +53,14 @@ const AXIS = new Vector3(0, 0, 1);
 const GLOBE = new Euler(0.35, 2.3, -0.2);
 
 export class ArriveScene extends SpaceFilm<ArriveBeat> {
-  readonly now: ArriveNow = { beat: 'grows', height: 0, speed: 0, engine: 0, hidden: false };
+  readonly now: ArriveNow = {
+    beat: 'grows',
+    height: 0,
+    speed: 0,
+    engine: 0,
+    burnt: 0,
+    hidden: false,
+  };
   readonly #pass: Pass;
   readonly #line: WayLine;
   readonly #ground = new Ground(marsSurface, marks);
@@ -140,6 +149,7 @@ export class ArriveScene extends SpaceFilm<ArriveBeat> {
       height: Math.hypot(state.x, state.y) - this.#pass.radius,
       speed: Math.hypot(state.vx, state.vy),
       engine,
+      burnt: beat === 'picture' ? 1 : Math.min(1, Math.max(0, t / this.#pass.burns + 0.5)),
       hidden: CHART.has(beat) && this.#hidden(t),
     });
     if (beat === 'back') this.#makeGround(gl);

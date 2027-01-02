@@ -12,7 +12,14 @@ export const SPOTS: Readonly<Partial<Record<ChapterInfo['key'], readonly Spot[]>
   orbit: ['field', 'busy', 'trouble'],
   rocket: ['chapter-2-start', 'capsule'],
   moon: ['chapter-3-start', 'before-the-moon-flight'],
-  mars: ['chapter-4-start', 'before-the-mars-landing', 'on-the-mars-drive'],
+  mars: [
+    'chapter-4-start',
+    'orbiter-at-mars',
+    'before-the-airbags',
+    'at-the-asteroid',
+    'before-the-mars-landing',
+    'on-the-mars-drive',
+  ],
 };
 
 const FILES = import.meta.glob<string>('../../tests/saves/*.json', {
