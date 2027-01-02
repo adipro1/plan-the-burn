@@ -115,7 +115,12 @@ export function EuropaPlace({ stage }: { readonly stage: LandStage }) {
       onDoze={sleepBeside}
       act={doIt}
       why={why && refusalText(why)}
-      waits={(held || (needed && !runs) || (doze && !runs)) && mode === 'land' && !view.waits}
+      waits={
+        (held || (needed && !runs) || (doze && !runs)) &&
+        mode === 'land' &&
+        !view.waits &&
+        view.europa.stage !== 'over'
+      }
       onHome={home}
       onClose={() => home(() => open(null))}
       onMars={() => home(() => open('mars'))}

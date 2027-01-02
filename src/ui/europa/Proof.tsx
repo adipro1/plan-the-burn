@@ -16,7 +16,9 @@ const at = (points: number) => `${(Math.min(1, Math.max(0, points / ALL)) * 100)
  * outline behind them is what the next dive may bring.
  */
 export function Home({ tour, hint }: { readonly tour: TourState; readonly hint: Hint | null }) {
-  const { home, aboard } = tour;
+  const { aboard, last } = tour;
+  // The last picture is sent home at once.
+  const home = tour.home + (last?.found ?? 0);
   const proof = Math.round(home);
   const held = home + aboard;
   return (
